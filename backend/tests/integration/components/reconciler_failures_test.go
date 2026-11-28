@@ -22,7 +22,9 @@ import (
 // test's own pool — and pin that each failure says so.
 
 // closingProbe answers HEAD with found and size, closing pool on HEAD or, when
-// closeOnDelete is set, on the delete of mismatched bytes.
+// closeOnDelete is set, ending the reconciler's transaction on the delete of
+// mismatched bytes: that delete runs on the row's lock, whose connection a
+// pool.Close would wait on.
 type closingProbe struct {
 	pool          *pgxpool.Pool
 	found         bool
@@ -37,12 +39,19 @@ func (p closingProbe) HeadByObjectID(context.Context, uuid.UUID) (string, int64,
 	return "etag", p.size, "", "", statemachine.Placement{}, p.found, nil
 }
 
-func (p closingProbe) DeleteByObjectID(context.Context, uuid.UUID) error {
+func (p closingProbe) DeleteByObjectID(ctx context.Context, _ uuid.UUID) error {
 	if p.closeOnDelete {
-		p.pool.Close()
+		if _, err := p.pool.Exec(ctx, terminateLockHolderSQL); err != nil {
+			return err
+		}
 	}
 	return nil
 }
+
+// terminateLockHolderSQL ends every other session of this database that sits
+// in an open transaction: the reconciler's, holding the row it discards.
+const terminateLockHolderSQL = `SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+	 WHERE datname = current_database() AND pid <> pg_backend_pid() AND state = 'idle in transaction'`
 
 // seedOverdue inserts a PENDING object registered at size bytes whose upload
 // window lapsed long ago.
@@ -112,7 +121,7 @@ func TestReconcilerLogsAFailedPromotion(t *testing.T) {
 }
 
 // The bytes break the registration and are deleted, then discarding the row
-// fails: the reconciler must say so, and must not claim the object discarded.
+// on the lock fails: the reconciler must say so, and must not claim the object discarded.
 func TestReconcilerLogsAFailedMismatchDiscard(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

@@ -537,22 +537,6 @@ the same commit. Treat this file like a runtime invariant.
   and finds the bytes gone after the drain.
 - **Blockers:** none.
 
-### The reconciler deletes mismatched bytes before it rechecks the upload
-
-- **Status:** Deferred.
-- **Reason:** for a `PENDING` upload whose bytes break its registration, the
-  reconciler deletes the bytes and then discards the row. The discard keeps a
-  row a `RegenerateUploadURL` extended since the scan
-  (`statemachine.DiscardExpired`), but the byte delete runs first and outside
-  the row's lock: a client that regenerated and wrote correct bytes through
-  the new URL in that window loses them, and its `CompleteObject` finds
-  nothing until it uploads again.
-- **Definition of Done:** the byte delete is skipped for a row extended since
-  the scan (a recheck under the row's lock, or a delete conditional on the
-  ETag the HEAD saw); a test regenerates and writes between the HEAD and the
-  delete and finds the new bytes kept.
-- **Blockers:** none.
-
 ### A rollback the schema refuses to switch back is retried forever
 
 - **Status:** Deferred.

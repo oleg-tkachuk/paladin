@@ -5,7 +5,7 @@
 //      actually uploaded (HEAD succeeds), and announces the upload
 //      (paladin.object.uploaded) on the promote's transaction.
 //   2. Expired presigns with no uploads — discards the PENDING row, logging
-//      and counting why (statemachine.DiscardFailed).
+//      and counting why (statemachine.DiscardExpired).
 //
 // Resilient by design: every action is idempotent, so running multiple
 // replicas concurrently is safe — the sequencer/state guards on the SQL
@@ -66,7 +66,8 @@ type StorageProbe interface {
 	// were found in, which the promote checks the collection is still bound to.
 	HeadByObjectID(ctx context.Context, objectID uuid.UUID) (etag string, sizeBytes int64, checksum, sequencer string, placed statemachine.Placement, found bool, err error)
 	// DeleteByObjectID removes the stored bytes of an object that broke its
-	// registration.
+	// registration. It runs while the object's row is locked
+	// (statemachine.DiscardExpiredAfter), so it must not wait on that row.
 	DeleteByObjectID(ctx context.Context, objectID uuid.UUID) error
 }
 
@@ -257,32 +258,50 @@ func (r *ReconcilerV2) settleAnchor(ctx context.Context, p statemachine.ExpiredA
 	return nil
 }
 
+// mismatchedBytesDeleteTimeout bounds the storage delete of mismatched bytes.
+// It runs while the object's row is locked, so a RegenerateUploadURL of the
+// same object waits on it at most this long.
+const mismatchedBytesDeleteTimeout = 30 * time.Second
+
 // discardMismatched settles an object whose stored bytes broke its
-// registration: the bytes are deleted, then the row discarded. A failed delete
-// leaves the row PENDING, so the next tick tries again rather than failing a
-// row over bytes nothing will remove.
+// registration: the row is locked and rechecked, then the bytes are deleted
+// and the row discarded on that lock (statemachine.DiscardExpiredAfter). The
+// recheck comes first because the HEAD that saw the bytes ran unlocked: a
+// client that regenerated its URL since may have written the right bytes,
+// and those are kept with the row for its CompleteObject.
 //
-// A delete the bucket gate refuses — a draining or disabled backend — is
-// deferred the same way, and is not a failure: the row stays PENDING until a
-// tick whose gate takes the delete.
+// A failed delete leaves the row PENDING, so the next tick tries again rather
+// than failing a row over bytes nothing will remove. A delete the bucket gate
+// refuses — a draining or disabled backend — is deferred the same way, and is
+// not a failure: the row stays PENDING until a tick whose gate takes the
+// delete.
 func (r *ReconcilerV2) discardMismatched(ctx context.Context, p statemachine.ExpiredAnchor, cause error) error {
 	log := r.log.With(zap.String("object_id", p.ObjectID.String()), zap.NamedError("mismatch", cause))
-	err := r.probe.DeleteByObjectID(ctx, p.ObjectID)
-	if bucketgate.Refused(err) {
+	var deleteErr error
+	discarded, err := r.sm.DiscardExpiredAfter(ctx, p.ObjectID, p.BucketID, r.cfg.PendingGraceTTL,
+		statemachine.FailedContentMismatch, func(ctx context.Context) error {
+			ctx, cancel := context.WithTimeout(ctx, mismatchedBytesDeleteTimeout)
+			defer cancel()
+			deleteErr = r.probe.DeleteByObjectID(ctx, p.ObjectID)
+			if deleteErr != nil {
+				return deleteErr
+			}
+			log.Info("deleted the mismatched bytes under the object's lock; discarding its row")
+			return nil
+		})
+	switch {
+	case bucketgate.Refused(deleteErr):
 		log.Warn("the bucket gate refuses deleting the mismatched bytes; the object stays pending until it admits it",
-			zap.String("reason", err.Error()))
+			zap.String("reason", deleteErr.Error()))
 		return nil
-	}
-	if err != nil {
-		log.Warn("failed to delete mismatched object bytes", zap.Error(err))
-		return err
-	}
-	discarded, err := r.discardExpired(ctx, p, statemachine.FailedContentMismatch)
-	if err != nil {
+	case deleteErr != nil:
+		log.Warn("failed to delete mismatched object bytes", zap.Error(deleteErr))
+		return deleteErr
+	case err != nil:
 		log.Warn("failed to discard mismatched object", zap.Error(err))
 		return err
-	}
-	if !discarded {
+	case !discarded:
+		log.Info("upload changed since the scan (a regenerated URL, a completion, or gone); keeping its bytes and row")
 		return nil
 	}
 	// Settled: the Warn reports bad data a client sent, not a failed tick.
