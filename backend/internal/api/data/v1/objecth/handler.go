@@ -2181,9 +2181,23 @@ func (h *Handler) PermanentDelete(
 	}); err != nil {
 		return apiutil.MapError(err)
 	}
+	logUploadURLOwed(ctx, obj)
 
 	h.reclaimBytes(ctx, debt, okPrefix)
 	return nil
+}
+
+// logUploadURLOwed logs that a permanently deleted object's upload URL may
+// still write its key: the delete owed the key to the purge drainer until the
+// URL has expired (migration 138). An object whose anchor the reconciler
+// settled has no such URL. The expiry is the one read before the delete; the
+// debt carries the row's own.
+func logUploadURLOwed(ctx context.Context, obj Object) {
+	if obj.Upload == nil || obj.PresignExpiresAt == nil {
+		return
+	}
+	logger.FromContext(ctx).Info("the deleted object's upload URL may still write its key; the purge drainer deletes the key once the URL has expired",
+		append(objectFields(obj.Collection, obj.ObjectID.String()), zap.Time("url_expires_at", *obj.PresignExpiresAt))...)
 }
 
 // reclaimBytes is a permanent delete's fast path: reclaim the bytes now, so

@@ -11,6 +11,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zaptest/observer"
+
+	"github.com/oleg-tkachuk/paladin/backend/internal/logger"
 )
 
 // Covers the ADR-0003 orchestrators: the state change and the caller's outbox
@@ -417,7 +421,10 @@ func TestSoftDeleteAndRestoreRunOnThePool(t *testing.T) {
 type discardedRow struct {
 	tenant uuid.UUID
 	path   string
-	err    error
+	// urlExpiry is the expiry of a URL that may still write the key; nil
+	// when none can.
+	urlExpiry *time.Time
+	err       error
 }
 
 func (r discardedRow) Scan(dest ...any) error {
@@ -426,7 +433,35 @@ func (r discardedRow) Scan(dest ...any) error {
 	}
 	*dest[0].(*uuid.UUID) = r.tenant
 	*dest[1].(*string) = r.path
+	*dest[2].(**time.Time) = r.urlExpiry
 	return nil
+}
+
+// A discarded upload whose URL may still write its key says until when the
+// key is owed; one no URL of which can write says nothing of it.
+func TestDiscardFailedLogsTheKeyItsURLMayStillWrite(t *testing.T) {
+	expiry := time.Now().Add(time.Hour)
+	for _, tc := range []struct {
+		name      string
+		urlExpiry *time.Time
+		want      int
+	}{
+		{name: "a URL may still write", urlExpiry: &expiry, want: 1},
+		{name: "no URL can write", urlExpiry: nil, want: 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			core, logs := observer.New(zap.InfoLevel)
+			ctx := logger.WithContext(smCtx, zap.New(core))
+			pool := &fakePool{fakeExec: fakeExec{row: discardedRow{tenant: uuid.New(), path: "a.txt", urlExpiry: tc.urlExpiry}}}
+			if err := (&Transitioner{pool: pool}).DiscardFailed(ctx, objID, FailedContentMismatch); err != nil {
+				t.Fatalf("DiscardFailed: %v", err)
+			}
+			owed := logs.FilterField(zap.Time("url_expires_at", expiry)).Len()
+			if owed != tc.want {
+				t.Errorf("lines naming the URL's expiry = %d, want %d", owed, tc.want)
+			}
+		})
+	}
 }
 
 // A failed object is deleted, not kept: the statement removes the PENDING row

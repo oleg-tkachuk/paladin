@@ -55,8 +55,13 @@ DELETE FROM pending_purges WHERE id = $1;
 -- (bucketgate.State): the drainer asks the gate in Go and claims again without
 -- the buckets it refused, whose debt stays due, untouched, for a tick whose
 -- gate admits it.
+--
+-- A debt for the key a deleted row's upload URL could write (writable_until,
+-- migration 138) is due only once that URL is past its expiry by the
+-- write-settle grace: a PUT the store accepted before the expiry may still be
+-- landing until then, and the key is deleted after it.
 SELECT p.id, p.tenant_id, p.object_id, p.collection_name, p.path, p.attempts,
-       p.migration_copy,
+       p.migration_copy, p.writable_until,
        sb.name AS backend_name,
        b.name  AS bucket_name,
        b.id    AS bucket_id,
@@ -65,6 +70,8 @@ SELECT p.id, p.tenant_id, p.object_id, p.collection_name, p.path, p.attempts,
   JOIN buckets b           ON b.id = p.bucket_id
   JOIN storage_backends sb ON sb.id = b.backend_id
  WHERE p.next_attempt_at <= now()
+   AND (p.writable_until IS NULL
+        OR p.writable_until < now() - sqlc.arg('write_settle_grace')::interval)
    AND NOT (p.bucket_id = ANY(coalesce(sqlc.arg('deferred_bucket_ids')::uuid[], '{}')))
  ORDER BY p.next_attempt_at
  LIMIT $1

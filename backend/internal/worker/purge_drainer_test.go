@@ -64,5 +64,17 @@ func TestPurgeDrainerSweepReturnsBeginFailure(t *testing.T) {
 	}
 }
 
+// The claim compares a debt's URL expiry with the write-settle grace as a
+// Postgres interval: the grace must reach it whole, and a zero grace is a
+// valid interval of zero, not a missing one that would match no debt.
+func TestPurgeDrainerSettleGraceIsTheConfiguredInterval(t *testing.T) {
+	for _, grace := range []time.Duration{0, 5 * time.Minute, 90 * time.Second} {
+		got := (&PurgeDrainer{WriteSettleGrace: grace}).settleGrace()
+		if !got.Valid || got.Microseconds != grace.Microseconds() || got.Days != 0 || got.Months != 0 {
+			t.Errorf("settleGrace(%v) = %+v, want a valid interval of %d µs", grace, got, grace.Microseconds())
+		}
+	}
+}
+
 // purgeDrainerTestBatch is any positive claim size; the claim never runs.
 const purgeDrainerTestBatch = 10

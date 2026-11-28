@@ -34,6 +34,11 @@ import (
 // emits paladin.object.purged — the event that means the bytes are actually gone,
 // as distinct from paladin.object.deleted, which only means the row changed state.
 //
+// It also drains the debts a delete leaves for the key an upload URL of the
+// deleted row may still write (pending_purges.writable_until, migration 138):
+// due only once that URL is past its expiry by WriteSettleGrace, decided by the
+// rows of the path in the URL's bucket, and announcing nothing.
+//
 // Idempotent throughout: S3 DELETE on an absent key succeeds, so re-issuing a
 // delete that already landed is free. That is what makes "leave the debt row
 // on any doubt" the correct failure policy.
@@ -52,12 +57,18 @@ type PurgeDrainer struct {
 	// alternative — discarding it — is silently leaking the bytes again,
 	// which is the bug this worker exists to fix.
 	MaxBackoff time.Duration
-	Logger     *zap.Logger
+	// WriteSettleGrace is how long past its expiry a deleted row's upload URL
+	// may still be landing a PUT the store accepted before it
+	// (worker.jobs.reconciler.write_settle_grace): the debt for the key that
+	// URL could write is claimed only after it.
+	WriteSettleGrace time.Duration
+	Logger           *zap.Logger
 }
 
-// Run blocks until ctx is cancelled. Disabled when Interval <= 0 — appropriate
-// only for a deployment where permanent delete is never used, since otherwise
-// a failed byte-delete has no other path to completion.
+// Run blocks until ctx is cancelled. Disabled when Interval <= 0, which leaves
+// every debt unpaid: a failed byte-delete, and the key of every deleted object
+// whose upload URL could write it — a discarded upload's included — which also
+// keeps its bucket from being deleted. Nothing else pays them.
 func (w *PurgeDrainer) Run(ctx context.Context) error {
 	if w.Interval <= 0 {
 		return nil
@@ -116,7 +127,7 @@ func (w *PurgeDrainer) Sweep(ctx context.Context) error {
 	var failed error
 	_, err = claimAdmitted(ctx, gate, w.BatchSize,
 		func(limit int32, deferred []pgtype.UUID) ([]sqlc.ListDuePurgesRow, error) {
-			return q.ListDuePurges(ctx, limit, deferred)
+			return q.ListDuePurges(ctx, limit, w.settleGrace(), deferred)
 		},
 		purgeBucket,
 		func(r sqlc.ListDuePurgesRow) error { return w.drainOne(ctx, tx, r, &failed) })
@@ -171,7 +182,11 @@ func (w *PurgeDrainer) drainOne(ctx context.Context, tx pgx.Tx, r sqlc.ListDuePu
 		zap.Int32("attempts", r.Attempts),
 	)
 
-	verdict, err := objectpath.Check(ctx, w.Q.WithTx(tx), tenantID, r.CollectionName, r.Path)
+	uploadURLKey := r.WritableUntil.Valid
+	if uploadURLKey {
+		logger = logger.With(zap.Time("url_expired_at", r.WritableUntil.Time))
+	}
+	verdict, err := w.check(ctx, tx, tenantID, r)
 	if err != nil {
 		// A failed statement aborts the transaction; nothing in this tick
 		// can commit.
@@ -210,6 +225,13 @@ func (w *PurgeDrainer) drainOne(ctx context.Context, tx pgx.Tx, r sqlc.ListDuePu
 		logger.Info("purged a storage migration's copy", zap.Bool("superseded", verdict == objectpath.Superseded))
 		return nil
 	}
+	if uploadURLKey {
+		// The key a deleted row's upload URL could write (migration 138):
+		// bytes no row recorded, not the object's own, whose debt announces
+		// its purge.
+		logUploadURLKeySettled(logger, verdict)
+		return nil
+	}
 	if err := w.emitPurged(ctx, tx, tenantID, r); err != nil {
 		// Roll the whole tick back rather than settle silently: an
 		// unannounced purge is worse than a repeated one, and the repeat is
@@ -219,6 +241,34 @@ func (w *PurgeDrainer) drainOne(ctx context.Context, tx pgx.Tx, r sqlc.ListDuePu
 	}
 	logger.Info("purged", zap.Bool("superseded", verdict == objectpath.Superseded))
 	return nil
+}
+
+// check decides r under the path lock. The debt for the key a deleted row's
+// upload URL could write names that URL's bucket, and only a row owning the
+// path in that bucket owns the bytes there (objectpath.CheckIn); every other
+// debt follows the object's own bytes (objectpath.Check).
+func (w *PurgeDrainer) check(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, r sqlc.ListDuePurgesRow) (objectpath.Verdict, error) {
+	q := w.Q.WithTx(tx)
+	if r.WritableUntil.Valid {
+		return objectpath.CheckIn(ctx, q, tenantID, r.CollectionName, r.Path, r.BucketID)
+	}
+	return objectpath.Check(ctx, q, tenantID, r.CollectionName, r.Path)
+}
+
+// logUploadURLKeySettled logs how the debt for the key a deleted row's upload
+// URL could write was settled, once that URL had expired.
+func logUploadURLKeySettled(logger *zap.Logger, verdict objectpath.Verdict) {
+	switch verdict {
+	case objectpath.Superseded:
+		logger.Info("a deleted object's upload URL has expired; a newer object owns its key in this bucket, so its bytes are kept")
+	case objectpath.Delete:
+		logger.Info("a deleted object's upload URL has expired; deleted whatever it wrote under the key")
+	}
+}
+
+// settleGrace is WriteSettleGrace as the interval the claim compares with.
+func (w *PurgeDrainer) settleGrace() pgtype.Interval {
+	return pgtype.Interval{Microseconds: w.WriteSettleGrace.Microseconds(), Valid: true}
 }
 
 // errPathInUse is recorded on a debt deferred because an upload holds its path.

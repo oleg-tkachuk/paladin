@@ -523,19 +523,24 @@ the same commit. Treat this file like a runtime invariant.
 
 ## Data-plane handlers
 
-### A URL of a deleted row can write bytes no row owns
+### A deleted object's URL can take its key before a newer upload does
 
 - **Status:** Deferred.
-- **Reason:** a permanent delete, or a discarded upload, removes a row whose
-  URL may still be valid for up to `limits.presign.max_ttl`. A PUT through it
-  puts bytes under the key that no row records: never promoted, never read,
-  never purged (ADR-0051 consequences). A storage migration's cleanup removes
-  them from its source only when a row of the same key was moved.
-- **Definition of Done:** a deleted row's live URL is recorded (its bucket,
-  key and expiry) with its purge debt, and the purge drainer deletes the key
-  again once the URL has expired; a test writes through a deleted row's URL
-  and finds the bytes gone after the drain.
-- **Blockers:** none.
+- **Reason:** a deleted object's upload URL stays valid for up to
+  `limits.presign.max_ttl`, and its key is owed to the purge drainer until
+  then (ADR-0051, amendment of 2026-11-28). A PUT through it that lands before
+  a newer upload at the same path takes the key: on a store that honours
+  `If-None-Match: *` the newer upload's PUT is refused with `412`, and its
+  `CompleteObject` finds the deleted object's bytes, discarding them with the
+  newer row when they break its registration. The newer upload succeeds only
+  on a retry after that, or after the drainer deletes the key.
+- **Definition of Done:** a newer upload at a path is not refused by bytes a
+  deleted object's URL wrote — for instance by giving each object row a key
+  of its own, so two rows never share one — with a test that writes through
+  the deleted object's URL first and then completes the newer upload.
+- **Blockers:** a key of its own changes the storage key contract
+  (`storagepath.Compose`) and every reader of it, the migration's moves and
+  cleanup included.
 
 ## Database
 

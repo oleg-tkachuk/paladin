@@ -3,6 +3,8 @@ package objectpath
 import (
 	"testing"
 	"uuid"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func TestLockKey(t *testing.T) {
@@ -40,6 +42,10 @@ func TestCheckSettlesAnUnaddressablePath(t *testing.T) {
 		got, err := Check(t.Context(), nil, tenant, tc[0], tc[1])
 		if err != nil || got != Unaddressable {
 			t.Errorf("Check(%q, %q) = %v, %v, want Unaddressable", tc[0], tc[1], got, err)
+		}
+		got, err = CheckIn(t.Context(), nil, tenant, tc[0], tc[1], pgtype.UUID{})
+		if err != nil || got != Unaddressable {
+			t.Errorf("CheckIn(%q, %q) = %v, %v, want Unaddressable", tc[0], tc[1], got, err)
 		}
 	}
 }

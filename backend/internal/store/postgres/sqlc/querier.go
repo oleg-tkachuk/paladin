@@ -514,7 +514,12 @@ type Querier interface {
 	// (bucketgate.State): the drainer asks the gate in Go and claims again without
 	// the buckets it refused, whose debt stays due, untouched, for a tick whose
 	// gate admits it.
-	ListDuePurges(ctx context.Context, limit int32, deferredBucketIds []pgtype.UUID) ([]ListDuePurgesRow, error)
+	//
+	// A debt for the key a deleted row's upload URL could write (writable_until,
+	// migration 138) is due only once that URL is past its expiry by the
+	// write-settle grace: a PUT the store accepted before the expiry may still be
+	// landing until then, and the key is deleted after it.
+	ListDuePurges(ctx context.Context, limit int32, writeSettleGrace pgtype.Interval, deferredBucketIds []pgtype.UUID) ([]ListDuePurgesRow, error)
 	// Tombstones for permanently deleted objects (migration 074).
 	// HardDeleteObject writes them, in the statement that removes the row.
 	// Which of these ids were permanently deleted from this collection.
@@ -684,6 +689,13 @@ type Querier interface {
 	// (CancelTenantStorageMigration): the change is decided on the state read
 	// here, and a worker's transition waits for it, as it waits for a move.
 	LockLatestStorageMigration(ctx context.Context, tenantID pgtype.UUID) (LockLatestStorageMigrationRow, error)
+	// The row of a storage path, locked, and whether it owns the path in one
+	// bucket: its bytes are placed there, or a URL of it may still write there.
+	// FOR UPDATE conflicts with the FOR KEY SHARE a storage migration's move holds
+	// while it copies the row's bytes into another bucket and before it records
+	// the new placement, so a purge never reads the row between the two; SKIP
+	// LOCKED, so it never waits: no row comes back while one is held.
+	LockObjectAtPathForBucket(ctx context.Context, tenantID pgtype.UUID, name string, path string, bucketID pgtype.UUID) (LockObjectAtPathForBucketRow, error)
 	// Waits for the object-path lock (see package objectpath); held until the
 	// transaction ends.
 	LockObjectPath(ctx context.Context, lockKey int64) error
