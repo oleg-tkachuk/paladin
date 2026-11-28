@@ -746,9 +746,10 @@ export const BucketService: GenService<{
     output: typeof BucketSchema;
   };
   /**
-   * SetReplication configures asynchronous copy to a second backend. Existing
-   * objects are not backfilled; replication applies from the moment it is
-   * enabled.
+   * SetReplication configures asynchronous copy to another bucket, on the
+   * same backend or another (ADR-0050). Enabling it, or changing its
+   * destination or filter, queues the bucket's existing objects again; every
+   * write after that is queued as it commits.
    *
    * @generated from rpc paladin.admin.v1.BucketService.SetReplication
    */

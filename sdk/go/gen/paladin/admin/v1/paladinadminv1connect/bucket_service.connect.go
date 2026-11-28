@@ -209,9 +209,10 @@ type BucketServiceClient interface {
 	// SetVersioning turns object versioning on or off. Turning it off keeps the
 	// versions already recorded — it stops new ones being written.
 	SetVersioning(context.Context, *v1.SetVersioningRequest) (*v1.Bucket, error)
-	// SetReplication configures asynchronous copy to a second backend. Existing
-	// objects are not backfilled; replication applies from the moment it is
-	// enabled.
+	// SetReplication configures asynchronous copy to another bucket, on the
+	// same backend or another (ADR-0050). Enabling it, or changing its
+	// destination or filter, queues the bucket's existing objects again; every
+	// write after that is queued as it commits.
 	SetReplication(context.Context, *v1.SetReplicationRequest) (*v1.Bucket, error)
 	// GrantBucket lets a tenant other than the owner bind Collections to the
 	// bucket (ADR-0032). Idempotent: a tenant that holds a grant keeps it, with
@@ -266,9 +267,10 @@ type BucketServiceHandler interface {
 	// SetVersioning turns object versioning on or off. Turning it off keeps the
 	// versions already recorded — it stops new ones being written.
 	SetVersioning(context.Context, *v1.SetVersioningRequest) (*v1.Bucket, error)
-	// SetReplication configures asynchronous copy to a second backend. Existing
-	// objects are not backfilled; replication applies from the moment it is
-	// enabled.
+	// SetReplication configures asynchronous copy to another bucket, on the
+	// same backend or another (ADR-0050). Enabling it, or changing its
+	// destination or filter, queues the bucket's existing objects again; every
+	// write after that is queued as it commits.
 	SetReplication(context.Context, *v1.SetReplicationRequest) (*v1.Bucket, error)
 	// GrantBucket lets a tenant other than the owner bind Collections to the
 	// bucket (ADR-0032). Idempotent: a tenant that holds a grant keeps it, with
