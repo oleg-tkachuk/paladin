@@ -52,6 +52,13 @@ const (
 	// (deadlock_detected). Both mean "retry the transaction"; neither says
 	// anything was wrong with the request.
 	SerializationFailure
+
+	// LockNotAvailable is 55P03: a statement waited for a lock longer than
+	// the session's lock_timeout, or NOWAIT found it taken. Nothing was
+	// wrong with the request; another transaction held what it needed. Only
+	// the caller that took the lock knows who holds it, so it is the caller's
+	// to tell the client, not a code this package maps on its own.
+	LockNotAvailable
 )
 
 // SQLSTATE codes, named so call sites read as intent rather than digits.
@@ -63,6 +70,7 @@ const (
 	codeCheckViolation      = "23514"
 	codeSerializationFail   = "40001"
 	codeDeadlockDetected    = "40P01"
+	codeLockNotAvailable    = "55P03"
 )
 
 // Classify returns the Kind of err, unwrapping as needed. Unknown for
@@ -83,6 +91,8 @@ func Classify(err error) Kind {
 		return NotNullViolation
 	case codeSerializationFail, codeDeadlockDetected:
 		return SerializationFailure
+	case codeLockNotAvailable:
+		return LockNotAvailable
 	default:
 		return Unknown
 	}
@@ -147,6 +157,18 @@ func Column(err error) string {
 		return ""
 	}
 	return pgErr.ColumnName
+}
+
+// Detail returns the DETAIL a Postgres error carries, or "" when err is not
+// a Postgres error or carries none. A trigger of Paladin's sets it as a field
+// of its refusal where the caller needs a fact the message only words
+// (migration 137: the storage migration's state).
+func Detail(err error) string {
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) {
+		return ""
+	}
+	return pgErr.Detail
 }
 
 // ConstraintIs reports whether err is a Postgres error raised by the named

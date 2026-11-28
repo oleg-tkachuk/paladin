@@ -114,6 +114,21 @@ describe("StorageMigrationCard", () => {
     resourceVersion,
   });
 
+  it("shows the collection the rules refused to bind back", async () => {
+    h.getMig.mockResolvedValue({
+      ...status("moving"),
+      refusedCollection: "docs",
+    });
+
+    render(<StorageMigrationCard tenantId="t-1" storageLayout="dedicated" />);
+
+    expect(
+      await screen.findByText(
+        /Collection "docs" cannot be bound to the source bucket again/,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("cancels a moving migration at the version read, after a confirmation that warns", async () => {
     const cancelled = {
       ...status("rolling_back", "8"),

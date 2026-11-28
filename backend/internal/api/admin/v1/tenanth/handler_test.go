@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -1116,6 +1117,26 @@ func TestMigrateTenantStorageLayout(t *testing.T) {
 		_, err := NewHandler(fr, allow()).MigrateTenantStorageLayout(adminCtx(tid), tid, "other-backend", 0)
 		wantCode(t, err, connect.CodeFailedPrecondition)
 	})
+
+	// A failed migration whose dedicated bucket was deleted names no target
+	// (migration 135): a retry takes the backend asked for, or the source's.
+	for requested, want := range map[string]string{"other-backend": "other-backend", "": "src-backend"} {
+		t.Run("target deleted, retried asking for "+strconv.Quote(requested), func(t *testing.T) {
+			fr := &fakeRepo{
+				getFn: sharedTenant,
+				getMigrationFn: func(_ context.Context, id uuid.UUID) (StorageMigration, error) {
+					return StorageMigration{TenantID: id, State: StorageMigrationFailed}, nil
+				},
+				sourceBucketFn: func(context.Context, uuid.UUID) (string, string, error) { return "src-backend", "src-bucket", nil },
+			}
+			if _, err := NewHandler(fr, allow()).MigrateTenantStorageLayout(adminCtx(tid), tid, requested, 0); err != nil {
+				t.Fatalf("retry: %v", err)
+			}
+			if got := fr.lastStartArgs.TargetBackendName; got != want {
+				t.Errorf("retry targeted %q, want %q", got, want)
+			}
+		})
+	}
 
 	// The repository's answers under its lock, which decide a race the
 	// handler's own read cannot.

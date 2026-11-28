@@ -185,6 +185,40 @@ func TestStorageMigrationInFlightHoldsItsBuckets(t *testing.T) {
 	}
 }
 
+// A delete refused for a migration in flight names the migration's state and
+// the way out, and reads the same whether the reference check refuses it or
+// the database's guard does in a race past the check.
+func TestStorageMigrationHoldNamesTheWayOut(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := seedPublicMigrationFixture(t, ctx)
+	f.addCollection(t, ctx, "docs", f.private, false)
+	f.enterMoving(t, ctx)
+	want := (&admindomain.StorageMigrationHoldError{Bucket: f.dedicated, States: []string{migstate.Moving}}).Error()
+
+	refs, err := adapters.NewBucketRepoV2(sqlc.New(f.pool), f.pool).CountBucketReferences(
+		auth.WithCrossTenantRead(ctx), f.backend, f.dedicated)
+	if err != nil {
+		t.Fatalf("count references: %v", err)
+	}
+	var counted *admindomain.StorageMigrationHoldError
+	for _, r := range refs {
+		if r.Relation == admindomain.RelationTenantStorageMigration {
+			counted = &admindomain.StorageMigrationHoldError{Bucket: f.dedicated, States: r.States}
+		}
+	}
+	if counted == nil || counted.Error() != want {
+		t.Fatalf("the reference check's refusal %v, want %q", counted, want)
+	}
+
+	app := rlsPool(t, ctx, f.pool)
+	f.emptyTenant(t, ctx)
+	err = f.deleteBucket(ctx, adapters.NewBucketRepoV2(sqlc.New(app), app), f.dedicated)
+	if !errors.Is(err, admindomain.ErrConflict) || err.Error() != want {
+		t.Fatalf("the guard's refusal %q (%v), want %q as ErrConflict", err, err, want)
+	}
+}
+
 // The database's guard and the reference check agree with
 // migstate.HoldsBuckets on every state: the trigger lists the states in SQL,
 // so this is what keeps the two lists one.

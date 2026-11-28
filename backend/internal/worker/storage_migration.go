@@ -157,6 +157,11 @@ type StorageMigration struct {
 	// Attempts counts the migration's failures; a retry keeps it, so it tells
 	// one attempt from the next.
 	Attempts int32
+	// RefusedCollection is the collection the schema last refused to rebind,
+	// taking a switch of the tenant's uploads back; "" when none is refused.
+	// RefusedAt is when the worker met it, zero with it.
+	RefusedCollection string
+	RefusedAt         time.Time
 }
 
 // MigrationRead is a migration as the worker read it: which tenant's, in what
@@ -318,6 +323,11 @@ type MigrationRepo interface {
 	// points the tenant's uploads from target back at source, with the shared
 	// layout and the target's write deadline.
 	StartRollback(ctx context.Context, at MigrationRead, reason string, target, source MigrationBucket, writeWindow time.Duration) (Repointed, error)
+	// RecordRefusal records that the schema refused to rebind collection at
+	// when, on a transaction of its own: the refused one changed nothing.
+	// Neither the state nor the version moves. The next switch that goes
+	// through forgets it.
+	RecordRefusal(ctx context.Context, at MigrationRead, collection string, when time.Time) error
 	// FinishRollback moves rolling_back -> failed, keeping the reason; the
 	// failed migration's passes go on until at least settleWindow from now.
 	FinishRollback(ctx context.Context, at MigrationRead, settleWindow time.Duration) error
@@ -386,6 +396,12 @@ func rebindReason(err error) string {
 const (
 	DefaultStorageMigrationInterval = 30 * time.Second
 	DefaultStorageMigrationBatch    = 100
+	// DefaultRefusedRebindBackoff is how long a migration whose rebind the
+	// schema refused is left alone before the worker tries again. A refusal
+	// does not pass on its own — an operator changes the collection or the
+	// bucket, or cancels — so trying every tick only repeats the log line;
+	// this is how soon such a fix is picked up without a cancel.
+	DefaultRefusedRebindBackoff = 10 * time.Minute
 	// activeMigrationsPerTick bounds the migrations one tick advances.
 	activeMigrationsPerTick = 50
 )
@@ -414,6 +430,10 @@ type StorageMigrationWorker struct {
 	// Wired from source_copy_retention, the bound the forward direction gives
 	// the same request before its irreversible step (ADR-0051 amendment).
 	RollbackSettleWindow time.Duration
+	// RefusedRebindBackoff is how long a migration whose rebind the schema
+	// refused waits before the worker tries it again;
+	// DefaultRefusedRebindBackoff when zero.
+	RefusedRebindBackoff time.Duration
 	Interval             time.Duration
 	CopyBatch            int
 	Logger               *zap.Logger
@@ -474,6 +494,12 @@ func (w *StorageMigrationWorker) Tick(ctx context.Context) error {
 }
 
 func (w *StorageMigrationWorker) advance(ctx context.Context, m StorageMigration) error {
+	if until := m.RefusedAt.Add(w.refusedBackoff()); !m.RefusedAt.IsZero() && w.now().Before(until) {
+		w.log().Debug("the schema refused to rebind a collection; the migration waits for the back-off",
+			zap.String("tenant_id", m.TenantID.String()), zap.String("state", m.State),
+			zap.String("collection", m.RefusedCollection), zap.Time("retry_at", until))
+		return nil
+	}
 	switch m.State {
 	case MigStateProvisioning:
 		return w.stepProvisioning(ctx, m)
@@ -560,11 +586,14 @@ func (w *StorageMigrationWorker) pass(ctx context.Context, m StorageMigration) e
 	log := w.log().With(zap.String("tenant_id", m.TenantID.String()), zap.String("state", m.State),
 		zap.String("from_bucket", from.Bucket), zap.String("to_bucket", to.Bucket))
 	rp, err := w.Repo.Repoint(ctx, m.Read(), from, to, layout, w.WriteWindow)
-	if err != nil {
-		if errors.Is(err, ErrRebindRefused) && m.State == MigStateMoving {
-			log.Error("the schema refuses to move a collection; rolling the migration back", zap.Error(err))
-			return w.rollBack(ctx, m, rebindReason(err))
-		}
+	switch {
+	case errors.Is(err, ErrRebindRefused) && m.State == MigStateMoving:
+		log.Error("the schema refuses to move a collection; rolling the migration back", zap.Error(err))
+		return w.rollBack(ctx, m, rebindReason(err))
+	case errors.Is(err, ErrRebindRefused):
+		// Nothing to roll back to: rolling back already, or past it.
+		return w.refused(ctx, m, err, zap.String("to_bucket", to.Bucket))
+	case err != nil:
 		return fmt.Errorf("point the tenant's uploads at %s: %w", to.Bucket, err)
 	}
 	if rp.Changed() {
@@ -680,6 +709,10 @@ func (w *StorageMigrationWorker) settle(ctx context.Context, log *zap.Logger, m 
 func (w *StorageMigrationWorker) rollBack(ctx context.Context, m StorageMigration, reason string) error {
 	w.forgetPass(m.TenantID)
 	rp, err := w.Repo.StartRollback(ctx, m.Read(), reason, m.Target, m.Source, w.WriteWindow)
+	if errors.Is(err, ErrRebindRefused) {
+		// The transition took itself back: the migration is still moving.
+		return w.refused(ctx, m, err, zap.String("to_bucket", m.Source.Bucket), zap.String("rollback_reason", reason))
+	}
 	if err != nil {
 		return fmt.Errorf("start the rollback: %w", err)
 	}
@@ -688,6 +721,37 @@ func (w *StorageMigrationWorker) rollBack(ctx context.Context, m StorageMigratio
 		zap.String("source_bucket", m.Source.Bucket), zap.String("target_bucket", m.Target.Bucket),
 		zap.Strings("collections_repointed", rp.Collections), zap.Bool("default_binding_repointed", rp.DefaultBinding))
 	return nil
+}
+
+// refused records a rebind the schema refused, err, on m and backs the
+// migration off (ADR-0051, amendment of 2026-11-28): the refused transaction
+// changed nothing, and trying again every tick cannot change the answer. Its
+// first refusal of a collection is logged at Error, a repeat after the
+// back-off at Warn. fields say what the switch was for.
+func (w *StorageMigrationWorker) refused(ctx context.Context, m StorageMigration, err error, fields ...zap.Field) error {
+	rr, ok := errors.AsType[*RebindRefusedError](err)
+	if !ok {
+		return fmt.Errorf("point the tenant's uploads: %w", err)
+	}
+	if rerr := w.Repo.RecordRefusal(ctx, m.Read(), rr.Collection, w.now()); rerr != nil {
+		return fmt.Errorf("record the refused rebind of %q: %w", rr.Collection, rerr)
+	}
+	log := w.log().With(append(fields, zap.String("tenant_id", m.TenantID.String()), zap.String("state", m.State),
+		zap.String("collection", rr.Collection), zap.Duration("backoff", w.refusedBackoff()), zap.Error(err))...)
+	if m.RefusedCollection != rr.Collection {
+		log.Error("the schema refuses to rebind a collection; the migration waits for the back-off before trying again: " +
+			"change what refuses it, or cancel the migration")
+		return nil
+	}
+	log.Warn("the schema still refuses to rebind the collection; the migration waits for the back-off again")
+	return nil
+}
+
+func (w *StorageMigrationWorker) refusedBackoff() time.Duration {
+	if w.RefusedRebindBackoff > 0 {
+		return w.RefusedRebindBackoff
+	}
+	return DefaultRefusedRebindBackoff
 }
 
 // moveBytes copies c's bytes from the bucket being emptied into the one

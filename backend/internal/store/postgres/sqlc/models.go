@@ -846,6 +846,8 @@ type TenantStorageMigration struct {
 	SettleAfter             pgtype.Timestamptz `json:"settle_after"`
 	SettledAt               pgtype.Timestamptz `json:"settled_at"`
 	ResourceVersion         int64              `json:"resource_version"`
+	RefusedCollection       string             `json:"refused_collection"`
+	RefusedAt               pgtype.Timestamptz `json:"refused_at"`
 }
 
 type User struct {

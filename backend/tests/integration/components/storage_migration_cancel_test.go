@@ -5,8 +5,12 @@ package components
 import (
 	"context"
 	"errors"
+	"strconv"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/tenanth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/adapters"
@@ -163,6 +167,124 @@ func TestStorageMigrationCancelRefusals(t *testing.T) {
 		if _, err := f.cancel(ctx, f.status(t, ctx).ResourceVersion); !errors.Is(err, tenanth.ErrStorageMigrationNotCancellable) {
 			t.Errorf("cancel of a %s migration: %v, want ErrStorageMigrationNotCancellable", state, err)
 		}
+	}
+}
+
+// busyLockTimeout is the lock_timeout the cancel runs with while a move holds
+// the migration row: far shorter than the move, so the cancel gives up first.
+const busyLockTimeout = 100 * time.Millisecond
+
+// A cancel that waits out its lock timeout behind a move in flight is
+// refused as busy — the move's own text, nothing of the driver's — and
+// changes nothing; once the move commits, the same cancel applies.
+func TestStorageMigrationCancelWaitsOutAMove(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := seedPublicMigrationFixture(t, ctx)
+	f.addCollection(t, ctx, "docs", f.private, false)
+	m := f.enterMoving(t, ctx)
+	read := f.status(t, ctx)
+
+	cfg := f.pool.Config().Copy()
+	cfg.ConnConfig.RuntimeParams["lock_timeout"] = strconv.FormatInt(busyLockTimeout.Milliseconds(), 10)
+	short, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatalf("open the short-timeout pool: %v", err)
+	}
+	t.Cleanup(short.Close)
+
+	holding, release := make(chan struct{}), make(chan struct{})
+	moved := make(chan error, 1)
+	candidate := worker.MoveCandidate{ID: f.objectID(t, ctx, "docs", "obj-1")}
+	go func() {
+		repo := adapters.NewStorageMigrationRepo(sqlc.New(f.pool), f.pool)
+		_, err := repo.MoveObject(ctx, m.Read(), m.Source, m.Target, candidate,
+			func(context.Context, worker.MoveCandidate) (string, error) {
+				close(holding)
+				<-release
+				return "", nil
+			})
+		moved <- err
+	}()
+	select {
+	case <-holding:
+	case err := <-moved:
+		t.Fatalf("the move ended without holding the migration row: %v", err)
+	}
+
+	_, err = adapters.NewTenantRepo(sqlc.New(short), short).CancelStorageMigration(ctx, f.tenant, read.ResourceVersion, cancelReason)
+	close(release)
+	if !errors.Is(err, tenanth.ErrStorageMigrationBusy) {
+		t.Fatalf("cancel behind a move = %v, want ErrStorageMigrationBusy", err)
+	}
+	if err.Error() != tenanth.ErrStorageMigrationBusy.Error() {
+		t.Errorf("cancel refused with %q, want the busy text alone", err.Error())
+	}
+	if err := <-moved; err != nil {
+		t.Fatalf("the move: %v", err)
+	}
+	if state := f.migrationState(t, ctx); state != worker.MigStateMoving {
+		t.Fatalf("a busy cancel moved the migration to %s", state)
+	}
+	if _, err := f.cancel(ctx, read.ResourceVersion); err != nil {
+		t.Fatalf("cancel after the move: %v", err)
+	}
+}
+
+// A rollback the schema refuses to switch back is reported as what it is:
+// the worker records the collection and leaves the migration alone for the
+// back-off, and the operator's cancel is refused naming it, the record kept.
+// The schema refuses because the migration's source is a public bucket, and
+// a private collection may not bind to one.
+func TestStorageMigrationRefusedRollback(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := seedPublicMigrationFixture(t, ctx)
+	f.addCollection(t, ctx, "docs", f.private, false)
+	if _, err := sqlc.New(f.pool).CreateStorageMigration(ctx, pgtype.UUID{Bytes: f.tenant, Valid: true},
+		f.backend, f.public, f.backend, f.private, 0); err != nil {
+		t.Fatalf("create migration: %v", err)
+	}
+	mustExec(t, ctx, f.pool, `UPDATE tenant_storage_migrations SET state = 'moving' WHERE tenant_id = $1`, f.tenant)
+	// The target leaving ready is what makes the worker roll back.
+	mustExec(t, ctx, f.pool, `UPDATE buckets SET provision_state = 'failed' WHERE name = $1`, f.private)
+	read := f.status(t, ctx)
+
+	w := f.deadlinesWorker(time.Now)
+	f.tick(t, ctx, w)
+	got := f.status(t, ctx)
+	if got.State != worker.MigStateMoving || got.RefusedCollection != "docs" || got.ResourceVersion != read.ResourceVersion {
+		t.Fatalf("after a refused rollback: state %s, refused %q, version %d; want moving, docs, %d",
+			got.State, got.RefusedCollection, got.ResourceVersion, read.ResourceVersion)
+	}
+	if m := f.active(t, ctx); m.RefusedAt.IsZero() {
+		t.Fatal("the worker lists no time for the refusal it is to back off from")
+	}
+
+	// The cancel records the refusal itself, not only the worker.
+	mustExec(t, ctx, f.pool, `UPDATE tenant_storage_migrations SET refused_collection = '', refused_at = NULL
+		WHERE tenant_id = $1`, f.tenant)
+	_, err := f.cancel(ctx, read.ResourceVersion)
+	if rr, ok := errors.AsType[*tenanth.RollbackRefusedError](err); !ok || rr.Collection != "docs" {
+		t.Fatalf("cancel = %v, want the rollback refused naming docs", err)
+	}
+	got = f.status(t, ctx)
+	if got.State != worker.MigStateMoving || got.RefusedCollection != "docs" {
+		t.Fatalf("after a refused cancel: state %s, refused %q; want moving, docs", got.State, got.RefusedCollection)
+	}
+	if bucket := f.boundTo(t, ctx, "docs"); bucket != f.private {
+		t.Errorf("docs bound to %s after a refused cancel, want %s", bucket, f.private)
+	}
+
+	// Once nothing refuses it — here the collection is gone — the worker's
+	// next try past the back-off rolls back, and the record is forgotten.
+	mustExec(t, ctx, f.pool, `DELETE FROM objects WHERE tenant_id = $1`, f.tenant)
+	mustExec(t, ctx, f.pool, `DELETE FROM collections WHERE tenant_id = $1 AND name = 'docs'`, f.tenant)
+	f.tick(t, ctx, f.deadlinesWorker(func() time.Time { return time.Now().Add(worker.DefaultRefusedRebindBackoff) }))
+	got = f.status(t, ctx)
+	if got.State != worker.MigStateRollingBack || got.RefusedCollection != "" {
+		t.Fatalf("after the back-off with nothing refusing: state %s, refused %q; want rolling_back, none",
+			got.State, got.RefusedCollection)
 	}
 }
 

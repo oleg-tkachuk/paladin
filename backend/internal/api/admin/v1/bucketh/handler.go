@@ -792,15 +792,28 @@ type DeleteBucketInput struct {
 // tenant_default_bindings", or "" when nothing holds the bucket. Relation
 // names are the table names on purpose: they are what the constraint error
 // would have said, what the operator can query, and what stays true when the
-// API's vocabulary and the schema's drift apart.
+// API's vocabulary and the schema's drift apart. Storage migrations are left
+// to migrationHold, which says what to do about them.
 func heldBy(refs []admindomain.BucketReference) string {
 	var parts []string
 	for _, r := range refs {
-		if r.Count > 0 {
+		if r.Count > 0 && r.Relation != admindomain.RelationTenantStorageMigration {
 			parts = append(parts, fmt.Sprintf("%d %s", r.Count, admindomain.RelationNoun(r.Relation)))
 		}
 	}
 	return strings.Join(parts, ", ")
+}
+
+// migrationHold is the refusal of a delete of bucket while storage migrations
+// the worker still drives hold it — their states, the way out, and whatever
+// else holds it — or nil when none does.
+func migrationHold(bucket string, refs []admindomain.BucketReference) error {
+	for _, r := range refs {
+		if r.Relation == admindomain.RelationTenantStorageMigration && r.Count > 0 {
+			return &admindomain.StorageMigrationHoldError{Bucket: bucket, States: r.States, Others: heldBy(refs)}
+		}
+	}
+	return nil
 }
 
 func (h *Handler) DeleteBucket(ctx context.Context, in DeleteBucketInput) error {
@@ -893,6 +906,11 @@ func (h *Handler) deletable(ctx context.Context, in DeleteBucketInput, stored ad
 		auth.WithCrossTenantRead(ctx), in.BackendID, in.BucketName)
 	if err != nil {
 		return rpcerr.New(connect.CodeInternal, fmt.Errorf("count references to bucket: %w", err))
+	}
+	if hold := migrationHold(in.BucketName, refs); hold != nil {
+		// A migration cannot be removed: the refusal says its state and the
+		// way out, as the database's guard does in a race past this count.
+		return hold
 	}
 	if held := heldBy(refs); held != "" {
 		return connect.Errorf(connect.CodeFailedPrecondition,

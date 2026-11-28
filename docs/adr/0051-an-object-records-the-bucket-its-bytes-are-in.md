@@ -5,7 +5,8 @@
   write deadline (see Amendment). Amended 2026-11-25: a rolled-back
   migration keeps passing after it fails, an operator can cancel a
   migration, and the switch and what a finished migration holds were
-  corrected after a live run (see the later amendments).
+  corrected after a live run (see the later amendments). Amended
+  2026-11-28: a rebind the schema refuses is recorded and backed off.
   Supersedes the storage-migration parts of
   [ADR-0015](0015-per-tenant-bucket-layout.md): Phase 3 and the migration
   addenda of 2026-11-24.
@@ -423,6 +424,13 @@ write read before it — a move, a pass's record, a transition — matches nothi
   transaction holding the migration row as read, `FOR SHARE` as a move does:
   the cancel waits for a delete in flight, and no delete read before it runs
   after it.
+- **A cancel that waits too long.** A move or a delete holds the row for the
+  length of one copy, and the cancel waits for it no longer than the pool's
+  `lock_timeout`. Past it the cancel changes nothing and answers
+  `UNAVAILABLE`, naming the move in flight, so the caller retries. Only the
+  cancel's lock on the migration row is mapped so: `lock_timeout` is the
+  same for every statement, and a lock timeout elsewhere has another holder
+  that only its own caller can name.
 - **Not an agent's tool.** The MCP bridge exposes no storage-migration RPC;
   moving a tenant's storage stays an operator's decision, like the tenant
   lifecycle in `DefaultAlwaysDeny`.
@@ -449,7 +457,11 @@ write read before it — a move, a pass's record, a transition — matches nothi
   `completed`, `rolling_back` (`migstate.HoldsBuckets`). A `failed` migration,
   settled or not, holds none: what it may still pass back is an object
   placed, an upload anchored or a collection bound in the target, and each
-  holds the bucket by its own reference. The status of a migration whose
+  holds the bucket by its own reference. A delete refused for such a
+  migration names its state and the way out — cancel it, or let it finish —
+  alike at the handler's reference count and at the trigger, which carries
+  the relation and the state as fields of its refusal (migration 137,
+  amended 2026-11-28). The status of a migration whose
   bucket is gone names none, and a retry provisions the dedicated bucket
   anew.
 - **A purge waits for the migration.** `PreviewPurgeTenant` reports a
@@ -462,3 +474,38 @@ write read before it — a move, a pass's record, a transition — matches nothi
   a second PUT through the same URL is refused and cannot write other bytes.
   A POST cannot carry the condition, and a store may ignore it, so the
   settle's different-ETag case stays.
+
+## Amendment (2026-11-28): a rebind the schema refuses is recorded and backed off
+
+A switch of the tenant's uploads rebinds every collection on one
+transaction, so a collection the bucket rules refuse (`23514`, a
+`*worker.RebindRefusedError`) takes the whole switch back. Moving forward,
+the worker rolls back on it, as before. The rollback itself, and a pass of a
+rollback, have nowhere further to go: the worker retried them every tick,
+logged at Warn, and an operator's cancel answered `Internal`.
+
+- **Recorded.** The refused collection is recorded on the migration
+  (`refused_collection`, `refused_at`, migration 136) on a statement of its
+  own, the refused transaction having aborted, and is reported as
+  `StorageMigrationStatus.refused_collection`. Neither the state nor
+  `resource_version` moves: nothing else changed, and a cancel decided on the
+  version read before still applies. The next switch that goes through — a
+  rollback the worker or a cancel starts, or a pass's repoint — clears it, as
+  a retry does.
+- **Backed off, not parked.** The worker leaves such a migration alone for
+  `worker.DefaultRefusedRebindBackoff` (ten minutes) after the refusal, then
+  tries again. A new state would have to be added to every list of states the
+  schema, the worker and the console keep; a back-off keeps the state, needs
+  no operator to resume the migration once what refused the collection
+  changes, and still turns a log line a tick into one an interval. The first
+  refusal of a collection is logged at Error with the collection and the
+  schema's refusal; a repeat after the back-off, at Warn.
+- **The cancel says so.** A cancel whose rollback is refused is
+  `FAILED_PRECONDITION` naming the collection, records it on the migration as
+  the worker does, and changes nothing else: the transition and the rebinds
+  run on a savepoint, rolled back before the record is written.
+- **What it does not do.** A refusal is the schema's verdict: no rebind is
+  forced past it, and no collection is left behind on the bucket being
+  emptied. The way out is to change what refuses the collection — its
+  bucket's rules, or the collection — and let the back-off run out, or cancel
+  again.

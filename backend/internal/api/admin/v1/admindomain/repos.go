@@ -101,6 +101,9 @@ type BackendRepository interface {
 type BucketReference struct {
 	Relation string
 	Count    int64
+	// States is the state of each row, for a relation whose rows have one
+	// the caller is told: the storage migrations holding the bucket.
+	States []string
 }
 
 // BucketGrant is a tenant other than its owner that may bind collections to a

@@ -241,6 +241,10 @@ type StorageMigration struct {
 	// RepointedCollections are the collections a cancel pointed back at the
 	// source; set by CancelStorageMigration only, for its log.
 	RepointedCollections []string
+	// RefusedCollection is the collection the schema last refused to rebind,
+	// holding a switch of the tenant's uploads back (a rollback, the
+	// worker's or a cancel's); "" when none is refused.
+	RefusedCollection string
 }
 
 // ErrTenantMigrating is returned by Repository.Purge while the tenant's
@@ -255,6 +259,58 @@ var ErrTenantMigrating = errors.New(
 // a migration whose state takes no cancel (migstate.CancelTo): rolling back
 // already, failed, or cleaned.
 var ErrStorageMigrationNotCancellable = errors.New("storage migration cannot be cancelled in its state")
+
+// ErrStorageMigrationBusy is returned by CancelStorageMigration when the
+// migration row stayed held past the lock timeout: a worker's object move,
+// or a cleanup's delete, holds it shared for the length of one copy. Nothing
+// changed, and the cancel applies once that ends: the handler answers it
+// Unavailable, which a client retries. A refusal, not a server fault.
+var ErrStorageMigrationBusy error = &busyRefusal{
+	msg: "the storage migration is held by an object move or a cleanup delete in flight; retry the cancel",
+}
+
+// ErrStorageMigrationRollbackRefused is returned by CancelStorageMigration,
+// as a *RollbackRefusedError, when the schema refuses to bind a collection
+// back to the source: nothing moved, and the migration records the
+// collection (StorageMigration.RefusedCollection).
+var ErrStorageMigrationRollbackRefused = errors.New("storage migration cannot roll back")
+
+// rollbackRefusedText is what a refused rollback tells the caller: the
+// collection, and the way out.
+const rollbackRefusedText = "%v: collection %q cannot be bound to the source bucket again; " +
+	"change what refuses it, then cancel again"
+
+// RollbackRefusedError is ErrStorageMigrationRollbackRefused for one
+// collection. Its text names the collection alone; the schema's refusal is
+// its cause, for the log.
+type RollbackRefusedError struct {
+	Collection string
+	// Cause is the schema's refusal: the log's, never the caller's.
+	Cause error
+}
+
+// RollbackRefused is the schema refusing, for cause, to bind collection back
+// to the source.
+func RollbackRefused(collection string, cause error) error {
+	return &RollbackRefusedError{Collection: collection, Cause: cause}
+}
+
+func (e *RollbackRefusedError) Error() string {
+	return fmt.Sprintf(rollbackRefusedText, ErrStorageMigrationRollbackRefused, e.Collection)
+}
+
+func (e *RollbackRefusedError) Unwrap() []error {
+	return []error{ErrStorageMigrationRollbackRefused, e.Cause}
+}
+
+// busyRefusal is a verdict on the migration's state answered Unavailable, so
+// the failure log logs it as a refusal (rpcerr.Refusal).
+type busyRefusal struct{ msg string }
+
+func (e *busyRefusal) Error() string { return e.msg }
+
+// Refuses marks the refusal; it does nothing.
+func (*busyRefusal) Refuses() {}
 
 // ErrStorageMigrationExists is returned by StartStorageMigration when the
 // tenant already has a migration that is not 'failed' — in flight, completed
@@ -797,7 +853,9 @@ func (h *Handler) readAsTenant(ctx context.Context, t Tenant, callerTenant uuid.
 //     the same bytes, and the passes move whatever is in the source.
 //   - The same target: a retry defaults to the failed attempt's backend and
 //     refuses a different one, so the bucket the failed attempt provisioned
-//     and partly filled is the one finished, not left behind.
+//     and partly filled is the one finished, not left behind. Once that
+//     bucket is deleted there is nothing to finish: the retry takes the
+//     backend asked for, or the source's.
 //   - Exactly one retry wins: the repository takes a lock on the tenant and
 //     resets the row only while it is still 'failed'.
 func (h *Handler) MigrateTenantStorageLayout(ctx context.Context, tenantID uuid.UUID, targetBackendID string, cleanupRetentionSeconds int64) (*StorageMigration, error) {
@@ -906,7 +964,9 @@ func DedicatedBucketName(tenantID uuid.UUID) string {
 // retryTarget is the backend a migration goes to, given the tenant's latest
 // migration (prev, or prevErr ErrStorageMigrationNotFound when it has none)
 // and the backend the caller asked for, "" for none. Only a failed migration may be retried,
-// and only on the backend it targeted.
+// and only on the backend it targeted while its dedicated bucket is there; once
+// that bucket is deleted the status names no target, and a retry takes the
+// backend asked for — "" for none, which the caller resolves to the source's.
 func retryTarget(prev StorageMigration, prevErr error, requested string) (string, error) {
 	switch {
 	case errors.Is(prevErr, ErrStorageMigrationNotFound):
@@ -918,6 +978,11 @@ func retryTarget(prev StorageMigration, prevErr error, requested string) (string
 			"%w (state %q); only a failed migration can be retried", ErrStorageMigrationExists, prev.State))
 	case requested == "":
 		return prev.TargetBackendName, nil
+	case prev.TargetBackendName == "":
+		// Its dedicated bucket was deleted after it failed (migration 135):
+		// nothing is left on any backend to finish, so the retry goes where
+		// it is asked.
+		return requested, nil
 	case requested != prev.TargetBackendName:
 		return "", connect.Errorf(connect.CodeFailedPrecondition,
 			"the failed migration targeted backend %q; a retry finishes it there, not on %q",
@@ -1006,6 +1071,20 @@ func (h *Handler) CancelTenantStorageMigration(ctx context.Context, tenantID uui
 	case errors.Is(err, ErrStorageMigrationNotCancellable):
 		log.Warn("storage migration cancel refused", zap.Error(err))
 		return nil, rpcerr.New(connect.CodeFailedPrecondition, err)
+	case errors.Is(err, ErrStorageMigrationRollbackRefused):
+		fields := []zap.Field{zap.Error(err)}
+		if rr, ok := errors.AsType[*RollbackRefusedError](err); ok {
+			fields = append(fields, zap.String("collection", rr.Collection), zap.NamedError("cause", rr.Cause))
+		}
+		log.Warn("storage migration cancel refused: the schema refuses to bind a collection back to the source; recorded on the migration",
+			fields...)
+		return nil, rpcerr.New(connect.CodeFailedPrecondition, err)
+	case errors.Is(err, ErrStorageMigrationBusy):
+		// Its text is the sentinel's alone (the adapter withholds the
+		// driver's), and the log line keeps the driver's error.
+		log.Warn("storage migration cancel refused: the migration is held by a move in flight; the caller retries",
+			zap.Error(err))
+		return nil, rpcerr.New(connect.CodeUnavailable, err)
 	case errors.Is(err, ErrVersionMismatch) || errors.Is(err, ErrStorageMigrationNotFound):
 		log.Warn("storage migration cancel refused", zap.Error(err))
 		return nil, apiutil.MapError(err)

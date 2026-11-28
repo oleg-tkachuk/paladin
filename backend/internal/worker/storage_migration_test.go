@@ -9,6 +9,10 @@ import (
 	"time"
 	"uuid"
 
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
+	"go.uber.org/zap/zaptest/observer"
+
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
 	"github.com/oleg-tkachuk/paladin/backend/internal/migstate"
 )
@@ -16,14 +20,20 @@ import (
 // fakeMigRepo is an in-memory MigrationRepo: the migration, the provision
 // states of its buckets, the movable objects, and what each call did.
 type fakeMigRepo struct {
-	m           StorageMigration
-	provision   map[string]string
-	movable     []MoveCandidate
-	cleanable   []ObjectRef
-	holds       MigrationHolds
-	failedRuns  int32
-	moveErr     error
-	repointErr  error
+	m          StorageMigration
+	provision  map[string]string
+	movable    []MoveCandidate
+	cleanable  []ObjectRef
+	holds      MigrationHolds
+	failedRuns int32
+	moveErr    error
+	repointErr error
+	// rollbackErr is what StartRollback answers; nil starts it.
+	rollbackErr error
+	// rollbacks counts the StartRollback calls, refused or not.
+	rollbacks int
+	// refusals are the collections RecordRefusal recorded, in order.
+	refusals    []string
 	moved       []uuid.UUID
 	repoints    []string
 	transitions []string
@@ -129,7 +139,19 @@ func (f *fakeMigRepo) MarkCleaned(context.Context, MigrationRead) error {
 	return nil
 }
 
+// RecordRefusal records collection on the migration as the repository does,
+// so the next ListActive reads it back.
+func (f *fakeMigRepo) RecordRefusal(_ context.Context, _ MigrationRead, collection string, at time.Time) error {
+	f.refusals = append(f.refusals, collection)
+	f.m.RefusedCollection, f.m.RefusedAt = collection, at
+	return nil
+}
+
 func (f *fakeMigRepo) StartRollback(_ context.Context, _ MigrationRead, reason string, target, source MigrationBucket, _ time.Duration) (Repointed, error) {
+	f.rollbacks++
+	if f.rollbackErr != nil {
+		return Repointed{}, f.rollbackErr
+	}
 	f.transitions = append(f.transitions, MigStateRollingBack)
 	f.reasons = append(f.reasons, reason)
 	f.repoints = append(f.repoints, target.Bucket+">"+source.Bucket+":"+LayoutShared)
@@ -627,6 +649,90 @@ func TestAFailedMoveIsRetried(t *testing.T) {
 	}
 	if len(repo.moved) != 1 {
 		t.Fatalf("moved %d, want the object retried and moved", len(repo.moved))
+	}
+}
+
+// refusingWorker is a worker on repo whose clock reads *now, logging to an
+// observer.
+func refusingWorker(repo *fakeMigRepo, now *time.Time) (*StorageMigrationWorker, *observer.ObservedLogs) {
+	core, logs := observer.New(zapcore.DebugLevel)
+	w := newMigWorker(repo, newStore())
+	w.Logger, w.Now = zap.New(core), func() time.Time { return *now }
+	return w, logs
+}
+
+// errorLines counts the lines at Error that name collection.
+func errorLines(logs *observer.ObservedLogs, collection string) int {
+	n := 0
+	for _, e := range logs.FilterLevelExact(zapcore.ErrorLevel).All() {
+		if e.ContextMap()["collection"] == collection {
+			n++
+		}
+	}
+	return n
+}
+
+// A rollback the schema refuses to switch back is recorded with its
+// collection and logged at Error once; the worker leaves the migration alone
+// for the back-off rather than every tick, and tries again after it.
+func TestARefusedRollbackIsRecordedAndBackedOff(t *testing.T) {
+	now := time.Now()
+	repo := &fakeMigRepo{
+		m:           newMigration(MigStateMoving),
+		provision:   map[string]string{"dedicated": bucketgate.ProvisionDeleting},
+		rollbackErr: RebindRefused("docs", errors.New("check violation")),
+	}
+	w, logs := refusingWorker(repo, &now)
+	for range 3 {
+		if err := w.Tick(context.Background()); err != nil {
+			t.Fatalf("a refused rollback is reported as a step to retry: %v", err)
+		}
+	}
+	if repo.rollbacks != 1 || fmt.Sprint(repo.refusals) != "[docs]" || len(repo.transitions) != 0 {
+		t.Fatalf("rollbacks %d, refusals %v, transitions %v; want one refused try, recorded, nothing moved",
+			repo.rollbacks, repo.refusals, repo.transitions)
+	}
+	if n := errorLines(logs, "docs"); n != 1 {
+		t.Errorf("%d lines at Error name the collection, want 1", n)
+	}
+
+	now = now.Add(DefaultRefusedRebindBackoff)
+	if err := w.Tick(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if repo.rollbacks != 2 || len(repo.refusals) != 2 {
+		t.Fatalf("after the back-off: rollbacks %d, refusals %v; want the rollback tried again and recorded", repo.rollbacks, repo.refusals)
+	}
+	if n := errorLines(logs, "docs"); n != 1 {
+		t.Errorf("the same refusal again logged %d lines at Error, want still 1", n)
+	}
+
+	repo.rollbackErr = nil
+	now = now.Add(DefaultRefusedRebindBackoff)
+	if err := w.Tick(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(repo.transitions) != fmt.Sprint([]string{MigStateRollingBack}) {
+		t.Fatalf("transitions %v once the schema accepts, want the rollback", repo.transitions)
+	}
+}
+
+// A rollback's pass whose switch back the schema refuses is recorded and
+// backed off the same way.
+func TestARefusedReversePassIsRecordedAndBackedOff(t *testing.T) {
+	now := time.Now()
+	repo := &fakeMigRepo{m: newMigration(MigStateRollingBack), repointErr: RebindRefused("docs", errors.New("check violation"))}
+	w, logs := refusingWorker(repo, &now)
+	for range 3 {
+		if err := w.Tick(context.Background()); err != nil {
+			t.Fatalf("a refused switch back is reported as a step to retry: %v", err)
+		}
+	}
+	if len(repo.repoints) != 1 || fmt.Sprint(repo.refusals) != "[docs]" {
+		t.Fatalf("repoints %v, refusals %v; want one refused try, recorded", repo.repoints, repo.refusals)
+	}
+	if n := errorLines(logs, "docs"); n != 1 {
+		t.Errorf("%d lines at Error name the collection, want 1", n)
 	}
 }
 

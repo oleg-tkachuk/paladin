@@ -104,9 +104,12 @@ ON CONFLICT (tenant_id) DO UPDATE
 -- ADR-0051), once per direction: a regenerated or part URL for a row or
 -- session anchored there expires by it, and is refused past it, so a client
 -- that keeps asking for one cannot hold the migration open. The completion
--- does not wait for it: it waits for the anchors those URLs leave.
+-- does not wait for it: it waits for the anchors those URLs leave. Every
+-- switch of the tenant's uploads runs it after the rebinds went through, so
+-- it also forgets a refused rebind (RecordStorageMigrationRefusal).
 UPDATE tenant_storage_migrations
 SET writes_close_at = COALESCE(writes_close_at, now() + sqlc.arg('window')::interval),
+    refused_collection = '', refused_at = NULL,
     updated_at = now()
 WHERE tenant_id = sqlc.arg('tenant_id') AND state = sqlc.arg('from_state')
   AND attempts = sqlc.arg('attempts');
@@ -294,8 +297,22 @@ UPDATE tenant_storage_migrations
 SET state = sqlc.arg('to_state'), error = sqlc.arg('error'), attempts = attempts + 1,
     objects_copied = 0, failed_passes = 0, writes_close_at = NULL,
     completed_at = NULL, cleanup_after = NULL, cursor_collection = '', cursor_path = '',
+    refused_collection = '', refused_at = NULL,
     resource_version = resource_version + 1,
     updated_at = now()
+WHERE tenant_id = sqlc.arg('tenant_id') AND state = sqlc.arg('from_state')
+  AND attempts = sqlc.arg('attempts');
+
+-- name: RecordStorageMigrationRefusal :execrows
+-- The schema refused to rebind collection, taking a switch of the tenant's
+-- uploads back (ADR-0051, amendment of 2026-11-28): recorded on its own
+-- transaction, the refused one having aborted, for the operator to read and
+-- for the worker's back-off. Neither the state nor resource_version moves:
+-- nothing changed but what the status reports, and a cancel decided on the
+-- version read before still applies. refused_at is the recorder's clock, which
+-- the worker's back-off is measured on.
+UPDATE tenant_storage_migrations
+SET refused_collection = sqlc.arg('collection'), refused_at = sqlc.arg('refused_at'), updated_at = now()
 WHERE tenant_id = sqlc.arg('tenant_id') AND state = sqlc.arg('from_state')
   AND attempts = sqlc.arg('attempts');
 
@@ -428,6 +445,8 @@ SET source_bucket_id          = sb.id,
     cleaned_at                = NULL,
     settle_after              = NULL,
     settled_at                = NULL,
+    refused_collection        = '',
+    refused_at                = NULL,
     resource_version          = m.resource_version + 1,
     updated_at                = now()
 FROM buckets sb

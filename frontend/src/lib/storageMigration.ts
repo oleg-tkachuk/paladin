@@ -40,6 +40,18 @@ export function canCancelMigration(state: string): boolean {
   return CANCELLABLE_STATES.has(state);
 }
 
+/**
+ * What the console says about StorageMigrationStatus.refused_collection: the
+ * collection the bucket rules refused to bind back to the source, holding a
+ * rollback back. Null while none is refused.
+ */
+export function migrationRefusalText(refusedCollection: string): string | null {
+  if (!refusedCollection) {
+    return null;
+  }
+  return `Collection "${refusedCollection}" cannot be bound to the source bucket again, so the rollback cannot start. The worker tries again from time to time; change what refuses it, then cancel again.`;
+}
+
 /** What a cancel does to a migration in state, for its confirmation. */
 export function migrationCancelWarning(state: string): string {
   return state === MIGRATION_PROVISIONING

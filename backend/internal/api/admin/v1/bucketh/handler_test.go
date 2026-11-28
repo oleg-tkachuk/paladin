@@ -14,6 +14,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/admindomain"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/apiutil"
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
+	"github.com/oleg-tkachuk/paladin/backend/internal/migstate"
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
 )
 
@@ -535,6 +536,29 @@ func TestDeleteBucket_RefusesForANonCollectionHolder(t *testing.T) {
 	}
 	if msg := err.Error(); strings.Contains(msg, "0 collections") {
 		t.Errorf("relations with nothing in them must not be listed.\ngot: %v", msg)
+	}
+}
+
+// A bucket a storage migration holds is refused naming its state and the way
+// out, not "remove those first": a migration cannot be removed. What else
+// holds the bucket is still named.
+func TestDeleteBucket_RefusesForAStorageMigration(t *testing.T) {
+	hold := admindomain.StorageMigrationHoldError{Bucket: "acme", States: []string{migstate.Moving}, Others: "1 collections"}
+	repo := &fakeRepo{bucketRefs: []admindomain.BucketReference{
+		{Relation: admindomain.RelationCollections, Count: 1},
+		{Relation: admindomain.RelationTenantStorageMigration, Count: 1, States: hold.States},
+	}}
+	h := NewHandler(repo, okProvisioner{onBackend: true}, allowAuthorizer{})
+	err := h.DeleteBucket(ctxAs(apiutil.RoleBucketAdmin), DeleteBucketInput{BackendID: "primary", BucketName: "acme"})
+	if code(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("code = %v, want FailedPrecondition (%v)", code(err), err)
+	}
+	cerr, ok := errors.AsType[*connect.Error](err)
+	if !ok {
+		t.Fatalf("not a connect error: %v", err)
+	}
+	if msg := cerr.Message(); msg != hold.Error() {
+		t.Errorf("message\n got %q\nwant %q", msg, hold.Error())
 	}
 }
 

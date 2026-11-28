@@ -16,6 +16,9 @@ import (
 
 func TestRetryTarget(t *testing.T) {
 	failed := StorageMigration{State: StorageMigrationFailed, TargetBackendName: "b2"}
+	// A failed migration whose dedicated bucket was deleted names no target
+	// (migration 135).
+	gone := StorageMigration{State: StorageMigrationFailed}
 	for _, tc := range []struct {
 		name      string
 		prev      StorageMigration
@@ -31,6 +34,8 @@ func TestRetryTarget(t *testing.T) {
 		{"a failed one is retried on its backend", failed, nil, "", "b2", 0},
 		{"naming its backend is the same retry", failed, nil, "b2", "b2", 0},
 		{"another backend is refused", failed, nil, "b3", "", connect.CodeFailedPrecondition},
+		{"its target deleted, the backend asked is taken", gone, nil, "b3", "b3", 0},
+		{"its target deleted, nothing asked falls to the source", gone, nil, "", "", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := retryTarget(tc.prev, tc.prevErr, tc.requested)

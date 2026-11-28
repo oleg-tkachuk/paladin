@@ -39,3 +39,12 @@ func TestStorageMigrationToProtoBuckets(t *testing.T) {
 		})
 	}
 }
+
+// The collection the schema refused to bind back reaches the status.
+func TestStorageMigrationToProtoRefusedCollection(t *testing.T) {
+	const collection = "docs"
+	got := storageMigrationToProto(&tenanth.StorageMigration{TenantID: uuid.New(), RefusedCollection: collection})
+	if got.GetRefusedCollection() != collection {
+		t.Errorf("refused_collection %q, want %q", got.GetRefusedCollection(), collection)
+	}
+}

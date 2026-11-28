@@ -1148,8 +1148,13 @@ type StorageMigrationStatus struct {
 	// resource_version — changes with every change of state and with a retry,
 	// never with a pass's progress. CancelTenantStorageMigration takes it.
 	ResourceVersion string `protobuf:"bytes,10,opt,name=resource_version,json=resourceVersion,proto3" json:"resource_version,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// refused_collection — the collection the bucket rules refused to bind
+	// back to the source, holding a rollback (the worker's or a cancel's) back:
+	// nothing moved, and the worker tries again after a back-off. Empty while
+	// none is refused; the next switch that goes through clears it.
+	RefusedCollection string `protobuf:"bytes,11,opt,name=refused_collection,json=refusedCollection,proto3" json:"refused_collection,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *StorageMigrationStatus) Reset() {
@@ -1234,6 +1239,13 @@ func (x *StorageMigrationStatus) GetError() string {
 func (x *StorageMigrationStatus) GetResourceVersion() string {
 	if x != nil {
 		return x.ResourceVersion
+	}
+	return ""
+}
+
+func (x *StorageMigrationStatus) GetRefusedCollection() string {
+	if x != nil {
+		return x.RefusedCollection
 	}
 	return ""
 }
@@ -1827,7 +1839,7 @@ const file_paladin_admin_v1_tenant_service_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"v\n" +
 	"#CancelTenantStorageMigrationRequest\x12\x1b\n" +
 	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x122\n" +
-	"\x10resource_version\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fresourceVersion\"\xae\x02\n" +
+	"\x10resource_version\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fresourceVersion\"\xe2\x02\n" +
 	"\x16StorageMigrationStatus\x12\x16\n" +
 	"\x06tenant\x18\x01 \x01(\tR\x06tenant\x12\x14\n" +
 	"\x05state\x18\x02 \x01(\tR\x05state\x12#\n" +
@@ -1837,7 +1849,8 @@ const file_paladin_admin_v1_tenant_service_proto_rawDesc = "" +
 	"\rtarget_bucket\x18\x06 \x01(\tR\ftargetBucket\x12\x14\n" +
 	"\x05error\x18\t \x01(\tR\x05error\x12.\n" +
 	"\x10resource_version\x18\n" +
-	" \x01(\tB\x03\xe0A\x03R\x0fresourceVersionJ\x04\b\a\x10\bJ\x04\b\b\x10\t\"\x96\x01\n" +
+	" \x01(\tB\x03\xe0A\x03R\x0fresourceVersion\x122\n" +
+	"\x12refused_collection\x18\v \x01(\tB\x03\xe0A\x03R\x11refusedCollectionJ\x04\b\a\x10\bJ\x04\b\b\x10\t\"\x96\x01\n" +
 	"\x14TenantDefaultBinding\x12\x17\n" +
 	"\x04name\x18\x01 \x01(\tB\x03\xe0A\bR\x04name\x12\x16\n" +
 	"\x06bucket\x18\x02 \x01(\tR\x06bucket\x126\n" +
