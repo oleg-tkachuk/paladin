@@ -116,6 +116,23 @@ func TestTable(t *testing.T) {
 
 // A NOT NULL violation names no constraint, only the column; Column is how a
 // caller tells which value was missing.
+func TestDetail(t *testing.T) {
+	err := &pgconn.PgError{Code: "23503", Detail: "moving"}
+	for name, tc := range map[string]struct {
+		err  error
+		want string
+	}{
+		"pg error":  {err, "moving"},
+		"wrapped":   {fmt.Errorf("delete bucket: %w", err), "moving"},
+		"no detail": {&pgconn.PgError{Code: "23503"}, ""},
+		"plain":     {errors.New("boom"), ""},
+	} {
+		if got := Detail(tc.err); got != tc.want {
+			t.Errorf("%s: Detail = %q, want %q", name, got, tc.want)
+		}
+	}
+}
+
 func TestColumn(t *testing.T) {
 	err := &pgconn.PgError{Code: "23502", TableName: "collections", ColumnName: "bucket_id"}
 	cases := []struct {

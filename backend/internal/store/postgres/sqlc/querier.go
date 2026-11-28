@@ -96,6 +96,8 @@ type Querier interface {
 	// trigger rather than RESTRICT (migration 135), and only in the states the
 	// worker still drives (holding_states, migstate.HoldsBuckets): it is matched
 	// on both columns, in those states, and reported once.
+	// The state of each migration holding it, for the refusal to name with the
+	// way out (admindomain.StorageMigrationHoldError).
 	// An object holds the bucket it is placed in and the one its upload URL is
 	// anchored to (migration 132).
 	CountBucketReferences(ctx context.Context, backendName string, bucketName string, holdingStates []string) ([]CountBucketReferencesRow, error)

@@ -159,6 +159,18 @@ func Column(err error) string {
 	return pgErr.ColumnName
 }
 
+// Detail returns the DETAIL a Postgres error carries, or "" when err is not
+// a Postgres error or carries none. A trigger of Paladin's sets it as a field
+// of its refusal where the caller needs a fact the message only words
+// (migration 137: the storage migration's state).
+func Detail(err error) string {
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) {
+		return ""
+	}
+	return pgErr.Detail
+}
+
 // ConstraintIs reports whether err is a Postgres error raised by the named
 // constraint. Convenience for the common `Is(err, k) && Constraint(err) == n`.
 func ConstraintIs(err error, name string) bool {

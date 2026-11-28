@@ -484,7 +484,7 @@ func (r *BucketRepoV2) CountBucketReferences(ctx context.Context, backendID, buc
 	}
 	out := make([]admindomain.BucketReference, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, admindomain.BucketReference{Relation: row.Relation, Count: row.Count})
+		out = append(out, admindomain.BucketReference{Relation: row.Relation, Count: row.Count, States: row.States})
 	}
 	return out, nil
 }
@@ -512,6 +512,14 @@ func (r *BucketRepoV2) deleteWith(ctx context.Context, q *sqlc.Queries, backendI
 		// pgerr folds 23503 and 23001 into one Kind: Postgres picks between
 		// them on how the constraint was declared, and matching only the
 		// first is how the tenant path once leaked raw SQL text.
+		if pgerr.Is(err, pgerr.ForeignKeyViolation) && pgerr.Table(err) == admindomain.RelationTenantStorageMigration {
+			// The guard of a storage migration the worker still drives
+			// (migration 137) names the migration's state in its detail: the
+			// same refusal as the handler's reference count.
+			return pgerr.Withhold(&admindomain.StorageMigrationHoldError{
+				Bucket: bucketName, States: []string{pgerr.Detail(err)},
+			}, err)
+		}
 		if pgerr.Is(err, pgerr.ForeignKeyViolation) {
 			return restrictRefusal(fmt.Errorf("%w: bucket %q", admindomain.ErrConflict, bucketName), err)
 		}

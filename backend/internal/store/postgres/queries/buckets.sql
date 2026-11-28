@@ -70,29 +70,32 @@ WITH target AS (
     JOIN storage_backends sb ON sb.id = b.backend_id
     WHERE sb.name = sqlc.arg('backend_name') AND b.name = sqlc.arg('bucket_name')
 )
-SELECT 'collections'::text AS relation, count(*)::bigint AS count
+SELECT 'collections'::text AS relation, count(*)::bigint AS count, '{}'::text[] AS states
     FROM collections WHERE bucket_id IN (SELECT id FROM target)
 UNION ALL
-SELECT 'tenant_default_bindings'::text, count(*)::bigint
+SELECT 'tenant_default_bindings'::text, count(*)::bigint, '{}'::text[]
     FROM tenant_default_bindings WHERE bucket_id IN (SELECT id FROM target)
 UNION ALL
-SELECT 'tenant_storage_migrations'::text, count(*)::bigint
+-- The state of each migration holding it, for the refusal to name with the
+-- way out (admindomain.StorageMigrationHoldError).
+SELECT 'tenant_storage_migrations'::text, count(*)::bigint,
+       COALESCE(array_agg(state ORDER BY state), '{}')::text[]
     FROM tenant_storage_migrations
     WHERE (source_bucket_id IN (SELECT id FROM target)
            OR target_bucket_id IN (SELECT id FROM target))
       AND state = ANY(sqlc.arg('holding_states')::text[])
 UNION ALL
-SELECT 'multipart_uploads'::text, count(*)::bigint
+SELECT 'multipart_uploads'::text, count(*)::bigint, '{}'::text[]
     FROM multipart_uploads WHERE bucket_id IN (SELECT id FROM target)
 UNION ALL
-SELECT 'pending_purges'::text, count(*)::bigint
+SELECT 'pending_purges'::text, count(*)::bigint, '{}'::text[]
     FROM pending_purges WHERE bucket_id IN (SELECT id FROM target)
 UNION ALL
-SELECT 'pending_multipart_aborts'::text, count(*)::bigint
+SELECT 'pending_multipart_aborts'::text, count(*)::bigint, '{}'::text[]
     FROM pending_multipart_aborts WHERE bucket_id IN (SELECT id FROM target)
 UNION ALL
 -- An object holds the bucket it is placed in and the one its upload URL is
 -- anchored to (migration 132).
-SELECT 'objects'::text, count(*)::bigint
+SELECT 'objects'::text, count(*)::bigint, '{}'::text[]
     FROM objects WHERE placement_bucket_id IN (SELECT id FROM target)
                     OR upload_bucket_id IN (SELECT id FROM target);

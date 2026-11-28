@@ -457,7 +457,11 @@ write read before it — a move, a pass's record, a transition — matches nothi
   `completed`, `rolling_back` (`migstate.HoldsBuckets`). A `failed` migration,
   settled or not, holds none: what it may still pass back is an object
   placed, an upload anchored or a collection bound in the target, and each
-  holds the bucket by its own reference. The status of a migration whose
+  holds the bucket by its own reference. A delete refused for such a
+  migration names its state and the way out — cancel it, or let it finish —
+  alike at the handler's reference count and at the trigger, which carries
+  the relation and the state as fields of its refusal (migration 137,
+  amended 2026-11-28). The status of a migration whose
   bucket is gone names none, and a retry provisions the dedicated bucket
   anew.
 - **A purge waits for the migration.** `PreviewPurgeTenant` reports a

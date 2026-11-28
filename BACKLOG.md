@@ -537,17 +537,6 @@ the same commit. Treat this file like a runtime invariant.
   and finds the bytes gone after the drain.
 - **Blockers:** none.
 
-### DeleteBucket tells the operator to remove a storage migration
-
-- **Status:** Deferred.
-- **Reason:** a bucket a migration in flight holds is refused with "still
-  referenced by … storage migrations; remove those first", and a migration
-  cannot be removed: the operator has to cancel it or let it finish.
-- **Definition of Done:** the refusal names the migration's state and the
-  way out (cancel or wait), on the pre-count and on the trigger's refusal
-  alike; a test reads both messages.
-- **Blockers:** none.
-
 ### A retry naming a backend is refused once the dedicated bucket is gone
 
 - **Status:** Deferred.

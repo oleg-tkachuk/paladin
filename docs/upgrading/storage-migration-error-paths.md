@@ -11,3 +11,7 @@
   every ten minutes rather than every tick; `CancelTenantStorageMigration` on
   such a migration is `FAILED_PRECONDITION` naming the collection, not
   `INTERNAL`.
+- `DeleteBucket` of a bucket a storage migration in flight holds names the
+  migration's state and the way out — cancel it, or let it finish (or its
+  rollback end) — instead of "remove those first"; the text is the same
+  when the database's guard refuses the delete (migration 137).
