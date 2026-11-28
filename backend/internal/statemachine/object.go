@@ -426,12 +426,7 @@ func (t *Transitioner) DiscardFailed(ctx context.Context, objectID uuid.UUID, re
 	if err != nil {
 		return fmt.Errorf("sm: discard failed object: %w", err)
 	}
-	recordFailure(ctx, reason)
-	logger.FromContext(ctx).Warn("object failed and was discarded",
-		zap.String("object_id", objectID.String()),
-		zap.String("tenant_id", tenantID.String()),
-		zap.String("key", path),
-		zap.String("reason", string(reason)))
+	recordDiscard(ctx, objectID, tenantID, path, reason)
 	return nil
 }
 
@@ -460,13 +455,70 @@ func (t *Transitioner) DiscardExpired(ctx context.Context, objectID uuid.UUID, a
 	if err != nil {
 		return false, fmt.Errorf("sm: discard expired object: %w", err)
 	}
+	recordDiscard(ctx, objectID, tenantID, path, reason)
+	return true, nil
+}
+
+// DiscardExpiredAfter is DiscardExpired for an upload whose stored bytes go
+// with its row: deleteBytes runs while the row is locked, only once the
+// recheck DiscardExpired makes still holds, and the row is deleted on the same
+// transaction after it.
+//
+// The order is the point. RegenerateUploadURL extends the row
+// (ExtendPendingPresign) before it hands out its URL, and that UPDATE waits on
+// the lock taken here: a regenerate that committed first fails the recheck,
+// so the bytes its URL wrote are kept with the row (false, and deleteBytes is
+// not called); one that comes after finds no row and hands out no URL. With
+// the presign past grace no other URL of the row can still write, so the
+// bytes deleteBytes removes are the ones the caller saw.
+//
+// deleteBytes holds the row lock while it runs, so the caller bounds it. Its
+// error is returned as it is, with the row kept.
+func (t *Transitioner) DiscardExpiredAfter(ctx context.Context, objectID uuid.UUID, anchor pgtype.UUID, grace time.Duration, reason FailureReason, deleteBytes func(ctx context.Context) error) (bool, error) {
+	const lockExpired = `
+        SELECT tenant_id, path FROM objects
+         WHERE id = $1 AND state = 'PENDING'
+           AND upload_bucket_id = $2
+           AND presign_expires_at < now() - $3::interval
+           FOR UPDATE
+    `
+	const deleteLocked = `DELETE FROM objects WHERE id = $1`
+	tx, err := t.pool.Begin(ctx)
+	if err != nil {
+		return false, fmt.Errorf("sm: begin tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }() // no-op once committed
+
+	var tenantID uuid.UUID
+	var path string
+	err = tx.QueryRow(ctx, lockExpired, objectID, anchor, grace.String()).Scan(&tenantID, &path)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("sm: lock expired object: %w", err)
+	}
+	if err := deleteBytes(ctx); err != nil {
+		return false, err
+	}
+	if _, err := tx.Exec(ctx, deleteLocked, objectID); err != nil {
+		return false, fmt.Errorf("sm: discard expired object: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return false, fmt.Errorf("sm: commit tx: %w", err)
+	}
+	recordDiscard(ctx, objectID, tenantID, path, reason)
+	return true, nil
+}
+
+// recordDiscard logs and counts an object a Discard transition deleted.
+func recordDiscard(ctx context.Context, objectID, tenantID uuid.UUID, path string, reason FailureReason) {
 	recordFailure(ctx, reason)
 	logger.FromContext(ctx).Warn("object failed and was discarded",
 		zap.String("object_id", objectID.String()),
 		zap.String("tenant_id", tenantID.String()),
 		zap.String("key", path),
 		zap.String("reason", string(reason)))
-	return true, nil
 }
 
 // SoftDelete moves AVAILABLE → DELETED with optimistic concurrency.

@@ -365,6 +365,14 @@ What is left, and accepted:
   the discard rechecks the expiry, the anchor and the state in its `DELETE`,
   which serializes with the regenerate's `UPDATE` on the row: the row is kept
   for its new URL (`statemachine.DiscardExpired`).
+- The discard of an upload whose bytes broke its registration deleted the
+  bytes first, outside the row's lock, so bytes a regenerated URL wrote after
+  the reconciler's HEAD were lost. Since 2026-11-28 the row is locked and
+  rechecked first, and the bytes and the row are deleted on that lock
+  (`statemachine.DiscardExpiredAfter`): the regenerate extends the row before
+  it returns its URL, so it either fails the recheck or finds no row. A delete
+  conditional on the HEAD's ETag (`If-Match`) was not taken: whether a store
+  honours it on `DeleteObject` differs by store and release.
 
 ## Amendment (2026-11-25): a rolled-back migration keeps passing after it fails
 

@@ -13,7 +13,7 @@ import (
 // producer is silent and announces.
 func TestNewReconcilerV2WarnsWithoutAnEventProducer(t *testing.T) {
 	core, logs := observer.New(zap.DebugLevel)
-	if r := NewReconcilerV2(nil, refusingProbe{}, ReconcilerV2Config{}, zap.New(core)); r.Announces() {
+	if r := NewReconcilerV2(nil, nil, ReconcilerV2Config{}, zap.New(core)); r.Announces() {
 		t.Error("a reconciler with no producer reports that it announces")
 	}
 	if entries := logs.All(); len(entries) != 1 || entries[0].Level != zapcore.WarnLevel {
@@ -21,7 +21,7 @@ func TestNewReconcilerV2WarnsWithoutAnEventProducer(t *testing.T) {
 	}
 
 	core, logs = observer.New(zap.DebugLevel)
-	if r := NewReconcilerV2(nil, refusingProbe{}, ReconcilerV2Config{Events: NewEventRecorder(nil)}, zap.New(core)); !r.Announces() {
+	if r := NewReconcilerV2(nil, nil, ReconcilerV2Config{Events: NewEventRecorder(nil)}, zap.New(core)); !r.Announces() {
 		t.Error("a reconciler with a producer reports that it does not announce")
 	}
 	if entries := logs.All(); len(entries) != 0 {
