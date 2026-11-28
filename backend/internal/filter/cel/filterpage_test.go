@@ -107,7 +107,7 @@ func TestSchemasAreReachableByName(t *testing.T) {
 	for _, s := range []*Schema{
 		TenantSchema, StorageBackendSchema, PhysicalBucketSchema,
 		CollectionSchema, OperationSchema, UserSchema,
-		ObjectSchema, AuditLogSchema, EventEnvelopeSchema,
+		ObjectSchema, AuditLogSchema, EventEnvelopeSchema, FailedReplicaSchema,
 	} {
 		if got := SchemaByName(s.Name); got != s {
 			t.Errorf("SchemaByName(%q) did not return the schema it names", s.Name)

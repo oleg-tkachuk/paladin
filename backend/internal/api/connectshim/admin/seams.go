@@ -76,6 +76,9 @@ type bucketHandler interface {
 	GrantBucket(ctx context.Context, backendID, bucketName string, tenantID uuid.UUID) (admindomain.BucketGrant, error)
 	RevokeBucketGrant(ctx context.Context, backendID, bucketName string, tenantID uuid.UUID) error
 	ListBucketGrants(ctx context.Context, backendID, bucketName string) ([]admindomain.BucketGrant, error)
+	ListFailedReplicas(ctx context.Context, args admindomain.ListFailedReplicasArgs, filter string) ([]admindomain.FailedReplica, *admindomain.ReplicaLocation, error)
+	RedriveReplica(ctx context.Context, backendID, bucketName string, loc admindomain.ReplicaLocation) (int64, error)
+	RedriveFailedReplicas(ctx context.Context, backendID, bucketName string) (int64, error)
 }
 
 var _ bucketHandler = (*bucketh.Handler)(nil)

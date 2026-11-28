@@ -152,6 +152,15 @@ func (failingBucket) RevokeBucketGrant(context.Context, string, string, uuid.UUI
 func (failingBucket) ListBucketGrants(context.Context, string, string) ([]admindomain.BucketGrant, error) {
 	return nil, errBoom
 }
+func (failingBucket) ListFailedReplicas(context.Context, admindomain.ListFailedReplicasArgs, string) ([]admindomain.FailedReplica, *admindomain.ReplicaLocation, error) {
+	return nil, nil, errBoom
+}
+func (failingBucket) RedriveReplica(context.Context, string, string, admindomain.ReplicaLocation) (int64, error) {
+	return 0, errBoom
+}
+func (failingBucket) RedriveFailedReplicas(context.Context, string, string) (int64, error) {
+	return 0, errBoom
+}
 
 type failingCollection struct{}
 
@@ -753,6 +762,24 @@ func TestEveryAdminShimPropagatesHandlerErrors(t *testing.T) {
 		}},
 		{"Tenant.GetTenantStorageMigration", func() error {
 			_, err := tenantSrv.GetTenantStorageMigration(ctx, &pb.GetTenantStorageMigrationRequest{Name: tenantName})
+			return err
+		}},
+		{"Bucket.ListFailedReplicas", func() error {
+			_, err := bucketSrv.ListFailedReplicas(ctx, &pb.ListFailedReplicasRequest{Name: bucketName})
+			return err
+		}},
+		{"Bucket.RedriveReplicas(replica)", func() error {
+			_, err := bucketSrv.RedriveReplicas(ctx, &pb.RedriveReplicasRequest{
+				Name: bucketName, Target: &pb.RedriveReplicasRequest_Replica{Replica: &pb.ReplicaLocation{
+					TenantId: tenantID.String(), Collection: "c1", Key: "k",
+				}},
+			})
+			return err
+		}},
+		{"Bucket.RedriveReplicas(all)", func() error {
+			_, err := bucketSrv.RedriveReplicas(ctx, &pb.RedriveReplicasRequest{
+				Name: bucketName, Target: &pb.RedriveReplicasRequest_AllFailed{AllFailed: true},
+			})
 			return err
 		}},
 		{"Tenant.CancelTenantStorageMigration", func() error {

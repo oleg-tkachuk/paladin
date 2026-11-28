@@ -790,6 +790,425 @@ func (x *SetReplicationRequest) GetReplication() *BucketReplication {
 	return nil
 }
 
+// Where a replicated object is, and where its replica lands: the same tenant,
+// collection and key in the destination bucket.
+type ReplicaLocation struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The object's tenant, by UUID.
+	TenantId      string `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	Collection    string `protobuf:"bytes,2,opt,name=collection,proto3" json:"collection,omitempty"`
+	Key           string `protobuf:"bytes,3,opt,name=key,proto3" json:"key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReplicaLocation) Reset() {
+	*x = ReplicaLocation{}
+	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReplicaLocation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReplicaLocation) ProtoMessage() {}
+
+func (x *ReplicaLocation) ProtoReflect() protoreflect.Message {
+	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReplicaLocation.ProtoReflect.Descriptor instead.
+func (*ReplicaLocation) Descriptor() ([]byte, []int) {
+	return file_paladin_admin_v1_bucket_service_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ReplicaLocation) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+func (x *ReplicaLocation) GetCollection() string {
+	if x != nil {
+		return x.Collection
+	}
+	return ""
+}
+
+func (x *ReplicaLocation) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+// A replica the worker failed to write, or to delete for a purged object.
+type FailedReplica struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Location *ReplicaLocation       `protobuf:"bytes,1,opt,name=location,proto3" json:"location,omitempty"`
+	// Failed attempts since the object was last written or last replicated.
+	Attempts int32 `protobuf:"varint,2,opt,name=attempts,proto3" json:"attempts,omitempty"`
+	// Why the last attempt failed, as the storage backend or the worker said.
+	LastError string `protobuf:"bytes,3,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
+	// When the worker tries it next; a redrive brings it forward to now.
+	NextAttemptAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=next_attempt_at,json=nextAttemptAt,proto3" json:"next_attempt_at,omitempty"`
+	// When the replica's state last changed: its last failure, or a redrive.
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// A worker is trying it now. A redrive still applies: the replica is due
+	// again once that attempt ends, whatever its outcome.
+	InFlight      bool `protobuf:"varint,6,opt,name=in_flight,json=inFlight,proto3" json:"in_flight,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FailedReplica) Reset() {
+	*x = FailedReplica{}
+	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FailedReplica) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FailedReplica) ProtoMessage() {}
+
+func (x *FailedReplica) ProtoReflect() protoreflect.Message {
+	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FailedReplica.ProtoReflect.Descriptor instead.
+func (*FailedReplica) Descriptor() ([]byte, []int) {
+	return file_paladin_admin_v1_bucket_service_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *FailedReplica) GetLocation() *ReplicaLocation {
+	if x != nil {
+		return x.Location
+	}
+	return nil
+}
+
+func (x *FailedReplica) GetAttempts() int32 {
+	if x != nil {
+		return x.Attempts
+	}
+	return 0
+}
+
+func (x *FailedReplica) GetLastError() string {
+	if x != nil {
+		return x.LastError
+	}
+	return ""
+}
+
+func (x *FailedReplica) GetNextAttemptAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.NextAttemptAt
+	}
+	return nil
+}
+
+func (x *FailedReplica) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *FailedReplica) GetInFlight() bool {
+	if x != nil {
+		return x.InFlight
+	}
+	return false
+}
+
+type ListFailedReplicasRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The bucket: "storageBackends/{backend_id}/buckets/{bucket_id}".
+	Name string          `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Page *v1.PageRequest `protobuf:"bytes,2,opt,name=page,proto3" json:"page,omitempty"`
+	// CEL over FailedReplica: tenant_id, collection, key, attempts, last_error,
+	// next_attempt_at, updated_at, in_flight. Applied to each fetched page; the
+	// page cursor is unaffected, so a page whose rows all fail the predicate
+	// still returns next_page_token.
+	Filter string `protobuf:"bytes,3,opt,name=filter,proto3" json:"filter,omitempty"`
+	// Narrows the listing to one tenant's objects, by UUID; empty lists every
+	// tenant's.
+	TenantId      string `protobuf:"bytes,4,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListFailedReplicasRequest) Reset() {
+	*x = ListFailedReplicasRequest{}
+	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListFailedReplicasRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListFailedReplicasRequest) ProtoMessage() {}
+
+func (x *ListFailedReplicasRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListFailedReplicasRequest.ProtoReflect.Descriptor instead.
+func (*ListFailedReplicasRequest) Descriptor() ([]byte, []int) {
+	return file_paladin_admin_v1_bucket_service_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ListFailedReplicasRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ListFailedReplicasRequest) GetPage() *v1.PageRequest {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+func (x *ListFailedReplicasRequest) GetFilter() string {
+	if x != nil {
+		return x.Filter
+	}
+	return ""
+}
+
+func (x *ListFailedReplicasRequest) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+type ListFailedReplicasResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Replicas      []*FailedReplica       `protobuf:"bytes,1,rep,name=replicas,proto3" json:"replicas,omitempty"`
+	Page          *v1.PageResponse       `protobuf:"bytes,2,opt,name=page,proto3" json:"page,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListFailedReplicasResponse) Reset() {
+	*x = ListFailedReplicasResponse{}
+	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListFailedReplicasResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListFailedReplicasResponse) ProtoMessage() {}
+
+func (x *ListFailedReplicasResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListFailedReplicasResponse.ProtoReflect.Descriptor instead.
+func (*ListFailedReplicasResponse) Descriptor() ([]byte, []int) {
+	return file_paladin_admin_v1_bucket_service_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ListFailedReplicasResponse) GetReplicas() []*FailedReplica {
+	if x != nil {
+		return x.Replicas
+	}
+	return nil
+}
+
+func (x *ListFailedReplicasResponse) GetPage() *v1.PageResponse {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+type RedriveReplicasRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The bucket: "storageBackends/{backend_id}/buckets/{bucket_id}".
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Types that are valid to be assigned to Target:
+	//
+	//	*RedriveReplicasRequest_Replica
+	//	*RedriveReplicasRequest_AllFailed
+	Target        isRedriveReplicasRequest_Target `protobuf_oneof:"target"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RedriveReplicasRequest) Reset() {
+	*x = RedriveReplicasRequest{}
+	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RedriveReplicasRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RedriveReplicasRequest) ProtoMessage() {}
+
+func (x *RedriveReplicasRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RedriveReplicasRequest.ProtoReflect.Descriptor instead.
+func (*RedriveReplicasRequest) Descriptor() ([]byte, []int) {
+	return file_paladin_admin_v1_bucket_service_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *RedriveReplicasRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *RedriveReplicasRequest) GetTarget() isRedriveReplicasRequest_Target {
+	if x != nil {
+		return x.Target
+	}
+	return nil
+}
+
+func (x *RedriveReplicasRequest) GetReplica() *ReplicaLocation {
+	if x != nil {
+		if x, ok := x.Target.(*RedriveReplicasRequest_Replica); ok {
+			return x.Replica
+		}
+	}
+	return nil
+}
+
+func (x *RedriveReplicasRequest) GetAllFailed() bool {
+	if x != nil {
+		if x, ok := x.Target.(*RedriveReplicasRequest_AllFailed); ok {
+			return x.AllFailed
+		}
+	}
+	return false
+}
+
+type isRedriveReplicasRequest_Target interface {
+	isRedriveReplicasRequest_Target()
+}
+
+type RedriveReplicasRequest_Replica struct {
+	// One replica, by its location.
+	Replica *ReplicaLocation `protobuf:"bytes,2,opt,name=replica,proto3,oneof"`
+}
+
+type RedriveReplicasRequest_AllFailed struct {
+	// Every failed replica of the bucket. Only true is meaningful.
+	AllFailed bool `protobuf:"varint,3,opt,name=all_failed,json=allFailed,proto3,oneof"`
+}
+
+func (*RedriveReplicasRequest_Replica) isRedriveReplicasRequest_Target() {}
+
+func (*RedriveReplicasRequest_AllFailed) isRedriveReplicasRequest_Target() {}
+
+type RedriveReplicasResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// How many failed replicas were made due. 0 when none was failed.
+	Redriven      int64 `protobuf:"varint,1,opt,name=redriven,proto3" json:"redriven,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RedriveReplicasResponse) Reset() {
+	*x = RedriveReplicasResponse{}
+	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RedriveReplicasResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RedriveReplicasResponse) ProtoMessage() {}
+
+func (x *RedriveReplicasResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RedriveReplicasResponse.ProtoReflect.Descriptor instead.
+func (*RedriveReplicasResponse) Descriptor() ([]byte, []int) {
+	return file_paladin_admin_v1_bucket_service_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *RedriveReplicasResponse) GetRedriven() int64 {
+	if x != nil {
+		return x.Redriven
+	}
+	return 0
+}
+
 type ListAccessibleBucketsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Tenant: "tenants/{tenant_id_or_slug}". Required.
@@ -801,7 +1220,7 @@ type ListAccessibleBucketsRequest struct {
 
 func (x *ListAccessibleBucketsRequest) Reset() {
 	*x = ListAccessibleBucketsRequest{}
-	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[12]
+	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -813,7 +1232,7 @@ func (x *ListAccessibleBucketsRequest) String() string {
 func (*ListAccessibleBucketsRequest) ProtoMessage() {}
 
 func (x *ListAccessibleBucketsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[12]
+	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -826,7 +1245,7 @@ func (x *ListAccessibleBucketsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAccessibleBucketsRequest.ProtoReflect.Descriptor instead.
 func (*ListAccessibleBucketsRequest) Descriptor() ([]byte, []int) {
-	return file_paladin_admin_v1_bucket_service_proto_rawDescGZIP(), []int{12}
+	return file_paladin_admin_v1_bucket_service_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ListAccessibleBucketsRequest) GetTenant() string {
@@ -859,7 +1278,7 @@ type BucketGrant struct {
 
 func (x *BucketGrant) Reset() {
 	*x = BucketGrant{}
-	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[13]
+	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -871,7 +1290,7 @@ func (x *BucketGrant) String() string {
 func (*BucketGrant) ProtoMessage() {}
 
 func (x *BucketGrant) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[13]
+	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -884,7 +1303,7 @@ func (x *BucketGrant) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BucketGrant.ProtoReflect.Descriptor instead.
 func (*BucketGrant) Descriptor() ([]byte, []int) {
-	return file_paladin_admin_v1_bucket_service_proto_rawDescGZIP(), []int{13}
+	return file_paladin_admin_v1_bucket_service_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *BucketGrant) GetBucket() string {
@@ -927,7 +1346,7 @@ type GrantBucketRequest struct {
 
 func (x *GrantBucketRequest) Reset() {
 	*x = GrantBucketRequest{}
-	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[14]
+	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -939,7 +1358,7 @@ func (x *GrantBucketRequest) String() string {
 func (*GrantBucketRequest) ProtoMessage() {}
 
 func (x *GrantBucketRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[14]
+	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -952,7 +1371,7 @@ func (x *GrantBucketRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrantBucketRequest.ProtoReflect.Descriptor instead.
 func (*GrantBucketRequest) Descriptor() ([]byte, []int) {
-	return file_paladin_admin_v1_bucket_service_proto_rawDescGZIP(), []int{14}
+	return file_paladin_admin_v1_bucket_service_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *GrantBucketRequest) GetName() string {
@@ -981,7 +1400,7 @@ type RevokeBucketGrantRequest struct {
 
 func (x *RevokeBucketGrantRequest) Reset() {
 	*x = RevokeBucketGrantRequest{}
-	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[15]
+	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -993,7 +1412,7 @@ func (x *RevokeBucketGrantRequest) String() string {
 func (*RevokeBucketGrantRequest) ProtoMessage() {}
 
 func (x *RevokeBucketGrantRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[15]
+	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1006,7 +1425,7 @@ func (x *RevokeBucketGrantRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeBucketGrantRequest.ProtoReflect.Descriptor instead.
 func (*RevokeBucketGrantRequest) Descriptor() ([]byte, []int) {
-	return file_paladin_admin_v1_bucket_service_proto_rawDescGZIP(), []int{15}
+	return file_paladin_admin_v1_bucket_service_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *RevokeBucketGrantRequest) GetName() string {
@@ -1031,7 +1450,7 @@ type RevokeBucketGrantResponse struct {
 
 func (x *RevokeBucketGrantResponse) Reset() {
 	*x = RevokeBucketGrantResponse{}
-	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[16]
+	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1043,7 +1462,7 @@ func (x *RevokeBucketGrantResponse) String() string {
 func (*RevokeBucketGrantResponse) ProtoMessage() {}
 
 func (x *RevokeBucketGrantResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[16]
+	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1056,7 +1475,7 @@ func (x *RevokeBucketGrantResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeBucketGrantResponse.ProtoReflect.Descriptor instead.
 func (*RevokeBucketGrantResponse) Descriptor() ([]byte, []int) {
-	return file_paladin_admin_v1_bucket_service_proto_rawDescGZIP(), []int{16}
+	return file_paladin_admin_v1_bucket_service_proto_rawDescGZIP(), []int{22}
 }
 
 type ListBucketGrantsRequest struct {
@@ -1069,7 +1488,7 @@ type ListBucketGrantsRequest struct {
 
 func (x *ListBucketGrantsRequest) Reset() {
 	*x = ListBucketGrantsRequest{}
-	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[17]
+	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1081,7 +1500,7 @@ func (x *ListBucketGrantsRequest) String() string {
 func (*ListBucketGrantsRequest) ProtoMessage() {}
 
 func (x *ListBucketGrantsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[17]
+	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1094,7 +1513,7 @@ func (x *ListBucketGrantsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBucketGrantsRequest.ProtoReflect.Descriptor instead.
 func (*ListBucketGrantsRequest) Descriptor() ([]byte, []int) {
-	return file_paladin_admin_v1_bucket_service_proto_rawDescGZIP(), []int{17}
+	return file_paladin_admin_v1_bucket_service_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ListBucketGrantsRequest) GetName() string {
@@ -1113,7 +1532,7 @@ type ListBucketGrantsResponse struct {
 
 func (x *ListBucketGrantsResponse) Reset() {
 	*x = ListBucketGrantsResponse{}
-	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[18]
+	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1125,7 +1544,7 @@ func (x *ListBucketGrantsResponse) String() string {
 func (*ListBucketGrantsResponse) ProtoMessage() {}
 
 func (x *ListBucketGrantsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[18]
+	mi := &file_paladin_admin_v1_bucket_service_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1138,7 +1557,7 @@ func (x *ListBucketGrantsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBucketGrantsResponse.ProtoReflect.Descriptor instead.
 func (*ListBucketGrantsResponse) Descriptor() ([]byte, []int) {
-	return file_paladin_admin_v1_bucket_service_proto_rawDescGZIP(), []int{18}
+	return file_paladin_admin_v1_bucket_service_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListBucketGrantsResponse) GetGrants() []*BucketGrant {
@@ -1202,7 +1621,38 @@ const file_paladin_admin_v1_bucket_service_proto_rawDesc = "" +
 	"\x15SetReplicationRequest\x12\x1b\n" +
 	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x122\n" +
 	"\x10resource_version\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fresourceVersion\x12M\n" +
-	"\vreplication\x18\x03 \x01(\v2#.paladin.admin.v1.BucketReplicationB\x06\xbaH\x03\xc8\x01\x01R\vreplication\"s\n" +
+	"\vreplication\x18\x03 \x01(\v2#.paladin.admin.v1.BucketReplicationB\x06\xbaH\x03\xc8\x01\x01R\vreplication\"|\n" +
+	"\x0fReplicaLocation\x12%\n" +
+	"\ttenant_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\btenantId\x12'\n" +
+	"\n" +
+	"collection\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\n" +
+	"collection\x12\x19\n" +
+	"\x03key\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x03key\"\xa5\x02\n" +
+	"\rFailedReplica\x12=\n" +
+	"\blocation\x18\x01 \x01(\v2!.paladin.admin.v1.ReplicaLocationR\blocation\x12\x1a\n" +
+	"\battempts\x18\x02 \x01(\x05R\battempts\x12\x1d\n" +
+	"\n" +
+	"last_error\x18\x03 \x01(\tR\tlastError\x12B\n" +
+	"\x0fnext_attempt_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\rnextAttemptAt\x129\n" +
+	"\n" +
+	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1b\n" +
+	"\tin_flight\x18\x06 \x01(\bR\binFlight\"\xa1\x01\n" +
+	"\x19ListFailedReplicasRequest\x12\x1b\n" +
+	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x122\n" +
+	"\x04page\x18\x02 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04page\x12\x16\n" +
+	"\x06filter\x18\x03 \x01(\tR\x06filter\x12\x1b\n" +
+	"\ttenant_id\x18\x04 \x01(\tR\btenantId\"\x8e\x01\n" +
+	"\x1aListFailedReplicasResponse\x12;\n" +
+	"\breplicas\x18\x01 \x03(\v2\x1f.paladin.admin.v1.FailedReplicaR\breplicas\x123\n" +
+	"\x04page\x18\x02 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04page\"\xaf\x01\n" +
+	"\x16RedriveReplicasRequest\x12\x1b\n" +
+	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x12=\n" +
+	"\areplica\x18\x02 \x01(\v2!.paladin.admin.v1.ReplicaLocationH\x00R\areplica\x12(\n" +
+	"\n" +
+	"all_failed\x18\x03 \x01(\bB\a\xbaH\x04j\x02\b\x01H\x00R\tallFailedB\x0f\n" +
+	"\x06target\x12\x05\xbaH\x02\b\x01\"5\n" +
+	"\x17RedriveReplicasResponse\x12\x1a\n" +
+	"\bredriven\x18\x01 \x01(\x03R\bredriven\"s\n" +
 	"\x1cListAccessibleBucketsRequest\x12\x1f\n" +
 	"\x06tenant\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06tenant\x122\n" +
 	"\x04page\x18\x02 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04page\"\x9c\x01\n" +
@@ -1223,8 +1673,7 @@ const file_paladin_admin_v1_bucket_service_proto_rawDesc = "" +
 	"\x17ListBucketGrantsRequest\x12\x1b\n" +
 	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"Q\n" +
 	"\x18ListBucketGrantsResponse\x125\n" +
-	"\x06grants\x18\x01 \x03(\v2\x1d.paladin.admin.v1.BucketGrantR\x06grants2\xc2\n" +
-	"\n" +
+	"\x06grants\x18\x01 \x03(\v2\x1d.paladin.admin.v1.BucketGrantR\x06grants2\xa5\f\n" +
 	"\rBucketService\x12O\n" +
 	"\fCreateBucket\x12%.paladin.admin.v1.CreateBucketRequest\x1a\x18.paladin.admin.v1.Bucket\x12N\n" +
 	"\tGetBucket\x12\".paladin.admin.v1.GetBucketRequest\x1a\x18.paladin.admin.v1.Bucket\"\x03\x90\x02\x01\x12T\n" +
@@ -1235,7 +1684,9 @@ const file_paladin_admin_v1_bucket_service_proto_rawDesc = "" +
 	"\x11SetLifecycleRules\x12*.paladin.admin.v1.SetLifecycleRulesRequest\x1a\x18.paladin.admin.v1.Bucket\"\x03\x90\x02\x02\x12V\n" +
 	"\rSetObjectLock\x12&.paladin.admin.v1.SetObjectLockRequest\x1a\x18.paladin.admin.v1.Bucket\"\x03\x90\x02\x02\x12V\n" +
 	"\rSetVersioning\x12&.paladin.admin.v1.SetVersioningRequest\x1a\x18.paladin.admin.v1.Bucket\"\x03\x90\x02\x02\x12X\n" +
-	"\x0eSetReplication\x12'.paladin.admin.v1.SetReplicationRequest\x1a\x18.paladin.admin.v1.Bucket\"\x03\x90\x02\x02\x12W\n" +
+	"\x0eSetReplication\x12'.paladin.admin.v1.SetReplicationRequest\x1a\x18.paladin.admin.v1.Bucket\"\x03\x90\x02\x02\x12t\n" +
+	"\x12ListFailedReplicas\x12+.paladin.admin.v1.ListFailedReplicasRequest\x1a,.paladin.admin.v1.ListFailedReplicasResponse\"\x03\x90\x02\x01\x12k\n" +
+	"\x0fRedriveReplicas\x12(.paladin.admin.v1.RedriveReplicasRequest\x1a).paladin.admin.v1.RedriveReplicasResponse\"\x03\x90\x02\x02\x12W\n" +
 	"\vGrantBucket\x12$.paladin.admin.v1.GrantBucketRequest\x1a\x1d.paladin.admin.v1.BucketGrant\"\x03\x90\x02\x02\x12q\n" +
 	"\x11RevokeBucketGrant\x12*.paladin.admin.v1.RevokeBucketGrantRequest\x1a+.paladin.admin.v1.RevokeBucketGrantResponse\"\x03\x90\x02\x02\x12n\n" +
 	"\x10ListBucketGrants\x12).paladin.admin.v1.ListBucketGrantsRequest\x1a*.paladin.admin.v1.ListBucketGrantsResponse\"\x03\x90\x02\x01\x12s\n" +
@@ -1253,7 +1704,7 @@ func file_paladin_admin_v1_bucket_service_proto_rawDescGZIP() []byte {
 	return file_paladin_admin_v1_bucket_service_proto_rawDescData
 }
 
-var file_paladin_admin_v1_bucket_service_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_paladin_admin_v1_bucket_service_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_paladin_admin_v1_bucket_service_proto_goTypes = []any{
 	(*CreateBucketRequest)(nil),          // 0: paladin.admin.v1.CreateBucketRequest
 	(*GetBucketRequest)(nil),             // 1: paladin.admin.v1.GetBucketRequest
@@ -1267,70 +1718,87 @@ var file_paladin_admin_v1_bucket_service_proto_goTypes = []any{
 	(*SetObjectLockRequest)(nil),         // 9: paladin.admin.v1.SetObjectLockRequest
 	(*SetVersioningRequest)(nil),         // 10: paladin.admin.v1.SetVersioningRequest
 	(*SetReplicationRequest)(nil),        // 11: paladin.admin.v1.SetReplicationRequest
-	(*ListAccessibleBucketsRequest)(nil), // 12: paladin.admin.v1.ListAccessibleBucketsRequest
-	(*BucketGrant)(nil),                  // 13: paladin.admin.v1.BucketGrant
-	(*GrantBucketRequest)(nil),           // 14: paladin.admin.v1.GrantBucketRequest
-	(*RevokeBucketGrantRequest)(nil),     // 15: paladin.admin.v1.RevokeBucketGrantRequest
-	(*RevokeBucketGrantResponse)(nil),    // 16: paladin.admin.v1.RevokeBucketGrantResponse
-	(*ListBucketGrantsRequest)(nil),      // 17: paladin.admin.v1.ListBucketGrantsRequest
-	(*ListBucketGrantsResponse)(nil),     // 18: paladin.admin.v1.ListBucketGrantsResponse
-	(*Bucket)(nil),                       // 19: paladin.admin.v1.Bucket
-	(*fieldmaskpb.FieldMask)(nil),        // 20: google.protobuf.FieldMask
-	(*v1.PageRequest)(nil),               // 21: paladin.common.v1.PageRequest
-	(*v1.PageResponse)(nil),              // 22: paladin.common.v1.PageResponse
-	(*LifecycleRule)(nil),                // 23: paladin.admin.v1.LifecycleRule
-	(*ObjectLockConfig)(nil),             // 24: paladin.admin.v1.ObjectLockConfig
-	(*BucketVersioning)(nil),             // 25: paladin.admin.v1.BucketVersioning
-	(*BucketReplication)(nil),            // 26: paladin.admin.v1.BucketReplication
-	(*timestamppb.Timestamp)(nil),        // 27: google.protobuf.Timestamp
+	(*ReplicaLocation)(nil),              // 12: paladin.admin.v1.ReplicaLocation
+	(*FailedReplica)(nil),                // 13: paladin.admin.v1.FailedReplica
+	(*ListFailedReplicasRequest)(nil),    // 14: paladin.admin.v1.ListFailedReplicasRequest
+	(*ListFailedReplicasResponse)(nil),   // 15: paladin.admin.v1.ListFailedReplicasResponse
+	(*RedriveReplicasRequest)(nil),       // 16: paladin.admin.v1.RedriveReplicasRequest
+	(*RedriveReplicasResponse)(nil),      // 17: paladin.admin.v1.RedriveReplicasResponse
+	(*ListAccessibleBucketsRequest)(nil), // 18: paladin.admin.v1.ListAccessibleBucketsRequest
+	(*BucketGrant)(nil),                  // 19: paladin.admin.v1.BucketGrant
+	(*GrantBucketRequest)(nil),           // 20: paladin.admin.v1.GrantBucketRequest
+	(*RevokeBucketGrantRequest)(nil),     // 21: paladin.admin.v1.RevokeBucketGrantRequest
+	(*RevokeBucketGrantResponse)(nil),    // 22: paladin.admin.v1.RevokeBucketGrantResponse
+	(*ListBucketGrantsRequest)(nil),      // 23: paladin.admin.v1.ListBucketGrantsRequest
+	(*ListBucketGrantsResponse)(nil),     // 24: paladin.admin.v1.ListBucketGrantsResponse
+	(*Bucket)(nil),                       // 25: paladin.admin.v1.Bucket
+	(*fieldmaskpb.FieldMask)(nil),        // 26: google.protobuf.FieldMask
+	(*v1.PageRequest)(nil),               // 27: paladin.common.v1.PageRequest
+	(*v1.PageResponse)(nil),              // 28: paladin.common.v1.PageResponse
+	(*LifecycleRule)(nil),                // 29: paladin.admin.v1.LifecycleRule
+	(*ObjectLockConfig)(nil),             // 30: paladin.admin.v1.ObjectLockConfig
+	(*BucketVersioning)(nil),             // 31: paladin.admin.v1.BucketVersioning
+	(*BucketReplication)(nil),            // 32: paladin.admin.v1.BucketReplication
+	(*timestamppb.Timestamp)(nil),        // 33: google.protobuf.Timestamp
 }
 var file_paladin_admin_v1_bucket_service_proto_depIdxs = []int32{
-	19, // 0: paladin.admin.v1.CreateBucketRequest.bucket:type_name -> paladin.admin.v1.Bucket
-	20, // 1: paladin.admin.v1.UpdateBucketRequest.update_mask:type_name -> google.protobuf.FieldMask
-	19, // 2: paladin.admin.v1.UpdateBucketRequest.bucket:type_name -> paladin.admin.v1.Bucket
-	21, // 3: paladin.admin.v1.ListBucketsRequest.page:type_name -> paladin.common.v1.PageRequest
-	19, // 4: paladin.admin.v1.ListBucketsResponse.buckets:type_name -> paladin.admin.v1.Bucket
-	22, // 5: paladin.admin.v1.ListBucketsResponse.page:type_name -> paladin.common.v1.PageResponse
-	23, // 6: paladin.admin.v1.SetLifecycleRulesRequest.rules:type_name -> paladin.admin.v1.LifecycleRule
-	24, // 7: paladin.admin.v1.SetObjectLockRequest.config:type_name -> paladin.admin.v1.ObjectLockConfig
-	25, // 8: paladin.admin.v1.SetVersioningRequest.versioning:type_name -> paladin.admin.v1.BucketVersioning
-	26, // 9: paladin.admin.v1.SetReplicationRequest.replication:type_name -> paladin.admin.v1.BucketReplication
-	21, // 10: paladin.admin.v1.ListAccessibleBucketsRequest.page:type_name -> paladin.common.v1.PageRequest
-	27, // 11: paladin.admin.v1.BucketGrant.granted_at:type_name -> google.protobuf.Timestamp
-	13, // 12: paladin.admin.v1.ListBucketGrantsResponse.grants:type_name -> paladin.admin.v1.BucketGrant
-	0,  // 13: paladin.admin.v1.BucketService.CreateBucket:input_type -> paladin.admin.v1.CreateBucketRequest
-	1,  // 14: paladin.admin.v1.BucketService.GetBucket:input_type -> paladin.admin.v1.GetBucketRequest
-	2,  // 15: paladin.admin.v1.BucketService.UpdateBucket:input_type -> paladin.admin.v1.UpdateBucketRequest
-	3,  // 16: paladin.admin.v1.BucketService.DeleteBucket:input_type -> paladin.admin.v1.DeleteBucketRequest
-	5,  // 17: paladin.admin.v1.BucketService.ListBuckets:input_type -> paladin.admin.v1.ListBucketsRequest
-	7,  // 18: paladin.admin.v1.BucketService.SetBucketPolicy:input_type -> paladin.admin.v1.SetBucketPolicyRequest
-	8,  // 19: paladin.admin.v1.BucketService.SetLifecycleRules:input_type -> paladin.admin.v1.SetLifecycleRulesRequest
-	9,  // 20: paladin.admin.v1.BucketService.SetObjectLock:input_type -> paladin.admin.v1.SetObjectLockRequest
-	10, // 21: paladin.admin.v1.BucketService.SetVersioning:input_type -> paladin.admin.v1.SetVersioningRequest
-	11, // 22: paladin.admin.v1.BucketService.SetReplication:input_type -> paladin.admin.v1.SetReplicationRequest
-	14, // 23: paladin.admin.v1.BucketService.GrantBucket:input_type -> paladin.admin.v1.GrantBucketRequest
-	15, // 24: paladin.admin.v1.BucketService.RevokeBucketGrant:input_type -> paladin.admin.v1.RevokeBucketGrantRequest
-	17, // 25: paladin.admin.v1.BucketService.ListBucketGrants:input_type -> paladin.admin.v1.ListBucketGrantsRequest
-	12, // 26: paladin.admin.v1.BucketService.ListAccessibleBuckets:input_type -> paladin.admin.v1.ListAccessibleBucketsRequest
-	19, // 27: paladin.admin.v1.BucketService.CreateBucket:output_type -> paladin.admin.v1.Bucket
-	19, // 28: paladin.admin.v1.BucketService.GetBucket:output_type -> paladin.admin.v1.Bucket
-	19, // 29: paladin.admin.v1.BucketService.UpdateBucket:output_type -> paladin.admin.v1.Bucket
-	4,  // 30: paladin.admin.v1.BucketService.DeleteBucket:output_type -> paladin.admin.v1.DeleteBucketResponse
-	6,  // 31: paladin.admin.v1.BucketService.ListBuckets:output_type -> paladin.admin.v1.ListBucketsResponse
-	19, // 32: paladin.admin.v1.BucketService.SetBucketPolicy:output_type -> paladin.admin.v1.Bucket
-	19, // 33: paladin.admin.v1.BucketService.SetLifecycleRules:output_type -> paladin.admin.v1.Bucket
-	19, // 34: paladin.admin.v1.BucketService.SetObjectLock:output_type -> paladin.admin.v1.Bucket
-	19, // 35: paladin.admin.v1.BucketService.SetVersioning:output_type -> paladin.admin.v1.Bucket
-	19, // 36: paladin.admin.v1.BucketService.SetReplication:output_type -> paladin.admin.v1.Bucket
-	13, // 37: paladin.admin.v1.BucketService.GrantBucket:output_type -> paladin.admin.v1.BucketGrant
-	16, // 38: paladin.admin.v1.BucketService.RevokeBucketGrant:output_type -> paladin.admin.v1.RevokeBucketGrantResponse
-	18, // 39: paladin.admin.v1.BucketService.ListBucketGrants:output_type -> paladin.admin.v1.ListBucketGrantsResponse
-	6,  // 40: paladin.admin.v1.BucketService.ListAccessibleBuckets:output_type -> paladin.admin.v1.ListBucketsResponse
-	27, // [27:41] is the sub-list for method output_type
-	13, // [13:27] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	25, // 0: paladin.admin.v1.CreateBucketRequest.bucket:type_name -> paladin.admin.v1.Bucket
+	26, // 1: paladin.admin.v1.UpdateBucketRequest.update_mask:type_name -> google.protobuf.FieldMask
+	25, // 2: paladin.admin.v1.UpdateBucketRequest.bucket:type_name -> paladin.admin.v1.Bucket
+	27, // 3: paladin.admin.v1.ListBucketsRequest.page:type_name -> paladin.common.v1.PageRequest
+	25, // 4: paladin.admin.v1.ListBucketsResponse.buckets:type_name -> paladin.admin.v1.Bucket
+	28, // 5: paladin.admin.v1.ListBucketsResponse.page:type_name -> paladin.common.v1.PageResponse
+	29, // 6: paladin.admin.v1.SetLifecycleRulesRequest.rules:type_name -> paladin.admin.v1.LifecycleRule
+	30, // 7: paladin.admin.v1.SetObjectLockRequest.config:type_name -> paladin.admin.v1.ObjectLockConfig
+	31, // 8: paladin.admin.v1.SetVersioningRequest.versioning:type_name -> paladin.admin.v1.BucketVersioning
+	32, // 9: paladin.admin.v1.SetReplicationRequest.replication:type_name -> paladin.admin.v1.BucketReplication
+	12, // 10: paladin.admin.v1.FailedReplica.location:type_name -> paladin.admin.v1.ReplicaLocation
+	33, // 11: paladin.admin.v1.FailedReplica.next_attempt_at:type_name -> google.protobuf.Timestamp
+	33, // 12: paladin.admin.v1.FailedReplica.updated_at:type_name -> google.protobuf.Timestamp
+	27, // 13: paladin.admin.v1.ListFailedReplicasRequest.page:type_name -> paladin.common.v1.PageRequest
+	13, // 14: paladin.admin.v1.ListFailedReplicasResponse.replicas:type_name -> paladin.admin.v1.FailedReplica
+	28, // 15: paladin.admin.v1.ListFailedReplicasResponse.page:type_name -> paladin.common.v1.PageResponse
+	12, // 16: paladin.admin.v1.RedriveReplicasRequest.replica:type_name -> paladin.admin.v1.ReplicaLocation
+	27, // 17: paladin.admin.v1.ListAccessibleBucketsRequest.page:type_name -> paladin.common.v1.PageRequest
+	33, // 18: paladin.admin.v1.BucketGrant.granted_at:type_name -> google.protobuf.Timestamp
+	19, // 19: paladin.admin.v1.ListBucketGrantsResponse.grants:type_name -> paladin.admin.v1.BucketGrant
+	0,  // 20: paladin.admin.v1.BucketService.CreateBucket:input_type -> paladin.admin.v1.CreateBucketRequest
+	1,  // 21: paladin.admin.v1.BucketService.GetBucket:input_type -> paladin.admin.v1.GetBucketRequest
+	2,  // 22: paladin.admin.v1.BucketService.UpdateBucket:input_type -> paladin.admin.v1.UpdateBucketRequest
+	3,  // 23: paladin.admin.v1.BucketService.DeleteBucket:input_type -> paladin.admin.v1.DeleteBucketRequest
+	5,  // 24: paladin.admin.v1.BucketService.ListBuckets:input_type -> paladin.admin.v1.ListBucketsRequest
+	7,  // 25: paladin.admin.v1.BucketService.SetBucketPolicy:input_type -> paladin.admin.v1.SetBucketPolicyRequest
+	8,  // 26: paladin.admin.v1.BucketService.SetLifecycleRules:input_type -> paladin.admin.v1.SetLifecycleRulesRequest
+	9,  // 27: paladin.admin.v1.BucketService.SetObjectLock:input_type -> paladin.admin.v1.SetObjectLockRequest
+	10, // 28: paladin.admin.v1.BucketService.SetVersioning:input_type -> paladin.admin.v1.SetVersioningRequest
+	11, // 29: paladin.admin.v1.BucketService.SetReplication:input_type -> paladin.admin.v1.SetReplicationRequest
+	14, // 30: paladin.admin.v1.BucketService.ListFailedReplicas:input_type -> paladin.admin.v1.ListFailedReplicasRequest
+	16, // 31: paladin.admin.v1.BucketService.RedriveReplicas:input_type -> paladin.admin.v1.RedriveReplicasRequest
+	20, // 32: paladin.admin.v1.BucketService.GrantBucket:input_type -> paladin.admin.v1.GrantBucketRequest
+	21, // 33: paladin.admin.v1.BucketService.RevokeBucketGrant:input_type -> paladin.admin.v1.RevokeBucketGrantRequest
+	23, // 34: paladin.admin.v1.BucketService.ListBucketGrants:input_type -> paladin.admin.v1.ListBucketGrantsRequest
+	18, // 35: paladin.admin.v1.BucketService.ListAccessibleBuckets:input_type -> paladin.admin.v1.ListAccessibleBucketsRequest
+	25, // 36: paladin.admin.v1.BucketService.CreateBucket:output_type -> paladin.admin.v1.Bucket
+	25, // 37: paladin.admin.v1.BucketService.GetBucket:output_type -> paladin.admin.v1.Bucket
+	25, // 38: paladin.admin.v1.BucketService.UpdateBucket:output_type -> paladin.admin.v1.Bucket
+	4,  // 39: paladin.admin.v1.BucketService.DeleteBucket:output_type -> paladin.admin.v1.DeleteBucketResponse
+	6,  // 40: paladin.admin.v1.BucketService.ListBuckets:output_type -> paladin.admin.v1.ListBucketsResponse
+	25, // 41: paladin.admin.v1.BucketService.SetBucketPolicy:output_type -> paladin.admin.v1.Bucket
+	25, // 42: paladin.admin.v1.BucketService.SetLifecycleRules:output_type -> paladin.admin.v1.Bucket
+	25, // 43: paladin.admin.v1.BucketService.SetObjectLock:output_type -> paladin.admin.v1.Bucket
+	25, // 44: paladin.admin.v1.BucketService.SetVersioning:output_type -> paladin.admin.v1.Bucket
+	25, // 45: paladin.admin.v1.BucketService.SetReplication:output_type -> paladin.admin.v1.Bucket
+	15, // 46: paladin.admin.v1.BucketService.ListFailedReplicas:output_type -> paladin.admin.v1.ListFailedReplicasResponse
+	17, // 47: paladin.admin.v1.BucketService.RedriveReplicas:output_type -> paladin.admin.v1.RedriveReplicasResponse
+	19, // 48: paladin.admin.v1.BucketService.GrantBucket:output_type -> paladin.admin.v1.BucketGrant
+	22, // 49: paladin.admin.v1.BucketService.RevokeBucketGrant:output_type -> paladin.admin.v1.RevokeBucketGrantResponse
+	24, // 50: paladin.admin.v1.BucketService.ListBucketGrants:output_type -> paladin.admin.v1.ListBucketGrantsResponse
+	6,  // 51: paladin.admin.v1.BucketService.ListAccessibleBuckets:output_type -> paladin.admin.v1.ListBucketsResponse
+	36, // [36:52] is the sub-list for method output_type
+	20, // [20:36] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_paladin_admin_v1_bucket_service_proto_init() }
@@ -1339,13 +1807,17 @@ func file_paladin_admin_v1_bucket_service_proto_init() {
 		return
 	}
 	file_paladin_admin_v1_types_proto_init()
+	file_paladin_admin_v1_bucket_service_proto_msgTypes[16].OneofWrappers = []any{
+		(*RedriveReplicasRequest_Replica)(nil),
+		(*RedriveReplicasRequest_AllFailed)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_paladin_admin_v1_bucket_service_proto_rawDesc), len(file_paladin_admin_v1_bucket_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   19,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

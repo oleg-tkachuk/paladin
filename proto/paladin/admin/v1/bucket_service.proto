@@ -68,6 +68,20 @@ service BucketService {
   rpc SetReplication(SetReplicationRequest) returns (Bucket) {
     option idempotency_level = IDEMPOTENT;
   }
+  // ListFailedReplicas lists the bucket's failed replicas: the objects whose
+  // last replication attempt failed and that the worker has not copied (or,
+  // for a purged object, deleted from the destination) since. Ordered by
+  // tenant, collection and key.
+  rpc ListFailedReplicas(ListFailedReplicasRequest) returns (ListFailedReplicasResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // RedriveReplicas makes failed replicas due now, instead of at the end of
+  // their backoff: one, or every failed replica of the bucket. A replica that
+  // is not failed is left alone, so a repeated redrive changes nothing. Its
+  // attempts and last error stay until the worker's next outcome.
+  rpc RedriveReplicas(RedriveReplicasRequest) returns (RedriveReplicasResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
 
   // GrantBucket lets a tenant other than the owner bind Collections to the
   // bucket (ADR-0032). Idempotent: a tenant that holds a grant keeps it, with
@@ -217,6 +231,67 @@ message SetReplicationRequest {
   //   first; there is no bypass on this RPC by design.
   string resource_version = 2 [(buf.validate.field).string.min_len = 1];
   BucketReplication replication = 3 [(buf.validate.field).required = true];
+}
+
+// Where a replicated object is, and where its replica lands: the same tenant,
+// collection and key in the destination bucket.
+message ReplicaLocation {
+  // The object's tenant, by UUID.
+  string tenant_id = 1 [(buf.validate.field).string.uuid = true];
+  string collection = 2 [(buf.validate.field).string.min_len = 1];
+  string key = 3 [(buf.validate.field).string.min_len = 1];
+}
+
+// A replica the worker failed to write, or to delete for a purged object.
+message FailedReplica {
+  ReplicaLocation location = 1;
+  // Failed attempts since the object was last written or last replicated.
+  int32 attempts = 2;
+  // Why the last attempt failed, as the storage backend or the worker said.
+  string last_error = 3;
+  // When the worker tries it next; a redrive brings it forward to now.
+  google.protobuf.Timestamp next_attempt_at = 4;
+  // When the replica's state last changed: its last failure, or a redrive.
+  google.protobuf.Timestamp updated_at = 5;
+  // A worker is trying it now. A redrive still applies: the replica is due
+  // again once that attempt ends, whatever its outcome.
+  bool in_flight = 6;
+}
+
+message ListFailedReplicasRequest {
+  // The bucket: "storageBackends/{backend_id}/buckets/{bucket_id}".
+  string name = 1 [(buf.validate.field).string.min_len = 1];
+  paladin.common.v1.PageRequest page = 2;
+  // CEL over FailedReplica: tenant_id, collection, key, attempts, last_error,
+  // next_attempt_at, updated_at, in_flight. Applied to each fetched page; the
+  // page cursor is unaffected, so a page whose rows all fail the predicate
+  // still returns next_page_token.
+  string filter = 3;
+  // Narrows the listing to one tenant's objects, by UUID; empty lists every
+  // tenant's.
+  string tenant_id = 4;
+}
+
+message ListFailedReplicasResponse {
+  repeated FailedReplica replicas = 1;
+  paladin.common.v1.PageResponse page = 2;
+}
+
+message RedriveReplicasRequest {
+  // The bucket: "storageBackends/{backend_id}/buckets/{bucket_id}".
+  string name = 1 [(buf.validate.field).string.min_len = 1];
+  oneof target {
+    option (buf.validate.oneof).required = true;
+    // One replica, by its location.
+    ReplicaLocation replica = 2;
+    // Every failed replica of the bucket. Only true is meaningful.
+    bool all_failed = 3 [(buf.validate.field).bool.const = true];
+  }
+}
+
+message RedriveReplicasResponse {
+  // How many failed replicas were made due. 0 when none was failed.
+  int64 redriven = 1;
 }
 
 message ListAccessibleBucketsRequest {

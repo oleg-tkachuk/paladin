@@ -26,6 +26,7 @@ import (
 var noStateReader = map[string]string{
 	adminconnect.BackendServiceTestBackendProcedure:                       "probes the backend and changes nothing of it",
 	adminconnect.BucketServiceRevokeBucketGrantProcedure:                  "a grant has no Get to read it by; the request names the grant it removes",
+	adminconnect.BucketServiceRedriveReplicasProcedure:                    "acts on the bucket's replicas, not on the bucket; the request names what it redrives",
 	adminconnect.APITokenServiceRevokeProcedure:                           "the token's revocation is its own record, which Get shows",
 	adminconnect.CapabilityServiceRevokeProcedure:                         "the answer says what the capability was before and what stopped it",
 	adminconnect.CapabilityServiceRevokeBiscuitProcedure:                  "a copy of a Biscuit has no record of its own to read",

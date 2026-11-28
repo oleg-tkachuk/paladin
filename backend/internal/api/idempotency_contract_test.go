@@ -403,6 +403,8 @@ var idempotentByArgument = map[string]string{
 	"RedriveFailedDeliveries": "UPDATE … SET status = 'pending' WHERE status = 'failed': " +
 		"a repeat finds none of the rows the first call moved, only ones that failed " +
 		"since — which is what a redrive is for",
+	"RedriveReplicas": "UPDATE … SET next_attempt_at = now() WHERE the replica is failed: " +
+		"a repeat makes the same rows due again, and a row the worker settled since is no longer failed",
 }
 
 var removalVerb = regexp.MustCompile(`^(Delete|Clear|Abort|Cancel|Revoke|Purge|Remove)`)

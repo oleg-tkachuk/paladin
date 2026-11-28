@@ -37,7 +37,7 @@ import type { Message } from "@bufbuild/protobuf";
 export const file_paladin_admin_v1_bucket_service: GenFile =
   /*@__PURE__*/
   fileDesc(
-    "CiVwYWxhZGluL2FkbWluL3YxL2J1Y2tldF9zZXJ2aWNlLnByb3RvEhBwYWxhZGluLmFkbWluLnYxIrsBChNDcmVhdGVCdWNrZXRSZXF1ZXN0EhcKBnBhcmVudBgBIAEoCUIHukgEcgIQARI7CglidWNrZXRfaWQYAiABKAlCKLpIJXIjEAMYPzIdXlthLXowLTldW2EtejAtOS4tXSpbYS16MC05XSQSMAoGYnVja2V0GAMgASgLMhgucGFsYWRpbi5hZG1pbi52MS5CdWNrZXRCBrpIA8gBARIcChRwcm92aXNpb25fb25fYmFja2VuZBgEIAEoCCIpChBHZXRCdWNrZXRSZXF1ZXN0EhUKBG5hbWUYASABKAlCB7pIBHICEAEisgEKE1VwZGF0ZUJ1Y2tldFJlcXVlc3QSFQoEbmFtZRgBIAEoCUIHukgEcgIQARIhChByZXNvdXJjZV92ZXJzaW9uGAIgASgJQge6SARyAhABEjcKC3VwZGF0ZV9tYXNrGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLkZpZWxkTWFza0IGukgDyAEBEigKBmJ1Y2tldBgEIAEoCzIYLnBhbGFkaW4uYWRtaW4udjEuQnVja2V0In0KE0RlbGV0ZUJ1Y2tldFJlcXVlc3QSFQoEbmFtZRgBIAEoCUIHukgEcgIQARIYChByZXNvdXJjZV92ZXJzaW9uGAIgASgJEhkKEWRlbGV0ZV9vbl9iYWNrZW5kGAMgASgIEhoKEnNraXBfdmVyc2lvbl9jaGVjaxgEIAEoCCIWChREZWxldGVCdWNrZXRSZXNwb25zZSKWAQoSTGlzdEJ1Y2tldHNSZXF1ZXN0Eg4KBnBhcmVudBgBIAEoCRIsCgRwYWdlGAIgASgLMh4ucGFsYWRpbi5jb21tb24udjEuUGFnZVJlcXVlc3QSDgoGZmlsdGVyGAMgASgJEhcKD293bmVyX3RlbmFudF9pZBgEIAEoCRIZChF1c2VkX2J5X3RlbmFudF9pZBgFIAEoCSJvChNMaXN0QnVja2V0c1Jlc3BvbnNlEikKB2J1Y2tldHMYASADKAsyGC5wYWxhZGluLmFkbWluLnYxLkJ1Y2tldBItCgRwYWdlGAIgASgLMh8ucGFsYWRpbi5jb21tb24udjEuUGFnZVJlc3BvbnNlImgKFlNldEJ1Y2tldFBvbGljeVJlcXVlc3QSFQoEbmFtZRgBIAEoCUIHukgEcgIQARIhChByZXNvdXJjZV92ZXJzaW9uGAIgASgJQge6SARyAhABEhQKDGNlZGFyX3BvbGljeRgDIAEoCSKEAQoYU2V0TGlmZWN5Y2xlUnVsZXNSZXF1ZXN0EhUKBG5hbWUYASABKAlCB7pIBHICEAESIQoQcmVzb3VyY2VfdmVyc2lvbhgCIAEoCUIHukgEcgIQARIuCgVydWxlcxgDIAMoCzIfLnBhbGFkaW4uYWRtaW4udjEuTGlmZWN5Y2xlUnVsZSKMAQoUU2V0T2JqZWN0TG9ja1JlcXVlc3QSFQoEbmFtZRgBIAEoCUIHukgEcgIQARIhChByZXNvdXJjZV92ZXJzaW9uGAIgASgJQge6SARyAhABEjoKBmNvbmZpZxgDIAEoCzIiLnBhbGFkaW4uYWRtaW4udjEuT2JqZWN0TG9ja0NvbmZpZ0IGukgDyAEBIpABChRTZXRWZXJzaW9uaW5nUmVxdWVzdBIVCgRuYW1lGAEgASgJQge6SARyAhABEiEKEHJlc291cmNlX3ZlcnNpb24YAiABKAlCB7pIBHICEAESPgoKdmVyc2lvbmluZxgDIAEoCzIiLnBhbGFkaW4uYWRtaW4udjEuQnVja2V0VmVyc2lvbmluZ0IGukgDyAEBIpMBChVTZXRSZXBsaWNhdGlvblJlcXVlc3QSFQoEbmFtZRgBIAEoCUIHukgEcgIQARIhChByZXNvdXJjZV92ZXJzaW9uGAIgASgJQge6SARyAhABEkAKC3JlcGxpY2F0aW9uGAMgASgLMiMucGFsYWRpbi5hZG1pbi52MS5CdWNrZXRSZXBsaWNhdGlvbkIGukgDyAEBImUKHExpc3RBY2Nlc3NpYmxlQnVja2V0c1JlcXVlc3QSFwoGdGVuYW50GAEgASgJQge6SARyAhABEiwKBHBhZ2UYAiABKAsyHi5wYWxhZGluLmNvbW1vbi52MS5QYWdlUmVxdWVzdCJ0CgtCdWNrZXRHcmFudBIOCgZidWNrZXQYASABKAkSEQoJdGVuYW50X2lkGAIgASgJEhIKCmdyYW50ZWRfYnkYAyABKAkSLgoKZ3JhbnRlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiSAoSR3JhbnRCdWNrZXRSZXF1ZXN0EhUKBG5hbWUYASABKAlCB7pIBHICEAESGwoJdGVuYW50X2lkGAIgASgJQgi6SAVyA7ABASJOChhSZXZva2VCdWNrZXRHcmFudFJlcXVlc3QSFQoEbmFtZRgBIAEoCUIHukgEcgIQARIbCgl0ZW5hbnRfaWQYAiABKAlCCLpIBXIDsAEBIhsKGVJldm9rZUJ1Y2tldEdyYW50UmVzcG9uc2UiMAoXTGlzdEJ1Y2tldEdyYW50c1JlcXVlc3QSFQoEbmFtZRgBIAEoCUIHukgEcgIQASJJChhMaXN0QnVja2V0R3JhbnRzUmVzcG9uc2USLQoGZ3JhbnRzGAEgAygLMh0ucGFsYWRpbi5hZG1pbi52MS5CdWNrZXRHcmFudDLCCgoNQnVja2V0U2VydmljZRJPCgxDcmVhdGVCdWNrZXQSJS5wYWxhZGluLmFkbWluLnYxLkNyZWF0ZUJ1Y2tldFJlcXVlc3QaGC5wYWxhZGluLmFkbWluLnYxLkJ1Y2tldBJOCglHZXRCdWNrZXQSIi5wYWxhZGluLmFkbWluLnYxLkdldEJ1Y2tldFJlcXVlc3QaGC5wYWxhZGluLmFkbWluLnYxLkJ1Y2tldCIDkAIBElQKDFVwZGF0ZUJ1Y2tldBIlLnBhbGFkaW4uYWRtaW4udjEuVXBkYXRlQnVja2V0UmVxdWVzdBoYLnBhbGFkaW4uYWRtaW4udjEuQnVja2V0IgOQAgISYgoMRGVsZXRlQnVja2V0EiUucGFsYWRpbi5hZG1pbi52MS5EZWxldGVCdWNrZXRSZXF1ZXN0GiYucGFsYWRpbi5hZG1pbi52MS5EZWxldGVCdWNrZXRSZXNwb25zZSIDkAICEl8KC0xpc3RCdWNrZXRzEiQucGFsYWRpbi5hZG1pbi52MS5MaXN0QnVja2V0c1JlcXVlc3QaJS5wYWxhZGluLmFkbWluLnYxLkxpc3RCdWNrZXRzUmVzcG9uc2UiA5ACARJaCg9TZXRCdWNrZXRQb2xpY3kSKC5wYWxhZGluLmFkbWluLnYxLlNldEJ1Y2tldFBvbGljeVJlcXVlc3QaGC5wYWxhZGluLmFkbWluLnYxLkJ1Y2tldCIDkAICEl4KEVNldExpZmVjeWNsZVJ1bGVzEioucGFsYWRpbi5hZG1pbi52MS5TZXRMaWZlY3ljbGVSdWxlc1JlcXVlc3QaGC5wYWxhZGluLmFkbWluLnYxLkJ1Y2tldCIDkAICElYKDVNldE9iamVjdExvY2sSJi5wYWxhZGluLmFkbWluLnYxLlNldE9iamVjdExvY2tSZXF1ZXN0GhgucGFsYWRpbi5hZG1pbi52MS5CdWNrZXQiA5ACAhJWCg1TZXRWZXJzaW9uaW5nEiYucGFsYWRpbi5hZG1pbi52MS5TZXRWZXJzaW9uaW5nUmVxdWVzdBoYLnBhbGFkaW4uYWRtaW4udjEuQnVja2V0IgOQAgISWAoOU2V0UmVwbGljYXRpb24SJy5wYWxhZGluLmFkbWluLnYxLlNldFJlcGxpY2F0aW9uUmVxdWVzdBoYLnBhbGFkaW4uYWRtaW4udjEuQnVja2V0IgOQAgISVwoLR3JhbnRCdWNrZXQSJC5wYWxhZGluLmFkbWluLnYxLkdyYW50QnVja2V0UmVxdWVzdBodLnBhbGFkaW4uYWRtaW4udjEuQnVja2V0R3JhbnQiA5ACAhJxChFSZXZva2VCdWNrZXRHcmFudBIqLnBhbGFkaW4uYWRtaW4udjEuUmV2b2tlQnVja2V0R3JhbnRSZXF1ZXN0GisucGFsYWRpbi5hZG1pbi52MS5SZXZva2VCdWNrZXRHcmFudFJlc3BvbnNlIgOQAgISbgoQTGlzdEJ1Y2tldEdyYW50cxIpLnBhbGFkaW4uYWRtaW4udjEuTGlzdEJ1Y2tldEdyYW50c1JlcXVlc3QaKi5wYWxhZGluLmFkbWluLnYxLkxpc3RCdWNrZXRHcmFudHNSZXNwb25zZSIDkAIBEnMKFUxpc3RBY2Nlc3NpYmxlQnVja2V0cxIuLnBhbGFkaW4uYWRtaW4udjEuTGlzdEFjY2Vzc2libGVCdWNrZXRzUmVxdWVzdBolLnBhbGFkaW4uYWRtaW4udjEuTGlzdEJ1Y2tldHNSZXNwb25zZSIDkAIBQkxaSmdpdGh1Yi5jb20vb2xlZy10a2FjaHVrL3BhbGFkaW4vc2RrL2dvL2dlbi9wYWxhZGluL2FkbWluL3YxO3BhbGFkaW5hZG1pbnYxYgZwcm90bzM",
+    "CiVwYWxhZGluL2FkbWluL3YxL2J1Y2tldF9zZXJ2aWNlLnByb3RvEhBwYWxhZGluLmFkbWluLnYxIrsBChNDcmVhdGVCdWNrZXRSZXF1ZXN0EhcKBnBhcmVudBgBIAEoCUIHukgEcgIQARI7CglidWNrZXRfaWQYAiABKAlCKLpIJXIjEAMYPzIdXlthLXowLTldW2EtejAtOS4tXSpbYS16MC05XSQSMAoGYnVja2V0GAMgASgLMhgucGFsYWRpbi5hZG1pbi52MS5CdWNrZXRCBrpIA8gBARIcChRwcm92aXNpb25fb25fYmFja2VuZBgEIAEoCCIpChBHZXRCdWNrZXRSZXF1ZXN0EhUKBG5hbWUYASABKAlCB7pIBHICEAEisgEKE1VwZGF0ZUJ1Y2tldFJlcXVlc3QSFQoEbmFtZRgBIAEoCUIHukgEcgIQARIhChByZXNvdXJjZV92ZXJzaW9uGAIgASgJQge6SARyAhABEjcKC3VwZGF0ZV9tYXNrGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLkZpZWxkTWFza0IGukgDyAEBEigKBmJ1Y2tldBgEIAEoCzIYLnBhbGFkaW4uYWRtaW4udjEuQnVja2V0In0KE0RlbGV0ZUJ1Y2tldFJlcXVlc3QSFQoEbmFtZRgBIAEoCUIHukgEcgIQARIYChByZXNvdXJjZV92ZXJzaW9uGAIgASgJEhkKEWRlbGV0ZV9vbl9iYWNrZW5kGAMgASgIEhoKEnNraXBfdmVyc2lvbl9jaGVjaxgEIAEoCCIWChREZWxldGVCdWNrZXRSZXNwb25zZSKWAQoSTGlzdEJ1Y2tldHNSZXF1ZXN0Eg4KBnBhcmVudBgBIAEoCRIsCgRwYWdlGAIgASgLMh4ucGFsYWRpbi5jb21tb24udjEuUGFnZVJlcXVlc3QSDgoGZmlsdGVyGAMgASgJEhcKD293bmVyX3RlbmFudF9pZBgEIAEoCRIZChF1c2VkX2J5X3RlbmFudF9pZBgFIAEoCSJvChNMaXN0QnVja2V0c1Jlc3BvbnNlEikKB2J1Y2tldHMYASADKAsyGC5wYWxhZGluLmFkbWluLnYxLkJ1Y2tldBItCgRwYWdlGAIgASgLMh8ucGFsYWRpbi5jb21tb24udjEuUGFnZVJlc3BvbnNlImgKFlNldEJ1Y2tldFBvbGljeVJlcXVlc3QSFQoEbmFtZRgBIAEoCUIHukgEcgIQARIhChByZXNvdXJjZV92ZXJzaW9uGAIgASgJQge6SARyAhABEhQKDGNlZGFyX3BvbGljeRgDIAEoCSKEAQoYU2V0TGlmZWN5Y2xlUnVsZXNSZXF1ZXN0EhUKBG5hbWUYASABKAlCB7pIBHICEAESIQoQcmVzb3VyY2VfdmVyc2lvbhgCIAEoCUIHukgEcgIQARIuCgVydWxlcxgDIAMoCzIfLnBhbGFkaW4uYWRtaW4udjEuTGlmZWN5Y2xlUnVsZSKMAQoUU2V0T2JqZWN0TG9ja1JlcXVlc3QSFQoEbmFtZRgBIAEoCUIHukgEcgIQARIhChByZXNvdXJjZV92ZXJzaW9uGAIgASgJQge6SARyAhABEjoKBmNvbmZpZxgDIAEoCzIiLnBhbGFkaW4uYWRtaW4udjEuT2JqZWN0TG9ja0NvbmZpZ0IGukgDyAEBIpABChRTZXRWZXJzaW9uaW5nUmVxdWVzdBIVCgRuYW1lGAEgASgJQge6SARyAhABEiEKEHJlc291cmNlX3ZlcnNpb24YAiABKAlCB7pIBHICEAESPgoKdmVyc2lvbmluZxgDIAEoCzIiLnBhbGFkaW4uYWRtaW4udjEuQnVja2V0VmVyc2lvbmluZ0IGukgDyAEBIpMBChVTZXRSZXBsaWNhdGlvblJlcXVlc3QSFQoEbmFtZRgBIAEoCUIHukgEcgIQARIhChByZXNvdXJjZV92ZXJzaW9uGAIgASgJQge6SARyAhABEkAKC3JlcGxpY2F0aW9uGAMgASgLMiMucGFsYWRpbi5hZG1pbi52MS5CdWNrZXRSZXBsaWNhdGlvbkIGukgDyAEBImEKD1JlcGxpY2FMb2NhdGlvbhIbCgl0ZW5hbnRfaWQYASABKAlCCLpIBXIDsAEBEhsKCmNvbGxlY3Rpb24YAiABKAlCB7pIBHICEAESFAoDa2V5GAMgASgJQge6SARyAhABIuIBCg1GYWlsZWRSZXBsaWNhEjMKCGxvY2F0aW9uGAEgASgLMiEucGFsYWRpbi5hZG1pbi52MS5SZXBsaWNhTG9jYXRpb24SEAoIYXR0ZW1wdHMYAiABKAUSEgoKbGFzdF9lcnJvchgDIAEoCRIzCg9uZXh0X2F0dGVtcHRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhEKCWluX2ZsaWdodBgGIAEoCCKDAQoZTGlzdEZhaWxlZFJlcGxpY2FzUmVxdWVzdBIVCgRuYW1lGAEgASgJQge6SARyAhABEiwKBHBhZ2UYAiABKAsyHi5wYWxhZGluLmNvbW1vbi52MS5QYWdlUmVxdWVzdBIOCgZmaWx0ZXIYAyABKAkSEQoJdGVuYW50X2lkGAQgASgJIn4KGkxpc3RGYWlsZWRSZXBsaWNhc1Jlc3BvbnNlEjEKCHJlcGxpY2FzGAEgAygLMh8ucGFsYWRpbi5hZG1pbi52MS5GYWlsZWRSZXBsaWNhEi0KBHBhZ2UYAiABKAsyHy5wYWxhZGluLmNvbW1vbi52MS5QYWdlUmVzcG9uc2UilQEKFlJlZHJpdmVSZXBsaWNhc1JlcXVlc3QSFQoEbmFtZRgBIAEoCUIHukgEcgIQARI0CgdyZXBsaWNhGAIgASgLMiEucGFsYWRpbi5hZG1pbi52MS5SZXBsaWNhTG9jYXRpb25IABIdCgphbGxfZmFpbGVkGAMgASgIQge6SARqAggBSABCDwoGdGFyZ2V0EgW6SAIIASIrChdSZWRyaXZlUmVwbGljYXNSZXNwb25zZRIQCghyZWRyaXZlbhgBIAEoAyJlChxMaXN0QWNjZXNzaWJsZUJ1Y2tldHNSZXF1ZXN0EhcKBnRlbmFudBgBIAEoCUIHukgEcgIQARIsCgRwYWdlGAIgASgLMh4ucGFsYWRpbi5jb21tb24udjEuUGFnZVJlcXVlc3QidAoLQnVja2V0R3JhbnQSDgoGYnVja2V0GAEgASgJEhEKCXRlbmFudF9pZBgCIAEoCRISCgpncmFudGVkX2J5GAMgASgJEi4KCmdyYW50ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIkgKEkdyYW50QnVja2V0UmVxdWVzdBIVCgRuYW1lGAEgASgJQge6SARyAhABEhsKCXRlbmFudF9pZBgCIAEoCUIIukgFcgOwAQEiTgoYUmV2b2tlQnVja2V0R3JhbnRSZXF1ZXN0EhUKBG5hbWUYASABKAlCB7pIBHICEAESGwoJdGVuYW50X2lkGAIgASgJQgi6SAVyA7ABASIbChlSZXZva2VCdWNrZXRHcmFudFJlc3BvbnNlIjAKF0xpc3RCdWNrZXRHcmFudHNSZXF1ZXN0EhUKBG5hbWUYASABKAlCB7pIBHICEAEiSQoYTGlzdEJ1Y2tldEdyYW50c1Jlc3BvbnNlEi0KBmdyYW50cxgBIAMoCzIdLnBhbGFkaW4uYWRtaW4udjEuQnVja2V0R3JhbnQypQwKDUJ1Y2tldFNlcnZpY2USTwoMQ3JlYXRlQnVja2V0EiUucGFsYWRpbi5hZG1pbi52MS5DcmVhdGVCdWNrZXRSZXF1ZXN0GhgucGFsYWRpbi5hZG1pbi52MS5CdWNrZXQSTgoJR2V0QnVja2V0EiIucGFsYWRpbi5hZG1pbi52MS5HZXRCdWNrZXRSZXF1ZXN0GhgucGFsYWRpbi5hZG1pbi52MS5CdWNrZXQiA5ACARJUCgxVcGRhdGVCdWNrZXQSJS5wYWxhZGluLmFkbWluLnYxLlVwZGF0ZUJ1Y2tldFJlcXVlc3QaGC5wYWxhZGluLmFkbWluLnYxLkJ1Y2tldCIDkAICEmIKDERlbGV0ZUJ1Y2tldBIlLnBhbGFkaW4uYWRtaW4udjEuRGVsZXRlQnVja2V0UmVxdWVzdBomLnBhbGFkaW4uYWRtaW4udjEuRGVsZXRlQnVja2V0UmVzcG9uc2UiA5ACAhJfCgtMaXN0QnVja2V0cxIkLnBhbGFkaW4uYWRtaW4udjEuTGlzdEJ1Y2tldHNSZXF1ZXN0GiUucGFsYWRpbi5hZG1pbi52MS5MaXN0QnVja2V0c1Jlc3BvbnNlIgOQAgESWgoPU2V0QnVja2V0UG9saWN5EigucGFsYWRpbi5hZG1pbi52MS5TZXRCdWNrZXRQb2xpY3lSZXF1ZXN0GhgucGFsYWRpbi5hZG1pbi52MS5CdWNrZXQiA5ACAhJeChFTZXRMaWZlY3ljbGVSdWxlcxIqLnBhbGFkaW4uYWRtaW4udjEuU2V0TGlmZWN5Y2xlUnVsZXNSZXF1ZXN0GhgucGFsYWRpbi5hZG1pbi52MS5CdWNrZXQiA5ACAhJWCg1TZXRPYmplY3RMb2NrEiYucGFsYWRpbi5hZG1pbi52MS5TZXRPYmplY3RMb2NrUmVxdWVzdBoYLnBhbGFkaW4uYWRtaW4udjEuQnVja2V0IgOQAgISVgoNU2V0VmVyc2lvbmluZxImLnBhbGFkaW4uYWRtaW4udjEuU2V0VmVyc2lvbmluZ1JlcXVlc3QaGC5wYWxhZGluLmFkbWluLnYxLkJ1Y2tldCIDkAICElgKDlNldFJlcGxpY2F0aW9uEicucGFsYWRpbi5hZG1pbi52MS5TZXRSZXBsaWNhdGlvblJlcXVlc3QaGC5wYWxhZGluLmFkbWluLnYxLkJ1Y2tldCIDkAICEnQKEkxpc3RGYWlsZWRSZXBsaWNhcxIrLnBhbGFkaW4uYWRtaW4udjEuTGlzdEZhaWxlZFJlcGxpY2FzUmVxdWVzdBosLnBhbGFkaW4uYWRtaW4udjEuTGlzdEZhaWxlZFJlcGxpY2FzUmVzcG9uc2UiA5ACARJrCg9SZWRyaXZlUmVwbGljYXMSKC5wYWxhZGluLmFkbWluLnYxLlJlZHJpdmVSZXBsaWNhc1JlcXVlc3QaKS5wYWxhZGluLmFkbWluLnYxLlJlZHJpdmVSZXBsaWNhc1Jlc3BvbnNlIgOQAgISVwoLR3JhbnRCdWNrZXQSJC5wYWxhZGluLmFkbWluLnYxLkdyYW50QnVja2V0UmVxdWVzdBodLnBhbGFkaW4uYWRtaW4udjEuQnVja2V0R3JhbnQiA5ACAhJxChFSZXZva2VCdWNrZXRHcmFudBIqLnBhbGFkaW4uYWRtaW4udjEuUmV2b2tlQnVja2V0R3JhbnRSZXF1ZXN0GisucGFsYWRpbi5hZG1pbi52MS5SZXZva2VCdWNrZXRHcmFudFJlc3BvbnNlIgOQAgISbgoQTGlzdEJ1Y2tldEdyYW50cxIpLnBhbGFkaW4uYWRtaW4udjEuTGlzdEJ1Y2tldEdyYW50c1JlcXVlc3QaKi5wYWxhZGluLmFkbWluLnYxLkxpc3RCdWNrZXRHcmFudHNSZXNwb25zZSIDkAIBEnMKFUxpc3RBY2Nlc3NpYmxlQnVja2V0cxIuLnBhbGFkaW4uYWRtaW4udjEuTGlzdEFjY2Vzc2libGVCdWNrZXRzUmVxdWVzdBolLnBhbGFkaW4uYWRtaW4udjEuTGlzdEJ1Y2tldHNSZXNwb25zZSIDkAIBQkxaSmdpdGh1Yi5jb20vb2xlZy10a2FjaHVrL3BhbGFkaW4vc2RrL2dvL2dlbi9wYWxhZGluL2FkbWluL3YxO3BhbGFkaW5hZG1pbnYxYgZwcm90bzM",
     [
       file_buf_validate_validate,
       file_google_protobuf_field_mask,
@@ -460,6 +460,229 @@ export const SetReplicationRequestSchema: GenMessage<SetReplicationRequest> =
   messageDesc(file_paladin_admin_v1_bucket_service, 11);
 
 /**
+ * Where a replicated object is, and where its replica lands: the same tenant,
+ * collection and key in the destination bucket.
+ *
+ * @generated from message paladin.admin.v1.ReplicaLocation
+ */
+export type ReplicaLocation = Message<"paladin.admin.v1.ReplicaLocation"> & {
+  /**
+   * The object's tenant, by UUID.
+   *
+   * @generated from field: string tenant_id = 1;
+   */
+  tenantId: string;
+
+  /**
+   * @generated from field: string collection = 2;
+   */
+  collection: string;
+
+  /**
+   * @generated from field: string key = 3;
+   */
+  key: string;
+};
+
+/**
+ * Describes the message paladin.admin.v1.ReplicaLocation.
+ * Use `create(ReplicaLocationSchema)` to create a new message.
+ */
+export const ReplicaLocationSchema: GenMessage<ReplicaLocation> =
+  /*@__PURE__*/
+  messageDesc(file_paladin_admin_v1_bucket_service, 12);
+
+/**
+ * A replica the worker failed to write, or to delete for a purged object.
+ *
+ * @generated from message paladin.admin.v1.FailedReplica
+ */
+export type FailedReplica = Message<"paladin.admin.v1.FailedReplica"> & {
+  /**
+   * @generated from field: paladin.admin.v1.ReplicaLocation location = 1;
+   */
+  location?: ReplicaLocation | undefined;
+
+  /**
+   * Failed attempts since the object was last written or last replicated.
+   *
+   * @generated from field: int32 attempts = 2;
+   */
+  attempts: number;
+
+  /**
+   * Why the last attempt failed, as the storage backend or the worker said.
+   *
+   * @generated from field: string last_error = 3;
+   */
+  lastError: string;
+
+  /**
+   * When the worker tries it next; a redrive brings it forward to now.
+   *
+   * @generated from field: google.protobuf.Timestamp next_attempt_at = 4;
+   */
+  nextAttemptAt?: Timestamp | undefined;
+
+  /**
+   * When the replica's state last changed: its last failure, or a redrive.
+   *
+   * @generated from field: google.protobuf.Timestamp updated_at = 5;
+   */
+  updatedAt?: Timestamp | undefined;
+
+  /**
+   * A worker is trying it now. A redrive still applies: the replica is due
+   * again once that attempt ends, whatever its outcome.
+   *
+   * @generated from field: bool in_flight = 6;
+   */
+  inFlight: boolean;
+};
+
+/**
+ * Describes the message paladin.admin.v1.FailedReplica.
+ * Use `create(FailedReplicaSchema)` to create a new message.
+ */
+export const FailedReplicaSchema: GenMessage<FailedReplica> =
+  /*@__PURE__*/
+  messageDesc(file_paladin_admin_v1_bucket_service, 13);
+
+/**
+ * @generated from message paladin.admin.v1.ListFailedReplicasRequest
+ */
+export type ListFailedReplicasRequest =
+  Message<"paladin.admin.v1.ListFailedReplicasRequest"> & {
+    /**
+     * The bucket: "storageBackends/{backend_id}/buckets/{bucket_id}".
+     *
+     * @generated from field: string name = 1;
+     */
+    name: string;
+
+    /**
+     * @generated from field: paladin.common.v1.PageRequest page = 2;
+     */
+    page?: PageRequest | undefined;
+
+    /**
+     * CEL over FailedReplica: tenant_id, collection, key, attempts, last_error,
+     * next_attempt_at, updated_at, in_flight. Applied to each fetched page; the
+     * page cursor is unaffected, so a page whose rows all fail the predicate
+     * still returns next_page_token.
+     *
+     * @generated from field: string filter = 3;
+     */
+    filter: string;
+
+    /**
+     * Narrows the listing to one tenant's objects, by UUID; empty lists every
+     * tenant's.
+     *
+     * @generated from field: string tenant_id = 4;
+     */
+    tenantId: string;
+  };
+
+/**
+ * Describes the message paladin.admin.v1.ListFailedReplicasRequest.
+ * Use `create(ListFailedReplicasRequestSchema)` to create a new message.
+ */
+export const ListFailedReplicasRequestSchema: GenMessage<ListFailedReplicasRequest> =
+  /*@__PURE__*/
+  messageDesc(file_paladin_admin_v1_bucket_service, 14);
+
+/**
+ * @generated from message paladin.admin.v1.ListFailedReplicasResponse
+ */
+export type ListFailedReplicasResponse =
+  Message<"paladin.admin.v1.ListFailedReplicasResponse"> & {
+    /**
+     * @generated from field: repeated paladin.admin.v1.FailedReplica replicas = 1;
+     */
+    replicas: FailedReplica[];
+
+    /**
+     * @generated from field: paladin.common.v1.PageResponse page = 2;
+     */
+    page?: PageResponse | undefined;
+  };
+
+/**
+ * Describes the message paladin.admin.v1.ListFailedReplicasResponse.
+ * Use `create(ListFailedReplicasResponseSchema)` to create a new message.
+ */
+export const ListFailedReplicasResponseSchema: GenMessage<ListFailedReplicasResponse> =
+  /*@__PURE__*/
+  messageDesc(file_paladin_admin_v1_bucket_service, 15);
+
+/**
+ * @generated from message paladin.admin.v1.RedriveReplicasRequest
+ */
+export type RedriveReplicasRequest =
+  Message<"paladin.admin.v1.RedriveReplicasRequest"> & {
+    /**
+     * The bucket: "storageBackends/{backend_id}/buckets/{bucket_id}".
+     *
+     * @generated from field: string name = 1;
+     */
+    name: string;
+
+    /**
+     * @generated from oneof paladin.admin.v1.RedriveReplicasRequest.target
+     */
+    target:
+      | {
+          /**
+           * One replica, by its location.
+           *
+           * @generated from field: paladin.admin.v1.ReplicaLocation replica = 2;
+           */
+          value: ReplicaLocation;
+          case: "replica";
+        }
+      | {
+          /**
+           * Every failed replica of the bucket. Only true is meaningful.
+           *
+           * @generated from field: bool all_failed = 3;
+           */
+          value: boolean;
+          case: "allFailed";
+        }
+      | { case: undefined; value?: undefined };
+  };
+
+/**
+ * Describes the message paladin.admin.v1.RedriveReplicasRequest.
+ * Use `create(RedriveReplicasRequestSchema)` to create a new message.
+ */
+export const RedriveReplicasRequestSchema: GenMessage<RedriveReplicasRequest> =
+  /*@__PURE__*/
+  messageDesc(file_paladin_admin_v1_bucket_service, 16);
+
+/**
+ * @generated from message paladin.admin.v1.RedriveReplicasResponse
+ */
+export type RedriveReplicasResponse =
+  Message<"paladin.admin.v1.RedriveReplicasResponse"> & {
+    /**
+     * How many failed replicas were made due. 0 when none was failed.
+     *
+     * @generated from field: int64 redriven = 1;
+     */
+    redriven: bigint;
+  };
+
+/**
+ * Describes the message paladin.admin.v1.RedriveReplicasResponse.
+ * Use `create(RedriveReplicasResponseSchema)` to create a new message.
+ */
+export const RedriveReplicasResponseSchema: GenMessage<RedriveReplicasResponse> =
+  /*@__PURE__*/
+  messageDesc(file_paladin_admin_v1_bucket_service, 17);
+
+/**
  * @generated from message paladin.admin.v1.ListAccessibleBucketsRequest
  */
 export type ListAccessibleBucketsRequest =
@@ -483,7 +706,7 @@ export type ListAccessibleBucketsRequest =
  */
 export const ListAccessibleBucketsRequestSchema: GenMessage<ListAccessibleBucketsRequest> =
   /*@__PURE__*/
-  messageDesc(file_paladin_admin_v1_bucket_service, 12);
+  messageDesc(file_paladin_admin_v1_bucket_service, 18);
 
 /**
  * A tenant other than its owner that may bind Collections to a bucket.
@@ -524,7 +747,7 @@ export type BucketGrant = Message<"paladin.admin.v1.BucketGrant"> & {
  */
 export const BucketGrantSchema: GenMessage<BucketGrant> =
   /*@__PURE__*/
-  messageDesc(file_paladin_admin_v1_bucket_service, 13);
+  messageDesc(file_paladin_admin_v1_bucket_service, 19);
 
 /**
  * @generated from message paladin.admin.v1.GrantBucketRequest
@@ -552,7 +775,7 @@ export type GrantBucketRequest =
  */
 export const GrantBucketRequestSchema: GenMessage<GrantBucketRequest> =
   /*@__PURE__*/
-  messageDesc(file_paladin_admin_v1_bucket_service, 14);
+  messageDesc(file_paladin_admin_v1_bucket_service, 20);
 
 /**
  * @generated from message paladin.admin.v1.RevokeBucketGrantRequest
@@ -580,7 +803,7 @@ export type RevokeBucketGrantRequest =
  */
 export const RevokeBucketGrantRequestSchema: GenMessage<RevokeBucketGrantRequest> =
   /*@__PURE__*/
-  messageDesc(file_paladin_admin_v1_bucket_service, 15);
+  messageDesc(file_paladin_admin_v1_bucket_service, 21);
 
 /**
  * @generated from message paladin.admin.v1.RevokeBucketGrantResponse
@@ -594,7 +817,7 @@ export type RevokeBucketGrantResponse =
  */
 export const RevokeBucketGrantResponseSchema: GenMessage<RevokeBucketGrantResponse> =
   /*@__PURE__*/
-  messageDesc(file_paladin_admin_v1_bucket_service, 16);
+  messageDesc(file_paladin_admin_v1_bucket_service, 22);
 
 /**
  * @generated from message paladin.admin.v1.ListBucketGrantsRequest
@@ -615,7 +838,7 @@ export type ListBucketGrantsRequest =
  */
 export const ListBucketGrantsRequestSchema: GenMessage<ListBucketGrantsRequest> =
   /*@__PURE__*/
-  messageDesc(file_paladin_admin_v1_bucket_service, 17);
+  messageDesc(file_paladin_admin_v1_bucket_service, 23);
 
 /**
  * @generated from message paladin.admin.v1.ListBucketGrantsResponse
@@ -634,7 +857,7 @@ export type ListBucketGrantsResponse =
  */
 export const ListBucketGrantsResponseSchema: GenMessage<ListBucketGrantsResponse> =
   /*@__PURE__*/
-  messageDesc(file_paladin_admin_v1_bucket_service, 18);
+  messageDesc(file_paladin_admin_v1_bucket_service, 24);
 
 /**
  * BucketService manages physical S3 buckets. Bucket admins create buckets
@@ -757,6 +980,32 @@ export const BucketService: GenService<{
     methodKind: "unary";
     input: typeof SetReplicationRequestSchema;
     output: typeof BucketSchema;
+  };
+  /**
+   * ListFailedReplicas lists the bucket's failed replicas: the objects whose
+   * last replication attempt failed and that the worker has not copied (or,
+   * for a purged object, deleted from the destination) since. Ordered by
+   * tenant, collection and key.
+   *
+   * @generated from rpc paladin.admin.v1.BucketService.ListFailedReplicas
+   */
+  listFailedReplicas: {
+    methodKind: "unary";
+    input: typeof ListFailedReplicasRequestSchema;
+    output: typeof ListFailedReplicasResponseSchema;
+  };
+  /**
+   * RedriveReplicas makes failed replicas due now, instead of at the end of
+   * their backoff: one, or every failed replica of the bucket. A replica that
+   * is not failed is left alone, so a repeated redrive changes nothing. Its
+   * attempts and last error stay until the worker's next outcome.
+   *
+   * @generated from rpc paladin.admin.v1.BucketService.RedriveReplicas
+   */
+  redriveReplicas: {
+    methodKind: "unary";
+    input: typeof RedriveReplicasRequestSchema;
+    output: typeof RedriveReplicasResponseSchema;
   };
   /**
    * GrantBucket lets a tenant other than the owner bind Collections to the

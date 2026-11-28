@@ -77,14 +77,17 @@ type Repos struct {
 	BucketV2  admindomain.BucketRepository
 	// BucketGrants keeps the tenants other than its owner that may bind to a
 	// bucket (ADR-0032).
-	BucketGrants  bucketh.GrantRepository
-	Audit         admindomain.AuditRepository
-	Quota         admindomain.QuotaRepository
-	EventSub      admindomain.EventSubscriptionRepository
-	IAMUser       authstore.UserRepository
-	IAMRefresh    authstore.RefreshTokenRepository
-	IAMOAuthGrant authstore.OAuthGrantStore
-	ObjectVersion objecth.VersionRepository
+	BucketGrants bucketh.GrantRepository
+	// BucketReplicas reads and redrives a bucket's failed replicas
+	// (ADR-0050).
+	BucketReplicas admindomain.BucketReplicaRepository
+	Audit          admindomain.AuditRepository
+	Quota          admindomain.QuotaRepository
+	EventSub       admindomain.EventSubscriptionRepository
+	IAMUser        authstore.UserRepository
+	IAMRefresh     authstore.RefreshTokenRepository
+	IAMOAuthGrant  authstore.OAuthGrantStore
+	ObjectVersion  objecth.VersionRepository
 	// ObjectLock persists object_locks rows (ADR-0013). Optional: nil leaves
 	// the lock RPCs Unimplemented and skips applying bucket default retention
 	// at promote time.
@@ -246,6 +249,7 @@ func ProvideBucketV2Handler(repos Repos, storage Storage, pe *policy.Engine, cfg
 	// A public bucket needs its backend's probed features (ADR-0027).
 	h.SetBackends(repos.BackendV2)
 	h.SetGrants(repos.BucketGrants)
+	h.SetReplicas(repos.BucketReplicas)
 	return h
 }
 
