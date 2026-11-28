@@ -15,8 +15,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"go.uber.org/zap"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/admindomain"
+	"github.com/oleg-tkachuk/paladin/backend/internal/logger"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/pgerr"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 )
@@ -490,7 +492,10 @@ func (r *BucketRepoV2) CountBucketReferences(ctx context.Context, backendID, buc
 }
 
 func (r *BucketRepoV2) Delete(ctx context.Context, backendID, bucketName string, expectedVersion int64) error {
-	return r.deleteWith(ctx, r.q, backendID, bucketName, expectedVersion)
+	// One transaction: the debts deleteWith takes go only with the bucket.
+	return r.RunInTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		return r.deleteWith(ctx, r.q.WithTx(tx), backendID, bucketName, expectedVersion)
+	})
 }
 
 // DeleteTx runs Delete on the caller's tx (ADR-0003).
@@ -498,7 +503,15 @@ func (r *BucketRepoV2) DeleteTx(ctx context.Context, tx pgx.Tx, backendID, bucke
 	return r.deleteWith(ctx, r.q.WithTx(tx), backendID, bucketName, expectedVersion)
 }
 
+// deleteWith deletes the bucket's row on q's transaction, with the debts for
+// the keys deleted objects' upload URLs could still write in it
+// (DropBucketUploadURLDebts): they hold no delete of the bucket. The caller's
+// transaction ends with the delete, so a refused one keeps them.
 func (r *BucketRepoV2) deleteWith(ctx context.Context, q *sqlc.Queries, backendID, bucketName string, expectedVersion int64) error {
+	dropped, err := q.DropBucketUploadURLDebts(ctx, backendID, bucketName)
+	if err != nil {
+		return fmt.Errorf("drop the bucket's upload URL debts: %w", err)
+	}
 	rows, err := q.DeleteBucketV2(ctx, backendID, bucketName, expectedVersion)
 	if err != nil {
 		// The handler counts the RESTRICT relations before it gets here, so
@@ -527,6 +540,10 @@ func (r *BucketRepoV2) deleteWith(ctx context.Context, q *sqlc.Queries, backendI
 	}
 	if rows == 0 {
 		return r.missingOrStale(ctx, q, backendID, bucketName)
+	}
+	if dropped > 0 {
+		logger.FromContext(ctx).Info("the bucket's delete takes the keys deleted objects' upload URLs may still write; what they write is the operator's",
+			zap.String("backend", backendID), zap.String("bucket", bucketName), zap.Int64("debts", dropped))
 	}
 	return nil
 }

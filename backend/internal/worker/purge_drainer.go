@@ -35,7 +35,7 @@ import (
 // as distinct from paladin.object.deleted, which only means the row changed state.
 //
 // It also drains the debts a delete leaves for the key an upload URL of the
-// deleted row may still write (pending_purges.writable_until, migration 138):
+// deleted row may still write (pending_purges.writable_until, migration 139):
 // due only once that URL is past its expiry by WriteSettleGrace, decided by the
 // rows of the path in the URL's bucket, and announcing nothing.
 //
@@ -226,7 +226,7 @@ func (w *PurgeDrainer) drainOne(ctx context.Context, tx pgx.Tx, r sqlc.ListDuePu
 		return nil
 	}
 	if uploadURLKey {
-		// The key a deleted row's upload URL could write (migration 138):
+		// The key a deleted row's upload URL could write (migration 139):
 		// bytes no row recorded, not the object's own, whose debt announces
 		// its purge.
 		logUploadURLKeySettled(logger, verdict)

@@ -517,7 +517,7 @@ func (t *Transitioner) DiscardExpiredAfter(ctx context.Context, objectID uuid.UU
 // uploadURLExpiry selects, on a row being discarded, when the last upload URL
 // signed for it expires — NULL when no URL of it can write its key: none was
 // signed, or the reconciler settled its anchor. A delete of such a row owes
-// the key to the purge drainer until then (migration 138).
+// the key to the purge drainer until then (migration 139).
 const uploadURLExpiry = `CASE WHEN upload_bucket_id IS NOT NULL THEN presign_expires_at END`
 
 // recordDiscard logs and counts an object a Discard transition deleted, and

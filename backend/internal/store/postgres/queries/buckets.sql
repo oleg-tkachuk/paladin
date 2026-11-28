@@ -39,6 +39,19 @@ WHERE id = (SELECT b2.id FROM buckets b2
   AND (sqlc.arg('expected_version')::bigint = 0
        OR resource_version = sqlc.arg('expected_version')::bigint);
 
+-- name: DropBucketUploadURLDebts :execrows
+-- The delete of a bucket takes the debts for the keys deleted objects' upload
+-- URLs could still write in it (migration 139), on the delete's transaction.
+-- Paladin owes those keys only while it holds the bucket: once the operator
+-- deletes it, its contents are the operator's — removed with it on the
+-- backend, or left to them — and a URL signed for it writes outside Paladin.
+-- A debt for bytes an object owned is kept, and refuses the delete.
+DELETE FROM pending_purges
+WHERE bucket_id = (SELECT b.id FROM buckets b
+                     JOIN storage_backends sb ON sb.id = b.backend_id
+                    WHERE sb.name = $1 AND b.name = $2)
+  AND writable_until IS NOT NULL;
+
 -- name: ListBuckets :many
 SELECT sqlc.embed(b), sb.name AS backend_name
 FROM buckets b
@@ -88,8 +101,12 @@ UNION ALL
 SELECT 'multipart_uploads'::text, count(*)::bigint, '{}'::text[]
     FROM multipart_uploads WHERE bucket_id IN (SELECT id FROM target)
 UNION ALL
+-- Not the debts for the key a deleted object's upload URL could write
+-- (writable_until, migration 139): they go with the bucket
+-- (DropBucketUploadURLDebts), so they hold no delete of it.
 SELECT 'pending_purges'::text, count(*)::bigint, '{}'::text[]
     FROM pending_purges WHERE bucket_id IN (SELECT id FROM target)
+                          AND writable_until IS NULL
 UNION ALL
 SELECT 'pending_multipart_aborts'::text, count(*)::bigint, '{}'::text[]
     FROM pending_multipart_aborts WHERE bucket_id IN (SELECT id FROM target)

@@ -240,7 +240,7 @@ SELECT o.id, o.tenant_id, o.path, o.resource_version,
        b.id    AS bucket_id,
        sb.enabled, sb.read_only, b.provision_state,
        -- When the object's upload URL expires while the reconciler has not
-       -- settled its anchor: the delete owes the key until then (138).
+       -- settled its anchor: the delete owes the key until then (139).
        (CASE WHEN o.upload_bucket_id IS NOT NULL THEN o.presign_expires_at END)::timestamptz AS upload_url_expires_at
 FROM objects o
 JOIN collections k     ON k.id = o.collection_id

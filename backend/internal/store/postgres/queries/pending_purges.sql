@@ -57,7 +57,7 @@ DELETE FROM pending_purges WHERE id = $1;
 -- gate admits it.
 --
 -- A debt for the key a deleted row's upload URL could write (writable_until,
--- migration 138) is due only once that URL is past its expiry by the
+-- migration 139) is due only once that URL is past its expiry by the
 -- write-settle grace: a PUT the store accepted before the expiry may still be
 -- landing until then, and the key is deleted after it.
 SELECT p.id, p.tenant_id, p.object_id, p.collection_name, p.path, p.attempts,

@@ -2189,7 +2189,7 @@ func (h *Handler) PermanentDelete(
 
 // logUploadURLOwed logs that a permanently deleted object's upload URL may
 // still write its key: the delete owed the key to the purge drainer until the
-// URL has expired (migration 138). An object whose anchor the reconciler
+// URL has expired (migration 139). An object whose anchor the reconciler
 // settled has no such URL. The expiry is the one read before the delete; the
 // debt carries the row's own.
 func logUploadURLOwed(ctx context.Context, obj Object) {

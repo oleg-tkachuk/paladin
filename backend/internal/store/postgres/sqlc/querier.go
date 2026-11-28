@@ -98,6 +98,9 @@ type Querier interface {
 	// on both columns, in those states, and reported once.
 	// The state of each migration holding it, for the refusal to name with the
 	// way out (admindomain.StorageMigrationHoldError).
+	// Not the debts for the key a deleted object's upload URL could write
+	// (writable_until, migration 139): they go with the bucket
+	// (DropBucketUploadURLDebts), so they hold no delete of it.
 	// An object holds the bucket it is placed in and the one its upload URL is
 	// anchored to (migration 132).
 	CountBucketReferences(ctx context.Context, backendName string, bucketName string, holdingStates []string) ([]CountBucketReferencesRow, error)
@@ -200,6 +203,13 @@ type Querier interface {
 	// subject's, only those that have finished, and only once. ids narrows it to
 	// those operations; NULL clears every finished one.
 	DismissOperations(ctx context.Context, tenantID pgtype.UUID, initiatorSubject string, ids []pgtype.UUID) (int64, error)
+	// The delete of a bucket takes the debts for the keys deleted objects' upload
+	// URLs could still write in it (migration 139), on the delete's transaction.
+	// Paladin owes those keys only while it holds the bucket: once the operator
+	// deletes it, its contents are the operator's — removed with it on the
+	// backend, or left to them — and a URL signed for it writes outside Paladin.
+	// A debt for bytes an object owned is kept, and refuses the delete.
+	DropBucketUploadURLDebts(ctx context.Context, name string, name_2 string) (int64, error)
 	// The tenant's dedicated bucket: pending, tenant-owned, private, created on
 	// the backend by the reconciler. An existing row with that (backend, name) is
 	// left as it is — ON CONFLICT DO NOTHING rather than catching the unique
@@ -516,7 +526,7 @@ type Querier interface {
 	// gate admits it.
 	//
 	// A debt for the key a deleted row's upload URL could write (writable_until,
-	// migration 138) is due only once that URL is past its expiry by the
+	// migration 139) is due only once that URL is past its expiry by the
 	// write-settle grace: a PUT the store accepted before the expiry may still be
 	// landing until then, and the key is deleted after it.
 	ListDuePurges(ctx context.Context, limit int32, writeSettleGrace pgtype.Interval, deferredBucketIds []pgtype.UUID) ([]ListDuePurgesRow, error)

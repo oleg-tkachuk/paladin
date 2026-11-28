@@ -539,7 +539,7 @@ purge are refused while the tenant has objects, and are not deletion paths.
 ### Decision
 
 - **The delete owes the key.** A trigger on `objects` (`AFTER DELETE`,
-  migration 138) records a purge debt for every deleted row that is anchored
+  migration 139) records a purge debt for every deleted row that is anchored
   (`upload_bucket_id`) and had a URL signed (`presign_expires_at`): the anchor
   bucket, the key, and the URL's expiry as `pending_purges.writable_until`. It
   runs on the delete's own transaction with the values the row held at that
@@ -601,7 +601,17 @@ backoff, its bucket gate and its path lock, and frees the path at once.
   out of the URL's bucket, the debt deletes the copy the move left there
   before the cleanup would, so a GET URL signed for the source before the move
   stops working sooner.
-- **The bucket is held.** A debt references its bucket (`ON DELETE
-  RESTRICT`) and `DeleteBucket` counts it, so a bucket an upload URL could
-  still write is not deleted until that URL is dead, as an anchored row
-  already held it.
+- **The bucket is not held.** Such a debt is owed only while Paladin holds
+  its bucket. `DeleteBucket` does not count it, and the bucket's delete takes
+  it on the delete's own transaction (`DropBucketUploadURLDebts`, from the
+  one row delete both delete modes reach). As first implemented the debt held
+  the bucket like any other (`ON DELETE RESTRICT`), so a bucket whose object
+  was deleted just after its upload could not be deleted for up to `max_ttl`
+  plus the grace: the stack test's cleanup was refused, and so would an
+  operator's be. Once the bucket is deleted its contents are the operator's,
+  as they are today — removed with it on the backend (`delete_on_backend`, a
+  URL then finds no bucket), or left to them — and a URL signed for it writes
+  outside Paladin. A bucket registered again over the same backend bucket
+  adopts whatever is there, as any adopted bucket does. A debt for bytes an
+  object owned still holds the bucket: only its registration lets the drainer
+  delete them.
