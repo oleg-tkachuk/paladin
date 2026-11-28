@@ -15,3 +15,6 @@
   migration's state and the way out — cancel it, or let it finish (or its
   rollback end) — instead of "remove those first"; the text is the same
   when the database's guard refuses the delete (migration 137).
+- `MigrateTenantStorageLayout` retrying a failed migration whose dedicated
+  bucket was deleted takes the `target_backend_id` asked for (or the
+  source's backend when none is), instead of refusing every backend named.

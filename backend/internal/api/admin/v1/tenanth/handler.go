@@ -853,7 +853,9 @@ func (h *Handler) readAsTenant(ctx context.Context, t Tenant, callerTenant uuid.
 //     the same bytes, and the passes move whatever is in the source.
 //   - The same target: a retry defaults to the failed attempt's backend and
 //     refuses a different one, so the bucket the failed attempt provisioned
-//     and partly filled is the one finished, not left behind.
+//     and partly filled is the one finished, not left behind. Once that
+//     bucket is deleted there is nothing to finish: the retry takes the
+//     backend asked for, or the source's.
 //   - Exactly one retry wins: the repository takes a lock on the tenant and
 //     resets the row only while it is still 'failed'.
 func (h *Handler) MigrateTenantStorageLayout(ctx context.Context, tenantID uuid.UUID, targetBackendID string, cleanupRetentionSeconds int64) (*StorageMigration, error) {
@@ -962,7 +964,9 @@ func DedicatedBucketName(tenantID uuid.UUID) string {
 // retryTarget is the backend a migration goes to, given the tenant's latest
 // migration (prev, or prevErr ErrStorageMigrationNotFound when it has none)
 // and the backend the caller asked for, "" for none. Only a failed migration may be retried,
-// and only on the backend it targeted.
+// and only on the backend it targeted while its dedicated bucket is there; once
+// that bucket is deleted the status names no target, and a retry takes the
+// backend asked for — "" for none, which the caller resolves to the source's.
 func retryTarget(prev StorageMigration, prevErr error, requested string) (string, error) {
 	switch {
 	case errors.Is(prevErr, ErrStorageMigrationNotFound):
@@ -974,6 +978,11 @@ func retryTarget(prev StorageMigration, prevErr error, requested string) (string
 			"%w (state %q); only a failed migration can be retried", ErrStorageMigrationExists, prev.State))
 	case requested == "":
 		return prev.TargetBackendName, nil
+	case prev.TargetBackendName == "":
+		// Its dedicated bucket was deleted after it failed (migration 135):
+		// nothing is left on any backend to finish, so the retry goes where
+		// it is asked.
+		return requested, nil
 	case requested != prev.TargetBackendName:
 		return "", connect.Errorf(connect.CodeFailedPrecondition,
 			"the failed migration targeted backend %q; a retry finishes it there, not on %q",

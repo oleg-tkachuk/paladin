@@ -537,18 +537,6 @@ the same commit. Treat this file like a runtime invariant.
   and finds the bytes gone after the drain.
 - **Blockers:** none.
 
-### A retry naming a backend is refused once the dedicated bucket is gone
-
-- **Status:** Deferred.
-- **Reason:** a failed migration no longer holds its dedicated bucket
-  (migration 135), and once that bucket is deleted its status names no
-  target. `retryTarget` then compares a requested `target_backend_id` with an
-  empty one and refuses it; only a retry naming no backend goes through.
-- **Definition of Done:** a retry of a migration whose target was deleted
-  takes the backend asked for (or the source's); a handler test retries with
-  and without one after the target is gone.
-- **Blockers:** none.
-
 ## API error messages
 
 ### The handler fuzz targets do not reach UserService
