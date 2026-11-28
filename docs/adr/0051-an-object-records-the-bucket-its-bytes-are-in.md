@@ -423,6 +423,13 @@ write read before it — a move, a pass's record, a transition — matches nothi
   transaction holding the migration row as read, `FOR SHARE` as a move does:
   the cancel waits for a delete in flight, and no delete read before it runs
   after it.
+- **A cancel that waits too long.** A move or a delete holds the row for the
+  length of one copy, and the cancel waits for it no longer than the pool's
+  `lock_timeout`. Past it the cancel changes nothing and answers
+  `UNAVAILABLE`, naming the move in flight, so the caller retries. Only the
+  cancel's lock on the migration row is mapped so: `lock_timeout` is the
+  same for every statement, and a lock timeout elsewhere has another holder
+  that only its own caller can name.
 - **Not an agent's tool.** The MCP bridge exposes no storage-migration RPC;
   moving a tenant's storage stays an operator's decision, like the tenant
   lifecycle in `DefaultAlwaysDeny`.

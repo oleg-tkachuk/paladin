@@ -5,8 +5,11 @@ package components
 import (
 	"context"
 	"errors"
+	"strconv"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/tenanth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/adapters"
@@ -163,6 +166,67 @@ func TestStorageMigrationCancelRefusals(t *testing.T) {
 		if _, err := f.cancel(ctx, f.status(t, ctx).ResourceVersion); !errors.Is(err, tenanth.ErrStorageMigrationNotCancellable) {
 			t.Errorf("cancel of a %s migration: %v, want ErrStorageMigrationNotCancellable", state, err)
 		}
+	}
+}
+
+// busyLockTimeout is the lock_timeout the cancel runs with while a move holds
+// the migration row: far shorter than the move, so the cancel gives up first.
+const busyLockTimeout = 100 * time.Millisecond
+
+// A cancel that waits out its lock timeout behind a move in flight is
+// refused as busy — the move's own text, nothing of the driver's — and
+// changes nothing; once the move commits, the same cancel applies.
+func TestStorageMigrationCancelWaitsOutAMove(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := seedPublicMigrationFixture(t, ctx)
+	f.addCollection(t, ctx, "docs", f.private, false)
+	m := f.enterMoving(t, ctx)
+	read := f.status(t, ctx)
+
+	cfg := f.pool.Config().Copy()
+	cfg.ConnConfig.RuntimeParams["lock_timeout"] = strconv.FormatInt(busyLockTimeout.Milliseconds(), 10)
+	short, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatalf("open the short-timeout pool: %v", err)
+	}
+	t.Cleanup(short.Close)
+
+	holding, release := make(chan struct{}), make(chan struct{})
+	moved := make(chan error, 1)
+	candidate := worker.MoveCandidate{ID: f.objectID(t, ctx, "docs", "obj-1")}
+	go func() {
+		repo := adapters.NewStorageMigrationRepo(sqlc.New(f.pool), f.pool)
+		_, err := repo.MoveObject(ctx, m.Read(), m.Source, m.Target, candidate,
+			func(context.Context, worker.MoveCandidate) (string, error) {
+				close(holding)
+				<-release
+				return "", nil
+			})
+		moved <- err
+	}()
+	select {
+	case <-holding:
+	case err := <-moved:
+		t.Fatalf("the move ended without holding the migration row: %v", err)
+	}
+
+	_, err = adapters.NewTenantRepo(sqlc.New(short), short).CancelStorageMigration(ctx, f.tenant, read.ResourceVersion, cancelReason)
+	close(release)
+	if !errors.Is(err, tenanth.ErrStorageMigrationBusy) {
+		t.Fatalf("cancel behind a move = %v, want ErrStorageMigrationBusy", err)
+	}
+	if err.Error() != tenanth.ErrStorageMigrationBusy.Error() {
+		t.Errorf("cancel refused with %q, want the busy text alone", err.Error())
+	}
+	if err := <-moved; err != nil {
+		t.Fatalf("the move: %v", err)
+	}
+	if state := f.migrationState(t, ctx); state != worker.MigStateMoving {
+		t.Fatalf("a busy cancel moved the migration to %s", state)
+	}
+	if _, err := f.cancel(ctx, read.ResourceVersion); err != nil {
+		t.Fatalf("cancel after the move: %v", err)
 	}
 }
 

@@ -30,6 +30,7 @@ func TestClassify_KnownCodes(t *testing.T) {
 		"23502": NotNullViolation,
 		"40001": SerializationFailure,
 		"40P01": SerializationFailure,
+		"55P03": LockNotAvailable,
 	} {
 		if got := Classify(pgError(code, "")); got != want {
 			t.Errorf("Classify(%s) = %v, want %v", code, got, want)

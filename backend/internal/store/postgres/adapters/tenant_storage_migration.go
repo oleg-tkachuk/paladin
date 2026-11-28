@@ -11,6 +11,7 @@ import (
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/tenanth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/migstate"
+	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/pgerr"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
 )
@@ -49,9 +50,15 @@ func (r *TenantRepo) CancelStorageMigration(ctx context.Context, tenantID uuid.U
 	tenant := pgUUID(tenantID)
 
 	m, err := qtx.LockLatestStorageMigration(ctx, tenant)
-	if errors.Is(err, pgx.ErrNoRows) {
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
 		return tenanth.StorageMigration{}, tenanth.ErrStorageMigrationNotFound
-	} else if err != nil {
+	case pgerr.Is(err, pgerr.LockNotAvailable):
+		// Only this statement's lock is the migration row a move or a
+		// cleanup delete holds shared; a lock timeout further on — a
+		// collection being rebound — is something else, and stays a fault.
+		return tenanth.StorageMigration{}, pgerr.Withhold(tenanth.ErrStorageMigrationBusy, err)
+	case err != nil:
 		return tenanth.StorageMigration{}, fmt.Errorf("lock storage migration: %w", err)
 	}
 	if m.ResourceVersion != expectedVersion {

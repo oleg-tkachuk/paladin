@@ -2,6 +2,7 @@ package tenanth
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 	"uuid"
@@ -9,6 +10,7 @@ import (
 	"connectrpc.com/connect/v2"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/migstate"
+	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 )
 
 // The version a test cancels at.
@@ -66,6 +68,7 @@ func TestCancelTenantStorageMigration(t *testing.T) {
 		"stale version → aborted":               {ErrVersionMismatch, connect.CodeAborted},
 		"none → not found":                      {ErrStorageMigrationNotFound, connect.CodeNotFound},
 		"store down → internal":                 {errStoreDown, connect.CodeInternal},
+		"held by a move → unavailable":          {fmt.Errorf("lock storage migration: %w", ErrStorageMigrationBusy), connect.CodeUnavailable},
 	} {
 		t.Run(name, func(t *testing.T) {
 			fr := &fakeRepo{cancelMigrationFn: func(context.Context, uuid.UUID, int64, string) (StorageMigration, error) {
@@ -76,3 +79,31 @@ func TestCancelTenantStorageMigration(t *testing.T) {
 		})
 	}
 }
+
+// A cancel that waited out the lock timeout behind a move or a cleanup delete
+// is answered Unavailable, so the caller retries, with a text naming the move
+// in flight and nothing of the driver's; the failure log reads it as a
+// refusal, not as the server failing.
+func TestCancelTenantStorageMigrationBusy(t *testing.T) {
+	tid := uuid.New()
+	driver := errors.New("ERROR: canceling statement due to lock timeout (SQLSTATE 55P03)")
+	fr := &fakeRepo{cancelMigrationFn: func(context.Context, uuid.UUID, int64, string) (StorageMigration, error) {
+		return StorageMigration{}, busyError{cause: driver}
+	}}
+	_, err := NewHandler(fr, allow()).CancelTenantStorageMigration(adminCtx(tid), tid, cancelVersion)
+	wantCode(t, err, connect.CodeUnavailable)
+	cerr := new(connect.Error)
+	if !errors.As(err, &cerr) || cerr.Message() != ErrStorageMigrationBusy.Error() {
+		t.Errorf("message %q, want %q", cerr.Message(), ErrStorageMigrationBusy.Error())
+	}
+	if !rpcerr.Refused(err) {
+		t.Error("a cancel held by a move is not a refusal")
+	}
+}
+
+// busyError is the busy refusal as the adapter returns it: it reads as
+// ErrStorageMigrationBusy alone and keeps the driver's error behind it.
+type busyError struct{ cause error }
+
+func (e busyError) Error() string   { return ErrStorageMigrationBusy.Error() }
+func (e busyError) Unwrap() []error { return []error{ErrStorageMigrationBusy, e.cause} }

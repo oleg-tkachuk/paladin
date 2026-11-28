@@ -256,6 +256,24 @@ var ErrTenantMigrating = errors.New(
 // already, failed, or cleaned.
 var ErrStorageMigrationNotCancellable = errors.New("storage migration cannot be cancelled in its state")
 
+// ErrStorageMigrationBusy is returned by CancelStorageMigration when the
+// migration row stayed held past the lock timeout: a worker's object move,
+// or a cleanup's delete, holds it shared for the length of one copy. Nothing
+// changed, and the cancel applies once that ends: the handler answers it
+// Unavailable, which a client retries. A refusal, not a server fault.
+var ErrStorageMigrationBusy error = &busyRefusal{
+	msg: "the storage migration is held by an object move or a cleanup delete in flight; retry the cancel",
+}
+
+// busyRefusal is a verdict on the migration's state answered Unavailable, so
+// the failure log logs it as a refusal (rpcerr.Refusal).
+type busyRefusal struct{ msg string }
+
+func (e *busyRefusal) Error() string { return e.msg }
+
+// Refuses marks the refusal; it does nothing.
+func (*busyRefusal) Refuses() {}
+
 // ErrStorageMigrationExists is returned by StartStorageMigration when the
 // tenant already has a migration that is not 'failed' — in flight, completed
 // or cleaned — or when a concurrent retry of a failed one got there first.
@@ -1006,6 +1024,12 @@ func (h *Handler) CancelTenantStorageMigration(ctx context.Context, tenantID uui
 	case errors.Is(err, ErrStorageMigrationNotCancellable):
 		log.Warn("storage migration cancel refused", zap.Error(err))
 		return nil, rpcerr.New(connect.CodeFailedPrecondition, err)
+	case errors.Is(err, ErrStorageMigrationBusy):
+		// Its text is the sentinel's alone (the adapter withholds the
+		// driver's), and the log line keeps the driver's error.
+		log.Warn("storage migration cancel refused: the migration is held by a move in flight; the caller retries",
+			zap.Error(err))
+		return nil, rpcerr.New(connect.CodeUnavailable, err)
 	case errors.Is(err, ErrVersionMismatch) || errors.Is(err, ErrStorageMigrationNotFound):
 		log.Warn("storage migration cancel refused", zap.Error(err))
 		return nil, apiutil.MapError(err)
