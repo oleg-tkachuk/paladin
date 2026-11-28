@@ -56,7 +56,7 @@ describe("FailedReplicas", () => {
 
   it("lists the bucket's failed replicas with their attempts, error and state", async () => {
     h.list.mockResolvedValue(page(["a.json"], "", true));
-    render(<FailedReplicas bucketName={BUCKET} changesBlocked={null} />);
+    render(<FailedReplicas bucketName={BUCKET} redriveBlocked={null} />);
 
     expect(await screen.findByText("docs/a.json")).toBeInTheDocument();
     expect(screen.getByText("SlowDown on a.json")).toBeInTheDocument();
@@ -73,7 +73,7 @@ describe("FailedReplicas", () => {
 
   it("says when there are none, and offers no redrive of all", async () => {
     h.list.mockResolvedValue(page([]));
-    render(<FailedReplicas bucketName={BUCKET} changesBlocked={null} />);
+    render(<FailedReplicas bucketName={BUCKET} redriveBlocked={null} />);
     expect(
       await screen.findByText(/no failed replicas/i, { exact: false }),
     ).toBeInTheDocument();
@@ -82,7 +82,7 @@ describe("FailedReplicas", () => {
 
   it("renders a failed read as a load error, not as an empty list", async () => {
     h.list.mockRejectedValue(new Error("permission denied"));
-    render(<FailedReplicas bucketName={BUCKET} changesBlocked={null} />);
+    render(<FailedReplicas bucketName={BUCKET} redriveBlocked={null} />);
     expect(await screen.findByText(/permission denied/)).toBeInTheDocument();
     expect(screen.queryByText(/no failed replicas/i)).not.toBeInTheDocument();
   });
@@ -91,7 +91,7 @@ describe("FailedReplicas", () => {
     h.list
       .mockResolvedValueOnce(page(["a.json"], "tok-1"))
       .mockResolvedValueOnce(page(["b.json"]));
-    render(<FailedReplicas bucketName={BUCKET} changesBlocked={null} />);
+    render(<FailedReplicas bucketName={BUCKET} redriveBlocked={null} />);
     await userEvent.click(
       await screen.findByRole("button", { name: "Show more" }),
     );
@@ -104,7 +104,7 @@ describe("FailedReplicas", () => {
     h.redrive.mockResolvedValue(
       create(RedriveReplicasResponseSchema, { redriven: 1n }),
     );
-    render(<FailedReplicas bucketName={BUCKET} changesBlocked={null} />);
+    render(<FailedReplicas bucketName={BUCKET} redriveBlocked={null} />);
     await userEvent.click(
       await screen.findByRole("button", { name: "Redrive docs/a.json" }),
     );
@@ -134,7 +134,7 @@ describe("FailedReplicas", () => {
     h.redrive.mockResolvedValue(
       create(RedriveReplicasResponseSchema, { redriven: 2n }),
     );
-    render(<FailedReplicas bucketName={BUCKET} changesBlocked={null} />);
+    render(<FailedReplicas bucketName={BUCKET} redriveBlocked={null} />);
     await screen.findByText("docs/a.json");
     await userEvent.click(screen.getByRole("button", { name: "Redrive all" }));
     const dialog = await screen.findByRole("alertdialog");
@@ -151,7 +151,7 @@ describe("FailedReplicas", () => {
   it("keeps the dialog open with the reason when the redrive fails", async () => {
     h.list.mockResolvedValue(page(["a.json"]));
     h.redrive.mockRejectedValue(new Error("bucket replicas not wired"));
-    render(<FailedReplicas bucketName={BUCKET} changesBlocked={null} />);
+    render(<FailedReplicas bucketName={BUCKET} redriveBlocked={null} />);
     await userEvent.click(
       await screen.findByRole("button", { name: "Redrive docs/a.json" }),
     );
@@ -165,12 +165,12 @@ describe("FailedReplicas", () => {
     expect(h.notify).not.toHaveBeenCalled();
   });
 
-  it("offers no redrive while changes to the bucket are blocked", async () => {
+  it("offers no redrive while a redrive is refused", async () => {
     h.list.mockResolvedValue(page(["a.json"]));
     render(
       <FailedReplicas
         bucketName={BUCKET}
-        changesBlocked="The owner is in the trash."
+        redriveBlocked="The owner is in the trash."
       />,
     );
     expect(

@@ -77,6 +77,25 @@ describe("BucketReplicationPage", () => {
     ).toBeInTheDocument();
   });
 
+  it("offers no redrive of a bucket that does not replicate", async () => {
+    bucket = withReplication({ enabled: false });
+    h.list.mockResolvedValue(
+      create(ListFailedReplicasResponseSchema, {
+        replicas: [
+          {
+            location: { tenantId: "t", collection: "docs", key: "a.json" },
+            attempts: 2,
+          },
+        ],
+      }),
+    );
+    render(<BucketReplicationPage />);
+    expect(
+      await screen.findByRole("button", { name: "Redrive docs/a.json" }),
+    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Redrive all" })).toBeDisabled();
+  });
+
   it("no longer claims the API is not wired", () => {
     bucket = withReplication();
     render(<BucketReplicationPage />);

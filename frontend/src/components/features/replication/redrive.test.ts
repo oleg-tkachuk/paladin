@@ -3,7 +3,13 @@ import { create } from "@bufbuild/protobuf";
 
 import { ReplicaLocationSchema } from "@/gen/paladin/admin/v1/bucket_service_pb";
 
-import { redriveRequest, redrivenNotice, replicaPath } from "./redrive";
+import {
+  NOT_REPLICATING,
+  redriveBlocked,
+  redriveRequest,
+  redrivenNotice,
+  replicaPath,
+} from "./redrive";
 
 const BUCKET = "storageBackends/primary/buckets/logs";
 const location = create(ReplicaLocationSchema, {
@@ -53,5 +59,37 @@ describe("redrivenNotice", () => {
 
   it("counts several in the plural", () => {
     expect(redrivenNotice(1200n).message).toMatch(/failed replicas due now/);
+  });
+});
+
+describe("redriveBlocked", () => {
+  type Subject = Parameters<typeof redriveBlocked>[0];
+  const replicating = {
+    replication: {
+      enabled: true,
+      destinationBucket: "storageBackends/dr/buckets/copy",
+    },
+  } as Subject;
+
+  it("allows a redrive of a bucket that replicates", () => {
+    expect(redriveBlocked(replicating, null)).toBeNull();
+  });
+
+  it("says a blocked change first", () => {
+    expect(redriveBlocked(replicating, "The owner is in the trash.")).toBe(
+      "The owner is in the trash.",
+    );
+  });
+
+  it("refuses a bucket with replication off, or no destination", () => {
+    for (const replication of [
+      undefined,
+      { enabled: false, destinationBucket: "storageBackends/dr/buckets/copy" },
+      { enabled: true, destinationBucket: "" },
+    ]) {
+      expect(redriveBlocked({ replication } as Subject, null)).toBe(
+        NOT_REPLICATING,
+      );
+    }
   });
 });

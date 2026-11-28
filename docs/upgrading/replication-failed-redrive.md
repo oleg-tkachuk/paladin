@@ -11,7 +11,8 @@
   replica of the bucket (`all_failed: true`), due now instead of at the end
   of its backoff of up to six hours. A replica that is not failed is left
   alone, so a redrive can be repeated; the answer counts the replicas made
-  due.
+  due. A bucket with replication off or naming no destination refuses it
+  with `FAILED_PRECONDITION`.
 - Both are for `platform.admin` and `bucket.admin` only: listing takes
   `ReadBucket` on the bucket, a redrive `ConfigureReplication`.
 - The console's bucket Replication tab, a placeholder until now, shows the

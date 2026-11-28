@@ -7,6 +7,7 @@
 import { ArrowsRightLeftIcon } from "@heroicons/react/24/outline";
 
 import { FailedReplicas } from "@/components/features/replication/FailedReplicas";
+import { redriveBlocked } from "@/components/features/replication/redrive";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { IconTone } from "@/components/ui/IconChip";
 import { NO_FACT } from "@/components/ui/FactTable";
@@ -46,7 +47,7 @@ export default function BucketReplicationPage() {
       </Card>
       <FailedReplicas
         bucketName={bucket.name}
-        changesBlocked={changesBlocked}
+        redriveBlocked={redriveBlocked(bucket, changesBlocked)}
       />
     </div>
   );

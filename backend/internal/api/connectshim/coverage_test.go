@@ -44,8 +44,10 @@ var gateMarkers = []string{
 	// Cedar decision (bucketh/grants.go).
 	"h.grantable",
 	// bucketh's failed-replica RPCs: the bucket-admin roles, then the stored
-	// owner's Cedar decision (bucketh/replicas.go).
+	// owner's Cedar decision (bucketh/replicas.go); a redrive's adds that the
+	// bucket replicates.
 	"h.replicaGate",
+	"h.redriveGate",
 	// operationh's listing and its facet counts: the tenant and initiator
 	// checks, then the Cedar decision (operationh/handler.go).
 	"h.listScope",

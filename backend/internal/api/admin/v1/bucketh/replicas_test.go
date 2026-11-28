@@ -8,6 +8,9 @@ import (
 	"uuid"
 
 	"connectrpc.com/connect/v2"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
+	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/admindomain"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/apiutil"
@@ -102,6 +105,13 @@ func replicasHandler(stored admindomain.Bucket, replicas *fakeReplicas, authz ce
 	return h
 }
 
+// replicatedBucket is a bucket that replicates to another.
+func replicatedBucket() admindomain.Bucket {
+	b := validBucket()
+	b.Replication = admindomain.BucketReplication{Enabled: true, DestinationBucket: "storageBackends/dr/buckets/acme-copy"}
+	return b
+}
+
 func failedAt(tenant uuid.UUID, key string, attempts int32, lastErr string) admindomain.FailedReplica {
 	return admindomain.FailedReplica{
 		ReplicaLocation: admindomain.ReplicaLocation{TenantID: tenant, Collection: "docs", Key: key},
@@ -114,7 +124,7 @@ func failedAt(tenant uuid.UUID, key string, attempts int32, lastErr string) admi
 // on the bucket as stored, across tenants; nobody else reads them, since the
 // list names every tenant's keys.
 func TestListFailedReplicasAuthorization(t *testing.T) {
-	stored := validBucket()
+	stored := replicatedBucket()
 	for _, tc := range []struct {
 		name  string
 		roles []string
@@ -163,7 +173,7 @@ func TestListFailedReplicasAuthorization(t *testing.T) {
 // it; one that does not compile is the caller's error; the error text is one
 // printable line.
 func TestListFailedReplicasFilterAndText(t *testing.T) {
-	stored := validBucket()
+	stored := replicatedBucket()
 	tenant := uuid.New()
 	next := &admindomain.ReplicaLocation{TenantID: tenant, Collection: "docs", Key: "z"}
 	replicas := &fakeReplicas{
@@ -211,7 +221,7 @@ func TestFailedReplicaRowCoversTheSchema(t *testing.T) {
 
 // A store that fails is internal; an unwired store is unavailable.
 func TestListFailedReplicasFailures(t *testing.T) {
-	stored := validBucket()
+	stored := replicatedBucket()
 	args := admindomain.ListFailedReplicasArgs{BackendID: stored.BackendID, BucketName: stored.BucketName}
 	failing := replicasHandler(stored, &fakeReplicas{listErr: errStore}, allowAuthorizer{})
 	if _, _, err := failing.ListFailedReplicas(ctxAs(apiutil.RoleBucketAdmin), args, ""); code(err) != connect.CodeInternal {
@@ -232,7 +242,7 @@ func TestListFailedReplicasFailures(t *testing.T) {
 // admin, with ConfigureReplication on the bucket as stored. ReadBucket alone
 // does not redrive.
 func TestRedriveReplicasAuthorization(t *testing.T) {
-	stored := validBucket()
+	stored := replicatedBucket()
 	loc := admindomain.ReplicaLocation{TenantID: uuid.New(), Collection: "docs", Key: "a"}
 	for _, tc := range []struct {
 		name  string
@@ -275,7 +285,7 @@ func TestRedriveReplicasAuthorization(t *testing.T) {
 // One replica is redriven as its own tenant — RLS admits the write for that
 // tenant only — and one that is not failed is no error, and counts nothing.
 func TestRedriveReplica(t *testing.T) {
-	stored := validBucket()
+	stored := replicatedBucket()
 	loc := admindomain.ReplicaLocation{TenantID: uuid.New(), Collection: "docs", Key: "a/b"}
 	replicas := &fakeReplicas{redriven: map[uuid.UUID]int64{loc.TenantID: 1}}
 	h := replicasHandler(stored, replicas, allowAuthorizer{})
@@ -306,7 +316,7 @@ func TestRedriveReplica(t *testing.T) {
 // Every failed replica of the bucket is redriven tenant by tenant, each as
 // that tenant, after the tenants are read across them; the count is the sum.
 func TestRedriveFailedReplicas(t *testing.T) {
-	stored := validBucket()
+	stored := replicatedBucket()
 	a, b := uuid.New(), uuid.New()
 	replicas := &fakeReplicas{tenants: []uuid.UUID{a, b}, redriven: map[uuid.UUID]int64{a: 2, b: 3}}
 	h := replicasHandler(stored, replicas, allowAuthorizer{})
@@ -335,7 +345,7 @@ func TestRedriveFailedReplicas(t *testing.T) {
 
 // A store that fails is internal, whichever step failed.
 func TestRedriveFailures(t *testing.T) {
-	stored := validBucket()
+	stored := replicatedBucket()
 	loc := admindomain.ReplicaLocation{TenantID: uuid.New(), Collection: "docs", Key: "a"}
 	for name, replicas := range map[string]*fakeReplicas{
 		"tenants": {tenantsErr: errStore},
@@ -353,5 +363,81 @@ func TestRedriveFailures(t *testing.T) {
 	unwired := NewHandler(&fakeRepo{getBucket: stored}, okProvisioner{}, allowAuthorizer{})
 	if _, err := unwired.RedriveFailedReplicas(ctxAs(apiutil.RoleBucketAdmin), stored.BackendID, stored.BucketName); code(err) != connect.CodeUnavailable {
 		t.Errorf("no replica repository: %v, want unavailable", err)
+	}
+}
+
+// A redrive the worker would not act on is refused, and says why: a bucket
+// with replication off, or naming no destination, is never claimed. Its
+// failures are still listed.
+func TestRedriveRefusedWithoutReplication(t *testing.T) {
+	loc := admindomain.ReplicaLocation{TenantID: uuid.New(), Collection: "docs", Key: "a"}
+	for name, r := range map[string]admindomain.BucketReplication{
+		"off":            {DestinationBucket: "storageBackends/dr/buckets/acme-copy"},
+		"no destination": {Enabled: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			stored := validBucket()
+			stored.Replication = r
+			replicas := &fakeReplicas{tenants: []uuid.UUID{loc.TenantID}, page: []admindomain.FailedReplica{failedAt(loc.TenantID, "a", 1, "x")}}
+			h := replicasHandler(stored, replicas, allowAuthorizer{})
+			core, logs := observer.New(zapcore.WarnLevel)
+			h.SetLogger(zap.New(core))
+			if _, err := h.RedriveReplica(ctxAs(apiutil.RoleBucketAdmin), stored.BackendID, stored.BucketName, loc); code(err) != connect.CodeFailedPrecondition {
+				t.Fatalf("one: %v, want FailedPrecondition", err)
+			}
+			if _, err := h.RedriveFailedReplicas(ctxAs(apiutil.RoleBucketAdmin), stored.BackendID, stored.BucketName); code(err) != connect.CodeFailedPrecondition {
+				t.Fatalf("all: %v, want FailedPrecondition", err)
+			}
+			if len(replicas.calls) != 0 || replicas.tenantsCtx != nil {
+				t.Fatal("a refused redrive reached the store")
+			}
+			if n := logs.FilterMessage("bucket operation refused").Len(); n != 2 {
+				t.Fatalf("refusals logged = %d, want 2: %v", n, logs.All())
+			}
+			if got, _, err := h.ListFailedReplicas(ctxAs(apiutil.RoleBucketAdmin),
+				admindomain.ListFailedReplicasArgs{BackendID: stored.BackendID, BucketName: stored.BucketName}, ""); err != nil || len(got) != 1 {
+				t.Fatalf("list = %v, %v; want the failures listed", got, err)
+			}
+		})
+	}
+}
+
+// A redrive is logged once at info — how many, on which bucket, by whom, and
+// which replica — and a store failure once at error with its cause.
+func TestRedriveIsLogged(t *testing.T) {
+	stored := replicatedBucket()
+	loc := admindomain.ReplicaLocation{TenantID: uuid.New(), Collection: "docs", Key: "a/b"}
+	core, logs := observer.New(zapcore.InfoLevel)
+	replicas := &fakeReplicas{tenants: []uuid.UUID{loc.TenantID}, redriven: map[uuid.UUID]int64{loc.TenantID: 3}}
+	h := replicasHandler(stored, replicas, allowAuthorizer{})
+	h.SetLogger(zap.New(core))
+
+	if _, err := h.RedriveReplica(ctxAs(apiutil.RoleBucketAdmin), stored.BackendID, stored.BucketName, loc); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.RedriveFailedReplicas(ctxAs(apiutil.RoleBucketAdmin), stored.BackendID, stored.BucketName); err != nil {
+		t.Fatal(err)
+	}
+	lines := logs.FilterMessage("failed replicas redriven").All()
+	if len(lines) != 2 {
+		t.Fatalf("lines = %v, want one per redrive", logs.All())
+	}
+	one, all := lines[0].ContextMap(), lines[1].ContextMap()
+	if one["op"] != opRedriveReplica || one[logRedriven] != int64(3) || one["actor"] != "tester" ||
+		one[logReplicaKey] != loc.Key || one[logReplicaTenant] != loc.TenantID.String() || one["bucket_name"] != stored.BucketName {
+		t.Errorf("one replica's line = %v", one)
+	}
+	if all["op"] != opRedriveReplicas || all[logRedriven] != int64(3) || all["actor"] != "tester" {
+		t.Errorf("the bucket's line = %v", all)
+	}
+
+	logs.TakeAll()
+	replicas.redriveErr = errStore
+	if _, err := h.RedriveReplica(ctxAs(apiutil.RoleBucketAdmin), stored.BackendID, stored.BucketName, loc); code(err) != connect.CodeInternal {
+		t.Fatalf("failing store: %v", err)
+	}
+	failed := logs.FilterLevelExact(zapcore.ErrorLevel).All()
+	if len(failed) != 1 || failed[0].ContextMap()["error"] == nil || failed[0].ContextMap()["op"] != opRedriveReplica {
+		t.Fatalf("failure lines = %v, want one error line with the cause", logs.All())
 	}
 }

@@ -153,6 +153,9 @@ just failed is redriven. A row that is not failed is untouched, so a redrive
 repeats safely. The rows are under row-level security, which admits a write
 for one tenant at a time: a redrive of the whole bucket reads the tenants
 with failures across tenants, then redrives each one's rows as that tenant.
+A bucket with replication off, or naming no destination, still lists its
+failures but refuses a redrive (`FAILED_PRECONDITION`): the worker claims none
+of its rows, so nothing would try what the redrive made due.
 
 **The gate.** The worker asks `bucketgate.Check` before a bucket's claims:
 `Read` on the source, from the state its listing returns, and `BytesWrite` on

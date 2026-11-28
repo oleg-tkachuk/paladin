@@ -6,6 +6,25 @@ import type {
   RedriveReplicasRequest,
   ReplicaLocation,
 } from "@/gen/paladin/admin/v1/bucket_service_pb";
+import type { Bucket } from "@/gen/paladin/admin/v1/types_pb";
+
+/** Why a bucket that does not replicate refuses a redrive. */
+export const NOT_REPLICATING =
+  "Replication is off or names no destination: the worker would not try what a redrive makes due.";
+
+/**
+ * Why a redrive is refused before it is sent, or null when it is not: a
+ * change to the bucket blocked (its owner in the trash), or a bucket the
+ * worker does not replicate, which the server refuses too.
+ */
+export function redriveBlocked(
+  bucket: Pick<Bucket, "replication">,
+  changesBlocked: string | null,
+): string | null {
+  if (changesBlocked) return changesBlocked;
+  const r = bucket.replication;
+  return r?.enabled && r.destinationBucket ? null : NOT_REPLICATING;
+}
 
 /** What a redrive makes due: one replica, or every failed one of the bucket. */
 export type RedriveTarget =

@@ -54,12 +54,12 @@ export const IN_FLIGHT_LABEL = "trying now";
 
 export function FailedReplicas({
   bucketName,
-  changesBlocked,
+  redriveBlocked,
 }: {
   /** The bucket's resource name. */
   bucketName: string;
-  /** Why a change is refused before it is sent, or null when it is not. */
-  changesBlocked: string | null;
+  /** Why a redrive is refused before it is sent, or null when it is not. */
+  redriveBlocked: string | null;
 }) {
   const qc = useQueryClient();
   const { showNotification } = useNotification();
@@ -115,8 +115,8 @@ export function FailedReplicas({
               variant="outline"
               size="sm"
               onClick={() => setTarget({ kind: "all" })}
-              disabled={replicas.length === 0 || changesBlocked !== null}
-              title={changesBlocked ?? undefined}
+              disabled={replicas.length === 0 || redriveBlocked !== null}
+              title={redriveBlocked ?? undefined}
             >
               Redrive all
             </Button>
@@ -184,8 +184,8 @@ export function FailedReplicas({
                             size="sm"
                             className="h-7 text-xs"
                             onClick={() => askOne(r)}
-                            disabled={changesBlocked !== null}
-                            title={changesBlocked ?? undefined}
+                            disabled={redriveBlocked !== null}
+                            title={redriveBlocked ?? undefined}
                             aria-label={`Redrive ${path}`}
                           >
                             Redrive

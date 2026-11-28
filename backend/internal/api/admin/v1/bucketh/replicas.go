@@ -2,6 +2,7 @@ package bucketh
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"uuid"
 
@@ -85,7 +86,7 @@ func failedReplicaRow(r admindomain.FailedReplica) map[string]any {
 // returns 1; one that is not failed is left alone and returns 0. The write
 // acts as the replica's tenant, which row-level security admits it for.
 func (h *Handler) RedriveReplica(ctx context.Context, backendID, bucketName string, loc admindomain.ReplicaLocation) (int64, error) {
-	stored, err := h.replicaGate(ctx, opRedriveReplica, backendID, bucketName, cedar.ActionConfigureReplication)
+	stored, err := h.redriveGate(ctx, opRedriveReplica, backendID, bucketName)
 	if err != nil {
 		return 0, err
 	}
@@ -109,7 +110,7 @@ func (h *Handler) RedriveReplica(ctx context.Context, backendID, bucketName stri
 // rows redriven as it. A failure part-way leaves the tenants before it
 // redriven; a retry redrives the rest, and the ones already due again.
 func (h *Handler) RedriveFailedReplicas(ctx context.Context, backendID, bucketName string) (int64, error) {
-	stored, err := h.replicaGate(ctx, opRedriveReplicas, backendID, bucketName, cedar.ActionConfigureReplication)
+	stored, err := h.redriveGate(ctx, opRedriveReplicas, backendID, bucketName)
 	if err != nil {
 		return 0, err
 	}
@@ -145,6 +146,25 @@ func (h *Handler) replicaGate(ctx context.Context, op, backendID, bucketName str
 			connect.NewError(connect.CodeUnavailable, "bucket replicas not wired"))
 	}
 	return h.authorizeStored(ctx, op, action, backendID, bucketName)
+}
+
+// errRedriveNotReplicating refuses a redrive the worker would not act on: it
+// claims no row of a bucket with replication off or naming no destination.
+var errRedriveNotReplicating = errors.New(
+	"the bucket does not replicate: enable replication with a destination before redriving its replicas")
+
+// redriveGate gates redrive op: replicaGate with ConfigureReplication, then
+// a bucket that replicates, so the worker tries what the redrive makes due.
+func (h *Handler) redriveGate(ctx context.Context, op, backendID, bucketName string) (admindomain.Bucket, error) {
+	stored, err := h.replicaGate(ctx, op, backendID, bucketName, cedar.ActionConfigureReplication)
+	if err != nil {
+		return admindomain.Bucket{}, err
+	}
+	if !stored.Replication.Enabled || stored.Replication.DestinationBucket == "" {
+		return admindomain.Bucket{}, h.answer(op, backendID, bucketName,
+			connect.NewError(connect.CodeFailedPrecondition, errRedriveNotReplicating.Error()).WithCause(errRedriveNotReplicating))
+	}
+	return stored, nil
 }
 
 // redriven logs that op made n of bucket b's failed replicas due, and who
