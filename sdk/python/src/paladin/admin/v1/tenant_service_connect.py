@@ -150,8 +150,12 @@ class TenantService(Protocol):
         object back into the source and points the tenant's uploads there, and
         the migration ends `failed`, retryable with MigrateTenantStorageLayout.
         The error records who cancelled it. FAILED_PRECONDITION for a migration
-        `rolling_back`, `failed` or `cleaned`; ABORTED for a stale
-        resource_version; NOT_FOUND when none was ever started.
+        `rolling_back`, `failed` or `cleaned`, and for one whose collection the
+        bucket rules refuse to bind back to the source (named in the message and
+        in refused_collection); ABORTED for a stale resource_version; NOT_FOUND
+        when none was ever started; UNAVAILABLE, nothing changed, while an
+        object move or a cleanup delete holds the migration past the database's
+        lock timeout — retry it.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -745,8 +749,12 @@ class TenantServiceClient(ConnectClient):
         object back into the source and points the tenant's uploads there, and
         the migration ends `failed`, retryable with MigrateTenantStorageLayout.
         The error records who cancelled it. FAILED_PRECONDITION for a migration
-        `rolling_back`, `failed` or `cleaned`; ABORTED for a stale
-        resource_version; NOT_FOUND when none was ever started.
+        `rolling_back`, `failed` or `cleaned`, and for one whose collection the
+        bucket rules refuse to bind back to the source (named in the message and
+        in refused_collection); ABORTED for a stale resource_version; NOT_FOUND
+        when none was ever started; UNAVAILABLE, nothing changed, while an
+        object move or a cleanup delete holds the migration past the database's
+        lock timeout — retry it.
         """
         return await self.execute_unary(
             request=request,
@@ -1002,8 +1010,12 @@ class TenantServiceSync(Protocol):
         object back into the source and points the tenant's uploads there, and
         the migration ends `failed`, retryable with MigrateTenantStorageLayout.
         The error records who cancelled it. FAILED_PRECONDITION for a migration
-        `rolling_back`, `failed` or `cleaned`; ABORTED for a stale
-        resource_version; NOT_FOUND when none was ever started.
+        `rolling_back`, `failed` or `cleaned`, and for one whose collection the
+        bucket rules refuse to bind back to the source (named in the message and
+        in refused_collection); ABORTED for a stale resource_version; NOT_FOUND
+        when none was ever started; UNAVAILABLE, nothing changed, while an
+        object move or a cleanup delete holds the migration past the database's
+        lock timeout — retry it.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -1595,8 +1607,12 @@ class TenantServiceClientSync(ConnectClientSync):
         object back into the source and points the tenant's uploads there, and
         the migration ends `failed`, retryable with MigrateTenantStorageLayout.
         The error records who cancelled it. FAILED_PRECONDITION for a migration
-        `rolling_back`, `failed` or `cleaned`; ABORTED for a stale
-        resource_version; NOT_FOUND when none was ever started.
+        `rolling_back`, `failed` or `cleaned`, and for one whose collection the
+        bucket rules refuse to bind back to the source (named in the message and
+        in refused_collection); ABORTED for a stale resource_version; NOT_FOUND
+        when none was ever started; UNAVAILABLE, nothing changed, while an
+        object move or a cleanup delete holds the migration past the database's
+        lock timeout — retry it.
         """
         return self.execute_unary(
             request=request,

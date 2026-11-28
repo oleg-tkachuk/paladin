@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/tenanth"
@@ -227,6 +228,63 @@ func TestStorageMigrationCancelWaitsOutAMove(t *testing.T) {
 	}
 	if _, err := f.cancel(ctx, read.ResourceVersion); err != nil {
 		t.Fatalf("cancel after the move: %v", err)
+	}
+}
+
+// A rollback the schema refuses to switch back is reported as what it is:
+// the worker records the collection and leaves the migration alone for the
+// back-off, and the operator's cancel is refused naming it, the record kept.
+// The schema refuses because the migration's source is a public bucket, and
+// a private collection may not bind to one.
+func TestStorageMigrationRefusedRollback(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := seedPublicMigrationFixture(t, ctx)
+	f.addCollection(t, ctx, "docs", f.private, false)
+	if _, err := sqlc.New(f.pool).CreateStorageMigration(ctx, pgtype.UUID{Bytes: f.tenant, Valid: true},
+		f.backend, f.public, f.backend, f.private, 0); err != nil {
+		t.Fatalf("create migration: %v", err)
+	}
+	mustExec(t, ctx, f.pool, `UPDATE tenant_storage_migrations SET state = 'moving' WHERE tenant_id = $1`, f.tenant)
+	// The target leaving ready is what makes the worker roll back.
+	mustExec(t, ctx, f.pool, `UPDATE buckets SET provision_state = 'failed' WHERE name = $1`, f.private)
+	read := f.status(t, ctx)
+
+	w := f.deadlinesWorker(time.Now)
+	f.tick(t, ctx, w)
+	got := f.status(t, ctx)
+	if got.State != worker.MigStateMoving || got.RefusedCollection != "docs" || got.ResourceVersion != read.ResourceVersion {
+		t.Fatalf("after a refused rollback: state %s, refused %q, version %d; want moving, docs, %d",
+			got.State, got.RefusedCollection, got.ResourceVersion, read.ResourceVersion)
+	}
+	if m := f.active(t, ctx); m.RefusedAt.IsZero() {
+		t.Fatal("the worker lists no time for the refusal it is to back off from")
+	}
+
+	// The cancel records the refusal itself, not only the worker.
+	mustExec(t, ctx, f.pool, `UPDATE tenant_storage_migrations SET refused_collection = '', refused_at = NULL
+		WHERE tenant_id = $1`, f.tenant)
+	_, err := f.cancel(ctx, read.ResourceVersion)
+	if rr, ok := errors.AsType[*tenanth.RollbackRefusedError](err); !ok || rr.Collection != "docs" {
+		t.Fatalf("cancel = %v, want the rollback refused naming docs", err)
+	}
+	got = f.status(t, ctx)
+	if got.State != worker.MigStateMoving || got.RefusedCollection != "docs" {
+		t.Fatalf("after a refused cancel: state %s, refused %q; want moving, docs", got.State, got.RefusedCollection)
+	}
+	if bucket := f.boundTo(t, ctx, "docs"); bucket != f.private {
+		t.Errorf("docs bound to %s after a refused cancel, want %s", bucket, f.private)
+	}
+
+	// Once nothing refuses it — here the collection is gone — the worker's
+	// next try past the back-off rolls back, and the record is forgotten.
+	mustExec(t, ctx, f.pool, `DELETE FROM objects WHERE tenant_id = $1`, f.tenant)
+	mustExec(t, ctx, f.pool, `DELETE FROM collections WHERE tenant_id = $1 AND name = 'docs'`, f.tenant)
+	f.tick(t, ctx, f.deadlinesWorker(func() time.Time { return time.Now().Add(worker.DefaultRefusedRebindBackoff) }))
+	got = f.status(t, ctx)
+	if got.State != worker.MigStateRollingBack || got.RefusedCollection != "" {
+		t.Fatalf("after the back-off with nothing refusing: state %s, refused %q; want rolling_back, none",
+			got.State, got.RefusedCollection)
 	}
 }
 

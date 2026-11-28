@@ -22,6 +22,7 @@ import {
   canCancelMigration,
   migrationCancelWarning,
   migrationInFlight,
+  migrationRefusalText,
 } from "@/lib/storageMigration";
 
 /** How often a migration in flight is read again. */
@@ -198,6 +199,7 @@ export function StorageMigrationCard({
         ? 0
         : 100;
   const variant = STATE_VARIANT[mig.state] ?? "secondary";
+  const refusal = migrationRefusalText(mig.refusedCollection);
 
   return (
     <Card>
@@ -239,6 +241,7 @@ export function StorageMigrationCard({
         {mig.error && (
           <div className="text-xs text-destructive">{mig.error}</div>
         )}
+        {refusal && <div className="text-xs text-destructive">{refusal}</div>}
         {canCancelMigration(mig.state) && (
           <Button
             variant="outline"

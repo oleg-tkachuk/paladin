@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -32,6 +33,7 @@ func storageMigrationToDomain(m sqlc.TenantStorageMigration,
 		ObjectsCopied:     m.ObjectsCopied,
 		Error:             derefStr(m.Error),
 		ResourceVersion:   m.ResourceVersion,
+		RefusedCollection: m.RefusedCollection,
 	}
 }
 
@@ -73,31 +75,28 @@ func (r *TenantRepo) CancelStorageMigration(ctx context.Context, tenantID uuid.U
 	if err != nil {
 		return tenanth.StorageMigration{}, fmt.Errorf("read storage migration: %w", err)
 	}
-	var n int64
-	if to == migstate.Failed {
-		n, err = qtx.FailStorageMigration(ctx, to, &reason, tenant, m.State, m.Attempts)
-	} else {
-		n, err = qtx.StartStorageMigrationRollback(ctx, to, &reason, tenant, m.State, m.Attempts)
-	}
-	if err != nil {
-		return tenanth.StorageMigration{}, fmt.Errorf("cancel storage migration: %w", err)
-	}
-	if n == 0 {
-		// The row is locked as read: nothing else can have moved it.
-		return tenanth.StorageMigration{}, fmt.Errorf("cancel storage migration: no row moved from %q", m.State)
-	}
 	var rp worker.Repointed
-	if to == migstate.RollingBack {
-		// The uploads go back to the source on the cancel's own transaction,
-		// as a rollback the worker starts does. The target's write deadline
-		// is the rollback's first pass's to record: this repository does not
-		// know limes.presign.max_ttl.
-		source := worker.MigrationBucket{ID: uuidFrom(read.TenantStorageMigration.SourceBucketID),
-			BackendID: read.SourceBackendName, Bucket: read.SourceBucketName}
-		target := worker.MigrationBucket{ID: uuidFrom(read.TenantStorageMigration.TargetBucketID),
-			BackendID: read.TargetBackendName, Bucket: read.TargetBucketName}
-		if rp, err = repointUploads(ctx, qtx, tenantID, target, source, worker.LayoutShared); err != nil {
-			return tenanth.StorageMigration{}, fmt.Errorf("point the tenant's uploads back at %s: %w", source.Bucket, err)
+	if to == migstate.Failed {
+		n, err := qtx.FailStorageMigration(ctx, to, &reason, tenant, m.State, m.Attempts)
+		if err = cancelApplied(n, err, m.State); err != nil {
+			return tenanth.StorageMigration{}, err
+		}
+	} else {
+		rp, err = cancelToRollback(ctx, tx, r.q, read, reason, m.State, m.Attempts)
+		if rr, ok := errors.AsType[*worker.RebindRefusedError](err); ok {
+			// The rollback took itself back to its savepoint; the refusal
+			// is recorded on what is left of the transaction, for the status.
+			at := worker.MigrationRead{TenantID: tenantID, State: m.State, Attempts: m.Attempts}
+			if rerr := recordRefusal(ctx, qtx, at, rr.Collection, time.Now()); rerr != nil {
+				return tenanth.StorageMigration{}, fmt.Errorf("record the refused rebind of %q: %w", rr.Collection, rerr)
+			}
+			if cerr := tx.Commit(ctx); cerr != nil {
+				return tenanth.StorageMigration{}, cerr
+			}
+			return tenanth.StorageMigration{}, tenanth.RollbackRefused(rr.Collection, err)
+		}
+		if err != nil {
+			return tenanth.StorageMigration{}, err
 		}
 	}
 	got, err := qtx.GetStorageMigration(ctx, tenant)
@@ -111,6 +110,53 @@ func (r *TenantRepo) CancelStorageMigration(ctx context.Context, tenantID uuid.U
 		got.TargetBackendName, got.TargetBucketName)
 	out.RepointedCollections = rp.Collections
 	return out, nil
+}
+
+// cancelApplied is the cancel's transition that changed n rows, err as it
+// failed.
+func cancelApplied(n int64, err error, from string) error {
+	if err != nil {
+		return fmt.Errorf("cancel storage migration: %w", err)
+	}
+	if n == 0 {
+		// The row is locked as read: nothing else can have moved it.
+		return fmt.Errorf("cancel storage migration: no row moved from %q", from)
+	}
+	return nil
+}
+
+// cancelToRollback moves the migration read in state from to rolling_back and
+// points the tenant's uploads back at the source, on a savepoint of tx: as a
+// rollback the worker starts does, on the cancel's own transaction. A
+// collection the schema refuses to bind back is a *worker.RebindRefusedError,
+// with the savepoint rolled back and tx still usable. The target's write
+// deadline is the rollback's first pass's to record: this repository does not
+// know limits.presign.max_ttl.
+func cancelToRollback(ctx context.Context, tx pgx.Tx, q *sqlc.Queries, read sqlc.GetStorageMigrationRow,
+	reason, from string, attempts int32,
+) (worker.Repointed, error) {
+	sp, err := tx.Begin(ctx)
+	if err != nil {
+		return worker.Repointed{}, fmt.Errorf("cancel storage migration: %w", err)
+	}
+	defer func() { _ = sp.Rollback(ctx) }()
+	qsp := q.WithTx(sp)
+	n, err := qsp.StartStorageMigrationRollback(ctx, migstate.RollingBack, &reason, read.TenantStorageMigration.TenantID, from, attempts)
+	if err = cancelApplied(n, err, from); err != nil {
+		return worker.Repointed{}, err
+	}
+	source := worker.MigrationBucket{ID: uuidFrom(read.TenantStorageMigration.SourceBucketID),
+		BackendID: read.SourceBackendName, Bucket: read.SourceBucketName}
+	target := worker.MigrationBucket{ID: uuidFrom(read.TenantStorageMigration.TargetBucketID),
+		BackendID: read.TargetBackendName, Bucket: read.TargetBucketName}
+	rp, err := repointUploads(ctx, qsp, uuidFrom(read.TenantStorageMigration.TenantID), target, source, worker.LayoutShared)
+	if errors.Is(err, worker.ErrRebindRefused) {
+		return rp, err
+	}
+	if err != nil {
+		return rp, fmt.Errorf("point the tenant's uploads back at %s: %w", source.Bucket, err)
+	}
+	return rp, sp.Commit(ctx)
 }
 
 // StartStorageMigration provisions the tenant's dedicated bucket (pending,

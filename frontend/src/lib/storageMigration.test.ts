@@ -9,6 +9,7 @@ import {
   canCancelMigration,
   migrationCancelWarning,
   migrationInFlight,
+  migrationRefusalText,
 } from "./storageMigration";
 
 describe("storageMigration", () => {
@@ -32,6 +33,13 @@ describe("storageMigration", () => {
     [MIGRATION_CLEANED, false],
   ])("polled in %s: %s", (state, want) => {
     expect(migrationInFlight(state)).toBe(want);
+  });
+
+  it("names a collection the rules refused to bind back, and says nothing for none", () => {
+    expect(migrationRefusalText("")).toBeNull();
+    expect(migrationRefusalText("docs")).toMatch(
+      /Collection "docs" cannot be bound to the source bucket again/,
+    );
   });
 
   it("says a provisioning cancel moves nothing, and a later one moves objects back", () => {

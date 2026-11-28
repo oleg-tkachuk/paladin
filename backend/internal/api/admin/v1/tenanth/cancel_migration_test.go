@@ -101,6 +101,26 @@ func TestCancelTenantStorageMigrationBusy(t *testing.T) {
 	}
 }
 
+// A cancel whose rollback the schema refuses is a precondition naming the
+// collection, and nothing of the schema's own text.
+func TestCancelTenantStorageMigrationRollbackRefused(t *testing.T) {
+	tid := uuid.New()
+	const collection = "docs"
+	schema := errors.New(`ERROR: new row for relation "collections" violates check constraint (SQLSTATE 23514)`)
+	fr := &fakeRepo{cancelMigrationFn: func(context.Context, uuid.UUID, int64, string) (StorageMigration, error) {
+		return StorageMigration{}, RollbackRefused(collection, schema)
+	}}
+	_, err := NewHandler(fr, allow()).CancelTenantStorageMigration(adminCtx(tid), tid, cancelVersion)
+	wantCode(t, err, connect.CodeFailedPrecondition)
+	cerr := new(connect.Error)
+	if !errors.As(err, &cerr) {
+		t.Fatalf("not a connect error: %v", err)
+	}
+	if want := fmt.Sprintf(rollbackRefusedText, ErrStorageMigrationRollbackRefused, collection); cerr.Message() != want {
+		t.Errorf("message %q, want %q", cerr.Message(), want)
+	}
+}
+
 // busyError is the busy refusal as the adapter returns it: it reads as
 // ErrStorageMigrationBusy alone and keeps the driver's error behind it.
 type busyError struct{ cause error }

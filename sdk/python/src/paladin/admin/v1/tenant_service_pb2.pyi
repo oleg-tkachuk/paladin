@@ -179,7 +179,7 @@ class CancelTenantStorageMigrationRequest(_message.Message):
     def __init__(self, name: _Optional[str] = ..., resource_version: _Optional[str] = ...) -> None: ...
 
 class StorageMigrationStatus(_message.Message):
-    __slots__ = ("tenant", "state", "objects_total", "objects_copied", "source_bucket", "target_bucket", "error", "resource_version")
+    __slots__ = ("tenant", "state", "objects_total", "objects_copied", "source_bucket", "target_bucket", "error", "resource_version", "refused_collection")
     TENANT_FIELD_NUMBER: _ClassVar[int]
     STATE_FIELD_NUMBER: _ClassVar[int]
     OBJECTS_TOTAL_FIELD_NUMBER: _ClassVar[int]
@@ -188,6 +188,7 @@ class StorageMigrationStatus(_message.Message):
     TARGET_BUCKET_FIELD_NUMBER: _ClassVar[int]
     ERROR_FIELD_NUMBER: _ClassVar[int]
     RESOURCE_VERSION_FIELD_NUMBER: _ClassVar[int]
+    REFUSED_COLLECTION_FIELD_NUMBER: _ClassVar[int]
     tenant: str
     state: str
     objects_total: int
@@ -196,7 +197,8 @@ class StorageMigrationStatus(_message.Message):
     target_bucket: str
     error: str
     resource_version: str
-    def __init__(self, tenant: _Optional[str] = ..., state: _Optional[str] = ..., objects_total: _Optional[int] = ..., objects_copied: _Optional[int] = ..., source_bucket: _Optional[str] = ..., target_bucket: _Optional[str] = ..., error: _Optional[str] = ..., resource_version: _Optional[str] = ...) -> None: ...
+    refused_collection: str
+    def __init__(self, tenant: _Optional[str] = ..., state: _Optional[str] = ..., objects_total: _Optional[int] = ..., objects_copied: _Optional[int] = ..., source_bucket: _Optional[str] = ..., target_bucket: _Optional[str] = ..., error: _Optional[str] = ..., resource_version: _Optional[str] = ..., refused_collection: _Optional[str] = ...) -> None: ...
 
 class TenantDefaultBinding(_message.Message):
     __slots__ = ("name", "bucket", "set_at", "set_by")

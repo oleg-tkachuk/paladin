@@ -537,20 +537,6 @@ the same commit. Treat this file like a runtime invariant.
   and finds the bytes gone after the drain.
 - **Blockers:** none.
 
-### A rollback the schema refuses to switch back is retried forever
-
-- **Status:** Deferred.
-- **Reason:** entering `rolling_back` points the tenant's collections back
-  at the source on the transition's transaction (ADR-0051, live-run
-  amendment). A collection the schema refuses to rebind there takes the
-  whole transition back: the worker's rollback is retried from `moving` every
-  tick, logged at Warn, and an operator's cancel answers `Internal`.
-- **Definition of Done:** a refused reverse rebind is reported as what it
-  is — the migration records the collection, the cancel answers
-  `FAILED_PRECONDITION` naming it — and a test refuses one and finds both.
-- **Blockers:** none known: a collection bound to the source before the
-  migration should always be able to bind there again.
-
 ### DeleteBucket tells the operator to remove a storage migration
 
 - **Status:** Deferred.

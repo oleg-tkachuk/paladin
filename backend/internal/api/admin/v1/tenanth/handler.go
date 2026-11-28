@@ -241,6 +241,10 @@ type StorageMigration struct {
 	// RepointedCollections are the collections a cancel pointed back at the
 	// source; set by CancelStorageMigration only, for its log.
 	RepointedCollections []string
+	// RefusedCollection is the collection the schema last refused to rebind,
+	// holding a switch of the tenant's uploads back (a rollback, the
+	// worker's or a cancel's); "" when none is refused.
+	RefusedCollection string
 }
 
 // ErrTenantMigrating is returned by Repository.Purge while the tenant's
@@ -263,6 +267,40 @@ var ErrStorageMigrationNotCancellable = errors.New("storage migration cannot be 
 // Unavailable, which a client retries. A refusal, not a server fault.
 var ErrStorageMigrationBusy error = &busyRefusal{
 	msg: "the storage migration is held by an object move or a cleanup delete in flight; retry the cancel",
+}
+
+// ErrStorageMigrationRollbackRefused is returned by CancelStorageMigration,
+// as a *RollbackRefusedError, when the schema refuses to bind a collection
+// back to the source: nothing moved, and the migration records the
+// collection (StorageMigration.RefusedCollection).
+var ErrStorageMigrationRollbackRefused = errors.New("storage migration cannot roll back")
+
+// rollbackRefusedText is what a refused rollback tells the caller: the
+// collection, and the way out.
+const rollbackRefusedText = "%v: collection %q cannot be bound to the source bucket again; " +
+	"change what refuses it, then cancel again"
+
+// RollbackRefusedError is ErrStorageMigrationRollbackRefused for one
+// collection. Its text names the collection alone; the schema's refusal is
+// its cause, for the log.
+type RollbackRefusedError struct {
+	Collection string
+	// Cause is the schema's refusal: the log's, never the caller's.
+	Cause error
+}
+
+// RollbackRefused is the schema refusing, for cause, to bind collection back
+// to the source.
+func RollbackRefused(collection string, cause error) error {
+	return &RollbackRefusedError{Collection: collection, Cause: cause}
+}
+
+func (e *RollbackRefusedError) Error() string {
+	return fmt.Sprintf(rollbackRefusedText, ErrStorageMigrationRollbackRefused, e.Collection)
+}
+
+func (e *RollbackRefusedError) Unwrap() []error {
+	return []error{ErrStorageMigrationRollbackRefused, e.Cause}
 }
 
 // busyRefusal is a verdict on the migration's state answered Unavailable, so
@@ -1023,6 +1061,14 @@ func (h *Handler) CancelTenantStorageMigration(ctx context.Context, tenantID uui
 		return &m, nil
 	case errors.Is(err, ErrStorageMigrationNotCancellable):
 		log.Warn("storage migration cancel refused", zap.Error(err))
+		return nil, rpcerr.New(connect.CodeFailedPrecondition, err)
+	case errors.Is(err, ErrStorageMigrationRollbackRefused):
+		fields := []zap.Field{zap.Error(err)}
+		if rr, ok := errors.AsType[*RollbackRefusedError](err); ok {
+			fields = append(fields, zap.String("collection", rr.Collection), zap.NamedError("cause", rr.Cause))
+		}
+		log.Warn("storage migration cancel refused: the schema refuses to bind a collection back to the source; recorded on the migration",
+			fields...)
 		return nil, rpcerr.New(connect.CodeFailedPrecondition, err)
 	case errors.Is(err, ErrStorageMigrationBusy):
 		// Its text is the sentinel's alone (the adapter withholds the

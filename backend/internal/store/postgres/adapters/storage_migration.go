@@ -53,6 +53,9 @@ func migFromSQLC(m sqlc.TenantStorageMigration,
 		CleanupAfter:     m.CleanupAfter.Time, // zero when NULL (CleanupAfter.Valid == false)
 		SettleAfter:      m.SettleAfter.Time,  // zero when NULL
 		Attempts:         m.Attempts,
+		// RefusedAt is zero when NULL, with RefusedCollection "".
+		RefusedCollection: m.RefusedCollection,
+		RefusedAt:         m.RefusedAt.Time,
 	}
 }
 
@@ -355,6 +358,19 @@ func (r *StorageMigrationRepo) StartRollback(ctx context.Context, at worker.Migr
 		return migrationMoved(q.MigrationCloseWrites(ctx, intervalOf(writeWindow), pgUUID(at.TenantID), worker.MigStateRollingBack, at.Attempts+1))
 	})
 	return rp, err
+}
+
+// RecordRefusal records the collection the schema refused to rebind (see
+// worker.MigrationRepo), on a statement of its own.
+func (r *StorageMigrationRepo) RecordRefusal(ctx context.Context, at worker.MigrationRead, collection string, when time.Time) error {
+	return recordRefusal(ctx, r.q, at, collection, when)
+}
+
+// recordRefusal records on q that the schema refused to rebind collection for
+// the migration as read at, at when.
+func recordRefusal(ctx context.Context, q *sqlc.Queries, at worker.MigrationRead, collection string, when time.Time) error {
+	return migrationMoved(q.RecordStorageMigrationRefusal(ctx, collection, pgtype.Timestamptz{Time: when, Valid: true},
+		pgUUID(at.TenantID), at.State, at.Attempts))
 }
 
 func (r *StorageMigrationRepo) FinishRollback(ctx context.Context, at worker.MigrationRead, settleWindow time.Duration) error {

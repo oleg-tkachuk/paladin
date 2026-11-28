@@ -746,7 +746,9 @@ type Querier interface {
 	// ADR-0051), once per direction: a regenerated or part URL for a row or
 	// session anchored there expires by it, and is refused past it, so a client
 	// that keeps asking for one cannot hold the migration open. The completion
-	// does not wait for it: it waits for the anchors those URLs leave.
+	// does not wait for it: it waits for the anchors those URLs leave. Every
+	// switch of the tenant's uploads runs it after the rebinds went through, so
+	// it also forgets a refused rebind (RecordStorageMigrationRefusal).
 	MigrationCloseWrites(ctx context.Context, window pgtype.Interval, tenantID pgtype.UUID, fromState string, attempts int32) (int64, error)
 	// Holds one object's row against a delete for its move (FOR KEY SHARE: a tag
 	// or a taint still goes through), and reads what the move is decided on. No
@@ -885,6 +887,14 @@ type Querier interface {
 	// verification (none resets it), and the objects the migration covers —
 	// moved, and still placed in the bucket being emptied.
 	RecordStorageMigrationPass(ctx context.Context, failed bool, remaining int64, tenantID pgtype.UUID, fromState string, attempts int32) (int32, error)
+	// The schema refused to rebind collection, taking a switch of the tenant's
+	// uploads back (ADR-0051, amendment of 2026-11-28): recorded on its own
+	// transaction, the refused one having aborted, for the operator to read and
+	// for the worker's back-off. Neither the state nor resource_version moves:
+	// nothing changed but what the status reports, and a cancel decided on the
+	// version read before still applies. refused_at is the recorder's clock, which
+	// the worker's back-off is measured on.
+	RecordStorageMigrationRefusal(ctx context.Context, collection string, refusedAt pgtype.Timestamptz, tenantID pgtype.UUID, fromState string, attempts int32) (int64, error)
 	// Undoes a claim whose handling failed, so the broker's redelivery is
 	// handled rather than skipped as a duplicate.
 	ReleaseIngestedEvent(ctx context.Context, source string, eventID string) error

@@ -92,7 +92,7 @@ CROSS JOIN buckets tb
 JOIN storage_backends tsb ON tsb.id = tb.backend_id
 WHERE ssb.name = $2 AND sb.name = $3
   AND tsb.name = $4 AND tb.name = $5
-RETURNING id, tenant_id, source_bucket_id, target_bucket_id, state, objects_total, objects_copied, cursor_collection, cursor_path, error, attempts, cleanup_retention_seconds, cleanup_after, cleaned_at, created_at, updated_at, completed_at, writes_close_at, failed_passes, settle_after, settled_at, resource_version
+RETURNING id, tenant_id, source_bucket_id, target_bucket_id, state, objects_total, objects_copied, cursor_collection, cursor_path, error, attempts, cleanup_retention_seconds, cleanup_after, cleaned_at, created_at, updated_at, completed_at, writes_close_at, failed_passes, settle_after, settled_at, resource_version, refused_collection, refused_at
 `
 
 // A tenant's storage migration (ADR-0015, ADR-0051): the tenant's objects
@@ -130,6 +130,8 @@ func (q *Queries) CreateStorageMigration(ctx context.Context, tenantID pgtype.UU
 		&i.SettleAfter,
 		&i.SettledAt,
 		&i.ResourceVersion,
+		&i.RefusedCollection,
+		&i.RefusedAt,
 	)
 	return i, err
 }
@@ -205,7 +207,7 @@ func (q *Queries) FinishStorageMigrationRollback(ctx context.Context, toState st
 }
 
 const getStorageMigration = `-- name: GetStorageMigration :one
-SELECT m.id, m.tenant_id, m.source_bucket_id, m.target_bucket_id, m.state, m.objects_total, m.objects_copied, m.cursor_collection, m.cursor_path, m.error, m.attempts, m.cleanup_retention_seconds, m.cleanup_after, m.cleaned_at, m.created_at, m.updated_at, m.completed_at, m.writes_close_at, m.failed_passes, m.settle_after, m.settled_at, m.resource_version,
+SELECT m.id, m.tenant_id, m.source_bucket_id, m.target_bucket_id, m.state, m.objects_total, m.objects_copied, m.cursor_collection, m.cursor_path, m.error, m.attempts, m.cleanup_retention_seconds, m.cleanup_after, m.cleaned_at, m.created_at, m.updated_at, m.completed_at, m.writes_close_at, m.failed_passes, m.settle_after, m.settled_at, m.resource_version, m.refused_collection, m.refused_at,
        COALESCE(ssb.name, '')::text AS source_backend_name, COALESCE(sb.name, '')::text AS source_bucket_name,
        COALESCE(tsb.name, '')::text AS target_backend_name, COALESCE(tb.name, '')::text AS target_bucket_name
 FROM tenant_storage_migrations m
@@ -256,6 +258,8 @@ func (q *Queries) GetStorageMigration(ctx context.Context, tenantID pgtype.UUID)
 		&i.TenantStorageMigration.SettleAfter,
 		&i.TenantStorageMigration.SettledAt,
 		&i.TenantStorageMigration.ResourceVersion,
+		&i.TenantStorageMigration.RefusedCollection,
+		&i.TenantStorageMigration.RefusedAt,
 		&i.SourceBackendName,
 		&i.SourceBucketName,
 		&i.TargetBackendName,
@@ -302,7 +306,7 @@ func (q *Queries) LatestStorageMigration(ctx context.Context, tenantID pgtype.UU
 }
 
 const listActiveStorageMigrations = `-- name: ListActiveStorageMigrations :many
-SELECT m.id, m.tenant_id, m.source_bucket_id, m.target_bucket_id, m.state, m.objects_total, m.objects_copied, m.cursor_collection, m.cursor_path, m.error, m.attempts, m.cleanup_retention_seconds, m.cleanup_after, m.cleaned_at, m.created_at, m.updated_at, m.completed_at, m.writes_close_at, m.failed_passes, m.settle_after, m.settled_at, m.resource_version,
+SELECT m.id, m.tenant_id, m.source_bucket_id, m.target_bucket_id, m.state, m.objects_total, m.objects_copied, m.cursor_collection, m.cursor_path, m.error, m.attempts, m.cleanup_retention_seconds, m.cleanup_after, m.cleaned_at, m.created_at, m.updated_at, m.completed_at, m.writes_close_at, m.failed_passes, m.settle_after, m.settled_at, m.resource_version, m.refused_collection, m.refused_at,
        ssb.name AS source_backend_name, sb.name AS source_bucket_name,
        tsb.name AS target_backend_name, tb.name AS target_bucket_name
 FROM tenant_storage_migrations m
@@ -361,6 +365,8 @@ func (q *Queries) ListActiveStorageMigrations(ctx context.Context, limitCount in
 			&i.TenantStorageMigration.SettleAfter,
 			&i.TenantStorageMigration.SettledAt,
 			&i.TenantStorageMigration.ResourceVersion,
+			&i.TenantStorageMigration.RefusedCollection,
+			&i.TenantStorageMigration.RefusedAt,
 			&i.SourceBackendName,
 			&i.SourceBucketName,
 			&i.TargetBackendName,
@@ -475,6 +481,7 @@ func (q *Queries) MarkStorageMigrationCleaned(ctx context.Context, toState strin
 const migrationCloseWrites = `-- name: MigrationCloseWrites :execrows
 UPDATE tenant_storage_migrations
 SET writes_close_at = COALESCE(writes_close_at, now() + $1::interval),
+    refused_collection = '', refused_at = NULL,
     updated_at = now()
 WHERE tenant_id = $2 AND state = $3
   AND attempts = $4
@@ -484,7 +491,9 @@ WHERE tenant_id = $2 AND state = $3
 // ADR-0051), once per direction: a regenerated or part URL for a row or
 // session anchored there expires by it, and is refused past it, so a client
 // that keeps asking for one cannot hold the migration open. The completion
-// does not wait for it: it waits for the anchors those URLs leave.
+// does not wait for it: it waits for the anchors those URLs leave. Every
+// switch of the tenant's uploads runs it after the rebinds went through, so
+// it also forgets a refused rebind (RecordStorageMigrationRefusal).
 func (q *Queries) MigrationCloseWrites(ctx context.Context, window pgtype.Interval, tenantID pgtype.UUID, fromState string, attempts int32) (int64, error) {
 	result, err := q.db.Exec(ctx, migrationCloseWrites,
 		window,
@@ -805,6 +814,34 @@ func (q *Queries) RecordStorageMigrationPass(ctx context.Context, failed bool, r
 	return failed_passes, err
 }
 
+const recordStorageMigrationRefusal = `-- name: RecordStorageMigrationRefusal :execrows
+UPDATE tenant_storage_migrations
+SET refused_collection = $1, refused_at = $2, updated_at = now()
+WHERE tenant_id = $3 AND state = $4
+  AND attempts = $5
+`
+
+// The schema refused to rebind collection, taking a switch of the tenant's
+// uploads back (ADR-0051, amendment of 2026-11-28): recorded on its own
+// transaction, the refused one having aborted, for the operator to read and
+// for the worker's back-off. Neither the state nor resource_version moves:
+// nothing changed but what the status reports, and a cancel decided on the
+// version read before still applies. refused_at is the recorder's clock, which
+// the worker's back-off is measured on.
+func (q *Queries) RecordStorageMigrationRefusal(ctx context.Context, collection string, refusedAt pgtype.Timestamptz, tenantID pgtype.UUID, fromState string, attempts int32) (int64, error) {
+	result, err := q.db.Exec(ctx, recordStorageMigrationRefusal,
+		collection,
+		refusedAt,
+		tenantID,
+		fromState,
+		attempts,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const resetFailedTargetBucketProvision = `-- name: ResetFailedTargetBucketProvision :exec
 UPDATE buckets
 SET provision_state = 'pending', provision_error = '', provision_attempts = 0,
@@ -837,6 +874,8 @@ SET source_bucket_id          = sb.id,
     cleaned_at                = NULL,
     settle_after              = NULL,
     settled_at                = NULL,
+    refused_collection        = '',
+    refused_at                = NULL,
     resource_version          = m.resource_version + 1,
     updated_at                = now()
 FROM buckets sb
@@ -846,7 +885,7 @@ JOIN storage_backends tsb ON tsb.id = tb.backend_id
 WHERE m.id = $2 AND m.state = 'failed'
   AND ssb.name = $3 AND sb.name = $4
   AND tsb.name = $5 AND tb.name = $6
-RETURNING m.id, m.tenant_id, m.source_bucket_id, m.target_bucket_id, m.state, m.objects_total, m.objects_copied, m.cursor_collection, m.cursor_path, m.error, m.attempts, m.cleanup_retention_seconds, m.cleanup_after, m.cleaned_at, m.created_at, m.updated_at, m.completed_at, m.writes_close_at, m.failed_passes, m.settle_after, m.settled_at, m.resource_version
+RETURNING m.id, m.tenant_id, m.source_bucket_id, m.target_bucket_id, m.state, m.objects_total, m.objects_copied, m.cursor_collection, m.cursor_path, m.error, m.attempts, m.cleanup_retention_seconds, m.cleanup_after, m.cleaned_at, m.created_at, m.updated_at, m.completed_at, m.writes_close_at, m.failed_passes, m.settle_after, m.settled_at, m.resource_version, m.refused_collection, m.refused_at
 `
 
 // Starts a failed migration over from the beginning, in place: the row is the
@@ -887,6 +926,8 @@ func (q *Queries) RetryFailedStorageMigration(ctx context.Context, cleanupRetent
 		&i.SettleAfter,
 		&i.SettledAt,
 		&i.ResourceVersion,
+		&i.RefusedCollection,
+		&i.RefusedAt,
 	)
 	return i, err
 }
@@ -965,6 +1006,7 @@ UPDATE tenant_storage_migrations
 SET state = $1, error = $2, attempts = attempts + 1,
     objects_copied = 0, failed_passes = 0, writes_close_at = NULL,
     completed_at = NULL, cleanup_after = NULL, cursor_collection = '', cursor_path = '',
+    refused_collection = '', refused_at = NULL,
     resource_version = resource_version + 1,
     updated_at = now()
 WHERE tenant_id = $3 AND state = $4

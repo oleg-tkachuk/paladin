@@ -98,8 +98,12 @@ service TenantService {
   // object back into the source and points the tenant's uploads there, and
   // the migration ends `failed`, retryable with MigrateTenantStorageLayout.
   // The error records who cancelled it. FAILED_PRECONDITION for a migration
-  // `rolling_back`, `failed` or `cleaned`; ABORTED for a stale
-  // resource_version; NOT_FOUND when none was ever started.
+  // `rolling_back`, `failed` or `cleaned`, and for one whose collection the
+  // bucket rules refuse to bind back to the source (named in the message and
+  // in refused_collection); ABORTED for a stale resource_version; NOT_FOUND
+  // when none was ever started; UNAVAILABLE, nothing changed, while an
+  // object move or a cleanup delete holds the migration past the database's
+  // lock timeout — retry it.
   rpc CancelTenantStorageMigration(CancelTenantStorageMigrationRequest) returns (StorageMigrationStatus);
 
   // GetTenantDefaultBinding returns the tenant's default (backend, bucket)
@@ -359,6 +363,11 @@ message StorageMigrationStatus {
   // resource_version — changes with every change of state and with a retry,
   // never with a pass's progress. CancelTenantStorageMigration takes it.
   string resource_version = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // refused_collection — the collection the bucket rules refused to bind
+  // back to the source, holding a rollback (the worker's or a cancel's) back:
+  // nothing moved, and the worker tries again after a back-off. Empty while
+  // none is refused; the next switch that goes through clears it.
+  string refused_collection = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // TenantDefaultBinding is a tenant's default (backend, bucket) route for the

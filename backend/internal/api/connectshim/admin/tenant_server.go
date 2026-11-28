@@ -107,14 +107,15 @@ func (s *TenantServer) GetTenant(ctx context.Context, req *pb.GetTenantRequest) 
 
 func storageMigrationToProto(m *tenanth.StorageMigration) *pb.StorageMigrationStatus {
 	return &pb.StorageMigrationStatus{
-		Tenant:          "tenants/" + m.TenantID.String(),
-		State:           m.State,
-		ObjectsTotal:    m.ObjectsTotal,
-		ObjectsCopied:   m.ObjectsCopied,
-		SourceBucket:    migrationBucketName(m.SourceBackendName, m.SourceBucketName),
-		TargetBucket:    migrationBucketName(m.TargetBackendName, m.TargetBucketName),
-		Error:           m.Error,
-		ResourceVersion: convx.ResourceVersion(m.ResourceVersion),
+		Tenant:            "tenants/" + m.TenantID.String(),
+		State:             m.State,
+		ObjectsTotal:      m.ObjectsTotal,
+		ObjectsCopied:     m.ObjectsCopied,
+		SourceBucket:      migrationBucketName(m.SourceBackendName, m.SourceBucketName),
+		TargetBucket:      migrationBucketName(m.TargetBackendName, m.TargetBucketName),
+		Error:             m.Error,
+		ResourceVersion:   convx.ResourceVersion(m.ResourceVersion),
+		RefusedCollection: m.RefusedCollection,
 	}
 }
 
