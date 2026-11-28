@@ -168,6 +168,14 @@ func TestTenantFreeze(t *testing.T) {
 		"an unknown slug":   {admin.CollectionServiceCreateCollectionProcedure, &adminv1.CreateCollectionRequest{Parent: "tenants/nobody"}, false},
 		"a tenant gone":     {data.ObjectServiceUploadObjectProcedure, &datav1.UploadObjectRequest{Parent: collection(gone.String())}, false},
 		"a platform change": {admin.BackendServiceCreateBackendProcedure, &adminv1.CreateBackendRequest{}, false},
+		"redriving a trashed tenant's replica": {admin.BucketServiceRedriveReplicasProcedure,
+			&adminv1.RedriveReplicasRequest{Name: "storageBackends/p/buckets/b", Target: &adminv1.RedriveReplicasRequest_Replica{
+				Replica: &adminv1.ReplicaLocation{TenantId: trashed.String(), Collection: "c", Key: "k"},
+			}}, true},
+		"redriving a bucket's replicas": {admin.BucketServiceRedriveReplicasProcedure,
+			&adminv1.RedriveReplicasRequest{Name: "storageBackends/p/buckets/b", Target: &adminv1.RedriveReplicasRequest_AllFailed{AllFailed: true}}, false},
+		"listing a trashed tenant's failed replicas": {admin.BucketServiceListFailedReplicasProcedure,
+			&adminv1.ListFailedReplicasRequest{Name: "storageBackends/p/buckets/b", TenantId: trashed.String()}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			err := checkFrozen(platformCtx(), states, slugs, tc.procedure, tc.msg)
