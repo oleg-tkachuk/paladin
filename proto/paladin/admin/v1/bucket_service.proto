@@ -78,7 +78,9 @@ service BucketService {
   // RedriveReplicas makes failed replicas due now, instead of at the end of
   // their backoff: one, or every failed replica of the bucket. A replica that
   // is not failed is left alone, so a repeated redrive changes nothing. Its
-  // attempts and last error stay until the worker's next outcome.
+  // attempts and last error stay until the worker's next outcome. A bucket
+  // with replication off, or naming no destination, is refused with
+  // FAILED_PRECONDITION: the worker would try none of them.
   rpc RedriveReplicas(RedriveReplicasRequest) returns (RedriveReplicasResponse) {
     option idempotency_level = IDEMPOTENT;
   }

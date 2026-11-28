@@ -132,7 +132,9 @@ class BucketService(Protocol):
         RedriveReplicas makes failed replicas due now, instead of at the end of
         their backoff: one, or every failed replica of the bucket. A replica that
         is not failed is left alone, so a repeated redrive changes nothing. Its
-        attempts and last error stay until the worker's next outcome.
+        attempts and last error stay until the worker's next outcome. A bucket
+        with replication off, or naming no destination, is refused with
+        FAILED_PRECONDITION: the worker would try none of them.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -685,7 +687,9 @@ class BucketServiceClient(ConnectClient):
         RedriveReplicas makes failed replicas due now, instead of at the end of
         their backoff: one, or every failed replica of the bucket. A replica that
         is not failed is left alone, so a repeated redrive changes nothing. Its
-        attempts and last error stay until the worker's next outcome.
+        attempts and last error stay until the worker's next outcome. A bucket
+        with replication off, or naming no destination, is refused with
+        FAILED_PRECONDITION: the worker would try none of them.
         """
         return await self.execute_unary(
             request=request,
@@ -896,7 +900,9 @@ class BucketServiceSync(Protocol):
         RedriveReplicas makes failed replicas due now, instead of at the end of
         their backoff: one, or every failed replica of the bucket. A replica that
         is not failed is left alone, so a repeated redrive changes nothing. Its
-        attempts and last error stay until the worker's next outcome.
+        attempts and last error stay until the worker's next outcome. A bucket
+        with replication off, or naming no destination, is refused with
+        FAILED_PRECONDITION: the worker would try none of them.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -1447,7 +1453,9 @@ class BucketServiceClientSync(ConnectClientSync):
         RedriveReplicas makes failed replicas due now, instead of at the end of
         their backoff: one, or every failed replica of the bucket. A replica that
         is not failed is left alone, so a repeated redrive changes nothing. Its
-        attempts and last error stay until the worker's next outcome.
+        attempts and last error stay until the worker's next outcome. A bucket
+        with replication off, or naming no destination, is refused with
+        FAILED_PRECONDITION: the worker would try none of them.
         """
         return self.execute_unary(
             request=request,

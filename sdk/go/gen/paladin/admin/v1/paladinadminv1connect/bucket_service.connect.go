@@ -244,7 +244,9 @@ type BucketServiceClient interface {
 	// RedriveReplicas makes failed replicas due now, instead of at the end of
 	// their backoff: one, or every failed replica of the bucket. A replica that
 	// is not failed is left alone, so a repeated redrive changes nothing. Its
-	// attempts and last error stay until the worker's next outcome.
+	// attempts and last error stay until the worker's next outcome. A bucket
+	// with replication off, or naming no destination, is refused with
+	// FAILED_PRECONDITION: the worker would try none of them.
 	RedriveReplicas(context.Context, *v1.RedriveReplicasRequest) (*v1.RedriveReplicasResponse, error)
 	// GrantBucket lets a tenant other than the owner bind Collections to the
 	// bucket (ADR-0032). Idempotent: a tenant that holds a grant keeps it, with
@@ -312,7 +314,9 @@ type BucketServiceHandler interface {
 	// RedriveReplicas makes failed replicas due now, instead of at the end of
 	// their backoff: one, or every failed replica of the bucket. A replica that
 	// is not failed is left alone, so a repeated redrive changes nothing. Its
-	// attempts and last error stay until the worker's next outcome.
+	// attempts and last error stay until the worker's next outcome. A bucket
+	// with replication off, or naming no destination, is refused with
+	// FAILED_PRECONDITION: the worker would try none of them.
 	RedriveReplicas(context.Context, *v1.RedriveReplicasRequest) (*v1.RedriveReplicasResponse, error)
 	// GrantBucket lets a tenant other than the owner bind Collections to the
 	// bucket (ADR-0032). Idempotent: a tenant that holds a grant keeps it, with
