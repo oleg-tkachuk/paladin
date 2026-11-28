@@ -387,18 +387,18 @@ the same commit. Treat this file like a runtime invariant.
   for it and an integration test against Garage.
 - **Blockers:** whether any deployment publishes from Garage.
 
-### Operators cannot see or redrive failed replication objects
+### The console cannot change a bucket's replication settings
 
 - **Status:** Deferred.
-- **Reason:** the replication worker keeps per-object state
-  ([ADR-0050](docs/adr/0050-bucket-replication-copies-between-any-backends.md)):
-  a failing object's row in `object_replicas` holds its attempts, last error
-  and next attempt, and backs off to six hours. Nothing outside the database
-  reads it: the console and the admin API show no replication state, and an
-  operator who fixed a cause waits out the backoff.
-- **Definition of Done:** an admin RPC lists a bucket's failed replicas
-  (key, attempts, last error, next attempt) and redrives them (due now), on a
-  standard contract the console shows, with tests for both.
+- **Reason:** the bucket's Replication tab shows the settings
+  `SetReplication` stored — on or off, the destination, the filter — and the
+  failed replicas, but changes none of them; an operator calls the admin API
+  to enable replication, move its destination or change its filter.
+- **Definition of Done:** the tab edits the settings through
+  `SetReplication` with its resource version, validates the filter against
+  the `Object` schema before saving, offers the destination from the
+  registered buckets, and confirms a change of destination or filter (it
+  queues the bucket's objects again, ADR-0050), with tests.
 - **Blockers:** none.
 
 ### A replica outlives a filter that stops matching it
