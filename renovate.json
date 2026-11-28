@@ -82,6 +82,12 @@
     },
     {
       "matchManagers": ["gomod"],
+      "matchPackageNames": ["github.com/google/cel-go"],
+      "allowedVersions": "<0.32.0",
+      "description": "cel-go moved to cel.dev/cel-go at v0.32.0, and a release under the old path declares the new one, so `go get` refuses it. Paladin imports cel.dev/cel-go; the old path is held only indirectly by a tool (sqlc), which moves it when it migrates. Since indirect requirements are updated, Renovate would otherwise propose the impossible bump and fail the whole Go group."
+    },
+    {
+      "matchManagers": ["gomod"],
       "matchUpdateTypes": ["minor", "patch", "digest"],
       "groupName": "go dependencies",
       "schedule": ["before 6am on the first day of the month"],
