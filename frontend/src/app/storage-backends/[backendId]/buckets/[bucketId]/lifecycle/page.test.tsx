@@ -21,7 +21,8 @@ vi.mock("@/lib/connect/client", () => ({
 vi.mock("@/components/ui/Notification", () => ({
   useNotification: () => ({ showNotification: h.notify }),
 }));
-vi.mock("@/hooks/useCELValidation", () => ({
+vi.mock("@/hooks/useCELValidation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/hooks/useCELValidation")>()),
   useCELValidation: () => ({ status: "valid" }),
 }));
 

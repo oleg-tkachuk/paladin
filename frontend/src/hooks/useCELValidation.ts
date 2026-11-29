@@ -2,14 +2,18 @@
 //
 // Calls the admin-plane CELService.Validate RPC with a debounced version
 // of the operator's expression and exposes the result as a small state
-// machine. Used by the lifecycle rule editor (`match` against Object)
-// and the event subscription editor (`filter` against EventEnvelope) to
-// surface compile errors at edit-time instead of at apply-time.
+// machine. Used by the lifecycle rule editor (`match` against Object),
+// the bucket replication filter (against Object) and the event
+// subscription editor (`filter` against EventEnvelope) to surface compile
+// errors at edit-time instead of at apply-time.
 //
 // Behaviour:
 //   - Empty expression short-circuits to "valid" — matches the backend
 //     match-all sentinel (cel.Validate / cel.CompileFirstError).
-//   - Debounced (default 350ms). Each new expression resets the timer.
+//   - Debounced (default 350ms). Each new expression resets the timer,
+//     and reads as "validating" until its own answer arrives: an answer
+//     about an earlier expression is never shown for the current one, so
+//     a form gating on it cannot accept text nobody checked.
 //   - In-flight RPCs are cancelled by AbortController when the input
 //     changes, so the UI never flashes stale results.
 //   - ConnectError is caught and surfaced as `invalid` with the raw
@@ -23,6 +27,9 @@ import { celClient } from "@/lib/connect/client";
 
 export type CELSchema =
   "Object" | "Collection" | "AuditLogEntry" | "EventEnvelope";
+
+/** The schema an object filter compiles against: a lifecycle match, a replication filter. */
+export const CEL_SCHEMA_OBJECT: CELSchema = "Object";
 
 export type CELState =
   | { status: "idle" }
@@ -39,6 +46,13 @@ interface Options {
   debounceMs?: number;
 }
 
+/** A server answer, with the expression and schema it is about. */
+interface Answer {
+  expression: string;
+  schema: CELSchema;
+  state: CELState;
+}
+
 const DEFAULT_DEBOUNCE_MS = 350;
 
 export function useCELValidation(
@@ -48,12 +62,11 @@ export function useCELValidation(
 ): CELState {
   const debounceMs = opts?.debounceMs ?? DEFAULT_DEBOUNCE_MS;
   const isEmpty = expression.trim() === "";
-  // asyncState only ever reflects the latest RPC outcome. The "empty
-  // → valid" short-circuit is derived at render-time below so we never
-  // call setState synchronously inside the effect (react-hooks/
-  // set-state-in-effect). The "validating" transition is set inside
-  // the setTimeout callback — async by definition, so it's allowed.
-  const [asyncState, setAsyncState] = useState<CELState>({ status: "idle" });
+  // answer only ever holds the latest RPC outcome, and what it is about.
+  // The "empty → valid" short-circuit and the "not answered yet →
+  // validating" state are derived at render-time below, so the effect never
+  // calls setState synchronously (react-hooks/set-state-in-effect).
+  const [answer, setAnswer] = useState<Answer | null>(null);
   // Track the latest in-flight request so we can ignore stale responses
   // even if the AbortController doesn't fire fast enough on the network.
   const reqIdRef = useRef(0);
@@ -73,19 +86,18 @@ export function useCELValidation(
     const controller = new AbortController();
     abortRef.current?.abort();
     abortRef.current = controller;
+    const settle = (state: CELState) =>
+      setAnswer({ expression, schema, state });
 
     const timer = setTimeout(() => {
-      // Inside the timer — async w.r.t. the effect body, so setState
-      // here doesn't trip the cascading-render lint rule.
-      setAsyncState({ status: "validating" });
       celClient
         .validate({ schema, expression }, { signal: controller.signal })
         .then((resp) => {
           if (reqId !== reqIdRef.current) return; // stale
           if (resp.valid) {
-            setAsyncState({ status: "valid" });
+            settle({ status: "valid" });
           } else {
-            setAsyncState({
+            settle({
               status: "invalid",
               message: resp.message || "Invalid CEL expression.",
               line: resp.line > 0 ? resp.line : undefined,
@@ -105,13 +117,13 @@ export function useCELValidation(
             return;
           }
           if (err instanceof ConnectError) {
-            setAsyncState({
+            settle({
               status: "invalid",
               message: err.rawMessage || err.message,
             });
             return;
           }
-          setAsyncState({
+          settle({
             status: "invalid",
             message: err instanceof Error ? err.message : String(err),
           });
@@ -125,9 +137,12 @@ export function useCELValidation(
   }, [expression, schema, debounceMs, isEmpty]);
 
   // Render-time derivation: empty expression always reads as valid,
-  // regardless of stale asyncState carried over from a previous typing
-  // session. Avoids the "user clears the input but the previous error
-  // still shows" UX bug and keeps the effect free of synchronous
-  // setState calls.
-  return isEmpty ? { status: "valid" } : asyncState;
+  // regardless of an answer carried over from a previous typing session
+  // (the "user clears the input but the previous error still shows" bug);
+  // any other expression reads as validating until its own answer arrives.
+  if (isEmpty) return { status: "valid" };
+  if (answer?.expression !== expression || answer.schema !== schema) {
+    return { status: "validating" };
+  }
+  return answer.state;
 }

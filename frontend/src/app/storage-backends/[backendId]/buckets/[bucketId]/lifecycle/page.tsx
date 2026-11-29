@@ -67,7 +67,7 @@ import {
 } from "@/gen/paladin/admin/v1/types_pb";
 import { T } from "@/lib/ui/typography";
 import { cn } from "@/lib/utils";
-import { useCELValidation } from "@/hooks/useCELValidation";
+import { CEL_SCHEMA_OBJECT, useCELValidation } from "@/hooks/useCELValidation";
 import { CELIndicator } from "@/components/ui/CELIndicator";
 
 import { useBucket } from "../bucket-context";
@@ -568,7 +568,7 @@ function RuleEditor({
     value: RuleFormState[K],
   ) => onChange({ ...form, [key]: value });
 
-  const celState = useCELValidation(form.match, "Object");
+  const celState = useCELValidation(form.match, CEL_SCHEMA_OBJECT);
   const celBlocksSubmit =
     celState.status === "invalid" || celState.status === "validating";
 
