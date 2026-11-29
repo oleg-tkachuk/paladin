@@ -89,6 +89,69 @@ here.
 
 <!-- sections: written by the release from docs/upgrading/, newest first; add a file there instead -->
 
+## Unreleased — a bucket cannot replicate into itself
+
+- `SetReplication` refuses a `replication.destination_bucket` naming the
+  bucket itself, with `INVALID_ARGUMENT`. The worker copied each object onto
+  its own key, and deleted a copy that did not match, the source's bytes
+  with it. A bucket already set so keeps the setting until it is changed:
+  check each bucket with `replication.enabled` and point it elsewhere.
+
+## Unreleased — the console edits a bucket's replication settings
+
+- The bucket Replication tab turns replication on and off, picks the
+  destination from the registered buckets and edits the filter, checked
+  against the `Object` schema as it is typed. A save that leaves the bucket
+  replicating with anything changed asks first, since the worker then queues
+  every object of the bucket again; turning replication off asks too.
+- A CEL field in the console (lifecycle match, replication filter, event
+  subscription filter) reads as validating, and holds its form's submit,
+  from each edit until the server has checked that text.
+
+## Unreleased — operators see and redrive a bucket's failed replicas
+
+- `BucketService.ListFailedReplicas` lists a bucket's failed replicas: the
+  objects whose last copy to the replication destination (or, for a purged
+  object, the delete of its replica) failed and that are still waiting to be
+  tried. Each carries its tenant, collection and key, its failed attempts,
+  the last error as the storage backend reported it, its next attempt, and
+  whether a worker is trying it now. Paged by `page`, filtered by CEL over
+  the new `FailedReplica` schema, narrowed by `tenant_id`.
+- `BucketService.RedriveReplicas` makes one failed replica, or every failed
+  replica of the bucket (`all_failed: true`), due now instead of at the end
+  of its backoff of up to six hours. A replica that is not failed is left
+  alone, so a redrive can be repeated; the answer counts the replicas made
+  due. A bucket with replication off or naming no destination refuses it
+  with `FAILED_PRECONDITION`.
+- Both are for `platform.admin` and `bucket.admin` only: listing takes
+  `ReadBucket` on the bucket, a redrive `ConfigureReplication`.
+- The console's bucket Replication tab, a placeholder until now, shows the
+  bucket's replication settings and its failed replicas, with a Redrive for
+  each and for all of them, each asked for in a confirmation first.
+- Migration `140` builds a partial index on the failed rows of
+  `object_replicas`, concurrently.
+
+## Unreleased — a deleted object's upload URL no longer leaves bytes behind
+
+- Deleting an object whose upload URL is still valid — a permanent delete, the
+  trash emptying, or `CompleteObject` discarding an upload whose bytes broke
+  its registration — now records a purge debt for that URL's key, due once the
+  URL has expired by `worker.jobs.reconciler.write_settle_grace`. The purge
+  drainer then deletes whatever the URL wrote after the delete, unless a newer
+  object owns the key in that bucket. Migration 139 adds
+  `pending_purges.writable_until` and the trigger that records it.
+- Such a debt announces nothing: `paladin.object.purged` still fires once per
+  purged object, from the object's own debt.
+- These debts do not hold a bucket: `DeleteBucket` neither counts nor
+  refuses on them, and the bucket's delete removes them, logging how many.
+  What a URL signed for the bucket writes after that is the operator's, like
+  the rest of the bucket's contents. A debt for an object's own bytes still
+  refuses the delete, as before.
+- The purge drainer now reads `worker.jobs.reconciler.write_settle_grace`,
+  and has to run (`worker.jobs.purge_drain.interval`, on by default): every
+  discarded upload, multipart abort and failed copy now leaves a debt too, and
+  with the drainer off they accumulate and hold their buckets.
+
 ## Unreleased — storage migration refusals say what holds them
 
 - `CancelTenantStorageMigration` behind an object move or a cleanup delete
