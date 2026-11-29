@@ -177,9 +177,11 @@ naming no registered bucket is a failure.
 - Every write of an `AVAILABLE` object in a replicated bucket costs the
   trigger a lookup of its collection's bucket and an upsert of one row; a
   write in a bucket without replication costs the lookup.
-- A replica the filter stops matching stays in the destination; so does the
+- The filter and the destination decide what is copied, not what is kept: a
+  replica the filter stops matching stays in the destination; so does the
   replica of an object whose collection is rebound to another bucket, and
-  every replica in a destination the bucket no longer names.
+  every replica in a destination the bucket no longer names. Removing those
+  is the destination owner's call, as with provider-native replication.
 - The seed can miss an object only when one transaction inserts it
   `AVAILABLE` while replication is being enabled and commits after the seed
   ran; every other write is queued by its trigger once the enable commits.
@@ -211,6 +213,12 @@ naming no registered bucket is a failure.
   by the source, and a storage migration also records its copies there;
   neither is a replica. The replica location's own row already outlives the
   object and retries.
+- **Mirror the selection: delete every replica the filter or the
+  destination no longer selects.** A mistaken filter or destination change
+  would delete replicas in bulk, the outcome a replica exists to survive; and
+  the worker would have to track every replica a bucket ever wrote, in
+  destinations it no longer names. What a replica must not outlive is its
+  object, and a purge already deletes it.
 - **A redrive that resets the attempts and error.** The row would drop out
   of the failed list at once, before anything was tried, and a failure's
   only record would be gone; the backoff a new failure starts from is the
