@@ -197,13 +197,24 @@ tasks:
             esac
           done
           current=$(printf '%s\n' $pins | awk '!seen[$0]++')
-          if [ "$(printf '%s\n' "$current" | awk '/./ { n++ } END { print n + 0 }')" != "1" ]; then
-            printf '%s\n' "{{._PNPM_ERR}} pnpm · the pins disagree:$pins — reconcile with pnpm:pin:check" >&2
+          # Pins of one major that disagree are one pin bumped and another
+          # missed — a package.json Renovate moved and a Dockerfile it did
+          # not. Every pin moves to the target below, which ends the drift;
+          # refusing would leave this task unable to repair the one state
+          # it exists to prevent. Across majors there is no "current" to
+          # take the newest of, so that is still for a person.
+          major=$(printf '%s\n' "$current" | awk -F. '/./ && !seen[$1]++ { print $1 }')
+          if [ "$(printf '%s\n' "$major" | awk '/./ { n++ } END { print n + 0 }')" != "1" ]; then
+            printf '%s\n' "{{._PNPM_ERR}} pnpm · the pins disagree across majors:$pins — reconcile with pnpm:pin:check" >&2
             exit 1
+          fi
+          from=$(printf '%s\n' "$current" | awk 'NF { printf "%s%s", sep, $0; sep = " " }')
+          if [ "$from" != "$current" ]; then
+            printf '%s\n' "{{._PNPM_WARN}} pnpm · the pins disagree:$pins — every one moves to the version below" >&2
           fi
 
           spec={{.SPEC | q}}
-          [ "$spec" = "current-major" ] && spec=${current%%.*}
+          [ "$spec" = "current-major" ] && spec=$major
           target=$(npm view "pnpm@$spec" version --json 2>/dev/null | node -p 'const v=JSON.parse(require("fs").readFileSync(0,"utf8"));Array.isArray(v)?v[v.length-1]:v' 2>/dev/null)
           case "$target" in
             [0-9]*.[0-9]*.[0-9]*) ;;
@@ -213,7 +224,7 @@ tasks:
           if [ "$target" = "$current" ]; then
             printf '%s\n' "{{._PNPM_OK}} pnpm · already pinned at $current everywhere"
           else
-            printf '%s\n' "{{._PNPM_RUN}} pnpm · $current → $target"
+            printf '%s\n' "{{._PNPM_RUN}} pnpm · $from → $target"
             for a in {{range $x := ._PNPM_APPS}}{{$x | q}} {{end}}; do
               # pnpm_, not npm_: pnpm 11 and later ignore npm_config_*.
               ( cd "$a" && pnpm_config_ignore_scripts=true corepack use "pnpm@$target" ) || {
