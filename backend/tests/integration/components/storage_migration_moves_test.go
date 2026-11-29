@@ -9,6 +9,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
 	"go.uber.org/zap"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
@@ -393,6 +395,121 @@ func TestStorageMigrationMoveIsACompareAndSet(t *testing.T) {
 	}
 	if r := f.row(t, ctx, id); r.placed != f.private {
 		t.Fatalf("placed in %s, want the source", r.placed)
+	}
+}
+
+// targetETag is the ETag a target bucket reports for a move's copy, unlike
+// any the source recorded.
+const targetETag = "etag-reported-by-the-target"
+
+// version is the object row's resource_version.
+func (f publicMigrationFixture) version(t *testing.T, ctx context.Context, id uuid.UUID) int64 {
+	t.Helper()
+	var v int64
+	if err := f.pool.QueryRow(ctx, `SELECT resource_version FROM objects WHERE id = $1`, id).Scan(&v); err != nil {
+		t.Fatalf("read the version of %s: %v", id, err)
+	}
+	return v
+}
+
+// A move whose target reports a different ETag records it and keeps the
+// row's resource_version: the ETag follows the placement (ADR-0051), so a
+// client's compare-and-set made with the version it last read still applies.
+func TestStorageMigrationMoveWithAnotherETagKeepsTheVersion(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := seedPublicMigrationFixture(t, ctx)
+	f.addCollection(t, ctx, "docs", f.private, false)
+	m := f.enterMoving(t, ctx)
+	repo := adapters.NewStorageMigrationRepo(sqlc.New(f.pool), f.pool)
+	id := f.objectID(t, ctx, "docs", "obj-1")
+	before := f.version(t, ctx, id)
+	moved, err := repo.MoveObject(ctx, m.Read(), m.Source, m.Target, worker.MoveCandidate{ID: id},
+		func(context.Context, worker.MoveCandidate) (string, error) { return targetETag, nil })
+	if err != nil || !moved {
+		t.Fatalf("move: moved %v, %v; want moved", moved, err)
+	}
+	if r := f.row(t, ctx, id); r.placed == f.private || r.etag != targetETag {
+		t.Fatalf("after the move: placed in %s with ETag %q, want the target with %q", r.placed, r.etag, targetETag)
+	}
+	if got := f.version(t, ctx, id); got != before {
+		t.Fatalf("resource_version %d -> %d over a move; the ETag is placement bookkeeping", before, got)
+	}
+}
+
+// Only a change of placement carries the ETag with it: an ETag changed alone,
+// or with anything but the placement, is the object's and bumps the version.
+func TestObjectETagChangeOutsideAMoveBumpsTheVersion(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := seedPublicMigrationFixture(t, ctx)
+	f.addCollection(t, ctx, "docs", f.private, false)
+	id := f.objectID(t, ctx, "docs", "obj-1")
+	// elsewhere is the bucket the row is not placed in now.
+	elsewhere := func() string {
+		if f.row(t, ctx, id).placed == f.public {
+			return f.private
+		}
+		return f.public
+	}
+	for _, tc := range []struct {
+		name, update string
+		moves, bumps bool
+	}{
+		{"the ETag alone", `UPDATE objects SET etag = $2 WHERE id = $1`, false, true},
+		{"the placement, the ETag and the content type", `UPDATE objects SET etag = $2, content_type = 'application/x-other',
+			placement_bucket_id = (SELECT id FROM buckets WHERE name = $3) WHERE id = $1`, true, true},
+		{"the placement and the ETag", `UPDATE objects SET etag = $2,
+			placement_bucket_id = (SELECT id FROM buckets WHERE name = $3) WHERE id = $1`, true, false},
+	} {
+		before := f.version(t, ctx, id)
+		args := []any{id, tc.name}
+		if tc.moves {
+			args = append(args, elsewhere())
+		}
+		if _, err := f.pool.Exec(ctx, tc.update, args...); err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if bumped := f.version(t, ctx, id) != before; bumped != tc.bumps {
+			t.Errorf("%s: bumped %v, want %v", tc.name, bumped, tc.bumps)
+		}
+	}
+}
+
+// beforeMoveETagKeepsVersion is the last migration under which a move's new
+// ETag bumped the object's version.
+const beforeMoveETagKeepsVersion = 140
+
+// Down from 141 a move's new ETag bumps the version again, and up keeps it.
+func TestObjectMoveETagMigrationRoundTrips(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := seedPublicMigrationFixture(t, ctx)
+	f.addCollection(t, ctx, "docs", f.private, false)
+	id := f.objectID(t, ctx, "docs", "obj-1")
+	db := stdlib.OpenDBFromPool(f.pool)
+	t.Cleanup(func() { _ = db.Close() })
+	moveBumps := func(bucket, etag string) bool {
+		t.Helper()
+		before := f.version(t, ctx, id)
+		if _, err := f.pool.Exec(ctx, `UPDATE objects SET etag = $2,
+			placement_bucket_id = (SELECT id FROM buckets WHERE name = $3) WHERE id = $1`, id, etag, bucket); err != nil {
+			t.Fatalf("move to %s: %v", bucket, err)
+		}
+		return f.version(t, ctx, id) != before
+	}
+
+	if err := goose.DownTo(db, ".", beforeMoveETagKeepsVersion); err != nil {
+		t.Fatalf("migrate down to %d: %v", beforeMoveETagKeepsVersion, err)
+	}
+	if !moveBumps(f.public, "etag-down") {
+		t.Error("down: a move with a new ETag kept the version")
+	}
+	if err := goose.Up(db, "."); err != nil {
+		t.Fatalf("migrate up: %v", err)
+	}
+	if moveBumps(f.private, "etag-up") {
+		t.Error("up: a move with a new ETag bumped the version")
 	}
 }
 
