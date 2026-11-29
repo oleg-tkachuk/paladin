@@ -604,7 +604,11 @@ backoff, its bucket gate and its path lock, and frees the path at once.
 - **The bucket is not held.** Such a debt is owed only while Paladin holds
   its bucket. `DeleteBucket` does not count it, and the bucket's delete takes
   it on the delete's own transaction (`DropBucketUploadURLDebts`, from the
-  one row delete both delete modes reach). As first implemented the debt held
+  one row delete both delete modes reach, through a `SECURITY DEFINER`
+  function: the admin plane's session sees only its own tenant's debts, and
+  one it cannot see would refuse the delete by its foreign key — the stack
+  test found that the first version dropped nothing there). As first
+  implemented the debt held
   the bucket like any other (`ON DELETE RESTRICT`), so a bucket whose object
   was deleted just after its upload could not be deleted for up to `max_ttl`
   plus the grace: the stack test's cleanup was refused, and so would an

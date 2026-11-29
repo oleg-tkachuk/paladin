@@ -135,6 +135,9 @@ func rlsPool(t *testing.T, ctx context.Context, admin *pgxpool.Pool) *pgxpool.Po
 	mustExec(t, ctx, admin, `GRANT EXECUTE ON FUNCTION list_object_prefixes TO `+ident)
 	// What migration 086 grants paladin_app: ListAuditLog reads through it.
 	mustExec(t, ctx, admin, `GRANT EXECUTE ON FUNCTION list_audit_entry_ids TO `+ident)
+	// What migration 139 grants paladin_app: a bucket's delete takes the
+	// debts of its upload URLs through it.
+	mustExec(t, ctx, admin, `GRANT EXECUTE ON FUNCTION drop_bucket_upload_url_debts TO `+ident)
 	// The capabilities, their meter and the tenant budgets are pgstore's, in
 	// the limes schema: granted as the migrate step grants paladin_app, by
 	// pgstore itself — its tables and the functions its policies call.

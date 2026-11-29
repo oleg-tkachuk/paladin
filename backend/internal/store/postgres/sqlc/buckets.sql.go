@@ -133,12 +133,11 @@ func (q *Queries) DeleteBucket(ctx context.Context, name string, name_2 string, 
 	return result.RowsAffected(), nil
 }
 
-const dropBucketUploadURLDebts = `-- name: DropBucketUploadURLDebts :execrows
-DELETE FROM pending_purges
-WHERE bucket_id = (SELECT b.id FROM buckets b
-                     JOIN storage_backends sb ON sb.id = b.backend_id
-                    WHERE sb.name = $1 AND b.name = $2)
-  AND writable_until IS NOT NULL
+const dropBucketUploadURLDebts = `-- name: DropBucketUploadURLDebts :one
+SELECT COALESCE(drop_bucket_upload_url_debts(b.id), 0)::bigint AS dropped
+  FROM storage_backends sb
+  JOIN buckets b ON b.backend_id = sb.id AND b.name = $2
+ WHERE sb.name = $1
 `
 
 // The delete of a bucket takes the debts for the keys deleted objects' upload
@@ -146,13 +145,14 @@ WHERE bucket_id = (SELECT b.id FROM buckets b
 // Paladin owes those keys only while it holds the bucket: once the operator
 // deletes it, its contents are the operator's — removed with it on the
 // backend, or left to them — and a URL signed for it writes outside Paladin.
-// A debt for bytes an object owned is kept, and refuses the delete.
+// A debt for bytes an object owned is kept, and refuses the delete. Through
+// drop_bucket_upload_url_debts, which sees every tenant's debts whatever the
+// caller's session (migration 139). No bucket by those names drops none.
 func (q *Queries) DropBucketUploadURLDebts(ctx context.Context, name string, name_2 string) (int64, error) {
-	result, err := q.db.Exec(ctx, dropBucketUploadURLDebts, name, name_2)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+	row := q.db.QueryRow(ctx, dropBucketUploadURLDebts, name, name_2)
+	var dropped int64
+	err := row.Scan(&dropped)
+	return dropped, err
 }
 
 const getBucket = `-- name: GetBucket :one

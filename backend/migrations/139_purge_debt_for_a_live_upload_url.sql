@@ -57,10 +57,35 @@ CREATE TRIGGER objects_owe_upload_url_key
     WHEN (OLD.upload_bucket_id IS NOT NULL AND OLD.presign_expires_at IS NOT NULL)
     EXECUTE FUNCTION objects_owe_upload_url_key();
 
+-- Such a debt is owed only while Paladin holds its bucket: the bucket's
+-- delete takes it (DropBucketUploadURLDebts), and does not count it as a
+-- holder. SECURITY DEFINER for the same reason as the trigger, the other way
+-- round: the admin plane deletes a bucket as paladin_app scoped to the
+-- admin's own tenant, whose session sees no other tenant's debts, and a
+-- debt it cannot see would refuse the delete by its foreign key.
+CREATE FUNCTION drop_bucket_upload_url_debts(target uuid) RETURNS bigint
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+DECLARE
+    dropped bigint;
+BEGIN
+    DELETE FROM public.pending_purges
+     WHERE bucket_id = target AND writable_until IS NOT NULL;
+    GET DIAGNOSTICS dropped = ROW_COUNT;
+    RETURN dropped;
+END
+$$;
+
+REVOKE ALL ON FUNCTION drop_bucket_upload_url_debts(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION drop_bucket_upload_url_debts(uuid) TO paladin_app, paladin_reaper;
+
 -- +goose StatementEnd
 
 -- +goose Down
 -- +goose StatementBegin
+DROP FUNCTION drop_bucket_upload_url_debts(uuid);
 DROP TRIGGER objects_owe_upload_url_key ON objects;
 DROP FUNCTION objects_owe_upload_url_key();
 ALTER TABLE pending_purges DROP COLUMN writable_until;

@@ -7,7 +7,9 @@ import (
 	"errors"
 	"testing"
 	"time"
+	"uuid"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/admindomain"
@@ -60,27 +62,52 @@ func bucketDebtCount(t *testing.T, ctx context.Context, pool *pgxpool.Pool, f fi
 
 // The stack test's cleanup: an object uploaded and deleted at once, then its
 // bucket deleted. The delete used to be refused — "still referenced by 1
-// objects awaiting purge" — until the URL expired.
+// objects awaiting purge" — until the URL expired. Both callers take the
+// debts: the bucket reconciler, on a pool that bypasses row security, and
+// the admin plane, as paladin_app scoped to the admin's own tenant, who sees
+// no other tenant's debts.
 func TestDeleteBucketTakesTheDebtsOfItsUploadURLs(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	pool := startPostgres(t)
-	f := seedFixture(t, ctx, pool)
-	id := insertUpload(t, ctx, pool, f, time.Now().Add(urlKeyTTL))
-	mustExec(t, ctx, pool, `DELETE FROM objects WHERE id = $1`, id)
-	if _, _, owes := urlKeyDebt(t, ctx, pool, id); !owes {
-		t.Fatal("the delete left no debt for the key its URL can still write")
-	}
-	unboundFixture(t, ctx, pool, f)
+	for _, tc := range []struct {
+		name string
+		del  func(t *testing.T, pool *pgxpool.Pool, f fixture)
+	}{
+		{name: "the bucket reconciler", del: func(t *testing.T, pool *pgxpool.Pool, f fixture) {
+			t.Helper()
+			if err := adapters.NewBucketRepoV2(sqlc.New(pool), pool).Delete(ctx, f.backend, f.bucket, 0); err != nil {
+				t.Fatalf("delete the bucket: %v", err)
+			}
+		}},
+		{name: "the admin plane, for another tenant's bucket", del: func(t *testing.T, pool *pgxpool.Pool, f fixture) {
+			t.Helper()
+			admin := uuid.New()
+			asRole(t, ctx, pool, appRole, &admin, func(tx pgx.Tx) {
+				if err := adapters.NewBucketRepoV2(sqlc.New(pool), pool).DeleteTx(ctx, tx, f.backend, f.bucket, 0); err != nil {
+					t.Fatalf("delete the bucket: %v", err)
+				}
+			})
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			pool := startPostgres(t)
+			f := seedFixture(t, ctx, pool)
+			id := insertUpload(t, ctx, pool, f, time.Now().Add(urlKeyTTL))
+			mustExec(t, ctx, pool, `DELETE FROM objects WHERE id = $1`, id)
+			if _, _, owes := urlKeyDebt(t, ctx, pool, id); !owes {
+				t.Fatal("the delete left no debt for the key its URL can still write")
+			}
+			unboundFixture(t, ctx, pool, f)
 
-	if got := pendingPurgeRefs(t, ctx, pool, f); got != 0 {
-		t.Errorf("DeleteBucket counts %d debts holding the bucket, want 0: a URL's debt does not hold it", got)
-	}
-	if err := adapters.NewBucketRepoV2(sqlc.New(pool), pool).Delete(ctx, f.backend, f.bucket, 0); err != nil {
-		t.Fatalf("delete the bucket: %v", err)
-	}
-	if got := bucketDebtCount(t, ctx, pool, f); got != 0 {
-		t.Errorf("%d debts left on the deleted bucket", got)
+			if got := pendingPurgeRefs(t, ctx, pool, f); got != 0 {
+				t.Errorf("DeleteBucket counts %d debts holding the bucket, want 0: a URL's debt does not hold it", got)
+			}
+			tc.del(t, pool, f)
+			if got := bucketDebtCount(t, ctx, pool, f); got != 0 {
+				t.Errorf("%d debts left on the deleted bucket", got)
+			}
+		})
 	}
 }
 

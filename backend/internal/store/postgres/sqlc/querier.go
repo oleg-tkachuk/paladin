@@ -208,7 +208,9 @@ type Querier interface {
 	// Paladin owes those keys only while it holds the bucket: once the operator
 	// deletes it, its contents are the operator's — removed with it on the
 	// backend, or left to them — and a URL signed for it writes outside Paladin.
-	// A debt for bytes an object owned is kept, and refuses the delete.
+	// A debt for bytes an object owned is kept, and refuses the delete. Through
+	// drop_bucket_upload_url_debts, which sees every tenant's debts whatever the
+	// caller's session (migration 139). No bucket by those names drops none.
 	DropBucketUploadURLDebts(ctx context.Context, name string, name_2 string) (int64, error)
 	// The tenant's dedicated bucket: pending, tenant-owned, private, created on
 	// the backend by the reconciler. An existing row with that (backend, name) is

@@ -509,6 +509,10 @@ func (r *BucketRepoV2) DeleteTx(ctx context.Context, tx pgx.Tx, backendID, bucke
 // transaction ends with the delete, so a refused one keeps them.
 func (r *BucketRepoV2) deleteWith(ctx context.Context, q *sqlc.Queries, backendID, bucketName string, expectedVersion int64) error {
 	dropped, err := q.DropBucketUploadURLDebts(ctx, backendID, bucketName)
+	if errors.Is(err, pgx.ErrNoRows) {
+		// No such bucket: the delete below says so.
+		dropped, err = 0, nil
+	}
 	if err != nil {
 		return fmt.Errorf("drop the bucket's upload URL debts: %w", err)
 	}
