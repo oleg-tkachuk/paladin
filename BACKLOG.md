@@ -401,19 +401,6 @@ the same commit. Treat this file like a runtime invariant.
   queues the bucket's objects again, ADR-0050), with tests.
 - **Blockers:** none.
 
-### A replica outlives a filter that stops matching it
-
-- **Status:** Deferred.
-- **Reason:** the replication filter decides what is copied, not what is
-  kept: an object whose tags change so the filter no longer matches keeps its
-  replica, as does every replica in a destination the bucket no longer names
-  and the replica of an object whose collection is rebound elsewhere.
-- **Definition of Done:** a decision — mirror (delete what the filter or the
-  destination no longer selects) or keep — written into ADR-0050, and if
-  mirror, the worker deletes such replicas with a test for each case.
-- **Blockers:** whether a replica of a deselected object is still wanted — a
-  product decision; a purge already deletes its replica.
-
 ### `ResetPassword` — self-service email delivery
 
 - **Status:** Won't-do (2026-06-30) — out of scope by product direction.
