@@ -295,7 +295,10 @@ func BuildBackgroundJobs(deps *SharedDeps) []BackgroundJob {
 			Interval:   cfg.Worker.Jobs.PurgeDrain.Interval,
 			BatchSize:  safecast.Int32(cfg.Worker.Jobs.PurgeDrain.BatchSize),
 			MaxBackoff: cfg.Worker.Jobs.PurgeDrain.MaxBackoff,
-			Logger:     l.Named("purge-drainer"),
+			// The key a deleted row's upload URL could write is owed until
+			// that URL can land no more, as the reconciler's settle waits.
+			WriteSettleGrace: cfg.Worker.Jobs.Reconciler.WriteSettleGrace,
+			Logger:           l.Named("purge-drainer"),
 		})
 	}
 

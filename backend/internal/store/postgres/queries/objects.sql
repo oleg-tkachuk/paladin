@@ -238,7 +238,10 @@ SELECT o.id, o.tenant_id, o.path, o.resource_version,
        b.name  AS bucket_name,
        k.name  AS collection_name,
        b.id    AS bucket_id,
-       sb.enabled, sb.read_only, b.provision_state
+       sb.enabled, sb.read_only, b.provision_state,
+       -- When the object's upload URL expires while the reconciler has not
+       -- settled its anchor: the delete owes the key until then (139).
+       (CASE WHEN o.upload_bucket_id IS NOT NULL THEN o.presign_expires_at END)::timestamptz AS upload_url_expires_at
 FROM objects o
 JOIN collections k     ON k.id = o.collection_id
 -- The bucket the bytes are in (ADR-0051).
@@ -412,6 +415,21 @@ SELECT o.state
 FROM objects o
 JOIN collections c ON c.id = o.collection_id
 WHERE o.tenant_id = $1 AND c.name = $2 AND o.path = $3;
+
+-- name: LockObjectAtPathForBucket :one
+-- The row of a storage path, locked, and whether it owns the path in one
+-- bucket: its bytes are placed there, or a URL of it may still write there.
+-- FOR UPDATE conflicts with the FOR KEY SHARE a storage migration's move holds
+-- while it copies the row's bytes into another bucket and before it records
+-- the new placement, so a purge never reads the row between the two; SKIP
+-- LOCKED, so it never waits: no row comes back while one is held.
+SELECT o.state,
+       (o.placement_bucket_id IS NOT DISTINCT FROM sqlc.arg('bucket_id')::uuid
+        OR o.upload_bucket_id IS NOT DISTINCT FROM sqlc.arg('bucket_id')::uuid)::bool AS in_bucket
+FROM objects o
+JOIN collections c ON c.id = o.collection_id
+WHERE o.tenant_id = $1 AND c.name = $2 AND o.path = $3
+FOR UPDATE OF o SKIP LOCKED;
 
 -- name: SetObjectTaint :one
 -- Replaces an object's taint signals. An empty array clears it. Bumps the

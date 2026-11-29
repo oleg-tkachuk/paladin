@@ -185,6 +185,11 @@ func (w *LifecycleHardDeleter) deleteOne(ctx context.Context, r sqlc.ListHardDel
 		logger.Debug("row no longer DELETED at our version; skipped")
 		return nil
 	}
+	if r.UploadUrlExpiresAt.Valid {
+		// The delete owed the key to the purge drainer (migration 139).
+		logger.Info("the deleted object's upload URL may still write its key; the purge drainer deletes the key once the URL has expired",
+			zap.Time("url_expires_at", r.UploadUrlExpiresAt.Time))
+	}
 
 	verdict, err := w.deleteBytes(ctx, r, tenantID)
 	if err != nil {

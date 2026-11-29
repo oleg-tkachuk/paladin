@@ -6,7 +6,9 @@
   migration keeps passing after it fails, an operator can cancel a
   migration, and the switch and what a finished migration holds were
   corrected after a live run (see the later amendments). Amended
-  2026-11-28: a rebind the schema refuses is recorded and backed off.
+  2026-11-28: a rebind the schema refuses is recorded and backed off, and
+  the delete of an object whose upload URL can still write owes its key to
+  the purge drainer.
   Supersedes the storage-migration parts of
   [ADR-0015](0015-per-tenant-bucket-layout.md): Phase 3 and the migration
   addenda of 2026-11-24.
@@ -256,8 +258,9 @@ first and leaves nothing to move.
   move the ETag is the target's, so a URL signed after the move binds the new
   one.
 - Bytes a URL of a permanently deleted or discarded row writes stay in that
-  bucket under no row. They were never promoted and are never read; nothing
-  in this design deletes them (BACKLOG).
+  bucket under no row. They were never promoted and are never read. Since
+  2026-11-28 the delete owes the key to the purge drainer, which deletes them
+  once the URL has expired (see the amendment).
 - The operator RPCs and messages keep their shape; the state names and the
   meaning of the two counters change (comments in `tenant_service.proto`).
   On the dev cluster a migration in flight across the deploy is abandoned:
@@ -509,3 +512,110 @@ logged at Warn, and an operator's cancel answered `Internal`.
   emptied. The way out is to change what refuses the collection — its
   bucket's rules, or the collection — and let the back-off run out, or cancel
   again.
+
+## Amendment (2026-11-28): a deleted object's upload URL leaves a debt, not an orphan
+
+An anchored row names the one bucket a URL of it can still write, until the
+settle clears the anchor `write_settle_grace` past `presign_expires_at`. A
+delete of such a row forgot the key while the URL could still put bytes under
+it: the delete had removed them, so `If-None-Match: *` let a PUT through, and
+the bytes belonged to no row — never promoted, read or purged.
+
+### Which deletes leave a URL that can still write
+
+Five statements delete an object row. No cascade reaches `objects`: its
+collection's foreign key is `RESTRICT`, so `DeleteCollection` and a tenant
+purge are refused while the tenant has objects, and are not deletion paths.
+
+| Path | Can a URL of the row still write its key? |
+|---|---|
+| `DeleteObject` with `permanent`, and `BatchDelete` (`objecth.PermanentDelete`, `HardDeleteObject`) | Yes: a `PENDING` row's URL, or a promoted row whose anchor is not settled yet. |
+| The trash's hard delete (`LifecycleHardDeleter`, `HardDeleteObjectIfStillDeleted`) | Yes, when the trash empties before the reconciler settled the anchor: a trash period shorter than the URL's remaining life. |
+| `CompleteObject` discarding bytes that broke their registration (`objecth.discardMismatched`, `DiscardFailed`) | Yes: the URL is the one just used, and still valid. |
+| A multipart abort or a refused assembly (`DiscardFailed`) | No: part URLs write the session, which the abort or the assembly consumes, and the row, registered with no checksum, gets no PUT URL. Its `presign_expires_at` is the session's deadline. |
+| A failed copy (`CopyObject`, batch copy, `DiscardFailed`) | No: Paladin's own write; no URL was signed. Its `presign_expires_at` is the copy's deadline. |
+| The reconciler's discard of an expired upload (`DiscardExpired`, `DiscardExpiredAfter`) | Only if `min_object_age` is set below `write_settle_grace`; at the defaults (two hours and five minutes) the URL is dead by then. |
+
+### Decision
+
+- **The delete owes the key.** A trigger on `objects` (`AFTER DELETE`,
+  migration 139) records a purge debt for every deleted row that is anchored
+  (`upload_bucket_id`) and had a URL signed (`presign_expires_at`): the anchor
+  bucket, the key, and the URL's expiry as `pending_purges.writable_until`. It
+  runs on the delete's own transaction with the values the row held at that
+  instant, so a `RegenerateUploadURL` that extended it first is counted; its
+  `UPDATE` and the delete serialize on the row, and `ExtendPendingPresign`
+  never moves the expiry earlier. A trigger rather than a statement in each
+  path: every path above, and any later one, owes the key without having to
+  remember to. It is `SECURITY DEFINER`, as a worker deletes rows across
+  tenants with no session tenant for the debt's policy.
+- **The drainer waits for the URL.** `ListDuePurges` claims such a debt only
+  once `writable_until` is past by `worker.jobs.reconciler.write_settle_grace`
+  (the drainer is given the reconciler's value), the bound the settle already
+  uses for a PUT the store accepted before the expiry. Then it deletes the
+  key, so a PUT that landed after the delete goes too. Deleting an absent key
+  succeeds, so the debt is idempotent like every other.
+- **A newer object keeps its bytes.** Such a debt is decided by
+  `objectpath.CheckIn`, under the path lock as every purge is: a row of the
+  same path whose bytes are placed in the debt's bucket, or whose own URL may
+  write there, owns the key — `AVAILABLE` or trashed settles the debt with no
+  delete, `PENDING` defers it. A row of the path in another bucket (its
+  collection rebound) owns nothing in this one, and the key is deleted — but
+  only with that row locked `FOR UPDATE SKIP LOCKED`: a move holds it `FOR
+  KEY SHARE` while it copies the bytes, perhaps into this bucket, before it
+  records the placement, so a row a move holds defers the debt. On
+  SeaweedFS a PUT through the deleted row's URL over a newer object's bytes is
+  refused with `412` (`If-None-Match: *`); an integration test pins that and
+the kept bytes.
+- **It announces nothing.** The bytes it deletes were no object's; a deleted
+  object with bytes has its own debt, which announces
+  `paladin.object.purged` as before.
+- The deleting paths log the URL's expiry the key is owed until; the drainer
+  logs the delete, or the newer object it kept.
+
+The trigger does not tell the paths apart. A debt for a dead URL — a discard
+of an expired upload, at the default graces — is due at once and costs the
+drainer one delete of an absent key; a multipart or copy row owes its key
+until its deadline although no PUT URL of it exists, which only waits longer
+than it had to.
+
+### Option considered: keep the row until its URL is dead
+
+A row whose URL can still write could stay as a tombstone until its expiry
+plus the grace, deleted then. It needs no drainer change, but more parts:
+a state (or a flag) that every read, list, count and quota must leave out,
+and a reaper for it. It also holds the path: `objects` is unique on
+`(collection_id, path)`, `UploadObject` refuses a taken path, and a discard
+deletes its row precisely so a retry at the same key is not refused, which
+this would undo for up to `max_ttl`. The debt reuses the drainer, its
+backoff, its bucket gate and its path lock, and frees the path at once.
+
+### What is left
+
+- **A deleted object's URL that writes before a newer upload does.** On a
+  store that honours `If-None-Match`, the newer upload's PUT is refused with
+  `412` until the drainer deletes the key, at most `max_ttl` plus the grace
+  later; its `CompleteObject` finds the deleted object's bytes, and discards
+  them and its row if they break its registration (BACKLOG).
+- **A storage migration's source copy.** If the path's newer object was moved
+  out of the URL's bucket, the debt deletes the copy the move left there
+  before the cleanup would, so a GET URL signed for the source before the move
+  stops working sooner.
+- **The bucket is not held.** Such a debt is owed only while Paladin holds
+  its bucket. `DeleteBucket` does not count it, and the bucket's delete takes
+  it on the delete's own transaction (`DropBucketUploadURLDebts`, from the
+  one row delete both delete modes reach, through a `SECURITY DEFINER`
+  function: the admin plane's session sees only its own tenant's debts, and
+  one it cannot see would refuse the delete by its foreign key — the stack
+  test found that the first version dropped nothing there). As first
+  implemented the debt held
+  the bucket like any other (`ON DELETE RESTRICT`), so a bucket whose object
+  was deleted just after its upload could not be deleted for up to `max_ttl`
+  plus the grace: the stack test's cleanup was refused, and so would an
+  operator's be. Once the bucket is deleted its contents are the operator's,
+  as they are today — removed with it on the backend (`delete_on_backend`, a
+  URL then finds no bucket), or left to them — and a URL signed for it writes
+  outside Paladin. A bucket registered again over the same backend bucket
+  adopts whatever is there, as any adopted bucket does. A debt for bytes an
+  object owned still holds the bucket: only its registration lets the drainer
+  delete them.
