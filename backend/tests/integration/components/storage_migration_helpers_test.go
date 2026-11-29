@@ -23,15 +23,20 @@ func (f publicMigrationFixture) loc(bucket, collection, key string) worker.CopyL
 	return worker.CopyLocation{BackendID: f.backend, TenantID: f.tenant, Bucket: bucket, Collection: collection, Key: key}
 }
 
-// upload is a tenant write whose URL has expired and settled: an AVAILABLE
-// object row placed in the bucket the collection is bound to now, and its
-// bytes there.
+// upload is a tenant write whose URL has expired and settled: its bytes in
+// the bucket the collection is bound to now, and an AVAILABLE object row
+// placed there with the ETag the store reported, as the promote records it.
 func (f publicMigrationFixture) upload(t *testing.T, ctx context.Context, collection, key string, size int64) {
 	t.Helper()
-	mustExec(t, ctx, f.pool, `INSERT INTO objects (tenant_id, collection_id, path, state, content_type, size_bytes, placement_bucket_id)
-		SELECT $1, c.id, $3, 'AVAILABLE', 'text/plain', $4, c.bucket_id FROM collections c
-		 WHERE c.tenant_id = $1 AND c.name = $2`, f.tenant, collection, key, size)
-	f.store.put(f.loc(f.boundTo(t, ctx, collection), collection, key), size)
+	loc := f.loc(f.boundTo(t, ctx, collection), collection, key)
+	f.store.put(loc, size)
+	etag, err := f.store.ObjectETag(ctx, loc)
+	if err != nil {
+		t.Fatalf("read the uploaded ETag: %v", err)
+	}
+	mustExec(t, ctx, f.pool, `INSERT INTO objects (tenant_id, collection_id, path, state, content_type, size_bytes, etag, placement_bucket_id)
+		SELECT $1, c.id, $3, 'AVAILABLE', 'text/plain', $4, $5, c.bucket_id FROM collections c
+		 WHERE c.tenant_id = $1 AND c.name = $2`, f.tenant, collection, key, size, etag)
 }
 
 func (f publicMigrationFixture) objectState(t *testing.T, ctx context.Context, collection, key string) string {
