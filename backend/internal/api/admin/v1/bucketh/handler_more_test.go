@@ -556,6 +556,44 @@ func TestSetReplication_ValidatesTheFilter(t *testing.T) {
 	}
 }
 
+// A bucket replicating into itself copies each object onto its own key, and
+// a copy that does not match is deleted: the source's bytes with it. It is
+// refused before it is stored; another bucket of the same backend is not.
+func TestSetReplication_RefusesItselfAsDestination(t *testing.T) {
+	cases := []struct {
+		dst  string
+		want connect.Code
+	}{
+		{"storageBackends/primary/buckets/acme", connect.CodeInvalidArgument},
+		{"storageBackends/primary/buckets/acme-copy", 0},
+		{"storageBackends/dr/buckets/acme", 0},
+		{"", 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.dst, func(t *testing.T) {
+			repo := &fakeRepo{getBucket: admindomain.Bucket{BucketName: "acme"}}
+			h := NewHandler(repo, okProvisioner{onBackend: true}, allowAuthorizer{})
+			r := admindomain.BucketReplication{Enabled: true, DestinationBucket: tc.dst}
+			_, err := h.SetReplication(ctxAs(apiutil.RoleBucketAdmin), "primary", "acme", r, 1)
+			if tc.want == 0 {
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				if repo.gotReplicationArg != r {
+					t.Errorf("forwarded %+v, want %+v", repo.gotReplicationArg, r)
+				}
+				return
+			}
+			if code(err) != tc.want {
+				t.Fatalf("code = %v, want %v", code(err), tc.want)
+			}
+			if repo.gotReplicationArg != (admindomain.BucketReplication{}) {
+				t.Error("repo.SetReplication must not be called with the bucket as its own destination")
+			}
+		})
+	}
+}
+
 func TestSetReplication_VersionMismatchAborts(t *testing.T) {
 	repo := &fakeRepo{setReplicationErr: admindomain.ErrVersionMismatch}
 	h := NewHandler(repo, okProvisioner{onBackend: true}, allowAuthorizer{})
