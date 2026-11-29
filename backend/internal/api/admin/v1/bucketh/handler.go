@@ -776,6 +776,12 @@ func (h *Handler) SetReplication(ctx context.Context, backendID, bucketName stri
 		return nil, h.answer(opSetReplication, backendID, bucketName,
 			rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("replication filter: %w", err)))
 	}
+	// Into itself, the worker copies each object onto its own key, and a copy
+	// that does not match is deleted: the source's bytes with it.
+	if r.DestinationBucket == fmt.Sprintf(bucketNameFormat, backendID, bucketName) {
+		return nil, h.answer(opSetReplication, backendID, bucketName,
+			rpcerr.New(connect.CodeInvalidArgument, errReplicationIntoItself))
+	}
 	if err := h.repo.SetReplication(ctx, backendID, bucketName, r, expectedVersion); err != nil {
 		return nil, h.answer(opSetReplication, backendID, bucketName, err)
 	}
@@ -958,6 +964,14 @@ const (
 	opRedriveReplica     = "redrive replica"
 	opRedriveReplicas    = "redrive failed replicas"
 )
+
+// bucketNameFormat is a Bucket's resource name from its backend and bucket,
+// the form replication.destination_bucket names one in.
+const bucketNameFormat = "storageBackends/%s/buckets/%s"
+
+// errReplicationIntoItself refuses a bucket as its own replication destination.
+var errReplicationIntoItself = errors.New(
+	"replication destination is the bucket itself; name another bucket")
 
 // The lifecycle events the bucket RPCs record.
 const (

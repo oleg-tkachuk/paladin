@@ -3,10 +3,11 @@
 // ADR-0050). Pure, so every page that edits the settings applies the same
 // rules and the same wording.
 //
-// The server checks the filter (it must compile against the Object schema)
-// and the resource version. The destination rules here are the console's:
-// the server stores any destination, and the worker refuses one that is not
-// another bucket, tick after tick.
+// The server checks the filter (it must compile against the Object schema),
+// the resource version, and refuses the bucket as its own destination, which
+// DESTINATION_IS_SELF mirrors. Requiring a destination to turn replication on
+// is the console's own rule: the server stores one with none, which copies
+// nothing.
 import type { MessageInitShape } from "@bufbuild/protobuf";
 
 import type { SetReplicationRequestSchema } from "@/gen/paladin/admin/v1/bucket_service_pb";
