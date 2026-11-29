@@ -4,10 +4,12 @@ package components
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"go.uber.org/zap"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/eventtype"
@@ -30,6 +32,8 @@ const (
 	// hardDeleteTTL is the cooling-off the tests' hard deleter waits out;
 	// the trashed object was deleted well before it.
 	hardDeleteTTL = time.Hour
+	// hardDeleteBatch is how many rows one claim of the hard delete takes.
+	hardDeleteBatch = 10
 )
 
 // trashedLongAgo uploads key into collection and moves it to the trash a
@@ -42,14 +46,29 @@ func (f publicMigrationFixture) trashedLongAgo(t *testing.T, ctx context.Context
 		f.objectID(t, ctx, collection, key))
 }
 
-// purgeTrash runs the lifecycle hard delete over the tenant's trash: rows
-// out, bytes out of the bound bucket, debts for the rest.
+// hardDeleter is the lifecycle hard delete over the tenant's trash: rows
+// out, bytes out of the bucket they are placed in, debts for the rest.
+func (f publicMigrationFixture) hardDeleter() *worker.LifecycleHardDeleter {
+	return &worker.LifecycleHardDeleter{
+		Q: sqlc.New(f.pool), Pool: f.pool, Storage: storeObjects{s: f.store}, Events: worker.NewEventRecorder(zap.NewNop()),
+		TTL: hardDeleteTTL, BatchSize: hardDeleteBatch, Logger: zap.NewNop(),
+	}
+}
+
+// purgeTrash runs one sweep of the hard delete.
 func (f publicMigrationFixture) purgeTrash(ctx context.Context) error {
-	st := storeObjects{s: f.store}
-	return (&worker.LifecycleHardDeleter{
-		Q: sqlc.New(f.pool), Pool: f.pool, Storage: st, Events: worker.NewEventRecorder(zap.NewNop()),
-		TTL: hardDeleteTTL, BatchSize: 10, Logger: zap.NewNop(),
-	}).Sweep(ctx)
+	return f.hardDeleter().Sweep(ctx)
+}
+
+// listTrash lists the hard-deletable rows as a sweep's claim does.
+func (f publicMigrationFixture) listTrash(t *testing.T, ctx context.Context) []sqlc.ListHardDeletableRow {
+	t.Helper()
+	cutoff := pgtype.Timestamptz{Time: time.Now().Add(-hardDeleteTTL), Valid: true}
+	rows, err := sqlc.New(f.pool).ListHardDeletable(ctx, cutoff, nil, hardDeleteBatch)
+	if err != nil {
+		t.Fatalf("list hard-deletable: %v", err)
+	}
+	return rows
 }
 
 // drainPurges pays every purge debt the way the purge drainer does.
@@ -117,8 +136,9 @@ func TestStorageMigrationPurgeLeavesNoBytesBehind(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 
-	// A move holds the row while it copies it: the purge waits, then owes
-	// the source's copy too, the object being placed in the target by then.
+	// A move holds the row while it copies it: a purge that listed the row
+	// before the move recorded the new placement waits, then deletes it and
+	// owes the copy in the bucket the move placed it in.
 	t.Run("purged while its copy is being made", func(t *testing.T) {
 		t.Parallel()
 		f := seedPublicMigrationFixture(t, ctx)
@@ -129,9 +149,15 @@ func TestStorageMigrationPurgeLeavesNoBytesBehind(t *testing.T) {
 		}
 		purged := make(chan error, 1)
 		copier := &hookCopier{fakeObjectStore: f.store, key: purgedKey, hook: func() {
-			// The copier holds the row: the purge can only finish once the
-			// copy's transaction commits, so it runs alongside.
-			go func() { purged <- f.purgeTrash(ctx) }()
+			// Listed now, while the move holds the row, so the purge reads
+			// the placement the move is about to change; the delete then
+			// waits for the move's transaction, so it runs alongside.
+			rows := f.listTrash(t, ctx)
+			if len(rows) != 1 {
+				purged <- fmt.Errorf("listed %d hard-deletable rows, want 1", len(rows))
+				return
+			}
+			go func() { purged <- f.hardDeleter().Reclaim(ctx, rows[0]) }()
 		}}
 		f.migrate(t, ctx, copier)
 		if err := <-purged; err != nil {
