@@ -831,16 +831,20 @@ tasks:
   deps:update:
     desc: "Bump both halves and both SDKs to the latest minor/patch (no majors)"
     cmds:
-      - task: backend:go:deps:update
-      - task: frontend:node:deps:update
-      # The Go SDK is a module of its own, so the backend's bump leaves it.
+      # The Go SDK first: backend and oteltest replace it with this tree, so
+      # what its bump moves moves in their build lists too, and each is
+      # tidied onto it before its own bump can load the module graph
+      # ("updates to go.mod needed").
       - task: go-sdk:deps:update
-      # oteltest replaces the SDK with ../.., so the bump above leaves its
-      # go.mod behind the SDK's, and its own bump cannot load the module graph
-      # ("updates to go.mod needed") until it is tidied.
       - task: go-sdk-otel:tidy
       - task: go-sdk-otel:deps:update
+      - task: backend:go:tidy
+      - task: backend:go:deps:update
       - task: console-server:deps:update
+      # A later bump can still move a requirement an earlier module shares;
+      # this tidies every module once more and fails on one left behind.
+      - task: deps:tidy
+      - task: frontend:node:deps:update
       # Within pyproject's constraints, so the floors the SDK declares to its
       # users stay where they are; only sdk/python/uv.lock moves.
       - task: py-sdk:deps:update
