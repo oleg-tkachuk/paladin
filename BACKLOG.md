@@ -515,23 +515,6 @@ the same commit. Treat this file like a runtime invariant.
   (`storagepath.Compose`) and every reader of it, the migration's moves and
   cleanup included.
 
-### A storage migration's move bumps an object's version when the copy's ETag differs
-
-- **Status:** Deferred.
-- **Reason:** a move records the ETag the target bucket reports
-  (`MigrationPlaceMoved`), and the `objects` version trigger ignores only
-  `placement_bucket_id` and `upload_bucket_id` (migration 129). A copy whose
-  ETag differs from the source's — a streamed multipart copy between
-  backends — therefore bumps `resource_version` under a client that changed
-  nothing: its compare-and-set fails, and a hard delete that listed the row
-  before the move committed skips it until its next sweep.
-- **Definition of Done:** decided whether the re-recorded ETag is client-
-  visible metadata (keep the bump) or placement bookkeeping (the trigger
-  keeps the version when the placement changes with it), recorded in
-  ADR-0051; if the latter, a migration and a test each way — a move with a
-  different target ETag keeps the version, an ETag change alone bumps it.
-- **Blockers:** the decision.
-
 ## Database
 
 ### Index candidates considered and rejected (2026-08-18 audit)

@@ -8,7 +8,8 @@
   corrected after a live run (see the later amendments). Amended
   2026-11-28: a rebind the schema refuses is recorded and backed off, and
   the delete of an object whose upload URL can still write owes its key to
-  the purge drainer.
+  the purge drainer. Amended 2026-11-29: a move's new ETag keeps the
+  object's version.
   Supersedes the storage-migration parts of
   [ADR-0015](0015-per-tenant-bucket-layout.md): Phase 3 and the migration
   addenda of 2026-11-24.
@@ -619,3 +620,26 @@ backoff, its bucket gate and its path lock, and frees the path at once.
   adopts whatever is there, as any adopted bucket does. A debt for bytes an
   object owned still holds the bucket: only its registration lets the drainer
   delete them.
+
+## Amendment (2026-11-29): a move's new ETag keeps the object's version
+
+A move records the ETag the target reports. Where the copy is not a
+same-backend single-part copy — a stream between backends, a multipart copy —
+that ETag differs from the source's, and the version trigger as migration 129
+left it ignored only `placement_bucket_id` and `upload_bucket_id`: the move
+bumped `resource_version` under a client that had changed nothing, against
+the consequence stated above. A client's compare-and-set then failed, and a
+hard delete that listed a trashed row before the move committed skipped it
+until its next sweep.
+
+- **The ETag follows the placement.** It names the bytes as the bucket
+  holding them reports them, so an update that changes the placement and the
+  ETag together, and nothing else, keeps the version (migration 141). An ETag
+  changed without the placement is a new write of the bytes and bumps it, as
+  does any other column changed with the move.
+- **What a client sees.** After a move the row's `etag` may differ at the
+  same `resource_version`. A presigned GET signed after the move binds the
+  new ETag, as before.
+- **Rejected: keep the bump.** It treats the ETag as the client's
+  metadata, but no client wrote it, and the version exists to tell a client
+  that something it can act on changed.
