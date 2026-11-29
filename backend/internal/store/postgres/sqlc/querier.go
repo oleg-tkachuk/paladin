@@ -98,6 +98,9 @@ type Querier interface {
 	// on both columns, in those states, and reported once.
 	// The state of each migration holding it, for the refusal to name with the
 	// way out (admindomain.StorageMigrationHoldError).
+	// Not the debts for the key a deleted object's upload URL could write
+	// (writable_until, migration 139): they go with the bucket
+	// (DropBucketUploadURLDebts), so they hold no delete of it.
 	// An object holds the bucket it is placed in and the one its upload URL is
 	// anchored to (migration 132).
 	CountBucketReferences(ctx context.Context, backendName string, bucketName string, holdingStates []string) ([]CountBucketReferencesRow, error)
@@ -200,6 +203,15 @@ type Querier interface {
 	// subject's, only those that have finished, and only once. ids narrows it to
 	// those operations; NULL clears every finished one.
 	DismissOperations(ctx context.Context, tenantID pgtype.UUID, initiatorSubject string, ids []pgtype.UUID) (int64, error)
+	// The delete of a bucket takes the debts for the keys deleted objects' upload
+	// URLs could still write in it (migration 139), on the delete's transaction.
+	// Paladin owes those keys only while it holds the bucket: once the operator
+	// deletes it, its contents are the operator's — removed with it on the
+	// backend, or left to them — and a URL signed for it writes outside Paladin.
+	// A debt for bytes an object owned is kept, and refuses the delete. Through
+	// drop_bucket_upload_url_debts, which sees every tenant's debts whatever the
+	// caller's session (migration 139). No bucket by those names drops none.
+	DropBucketUploadURLDebts(ctx context.Context, name string, name_2 string) (int64, error)
 	// The tenant's dedicated bucket: pending, tenant-owned, private, created on
 	// the backend by the reconciler. An existing row with that (backend, name) is
 	// left as it is — ON CONFLICT DO NOTHING rather than catching the unique
@@ -517,7 +529,12 @@ type Querier interface {
 	// (bucketgate.State): the drainer asks the gate in Go and claims again without
 	// the buckets it refused, whose debt stays due, untouched, for a tick whose
 	// gate admits it.
-	ListDuePurges(ctx context.Context, limit int32, deferredBucketIds []pgtype.UUID) ([]ListDuePurgesRow, error)
+	//
+	// A debt for the key a deleted row's upload URL could write (writable_until,
+	// migration 139) is due only once that URL is past its expiry by the
+	// write-settle grace: a PUT the store accepted before the expiry may still be
+	// landing until then, and the key is deleted after it.
+	ListDuePurges(ctx context.Context, limit int32, writeSettleGrace pgtype.Interval, deferredBucketIds []pgtype.UUID) ([]ListDuePurgesRow, error)
 	// Tombstones for permanently deleted objects (migration 074).
 	// HardDeleteObject writes them, in the statement that removes the row.
 	// Which of these ids were permanently deleted from this collection.
@@ -701,6 +718,13 @@ type Querier interface {
 	// (CancelTenantStorageMigration): the change is decided on the state read
 	// here, and a worker's transition waits for it, as it waits for a move.
 	LockLatestStorageMigration(ctx context.Context, tenantID pgtype.UUID) (LockLatestStorageMigrationRow, error)
+	// The row of a storage path, locked, and whether it owns the path in one
+	// bucket: its bytes are placed there, or a URL of it may still write there.
+	// FOR UPDATE conflicts with the FOR KEY SHARE a storage migration's move holds
+	// while it copies the row's bytes into another bucket and before it records
+	// the new placement, so a purge never reads the row between the two; SKIP
+	// LOCKED, so it never waits: no row comes back while one is held.
+	LockObjectAtPathForBucket(ctx context.Context, tenantID pgtype.UUID, name string, path string, bucketID pgtype.UUID) (LockObjectAtPathForBucketRow, error)
 	// Waits for the object-path lock (see package objectpath); held until the
 	// transaction ends.
 	LockObjectPath(ctx context.Context, lockKey int64) error

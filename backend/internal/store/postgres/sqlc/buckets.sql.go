@@ -34,6 +34,7 @@ SELECT 'multipart_uploads'::text, count(*)::bigint, '{}'::text[]
 UNION ALL
 SELECT 'pending_purges'::text, count(*)::bigint, '{}'::text[]
     FROM pending_purges WHERE bucket_id IN (SELECT id FROM target)
+                          AND writable_until IS NULL
 UNION ALL
 SELECT 'pending_multipart_aborts'::text, count(*)::bigint, '{}'::text[]
     FROM pending_multipart_aborts WHERE bucket_id IN (SELECT id FROM target)
@@ -64,6 +65,9 @@ type CountBucketReferencesRow struct {
 // on both columns, in those states, and reported once.
 // The state of each migration holding it, for the refusal to name with the
 // way out (admindomain.StorageMigrationHoldError).
+// Not the debts for the key a deleted object's upload URL could write
+// (writable_until, migration 139): they go with the bucket
+// (DropBucketUploadURLDebts), so they hold no delete of it.
 // An object holds the bucket it is placed in and the one its upload URL is
 // anchored to (migration 132).
 func (q *Queries) CountBucketReferences(ctx context.Context, backendName string, bucketName string, holdingStates []string) ([]CountBucketReferencesRow, error) {
@@ -127,6 +131,28 @@ func (q *Queries) DeleteBucket(ctx context.Context, name string, name_2 string, 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const dropBucketUploadURLDebts = `-- name: DropBucketUploadURLDebts :one
+SELECT COALESCE(drop_bucket_upload_url_debts(b.id), 0)::bigint AS dropped
+  FROM storage_backends sb
+  JOIN buckets b ON b.backend_id = sb.id AND b.name = $2
+ WHERE sb.name = $1
+`
+
+// The delete of a bucket takes the debts for the keys deleted objects' upload
+// URLs could still write in it (migration 139), on the delete's transaction.
+// Paladin owes those keys only while it holds the bucket: once the operator
+// deletes it, its contents are the operator's — removed with it on the
+// backend, or left to them — and a URL signed for it writes outside Paladin.
+// A debt for bytes an object owned is kept, and refuses the delete. Through
+// drop_bucket_upload_url_debts, which sees every tenant's debts whatever the
+// caller's session (migration 139). No bucket by those names drops none.
+func (q *Queries) DropBucketUploadURLDebts(ctx context.Context, name string, name_2 string) (int64, error) {
+	row := q.db.QueryRow(ctx, dropBucketUploadURLDebts, name, name_2)
+	var dropped int64
+	err := row.Scan(&dropped)
+	return dropped, err
 }
 
 const getBucket = `-- name: GetBucket :one

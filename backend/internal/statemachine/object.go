@@ -415,18 +415,19 @@ func (t *Transitioner) DiscardFailed(ctx context.Context, objectID uuid.UUID, re
 	const q = `
         DELETE FROM objects
          WHERE id = $1 AND state = 'PENDING'
-     RETURNING tenant_id, path
+     RETURNING tenant_id, path, ` + uploadURLExpiry + `
     `
 	var tenantID uuid.UUID
 	var path string
-	err := t.pool.QueryRow(ctx, q, objectID).Scan(&tenantID, &path)
+	var urlExpiry *time.Time
+	err := t.pool.QueryRow(ctx, q, objectID).Scan(&tenantID, &path, &urlExpiry)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return fmt.Errorf("sm: discard failed object: %w", err)
 	}
-	recordDiscard(ctx, objectID, tenantID, path, reason)
+	recordDiscard(ctx, objectID, tenantID, path, reason, urlExpiry)
 	return nil
 }
 
@@ -444,18 +445,19 @@ func (t *Transitioner) DiscardExpired(ctx context.Context, objectID uuid.UUID, a
          WHERE id = $1 AND state = 'PENDING'
            AND upload_bucket_id = $2
            AND presign_expires_at < now() - $3::interval
-     RETURNING tenant_id, path
+     RETURNING tenant_id, path, ` + uploadURLExpiry + `
     `
 	var tenantID uuid.UUID
 	var path string
-	err := t.pool.QueryRow(ctx, q, objectID, anchor, grace.String()).Scan(&tenantID, &path)
+	var urlExpiry *time.Time
+	err := t.pool.QueryRow(ctx, q, objectID, anchor, grace.String()).Scan(&tenantID, &path, &urlExpiry)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
 	if err != nil {
 		return false, fmt.Errorf("sm: discard expired object: %w", err)
 	}
-	recordDiscard(ctx, objectID, tenantID, path, reason)
+	recordDiscard(ctx, objectID, tenantID, path, reason, urlExpiry)
 	return true, nil
 }
 
@@ -476,7 +478,7 @@ func (t *Transitioner) DiscardExpired(ctx context.Context, objectID uuid.UUID, a
 // error is returned as it is, with the row kept.
 func (t *Transitioner) DiscardExpiredAfter(ctx context.Context, objectID uuid.UUID, anchor pgtype.UUID, grace time.Duration, reason FailureReason, deleteBytes func(ctx context.Context) error) (bool, error) {
 	const lockExpired = `
-        SELECT tenant_id, path FROM objects
+        SELECT tenant_id, path, ` + uploadURLExpiry + ` FROM objects
          WHERE id = $1 AND state = 'PENDING'
            AND upload_bucket_id = $2
            AND presign_expires_at < now() - $3::interval
@@ -491,7 +493,8 @@ func (t *Transitioner) DiscardExpiredAfter(ctx context.Context, objectID uuid.UU
 
 	var tenantID uuid.UUID
 	var path string
-	err = tx.QueryRow(ctx, lockExpired, objectID, anchor, grace.String()).Scan(&tenantID, &path)
+	var urlExpiry *time.Time
+	err = tx.QueryRow(ctx, lockExpired, objectID, anchor, grace.String()).Scan(&tenantID, &path, &urlExpiry)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
@@ -507,18 +510,33 @@ func (t *Transitioner) DiscardExpiredAfter(ctx context.Context, objectID uuid.UU
 	if err := tx.Commit(ctx); err != nil {
 		return false, fmt.Errorf("sm: commit tx: %w", err)
 	}
-	recordDiscard(ctx, objectID, tenantID, path, reason)
+	recordDiscard(ctx, objectID, tenantID, path, reason, urlExpiry)
 	return true, nil
 }
 
-// recordDiscard logs and counts an object a Discard transition deleted.
-func recordDiscard(ctx context.Context, objectID, tenantID uuid.UUID, path string, reason FailureReason) {
+// uploadURLExpiry selects, on a row being discarded, when the last upload URL
+// signed for it expires — NULL when no URL of it can write its key: none was
+// signed, or the reconciler settled its anchor. A delete of such a row owes
+// the key to the purge drainer until then (migration 139).
+const uploadURLExpiry = `CASE WHEN upload_bucket_id IS NOT NULL THEN presign_expires_at END`
+
+// recordDiscard logs and counts an object a Discard transition deleted, and
+// the key its upload URL may still write, which the delete owed to the purge
+// drainer until urlExpiry (nil: no URL of it can).
+func recordDiscard(ctx context.Context, objectID, tenantID uuid.UUID, path string, reason FailureReason, urlExpiry *time.Time) {
 	recordFailure(ctx, reason)
-	logger.FromContext(ctx).Warn("object failed and was discarded",
+	fields := []zap.Field{
 		zap.String("object_id", objectID.String()),
 		zap.String("tenant_id", tenantID.String()),
 		zap.String("key", path),
-		zap.String("reason", string(reason)))
+		zap.String("reason", string(reason)),
+	}
+	log := logger.FromContext(ctx)
+	log.Warn("object failed and was discarded", fields...)
+	if urlExpiry != nil {
+		log.Info("the discarded object's upload URL may still write its key; the purge drainer deletes the key once the URL has expired",
+			append(fields, zap.Time("url_expires_at", *urlExpiry))...)
+	}
 }
 
 // SoftDelete moves AVAILABLE → DELETED with optimistic concurrency.

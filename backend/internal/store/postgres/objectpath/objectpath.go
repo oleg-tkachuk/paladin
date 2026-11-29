@@ -72,15 +72,8 @@ const (
 // until that transaction ends. It never waits, so a purge cannot stall behind
 // an upload or deadlock with another purge.
 func Check(ctx context.Context, q *sqlc.Queries, tenantID uuid.UUID, collection, path string) (Verdict, error) {
-	if _, err := storagepath.Compose(tenantID, collection, path); err != nil {
-		return Unaddressable, nil
-	}
-	locked, err := q.TryLockObjectPath(ctx, lockKey(tenantID, collection, path))
-	if err != nil {
-		return Defer, err
-	}
-	if !locked {
-		return Defer, nil
+	if v, locked, err := lockPath(ctx, q, tenantID, collection, path); !locked {
+		return v, err
 	}
 	state, err := q.ObjectStateAtPath(ctx, pgtype.UUID{Bytes: tenantID, Valid: true}, collection, path)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -89,11 +82,65 @@ func Check(ctx context.Context, q *sqlc.Queries, tenantID uuid.UUID, collection,
 	if err != nil {
 		return Defer, err
 	}
+	return ownedBy(state), nil
+}
+
+// CheckIn is Check for the bytes at a path in one bucket: only a row whose
+// bytes are placed in bucketID, or whose upload URL may still write there,
+// owns them. A row of the same path in another bucket — its collection
+// rebound since — owns none of them, so the purge deletes them.
+//
+// That row is locked first (FOR UPDATE, never waiting): a storage migration's
+// move holds it while it copies its bytes into another bucket, this one
+// perhaps, and records the placement only after. A row held so is a Defer,
+// and a move cannot start on a row the purge holds.
+//
+// The purge of the key a deleted row's upload URL could write decides by it:
+// that debt names the URL's bucket, which need not be where a later row of
+// the path is.
+func CheckIn(ctx context.Context, q *sqlc.Queries, tenantID uuid.UUID, collection, path string, bucketID pgtype.UUID) (Verdict, error) {
+	if v, locked, err := lockPath(ctx, q, tenantID, collection, path); !locked {
+		return v, err
+	}
+	tenant := pgtype.UUID{Bytes: tenantID, Valid: true}
+	row, err := q.LockObjectAtPathForBucket(ctx, tenant, collection, path, bucketID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		// No row, or one another transaction holds: only a read tells which.
+		_, err = q.ObjectStateAtPath(ctx, tenant, collection, path)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Delete, nil
+		}
+		return Defer, err
+	}
+	if err != nil {
+		return Defer, err
+	}
+	if !row.InBucket {
+		return Delete, nil
+	}
+	return ownedBy(row.State), nil
+}
+
+// lockPath takes the path's lock for a purge. It reports whether it holds it;
+// when it does not, the verdict and error are the purge's.
+func lockPath(ctx context.Context, q *sqlc.Queries, tenantID uuid.UUID, collection, path string) (Verdict, bool, error) {
+	if _, err := storagepath.Compose(tenantID, collection, path); err != nil {
+		return Unaddressable, false, nil
+	}
+	locked, err := q.TryLockObjectPath(ctx, lockKey(tenantID, collection, path))
+	if err != nil || !locked {
+		return Defer, false, err
+	}
+	return Delete, true, nil
+}
+
+// ownedBy is the verdict on bytes a row in state owns.
+func ownedBy(state sqlc.ObjectState) Verdict {
 	switch state {
 	case sqlc.ObjectStateAVAILABLE, sqlc.ObjectStateDELETED:
 		// Promoted only once its bytes were confirmed, so they were written.
-		return Superseded, nil
+		return Superseded
 	default:
-		return Defer, nil
+		return Defer
 	}
 }

@@ -100,7 +100,7 @@ func (q *Queries) InsertPendingPurge(ctx context.Context, iD pgtype.UUID, tenant
 
 const listDuePurges = `-- name: ListDuePurges :many
 SELECT p.id, p.tenant_id, p.object_id, p.collection_name, p.path, p.attempts,
-       p.migration_copy,
+       p.migration_copy, p.writable_until,
        sb.name AS backend_name,
        b.name  AS bucket_name,
        b.id    AS bucket_id,
@@ -109,26 +109,29 @@ SELECT p.id, p.tenant_id, p.object_id, p.collection_name, p.path, p.attempts,
   JOIN buckets b           ON b.id = p.bucket_id
   JOIN storage_backends sb ON sb.id = b.backend_id
  WHERE p.next_attempt_at <= now()
-   AND NOT (p.bucket_id = ANY(coalesce($2::uuid[], '{}')))
+   AND (p.writable_until IS NULL
+        OR p.writable_until < now() - $2::interval)
+   AND NOT (p.bucket_id = ANY(coalesce($3::uuid[], '{}')))
  ORDER BY p.next_attempt_at
  LIMIT $1
  FOR UPDATE OF p SKIP LOCKED
 `
 
 type ListDuePurgesRow struct {
-	ID             pgtype.UUID `json:"id"`
-	TenantID       pgtype.UUID `json:"tenant_id"`
-	ObjectID       pgtype.UUID `json:"object_id"`
-	CollectionName string      `json:"collection_name"`
-	Path           string      `json:"path"`
-	Attempts       int32       `json:"attempts"`
-	MigrationCopy  bool        `json:"migration_copy"`
-	BackendName    string      `json:"backend_name"`
-	BucketName     string      `json:"bucket_name"`
-	BucketID       pgtype.UUID `json:"bucket_id"`
-	Enabled        bool        `json:"enabled"`
-	ReadOnly       bool        `json:"read_only"`
-	ProvisionState string      `json:"provision_state"`
+	ID             pgtype.UUID        `json:"id"`
+	TenantID       pgtype.UUID        `json:"tenant_id"`
+	ObjectID       pgtype.UUID        `json:"object_id"`
+	CollectionName string             `json:"collection_name"`
+	Path           string             `json:"path"`
+	Attempts       int32              `json:"attempts"`
+	MigrationCopy  bool               `json:"migration_copy"`
+	WritableUntil  pgtype.Timestamptz `json:"writable_until"`
+	BackendName    string             `json:"backend_name"`
+	BucketName     string             `json:"bucket_name"`
+	BucketID       pgtype.UUID        `json:"bucket_id"`
+	Enabled        bool               `json:"enabled"`
+	ReadOnly       bool               `json:"read_only"`
+	ProvisionState string             `json:"provision_state"`
 }
 
 // ListDuePurges claims work for one drainer tick. FOR UPDATE SKIP LOCKED so
@@ -140,8 +143,13 @@ type ListDuePurgesRow struct {
 // (bucketgate.State): the drainer asks the gate in Go and claims again without
 // the buckets it refused, whose debt stays due, untouched, for a tick whose
 // gate admits it.
-func (q *Queries) ListDuePurges(ctx context.Context, limit int32, deferredBucketIds []pgtype.UUID) ([]ListDuePurgesRow, error) {
-	rows, err := q.db.Query(ctx, listDuePurges, limit, deferredBucketIds)
+//
+// A debt for the key a deleted row's upload URL could write (writable_until,
+// migration 139) is due only once that URL is past its expiry by the
+// write-settle grace: a PUT the store accepted before the expiry may still be
+// landing until then, and the key is deleted after it.
+func (q *Queries) ListDuePurges(ctx context.Context, limit int32, writeSettleGrace pgtype.Interval, deferredBucketIds []pgtype.UUID) ([]ListDuePurgesRow, error) {
+	rows, err := q.db.Query(ctx, listDuePurges, limit, writeSettleGrace, deferredBucketIds)
 	if err != nil {
 		return nil, err
 	}
@@ -157,6 +165,7 @@ func (q *Queries) ListDuePurges(ctx context.Context, limit int32, deferredBucket
 			&i.Path,
 			&i.Attempts,
 			&i.MigrationCopy,
+			&i.WritableUntil,
 			&i.BackendName,
 			&i.BucketName,
 			&i.BucketID,

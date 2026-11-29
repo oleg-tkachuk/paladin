@@ -486,7 +486,10 @@ SELECT o.id, o.tenant_id, o.path, o.resource_version,
        b.name  AS bucket_name,
        k.name  AS collection_name,
        b.id    AS bucket_id,
-       sb.enabled, sb.read_only, b.provision_state
+       sb.enabled, sb.read_only, b.provision_state,
+       -- When the object's upload URL expires while the reconciler has not
+       -- settled its anchor: the delete owes the key until then (139).
+       (CASE WHEN o.upload_bucket_id IS NOT NULL THEN o.presign_expires_at END)::timestamptz AS upload_url_expires_at
 FROM objects o
 JOIN collections k     ON k.id = o.collection_id
 JOIN buckets b         ON b.id = o.placement_bucket_id
@@ -508,17 +511,18 @@ LIMIT $3
 `
 
 type ListHardDeletableRow struct {
-	ID              pgtype.UUID `json:"id"`
-	TenantID        pgtype.UUID `json:"tenant_id"`
-	Path            string      `json:"path"`
-	ResourceVersion int64       `json:"resource_version"`
-	BackendName     string      `json:"backend_name"`
-	BucketName      string      `json:"bucket_name"`
-	CollectionName  string      `json:"collection_name"`
-	BucketID        pgtype.UUID `json:"bucket_id"`
-	Enabled         bool        `json:"enabled"`
-	ReadOnly        bool        `json:"read_only"`
-	ProvisionState  string      `json:"provision_state"`
+	ID                 pgtype.UUID        `json:"id"`
+	TenantID           pgtype.UUID        `json:"tenant_id"`
+	Path               string             `json:"path"`
+	ResourceVersion    int64              `json:"resource_version"`
+	BackendName        string             `json:"backend_name"`
+	BucketName         string             `json:"bucket_name"`
+	CollectionName     string             `json:"collection_name"`
+	BucketID           pgtype.UUID        `json:"bucket_id"`
+	Enabled            bool               `json:"enabled"`
+	ReadOnly           bool               `json:"read_only"`
+	ProvisionState     string             `json:"provision_state"`
+	UploadUrlExpiresAt pgtype.Timestamptz `json:"upload_url_expires_at"`
 }
 
 // Picks DELETED objects past the cooling-off window for the
@@ -564,6 +568,7 @@ func (q *Queries) ListHardDeletable(ctx context.Context, terminatedAt pgtype.Tim
 			&i.Enabled,
 			&i.ReadOnly,
 			&i.ProvisionState,
+			&i.UploadUrlExpiresAt,
 		); err != nil {
 			return nil, err
 		}
@@ -796,6 +801,39 @@ func (q *Queries) ListObjects(ctx context.Context, collection string, tenantID p
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockObjectAtPathForBucket = `-- name: LockObjectAtPathForBucket :one
+SELECT o.state,
+       (o.placement_bucket_id IS NOT DISTINCT FROM $4::uuid
+        OR o.upload_bucket_id IS NOT DISTINCT FROM $4::uuid)::bool AS in_bucket
+FROM objects o
+JOIN collections c ON c.id = o.collection_id
+WHERE o.tenant_id = $1 AND c.name = $2 AND o.path = $3
+FOR UPDATE OF o SKIP LOCKED
+`
+
+type LockObjectAtPathForBucketRow struct {
+	State    ObjectState `json:"state"`
+	InBucket bool        `json:"in_bucket"`
+}
+
+// The row of a storage path, locked, and whether it owns the path in one
+// bucket: its bytes are placed there, or a URL of it may still write there.
+// FOR UPDATE conflicts with the FOR KEY SHARE a storage migration's move holds
+// while it copies the row's bytes into another bucket and before it records
+// the new placement, so a purge never reads the row between the two; SKIP
+// LOCKED, so it never waits: no row comes back while one is held.
+func (q *Queries) LockObjectAtPathForBucket(ctx context.Context, tenantID pgtype.UUID, name string, path string, bucketID pgtype.UUID) (LockObjectAtPathForBucketRow, error) {
+	row := q.db.QueryRow(ctx, lockObjectAtPathForBucket,
+		tenantID,
+		name,
+		path,
+		bucketID,
+	)
+	var i LockObjectAtPathForBucketRow
+	err := row.Scan(&i.State, &i.InBucket)
+	return i, err
 }
 
 const lockObjectPath = `-- name: LockObjectPath :exec

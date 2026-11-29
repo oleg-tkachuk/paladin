@@ -686,6 +686,7 @@ type PendingPurge struct {
 	LastError      *string            `json:"last_error"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	MigrationCopy  bool               `json:"migration_copy"`
+	WritableUntil  pgtype.Timestamptz `json:"writable_until"`
 }
 
 type PolicyVersion struct {
