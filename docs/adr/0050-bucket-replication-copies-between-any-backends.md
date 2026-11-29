@@ -1,7 +1,8 @@
 # ADR-0050: Bucket replication copies between any two backends, keeping state per object
 
 - **Status:** Accepted 2026-11-24. Amended 2026-11-24: per-object state
-  replaces the per-bucket watermark.
+  replaces the per-bucket watermark. Amended 2026-11-29: operators list and
+  redrive a bucket's failed replicas.
 - **Related:** [ADR-0015](0015-per-tenant-bucket-layout.md) (the bucket gate
   and its background-worker addendum), [ADR-0006](0006-deferred-roadmap.md)
   (where a real `StorageReplicator` was deferred).
@@ -121,6 +122,41 @@ shared evaluator's cache. `SetReplication` refuses a filter that does not
 compile. A stored one that does not — or a filter on a worker wired with no
 evaluator — stops the bucket: copying everything would ignore it.
 
+**What an operator sees and does about a failure.** A *failed* replica is a
+row whose last attempt failed and that is still due: `attempts > 0` and
+`next_attempt_at` set. A failure records both, with `last_error`; a success, a
+settle and every write's trigger clear the attempts, and a success or a settle
+clears the next attempt, so a row is failed from its first failure until the
+worker's next success or the object's next write — whichever outcome a retry
+in flight ends in. A row merely queued, never tried, is not failed.
+
+`BucketService.ListFailedReplicas` lists a bucket's failed replicas — location,
+attempts, last error, next attempt, and whether a worker holds the claim now —
+ordered by tenant, collection and key, paged on that order, and filtered by
+CEL over the `FailedReplica` schema; a partial index (migration 140) holds
+just these rows. `RedriveReplicas` makes one of them, or all of a bucket's,
+due now. Both are the bucket admins' only (`platform.admin`, `bucket.admin`):
+the list reads the bucket (`ReadBucket`), a redrive configures its replication
+(`ConfigureReplication`), each decided on the bucket as stored. The list
+names every tenant's keys, and its error text is the backend's own, escaped
+to one printable line and not redacted, as a delivery's or a provision's
+error already is for the same roles; no tenant role reaches it.
+
+A redrive bumps the row's generation, as a write's trigger does, and keeps
+its attempts and last error. A worker holding the row's claim then decides it
+at the old generation: a failure records nothing, a copy records the replica
+and a forget hands the row back, and the row stays due — the redrive is never
+overwritten by a backoff, and the replica's state is never lost. The update
+waits on a row a claim or an outcome is writing, rather than skipping it, and
+reads its predicate again once it may: a row just copied is left alone, a row
+just failed is redriven. A row that is not failed is untouched, so a redrive
+repeats safely. The rows are under row-level security, which admits a write
+for one tenant at a time: a redrive of the whole bucket reads the tenants
+with failures across tenants, then redrives each one's rows as that tenant.
+A bucket with replication off, or naming no destination, still lists its
+failures but refuses a redrive (`FAILED_PRECONDITION`): the worker claims none
+of its rows, so nothing would try what the redrive made due.
+
 **The gate.** The worker asks `bucketgate.Check` before a bucket's claims:
 `Read` on the source, from the state its listing returns, and `BytesWrite` on
 the destination, from its state read by backend and bucket name. A refused
@@ -148,8 +184,10 @@ naming no registered bucket is a failure.
   `AVAILABLE` while replication is being enabled and commits after the seed
   ran; every other write is queued by its trigger once the enable commits.
 - A purged object's replica is deleted; a trashed object's is kept.
-- A replica carries its source's stored headers on either path. An
-  operator view of the failed rows is in BACKLOG.
+- A replica carries its source's stored headers on either path.
+- An operator who fixed a failure's cause redrives it instead of waiting out
+  a backoff of up to six hours; the console's replication tab shows the
+  failures and redrives them.
 
 ## Alternatives considered
 
@@ -173,6 +211,12 @@ naming no registered bucket is a failure.
   by the source, and a storage migration also records its copies there;
   neither is a replica. The replica location's own row already outlives the
   object and retries.
+- **A redrive that resets the attempts and error.** The row would drop out
+  of the failed list at once, before anything was tried, and a failure's
+  only record would be gone; the backoff a new failure starts from is the
+  longer one, which a second redrive answers.
+- **A redrive that skips locked rows, as the claim does.** It would leave out,
+  without saying so, a row whose failure was being recorded at that moment.
 - **Pass over a failed object after a permanent error.** Stops the retries,
   but a configuration error — a credential, a missing bucket — reads as
   permanent and would pass every object it touched.

@@ -229,6 +229,9 @@ type Querier interface {
 	// A failure before anything was pointed at the target (its provisioning):
 	// nothing of the tenant can be there, so it is settled at once.
 	FailStorageMigration(ctx context.Context, toState string, error *string, tenantID pgtype.UUID, fromState string, attempts int32) (int64, error)
+	// The tenants with a failed replica in the bucket: whom a redrive of all of
+	// them acts as, one tenant at a time.
+	FailedReplicaTenants(ctx context.Context, backendName string, bucketName string) ([]pgtype.UUID, error)
 	// Cross-tenant subject lookup for AuthService.Login when the caller supplied
 	// no tenant hint. The handler checks the password against every row this
 	// returns, so the cap is not just a scan guard: it is the set of memberships
@@ -542,6 +545,20 @@ type Querier interface {
 	// `id > NULL` yields zero rows. Keep this shape on every
 	// cursor query in the package.
 	ListEventSubscriptions(ctx context.Context, tenantID pgtype.UUID, afterID pgtype.UUID, pageSize int32) ([]EventSubscription, error)
+	// A bucket's failed replicas as the admin API reads and redrives them
+	// (ADR-0050). These run on the admin plane's pool, under row-level security:
+	// a listing asks across tenants (auth.WithCrossTenantRead), a redrive acts as
+	// the tenant whose rows it writes (auth.WithActingTenant).
+	//
+	// A failed replica is a row whose last attempt failed and that is still due:
+	// attempts > 0 AND next_attempt_at IS NOT NULL. RetryReplica sets both, with
+	// last_error; a success, a settle and every write's trigger clear attempts,
+	// and a success or a settle clears next_attempt_at. object_replicas_failed_idx
+	// (migration 140) holds exactly these rows.
+	// One page of the bucket's failed replicas, by tenant, collection and key,
+	// after the cursor's location (none: from the first). in_flight is a row a
+	// worker holds the claim on now.
+	ListFailedReplicas(ctx context.Context, backendName string, bucketName string, tenantID pgtype.UUID, afterTenantID pgtype.UUID, afterCollection string, afterPath string, pageLimit int32) ([]ListFailedReplicasRow, error)
 	// Picks DELETED objects past the cooling-off window for the
 	// LifecycleHardDeleter worker.
 	//
@@ -921,6 +938,17 @@ type Querier interface {
 	// version read before still applies. refused_at is the recorder's clock, which
 	// the worker's back-off is measured on.
 	RecordStorageMigrationRefusal(ctx context.Context, collection string, refusedAt pgtype.Timestamptz, tenantID pgtype.UUID, fromState string, attempts int32) (int64, error)
+	// RedriveFailedReplicas for the one replica at a location; zero rows when it
+	// is not failed.
+	RedriveFailedReplica(ctx context.Context, backendName string, bucketName string, tenantID pgtype.UUID, collectionName string, path string) (int64, error)
+	// Makes one tenant's failed replicas in the bucket due now. Bumping the
+	// generation, as a write's trigger does, keeps the redrive from a worker
+	// holding the row's claim: its outcome at the old generation records what it
+	// did but leaves the row due, so the redrive is never overwritten by a
+	// backoff. attempts and last_error stay until that outcome. No SKIP LOCKED: a
+	// row a claim or an outcome is writing is waited for and its predicate read
+	// again, so a row just copied is left alone and one just failed is redriven.
+	RedriveFailedReplicas(ctx context.Context, backendName string, bucketName string, tenantID pgtype.UUID) (int64, error)
 	// Undoes a claim whose handling failed, so the broker's redelivery is
 	// handled rather than skipped as a duplicate.
 	ReleaseIngestedEvent(ctx context.Context, source string, eventID string) error

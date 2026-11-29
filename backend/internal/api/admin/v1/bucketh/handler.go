@@ -77,6 +77,9 @@ type Handler struct {
 	// grants keeps the tenants other than its owner that may bind to a bucket
 	// (ADR-0032); see SetGrants. nil refuses every tenant but the owner.
 	grants GrantRepository
+	// replicas reads and redrives the bucket's failed replicas (ADR-0050);
+	// see SetReplicas. nil answers Unavailable.
+	replicas admindomain.BucketReplicaRepository
 }
 
 // GrantRepository is the bucket grants the handler reads and writes, with the
@@ -950,6 +953,10 @@ const (
 	opGrant          = "grant"
 	opRevokeGrant    = "revoke grant"
 	opListGrants     = "list grants"
+
+	opListFailedReplicas = "list failed replicas"
+	opRedriveReplica     = "redrive replica"
+	opRedriveReplicas    = "redrive failed replicas"
 )
 
 // The lifecycle events the bucket RPCs record.

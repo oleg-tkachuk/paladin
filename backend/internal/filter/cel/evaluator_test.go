@@ -15,6 +15,7 @@ func TestSchemaByName(t *testing.T) {
 		{"Collection", BucketSchema},
 		{"AuditLogEntry", AuditLogSchema},
 		{"EventEnvelope", EventEnvelopeSchema},
+		{"FailedReplica", FailedReplicaSchema},
 		{"", nil},
 		{"unknown", nil},
 	}

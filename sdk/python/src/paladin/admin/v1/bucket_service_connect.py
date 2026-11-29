@@ -22,7 +22,7 @@ from connectrpc.server import ConnectASGIApplication, ConnectWSGIApplication, DE
 from paladin.admin.v1.types_pb2 import Bucket
 from pyqwest import Client, SyncClient
 
-from .bucket_service_pb2 import BucketGrant, CreateBucketRequest, DeleteBucketRequest, DeleteBucketResponse, GetBucketRequest, GrantBucketRequest, ListAccessibleBucketsRequest, ListBucketGrantsRequest, ListBucketGrantsResponse, ListBucketsRequest, ListBucketsResponse, RevokeBucketGrantRequest, RevokeBucketGrantResponse, SetBucketPolicyRequest, SetLifecycleRulesRequest, SetObjectLockRequest, SetReplicationRequest, SetVersioningRequest, UpdateBucketRequest
+from .bucket_service_pb2 import BucketGrant, CreateBucketRequest, DeleteBucketRequest, DeleteBucketResponse, GetBucketRequest, GrantBucketRequest, ListAccessibleBucketsRequest, ListBucketGrantsRequest, ListBucketGrantsResponse, ListBucketsRequest, ListBucketsResponse, ListFailedReplicasRequest, ListFailedReplicasResponse, RedriveReplicasRequest, RedriveReplicasResponse, RevokeBucketGrantRequest, RevokeBucketGrantResponse, SetBucketPolicyRequest, SetLifecycleRulesRequest, SetObjectLockRequest, SetReplicationRequest, SetVersioningRequest, UpdateBucketRequest
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Iterable, Mapping
@@ -111,9 +111,30 @@ class BucketService(Protocol):
 
     async def set_replication(self, request: SetReplicationRequest, ctx: RequestContext[SetReplicationRequest, Bucket], /) -> Bucket:
         """
-        SetReplication configures asynchronous copy to a second backend. Existing
-        objects are not backfilled; replication applies from the moment it is
-        enabled.
+        SetReplication configures asynchronous copy to another bucket, on the
+        same backend or another (ADR-0050). Enabling it, or changing its
+        destination or filter, queues the bucket's existing objects again; every
+        write after that is queued as it commits.
+        """
+        raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
+
+    async def list_failed_replicas(self, request: ListFailedReplicasRequest, ctx: RequestContext[ListFailedReplicasRequest, ListFailedReplicasResponse], /) -> ListFailedReplicasResponse:
+        """
+        ListFailedReplicas lists the bucket's failed replicas: the objects whose
+        last replication attempt failed and that the worker has not copied (or,
+        for a purged object, deleted from the destination) since. Ordered by
+        tenant, collection and key.
+        """
+        raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
+
+    async def redrive_replicas(self, request: RedriveReplicasRequest, ctx: RequestContext[RedriveReplicasRequest, RedriveReplicasResponse], /) -> RedriveReplicasResponse:
+        """
+        RedriveReplicas makes failed replicas due now, instead of at the end of
+        their backoff: one, or every failed replica of the bucket. A replica that
+        is not failed is left alone, so a repeated redrive changes nothing. Its
+        attempts and last error stay until the worker's next outcome. A bucket
+        with replication off, or naming no destination, is refused with
+        FAILED_PRECONDITION: the worker would try none of them.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -269,6 +290,28 @@ class BucketServiceASGIApplication(ConnectASGIApplication[BucketService]):
                         stream_type=StreamType.UNARY,
                     ),
                     function=svc.set_replication,
+                ),
+                "/paladin.admin.v1.BucketService/ListFailedReplicas": Endpoint.unary(
+                    method=MethodInfo(
+                        name="ListFailedReplicas",
+                        service_name="paladin.admin.v1.BucketService",
+                        input=ListFailedReplicasRequest,
+                        output=ListFailedReplicasResponse,
+                        idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
+                        stream_type=StreamType.UNARY,
+                    ),
+                    function=svc.list_failed_replicas,
+                ),
+                "/paladin.admin.v1.BucketService/RedriveReplicas": Endpoint.unary(
+                    method=MethodInfo(
+                        name="RedriveReplicas",
+                        service_name="paladin.admin.v1.BucketService",
+                        input=RedriveReplicasRequest,
+                        output=RedriveReplicasResponse,
+                        idempotency_level=IdempotencyLevel.IDEMPOTENT,
+                        stream_type=StreamType.UNARY,
+                    ),
+                    function=svc.redrive_replicas,
                 ),
                 "/paladin.admin.v1.BucketService/GrantBucket": Endpoint.unary(
                     method=MethodInfo(
@@ -587,9 +630,10 @@ class BucketServiceClient(ConnectClient):
         timeout_ms: int | None = None,
     ) -> Bucket:
         """
-        SetReplication configures asynchronous copy to a second backend. Existing
-        objects are not backfilled; replication applies from the moment it is
-        enabled.
+        SetReplication configures asynchronous copy to another bucket, on the
+        same backend or another (ADR-0050). Enabling it, or changing its
+        destination or filter, queues the bucket's existing objects again; every
+        write after that is queued as it commits.
         """
         return await self.execute_unary(
             request=request,
@@ -598,6 +642,62 @@ class BucketServiceClient(ConnectClient):
                 service_name="paladin.admin.v1.BucketService",
                 input=SetReplicationRequest,
                 output=Bucket,
+                idempotency_level=IdempotencyLevel.IDEMPOTENT,
+                stream_type=StreamType.UNARY,
+            ),
+            headers=headers,
+            timeout_ms=timeout_ms,
+        )
+    async def list_failed_replicas(
+        self,
+        request: ListFailedReplicasRequest,
+        *,
+        headers: Headers | Mapping[str, str] | None = None, 
+        timeout_ms: int | None = None,
+        use_get: bool = False,
+    ) -> ListFailedReplicasResponse:
+        """
+        ListFailedReplicas lists the bucket's failed replicas: the objects whose
+        last replication attempt failed and that the worker has not copied (or,
+        for a purged object, deleted from the destination) since. Ordered by
+        tenant, collection and key.
+        """
+        return await self.execute_unary(
+            request=request,
+            method=MethodInfo(
+                name="ListFailedReplicas",
+                service_name="paladin.admin.v1.BucketService",
+                input=ListFailedReplicasRequest,
+                output=ListFailedReplicasResponse,
+                idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
+                stream_type=StreamType.UNARY,
+            ),
+            headers=headers,
+            timeout_ms=timeout_ms,
+            use_get=use_get,
+        )
+    async def redrive_replicas(
+        self,
+        request: RedriveReplicasRequest,
+        *,
+        headers: Headers | Mapping[str, str] | None = None, 
+        timeout_ms: int | None = None,
+    ) -> RedriveReplicasResponse:
+        """
+        RedriveReplicas makes failed replicas due now, instead of at the end of
+        their backoff: one, or every failed replica of the bucket. A replica that
+        is not failed is left alone, so a repeated redrive changes nothing. Its
+        attempts and last error stay until the worker's next outcome. A bucket
+        with replication off, or naming no destination, is refused with
+        FAILED_PRECONDITION: the worker would try none of them.
+        """
+        return await self.execute_unary(
+            request=request,
+            method=MethodInfo(
+                name="RedriveReplicas",
+                service_name="paladin.admin.v1.BucketService",
+                input=RedriveReplicasRequest,
+                output=RedriveReplicasResponse,
                 idempotency_level=IdempotencyLevel.IDEMPOTENT,
                 stream_type=StreamType.UNARY,
             ),
@@ -779,9 +879,30 @@ class BucketServiceSync(Protocol):
 
     def set_replication(self, request: SetReplicationRequest, ctx: RequestContext[SetReplicationRequest, Bucket], /) -> Bucket:
         """
-        SetReplication configures asynchronous copy to a second backend. Existing
-        objects are not backfilled; replication applies from the moment it is
-        enabled.
+        SetReplication configures asynchronous copy to another bucket, on the
+        same backend or another (ADR-0050). Enabling it, or changing its
+        destination or filter, queues the bucket's existing objects again; every
+        write after that is queued as it commits.
+        """
+        raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
+
+    def list_failed_replicas(self, request: ListFailedReplicasRequest, ctx: RequestContext[ListFailedReplicasRequest, ListFailedReplicasResponse], /) -> ListFailedReplicasResponse:
+        """
+        ListFailedReplicas lists the bucket's failed replicas: the objects whose
+        last replication attempt failed and that the worker has not copied (or,
+        for a purged object, deleted from the destination) since. Ordered by
+        tenant, collection and key.
+        """
+        raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
+
+    def redrive_replicas(self, request: RedriveReplicasRequest, ctx: RequestContext[RedriveReplicasRequest, RedriveReplicasResponse], /) -> RedriveReplicasResponse:
+        """
+        RedriveReplicas makes failed replicas due now, instead of at the end of
+        their backoff: one, or every failed replica of the bucket. A replica that
+        is not failed is left alone, so a repeated redrive changes nothing. Its
+        attempts and last error stay until the worker's next outcome. A bucket
+        with replication off, or naming no destination, is refused with
+        FAILED_PRECONDITION: the worker would try none of them.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -935,6 +1056,28 @@ class BucketServiceWSGIApplication(ConnectWSGIApplication):
                         stream_type=StreamType.UNARY,
                     ),
                     function=service.set_replication,
+                ),
+                "/paladin.admin.v1.BucketService/ListFailedReplicas": EndpointSync.unary(
+                    method=MethodInfo(
+                        name="ListFailedReplicas",
+                        service_name="paladin.admin.v1.BucketService",
+                        input=ListFailedReplicasRequest,
+                        output=ListFailedReplicasResponse,
+                        idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
+                        stream_type=StreamType.UNARY,
+                    ),
+                    function=service.list_failed_replicas,
+                ),
+                "/paladin.admin.v1.BucketService/RedriveReplicas": EndpointSync.unary(
+                    method=MethodInfo(
+                        name="RedriveReplicas",
+                        service_name="paladin.admin.v1.BucketService",
+                        input=RedriveReplicasRequest,
+                        output=RedriveReplicasResponse,
+                        idempotency_level=IdempotencyLevel.IDEMPOTENT,
+                        stream_type=StreamType.UNARY,
+                    ),
+                    function=service.redrive_replicas,
                 ),
                 "/paladin.admin.v1.BucketService/GrantBucket": EndpointSync.unary(
                     method=MethodInfo(
@@ -1253,9 +1396,10 @@ class BucketServiceClientSync(ConnectClientSync):
         timeout_ms: int | None = None,
     ) -> Bucket:
         """
-        SetReplication configures asynchronous copy to a second backend. Existing
-        objects are not backfilled; replication applies from the moment it is
-        enabled.
+        SetReplication configures asynchronous copy to another bucket, on the
+        same backend or another (ADR-0050). Enabling it, or changing its
+        destination or filter, queues the bucket's existing objects again; every
+        write after that is queued as it commits.
         """
         return self.execute_unary(
             request=request,
@@ -1264,6 +1408,62 @@ class BucketServiceClientSync(ConnectClientSync):
                 service_name="paladin.admin.v1.BucketService",
                 input=SetReplicationRequest,
                 output=Bucket,
+                idempotency_level=IdempotencyLevel.IDEMPOTENT,
+                stream_type=StreamType.UNARY,
+            ),
+            headers=headers,
+            timeout_ms=timeout_ms,
+        )
+    def list_failed_replicas(
+        self,
+        request: ListFailedReplicasRequest,
+        *,
+        headers: Headers | Mapping[str, str] | None = None, 
+        timeout_ms: int | None = None,
+        use_get: bool = False,
+    ) -> ListFailedReplicasResponse:
+        """
+        ListFailedReplicas lists the bucket's failed replicas: the objects whose
+        last replication attempt failed and that the worker has not copied (or,
+        for a purged object, deleted from the destination) since. Ordered by
+        tenant, collection and key.
+        """
+        return self.execute_unary(
+            request=request,
+            method=MethodInfo(
+                name="ListFailedReplicas",
+                service_name="paladin.admin.v1.BucketService",
+                input=ListFailedReplicasRequest,
+                output=ListFailedReplicasResponse,
+                idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
+                stream_type=StreamType.UNARY,
+            ),
+            headers=headers,
+            timeout_ms=timeout_ms,
+            use_get=use_get,
+        )
+    def redrive_replicas(
+        self,
+        request: RedriveReplicasRequest,
+        *,
+        headers: Headers | Mapping[str, str] | None = None, 
+        timeout_ms: int | None = None,
+    ) -> RedriveReplicasResponse:
+        """
+        RedriveReplicas makes failed replicas due now, instead of at the end of
+        their backoff: one, or every failed replica of the bucket. A replica that
+        is not failed is left alone, so a repeated redrive changes nothing. Its
+        attempts and last error stay until the worker's next outcome. A bucket
+        with replication off, or naming no destination, is refused with
+        FAILED_PRECONDITION: the worker would try none of them.
+        """
+        return self.execute_unary(
+            request=request,
+            method=MethodInfo(
+                name="RedriveReplicas",
+                service_name="paladin.admin.v1.BucketService",
+                input=RedriveReplicasRequest,
+                output=RedriveReplicasResponse,
                 idempotency_level=IdempotencyLevel.IDEMPOTENT,
                 stream_type=StreamType.UNARY,
             ),

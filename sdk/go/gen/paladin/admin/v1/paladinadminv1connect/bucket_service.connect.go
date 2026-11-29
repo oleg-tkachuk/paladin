@@ -50,6 +50,12 @@ const (
 	// BucketServiceSetReplicationProcedure is the procedure name of the BucketService's SetReplication
 	// RPC.
 	BucketServiceSetReplicationProcedure = "/paladin.admin.v1.BucketService/SetReplication"
+	// BucketServiceListFailedReplicasProcedure is the procedure name of the BucketService's
+	// ListFailedReplicas RPC.
+	BucketServiceListFailedReplicasProcedure = "/paladin.admin.v1.BucketService/ListFailedReplicas"
+	// BucketServiceRedriveReplicasProcedure is the procedure name of the BucketService's
+	// RedriveReplicas RPC.
+	BucketServiceRedriveReplicasProcedure = "/paladin.admin.v1.BucketService/RedriveReplicas"
 	// BucketServiceGrantBucketProcedure is the procedure name of the BucketService's GrantBucket RPC.
 	BucketServiceGrantBucketProcedure = "/paladin.admin.v1.BucketService/GrantBucket"
 	// BucketServiceRevokeBucketGrantProcedure is the procedure name of the BucketService's
@@ -143,6 +149,22 @@ var (
 			IdempotencyLevel: connect.IdempotencyIdempotent,
 		}
 	})
+	bucketServiceListFailedReplicasSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_paladin_admin_v1_bucket_service_proto.Services().ByName("BucketService").Methods().ByName("ListFailedReplicas"),
+			Procedure:        BucketServiceListFailedReplicasProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	bucketServiceRedriveReplicasSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_paladin_admin_v1_bucket_service_proto.Services().ByName("BucketService").Methods().ByName("RedriveReplicas"),
+			Procedure:        BucketServiceRedriveReplicasProcedure,
+			IdempotencyLevel: connect.IdempotencyIdempotent,
+		}
+	})
 	bucketServiceGrantBucketSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -209,10 +231,23 @@ type BucketServiceClient interface {
 	// SetVersioning turns object versioning on or off. Turning it off keeps the
 	// versions already recorded — it stops new ones being written.
 	SetVersioning(context.Context, *v1.SetVersioningRequest) (*v1.Bucket, error)
-	// SetReplication configures asynchronous copy to a second backend. Existing
-	// objects are not backfilled; replication applies from the moment it is
-	// enabled.
+	// SetReplication configures asynchronous copy to another bucket, on the
+	// same backend or another (ADR-0050). Enabling it, or changing its
+	// destination or filter, queues the bucket's existing objects again; every
+	// write after that is queued as it commits.
 	SetReplication(context.Context, *v1.SetReplicationRequest) (*v1.Bucket, error)
+	// ListFailedReplicas lists the bucket's failed replicas: the objects whose
+	// last replication attempt failed and that the worker has not copied (or,
+	// for a purged object, deleted from the destination) since. Ordered by
+	// tenant, collection and key.
+	ListFailedReplicas(context.Context, *v1.ListFailedReplicasRequest) (*v1.ListFailedReplicasResponse, error)
+	// RedriveReplicas makes failed replicas due now, instead of at the end of
+	// their backoff: one, or every failed replica of the bucket. A replica that
+	// is not failed is left alone, so a repeated redrive changes nothing. Its
+	// attempts and last error stay until the worker's next outcome. A bucket
+	// with replication off, or naming no destination, is refused with
+	// FAILED_PRECONDITION: the worker would try none of them.
+	RedriveReplicas(context.Context, *v1.RedriveReplicasRequest) (*v1.RedriveReplicasResponse, error)
 	// GrantBucket lets a tenant other than the owner bind Collections to the
 	// bucket (ADR-0032). Idempotent: a tenant that holds a grant keeps it, with
 	// its first granter and time.
@@ -266,10 +301,23 @@ type BucketServiceHandler interface {
 	// SetVersioning turns object versioning on or off. Turning it off keeps the
 	// versions already recorded — it stops new ones being written.
 	SetVersioning(context.Context, *v1.SetVersioningRequest) (*v1.Bucket, error)
-	// SetReplication configures asynchronous copy to a second backend. Existing
-	// objects are not backfilled; replication applies from the moment it is
-	// enabled.
+	// SetReplication configures asynchronous copy to another bucket, on the
+	// same backend or another (ADR-0050). Enabling it, or changing its
+	// destination or filter, queues the bucket's existing objects again; every
+	// write after that is queued as it commits.
 	SetReplication(context.Context, *v1.SetReplicationRequest) (*v1.Bucket, error)
+	// ListFailedReplicas lists the bucket's failed replicas: the objects whose
+	// last replication attempt failed and that the worker has not copied (or,
+	// for a purged object, deleted from the destination) since. Ordered by
+	// tenant, collection and key.
+	ListFailedReplicas(context.Context, *v1.ListFailedReplicasRequest) (*v1.ListFailedReplicasResponse, error)
+	// RedriveReplicas makes failed replicas due now, instead of at the end of
+	// their backoff: one, or every failed replica of the bucket. A replica that
+	// is not failed is left alone, so a repeated redrive changes nothing. Its
+	// attempts and last error stay until the worker's next outcome. A bucket
+	// with replication off, or naming no destination, is refused with
+	// FAILED_PRECONDITION: the worker would try none of them.
+	RedriveReplicas(context.Context, *v1.RedriveReplicasRequest) (*v1.RedriveReplicasResponse, error)
 	// GrantBucket lets a tenant other than the owner bind Collections to the
 	// bucket (ADR-0032). Idempotent: a tenant that holds a grant keeps it, with
 	// its first granter and time.
@@ -300,6 +348,8 @@ func RegisterBucketServiceHandler(server *connect.Server, svc BucketServiceHandl
 		connect.Method{Spec: bucketServiceSetObjectLockSpec(), Handler: adapter.setObjectLock},
 		connect.Method{Spec: bucketServiceSetVersioningSpec(), Handler: adapter.setVersioning},
 		connect.Method{Spec: bucketServiceSetReplicationSpec(), Handler: adapter.setReplication},
+		connect.Method{Spec: bucketServiceListFailedReplicasSpec(), Handler: adapter.listFailedReplicas},
+		connect.Method{Spec: bucketServiceRedriveReplicasSpec(), Handler: adapter.redriveReplicas},
 		connect.Method{Spec: bucketServiceGrantBucketSpec(), Handler: adapter.grantBucket},
 		connect.Method{Spec: bucketServiceRevokeBucketGrantSpec(), Handler: adapter.revokeBucketGrant},
 		connect.Method{Spec: bucketServiceListBucketGrantsSpec(), Handler: adapter.listBucketGrants},
@@ -348,6 +398,14 @@ func (UnimplementedBucketServiceHandler) SetVersioning(context.Context, *v1.SetV
 
 func (UnimplementedBucketServiceHandler) SetReplication(context.Context, *v1.SetReplicationRequest) (*v1.Bucket, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.BucketService.SetReplication is not implemented")
+}
+
+func (UnimplementedBucketServiceHandler) ListFailedReplicas(context.Context, *v1.ListFailedReplicasRequest) (*v1.ListFailedReplicasResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.BucketService.ListFailedReplicas is not implemented")
+}
+
+func (UnimplementedBucketServiceHandler) RedriveReplicas(context.Context, *v1.RedriveReplicasRequest) (*v1.RedriveReplicasResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.BucketService.RedriveReplicas is not implemented")
 }
 
 func (UnimplementedBucketServiceHandler) GrantBucket(context.Context, *v1.GrantBucketRequest) (*v1.BucketGrant, error) {
@@ -445,6 +503,22 @@ func (c *bucketServiceClient) SetVersioning(ctx context.Context, req *v1.SetVers
 func (c *bucketServiceClient) SetReplication(ctx context.Context, req *v1.SetReplicationRequest) (*v1.Bucket, error) {
 	var res v1.Bucket
 	if err := c.client.CallUnary(ctx, bucketServiceSetReplicationSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *bucketServiceClient) ListFailedReplicas(ctx context.Context, req *v1.ListFailedReplicasRequest) (*v1.ListFailedReplicasResponse, error) {
+	var res v1.ListFailedReplicasResponse
+	if err := c.client.CallUnary(ctx, bucketServiceListFailedReplicasSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *bucketServiceClient) RedriveReplicas(ctx context.Context, req *v1.RedriveReplicasRequest) (*v1.RedriveReplicasResponse, error) {
+	var res v1.RedriveReplicasResponse
+	if err := c.client.CallUnary(ctx, bucketServiceRedriveReplicasSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -598,6 +672,30 @@ func (h bucketServiceHandler) setReplication(ctx context.Context, _ connect.Spec
 		return err
 	}
 	res, err := h.svc.SetReplication(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h bucketServiceHandler) listFailedReplicas(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListFailedReplicasRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListFailedReplicas(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h bucketServiceHandler) redriveReplicas(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RedriveReplicasRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RedriveReplicas(ctx, &req)
 	if err != nil {
 		return err
 	}

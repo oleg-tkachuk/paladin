@@ -131,6 +131,68 @@ class SetReplicationRequest(_message.Message):
     replication: _types_pb2.BucketReplication
     def __init__(self, name: _Optional[str] = ..., resource_version: _Optional[str] = ..., replication: _Optional[_Union[_types_pb2.BucketReplication, _Mapping]] = ...) -> None: ...
 
+class ReplicaLocation(_message.Message):
+    __slots__ = ("tenant_id", "collection", "key")
+    TENANT_ID_FIELD_NUMBER: _ClassVar[int]
+    COLLECTION_FIELD_NUMBER: _ClassVar[int]
+    KEY_FIELD_NUMBER: _ClassVar[int]
+    tenant_id: str
+    collection: str
+    key: str
+    def __init__(self, tenant_id: _Optional[str] = ..., collection: _Optional[str] = ..., key: _Optional[str] = ...) -> None: ...
+
+class FailedReplica(_message.Message):
+    __slots__ = ("location", "attempts", "last_error", "next_attempt_at", "updated_at", "in_flight")
+    LOCATION_FIELD_NUMBER: _ClassVar[int]
+    ATTEMPTS_FIELD_NUMBER: _ClassVar[int]
+    LAST_ERROR_FIELD_NUMBER: _ClassVar[int]
+    NEXT_ATTEMPT_AT_FIELD_NUMBER: _ClassVar[int]
+    UPDATED_AT_FIELD_NUMBER: _ClassVar[int]
+    IN_FLIGHT_FIELD_NUMBER: _ClassVar[int]
+    location: ReplicaLocation
+    attempts: int
+    last_error: str
+    next_attempt_at: _timestamp_pb2.Timestamp
+    updated_at: _timestamp_pb2.Timestamp
+    in_flight: bool
+    def __init__(self, location: _Optional[_Union[ReplicaLocation, _Mapping]] = ..., attempts: _Optional[int] = ..., last_error: _Optional[str] = ..., next_attempt_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., in_flight: _Optional[bool] = ...) -> None: ...
+
+class ListFailedReplicasRequest(_message.Message):
+    __slots__ = ("name", "page", "filter", "tenant_id")
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    PAGE_FIELD_NUMBER: _ClassVar[int]
+    FILTER_FIELD_NUMBER: _ClassVar[int]
+    TENANT_ID_FIELD_NUMBER: _ClassVar[int]
+    name: str
+    page: _pagination_pb2.PageRequest
+    filter: str
+    tenant_id: str
+    def __init__(self, name: _Optional[str] = ..., page: _Optional[_Union[_pagination_pb2.PageRequest, _Mapping]] = ..., filter: _Optional[str] = ..., tenant_id: _Optional[str] = ...) -> None: ...
+
+class ListFailedReplicasResponse(_message.Message):
+    __slots__ = ("replicas", "page")
+    REPLICAS_FIELD_NUMBER: _ClassVar[int]
+    PAGE_FIELD_NUMBER: _ClassVar[int]
+    replicas: _containers.RepeatedCompositeFieldContainer[FailedReplica]
+    page: _pagination_pb2.PageResponse
+    def __init__(self, replicas: _Optional[_Iterable[_Union[FailedReplica, _Mapping]]] = ..., page: _Optional[_Union[_pagination_pb2.PageResponse, _Mapping]] = ...) -> None: ...
+
+class RedriveReplicasRequest(_message.Message):
+    __slots__ = ("name", "replica", "all_failed")
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    REPLICA_FIELD_NUMBER: _ClassVar[int]
+    ALL_FAILED_FIELD_NUMBER: _ClassVar[int]
+    name: str
+    replica: ReplicaLocation
+    all_failed: bool
+    def __init__(self, name: _Optional[str] = ..., replica: _Optional[_Union[ReplicaLocation, _Mapping]] = ..., all_failed: _Optional[bool] = ...) -> None: ...
+
+class RedriveReplicasResponse(_message.Message):
+    __slots__ = ("redriven",)
+    REDRIVEN_FIELD_NUMBER: _ClassVar[int]
+    redriven: int
+    def __init__(self, redriven: _Optional[int] = ...) -> None: ...
+
 class ListAccessibleBucketsRequest(_message.Message):
     __slots__ = ("tenant", "page")
     TENANT_FIELD_NUMBER: _ClassVar[int]

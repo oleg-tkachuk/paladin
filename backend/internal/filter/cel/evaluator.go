@@ -294,12 +294,30 @@ var AuditLogSchema = &Schema{
 	},
 }
 
+// FailedReplicaSchema is exposed to filters against a bucket's failed
+// replicas (ListFailedReplicas, ADR-0050): the replica's location, its
+// failed attempts and last error, when it is tried next, and whether a
+// worker is trying it now.
+var FailedReplicaSchema = &Schema{
+	Name: "FailedReplica",
+	vars: map[string]*cel.Type{
+		"tenant_id":       cel.StringType,
+		"collection":      cel.StringType,
+		"key":             cel.StringType,
+		"attempts":        cel.IntType,
+		"last_error":      cel.StringType,
+		"next_attempt_at": cel.TimestampType,
+		"updated_at":      cel.TimestampType,
+		"in_flight":       cel.BoolType,
+	},
+}
+
 // registered is every schema SchemaByName resolves, in the order
 // SchemaNames lists them.
 var registered = []*Schema{
 	ObjectSchema, CollectionSchema, TenantSchema, StorageBackendSchema,
 	PhysicalBucketSchema, OperationSchema, UserSchema, AuditLogSchema,
-	EventEnvelopeSchema,
+	EventEnvelopeSchema, FailedReplicaSchema,
 }
 
 // SchemaByName resolves a registered schema by its public name. Used by

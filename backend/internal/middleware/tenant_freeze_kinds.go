@@ -117,6 +117,12 @@ var procedureKinds = map[string]Kind{
 	admin.BucketServiceGrantBucketProcedure:       Changes,
 	admin.BucketServiceRevokeBucketGrantProcedure: Withdraws,
 	admin.BucketServiceListBucketGrantsProcedure:  Reads,
+	// A redrive changes the replication queue. One replica's names its
+	// tenant, refused while that tenant is in the trash; a whole bucket's
+	// names none, and a trashed tenant's rows wait for its restore whatever
+	// the queue says (ClaimReplicas).
+	admin.BucketServiceListFailedReplicasProcedure: Reads,
+	admin.BucketServiceRedriveReplicasProcedure:    Changes,
 
 	admin.CapabilityServiceIssueProcedure:               Changes,
 	admin.CapabilityServiceDelegateProcedure:            Changes,
