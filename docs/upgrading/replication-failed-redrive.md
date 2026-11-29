@@ -18,5 +18,5 @@
 - The console's bucket Replication tab, a placeholder until now, shows the
   bucket's replication settings and its failed replicas, with a Redrive for
   each and for all of them, each asked for in a confirmation first.
-- Migration `138` builds a partial index on the failed rows of
+- Migration `140` builds a partial index on the failed rows of
   `object_replicas`, concurrently.

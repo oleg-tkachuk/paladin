@@ -133,7 +133,7 @@ in flight ends in. A row merely queued, never tried, is not failed.
 `BucketService.ListFailedReplicas` lists a bucket's failed replicas — location,
 attempts, last error, next attempt, and whether a worker holds the claim now —
 ordered by tenant, collection and key, paged on that order, and filtered by
-CEL over the `FailedReplica` schema; a partial index (migration 138) holds
+CEL over the `FailedReplica` schema; a partial index (migration 140) holds
 just these rows. `RedriveReplicas` makes one of them, or all of a bucket's,
 due now. Both are the bucket admins' only (`platform.admin`, `bucket.admin`):
 the list reads the bucket (`ReadBucket`), a redrive configures its replication

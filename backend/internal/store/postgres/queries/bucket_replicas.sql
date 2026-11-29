@@ -7,7 +7,7 @@
 -- attempts > 0 AND next_attempt_at IS NOT NULL. RetryReplica sets both, with
 -- last_error; a success, a settle and every write's trigger clear attempts,
 -- and a success or a settle clears next_attempt_at. object_replicas_failed_idx
--- (migration 138) holds exactly these rows.
+-- (migration 140) holds exactly these rows.
 
 -- name: ListFailedReplicas :many
 -- One page of the bucket's failed replicas, by tenant, collection and key,
