@@ -387,20 +387,6 @@ the same commit. Treat this file like a runtime invariant.
   for it and an integration test against Garage.
 - **Blockers:** whether any deployment publishes from Garage.
 
-### The console cannot change a bucket's replication settings
-
-- **Status:** Deferred.
-- **Reason:** the bucket's Replication tab shows the settings
-  `SetReplication` stored — on or off, the destination, the filter — and the
-  failed replicas, but changes none of them; an operator calls the admin API
-  to enable replication, move its destination or change its filter.
-- **Definition of Done:** the tab edits the settings through
-  `SetReplication` with its resource version, validates the filter against
-  the `Object` schema before saving, offers the destination from the
-  registered buckets, and confirms a change of destination or filter (it
-  queues the bucket's objects again, ADR-0050), with tests.
-- **Blockers:** none.
-
 ### `ResetPassword` — self-service email delivery
 
 - **Status:** Won't-do (2026-06-30) — out of scope by product direction.
