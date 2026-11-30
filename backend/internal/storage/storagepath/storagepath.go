@@ -195,14 +195,18 @@ func segmentLengthReason(segments []string, maxBytes int) string {
 // and an event naming one — is still read, while a key ValidateKey refuses
 // is never created.
 func ValidateStoredKey(key string) error {
-	reason := shapeReason(key)
-	if !utf8.ValidString(key) {
-		reason = reasonInvalidUTF8
-	}
-	if reason != "" {
+	if reason := storedKeyReason(key); reason != "" {
 		return &Error{Rule: KeyRule, Reason: reason}
 	}
 	return nil
+}
+
+// storedKeyReason is why ValidateStoredKey refuses key, or "".
+func storedKeyReason(key string) string {
+	if !utf8.ValidString(key) {
+		return reasonInvalidUTF8
+	}
+	return shapeReason(key)
 }
 
 // textReason is why s is not key text of at most maxBytes, or "".
