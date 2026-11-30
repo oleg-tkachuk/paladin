@@ -154,7 +154,7 @@ func TestStorageMigrationRetry(t *testing.T) {
 			t.Fatalf("start: %v", err)
 		}
 		f.store.put(worker.CopyLocation{BackendID: f.backend, TenantID: f.tenant, Bucket: f.dedicated,
-			Collection: "docs", Key: "obj-1"}, 42)
+			Collection: "docs", Key: "obj-1", Path: pathOf(f.tenant, "docs", "obj-1")}, 42)
 		mustExec(t, ctx, f.pool, `UPDATE tenant_storage_migrations
 			SET state = 'failed', error = 'copy incomplete', attempts = 1, objects_total = 2,
 			    objects_copied = 1, cursor_collection = 'docs', cursor_path = 'obj-1'
@@ -172,7 +172,7 @@ func TestStorageMigrationRetry(t *testing.T) {
 		}
 		for _, c := range []string{"docs", "more"} {
 			if !f.store.has(worker.CopyLocation{BackendID: f.backend, TenantID: f.tenant, Bucket: f.dedicated,
-				Collection: c, Key: "obj-1"}) {
+				Collection: c, Key: "obj-1", Path: pathOf(f.tenant, c, "obj-1")}) {
 				t.Errorf("%s/obj-1 is not in the dedicated bucket", c)
 			}
 		}

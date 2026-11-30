@@ -188,7 +188,21 @@ type fakeBytes struct {
 	copyETag string
 }
 
-func locKey(l CopyLocation) string { return l.Bucket + "|" + l.Collection + "/" + l.Key }
+// migTenant is the tenant every test migration moves.
+var migTenant = uuid.MustParse("0190a3b2-7c4d-7e8f-9a0b-1c2d3e4f5a6b")
+
+// migRowSegment is the segment migStorageKey puts between the tenant and the
+// key: a row's own layout, which no collection composes, so a location the
+// fake store finds was read from the row (ADR-0052).
+const migRowSegment = "_row/"
+
+// migStorageKey is the path a test object of key records.
+func migStorageKey(key string) string { return migTenant.String() + "/" + migRowSegment + key }
+
+// locKey names l in the fake store: its bucket and its path past the tenant.
+func locKey(l CopyLocation) string {
+	return l.Bucket + "|" + strings.TrimPrefix(l.Path.String(), migTenant.String()+"/")
+}
 
 func (s *fakeBytes) CopyObject(_ context.Context, src, dst CopyLocation) error {
 	s.copies = append(s.copies, locKey(src)+">"+locKey(dst))
@@ -232,7 +246,7 @@ const (
 
 func newMigration(state string) StorageMigration {
 	return StorageMigration{
-		TenantID: uuid.New(),
+		TenantID: migTenant,
 		Source:   MigrationBucket{ID: uuid.New(), BackendID: "be", Bucket: "shared"},
 		Target:   MigrationBucket{ID: uuid.New(), BackendID: "be", Bucket: "dedicated"},
 		State:    state,
@@ -242,8 +256,8 @@ func newMigration(state string) StorageMigration {
 // candidate is an object of size 3 in collection c with ETag etag in the
 // source, put there in s.
 func candidate(s *fakeBytes, bucket, key, etag string) MoveCandidate {
-	c := MoveCandidate{ID: uuid.NewV7(), Collection: "c", Key: key, SizeBytes: 3, ETag: etag}
-	s.size[bucket+"|c/"+key], s.etag[bucket+"|c/"+key] = 3, etag
+	c := MoveCandidate{ID: uuid.NewV7(), Collection: "c", Key: key, StorageKey: migStorageKey(key), SizeBytes: 3, ETag: etag}
+	s.size[bucket+"|"+migRowSegment+key], s.etag[bucket+"|"+migRowSegment+key] = 3, etag
 	return c
 }
 
@@ -314,7 +328,7 @@ func TestMovingPassMovesEveryObjectAndCompletes(t *testing.T) {
 	if fmt.Sprint(repo.transitions) != fmt.Sprint([]string{MigStateCompleted}) {
 		t.Errorf("transitions %v, want completed", repo.transitions)
 	}
-	if s.size["dedicated|c/a"] != 3 {
+	if s.size["dedicated|_row/a"] != 3 {
 		t.Error("the copy is not in the target")
 	}
 }
@@ -368,7 +382,7 @@ func TestMovingRollsBackAfterPassesOfFailedMoves(t *testing.T) {
 	s := newStore()
 	repo := &fakeMigRepo{m: newMigration(MigStateMoving), holds: MigrationHolds{Placed: 1}}
 	c := candidate(s, "shared", "bad", etagA)
-	s.etag["shared|c/bad"] = etagB // the source holds other bytes than the row records
+	s.etag["shared|_row/bad"] = etagB // the source holds other bytes than the row records
 	repo.movable = []MoveCandidate{c}
 	w := newMigWorker(repo, s)
 	for pass := 1; pass <= migstate.MaxFailedPasses; pass++ {
@@ -398,7 +412,7 @@ func TestRollingBackMovesBackAndFails(t *testing.T) {
 	if repo.repoints[0] != "dedicated>shared:"+LayoutShared {
 		t.Errorf("repointed %v, want the target at the source", repo.repoints)
 	}
-	if s.size["shared|c/a"] != 3 {
+	if s.size["shared|_row/a"] != 3 {
 		t.Error("the object was not copied back into the source")
 	}
 	if fmt.Sprint(repo.transitions) != fmt.Sprint([]string{MigStateFailed}) {
@@ -441,7 +455,7 @@ func TestFailedMovesStragglersBackUntilSettled(t *testing.T) {
 	if len(repo.repoints) == 0 || repo.repoints[0] != "dedicated>shared:"+LayoutShared {
 		t.Fatalf("repointed %v, want the uploads pointed at the source", repo.repoints)
 	}
-	if s.size["shared|c/late"] != 3 || len(repo.moved) != 1 {
+	if s.size["shared|_row/late"] != 3 || len(repo.moved) != 1 {
 		t.Fatalf("moved %v; want the straggler moved back into the source", repo.moved)
 	}
 	if len(repo.transitions) != 0 {
@@ -490,7 +504,7 @@ func TestMoveBytesVerifiesTheCopy(t *testing.T) {
 		mismatch bool
 	}{
 		"a clean copy":                     {func(*fakeBytes, *MoveCandidate) {}, false},
-		"the source holds other bytes":     {func(s *fakeBytes, _ *MoveCandidate) { s.etag["shared|c/k"] = etagB }, true},
+		"the source holds other bytes":     {func(s *fakeBytes, _ *MoveCandidate) { s.etag["shared|_row/k"] = etagB }, true},
 		"the copy comes out another size":  {func(s *fakeBytes, _ *MoveCandidate) { short := int64(2); s.copySize = &short }, true},
 		"the copy has another digest":      {func(s *fakeBytes, _ *MoveCandidate) { s.copyETag = etagB }, true},
 		"a multipart ETag is not compared": {func(s *fakeBytes, _ *MoveCandidate) { s.copyETag = etagB + "-2" }, false},
@@ -515,7 +529,7 @@ func TestMoveBytesOfATrashedObjectWithoutBytes(t *testing.T) {
 	s := newStore()
 	m := newMigration(MigStateMoving)
 	w := newMigWorker(&fakeMigRepo{m: m}, s)
-	c := MoveCandidate{ID: uuid.NewV7(), Collection: "c", Key: "gone", Trashed: true}
+	c := MoveCandidate{ID: uuid.NewV7(), Collection: "c", Key: "gone", StorageKey: migStorageKey("gone"), Trashed: true}
 	if _, err := w.moveBytes(context.Background(), w.log(), m, m.Source, m.Target, c); err != nil {
 		t.Fatalf("moveBytes: %v", err)
 	}
@@ -531,7 +545,7 @@ func TestCompletedCleansTheSourceAfterItsRetention(t *testing.T) {
 	now := time.Now()
 	m := newMigration(MigStateCompleted)
 	m.CleanupAfter = now.Add(time.Hour)
-	repo := &fakeMigRepo{m: m, cleanable: []ObjectRef{{"c", "a"}, {"c", "b"}, {"c", "c"}}}
+	repo := &fakeMigRepo{m: m, cleanable: []ObjectRef{{"c", "a", migStorageKey("a")}, {"c", "b", migStorageKey("b")}, {"c", "c", migStorageKey("c")}}}
 	w := newMigWorker(repo, s)
 	w.Now = func() time.Time { return now }
 	if err := w.Tick(context.Background()); err != nil {
@@ -546,7 +560,7 @@ func TestCompletedCleansTheSourceAfterItsRetention(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if fmt.Sprint(s.deletes) != fmt.Sprint([]string{"shared|c/a", "shared|c/b", "shared|c/c"}) {
+	if fmt.Sprint(s.deletes) != fmt.Sprint([]string{"shared|_row/a", "shared|_row/b", "shared|_row/c"}) {
 		t.Errorf("deleted %v, want every source copy", s.deletes)
 	}
 	if fmt.Sprint(repo.transitions) != fmt.Sprint([]string{MigStateCleaned}) {
@@ -590,7 +604,7 @@ func TestCompletedMovesStragglersBeforeTheCleanup(t *testing.T) {
 	now := time.Now()
 	m := newMigration(MigStateCompleted)
 	m.CleanupAfter = now.Add(-time.Hour)
-	repo := &fakeMigRepo{m: m, cleanable: []ObjectRef{{"c", "a"}}}
+	repo := &fakeMigRepo{m: m, cleanable: []ObjectRef{{"c", "a", migStorageKey("a")}}}
 	repo.movable = []MoveCandidate{candidate(s, "shared", "late", etagA)}
 	w := newMigWorker(repo, s)
 	w.Now = func() time.Time { return now }
@@ -612,7 +626,7 @@ func TestCompletedMovesStragglersBeforeTheCleanup(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if fmt.Sprint(s.deletes) != fmt.Sprint([]string{"shared|c/a"}) || fmt.Sprint(repo.transitions) != fmt.Sprint([]string{MigStateCleaned}) {
+	if fmt.Sprint(s.deletes) != fmt.Sprint([]string{"shared|_row/a"}) || fmt.Sprint(repo.transitions) != fmt.Sprint([]string{MigStateCleaned}) {
 		t.Errorf("deleted %v, transitions %v; want the source cleaned once nothing holds it", s.deletes, repo.transitions)
 	}
 }
@@ -623,7 +637,7 @@ func TestCompletedWaitsForItsTarget(t *testing.T) {
 	m := newMigration(MigStateCompleted)
 	m.CleanupAfter = time.Now().Add(-time.Hour)
 	repo := &fakeMigRepo{m: m, provision: map[string]string{"dedicated": bucketgate.ProvisionDeleting},
-		cleanable: []ObjectRef{{"c", "a"}}}
+		cleanable: []ObjectRef{{"c", "a", migStorageKey("a")}}}
 	s := newStore()
 	if err := newMigWorker(repo, s).Tick(context.Background()); err != nil {
 		t.Fatal(err)

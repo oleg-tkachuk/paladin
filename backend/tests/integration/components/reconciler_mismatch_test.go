@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/adapters"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 )
@@ -26,17 +27,17 @@ type mismatchProber struct {
 	algos   []string
 }
 
-func (p *mismatchProber) Head(_ context.Context, _, _ string, _ uuid.UUID, _, _, algo string) (string, int64, string, string, error) {
+func (p *mismatchProber) Head(_ context.Context, _ string, _ string, path storagepath.Path, algo string) (string, int64, string, string, error) {
 	p.mu.Lock()
 	p.algos = append(p.algos, algo)
 	p.mu.Unlock()
 	return "etag", p.size, p.checksum, "", nil
 }
 
-func (p *mismatchProber) DeleteObject(_ context.Context, _, _ string, _ uuid.UUID, collection, key string) error {
+func (p *mismatchProber) DeleteObject(_ context.Context, _ string, _ string, path storagepath.Path) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.deleted = append(p.deleted, collection+"/"+key)
+	p.deleted = append(p.deleted, path.String())
 	return p.deleteErr
 }
 
@@ -67,7 +68,7 @@ func TestReconcilerDiscardsBytesThatBreakTheRegistration(t *testing.T) {
 	}
 	prober.mu.Lock()
 	defer prober.mu.Unlock()
-	if len(prober.deleted) == 0 || prober.deleted[0] != f.collection+"/k-wrong" {
+	if len(prober.deleted) == 0 || prober.deleted[0] != pathOf(f.tenantID, f.collection, "k-wrong").String() {
 		t.Fatalf("deleted %v, want the mismatched bytes", prober.deleted)
 	}
 	// HEAD was asked for the object's own algorithm.

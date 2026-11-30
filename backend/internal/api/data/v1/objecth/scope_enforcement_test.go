@@ -12,6 +12,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/checksum"
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 )
 
 // This test pins the scope-enforcement contract: the data-plane write paths
@@ -70,11 +71,11 @@ func (noopStorage) PresignPost(context.Context, PresignPostArgs) (string, map[st
 func (noopStorage) PresignGet(context.Context, PresignGetArgs) (string, map[string]string, time.Time, error) {
 	return "", nil, time.Time{}, nil
 }
-func (noopStorage) Head(context.Context, string, string, uuid.UUID, string, string, string) (string, int64, string, string, error) {
+func (noopStorage) Head(context.Context, string, string, storagepath.Path, string) (string, int64, string, string, error) {
 	return "", 0, "", "", nil
 }
 func (noopStorage) CopyObject(context.Context, Location, Location) error { return nil }
-func (noopStorage) DeleteObject(context.Context, string, string, uuid.UUID, string, string) error {
+func (noopStorage) DeleteObject(context.Context, string, string, storagepath.Path) error {
 	return nil
 }
 
@@ -169,6 +170,6 @@ func TestGetObjectScopeEnforcedByEngine(t *testing.T) {
 	})
 }
 
-func (noopStorage) PublicURL(context.Context, string, string, string, uuid.UUID, string, string) (string, error) {
+func (noopStorage) PublicURL(context.Context, string, string, string, storagepath.Path) (string, error) {
 	return "", nil
 }

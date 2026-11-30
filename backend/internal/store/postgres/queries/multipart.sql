@@ -11,12 +11,14 @@
 -- the object row is already gone and a join for the key returns nothing.
 INSERT INTO multipart_uploads (
     id, tenant_id, object_id, storage_upload_id, part_size_bytes, total_parts,
-    bucket_id, initiated_by_subject, initiated_by_kind, collection_name, path
+    bucket_id, initiated_by_subject, initiated_by_kind, collection_name, path,
+    storage_key
 ) VALUES ($1, $2, $3, $4, $5, $6,
           (SELECT b.id FROM buckets b
              JOIN storage_backends sb ON sb.id = b.backend_id
             WHERE sb.name = $7 AND b.name = $8),
-          $9, $10, sqlc.arg('collection_name'), sqlc.arg('path'));
+          $9, $10, sqlc.arg('collection_name'), sqlc.arg('path'),
+          sqlc.arg('storage_key'));
 
 -- name: RecordCompositeChecksum :execrows
 -- Records a multipart object's composite checksum and its part size before
@@ -49,7 +51,7 @@ SELECT m.id, m.storage_upload_id,
        sb.name AS backend_name,
        b.name  AS bucket_name,
        k.name  AS collection_name,
-       o.id AS object_id, o.tenant_id, o.path,
+       o.id AS object_id, o.tenant_id, o.path, m.storage_key,
        b.id AS bucket_id, sb.enabled, sb.read_only, b.provision_state
 FROM multipart_uploads m
 JOIN objects o           ON o.id = m.object_id
@@ -74,7 +76,7 @@ LIMIT sqlc.arg('batch_size');
 -- One drainer tick's worth. FOR UPDATE SKIP LOCKED so replicas take disjoint
 -- rows; the join resolves the backend the parts actually live on, which is
 -- why bucket_id carries a RESTRICT foreign key.
-SELECT d.id, d.tenant_id, d.object_id, d.collection_name, d.path,
+SELECT d.id, d.tenant_id, d.object_id, d.collection_name, d.path, d.storage_key,
        d.storage_upload_id, d.attempts,
        sb.name AS backend_name,
        b.name  AS bucket_name,

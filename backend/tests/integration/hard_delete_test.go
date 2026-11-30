@@ -12,6 +12,7 @@ package integration
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -23,6 +24,7 @@ import (
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/eventtype"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
 	"github.com/oleg-tkachuk/paladin/backend/tests/integration/pgharness"
@@ -58,7 +60,7 @@ func TestHardDelete_FullSweep(t *testing.T) {
 	if len(calls) != 1 {
 		t.Fatalf("storage DELETE calls = %d, want 1: %+v", len(calls), calls)
 	}
-	if calls[0].bucket != "paladin-test" || calls[0].key != "deletable" {
+	if calls[0].bucket != "paladin-test" || !strings.HasSuffix(calls[0].path.String(), "/deletable") {
 		t.Errorf("storage call = %+v", calls[0])
 	}
 
@@ -220,7 +222,8 @@ func TestHardDelete_StorageFailureLeavesADebt(t *testing.T) {
 // ─── helpers ────────────────────────────────────────────────────────
 
 type recordedDelete struct {
-	bucket, collection, key string
+	bucket string
+	path   storagepath.Path
 }
 
 type recordingStorage struct {
@@ -229,10 +232,10 @@ type recordingStorage struct {
 	err   error // returned by every DeleteObject when set
 }
 
-func (s *recordingStorage) DeleteObject(_ context.Context, _ string, bucket string, _ uuid.UUID, collection, key string) error {
+func (s *recordingStorage) DeleteObject(_ context.Context, _ string, bucket string, path storagepath.Path) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.calls = append(s.calls, recordedDelete{bucket: bucket, collection: collection, key: key})
+	s.calls = append(s.calls, recordedDelete{bucket: bucket, path: path})
 	return s.err
 }
 

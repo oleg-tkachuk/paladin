@@ -22,6 +22,7 @@ func storedIn(backendID, bucket string) *BucketRef {
 // objects from one binding places or anchors them there unless the test did
 // itself.
 func placedIn(obj Object, backendID, bucket string) Object {
+	obj = recorded(obj)
 	if obj.State == statemachine.StatePending {
 		if obj.Upload == nil {
 			obj.Upload = storedIn(backendID, bucket)
@@ -38,12 +39,12 @@ func placedIn(obj Object, backendID, bucket string) Object {
 // collection is bound to; an object placed nowhere has none to resolve.
 func TestStoredAtIsThePlacementNotTheBinding(t *testing.T) {
 	tenantID := uuid.New()
-	obj := Object{TenantID: tenantID, Collection: "docs", Key: "a.txt", Stored: storedIn("backend-old", "bucket-old")}
+	obj := recorded(Object{ObjectID: uuid.New(), TenantID: tenantID, Collection: "docs", Key: "a.txt", Stored: storedIn("backend-old", "bucket-old")})
 	at, err := StoredAt(obj, bucketgate.Read)
 	if err != nil {
 		t.Fatalf("StoredAt: %v", err)
 	}
-	want := Location{BackendID: "backend-old", TenantID: tenantID, Bucket: "bucket-old", Collection: "docs", Key: "a.txt"}
+	want := Location{BackendID: "backend-old", TenantID: tenantID, Bucket: "bucket-old", Collection: "docs", Key: "a.txt", Path: rowPath(t, obj)}
 	if at != want {
 		t.Fatalf("StoredAt = %+v, want %+v", at, want)
 	}
@@ -90,7 +91,10 @@ func TestDeletedBytesAt(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, bucket, err := deletedBytesAt(context.Background(), uuid.New(), tc.obj)
+			tenantID := uuid.New()
+			obj := tc.obj
+			obj.TenantID = tenantID
+			_, bucket, err := deletedBytesAt(context.Background(), tenantID, recorded(obj))
 			if !errors.Is(err, tc.wantErr) || bucket != tc.wantBucket {
 				t.Fatalf("deletedBytesAt = %q, %v; want %q, %v", bucket, err, tc.wantBucket, tc.wantErr)
 			}

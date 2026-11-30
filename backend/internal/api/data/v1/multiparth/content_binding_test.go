@@ -157,7 +157,7 @@ func TestCompleteDiscardsAMismatchedObject(t *testing.T) {
 	if !errors.Is(err, statemachine.ErrContentMismatch) {
 		t.Fatalf("err = %v, want the mismatch named", err)
 	}
-	if len(storage.deleted) != 1 || storage.deleted[0] != "photos/cat.jpg" {
+	if len(storage.deleted) != 1 || storage.deleted[0] != testRowPath(tid, testSessionObject).String() {
 		t.Fatalf("deleted %v, want the assembled object", storage.deleted)
 	}
 	if sm.failedReason != statemachine.FailedContentMismatch {

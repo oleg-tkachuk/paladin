@@ -90,12 +90,13 @@ INSERT INTO objects (
     id, tenant_id, collection_id, path, state,
     content_type, size_bytes, checksum_algorithm, checksum,
     metadata, tags, external_ref, presign_expires_at, public_url,
-    created_by_operation, upload_bucket_id
+    created_by_operation, upload_bucket_id, storage_key
 ) VALUES (
     $1, $2, $3, $4, $5::object_state,
     $6, $7, $8, $9,
     $10, $11, $12, $13, $14,
-    $15, $16
+    $15, $16,
+    $17
 )
 `
 
@@ -103,8 +104,9 @@ INSERT INTO objects (
 // collection_id is resolved by the caller via ResolveCollectionID, and
 // upload_bucket_id, the bucket an upload's URL is signed for (migration 113),
 // via ResolveUploadBucketID. A PENDING row anchored nowhere is refused
-// (objects_pending_anchored, 132).
-func (q *Queries) CreateObject(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, collectionID pgtype.UUID, path string, column5 ObjectState, contentType string, sizeBytes *int64, checksumAlgorithm int16, checksum *string, metadata []byte, tags []byte, externalRef *string, presignExpiresAt pgtype.Timestamptz, publicUrl string, createdByOperation pgtype.UUID, uploadBucketID pgtype.UUID) error {
+// (objects_pending_anchored, 132). storage_key is the path the row's bytes
+// are written at, chosen by the caller and never changed (ADR-0052).
+func (q *Queries) CreateObject(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, collectionID pgtype.UUID, path string, column5 ObjectState, contentType string, sizeBytes *int64, checksumAlgorithm int16, checksum *string, metadata []byte, tags []byte, externalRef *string, presignExpiresAt pgtype.Timestamptz, publicUrl string, createdByOperation pgtype.UUID, uploadBucketID pgtype.UUID, storageKey string) error {
 	_, err := q.db.Exec(ctx, createObject,
 		iD,
 		tenantID,
@@ -122,6 +124,7 @@ func (q *Queries) CreateObject(ctx context.Context, iD pgtype.UUID, tenantID pgt
 		publicUrl,
 		createdByOperation,
 		uploadBucketID,
+		storageKey,
 	)
 	return err
 }
@@ -483,7 +486,7 @@ func (q *Queries) HardDeleteObjectIfStillDeleted(ctx context.Context, iD pgtype.
 }
 
 const listHardDeletable = `-- name: ListHardDeletable :many
-SELECT o.id, o.tenant_id, o.path, o.resource_version,
+SELECT o.id, o.tenant_id, o.path, o.storage_key, o.resource_version,
        sb.name AS backend_name,
        b.name  AS bucket_name,
        k.name  AS collection_name,
@@ -516,6 +519,7 @@ type ListHardDeletableRow struct {
 	ID                 pgtype.UUID        `json:"id"`
 	TenantID           pgtype.UUID        `json:"tenant_id"`
 	Path               string             `json:"path"`
+	StorageKey         string             `json:"storage_key"`
 	ResourceVersion    int64              `json:"resource_version"`
 	BackendName        string             `json:"backend_name"`
 	BucketName         string             `json:"bucket_name"`
@@ -562,6 +566,7 @@ func (q *Queries) ListHardDeletable(ctx context.Context, terminatedAt pgtype.Tim
 			&i.ID,
 			&i.TenantID,
 			&i.Path,
+			&i.StorageKey,
 			&i.ResourceVersion,
 			&i.BackendName,
 			&i.BucketName,
@@ -851,7 +856,7 @@ func (q *Queries) LockObjectPath(ctx context.Context, lockKey int64) error {
 }
 
 const lookupObjectByID = `-- name: LookupObjectByID :one
-SELECT o.id, o.tenant_id, o.path, o.state, o.checksum_algorithm,
+SELECT o.id, o.tenant_id, o.path, o.storage_key, o.state, o.checksum_algorithm,
        c.name  AS collection_name,
        sb.name AS backend_name,
        bk.name AS bucket_name,
@@ -867,6 +872,7 @@ type LookupObjectByIDRow struct {
 	ID                pgtype.UUID `json:"id"`
 	TenantID          pgtype.UUID `json:"tenant_id"`
 	Path              string      `json:"path"`
+	StorageKey        string      `json:"storage_key"`
 	State             ObjectState `json:"state"`
 	ChecksumAlgorithm int16       `json:"checksum_algorithm"`
 	CollectionName    string      `json:"collection_name"`
@@ -886,6 +892,7 @@ type LookupObjectByIDRow struct {
 // checksum_algorithm tells a HEAD which stored checksum is the object's.
 // enabled, read_only and provision_state are the bucket gate's state
 // (bucketgate.State), for a worker that deletes the object's bytes.
+// storage_key is the path the bytes are at (ADR-0052).
 func (q *Queries) LookupObjectByID(ctx context.Context, id pgtype.UUID) (LookupObjectByIDRow, error) {
 	row := q.db.QueryRow(ctx, lookupObjectByID, id)
 	var i LookupObjectByIDRow
@@ -893,6 +900,7 @@ func (q *Queries) LookupObjectByID(ctx context.Context, id pgtype.UUID) (LookupO
 		&i.ID,
 		&i.TenantID,
 		&i.Path,
+		&i.StorageKey,
 		&i.State,
 		&i.ChecksumAlgorithm,
 		&i.CollectionName,

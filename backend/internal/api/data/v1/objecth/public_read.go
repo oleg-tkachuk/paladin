@@ -3,13 +3,13 @@ package objecth
 import (
 	"context"
 	"fmt"
-	"uuid"
 
 	"connectrpc.com/connect/v2"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/apiutil"
 	"github.com/oleg-tkachuk/paladin/backend/internal/publicread"
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 )
 
 // AdmitPublicUpload applies a public collection's rules to an object about
@@ -35,13 +35,13 @@ func AdmitPublicUpload(meta BucketMeta, key *string, contentType string) error {
 	return nil
 }
 
-// publicURL is the address of a new object at key, in a public collection;
-// "" elsewhere.
-func (h *Handler) publicURL(ctx context.Context, meta BucketMeta, tenantID uuid.UUID, collection, key string) (string, error) {
+// publicURL is the address of a new object's bytes at path, in a public
+// collection; "" elsewhere.
+func (h *Handler) publicURL(ctx context.Context, meta BucketMeta, path storagepath.Path) (string, error) {
 	if !meta.PublicRead {
 		return "", nil
 	}
-	u, err := h.storage.PublicURL(ctx, meta.BackendID, meta.BucketName, meta.PublicBaseURL, tenantID, collection, key)
+	u, err := h.storage.PublicURL(ctx, meta.BackendID, meta.BucketName, meta.PublicBaseURL, path)
 	if err != nil {
 		return "", rpcerr.New(connect.CodeInternal, fmt.Errorf("public url: %w", err))
 	}

@@ -724,7 +724,7 @@ func subSinkMatches(a, b *adminv1.EventSink) bool {
 //     on `seaweedfs.filer`.
 //  4. We deliberately SKIP the CompleteObject call. Promotion is
 //     supposed to be driven by the ingest pod consuming the
-//     filer event, looking up the row by composeKey, and calling
+//     filer event, looking up the row by its storage path, and calling
 //     PromoteToAvailable.
 //
 // This proves that everything between "client wrote bytes" and

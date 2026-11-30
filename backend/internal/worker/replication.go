@@ -49,6 +49,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
 	"github.com/oleg-tkachuk/paladin/backend/internal/filter/cel"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 )
 
 // Batching, claims and retry of the replication worker.
@@ -105,6 +106,18 @@ type ReplicationTarget struct {
 	TenantID   uuid.UUID
 	Collection string
 	Key        string
+	// Path is where the bytes are: the source object's recorded path
+	// (ADR-0052), or the replica's location in its destination, composed
+	// from the object's tenant, collection and key (ADR-0050).
+	Path storagepath.Path
+}
+
+// replicaPath is where an object's replica is in its destination: its
+// logical location, composed in the earlier layout whatever path the source
+// row records, so a newer object at the location replaces the replica in
+// place (ADR-0052).
+func replicaPath(c ReplicaClaim) (storagepath.Path, error) {
+	return storagepath.ComposePath(c.TenantID, c.Collection, c.Key)
 }
 
 // ReplicationSource lists buckets with replication enabled, and re-reads one
@@ -199,9 +212,11 @@ func (c ReplicaCopy) holds(dst pgtype.UUID, obj ReplicaObject) bool {
 // ReplicaObject is a claimed row's object as it is now: the fields the filter
 // reads, the bucket its collection is bound to, and its current byte write.
 type ReplicaObject struct {
-	Row       LifecycleObjectRow
-	BucketID  pgtype.UUID
-	WrittenAt time.Time
+	Row      LifecycleObjectRow
+	BucketID pgtype.UUID
+	// StorageKey is where the object's bytes are in its bucket (ADR-0052).
+	StorageKey string
+	WrittenAt  time.Time
 }
 
 // ReplicationWorker copies each replicated bucket's due objects. A nil
@@ -450,15 +465,27 @@ func (r *ReplicationWorker) copyObject(
 		r.release(ctx, log, pass, []ReplicaClaim{c})
 		return
 	}
+	srcPath, err := storagepath.StoredPath(c.TenantID, obj.StorageKey)
+	if err != nil {
+		log.Warn("the object records no path of its tenant; not copied", zap.Error(err))
+		r.retry(ctx, log, pass, c, err)
+		return
+	}
+	dstPath, err := replicaPath(c)
+	if err != nil {
+		log.Warn("the object's location composes no replica path; not copied", zap.Error(err))
+		r.retry(ctx, log, pass, c, err)
+		return
+	}
 	src := ReplicationTarget{
 		BackendID: route.bucket.BackendID, BucketName: route.bucket.BucketName,
-		TenantID: c.TenantID, Collection: c.Collection, Key: c.Key,
+		TenantID: c.TenantID, Collection: c.Collection, Key: c.Key, Path: srcPath,
 	}
 	dst := ReplicationTarget{
 		BackendID: route.dstBackend, BucketName: route.dstBucket,
-		TenantID: c.TenantID, Collection: c.Collection, Key: c.Key,
+		TenantID: c.TenantID, Collection: c.Collection, Key: c.Key, Path: dstPath,
 	}
-	err := r.Replicator.Replicate(ctx, src, dst, obj.Row.SizeBytes)
+	err = r.Replicator.Replicate(ctx, src, dst, obj.Row.SizeBytes)
 	switch {
 	case err == nil:
 		pass.copied++
@@ -516,10 +543,13 @@ func (r *ReplicationWorker) deletePurged(
 		r.release(ctx, log, pass, []ReplicaClaim{c})
 		return
 	}
-	err := r.Replicator.DeleteReplica(ctx, ReplicationTarget{
-		BackendID: route.dstBackend, BucketName: route.dstBucket,
-		TenantID: c.TenantID, Collection: c.Collection, Key: c.Key,
-	})
+	dstPath, err := replicaPath(c)
+	if err == nil {
+		err = r.Replicator.DeleteReplica(ctx, ReplicationTarget{
+			BackendID: route.dstBackend, BucketName: route.dstBucket,
+			TenantID: c.TenantID, Collection: c.Collection, Key: c.Key, Path: dstPath,
+		})
+	}
 	switch {
 	case err == nil:
 		pass.deleted++

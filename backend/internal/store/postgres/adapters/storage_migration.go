@@ -205,7 +205,7 @@ func (r *StorageMigrationRepo) ListMovable(ctx context.Context, at worker.Migrat
 		for _, row := range rows {
 			out = append(out, worker.MoveCandidate{
 				ID: uuidFrom(row.ID), Collection: row.CollectionName, Key: row.Path,
-				SizeBytes: row.SizeBytes, ETag: row.Etag, Trashed: row.Trashed,
+				StorageKey: row.StorageKey, SizeBytes: row.SizeBytes, ETag: row.Etag, Trashed: row.Trashed,
 				WrittenAt: timePtr(row.BytesWrittenAt),
 			})
 		}
@@ -308,7 +308,7 @@ func (r *StorageMigrationRepo) ListCleanable(ctx context.Context, at worker.Migr
 		}
 		out = make([]worker.ObjectRef, 0, len(rows))
 		for _, row := range rows {
-			out = append(out, worker.ObjectRef{Collection: row.CollectionName, Key: row.Path})
+			out = append(out, worker.ObjectRef{Collection: row.CollectionName, Key: row.Path, StorageKey: row.StorageKey})
 		}
 		return nil
 	})

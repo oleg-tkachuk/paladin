@@ -155,7 +155,7 @@ func seaweedFSEventType(srcType string) (EventType, bool) {
 const seaweedFSBucketsDir = "buckets/"
 
 // parseSeaweedFSPath extracts (tenant_id, collection, key) from the
-// full filer path. Layout (s3adapter.composeKey under the bucket):
+// full filer path. Layout (storagepath.Compose under the bucket):
 //
 //	/buckets/<bucket>/<tenant_uuid>/<collection segment>/<key...>
 //

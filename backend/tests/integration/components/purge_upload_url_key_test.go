@@ -80,8 +80,7 @@ func (s urlKeyStore) sign(t *testing.T, ctx context.Context, body []byte) signed
 	t.Helper()
 	sum := sha256.Sum256(body)
 	u, h, exp, err := s.objects.PresignPut(ctx, objecth.PresignPutArgs{
-		BackendID: s.f.backend, TenantID: s.f.tenantID, Bucket: s.f.bucket,
-		Collection: s.f.collection, Key: urlKeyPath, ContentType: urlKeyContentType,
+		BackendID: s.f.backend, Path: pathOf(s.f.tenantID, s.f.collection, urlKeyPath), Bucket: s.f.bucket, ContentType: urlKeyContentType,
 		SizeBytes: int64(len(body)), ChecksumAlgo: checksum.SHA256,
 		ChecksumValue: base64.StdEncoding.EncodeToString(sum[:]), TTL: urlKeyTTL,
 	})
@@ -113,7 +112,7 @@ func (p signedPut) put(t *testing.T, ctx context.Context) (int, string) {
 // etag is the ETag the bucket holds at urlKeyPath, or "" when the key is gone.
 func (s urlKeyStore) etag(t *testing.T, ctx context.Context) string {
 	t.Helper()
-	etag, _, _, _, err := s.objects.Head(ctx, s.f.backend, s.f.bucket, s.f.tenantID, s.f.collection, urlKeyPath, "")
+	etag, _, _, _, err := s.objects.Head(ctx, s.f.backend, s.f.bucket, pathOf(s.f.tenantID, s.f.collection, urlKeyPath), "")
 	if errors.Is(err, s3adapter.ErrObjectNotFound) {
 		return ""
 	}

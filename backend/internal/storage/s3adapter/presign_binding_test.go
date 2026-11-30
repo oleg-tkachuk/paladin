@@ -52,7 +52,7 @@ func TestPresignPutBindsTheBody(t *testing.T) {
 		t.Run(tc.algo, func(t *testing.T) {
 			c := clientWithCreds(t, fakeCreds{})
 			u, hdrs, _, err := c.PresignPut(context.Background(), objecth.PresignPutArgs{
-				TenantID: testTenant, Bucket: "b", Collection: "ok", Key: "k", ContentType: "image/png",
+				Bucket: "b", Path: pathOf(testTenant, "ok", "k"), ContentType: "image/png",
 				SizeBytes: 1234, ChecksumAlgo: tc.algo, ChecksumValue: tc.value, TTL: time.Minute,
 			})
 			if err != nil {
@@ -79,7 +79,7 @@ func TestPresignPutBindsTheBody(t *testing.T) {
 func TestPresignPutRefusesAMalformedChecksum(t *testing.T) {
 	c := clientWithCreds(t, fakeCreds{})
 	_, _, _, err := c.PresignPut(context.Background(), objecth.PresignPutArgs{
-		TenantID: testTenant, Bucket: "b", Collection: "ok", Key: "k", ContentType: "image/png",
+		Bucket: "b", Path: pathOf(testTenant, "ok", "k"), ContentType: "image/png",
 		SizeBytes: 1, ChecksumAlgo: checksum.SHA256, ChecksumValue: crc32cEmpty, TTL: time.Minute,
 	})
 	if err == nil {
@@ -93,7 +93,7 @@ func TestPresignPutSignsServerSideEncryption(t *testing.T) {
 		SSE: config.StorageBackendSSE{Type: "aws:kms", KeyID: "key-1"},
 	})
 	u, _, _, err := c.PresignPut(context.Background(), objecth.PresignPutArgs{
-		TenantID: testTenant, Bucket: "b", Collection: "ok", Key: "k", ContentType: "image/png",
+		Bucket: "b", Path: pathOf(testTenant, "ok", "k"), ContentType: "image/png",
 		SizeBytes: 1, ChecksumAlgo: checksum.SHA256, ChecksumValue: sha256Empty, TTL: time.Minute,
 	})
 	if err != nil {
@@ -150,7 +150,7 @@ func TestPresignPostIsAPolicyBindingTheBody(t *testing.T) {
 		t.Run(tc.algo, func(t *testing.T) {
 			c := clientWithCreds(t, fakeCreds{})
 			action, fields, exp, err := c.PresignPost(context.Background(), objecth.PresignPostArgs{
-				TenantID: testTenant, Bucket: "b", Collection: "ok", Key: "k", ContentType: "image/png",
+				Bucket: "b", Path: pathOf(testTenant, "ok", "k"), ContentType: "image/png",
 				SizeBytes: 4096, ChecksumAlgo: tc.algo, ChecksumValue: tc.value, TTL: time.Minute,
 			})
 			if err != nil {
@@ -166,7 +166,7 @@ func TestPresignPostIsAPolicyBindingTheBody(t *testing.T) {
 			if !hasCondition(conds, contentTypeField, "image/png") || !hasCondition(conds, tc.field, tc.value) {
 				t.Errorf("Content-Type or checksum not a condition: %v", conds)
 			}
-			if !hasCondition(conds, "key", mustComposeKey(t, testTenant, "ok", "k")) {
+			if !hasCondition(conds, "key", pathOf(testTenant, "ok", "k").String()) {
 				t.Errorf("key not bound: %v", conds)
 			}
 			if fields[contentTypeField] != "image/png" || fields[tc.field] != tc.value {
@@ -181,7 +181,7 @@ func TestPresignPostIsAPolicyBindingTheBody(t *testing.T) {
 
 func TestPresignPartBindsLengthAndChecksum(t *testing.T) {
 	c := clientWithCreds(t, fakeCreds{})
-	u, hdrs, _, err := c.PresignPart(context.Background(), "b", testTenant, "up-1", "ok", "k",
+	u, hdrs, _, err := c.PresignPart(context.Background(), "b", pathOf(testTenant, "ok", "k"), "up-1",
 		multiparth.PartBinding{Number: 2, SizeBytes: 5 << 20, ChecksumAlgo: checksum.CRC32C, ChecksumValue: crc32cEmpty}, time.Minute)
 	if err != nil {
 		t.Fatal(err)
@@ -198,7 +198,7 @@ func TestPresignPartBindsLengthAndChecksum(t *testing.T) {
 func TestPresignGetIfMatch(t *testing.T) {
 	c := clientWithCreds(t, fakeCreds{})
 	u, hdrs, _, err := c.PresignGet(context.Background(), objecth.PresignGetArgs{
-		TenantID: testTenant, Bucket: "b", Collection: "ok", Key: "k", TTL: time.Minute, IfMatch: "abc123",
+		Bucket: "b", Path: pathOf(testTenant, "ok", "k"), TTL: time.Minute, IfMatch: "abc123",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -208,7 +208,7 @@ func TestPresignGetIfMatch(t *testing.T) {
 	}
 
 	u, hdrs, _, err = c.PresignGet(context.Background(), objecth.PresignGetArgs{
-		TenantID: testTenant, Bucket: "b", Collection: "ok", Key: "k", TTL: time.Minute,
+		Bucket: "b", Path: pathOf(testTenant, "ok", "k"), TTL: time.Minute,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -223,14 +223,14 @@ func TestPresignGetIfMatch(t *testing.T) {
 func TestMultipartCarriesChecksums(t *testing.T) {
 	f := newFakeS3(t)
 	c := newTestClient(t, f.srv.URL)
-	if _, err := c.InitiateMultipart(testCtx, "b", testTenant, "ok", "k", "image/png", "", checksum.SHA256); err != nil {
+	if _, err := c.InitiateMultipart(testCtx, "b", pathOf(testTenant, "ok", "k"), "image/png", "", checksum.SHA256); err != nil {
 		t.Fatal(err)
 	}
 	creates := f.requestsFor(http.MethodPost, "")
 	if len(creates) == 0 || creates[len(creates)-1].Header.Get("X-Amz-Checksum-Algorithm") != "SHA256" {
 		t.Fatalf("CreateMultipartUpload did not name the algorithm: %+v", creates)
 	}
-	if _, _, err := c.CompleteMultipart(testCtx, "b", testTenant, fakeUploadID, "ok", "k", checksum.SHA256,
+	if _, _, err := c.CompleteMultipart(testCtx, "b", pathOf(testTenant, "ok", "k"), fakeUploadID, checksum.SHA256,
 		[]multiparth.PartETag{{PartNumber: 1, ETag: "e1", ChecksumValue: sha256Empty}}); err != nil {
 		t.Fatal(err)
 	}

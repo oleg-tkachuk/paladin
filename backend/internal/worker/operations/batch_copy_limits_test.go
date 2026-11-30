@@ -36,7 +36,7 @@ func (r *limitsCopyRepo) FindByIDs(context.Context, uuid.UUID, []uuid.UUID) ([]o
 			// Placed where the source collection is bound (LookupBucket).
 			src.Stored = &objecth.BucketRef{BackendID: "be", Bucket: "src-bucket", State: bucketgate.State{Enabled: true, ProvisionState: bucketgate.ProvisionReady}}
 		}
-		out[i] = src
+		out[i] = recorded(src)
 	}
 	return out, nil
 }

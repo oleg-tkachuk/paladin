@@ -4,18 +4,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"uuid"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/storage/s3adapter"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
 )
 
 // replicaStore is the part of s3adapter.ObjectRouter replication uses.
 type replicaStore interface {
 	Replicate(ctx context.Context, src, dst objecth.Location, sizeBytes int64) error
-	Head(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, collection, key, checksumAlgo string) (string, int64, string, string, error)
-	DeleteObject(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, collection, key string) error
+	Head(ctx context.Context, backendID, bucket string, path storagepath.Path, checksumAlgo string) (string, int64, string, string, error)
+	DeleteObject(ctx context.Context, backendID, bucket string, path storagepath.Path) error
 }
 
 // storageReplicator adapts the storage router to worker.StorageReplicator,
@@ -59,7 +59,7 @@ func (r storageReplicator) Replicate(ctx context.Context, src, dst worker.Replic
 // SourceMissing HEADs the source: the router answers ErrStoredObjectNotFound
 // only once the bucket is confirmed reachable.
 func (r storageReplicator) SourceMissing(ctx context.Context, src worker.ReplicationTarget) (bool, error) {
-	_, _, _, _, err := r.s.Head(ctx, src.BackendID, src.BucketName, src.TenantID, src.Collection, src.Key, "")
+	_, _, _, _, err := r.s.Head(ctx, src.BackendID, src.BucketName, src.Path, "")
 	switch {
 	case err == nil:
 		return false, nil
@@ -74,7 +74,7 @@ func (r storageReplicator) SourceMissing(ctx context.Context, src worker.Replica
 // absent key with success, so a replica already gone is no failure; a failure
 // the SDK would retry is worker.ErrCopyTransient.
 func (r storageReplicator) DeleteReplica(ctx context.Context, dst worker.ReplicationTarget) error {
-	err := r.s.DeleteObject(ctx, dst.BackendID, dst.BucketName, dst.TenantID, dst.Collection, dst.Key)
+	err := r.s.DeleteObject(ctx, dst.BackendID, dst.BucketName, dst.Path)
 	switch {
 	case err == nil:
 		return nil
@@ -88,6 +88,6 @@ func (r storageReplicator) DeleteReplica(ctx context.Context, dst worker.Replica
 func replicaLoc(t worker.ReplicationTarget) objecth.Location {
 	return objecth.Location{
 		BackendID: t.BackendID, Bucket: t.BucketName, TenantID: t.TenantID,
-		Collection: t.Collection, Key: t.Key,
+		Collection: t.Collection, Key: t.Key, Path: t.Path,
 	}
 }

@@ -150,7 +150,7 @@ func (wr workerReplication) settled(t *testing.T, ctx context.Context) {
 
 func (wr workerReplication) dst(key string) objecth.Location {
 	return objecth.Location{
-		BackendID: wr.dstBackend, Bucket: wr.dstBucket, TenantID: wr.f.tenantID, Collection: wr.f.collection, Key: key,
+		BackendID: wr.dstBackend, Bucket: wr.dstBucket, TenantID: wr.f.tenantID, Collection: wr.f.collection, Key: key, Path: pathOf(wr.f.tenantID, wr.f.collection, key),
 	}
 }
 
@@ -212,7 +212,7 @@ func TestReplicationWorkerCopiesAcrossBackends(t *testing.T) {
 		t.Errorf("the purged object's row is still there")
 	}
 	d := wr.dst("docs/single.txt")
-	if _, _, _, _, err := wr.router.Head(ctx, d.BackendID, d.Bucket, d.TenantID, d.Collection, d.Key, ""); !errors.Is(err, objecth.ErrStoredObjectNotFound) {
+	if _, _, _, _, err := wr.router.Head(ctx, d.BackendID, d.Bucket, pathOf(d.TenantID, d.Collection, d.Key), ""); !errors.Is(err, objecth.ErrStoredObjectNotFound) {
 		t.Errorf("HEAD of the purged object's replica = %v, want not found", err)
 	}
 	if got := wr.read(t, wr.dst("docs/multi.bin")); !bytes.Equal(got, multi) {
@@ -231,7 +231,7 @@ func putSingle(t *testing.T, reg *s3adapter.BackendRegistry, backend, bucket str
 	}
 	sum := sha256.Sum256(body)
 	url, headers, _, err := c.PresignPut(ctx, objecth.PresignPutArgs{
-		BackendID: backend, TenantID: tenant, Bucket: bucket, Collection: collection, Key: key,
+		BackendID: backend, Path: pathOf(tenant, collection, key), Bucket: bucket,
 		ContentType: "text/plain", SizeBytes: int64(len(body)), TTL: replicationPresignTTL,
 		ChecksumAlgo: checksum.SHA256, ChecksumValue: base64.StdEncoding.EncodeToString(sum[:]),
 	})

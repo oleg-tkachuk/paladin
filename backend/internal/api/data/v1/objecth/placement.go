@@ -19,7 +19,7 @@ import (
 type Placement struct {
 	BackendID   string
 	Bucket      string
-	StoragePath string // "<tenant>/<collection segment>/<key>" (storagepath.Compose)
+	StoragePath string // the path the object's row records (ADR-0052)
 }
 
 // placementFor builds obj's placement from the bucket its bytes are in
@@ -27,8 +27,8 @@ type Placement struct {
 // a PENDING upload, placed nowhere yet, the bucket its URL was signed for
 // (Object.Upload), where the bytes land. An object with neither has no
 // placement to report: nil, not a half-empty one. Nor has an object whose
-// key predates the key contract: its key composes to no path of its own
-// (storagepath.Compose refuses it).
+// recorded path is no path of its own (storagepath.StoredPath refuses it),
+// such as one whose key predates the key contract.
 func placementFor(ctx context.Context, tenantID uuid.UUID, obj *Object) *Placement {
 	ref := obj.Stored
 	if ref == nil {
@@ -38,16 +38,16 @@ func placementFor(ctx context.Context, tenantID uuid.UUID, obj *Object) *Placeme
 		return nil
 	}
 	backendID, bucket := ref.BackendID, ref.Bucket
-	path, err := storagepath.Compose(tenantID, obj.Collection, obj.Key)
+	path, err := storagepath.StoredPath(tenantID, obj.StorageKey)
 	if err != nil {
-		logger.FromContext(ctx).Warn("object key is outside the key contract; reporting no placement",
+		logger.FromContext(ctx).Warn("object records no path of its own; reporting no placement",
 			zap.String(fieldCollection, obj.Collection), zap.String(fieldObjectID, obj.ObjectID.String()), zap.Error(err))
 		return nil
 	}
 	return &Placement{
 		BackendID:   backendID,
 		Bucket:      bucket,
-		StoragePath: path,
+		StoragePath: path.String(),
 	}
 }
 

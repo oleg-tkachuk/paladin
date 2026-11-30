@@ -11,6 +11,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
 	"github.com/oleg-tkachuk/paladin/backend/internal/storage/s3adapter"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 )
 
@@ -25,8 +26,8 @@ import (
 // from AWS error types in the persistence layer, which is what the stub this
 // replaced was written to avoid.
 type HeadProber interface {
-	Head(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, collection, key, checksumAlgo string) (etag string, sizeBytes int64, checksum, sequencer string, err error)
-	DeleteObject(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, collection, key string) error
+	Head(ctx context.Context, backendID, bucket string, path storagepath.Path, checksumAlgo string) (etag string, sizeBytes int64, checksum, sequencer string, err error)
+	DeleteObject(ctx context.Context, backendID, bucket string, path storagepath.Path) error
 }
 
 // ReconcilerProbe satisfies worker.StorageProbe and eventingest.StorageProbe.
@@ -94,9 +95,12 @@ type probedBytes struct {
 // when the backend holds nothing there.
 func (r *ReconcilerProbe) headAt(ctx context.Context, backend, bucket string, row sqlc.LookupObjectByIDRow) (probedBytes, bool, error) {
 	var b probedBytes
-	var err error
-	b.etag, b.size, b.checksum, b.sequencer, err = r.head.Head(ctx, backend, bucket, uuidFrom(row.TenantID),
-		row.CollectionName, row.Path, checksumAlgoName(row.ChecksumAlgorithm))
+	path, err := storagepath.StoredPath(uuidFrom(row.TenantID), row.StorageKey)
+	if err != nil {
+		return probedBytes{}, false, err
+	}
+	b.etag, b.size, b.checksum, b.sequencer, err = r.head.Head(ctx, backend, bucket, path,
+		checksumAlgoName(row.ChecksumAlgorithm))
 	if err != nil {
 		// HEAD failure is "not found" if the storage adapter signals 404 via
 		// the standard not-found error wrapping; treat as not-found here.
@@ -137,7 +141,11 @@ func (r *ReconcilerProbe) DeleteByObjectID(ctx context.Context, objectID uuid.UU
 	}); err != nil {
 		return err
 	}
-	return r.head.DeleteObject(ctx, anchor.BackendName, anchor.BucketName, uuidFrom(row.TenantID), row.CollectionName, row.Path)
+	path, err := storagepath.StoredPath(uuidFrom(row.TenantID), row.StorageKey)
+	if err != nil {
+		return err
+	}
+	return r.head.DeleteObject(ctx, anchor.BackendName, anchor.BucketName, path)
 }
 
 // isNotFoundErr reports whether a HEAD failure means the object genuinely is

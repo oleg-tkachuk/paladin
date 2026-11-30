@@ -22,7 +22,7 @@ func (c storageCopier) CopyObject(ctx context.Context, src, dst worker.CopyLocat
 // DeleteObject removes one physical object — used by the migration cleanup
 // phase to delete the old (shared) copies after the retention window.
 func (c storageCopier) DeleteObject(ctx context.Context, loc worker.CopyLocation) error {
-	return c.s.DeleteObject(ctx, loc.BackendID, loc.Bucket, loc.TenantID, loc.Collection, loc.Key)
+	return c.s.DeleteObject(ctx, loc.BackendID, loc.Bucket, loc.Path)
 }
 
 // HeadObject returns the physical size of one object — used by the verify phase
@@ -31,7 +31,7 @@ func (c storageCopier) DeleteObject(ctx context.Context, loc worker.CopyLocation
 // the bucket there) is reported as worker.ErrObjectMissing, which the rollback
 // acts on; anything else stays an error it retries.
 func (c storageCopier) HeadObject(ctx context.Context, loc worker.CopyLocation) (int64, error) {
-	_, size, _, _, err := c.s.Head(ctx, loc.BackendID, loc.Bucket, loc.TenantID, loc.Collection, loc.Key, "")
+	_, size, _, _, err := c.s.Head(ctx, loc.BackendID, loc.Bucket, loc.Path, "")
 	if errors.Is(err, objecth.ErrStoredObjectNotFound) {
 		return size, fmt.Errorf("%w: %w", worker.ErrObjectMissing, err)
 	}
@@ -42,7 +42,7 @@ func (c storageCopier) HeadObject(ctx context.Context, loc worker.CopyLocation) 
 // records of its copy in the target, and the verify compares against. A
 // confirmed miss is worker.ErrObjectMissing, as for HeadObject.
 func (c storageCopier) ObjectETag(ctx context.Context, loc worker.CopyLocation) (string, error) {
-	etag, _, _, _, err := c.s.Head(ctx, loc.BackendID, loc.Bucket, loc.TenantID, loc.Collection, loc.Key, "")
+	etag, _, _, _, err := c.s.Head(ctx, loc.BackendID, loc.Bucket, loc.Path, "")
 	if errors.Is(err, objecth.ErrStoredObjectNotFound) {
 		return "", fmt.Errorf("%w: %w", worker.ErrObjectMissing, err)
 	}
@@ -56,5 +56,6 @@ func objLoc(l worker.CopyLocation) objecth.Location {
 		Bucket:     l.Bucket,
 		Collection: l.Collection,
 		Key:        l.Key,
+		Path:       l.Path,
 	}
 }

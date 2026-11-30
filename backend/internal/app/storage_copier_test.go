@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"testing"
-	"uuid"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
 )
 
@@ -18,7 +18,7 @@ type headOnly struct {
 	err  error
 }
 
-func (h headOnly) Head(context.Context, string, string, uuid.UUID, string, string, string) (string, int64, string, string, error) {
+func (h headOnly) Head(context.Context, string, string, storagepath.Path, string) (string, int64, string, string, error) {
 	return h.etag, 0, "", "", h.err
 }
 

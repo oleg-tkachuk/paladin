@@ -75,8 +75,8 @@ func newPlacementFixture() placementFixture {
 		State: statemachine.StateAvailable, SizeBytes: 10, ContentType: "application/pdf",
 	}
 	page := []Object{
-		{ObjectID: uuid.New(), TenantID: tenantID, Collection: "docs", Key: "public/a.txt", Tags: map[string]string{}, Stored: storedIn("backend-list", "bucket-list")},
-		{ObjectID: uuid.New(), TenantID: tenantID, Collection: "docs", Key: "private/b.txt", Tags: map[string]string{}, Stored: storedIn("backend-list", "bucket-list")},
+		recorded(Object{ObjectID: uuid.New(), TenantID: tenantID, Collection: "docs", Key: "public/a.txt", Tags: map[string]string{}, Stored: storedIn("backend-list", "bucket-list")}),
+		recorded(Object{ObjectID: uuid.New(), TenantID: tenantID, Collection: "docs", Key: "private/b.txt", Tags: map[string]string{}, Stored: storedIn("backend-list", "bucket-list")}),
 	}
 	return placementFixture{tenantID: tenantID, repo: &placementRepo{listRepo: listRepo{page: page}, obj: obj}}
 }
@@ -91,11 +91,13 @@ func (f placementFixture) as(kind auth.PrincipalKind, roles ...string) context.C
 	})
 }
 
-func (f placementFixture) wantPlacement(t *testing.T, key string) Placement {
+// wantPlacement is obj's placement: the path its row records (ADR-0052),
+// which is not the one its collection and key compose.
+func (f placementFixture) wantPlacement(t *testing.T, obj Object) Placement {
 	t.Helper()
 	return Placement{
 		BackendID: "backend-list", Bucket: "bucket-list",
-		StoragePath: f.tenantID.String() + "/docs/" + key,
+		StoragePath: rowKey(obj),
 	}
 }
 
@@ -164,11 +166,11 @@ func TestPlacementGate(t *testing.T) {
 						t.Errorf("%s[%d]: no placement for a caller allowed ReadObjectPlacement", rpc, i)
 						continue
 					}
-					key := f.repo.obj.Key
+					obj := f.repo.obj
 					if rpc == "ListObjects" {
-						key = f.repo.page[i].Key
+						obj = f.repo.page[i]
 					}
-					if want := f.wantPlacement(t, key); *p != want {
+					if want := f.wantPlacement(t, obj); *p != want {
 						t.Errorf("%s[%d]: placement = %+v, want %+v", rpc, i, *p, want)
 					}
 				}
@@ -196,7 +198,7 @@ when { resource has key && resource.key like "public/*" };
 	}
 	for _, o := range objs {
 		allowed := strings.HasPrefix(o.Key, "public/")
-		if allowed && (o.Placement == nil || *o.Placement != f.wantPlacement(t, o.Key)) {
+		if allowed && (o.Placement == nil || *o.Placement != f.wantPlacement(t, o)) {
 			t.Errorf("%s: placement = %+v, want it", o.Key, o.Placement)
 		}
 		if !allowed && o.Placement != nil {

@@ -85,6 +85,9 @@ func (r *ObjectRepo) CreateObject(ctx context.Context, args objecth.CreateObject
 	if _, err := storagepath.Compose(args.TenantID, args.Collection, args.Key); err != nil {
 		return objecth.Object{}, fmt.Errorf("create object: %w", err)
 	}
+	if args.Path.IsZero() {
+		return objecth.Object{}, fmt.Errorf("create object: %w", ErrNoObjectPath)
+	}
 	objectID := uuid.NewV7()
 	// Under the path lock, so a purge of bytes a deleted object left at this
 	// path cannot delete this one's (package objectpath).
@@ -125,6 +128,7 @@ func (r *ObjectRepo) CreateObject(ctx context.Context, args objecth.CreateObject
 		args.PublicURL,
 		pgUUID(args.CreatedByOperation),
 		uploadBucketID,
+		args.Path.String(),
 	); err != nil {
 		return objecth.Object{}, fmt.Errorf("create object: %w", err)
 	}
@@ -133,6 +137,10 @@ func (r *ObjectRepo) CreateObject(ctx context.Context, args objecth.CreateObject
 	}
 	return r.getByID(ctx, args.TenantID, objectID)
 }
+
+// ErrNoObjectPath is a new object created without the path its bytes are
+// written at (objecth.NewObjectPath).
+var ErrNoObjectPath = errors.New("the object names no path for its bytes")
 
 // ErrNoUploadBucket is an upload whose URL names no bucket. Its PENDING row
 // would be anchored nowhere, which the schema refuses
@@ -813,14 +821,14 @@ func (r *ObjectRepo) EnqueuePurgeTx(ctx context.Context, tx pgx.Tx, p objecth.Pu
 	qtx := r.q.WithTx(tx)
 	if err := qtx.InsertPendingPurge(ctx,
 		pgUUID(p.PurgeID), pgUUID(p.TenantID), pgUUID(p.ObjectID),
-		p.BackendID, p.BucketName, p.Collection, p.Key,
+		p.BackendID, p.BucketName, p.Collection, p.Key, p.StorageKey,
 	); err != nil {
 		return fmt.Errorf("enqueue purge: %w", err)
 	}
 	copies, err := purgedebt.RecordMigrationCopies(ctx, qtx, purgedebt.Purge{
 		TenantID: p.TenantID, ObjectID: p.ObjectID,
 		BackendID: p.BackendID, Bucket: p.BucketName,
-		Collection: p.Collection, Key: p.Key,
+		Collection: p.Collection, Key: p.Key, StorageKey: p.StorageKey,
 	})
 	if err != nil {
 		return fmt.Errorf("enqueue purge: %w", err)
@@ -968,6 +976,7 @@ func objectFromSQLC(o sqlc.Object, collectionName string) objecth.Object {
 		TenantID:              uuidFrom(o.TenantID),
 		Collection:            collectionName,
 		Key:                   o.Path,
+		StorageKey:            o.StorageKey,
 		State:                 statemachine.State(string(o.State)),
 		ContentType:           o.ContentType,
 		SizeBytes:             size,

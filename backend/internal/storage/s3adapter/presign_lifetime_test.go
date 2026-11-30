@@ -101,16 +101,16 @@ func TestPresignedURLsAreBoundedBySessionCredentials(t *testing.T) {
 
 	sign := map[string]func() (string, time.Time, error){
 		"get": func() (string, time.Time, error) {
-			u, _, exp, err := c.PresignGet(ctx, objecth.PresignGetArgs{TenantID: tenant, Bucket: "b", Collection: "ok", Key: "k", TTL: 24 * time.Hour})
+			u, _, exp, err := c.PresignGet(ctx, objecth.PresignGetArgs{Bucket: "b", Path: pathOf(tenant, "ok", "k"), TTL: 24 * time.Hour})
 			return u, exp, err
 		},
 		"put": func() (string, time.Time, error) {
-			u, _, exp, err := c.PresignPut(ctx, objecth.PresignPutArgs{TenantID: tenant, Bucket: "b", Collection: "ok", Key: "k", ContentType: "text/plain",
+			u, _, exp, err := c.PresignPut(ctx, objecth.PresignPutArgs{Bucket: "b", Path: pathOf(tenant, "ok", "k"), ContentType: "text/plain",
 				SizeBytes: 5, ChecksumAlgo: checksum.SHA256, ChecksumValue: testChecksum, TTL: 24 * time.Hour})
 			return u, exp, err
 		},
 		"part": func() (string, time.Time, error) {
-			u, _, exp, err := c.PresignPart(ctx, "b", tenant, "upload-1", "ok", "k",
+			u, _, exp, err := c.PresignPart(ctx, "b", pathOf(tenant, "ok", "k"), "upload-1",
 				multiparth.PartBinding{Number: 1, SizeBytes: 5, ChecksumAlgo: checksum.SHA256, ChecksumValue: testChecksum}, 24*time.Hour)
 			return u, exp, err
 		},
@@ -136,7 +136,7 @@ func TestPresignedURLsAreBoundedBySessionCredentials(t *testing.T) {
 func TestReportedExpiryIsTheSignedOne(t *testing.T) {
 	c := clientWithCreds(t, fakeCreds{})
 	u, _, exp, err := c.PresignGet(context.Background(), objecth.PresignGetArgs{
-		TenantID: testTenant, Bucket: "b", Collection: "ok", Key: "k", TTL: 15 * time.Minute,
+		Bucket: "b", Path: pathOf(testTenant, "ok", "k"), TTL: 15 * time.Minute,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -189,7 +189,7 @@ func TestSignedURLExpiry(t *testing.T) {
 func TestPresignGetSignsCacheControl(t *testing.T) {
 	c := clientWithCreds(t, fakeCreds{})
 	u, _, _, err := c.PresignGet(context.Background(), objecth.PresignGetArgs{
-		TenantID: testTenant, Bucket: "b", Collection: "ok", Key: "k", TTL: 15 * time.Minute,
+		Bucket: "b", Path: pathOf(testTenant, "ok", "k"), TTL: 15 * time.Minute,
 	})
 	if err != nil {
 		t.Fatal(err)

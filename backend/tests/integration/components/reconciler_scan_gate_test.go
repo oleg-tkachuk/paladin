@@ -8,12 +8,12 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"uuid"
 
 	"go.uber.org/zap"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
 	"github.com/oleg-tkachuk/paladin/backend/internal/storage/s3adapter"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/adapters"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
@@ -37,14 +37,14 @@ type absentHead struct {
 	heads []string
 }
 
-func (h *absentHead) Head(_ context.Context, _, bucket string, _ uuid.UUID, _, _, _ string) (string, int64, string, string, error) {
+func (h *absentHead) Head(_ context.Context, _ string, bucket string, path storagepath.Path, _ string) (string, int64, string, string, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.heads = append(h.heads, bucket)
 	return "", 0, "", "", fmt.Errorf("head: %w", s3adapter.ErrObjectNotFound)
 }
 
-func (h *absentHead) DeleteObject(context.Context, string, string, uuid.UUID, string, string) error {
+func (h *absentHead) DeleteObject(context.Context, string, string, storagepath.Path) error {
 	return nil
 }
 

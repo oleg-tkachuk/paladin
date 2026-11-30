@@ -34,7 +34,7 @@ type fakeObjectStore struct {
 }
 
 func storeKey(l worker.CopyLocation) string {
-	return fmt.Sprintf("%s|%s/%s/%s", l.Bucket, l.TenantID, l.Collection, l.Key)
+	return fmt.Sprintf("%s|%s", l.Bucket, l.Path)
 }
 
 func (s *fakeObjectStore) put(l worker.CopyLocation, size int64) {
@@ -160,7 +160,7 @@ func (f publicMigrationFixture) addCollection(t *testing.T, ctx context.Context,
 		SELECT $1, c.id, $3, 'AVAILABLE', 'image/png', $4, c.bucket_id FROM collections c
 		 WHERE c.tenant_id = $1 AND c.name = $2`,
 		f.tenant, name, key, size)
-	f.store.put(worker.CopyLocation{BackendID: f.backend, TenantID: f.tenant, Bucket: bucket, Collection: name, Key: key}, size)
+	f.store.put(worker.CopyLocation{BackendID: f.backend, TenantID: f.tenant, Bucket: bucket, Collection: name, Key: key, Path: pathOf(f.tenant, name, key)}, size)
 }
 
 // start records the migration the way MigrateTenantStorageLayout does, from
@@ -271,7 +271,7 @@ func TestStorageMigrationLeavesPublicCollectionsInPlace(t *testing.T) {
 		if got := f.layout(t, ctx); got != "dedicated" {
 			t.Errorf("storage_layout = %s, want dedicated", got)
 		}
-		photo := worker.CopyLocation{BackendID: f.backend, TenantID: f.tenant, Bucket: f.public, Collection: "photos", Key: "obj-1"}
+		photo := worker.CopyLocation{BackendID: f.backend, TenantID: f.tenant, Bucket: f.public, Collection: "photos", Key: "obj-1", Path: pathOf(f.tenant, "photos", "obj-1")}
 		if !f.store.has(photo) {
 			t.Error("the public object is gone from its bucket")
 		}

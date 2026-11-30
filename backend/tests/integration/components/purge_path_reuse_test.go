@@ -37,7 +37,7 @@ func TestPurgeDrainerSparesAReusedPath(t *testing.T) {
 
 	repo := adapters.NewObjectRepo(sqlc.New(pool), pool)
 	newer, err := repo.CreateObject(ctx, objecth.CreateObjectArgs{
-		TenantID: f.tenantID, Collection: f.collection, Key: orphanPath,
+		TenantID: f.tenantID, Collection: f.collection, Key: orphanPath, Path: pathOf(f.tenantID, f.collection, orphanPath),
 		PresignExpiresAt: time.Now().Add(time.Hour), UploadBackendID: f.backend, UploadBucket: f.bucket,
 	})
 	if err != nil {
@@ -86,7 +86,7 @@ func TestObjectInsertWaitsForAPurgeOfItsPath(t *testing.T) {
 	f := seedFixture(t, ctx, pool)
 	repo := adapters.NewObjectRepo(sqlc.New(pool), pool)
 	args := objecth.CreateObjectArgs{
-		TenantID: f.tenantID, Collection: f.collection, Key: orphanPath,
+		TenantID: f.tenantID, Collection: f.collection, Key: orphanPath, Path: pathOf(f.tenantID, f.collection, orphanPath),
 		PresignExpiresAt: time.Now().Add(time.Hour), UploadBackendID: f.backend, UploadBucket: f.bucket,
 	}
 

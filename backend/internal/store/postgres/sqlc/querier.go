@@ -148,13 +148,14 @@ type Querier interface {
 	// They exist because the abort-debt trigger (010) has to write a
 	// self-sufficient row: when the session is removed by a cascade from objects,
 	// the object row is already gone and a join for the key returns nothing.
-	CreateMultipartUpload(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, objectID pgtype.UUID, storageUploadID string, partSizeBytes int64, totalParts int32, name string, name_2 string, initiatedBySubject string, initiatedByKind string, collectionName string, path string) error
+	CreateMultipartUpload(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, objectID pgtype.UUID, storageUploadID string, partSizeBytes int64, totalParts int32, name string, name_2 string, initiatedBySubject string, initiatedByKind string, collectionName string, path string, storageKey string) error
 	// Object queries.
 	// collection_id is resolved by the caller via ResolveCollectionID, and
 	// upload_bucket_id, the bucket an upload's URL is signed for (migration 113),
 	// via ResolveUploadBucketID. A PENDING row anchored nowhere is refused
-	// (objects_pending_anchored, 132).
-	CreateObject(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, collectionID pgtype.UUID, path string, column5 ObjectState, contentType string, sizeBytes *int64, checksumAlgorithm int16, checksum *string, metadata []byte, tags []byte, externalRef *string, presignExpiresAt pgtype.Timestamptz, publicUrl string, createdByOperation pgtype.UUID, uploadBucketID pgtype.UUID) error
+	// (objects_pending_anchored, 132). storage_key is the path the row's bytes
+	// are written at, chosen by the caller and never changed (ADR-0052).
+	CreateObject(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, collectionID pgtype.UUID, path string, column5 ObjectState, contentType string, sizeBytes *int64, checksumAlgorithm int16, checksum *string, metadata []byte, tags []byte, externalRef *string, presignExpiresAt pgtype.Timestamptz, publicUrl string, createdByOperation pgtype.UUID, uploadBucketID pgtype.UUID, storageKey string) error
 	// Long-running operation queries.
 	CreateOperation(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, type_ string, state OperationState, metadata []byte, initiatorSubject string) error
 	// v2 storage_backends queries — full CRUD over the now-first-class entity.
@@ -337,7 +338,8 @@ type Querier interface {
 	// write a replica of it must match:
 	// bytes_written_at, which every promote sets, or for a row promoted before
 	// migration 111 its first commit. Every column cel.ObjectVars projects, so
-	// the bucket's filter sees what a ListObjects filter sees.
+	// the bucket's filter sees what a ListObjects filter sees. storage_key is
+	// where the source's bytes are (ADR-0052).
 	GetReplicaObjects(ctx context.Context, ids []pgtype.UUID) ([]GetReplicaObjectsRow, error)
 	GetStorageBackendV2(ctx context.Context, name string) (GetStorageBackendV2Row, error)
 	// A finished migration may outlive either bucket (migration 135): its names
@@ -440,14 +442,15 @@ type Querier interface {
 	// stay pinned behind the bucket gate. Only while the bound bucket is one of
 	// the two: a public collection never moves, and its bucket is neither.
 	// migration_copy marks the debts as the migration's: they announce nothing.
-	InsertMigrationPurgeDebts(ctx context.Context, objectID pgtype.UUID, collectionName string, path string, boundBackendName string, boundBucketName string, tenantID pgtype.UUID, owingStates []string) (int64, error)
+	InsertMigrationPurgeDebts(ctx context.Context, objectID pgtype.UUID, collectionName string, path string, storageKey string, boundBackendName string, boundBucketName string, tenantID pgtype.UUID, owingStates []string) (int64, error)
 	// ObjectVersion queries — immutable history rows. Populated by the
 	// promotion path when the parent bucket has versioning_enabled = true.
 	InsertObjectVersion(ctx context.Context, iD pgtype.UUID, objectID pgtype.UUID, isDeleteMarker bool, storagePath string, sizeBytes *int64, etag *string, checksumAlgorithm int16, checksum *string, checksumPartSizeBytes *int64, contentType *string, metadata []byte, tags []byte) error
 	// Purge debt: the retry handle for bytes whose DB row is already gone.
 	// See ADR-0017 and migrations/001_initial_schema.sql: storage_path is
 	// denormalised here because the object row is gone before the purge runs.
-	InsertPendingPurge(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, objectID pgtype.UUID, name string, name_2 string, collectionName string, path string) error
+	// storage_key is the deleted row's: the path its bytes are at (ADR-0052).
+	InsertPendingPurge(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, objectID pgtype.UUID, name string, name_2 string, collectionName string, path string, storageKey string) error
 	// parent_id is the token this one was rotated from, NULL for a login. The
 	// oauth_* columns record the OAuth grant, NULL for a console login.
 	InsertRefreshToken(ctx context.Context, iD pgtype.UUID, userID pgtype.UUID, tenantID pgtype.UUID, familyID pgtype.UUID, issuedAt pgtype.Timestamptz, expiresAt pgtype.Timestamptz, parentID pgtype.UUID, oauthClientID *string, oauthAudience *string, oauthScopes []string) error
@@ -754,6 +757,7 @@ type Querier interface {
 	// checksum_algorithm tells a HEAD which stored checksum is the object's.
 	// enabled, read_only and provision_state are the bucket gate's state
 	// (bucketgate.State), for a worker that deletes the object's bytes.
+	// storage_key is the path the bytes are at (ADR-0052).
 	LookupObjectByID(ctx context.Context, id pgtype.UUID) (LookupObjectByIDRow, error)
 	// Used by resource-name resolution: collections/{b}/objects-by-key/{path} → id.
 	// The anchor_* columns name the bucket the object's upload URL was signed

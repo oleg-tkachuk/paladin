@@ -28,7 +28,7 @@ func (q *Queries) BackoffMultipartAbortDebt(ctx context.Context, iD pgtype.UUID,
 
 const claimDueMultipartAborts = `-- name: ClaimDueMultipartAborts :many
 
-SELECT d.id, d.tenant_id, d.object_id, d.collection_name, d.path,
+SELECT d.id, d.tenant_id, d.object_id, d.collection_name, d.path, d.storage_key,
        d.storage_upload_id, d.attempts,
        sb.name AS backend_name,
        b.name  AS bucket_name,
@@ -51,6 +51,7 @@ type ClaimDueMultipartAbortsRow struct {
 	ObjectID        pgtype.UUID `json:"object_id"`
 	CollectionName  string      `json:"collection_name"`
 	Path            string      `json:"path"`
+	StorageKey      string      `json:"storage_key"`
 	StorageUploadID string      `json:"storage_upload_id"`
 	Attempts        int32       `json:"attempts"`
 	BackendName     string      `json:"backend_name"`
@@ -84,6 +85,7 @@ func (q *Queries) ClaimDueMultipartAborts(ctx context.Context, deferredBucketIds
 			&i.ObjectID,
 			&i.CollectionName,
 			&i.Path,
+			&i.StorageKey,
 			&i.StorageUploadID,
 			&i.Attempts,
 			&i.BackendName,
@@ -118,12 +120,14 @@ const createMultipartUpload = `-- name: CreateMultipartUpload :exec
 
 INSERT INTO multipart_uploads (
     id, tenant_id, object_id, storage_upload_id, part_size_bytes, total_parts,
-    bucket_id, initiated_by_subject, initiated_by_kind, collection_name, path
+    bucket_id, initiated_by_subject, initiated_by_kind, collection_name, path,
+    storage_key
 ) VALUES ($1, $2, $3, $4, $5, $6,
           (SELECT b.id FROM buckets b
              JOIN storage_backends sb ON sb.id = b.backend_id
             WHERE sb.name = $7 AND b.name = $8),
-          $9, $10, $11, $12)
+          $9, $10, $11, $12,
+          $13)
 `
 
 // Multipart upload queries.
@@ -135,7 +139,7 @@ INSERT INTO multipart_uploads (
 // They exist because the abort-debt trigger (010) has to write a
 // self-sufficient row: when the session is removed by a cascade from objects,
 // the object row is already gone and a join for the key returns nothing.
-func (q *Queries) CreateMultipartUpload(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, objectID pgtype.UUID, storageUploadID string, partSizeBytes int64, totalParts int32, name string, name_2 string, initiatedBySubject string, initiatedByKind string, collectionName string, path string) error {
+func (q *Queries) CreateMultipartUpload(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, objectID pgtype.UUID, storageUploadID string, partSizeBytes int64, totalParts int32, name string, name_2 string, initiatedBySubject string, initiatedByKind string, collectionName string, path string, storageKey string) error {
 	_, err := q.db.Exec(ctx, createMultipartUpload,
 		iD,
 		tenantID,
@@ -149,6 +153,7 @@ func (q *Queries) CreateMultipartUpload(ctx context.Context, iD pgtype.UUID, ten
 		initiatedByKind,
 		collectionName,
 		path,
+		storageKey,
 	)
 	return err
 }
@@ -180,7 +185,7 @@ SELECT m.id, m.storage_upload_id,
        sb.name AS backend_name,
        b.name  AS bucket_name,
        k.name  AS collection_name,
-       o.id AS object_id, o.tenant_id, o.path,
+       o.id AS object_id, o.tenant_id, o.path, m.storage_key,
        b.id AS bucket_id, sb.enabled, sb.read_only, b.provision_state
 FROM multipart_uploads m
 JOIN objects o           ON o.id = m.object_id
@@ -204,6 +209,7 @@ type ListStaleMultipartUploadsRow struct {
 	ObjectID        pgtype.UUID `json:"object_id"`
 	TenantID        pgtype.UUID `json:"tenant_id"`
 	Path            string      `json:"path"`
+	StorageKey      string      `json:"storage_key"`
 	BucketID        pgtype.UUID `json:"bucket_id"`
 	Enabled         bool        `json:"enabled"`
 	ReadOnly        bool        `json:"read_only"`
@@ -240,6 +246,7 @@ func (q *Queries) ListStaleMultipartUploads(ctx context.Context, createdAt pgtyp
 			&i.ObjectID,
 			&i.TenantID,
 			&i.Path,
+			&i.StorageKey,
 			&i.BucketID,
 			&i.Enabled,
 			&i.ReadOnly,

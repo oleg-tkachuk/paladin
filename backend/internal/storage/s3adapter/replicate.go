@@ -71,7 +71,7 @@ func (r *ObjectRouter) Replicate(ctx context.Context, src, dst objecth.Location,
 		}
 		return err
 	}
-	_, got, _, _, err := c.Head(ctx, dst.Bucket, dst.TenantID, dst.Collection, dst.Key, "")
+	_, got, _, _, err := c.Head(ctx, dst.Bucket, dst.Path, "")
 	if err != nil {
 		return fmt.Errorf("replica: read back the copy: %w", err)
 	}
@@ -92,7 +92,7 @@ func (r *ObjectRouter) replicaStream(ctx context.Context, src, dst objecth.Locat
 	if err != nil {
 		return fmt.Errorf("replica: destination backend: %w", err)
 	}
-	fullKey, err := composeKey(src.TenantID, src.Collection, src.Key)
+	fullKey, err := keyOf(src.Path)
 	if err != nil {
 		return fmt.Errorf("replica: source key: %w", err)
 	}
@@ -111,7 +111,7 @@ func (r *ObjectRouter) replicaStream(ctx context.Context, src, dst objecth.Locat
 		return fmt.Errorf("%w: source holds %d bytes, the row %d", ErrReplicaMismatch, *out.ContentLength, sizeBytes)
 	}
 
-	w, err := dstC.OpenWithHeaders(ctx, dst.Bucket, dst.TenantID, dst.Collection, dst.Key, sourceHeaders(out), sizeBytes)
+	w, err := dstC.OpenWithHeaders(ctx, dst.Bucket, dst.Path, sourceHeaders(out), sizeBytes)
 	if err != nil {
 		return destinationErr("open destination", err)
 	}
@@ -172,7 +172,7 @@ func destinationErr(step string, err error) error {
 // discardReplica deletes a replica that failed verification and returns
 // mismatch, with the delete's failure when it fails too.
 func (c *Client) discardReplica(ctx context.Context, dst objecth.Location, mismatch error) error {
-	if err := c.DeleteObject(ctx, dst.Bucket, dst.TenantID, dst.Collection, dst.Key); err != nil {
+	if err := c.DeleteObject(ctx, dst.Bucket, dst.Path); err != nil {
 		return fmt.Errorf("%w (removing the replica failed too: %w)", mismatch, err)
 	}
 	return mismatch

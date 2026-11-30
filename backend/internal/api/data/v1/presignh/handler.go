@@ -49,8 +49,10 @@ type Storage interface {
 
 // ObjectRef is the slice of an object row a presign needs.
 type ObjectRef struct {
-	Collection  string
-	Key         string
+	Collection string
+	Key        string
+	// StorageKey is where the row records the object's bytes (ADR-0052).
+	StorageKey  string
 	State       string
 	ContentType string
 	// SizeBytes is the size the object was registered with; nil when the row
@@ -167,12 +169,12 @@ func (h *Handler) PresignGet(ctx context.Context, collection, objectIDStr string
 	}
 	// Signed for the bucket the bytes are in, which the collection's binding
 	// need not be (ADR-0051).
-	at, err := obj.Stored.At(tenantID, collection, key, bucketgate.Read)
+	at, err := obj.Stored.At(tenantID, collection, key, obj.StorageKey, bucketgate.Read)
 	if err != nil {
 		return "", nil, time.Time{}, objecth.MapResolveErr(err)
 	}
 	args := objecth.PresignGetArgs{
-		BackendID: at.BackendID, TenantID: tenantID, Bucket: at.Bucket, Collection: collection, Key: key,
+		BackendID: at.BackendID, Bucket: at.Bucket, Path: at.Path,
 		TTL: ttl, ContentDisposition: disposition,
 	}
 	if requireETagMatch {
@@ -264,9 +266,9 @@ func (h *Handler) RegenerateUploadURL(ctx context.Context, collection, objectIDS
 		return UploadURL{}, err
 	}
 	url, headers, expires, err := h.storage.PresignPut(ctx, objecth.PresignPutArgs{
-		BackendID: at.BackendID, TenantID: tenantID, Bucket: at.Bucket,
-		Collection: collection, Key: key, ContentType: obj.ContentType,
-		SizeBytes: *obj.SizeBytes, ChecksumAlgo: obj.ChecksumAlgo, ChecksumValue: obj.ChecksumValue,
+		BackendID: at.BackendID, Bucket: at.Bucket, Path: at.Path,
+		ContentType: obj.ContentType,
+		SizeBytes:   *obj.SizeBytes, ChecksumAlgo: obj.ChecksumAlgo, ChecksumValue: obj.ChecksumValue,
 		TTL: ttl,
 	})
 	if err != nil {
@@ -292,7 +294,7 @@ func (h *Handler) RegenerateUploadURL(ctx context.Context, collection, objectIDS
 // migration empties that bucket, expiring by its write deadline, past which
 // it is refused (objecth.ErrWritesClosed) and the client starts a new upload.
 func (h *Handler) anchoredPut(ctx context.Context, tenantID uuid.UUID, obj ObjectRef, ttl time.Duration) (objecth.Location, time.Duration, error) {
-	at, err := obj.Upload.At(tenantID, obj.Collection, obj.Key, bucketgate.BytesWrite)
+	at, err := obj.Upload.At(tenantID, obj.Collection, obj.Key, obj.StorageKey, bucketgate.BytesWrite)
 	if err != nil {
 		if errors.Is(err, objecth.ErrNotStored) {
 			return objecth.Location{}, 0, rpcerr.New(connect.CodeInternal, fmt.Errorf("pending object: %w", objecth.ErrNotAnchored))

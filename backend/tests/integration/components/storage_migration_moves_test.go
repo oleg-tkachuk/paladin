@@ -17,6 +17,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/eventingest"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
 	"github.com/oleg-tkachuk/paladin/backend/internal/storage/s3adapter"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/adapters"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
@@ -41,8 +42,8 @@ const (
 // content a location holds as its ETag, the one the worker's Identity reads.
 type contentHead struct{ s *fakeObjectStore }
 
-func (h contentHead) Head(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, collection, key, _ string) (string, int64, string, string, error) {
-	l := worker.CopyLocation{BackendID: backendID, TenantID: tenantID, Bucket: bucket, Collection: collection, Key: key}
+func (h contentHead) Head(ctx context.Context, backendID string, bucket string, path storagepath.Path, _ string) (string, int64, string, string, error) {
+	l := worker.CopyLocation{BackendID: backendID, Bucket: bucket, Path: path}
 	size, ok := h.s.sizeOf(l)
 	if !ok {
 		return "", 0, "", "", s3adapter.ErrObjectNotFound
@@ -51,8 +52,8 @@ func (h contentHead) Head(ctx context.Context, backendID, bucket string, tenantI
 	return etag, size, "", "", err
 }
 
-func (h contentHead) DeleteObject(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, collection, key string) error {
-	return h.s.DeleteObject(ctx, worker.CopyLocation{BackendID: backendID, TenantID: tenantID, Bucket: bucket, Collection: collection, Key: key})
+func (h contentHead) DeleteObject(ctx context.Context, backendID string, bucket string, path storagepath.Path) error {
+	return h.s.DeleteObject(ctx, worker.CopyLocation{BackendID: backendID, Bucket: bucket, Path: path})
 }
 
 // moveWorker is the migration worker over the fake store.
@@ -124,7 +125,7 @@ func (f publicMigrationFixture) registerUpload(t *testing.T, ctx context.Context
 	t.Helper()
 	size := lateSize
 	obj, err := adapters.NewObjectRepo(sqlc.New(f.pool), f.pool).CreateObject(ctx, objecth.CreateObjectArgs{
-		TenantID: f.tenant, Collection: "docs", Key: key, ContentType: "text/plain", SizeBytes: &size,
+		TenantID: f.tenant, Collection: "docs", Key: key, Path: pathOf(f.tenant, "docs", key), ContentType: "text/plain", SizeBytes: &size,
 		PresignExpiresAt: time.Now().Add(movesURLWindow), UploadBackendID: f.backend, UploadBucket: bucket,
 	})
 	if err != nil {

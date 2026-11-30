@@ -41,9 +41,9 @@ func TestMultipartSessionAnchorsBackend(t *testing.T) {
 		 SELECT sb.id, $2, $3 FROM storage_backends sb WHERE sb.name = $1`, anchorBackend, anchorBucket, f.tenantID)
 	objectID := uuid.NewV7()
 	sess, err := repo.InitiateSession(ctx, multiparth.InitiateArgs{
-		TenantID:      f.tenantID,
-		Collection:    f.collection,
-		Key:           "mpu-" + uuid.New().String()[:8],
+		TenantID:   f.tenantID,
+		Collection: f.collection,
+		Key:        "mpu-" + uuid.New().String()[:8], Path: pathOf(f.tenantID, f.collection, "mpu-"+uuid.New().String()[:8]),
 		ContentType:   "application/octet-stream",
 		TotalParts:    2,
 		PartSizeBytes: 5 << 20,
@@ -90,7 +90,7 @@ func TestMultipartSessionCarriesTheAnchoredBucketsGateState(t *testing.T) {
 	mustExec(t, ctx, pool, `UPDATE buckets SET constraints = jsonb_build_object('MaxParts', $2::int)
 		WHERE name = $1`, anchorBucket, anchoredMaxParts)
 	sess, err := repo.InitiateSession(ctx, multiparth.InitiateArgs{
-		TenantID: f.tenantID, Collection: f.collection, Key: "mpu-" + uuid.New().String()[:8],
+		TenantID: f.tenantID, Collection: f.collection, Key: "mpu-" + uuid.New().String()[:8], Path: pathOf(f.tenantID, f.collection, "mpu-"+uuid.New().String()[:8]),
 		ContentType: "application/octet-stream", TotalParts: 2, PartSizeBytes: 5 << 20, SizeHint: 6 << 20,
 	}, uuid.NewV7(), "storage-upload-rebound", anchorBackend, anchorBucket)
 	if err != nil {

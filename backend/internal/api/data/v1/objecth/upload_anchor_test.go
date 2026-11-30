@@ -9,6 +9,7 @@ import (
 	"connectrpc.com/connect/v2"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 )
 
 // openState is a bucket gate state that admits everything.
@@ -28,7 +29,7 @@ type headAtBucket struct {
 	looked  []string
 }
 
-func (s *headAtBucket) Head(_ context.Context, _, bucket string, _ uuid.UUID, _, _, _ string) (string, int64, string, string, error) {
+func (s *headAtBucket) Head(_ context.Context, _ string, bucket string, path storagepath.Path, _ string) (string, int64, string, string, error) {
 	s.looked = append(s.looked, bucket)
 	b, ok := s.objects[bucket]
 	if !ok {
@@ -38,10 +39,10 @@ func (s *headAtBucket) Head(_ context.Context, _, bucket string, _ uuid.UUID, _,
 }
 
 func anchoredUpload(state bucketgate.State) Object {
-	return Object{
+	return recorded(Object{
 		ObjectID: uuid.NewV7(), TenantID: uuid.New(), Collection: "docs", Key: "a.txt",
 		Upload: &BucketRef{BackendID: anchorBackend, Bucket: anchoredBucket, State: state},
-	}
+	})
 }
 
 // A completion reads the upload's bytes in the bucket its URL was signed for

@@ -52,7 +52,7 @@ func TestPublicObjectRoundTripOnSeaweedFS(t *testing.T) {
 	sum := sha256.Sum256(body)
 
 	putURL, headers, _, err := objects.PresignPut(ctx, objecth.PresignPutArgs{
-		BackendID: backendID, TenantID: tenant, Bucket: bucket, Collection: collection, Key: key,
+		BackendID: backendID, Path: pathOf(tenant, collection, key), Bucket: bucket,
 		ContentType: "image/jpeg", SizeBytes: int64(len(body)),
 		ChecksumAlgo: checksum.SHA256, ChecksumValue: base64.StdEncoding.EncodeToString(sum[:]),
 		TTL: presignTTL, CacheControl: publicread.DefaultCacheControl,
@@ -77,7 +77,7 @@ func TestPublicObjectRoundTripOnSeaweedFS(t *testing.T) {
 		t.Fatalf("signed PUT answered %d", resp.StatusCode)
 	}
 
-	publicURL, err := objects.PublicURL(ctx, backendID, bucket, "", tenant, collection, key)
+	publicURL, err := objects.PublicURL(ctx, backendID, bucket, "", pathOf(tenant, collection, key))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestPublicObjectRoundTripOnSeaweedFS(t *testing.T) {
 		t.Errorf("Cache-Control = %q, want %q", cc, publicread.DefaultCacheControl)
 	}
 
-	if err := objects.DeleteObject(ctx, backendID, bucket, tenant, collection, key); err != nil {
+	if err := objects.DeleteObject(ctx, backendID, bucket, pathOf(tenant, collection, key)); err != nil {
 		t.Fatal(err)
 	}
 	gone, err := http.Get(publicURL) //nolint:noctx // as above

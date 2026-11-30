@@ -20,9 +20,14 @@ import (
 
 // ─── fakes (only the methods copyOne touches do real work) ───────────────
 
-type copyFakeRepo struct{ created objecth.Object }
+type copyFakeRepo struct {
+	created objecth.Object
+	// args is what the last CreateObject was called with.
+	args objecth.CreateObjectArgs
+}
 
-func (f *copyFakeRepo) CreateObject(context.Context, objecth.CreateObjectArgs) (objecth.Object, error) {
+func (f *copyFakeRepo) CreateObject(_ context.Context, args objecth.CreateObjectArgs) (objecth.Object, error) {
+	f.args = args
 	return f.created, nil
 }
 
@@ -92,12 +97,13 @@ type copyFakeStorage struct {
 	copyErr error
 	// deleted records each DeleteObject's bucket and key.
 	deleted []string
-	// from records each CopyObject's source.
-	from []objecth.Location
+	// from and to record each CopyObject's source and destination.
+	from, to []objecth.Location
 }
 
-func (f *copyFakeStorage) CopyObject(_ context.Context, src, _ objecth.Location) error {
+func (f *copyFakeStorage) CopyObject(_ context.Context, src, dst objecth.Location) error {
 	f.from = append(f.from, src)
+	f.to = append(f.to, dst)
 	return f.copyErr
 }
 func (*copyFakeStorage) PresignPut(context.Context, objecth.PresignPutArgs) (string, map[string]string, time.Time, error) {
@@ -109,11 +115,11 @@ func (*copyFakeStorage) PresignPost(context.Context, objecth.PresignPostArgs) (s
 func (*copyFakeStorage) PresignGet(context.Context, objecth.PresignGetArgs) (string, map[string]string, time.Time, error) {
 	panic("unused")
 }
-func (*copyFakeStorage) Head(context.Context, string, string, uuid.UUID, string, string, string) (string, int64, string, string, error) {
+func (*copyFakeStorage) Head(context.Context, string, string, storagepath.Path, string) (string, int64, string, string, error) {
 	panic("unused")
 }
-func (f *copyFakeStorage) DeleteObject(_ context.Context, _, bucket string, _ uuid.UUID, collection, key string) error {
-	f.deleted = append(f.deleted, bucket+"|"+collection+"/"+key)
+func (f *copyFakeStorage) DeleteObject(_ context.Context, _ string, bucket string, path storagepath.Path) error {
+	f.deleted = append(f.deleted, bucket+"|"+path.String())
 	return nil
 }
 
@@ -150,8 +156,8 @@ func (noAdoption) AdoptPending(context.Context, uuid.UUID, uuid.UUID, uuid.UUID,
 }
 
 func availableSrc() objecth.Object {
-	return objecth.Object{ObjectID: uuid.New(), State: statemachine.StateAvailable, Key: "k",
-		Stored: &objecth.BucketRef{BackendID: "be", Bucket: "src-bucket", State: bucketgate.State{Enabled: true, ProvisionState: bucketgate.ProvisionReady}}}
+	return recorded(objecth.Object{ObjectID: uuid.New(), State: statemachine.StateAvailable, Key: "k",
+		Stored: &objecth.BucketRef{BackendID: "be", Bucket: "src-bucket", State: bucketgate.State{Enabled: true, ProvisionState: bucketgate.ProvisionReady}}})
 }
 
 // Storage copy fails → compensate by DiscardFailed; the returned error names
@@ -163,7 +169,7 @@ func TestCopyOneCompensatesOnStorageFailure(t *testing.T) {
 		Storage:     &copyFakeStorage{copyErr: errors.New("s3 down")},
 		Transitions: tr,
 	}
-	err := e.copyOne(context.Background(), copyJob{args: batchh.BatchCopyArgs{TenantID: uuid.New()}, src: availableSrc(), dstKey: "k"})
+	err := e.copyOne(context.Background(), copyJob{args: batchh.BatchCopyArgs{TenantID: uuid.New(), DstCollection: "dst"}, src: availableSrc(), dstKey: "k"})
 	if err == nil || !strings.Contains(err.Error(), "storage copy") {
 		t.Fatalf("want storage copy error, got %v", err)
 	}
@@ -184,7 +190,7 @@ func TestCopyOneDoubleFailureSurfacesBoth(t *testing.T) {
 		Storage:     &copyFakeStorage{copyErr: errors.New("s3 down")},
 		Transitions: tr,
 	}
-	err := e.copyOne(context.Background(), copyJob{args: batchh.BatchCopyArgs{TenantID: uuid.New()}, src: availableSrc(), dstKey: "k"})
+	err := e.copyOne(context.Background(), copyJob{args: batchh.BatchCopyArgs{TenantID: uuid.New(), DstCollection: "dst"}, src: availableSrc(), dstKey: "k"})
 	if err == nil {
 		t.Fatal("want error")
 	}
@@ -209,7 +215,7 @@ func TestExecuteRefusesWithoutPendingTTL(t *testing.T) {
 	}
 }
 
-func (*copyFakeStorage) PublicURL(context.Context, string, string, string, uuid.UUID, string, string) (string, error) {
+func (*copyFakeStorage) PublicURL(context.Context, string, string, string, storagepath.Path) (string, error) {
 	return "", nil
 }
 
@@ -226,7 +232,7 @@ func TestCopyOneRefusesANonCanonicalDestinationKey(t *testing.T) {
 	// the key length limit; that item fails, not the store's write.
 	overLong := "backup/" + strings.Repeat("k", storagepath.MaxKeyBytes)
 	for _, key := range []string{"backup//k", "backup/../k", "k/", overLong} {
-		err := e.copyOne(context.Background(), copyJob{args: batchh.BatchCopyArgs{TenantID: uuid.New()}, src: availableSrc(), dstKey: key})
+		err := e.copyOne(context.Background(), copyJob{args: batchh.BatchCopyArgs{TenantID: uuid.New(), DstCollection: "dst"}, src: availableSrc(), dstKey: key})
 		if !errors.Is(err, storagepath.ErrNotCanonical) {
 			t.Errorf("dstKey %q: err = %v, want a key refusal", key, err)
 		}
@@ -241,7 +247,7 @@ func TestCopyOneReadsTheSourcesPlacement(t *testing.T) {
 	e := &BatchCopyExecutor{Objects: &copyFakeRepo{created: objecth.Object{ObjectID: uuid.New()}}, Storage: st, Transitions: &copyFakeTransitioner{}}
 	src := availableSrc()
 	src.Stored = &objecth.BucketRef{BackendID: "be-old", Bucket: "old", State: bucketgate.State{Enabled: true, ProvisionState: bucketgate.ProvisionReady}}
-	if err := e.copyOne(context.Background(), copyJob{args: batchh.BatchCopyArgs{TenantID: uuid.New()}, src: src, dstKey: "k"}); err != nil {
+	if err := e.copyOne(context.Background(), copyJob{args: batchh.BatchCopyArgs{TenantID: uuid.New(), DstCollection: "dst"}, src: src, dstKey: "k"}); err != nil {
 		t.Fatalf("copyOne: %v", err)
 	}
 	if len(st.from) != 1 || st.from[0].BackendID != "be-old" || st.from[0].Bucket != "old" {
@@ -252,7 +258,7 @@ func TestCopyOneReadsTheSourcesPlacement(t *testing.T) {
 	unplaced.Stored = nil
 	st = &copyFakeStorage{}
 	e.Storage = st
-	err := e.copyOne(context.Background(), copyJob{args: batchh.BatchCopyArgs{TenantID: uuid.New()}, src: unplaced, dstKey: "k"})
+	err := e.copyOne(context.Background(), copyJob{args: batchh.BatchCopyArgs{TenantID: uuid.New(), DstCollection: "dst"}, src: unplaced, dstKey: "k"})
 	if !errors.Is(err, objecth.ErrNotStored) || len(st.from) != 0 {
 		t.Fatalf("a source placed nowhere: err = %v after %d copies, want ErrNotStored and none", err, len(st.from))
 	}
@@ -264,7 +270,7 @@ func TestCopyOneReadsTheSourcesPlacement(t *testing.T) {
 func TestCopyOnePromotesInTheDestinationSettled(t *testing.T) {
 	tr := &copyFakeTransitioner{}
 	e := &BatchCopyExecutor{Objects: &copyFakeRepo{created: objecth.Object{ObjectID: uuid.New()}}, Storage: &copyFakeStorage{}, Transitions: tr}
-	job := copyJob{args: batchh.BatchCopyArgs{TenantID: uuid.New()}, src: availableSrc(), dstKey: "k",
+	job := copyJob{args: batchh.BatchCopyArgs{TenantID: uuid.New(), DstCollection: "dst"}, src: availableSrc(), dstKey: "k",
 		to: objecth.Location{BackendID: "be-1", Bucket: "shared", Collection: "dst", Key: "k"}}
 	if err := e.fill(context.Background(), job, uuid.New()); err != nil {
 		t.Fatalf("fill: %v", err)

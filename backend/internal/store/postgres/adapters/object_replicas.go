@@ -97,8 +97,9 @@ func (r *ReplicaRepo) ReplicaObjects(ctx context.Context, ids []uuid.UUID) (map[
 				ExternalRef:     derefStr(row.ExternalRef),
 				ResourceVersion: row.ResourceVersion,
 			},
-			BucketID:  row.BucketID,
-			WrittenAt: timeFrom(row.WrittenAt),
+			BucketID:   row.BucketID,
+			StorageKey: row.StorageKey,
+			WrittenAt:  timeFrom(row.WrittenAt),
 		}
 	}
 	return out, nil

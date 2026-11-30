@@ -22,7 +22,7 @@ import (
 // then: a backend that cannot be reached says so instead.
 func TestRestoreChecksTheObjectsBytes(t *testing.T) {
 	t.Parallel()
-	obj := Object{ObjectID: uuid.New(), Collection: "docs", Key: "a.txt", Stored: storedIn("backend-7", "bucket-7")}
+	obj := recorded(Object{ObjectID: uuid.New(), Collection: "docs", Key: "a.txt", Stored: storedIn("backend-7", "bucket-7")})
 	for name, tc := range map[string]struct {
 		headErr    error
 		wantCode   connect.Code

@@ -49,8 +49,10 @@ func mustTick(t *testing.T, w *ReplicationWorker) {
 	}
 }
 
-// A queued object is copied to the same tenant, collection and key in the
-// destination, at the row's size, and its replica recorded.
+// A queued object is copied from the path its row records to the same
+// tenant, collection and key in the destination — composed there, whatever
+// layout the source row records (ADR-0052) — at the row's size, and its
+// replica recorded.
 func TestReplicationCopiesTheObjectKeyAndSize(t *testing.T) {
 	store := newFakeReplicaStore()
 	obj := store.write("docs/report.pdf")
@@ -64,12 +66,14 @@ func TestReplicationCopiesTheObjectKeyAndSize(t *testing.T) {
 	want := ReplicationTarget{
 		BackendID: gateDstBackend, BucketName: gateDstBucket,
 		TenantID: store.tenant, Collection: passCollection, Key: obj.Row.Key,
+		Path: mustComposePath(t, store.tenant, passCollection, obj.Row.Key),
 	}
 	if c.dst != want {
 		t.Errorf("dst = %+v, want %+v", c.dst, want)
 	}
-	if c.src.BackendID != passBackend || c.src.BucketName != passBucket || c.src.Key != obj.Row.Key {
-		t.Errorf("src = %+v", c.src)
+	if c.src.BackendID != passBackend || c.src.BucketName != passBucket || c.src.Key != obj.Row.Key ||
+		c.src.Path.String() != obj.StorageKey {
+		t.Errorf("src = %+v, want it at the row's %s", c.src, obj.StorageKey)
 	}
 	if c.size != obj.Row.SizeBytes {
 		t.Errorf("size = %d, want %d", c.size, obj.Row.SizeBytes)
@@ -360,6 +364,7 @@ func TestReplicationDeletesAPurgedObjectsReplica(t *testing.T) {
 	want := ReplicationTarget{
 		BackendID: gateDstBackend, BucketName: gateDstBucket,
 		TenantID: store.tenant, Collection: passCollection, Key: "a",
+		Path: mustComposePath(t, store.tenant, passCollection, "a"),
 	}
 	if len(rep.deleted) != 1 || rep.deleted[0] != want {
 		t.Errorf("deletes = %+v, want one at %+v", rep.deleted, want)

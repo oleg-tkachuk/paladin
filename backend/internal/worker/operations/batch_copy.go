@@ -254,11 +254,15 @@ func (e *BatchCopyExecutor) copyOne(ctx context.Context, job copyJob) error {
 		return fmt.Errorf("source bytes: %w", err)
 	}
 	job.from = from
+	if job.to.Path, err = objecth.NewObjectPath(job.args.TenantID, job.args.DstCollection, job.dstKey); err != nil {
+		return fmt.Errorf("%s: %w", objecth.FieldDestinationKey, err)
+	}
 
 	dst, err := e.Objects.CreateObject(ctx, objecth.CreateObjectArgs{
 		TenantID:           job.args.TenantID,
 		Collection:         job.args.DstCollection,
 		Key:                job.dstKey,
+		Path:               job.to.Path,
 		ContentType:        job.src.ContentType,
 		SizeBytes:          &job.src.SizeBytes,
 		Metadata:           copyMap(job.src.Metadata),
@@ -373,6 +377,11 @@ func (e *BatchCopyExecutor) adoptPending(ctx context.Context, job copyJob, dst o
 		return inProgress
 	}
 	logAdopted(e.Logger, job.op, job.src.ObjectID, dst.ObjectID, creator)
+	// The adopted row's bytes go where it records them, not where this run
+	// would have put a row of its own (ADR-0052).
+	if job.to.Path, err = storagepath.StoredPath(job.args.TenantID, dst.StorageKey); err != nil {
+		return fmt.Errorf("destination key %q: %w", job.dstKey, err)
+	}
 	return e.fill(ctx, job, dst.ObjectID)
 }
 

@@ -14,6 +14,7 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/adapters"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
@@ -27,8 +28,8 @@ import (
 
 // abortCall is one AbortMultipart the storage double received.
 type abortCall struct {
-	backend, bucket, storageUploadID, collection, key string
-	tenant                                            uuid.UUID
+	backend, bucket, storageUploadID string
+	path                             storagepath.Path
 }
 
 // recordingAborter records aborts, failing the first `failures` of them.
@@ -38,10 +39,10 @@ type recordingAborter struct {
 	calls    []abortCall
 }
 
-func (a *recordingAborter) AbortMultipart(_ context.Context, backend, bucket string, tenant uuid.UUID, storageUploadID, collection, key string) error {
+func (a *recordingAborter) AbortMultipart(_ context.Context, backend string, bucket string, path storagepath.Path, storageUploadID string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.calls = append(a.calls, abortCall{backend, bucket, storageUploadID, collection, key, tenant})
+	a.calls = append(a.calls, abortCall{backend, bucket, storageUploadID, path})
 	if len(a.calls) <= a.failures {
 		return errors.New("backend unreachable")
 	}
@@ -145,7 +146,7 @@ func TestMultipartReaperAbortsStaleSessions(t *testing.T) {
 	if got := countWhere(t, ctx, pool, sessionsByID, fresh.upload); got != 1 {
 		t.Errorf("fresh session rows = %d, want 1", got)
 	}
-	want := abortCall{stale.backend, stale.bucket, stale.storageID, stale.collect, stale.path, stale.tenant}
+	want := abortCall{stale.backend, stale.bucket, stale.storageID, pathOf(stale.tenant, stale.collect, stale.path)}
 	if len(aborter.calls) != 1 || aborter.calls[0] != want {
 		t.Errorf("aborts = %+v, want only %+v", aborter.calls, want)
 	}
@@ -232,7 +233,7 @@ func TestMultipartAbortDrainerSettlesOnceTheAbortLands(t *testing.T) {
 	if got := countWhere(t, ctx, pool, debtByStorage, s.storageID); got != 0 {
 		t.Errorf("debt rows = %d, want 0", got)
 	}
-	want := abortCall{s.backend, s.bucket, s.storageID, s.collect, s.path, s.tenant}
+	want := abortCall{s.backend, s.bucket, s.storageID, pathOf(s.tenant, s.collect, s.path)}
 	if len(aborter.calls) != 2 || aborter.calls[1] != want {
 		t.Errorf("aborts = %+v, want two of %+v", aborter.calls, want)
 	}

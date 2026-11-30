@@ -53,7 +53,7 @@ func (f publicMigrationFixture) uploadAndPromote(t *testing.T, ctx context.Conte
 	t.Helper()
 	size := int64(7)
 	obj, err := adapters.NewObjectRepo(sqlc.New(f.pool), f.pool).CreateObject(ctx, objecth.CreateObjectArgs{
-		TenantID: f.tenant, Collection: collection, Key: key, ContentType: "text/plain", SizeBytes: &size,
+		TenantID: f.tenant, Collection: collection, Key: key, Path: pathOf(f.tenant, collection, key), ContentType: "text/plain", SizeBytes: &size,
 		PresignExpiresAt: time.Now().Add(time.Hour), UploadBackendID: f.backend, UploadBucket: f.private,
 	})
 	if err != nil {

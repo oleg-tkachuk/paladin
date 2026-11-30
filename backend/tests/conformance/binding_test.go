@@ -55,7 +55,7 @@ func send(ctx context.Context, method, url string, headers map[string]string, bo
 // bytes for an upload, different ones to see whether the binding holds.
 func putSigned(ctx context.Context, tg *target, key, algo string, signed, sent []byte) (int, string, error) {
 	url, headers, _, err := tg.client.PresignPut(ctx, objecth.PresignPutArgs{
-		Bucket: tg.bucket, TenantID: tg.tenant, Collection: tg.collection, Key: key,
+		Bucket: tg.bucket, Path: pathOf(tg.tenant, tg.collection, key),
 		ContentType: "text/plain", SizeBytes: int64(len(signed)),
 		ChecksumAlgo: algo, ChecksumValue: digest(algo, signed), TTL: ttl(),
 	})
@@ -70,7 +70,7 @@ func putSigned(ctx context.Context, tg *target, key, algo string, signed, sent [
 // with every field the policy requires — or, with extra, more.
 func postSigned(ctx context.Context, tg *target, key string, signed, sent []byte, extra map[string]string) (int, string, error) {
 	action, fields, _, err := tg.client.PresignPost(ctx, objecth.PresignPostArgs{
-		Bucket: tg.bucket, TenantID: tg.tenant, Collection: tg.collection, Key: key,
+		Bucket: tg.bucket, Path: pathOf(tg.tenant, tg.collection, key),
 		ContentType: "text/plain", SizeBytes: int64(len(signed)),
 		ChecksumAlgo: checksum.SHA256, ChecksumValue: digest(checksum.SHA256, signed), TTL: ttl(),
 	})

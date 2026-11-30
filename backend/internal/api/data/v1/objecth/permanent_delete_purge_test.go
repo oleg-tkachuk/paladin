@@ -11,6 +11,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
 	cedar "github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 )
 
 // Permanent delete removes the DB row first and the S3 bytes second. That
@@ -103,7 +104,7 @@ type failingDeleteStorage struct {
 	calls int
 }
 
-func (s *failingDeleteStorage) DeleteObject(context.Context, string, string, uuid.UUID, string, string) error {
+func (s *failingDeleteStorage) DeleteObject(context.Context, string, string, storagepath.Path) error {
 	s.calls++
 	return s.err
 }

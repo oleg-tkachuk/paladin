@@ -13,6 +13,7 @@ import (
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
 	"github.com/oleg-tkachuk/paladin/backend/internal/eventtype"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/objectpath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/purgedebt"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
@@ -66,12 +67,7 @@ type LifecycleHardDeleter struct {
 // Concrete impl is *s3adapter.Client; this seam keeps tests free of the
 // AWS SDK.
 type StorageDeleter interface {
-	DeleteObject(
-		ctx context.Context,
-		backendID, bucket string,
-		tenantID uuid.UUID,
-		collection, key string,
-	) error
+	DeleteObject(ctx context.Context, backendID, bucket string, path storagepath.Path) error
 }
 
 // Run blocks until ctx is cancelled. Disabled (no-op) when TTL <= 0.
@@ -173,7 +169,7 @@ func (w *LifecycleHardDeleter) deleteOne(ctx context.Context, r sqlc.ListHardDel
 	)
 
 	purgeID := uuid.NewV7()
-	deleted, err := w.deleteRowRecordingDebt(ctx, r, tenantID, purgeID)
+	deleted, err := w.deleteRowRecordingDebt(ctx, r, purgeID)
 	if err != nil {
 		logger.Warn("db hard-delete failed", zap.Error(err))
 		return err
@@ -214,7 +210,8 @@ func (w *LifecycleHardDeleter) deleteOne(ctx context.Context, r sqlc.ListHardDel
 // deleteRowRecordingDebt deletes the row and records its bytes in
 // pending_purges on one transaction, so the bytes are never orphaned and never
 // deleted under a row that is still live. Reports whether the row was deleted.
-func (w *LifecycleHardDeleter) deleteRowRecordingDebt(ctx context.Context, r sqlc.ListHardDeletableRow, tenantID, purgeID uuid.UUID) (bool, error) {
+func (w *LifecycleHardDeleter) deleteRowRecordingDebt(ctx context.Context, r sqlc.ListHardDeletableRow, purgeID uuid.UUID) (bool, error) {
+	tenantID := uuid.UUID(r.TenantID.Bytes)
 	if w.Pool == nil {
 		return false, errors.New("hard-deleter has no pool for its transaction")
 	}
@@ -234,14 +231,14 @@ func (w *LifecycleHardDeleter) deleteRowRecordingDebt(ctx context.Context, r sql
 	}
 	if err := q.InsertPendingPurge(ctx,
 		pgtype.UUID{Bytes: purgeID, Valid: true}, r.TenantID, r.ID,
-		r.BackendName, r.BucketName, r.CollectionName, r.Path,
+		r.BackendName, r.BucketName, r.CollectionName, r.Path, r.StorageKey,
 	); err != nil {
 		return false, fmt.Errorf("record purge debt: %w", err)
 	}
 	copies, err := purgedebt.RecordMigrationCopies(ctx, q, purgedebt.Purge{
 		TenantID: tenantID, ObjectID: uuid.UUID(r.ID.Bytes),
 		BackendID: r.BackendName, Bucket: r.BucketName,
-		Collection: r.CollectionName, Key: r.Path,
+		Collection: r.CollectionName, Key: r.Path, StorageKey: r.StorageKey,
 	})
 	if err != nil {
 		return false, err
@@ -271,7 +268,11 @@ func (w *LifecycleHardDeleter) deleteBytes(ctx context.Context, r sqlc.ListHardD
 	if err != nil || verdict != objectpath.Delete {
 		return verdict, err
 	}
-	if err := w.Storage.DeleteObject(ctx, r.BackendName, r.BucketName, tenantID, r.CollectionName, r.Path); err != nil {
+	path, err := storagepath.StoredPath(tenantID, r.StorageKey)
+	if err != nil {
+		return objectpath.Defer, err
+	}
+	if err := w.Storage.DeleteObject(ctx, r.BackendName, r.BucketName, path); err != nil {
 		return objectpath.Defer, err
 	}
 	return verdict, tx.Commit(ctx)

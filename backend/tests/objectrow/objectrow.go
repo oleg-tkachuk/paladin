@@ -74,6 +74,9 @@ type Row struct {
 	// Unsettled keeps the anchor of a row past PENDING: its URL can still
 	// write, and the reconciler has yet to settle it.
 	Unsettled bool
+	// StorageKey is the path the row records for its bytes (ADR-0052); empty
+	// takes the one the insert trigger fills.
+	StorageKey string
 }
 
 // ErrNoCollection is a Row whose collection matched no row.
@@ -86,13 +89,14 @@ INSERT INTO objects (
     id, tenant_id, collection_id, path, state, content_type, checksum_algorithm,
     checksum, size_bytes, etag, tags, metadata, created_at, committed_at,
     terminated_at, presign_expires_at, bytes_written_at, created_by_operation,
-    upload_bucket_id, placement_bucket_id)
+    upload_bucket_id, placement_bucket_id, storage_key)
 SELECT $1, c.tenant_id, c.id, $4, $5::object_state, $6, $7,
        $8, $9, $10, COALESCE($11::jsonb, '{}'::jsonb), COALESCE($12::jsonb, '{}'::jsonb),
        COALESCE($13::timestamptz, now()), $14,
        $15, $16, $17, $18,
        CASE WHEN $5::object_state = 'PENDING' OR $20::bool THEN COALESCE($19::uuid, c.bucket_id) END,
-       CASE WHEN $5::object_state <> 'PENDING' THEN COALESCE($19::uuid, c.bucket_id) END
+       CASE WHEN $5::object_state <> 'PENDING' THEN COALESCE($19::uuid, c.bucket_id) END,
+       $22
   FROM collections c
  WHERE c.tenant_id = $2
    AND (($3::uuid IS NOT NULL AND c.id = $3::uuid) OR ($3::uuid IS NULL AND c.name = $21))
@@ -118,7 +122,7 @@ func Insert(ctx context.Context, q Querier, r Row) (uuid.UUID, error) {
 		r.Checksum, r.SizeBytes, r.ETag, optionalText(r.Tags), optionalText(r.Metadata),
 		r.CreatedAt, r.CommittedAt,
 		r.TerminatedAt, r.PresignExpiresAt, r.BytesWrittenAt, optionalID(r.CreatedByOperation),
-		optionalID(r.Bucket), r.Unsettled, r.Collection,
+		optionalID(r.Bucket), r.Unsettled, r.Collection, optionalText(r.StorageKey),
 	).Scan(&got)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return uuid.UUID{}, fmt.Errorf("%w: tenant %s, collection %q (id %s)", ErrNoCollection, r.TenantID, r.Collection, r.CollectionID)
