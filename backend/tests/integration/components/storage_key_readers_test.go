@@ -100,7 +100,7 @@ func TestObjectReadsCarryTheRecordedKey(t *testing.T) {
 		t.Errorf("FindByIDs = %+v, %v; want %q", byIDs, err, own)
 	}
 	newPath := pathOf(f.tenantID, f.collection, "new.bin")
-	created, err := repo.CreateObject(ctx, objecth.CreateObjectArgs{
+	created, err := repo.CreateObject(ctx, objecth.CreateObjectArgs{ObjectID: uuid.NewV7(),
 		TenantID: f.tenantID, Collection: f.collection, Key: "new.bin", Path: newPath,
 		ContentType: "application/octet-stream", PresignExpiresAt: time.Now().Add(time.Hour),
 		UploadBackendID: f.backend, UploadBucket: f.bucket,

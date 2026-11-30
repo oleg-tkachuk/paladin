@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/gob"
 	"errors"
-	"strings"
 	"testing"
 	"time"
 
@@ -87,14 +86,8 @@ func TestSeaweedFSNATSSource_Parse_Create(t *testing.T) {
 	if ev.SubjectFields.TenantID != tenant {
 		t.Errorf("TenantID = %q, want %q", ev.SubjectFields.TenantID, tenant)
 	}
-	if ev.SubjectFields.Collection != collection {
-		t.Errorf("Collection = %q, want %q", ev.SubjectFields.Collection, collection)
-	}
-	if ev.SubjectFields.Key != key {
-		t.Errorf("Key = %q, want %q", ev.SubjectFields.Key, key)
-	}
-	if !strings.HasPrefix(ev.Subject, "tenants/"+tenant) {
-		t.Errorf("Subject = %q, want prefix tenants/%s", ev.Subject, tenant)
+	if want := tenant + "/" + collection + "/" + key; ev.SubjectFields.StoragePath != want || ev.Subject != want {
+		t.Errorf("path, subject = %q, %q; want %q", ev.SubjectFields.StoragePath, ev.Subject, want)
 	}
 	if ev.ID == "" {
 		t.Errorf("ID empty — should hash path+evType+minute")

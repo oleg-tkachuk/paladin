@@ -72,7 +72,9 @@ place, as before.
    path still composed from a location.
 2. New rows take the new layout: the handlers mint the row's id before they
    compose its public URL or initiate a multipart upload.
-3. Storage events look the row up by its key.
+3. Storage events look the row up by its key. Done before stage 2: a path
+   of the new layout splits into no collection and key, so events found the
+   rows of that layout only once they were looked up whole.
 4. The referees that a shared key needed are removed where the key can no
    longer be shared: the purge's ownership check, then `objectpath` once no
    debt names an old-layout key.

@@ -40,8 +40,8 @@ func TestSeaweedFSSource_ParseCapturedCreate(t *testing.T) {
 		t.Errorf("type, source = %q, %q", ev.Type, ev.Source)
 	}
 	f := ev.SubjectFields
-	if f.TenantID != webhookTenant || f.Collection != "docs" || f.Key != "dir/a b.txt" {
-		t.Errorf("subject = %+v, want %s / docs / dir/a b.txt", f, webhookTenant)
+	if want := webhookTenant + "/docs/dir/a b.txt"; f.TenantID != webhookTenant || f.StoragePath != want {
+		t.Errorf("subject = %+v, want %s", f, want)
 	}
 	if f.SizeBytes != int64(len("hello")) || f.Etag != webhookObjectMD5 {
 		t.Errorf("size, etag = %d, %q; want %d, %q", f.SizeBytes, f.Etag, len("hello"), webhookObjectMD5)
@@ -72,8 +72,8 @@ func TestSeaweedFSSource_ParseCapturedDelete(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
-	if ev.Type != EventTypeDeleted || ev.SubjectFields.Key != "dir/a b.txt" {
-		t.Errorf("type, key = %q, %q", ev.Type, ev.SubjectFields.Key)
+	if ev.Type != EventTypeDeleted || ev.SubjectFields.StoragePath != webhookTenant+"/docs/dir/a b.txt" {
+		t.Errorf("type, path = %q, %q", ev.Type, ev.SubjectFields.StoragePath)
 	}
 	create, _ := parseOne(src, webhookBody(t, "create"), "application/json")
 	if ev.ID == create.ID {
@@ -152,13 +152,13 @@ func TestParseSeaweedFSPath(t *testing.T) {
 		want         SubjectFields
 		ok           bool
 	}{
-		"any bucket":            {"/buckets/b/" + tenant + "/c/k/l", "", SubjectFields{Bucket: "b", TenantID: tenant, Collection: "c", Key: "k/l"}, true},
-		"no buckets/ namespace": {"b/" + tenant + "/c/k", "", SubjectFields{Bucket: "b", TenantID: tenant, Collection: "c", Key: "k"}, true},
-		"its own bucket":        {"/buckets/b/" + tenant + "/c/k", "b", SubjectFields{Bucket: "b", TenantID: tenant, Collection: "c", Key: "k"}, true},
-		"another bucket":        {"/buckets/x/" + tenant + "/c/k", "b", SubjectFields{}, false},
-		"tenant not a uuid":     {"/buckets/.system/owners/paladin-dev/b", "", SubjectFields{}, false},
-		"no key":                {"/buckets/b/" + tenant + "/c", "", SubjectFields{}, false},
-		"empty key":             {"/buckets/b/" + tenant + "/c/", "", SubjectFields{}, false},
+		"any bucket":              {"/buckets/b/" + tenant + "/c/k/l", "", SubjectFields{Bucket: "b", TenantID: tenant, StoragePath: tenant + "/c/k/l"}, true},
+		"no buckets/ namespace":   {"b/" + tenant + "/c/k", "", SubjectFields{Bucket: "b", TenantID: tenant, StoragePath: tenant + "/c/k"}, true},
+		"its own bucket":          {"/buckets/b/" + tenant + "/c/k", "b", SubjectFields{Bucket: "b", TenantID: tenant, StoragePath: tenant + "/c/k"}, true},
+		"another bucket":          {"/buckets/x/" + tenant + "/c/k", "b", SubjectFields{}, false},
+		"tenant not a uuid":       {"/buckets/.system/owners/paladin-dev/b", "", SubjectFields{}, false},
+		"no path past the tenant": {"/buckets/b/" + tenant, "", SubjectFields{}, false},
+		"empty key":               {"/buckets/b/" + tenant + "/c/", "", SubjectFields{}, false},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

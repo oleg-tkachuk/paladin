@@ -163,11 +163,11 @@ func (s *CloudEventsSource) parseEvent(raw []byte) (CloudEvent, error) {
 //
 //  1. Paladin canonical:
 //     tenants/<uuid>/collections/<ok>/objects-by-key/<key...>
-//  2. Bare triple, a bucket path (splitStoragePath):
-//     <uuid>/<collection segment>/<key...>
+//  2. A bucket path (bucketPathFields): <uuid>/<path...>, which names the
+//     object whose row records the path.
 //
-// Both yield the same SubjectFields. Anything else returns ok=false
-// and the caller treats the event as ignored.
+// The first names the object, the second its bytes. Anything else returns
+// ok=false and the caller treats the event as ignored.
 func parseCloudEventsSubject(subject string) (SubjectFields, bool) {
 	if subject == "" {
 		return SubjectFields{}, false
@@ -196,10 +196,6 @@ func parseCloudEventsSubject(subject string) (SubjectFields, bool) {
 		return SubjectFields{TenantID: tenantID, Collection: collection, Key: key}, true
 	}
 
-	// Form 2: a bucket path, <uuid>/<collection segment>/<key...>
-	tenant, collection, key, ok := splitStoragePath(subject)
-	if !ok {
-		return SubjectFields{}, false
-	}
-	return SubjectFields{TenantID: tenant, Collection: collection, Key: key}, true
+	// Form 2: a bucket path.
+	return bucketPathFields(subject)
 }

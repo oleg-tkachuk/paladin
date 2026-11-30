@@ -254,11 +254,14 @@ func (e *BatchCopyExecutor) copyOne(ctx context.Context, job copyJob) error {
 		return fmt.Errorf("source bytes: %w", err)
 	}
 	job.from = from
-	if job.to.Path, err = objecth.NewObjectPath(job.args.TenantID, job.args.DstCollection, job.dstKey); err != nil {
+	// The row's id first: its path is the row's own (ADR-0052).
+	objectID := uuid.NewV7()
+	if job.to.Path, err = objecth.NewObjectPath(job.args.TenantID, objectID, job.dstKey); err != nil {
 		return fmt.Errorf("%s: %w", objecth.FieldDestinationKey, err)
 	}
 
 	dst, err := e.Objects.CreateObject(ctx, objecth.CreateObjectArgs{
+		ObjectID:           objectID,
 		TenantID:           job.args.TenantID,
 		Collection:         job.args.DstCollection,
 		Key:                job.dstKey,

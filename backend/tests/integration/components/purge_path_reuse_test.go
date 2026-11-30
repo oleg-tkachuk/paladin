@@ -7,6 +7,7 @@ import (
 	"errors"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/zap"
@@ -36,7 +37,7 @@ func TestPurgeDrainerSparesAReusedPath(t *testing.T) {
 	debt := seedPurgeDebt(t, ctx, pool, f)
 
 	repo := adapters.NewObjectRepo(sqlc.New(pool), pool)
-	newer, err := repo.CreateObject(ctx, objecth.CreateObjectArgs{
+	newer, err := repo.CreateObject(ctx, objecth.CreateObjectArgs{ObjectID: uuid.NewV7(),
 		TenantID: f.tenantID, Collection: f.collection, Key: orphanPath, Path: pathOf(f.tenantID, f.collection, orphanPath),
 		PresignExpiresAt: time.Now().Add(time.Hour), UploadBackendID: f.backend, UploadBucket: f.bucket,
 	})
@@ -85,7 +86,7 @@ func TestObjectInsertWaitsForAPurgeOfItsPath(t *testing.T) {
 	pool := startPostgres(t)
 	f := seedFixture(t, ctx, pool)
 	repo := adapters.NewObjectRepo(sqlc.New(pool), pool)
-	args := objecth.CreateObjectArgs{
+	args := objecth.CreateObjectArgs{ObjectID: uuid.NewV7(),
 		TenantID: f.tenantID, Collection: f.collection, Key: orphanPath, Path: pathOf(f.tenantID, f.collection, orphanPath),
 		PresignExpiresAt: time.Now().Add(time.Hour), UploadBackendID: f.backend, UploadBucket: f.bucket,
 	}

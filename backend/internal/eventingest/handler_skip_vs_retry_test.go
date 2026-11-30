@@ -74,6 +74,7 @@ func TestHandle_InvalidTenantIsSkippedNotRetried(t *testing.T) {
 // lookupErrOnly returns a chosen error from LookupObjectByKey, isolating the
 // skip-vs-retry decision.
 type lookupErrOnly struct {
+	gotStoragePath string
 	fakeLookup
 	err error
 }
@@ -167,6 +168,7 @@ func TestEmitUploaded_NilProducerIsANoOp(t *testing.T) {
 // tenantRecorder captures the pgtype.UUID the handler passes down, which the
 // other fakes discard.
 type tenantRecorder struct {
+	gotStoragePath string
 	fakeLookup
 	gotLookupTenant pgtype.UUID
 	gotBindTenant   pgtype.UUID
@@ -228,4 +230,18 @@ func TestHandle_NilLoggerIsSafe(t *testing.T) {
 	if err := h.Handle(context.Background(), uploadedEvent(uuid.New(), "docs", "a.txt")); err != nil {
 		t.Fatalf("Handle with a nil logger: %v", err)
 	}
+}
+
+// LookupObjectByStorageKey answers as LookupObjectByKey does.
+func (l *lookupErrOnly) LookupObjectByStorageKey(ctx context.Context, tenant pgtype.UUID, path string) (sqlc.LookupObjectByStorageKeyRow, error) {
+	l.gotStoragePath = path
+	row, err := l.LookupObjectByKey(ctx, tenant, "", "")
+	return sqlc.LookupObjectByStorageKeyRow(row), err
+}
+
+// LookupObjectByStorageKey answers as LookupObjectByKey does.
+func (r *tenantRecorder) LookupObjectByStorageKey(ctx context.Context, tenant pgtype.UUID, path string) (sqlc.LookupObjectByStorageKeyRow, error) {
+	r.gotStoragePath = path
+	row, err := r.LookupObjectByKey(ctx, tenant, "", "")
+	return sqlc.LookupObjectByStorageKeyRow(row), err
 }

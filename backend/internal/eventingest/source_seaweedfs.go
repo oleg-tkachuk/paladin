@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"uuid"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 )
@@ -126,12 +125,9 @@ func (s *SeaweedFSSource) parseEvent(raw []byte) (CloudEvent, error) {
 		Time:            t,
 		TimeReported:    ok,
 		DataContentType: "application/json",
-		Subject: fmt.Sprintf(
-			"tenants/%s/collections/%s/objects-by-key/%s",
-			subjFields.TenantID, subjFields.Collection, subjFields.Key,
-		),
-		Data:          raw,
-		SubjectFields: subjFields,
+		Subject:         subjFields.StoragePath,
+		Data:            raw,
+		SubjectFields:   subjFields,
 	}, nil
 }
 
@@ -154,10 +150,10 @@ func seaweedFSEventType(srcType string) (EventType, bool) {
 // buckets under.
 const seaweedFSBucketsDir = "buckets/"
 
-// parseSeaweedFSPath extracts (tenant_id, collection, key) from the
-// full filer path. Layout (storagepath.Compose under the bucket):
+// parseSeaweedFSPath extracts the bucket and the bucket path from the
+// full filer path, which names the path inside the bucket a row records:
 //
-//	/buckets/<bucket>/<tenant_uuid>/<collection segment>/<key...>
+//	/buckets/<bucket>/<tenant_uuid>/<path...>
 //
 // The leading "/" and "buckets/" are optional: the webhook and the
 // gocdk_pub_sub-over-NATS publishers both observe the full filer namespace,
@@ -168,25 +164,17 @@ const seaweedFSBucketsDir = "buckets/"
 func parseSeaweedFSPath(path, bucket string) (SubjectFields, bool) {
 	trimmed := strings.TrimPrefix(strings.TrimPrefix(path, "/"), seaweedFSBucketsDir)
 
-	// trimmed is now: <bucket>/<tenant_uuid>/<collection segment>/<key...>
+	// trimmed is now: <bucket>/<tenant_uuid>/<path...>
 	gotBucket, path, found := strings.Cut(trimmed, storagepath.Separator)
 	if !found || (bucket != "" && gotBucket != bucket) {
 		return SubjectFields{}, false
 	}
-	tenant, collection, key, ok := splitStoragePath(path)
+	f, ok := bucketPathFields(path)
 	if !ok {
 		return SubjectFields{}, false
 	}
-	if _, err := uuid.Parse(tenant); err != nil {
-		return SubjectFields{}, false
-	}
-
-	return SubjectFields{
-		Bucket:     gotBucket,
-		TenantID:   tenant,
-		Collection: collection,
-		Key:        key,
-	}, true
+	f.Bucket = gotBucket
+	return f, true
 }
 
 // entryVersion names the version of a filer entry an event is about, and

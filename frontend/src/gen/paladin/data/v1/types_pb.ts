@@ -271,7 +271,9 @@ export type PhysicalPlacement = Message<"paladin.data.v1.PhysicalPlacement"> & {
   bucketId: string;
 
   /**
-   * composed: "<tenant>/<collection>/<key>"
+   * The path the object's row records for its bytes:
+   * "<tenant>/_<object id>/<key>", or "<tenant>/<collection>/<key>" for an
+   * object created before rows chose their own path (ADR-0052).
    *
    * @generated from field: string storage_path = 3;
    */

@@ -171,12 +171,9 @@ func (s *S3EventSource) event(r s3Record, raw json.RawMessage) (CloudEvent, bool
 		Time:            t,
 		TimeReported:    reported,
 		DataContentType: "application/json",
-		Subject: fmt.Sprintf(
-			"tenants/%s/collections/%s/objects-by-key/%s",
-			subj.TenantID, subj.Collection, subj.Key,
-		),
-		Data:          raw,
-		SubjectFields: subj,
+		Subject:         subj.StoragePath,
+		Data:            raw,
+		SubjectFields:   subj,
 	}, true
 }
 
@@ -195,8 +192,8 @@ func s3EventType(name string) (EventType, bool) {
 	}
 }
 
-// parseStoragePath URL-decodes the notification object key, then splits it into the
-// Paladin layout "<tenant_uuid>/<collection segment>/<key...>" (splitStoragePath).
+// parseStoragePath URL-decodes the notification object key, the bucket path a
+// row records (bucketPathFields).
 //
 // S3 event notifications form-encode the key: space → '+', '/' → '%2F', other
 // bytes → '%XX' (AWS docs: "red flower.jpg" → "red+flower.jpg"). MinIO uses
@@ -208,15 +205,7 @@ func parseStoragePath(key string) (SubjectFields, bool) {
 	if err != nil {
 		decoded = key
 	}
-	tenant, collection, objectKey, ok := splitStoragePath(decoded)
-	if !ok {
-		return SubjectFields{}, false
-	}
-	return SubjectFields{
-		TenantID:   tenant,
-		Collection: collection,
-		Key:        objectKey,
-	}, true
+	return bucketPathFields(decoded)
 }
 
 // s3IDLength is how many hex digits of the hash name an event.

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -65,8 +66,8 @@ func TestPinMessageID(t *testing.T) {
 func TestWebhookHandler_EveryRecord(t *testing.T) {
 	src := &S3EventSource{URI: "s3://primary"}
 	d := &WebhookDriver{Sources: map[string]Source{"/webhook/s3": src}, MaxBodyBytes: 1 << 16}
-	body := []byte(`{"Records":[` + s3RecordJSON("s3:ObjectCreated:Put", "b", "t/ok/one", "r") + `,` +
-		s3RecordJSON("s3:ObjectCreated:Put", "b", "t/ok/two", "r") + `]}`)
+	body := []byte(`{"Records":[` + s3RecordJSON("s3:ObjectCreated:Put", "b", testTenant+"/ok/one", "r") + `,` +
+		s3RecordJSON("s3:ObjectCreated:Put", "b", testTenant+"/ok/two", "r") + `]}`)
 	post := func(deliver func(context.Context, CloudEvent) error) int {
 		r := httptest.NewRecorder()
 		d.handler(src, deliver)(r, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/webhook/s3", bytes.NewReader(body)))
@@ -75,13 +76,13 @@ func TestWebhookHandler_EveryRecord(t *testing.T) {
 
 	var keys []string
 	if code := post(func(_ context.Context, ev CloudEvent) error {
-		keys = append(keys, ev.SubjectFields.Key)
+		keys = append(keys, strings.TrimPrefix(ev.SubjectFields.StoragePath, testTenant+"/ok/"))
 		return nil
 	}); code != http.StatusOK || len(keys) != 2 || keys[0] != "one" || keys[1] != "two" {
 		t.Errorf("code %d, delivered %v; want 200 and both records in order", code, keys)
 	}
 	if code := post(func(_ context.Context, ev CloudEvent) error {
-		if ev.SubjectFields.Key == "two" {
+		if ev.SubjectFields.StoragePath == testTenant+"/ok/two" {
 			return errors.New("transient")
 		}
 		return nil

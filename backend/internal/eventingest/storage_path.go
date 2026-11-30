@@ -2,28 +2,29 @@ package eventingest
 
 import (
 	"strings"
+	"uuid"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 )
 
-// storagePathParts is how many parts a bucket path splits into:
-// tenant, collection segment, key.
-const storagePathParts = 3
-
-// splitStoragePath splits a path inside a bucket — the layout
-// storagepath.Compose writes, "<tenant>/<collection segment>/<key...>" — into
-// its tenant, collection and key. The collection occupies exactly one segment,
-// so the split is exact: a nested collection's segment decodes to its name
-// (invoices.2026.q1 → invoices/2026/q1), and the rest is the key whole. A path
-// whose collection segment no collection occupies is no Paladin object.
-func splitStoragePath(path string) (tenant, collection, key string, ok bool) {
-	parts := strings.SplitN(path, storagepath.Separator, storagePathParts)
-	if len(parts) < storagePathParts || parts[0] == "" || parts[2] == "" {
-		return "", "", "", false
+// bucketPathFields is the subject of an event that names path, a path inside
+// a bucket: the tenant its first segment names, and the path whole, which an
+// object row records as its storage_key (ADR-0052). The path is not split
+// into a collection and a key: which layout composed it is the row's, and a
+// row is found by the path exactly. A first segment that is no tenant id —
+// the gateway's own .system records — or a path no object can be at
+// (storagepath.StoredPath) is no Paladin object.
+func bucketPathFields(path string) (SubjectFields, bool) {
+	tenant, _, found := strings.Cut(path, storagepath.Separator)
+	if !found {
+		return SubjectFields{}, false
 	}
-	collection, err := storagepath.ParseCollectionSegment(parts[1])
+	id, err := uuid.Parse(tenant)
 	if err != nil {
-		return "", "", "", false
+		return SubjectFields{}, false
 	}
-	return parts[0], collection, parts[2], true
+	if _, err := storagepath.StoredPath(id, path); err != nil {
+		return SubjectFields{}, false
+	}
+	return SubjectFields{TenantID: tenant, StoragePath: path}, true
 }

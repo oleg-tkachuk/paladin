@@ -764,6 +764,11 @@ type Querier interface {
 	// for, NULL once settled; the placement_* ones the bucket its bytes are in
 	// (ADR-0051): what a storage event from a bucket is matched against.
 	LookupObjectByKey(ctx context.Context, tenantID pgtype.UUID, name string, path string) (LookupObjectByKeyRow, error)
+	// The row whose bytes are at storage_key (ADR-0052): what a storage event
+	// naming a bucket path is matched against. The path is unique across rows
+	// (objects_storage_key_key); a row in the trash is not matched, as
+	// LookupObjectByKey does not match it. The columns are LookupObjectByKey's.
+	LookupObjectByStorageKey(ctx context.Context, tenantID pgtype.UUID, storageKey string) (LookupObjectByStorageKeyRow, error)
 	// The bucket an object's upload URL was signed for (migration 113), with the
 	// state the bucket gate decides on there. No row once the anchor is settled:
 	// no URL of the object can write anywhere.

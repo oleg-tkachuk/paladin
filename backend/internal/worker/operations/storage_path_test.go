@@ -23,7 +23,7 @@ func TestCopyOneUsesTheRecordedPathsOfBothRows(t *testing.T) {
 	if len(st.from) != 1 || st.from[0].Path.String() != src.StorageKey {
 		t.Fatalf("copied from %+v, want the source's recorded %s", st.from, src.StorageKey)
 	}
-	want, err := objecth.NewObjectPath(tenantID, "dst", "k")
+	want, err := objecth.NewObjectPath(tenantID, repo.args.ObjectID, "k")
 	if err != nil {
 		t.Fatal(err)
 	}

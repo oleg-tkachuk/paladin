@@ -78,8 +78,8 @@ func TestCloudEventsSource_Parse_BareTripleSubject(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Parse bare: %v", err)
 	}
-	if ev.SubjectFields.Key != "2026/q1.pdf" {
-		t.Errorf("multi-segment key not preserved: %q", ev.SubjectFields.Key)
+	if want := "0d4f8a3c-3b1e-4a3a-bbbb-cccccccccccc/contracts/2026/q1.pdf"; ev.SubjectFields.StoragePath != want {
+		t.Errorf("path = %q, want the subject whole", ev.SubjectFields.StoragePath)
 	}
 }
 
@@ -90,7 +90,7 @@ func TestCloudEventsSource_Parse_DeleteEvent(t *testing.T) {
 		"type": "paladin.object.deleted",
 		"source": "test",
 		"id": "evt-1",
-		"subject": "t/ok/k"
+		"subject": "0192f6a4-0000-7000-8000-000000000001/ok/k"
 	}`)
 	ev, err := parseOne(src, body, "")
 	if err != nil {
@@ -110,7 +110,7 @@ func TestCloudEventsSource_Parse_UnknownTypeIgnored(t *testing.T) {
 		"type": "com.example.unrelated",
 		"source": "test",
 		"id": "evt-1",
-		"subject": "t/ok/k"
+		"subject": "0192f6a4-0000-7000-8000-000000000001/ok/k"
 	}`)
 	if _, err := parseOne(src, body, ""); !errors.Is(err, ErrIgnoredEvent) {
 		t.Errorf("non-Paladin type should be ignored, got %v", err)
@@ -177,6 +177,7 @@ func TestParseCloudEventsSubject_Forms(t *testing.T) {
 		wantTenant string
 		wantOK_    string
 		wantKey    string
+		wantPath   string
 	}{
 		{
 			name:       "canonical",
@@ -187,16 +188,15 @@ func TestParseCloudEventsSubject_Forms(t *testing.T) {
 			wantKey:    "q1/r.pdf",
 		},
 		{
-			name:       "bare triple",
-			subject:    "abc/docs/q1/r.pdf",
+			name:       "a bucket path",
+			subject:    testTenant + "/docs/q1/r.pdf",
 			wantOK:     true,
-			wantTenant: "abc",
-			wantOK_:    "docs",
-			wantKey:    "q1/r.pdf",
+			wantTenant: testTenant,
+			wantPath:   testTenant + "/docs/q1/r.pdf",
 		},
 		{
-			name:    "two segments only",
-			subject: "abc/docs",
+			name:    "a bucket path under a tenant that is no id",
+			subject: "abc/docs/q1/r.pdf",
 			wantOK:  false,
 		},
 		{
@@ -219,7 +219,7 @@ func TestParseCloudEventsSubject_Forms(t *testing.T) {
 		if !ok {
 			continue
 		}
-		if got.TenantID != c.wantTenant || got.Collection != c.wantOK_ || got.Key != c.wantKey {
+		if got.TenantID != c.wantTenant || got.Collection != c.wantOK_ || got.Key != c.wantKey || got.StoragePath != c.wantPath {
 			t.Errorf("%s: parsed = %+v", c.name, got)
 		}
 	}

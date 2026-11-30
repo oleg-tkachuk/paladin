@@ -496,26 +496,23 @@ the same commit. Treat this file like a runtime invariant.
 
 ## Data-plane handlers
 
-### A deleted object's URL can take its key before a newer upload does
+### The referees of a shared storage key outlive the sharing
 
-- **Status:** In progress — ADR-0052, stage 1 of 4 done: every object row,
-  multipart session and debt records its storage key (migration 142), every
-  reader takes it from the row, and the S3 adapter composes no path of its
-  own; new rows still take the earlier layout.
-- **Reason:** a deleted object's upload URL stays valid for up to
-  `limits.presign.max_ttl`, and its key is the path's, shared with a newer
-  upload at the same path. A PUT through it that lands first takes the key:
-  the newer upload's PUT is refused with `412`, and its `CompleteObject`
-  finds the deleted object's bytes and may discard them with the newer row.
-- **Definition of Done:** the remaining stages of ADR-0052 — new rows take
-  `<tenant>/_<object id>/<key>` from `objecth.NewObjectPath`, with a test
-  that writes through a deleted object's URL first and then completes the
-  newer upload, and the `storage_path` comment in `types.proto` no longer
-  promising the composed layout; storage events find their row by key; the
-  purge's ownership check and `objectpath` removed where the key can no
-  longer be shared, and the fill triggers of migration 142 dropped once
-  every writer sets the key.
-- **Blockers:** none; new rows change layout in the next stage.
+- **Status:** Deferred — ADR-0052's stage 4; stages 1–3 are done, and every
+  object created since takes a path of its own.
+- **Reason:** no new row shares a path with another, but rows and purge
+  debts of the earlier layout remain, and a debt written before the release
+  may still name a path a live row of that layout holds. `objectpath`'s lock
+  and the purge's ownership check keep refereeing until none does, and the
+  insert triggers of migration 142 still fill a key a writer leaves out.
+- **Definition of Done:** `objectpath` and the purge drainer's and hard
+  deleter's ownership checks removed, with the `pending_purges` and
+  `pending_multipart_aborts` writers' tests showing none names a path a
+  live row holds; the fill triggers of migration 142 dropped and every
+  insert of `objects`, `multipart_uploads` and `pending_purges` writing
+  `storage_key` itself, the test fixtures included.
+- **Blockers:** every purge debt written before the release that changed
+  the layout has been paid or has expired.
 
 ### `ObjectVersion.storage_path` holds the key, not a storage path
 

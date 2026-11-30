@@ -151,12 +151,9 @@ func (s *SeaweedFSNATSSource) parseEvent(raw []byte) (CloudEvent, error) {
 		Time:            t,
 		TimeReported:    ok,
 		DataContentType: "application/octet-stream", // proto-marshalled body
-		Subject: fmt.Sprintf(
-			"tenants/%s/collections/%s/objects-by-key/%s",
-			subjFields.TenantID, subjFields.Collection, subjFields.Key,
-		),
-		Data:          body,
-		SubjectFields: subjFields,
+		Subject:         subjFields.StoragePath,
+		Data:            body,
+		SubjectFields:   subjFields,
 	}, nil
 }
 

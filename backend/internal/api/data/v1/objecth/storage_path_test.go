@@ -26,11 +26,14 @@ func TestCopyUsesTheRecordedPathsOfBothRows(t *testing.T) {
 	if want := rowPath(t, repo.obj); storage.src == nil || storage.src.Path != want {
 		t.Fatalf("copied from %+v, want the source's recorded %s", storage.src, want)
 	}
-	want, err := NewObjectPath(tenantID, "dst", repo.obj.Key)
+	if repo.created == nil {
+		t.Fatal("no destination row was created")
+	}
+	want, err := NewObjectPath(tenantID, repo.created.ObjectID, repo.obj.Key)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if repo.created == nil || repo.created.Path != want {
+	if repo.created.Path != want {
 		t.Fatalf("the destination row records %+v, want %s", repo.created, want)
 	}
 	if storage.dst == nil || storage.dst.Path != want {

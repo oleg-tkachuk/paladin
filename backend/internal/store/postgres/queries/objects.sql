@@ -136,6 +136,24 @@ WHERE o.tenant_id = $1
   AND o.path = $3
   AND o.state <> 'DELETED';
 
+-- name: LookupObjectByStorageKey :one
+-- The row whose bytes are at storage_key (ADR-0052): what a storage event
+-- naming a bucket path is matched against. The path is unique across rows
+-- (objects_storage_key_key); a row in the trash is not matched, as
+-- LookupObjectByKey does not match it. The columns are LookupObjectByKey's.
+SELECT sqlc.embed(o), c.name AS collection_name,
+       asb.name AS anchor_backend_name, ab.name AS anchor_bucket_name,
+       psb.name AS placement_backend_name, pb.name AS placement_bucket_name
+FROM objects o
+JOIN collections c ON c.id = o.collection_id
+LEFT JOIN buckets ab           ON ab.id = o.upload_bucket_id
+LEFT JOIN storage_backends asb ON asb.id = ab.backend_id
+LEFT JOIN buckets pb           ON pb.id = o.placement_bucket_id
+LEFT JOIN storage_backends psb ON psb.id = pb.backend_id
+WHERE o.tenant_id = sqlc.arg('tenant_id')
+  AND o.storage_key = sqlc.arg('storage_key')
+  AND o.state <> 'DELETED';
+
 -- name: RestoreObject :execrows
 -- Undeletes a soft-deleted object iff no live row exists with the same
 -- (tenant, collection_id, path). Caller is expected to verify uniqueness first;

@@ -467,6 +467,8 @@ type Object struct {
 }
 
 type CreateObjectArgs struct {
+	// ObjectID is the new row's id, minted before its Path (ADR-0052).
+	ObjectID   uuid.UUID
 	TenantID   uuid.UUID
 	Collection string
 	Key        string
@@ -932,7 +934,9 @@ func (h *Handler) registerUpload(ctx context.Context, tenantID uuid.UUID, in Upl
 		return nil, err
 	}
 	presignExp := time.Now().Add(ttl)
-	path, err := NewObjectPath(tenantID, in.Collection, key)
+	// The row's id first: its path is the row's own (ADR-0052).
+	objectID := uuid.NewV7()
+	path, err := NewObjectPath(tenantID, objectID, key)
 	if err != nil {
 		return nil, apiutil.MapError(err)
 	}
@@ -941,6 +945,7 @@ func (h *Handler) registerUpload(ctx context.Context, tenantID uuid.UUID, in Upl
 		return nil, err
 	}
 	obj, err := h.repo.CreateObject(ctx, CreateObjectArgs{
+		ObjectID:         objectID,
 		TenantID:         tenantID,
 		Collection:       in.Collection,
 		Key:              key,
@@ -2529,7 +2534,8 @@ func (h *Handler) copyBytes(ctx context.Context, tenantID uuid.UUID, in CopyObje
 	if err != nil {
 		return nil, MapResolveErr(err)
 	}
-	path, err := NewObjectPath(tenantID, in.DestCollection, destKey)
+	objectID := uuid.NewV7()
+	path, err := NewObjectPath(tenantID, objectID, destKey)
 	if err != nil {
 		return nil, apiutil.MapError(err)
 	}
@@ -2540,6 +2546,7 @@ func (h *Handler) copyBytes(ctx context.Context, tenantID uuid.UUID, in CopyObje
 	// Insert the destination row up-front so the FK to collections is
 	// validated before we issue the S3 copy.
 	dst, err := h.repo.CreateObject(ctx, CreateObjectArgs{
+		ObjectID:         objectID,
 		TenantID:         tenantID,
 		Collection:       in.DestCollection,
 		Key:              destKey,

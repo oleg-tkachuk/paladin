@@ -245,7 +245,7 @@ func TestCreateObjectRefusesAnUploadAnchoredNowhere(t *testing.T) {
 	pool := startPostgres(t)
 	f := seedFixture(t, ctx, pool)
 	repo := adapters.NewObjectRepo(sqlc.New(pool), pool)
-	args := objecth.CreateObjectArgs{
+	args := objecth.CreateObjectArgs{ObjectID: uuid.NewV7(),
 		TenantID: f.tenantID, Collection: f.collection, Key: "nowhere", Path: pathOf(f.tenantID, f.collection, "nowhere"),
 		PresignExpiresAt: time.Now().Add(time.Hour),
 	}

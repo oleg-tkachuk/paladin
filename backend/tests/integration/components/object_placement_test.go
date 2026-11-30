@@ -52,7 +52,7 @@ func (f publicMigrationFixture) rebindTo(t *testing.T, ctx context.Context, coll
 func (f publicMigrationFixture) uploadAndPromote(t *testing.T, ctx context.Context, collection, key string) uuid.UUID {
 	t.Helper()
 	size := int64(7)
-	obj, err := adapters.NewObjectRepo(sqlc.New(f.pool), f.pool).CreateObject(ctx, objecth.CreateObjectArgs{
+	obj, err := adapters.NewObjectRepo(sqlc.New(f.pool), f.pool).CreateObject(ctx, objecth.CreateObjectArgs{ObjectID: uuid.NewV7(),
 		TenantID: f.tenant, Collection: collection, Key: key, Path: pathOf(f.tenant, collection, key), ContentType: "text/plain", SizeBytes: &size,
 		PresignExpiresAt: time.Now().Add(time.Hour), UploadBackendID: f.backend, UploadBucket: f.private,
 	})

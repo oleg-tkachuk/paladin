@@ -371,8 +371,10 @@ func (h *Handler) InitiateMultipartUpload(ctx context.Context, args InitiateArgs
 // first, then the PENDING object and the session that tracks it.
 func (h *Handler) openSession(ctx context.Context, args InitiateArgs, meta objecth.BucketMeta) (*Session, error) {
 	backendID, bucket := meta.BackendID, meta.BucketName
+	// The row's id first: its path is the row's own (ADR-0052).
+	objectID := uuid.NewV7()
 	var err error
-	if args.Path, err = objecth.NewObjectPath(args.TenantID, args.Collection, args.Key); err != nil {
+	if args.Path, err = objecth.NewObjectPath(args.TenantID, objectID, args.Key); err != nil {
 		return nil, apiutil.MapError(err)
 	}
 	if meta.PublicRead {
@@ -386,7 +388,6 @@ func (h *Handler) openSession(ctx context.Context, args InitiateArgs, meta objec
 		return nil, rpcerr.New(connect.CodeInternal, fmt.Errorf("storage initiate: %w", err))
 	}
 
-	objectID := uuid.NewV7()
 	session, err := h.repo.InitiateSession(ctx, args, objectID, storageUploadID, backendID, bucket)
 	if err != nil {
 		// Best-effort rollback: abort the orphan storage session. Log and
