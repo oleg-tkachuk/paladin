@@ -28,6 +28,7 @@ import (
 	quotahpkg "github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/quotah"
 	objectpkg "github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/adapters"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
@@ -270,7 +271,7 @@ type deleteOnlyStorage struct {
 	deleted int
 }
 
-func (s *deleteOnlyStorage) DeleteObject(context.Context, string, string, uuid.UUID, string, string) error {
+func (s *deleteOnlyStorage) DeleteObject(context.Context, string, string, storagepath.Path) error {
 	s.deleted++
 	return nil
 }

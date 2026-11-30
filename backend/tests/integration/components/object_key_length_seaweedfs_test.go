@@ -51,7 +51,7 @@ func TestTheKeyLimitsAreSeaweedFSs(t *testing.T) {
 	put := func(collection, key string) (int, string) {
 		t.Helper()
 		putURL, headers, _, err := objects.PresignPut(ctx, objecth.PresignPutArgs{
-			BackendID: backendID, TenantID: tenant, Bucket: bucket, Collection: collection, Key: key,
+			BackendID: backendID, Path: pathOf(tenant, collection, key), Bucket: bucket,
 			ContentType: "application/octet-stream", SizeBytes: int64(len(body)),
 			ChecksumAlgo: checksum.SHA256, ChecksumValue: base64.StdEncoding.EncodeToString(sum[:]),
 			TTL: presignTTL,
@@ -87,7 +87,7 @@ func TestTheKeyLimitsAreSeaweedFSs(t *testing.T) {
 	if status, answer := put(longestCollection, longest); status != http.StatusOK {
 		t.Fatalf("PUT at a %d-byte path answered %d: %s", storagepath.MaxPathBytes, status, answer)
 	}
-	if _, size, _, _, err := objects.Head(ctx, backendID, bucket, tenant, longestCollection, longest, checksum.SHA256); err != nil || size != int64(len(body)) {
+	if _, size, _, _, err := objects.Head(ctx, backendID, bucket, pathOf(tenant, longestCollection, longest), checksum.SHA256); err != nil || size != int64(len(body)) {
 		t.Fatalf("Head = %d bytes, %v; want %d", size, err, len(body))
 	}
 

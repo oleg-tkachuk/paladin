@@ -39,6 +39,9 @@ type Purge struct {
 	Bucket     string
 	Collection string
 	Key        string
+	// StorageKey is where the row recorded its bytes (objects.storage_key),
+	// the same in either bucket of the migration (ADR-0052).
+	StorageKey string
 }
 
 // RecordMigrationCopies records p's debts for the copies a storage
@@ -46,7 +49,7 @@ type Purge struct {
 // debts it recorded: none when the tenant is not migrating.
 func RecordMigrationCopies(ctx context.Context, q *sqlc.Queries, p Purge) (int64, error) {
 	n, err := q.InsertMigrationPurgeDebts(ctx, pgtype.UUID{Bytes: p.ObjectID, Valid: true},
-		p.Collection, p.Key, p.BackendID, p.Bucket, pgtype.UUID{Bytes: p.TenantID, Valid: true}, migstate.Owing())
+		p.Collection, p.Key, p.StorageKey, p.BackendID, p.Bucket, pgtype.UUID{Bytes: p.TenantID, Valid: true}, migstate.Owing())
 	if err != nil {
 		return 0, fmt.Errorf("record the migration's copies as purge debt: %w", err)
 	}

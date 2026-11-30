@@ -20,6 +20,7 @@ import (
 	"context"
 	"crypto/md5" // #nosec G501 — legacy S3 ETag for part-level integrity, not a secret
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -260,14 +261,19 @@ func buildAWSConfig(ctx context.Context, backend config.StorageBackend) (aws.Con
 	}
 }
 
-// composeKey builds the full S3 key, "<tenant_id>/<collection segment>/<key>"
-// (storagepath.Compose — shared with the data plane, which reports this path
-// as an object's placement). A key or collection outside the contract is
-// refused, never rewritten, so no call reaches the store at another object's
-// path.
-func composeKey(tenantID uuid.UUID, collection, key string) (string, error) {
-	return storagepath.Compose(tenantID, collection, key)
+// keyOf is the S3 key path names. The adapter composes no key: a path is
+// composed for a new object, or read back from the row that recorded it,
+// before it reaches here (ADR-0052). The zero Path is refused, so no call
+// reaches the store at an empty key.
+func keyOf(path storagepath.Path) (string, error) {
+	if path.IsZero() {
+		return "", ErrNoPath
+	}
+	return path.String(), nil
 }
+
+// ErrNoPath refuses a call that names no object path.
+var ErrNoPath = errors.New("no object path")
 
 // resolveBucket picks the per-call bucket if supplied, otherwise falls back
 // to the adapter's configured default. Returns "" only when neither is set,
@@ -401,7 +407,7 @@ func (c *Client) TagBucketOwner(ctx context.Context, backendID, bucketName strin
 // Every bound header comes back in the headers map; the object store refuses
 // a request that omits or alters any of them.
 func (c *Client) PresignPut(ctx context.Context, args objecth.PresignPutArgs) (string, map[string]string, time.Time, error) {
-	key, err := composeKey(args.TenantID, args.Collection, args.Key)
+	key, err := keyOf(args.Path)
 	if err != nil {
 		return "", nil, time.Time{}, err
 	}
@@ -454,7 +460,7 @@ func (c *Client) PresignPost(ctx context.Context, args objecth.PresignPostArgs) 
 	if err != nil {
 		return "", nil, time.Time{}, err
 	}
-	key, err := composeKey(args.TenantID, args.Collection, args.Key)
+	key, err := keyOf(args.Path)
 	if err != nil {
 		return "", nil, time.Time{}, err
 	}
@@ -512,7 +518,7 @@ func (c *Client) postBoundFields(args objecth.PresignPostArgs) (map[string]strin
 // ETag: it serves only those bytes, and answers 412 once the key holds
 // anything else.
 func (c *Client) PresignGet(ctx context.Context, args objecth.PresignGetArgs) (string, map[string]string, time.Time, error) {
-	key, err := composeKey(args.TenantID, args.Collection, args.Key)
+	key, err := keyOf(args.Path)
 	if err != nil {
 		return "", nil, time.Time{}, err
 	}
@@ -549,9 +555,9 @@ func (c *Client) PresignGet(ctx context.Context, args objecth.PresignGetArgs) (s
 // checksumAlgo — the algorithm it was uploaded with. ChecksumMode is what
 // makes the store return checksums at all; without it every checksum field
 // is empty.
-func (c *Client) Head(ctx context.Context, bucket string, tenantID uuid.UUID, collection, key, checksumAlgo string) (string, int64, string, string, error) {
+func (c *Client) Head(ctx context.Context, bucket string, path storagepath.Path, checksumAlgo string) (string, int64, string, string, error) {
 	resolved := c.resolveBucket(bucket)
-	fullKey, err := composeKey(tenantID, collection, key)
+	fullKey, err := keyOf(path)
 	if err != nil {
 		return "", 0, "", "", err
 	}
@@ -616,11 +622,11 @@ func (c *Client) confirmBucket(ctx context.Context, resolvedBucket string) error
 func (c *Client) CopyObject(ctx context.Context, src, dst objecth.Location) error {
 	srcBucket := c.resolveBucket(src.Bucket)
 	dstBucket := c.resolveBucket(dst.Bucket)
-	dstKey, err := composeKey(dst.TenantID, dst.Collection, dst.Key)
+	dstKey, err := keyOf(dst.Path)
 	if err != nil {
 		return fmt.Errorf("copy destination: %w", err)
 	}
-	srcKey, err := composeKey(src.TenantID, src.Collection, src.Key)
+	srcKey, err := keyOf(src.Path)
 	if err != nil {
 		return fmt.Errorf("copy source: %w", err)
 	}
@@ -647,8 +653,8 @@ func (c *Client) CopyObject(ctx context.Context, src, dst objecth.Location) erro
 // content type. Used by the cross-backend migration stream-through (the caller
 // pipes it into another backend's Open writer). The caller MUST Close the
 // reader.
-func (c *Client) GetStream(ctx context.Context, bucket string, tenantID uuid.UUID, collection, key string) (io.ReadCloser, string, error) {
-	fullKey, err := composeKey(tenantID, collection, key)
+func (c *Client) GetStream(ctx context.Context, bucket string, path storagepath.Path) (io.ReadCloser, string, error) {
+	fullKey, err := keyOf(path)
 	if err != nil {
 		return nil, "", err
 	}
@@ -665,8 +671,8 @@ func (c *Client) GetStream(ctx context.Context, bucket string, tenantID uuid.UUI
 	return out.Body, aws.ToString(out.ContentType), nil
 }
 
-func (c *Client) DeleteObject(ctx context.Context, bucket string, tenantID uuid.UUID, collection, key string) error {
-	fullKey, err := composeKey(tenantID, collection, key)
+func (c *Client) DeleteObject(ctx context.Context, bucket string, path storagepath.Path) error {
+	fullKey, err := keyOf(path)
 	if err != nil {
 		return err
 	}
@@ -688,8 +694,8 @@ func (c *Client) CompletionMode(collection string) objecth.CompletionMode {
 
 // ─── multipart.Storage (methods; MultipartRouter satisfies the interface) ───
 
-func (c *Client) InitiateMultipart(ctx context.Context, bucket string, tenantID uuid.UUID, collection, key, contentType, cacheControl, checksumAlgo string) (string, error) {
-	fullKey, err := composeKey(tenantID, collection, key)
+func (c *Client) InitiateMultipart(ctx context.Context, bucket string, path storagepath.Path, contentType, cacheControl, checksumAlgo string) (string, error) {
+	fullKey, err := keyOf(path)
 	if err != nil {
 		return "", err
 	}
@@ -710,7 +716,7 @@ func (c *Client) InitiateMultipart(ctx context.Context, bucket string, tenantID 
 	return aws.ToString(out.UploadId), nil
 }
 
-func (c *Client) CompleteMultipart(ctx context.Context, bucket string, tenantID uuid.UUID, storageUploadID, collection, key, checksumAlgo string, parts []multiparth.PartETag) (string, int64, error) {
+func (c *Client) CompleteMultipart(ctx context.Context, bucket string, path storagepath.Path, storageUploadID, checksumAlgo string, parts []multiparth.PartETag) (string, int64, error) {
 	completed := make([]s3types.CompletedPart, 0, len(parts))
 	for _, p := range parts {
 		cp := s3types.CompletedPart{
@@ -721,7 +727,7 @@ func (c *Client) CompleteMultipart(ctx context.Context, bucket string, tenantID 
 		completed = append(completed, cp)
 	}
 	resolvedBucket := c.resolveBucket(bucket)
-	fullKey, err := composeKey(tenantID, collection, key)
+	fullKey, err := keyOf(path)
 	if err != nil {
 		return "", 0, err
 	}
@@ -763,12 +769,12 @@ func (c *Client) CompleteMultipart(ctx context.Context, bucket string, tenantID 
 func (c *Client) ListMultipartParts(
 	ctx context.Context,
 	bucket string,
-	tenantID uuid.UUID,
-	storageUploadID, collection, key string,
+	path storagepath.Path,
+	storageUploadID string,
 	maxParts int32,
 	afterPartNumber int32,
 ) ([]multiparth.Part, int32, error) {
-	fullKey, err := composeKey(tenantID, collection, key)
+	fullKey, err := keyOf(path)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -817,8 +823,8 @@ func (c *Client) ListMultipartParts(
 	return parts, next, nil
 }
 
-func (c *Client) AbortMultipart(ctx context.Context, bucket string, tenantID uuid.UUID, storageUploadID, collection, key string) error {
-	fullKey, err := composeKey(tenantID, collection, key)
+func (c *Client) AbortMultipart(ctx context.Context, bucket string, path storagepath.Path, storageUploadID string) error {
+	fullKey, err := keyOf(path)
 	if err != nil {
 		return err
 	}
@@ -836,8 +842,8 @@ func (c *Client) AbortMultipart(ctx context.Context, bucket string, tenantID uui
 // PresignPart signs one UploadPart for MultipartUploadService.PresignPart;
 // *Client satisfies multiparth.Storage through it. The URL is bound to the
 // part's exact length and checksum, as a single PUT is to the object's.
-func (c *Client) PresignPart(ctx context.Context, bucket string, tenantID uuid.UUID, storageUploadID, collection, key string, part multiparth.PartBinding, ttl time.Duration) (string, map[string]string, time.Time, error) {
-	fullKey, err := composeKey(tenantID, collection, key)
+func (c *Client) PresignPart(ctx context.Context, bucket string, path storagepath.Path, storageUploadID string, part multiparth.PartBinding, ttl time.Duration) (string, map[string]string, time.Time, error) {
+	fullKey, err := keyOf(path)
 	if err != nil {
 		return "", nil, time.Time{}, err
 	}
@@ -870,8 +876,8 @@ func (c *Client) PresignPart(ctx context.Context, bucket string, tenantID uuid.U
 
 // Open returns a StreamWriter that uploads a single object via S3 multipart.
 // 8 MiB parts are a reasonable default that balances memory vs S3 minimums.
-func (c *Client) Open(ctx context.Context, bucket string, tenantID uuid.UUID, collection, key, contentType string, sizeHint int64) (*StreamWriter, error) {
-	return c.OpenWithHeaders(ctx, bucket, tenantID, collection, key, ObjectHeaders{ContentType: contentType}, sizeHint)
+func (c *Client) Open(ctx context.Context, bucket string, path storagepath.Path, contentType string, sizeHint int64) (*StreamWriter, error) {
+	return c.OpenWithHeaders(ctx, bucket, path, ObjectHeaders{ContentType: contentType}, sizeHint)
 }
 
 // ObjectHeaders are the stored headers and user metadata an object is served
@@ -898,10 +904,10 @@ func optionalString(s string) *string {
 // OpenWithHeaders is Open with every stored header the object is to carry,
 // for a copy that must keep its source's: a replica.
 func (c *Client) OpenWithHeaders(
-	ctx context.Context, bucket string, tenantID uuid.UUID, collection, key string, h ObjectHeaders, sizeHint int64,
+	ctx context.Context, bucket string, path storagepath.Path, h ObjectHeaders, sizeHint int64,
 ) (*StreamWriter, error) {
 	resolvedBucket := c.resolveBucket(bucket)
-	fullKey, err := composeKey(tenantID, collection, key)
+	fullKey, err := keyOf(path)
 	if err != nil {
 		return nil, err
 	}

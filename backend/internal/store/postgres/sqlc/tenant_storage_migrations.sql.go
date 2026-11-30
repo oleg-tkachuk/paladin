@@ -621,7 +621,7 @@ func (q *Queries) MigrationListBoundCollections(ctx context.Context, tenantID pg
 }
 
 const migrationListCleanable = `-- name: MigrationListCleanable :many
-SELECT c.name AS collection_name, o.path
+SELECT c.name AS collection_name, o.path, o.storage_key
 FROM objects o
 JOIN collections c ON c.id = o.collection_id
 WHERE o.tenant_id = $1
@@ -635,6 +635,7 @@ LIMIT $5::int
 type MigrationListCleanableRow struct {
 	CollectionName string `json:"collection_name"`
 	Path           string `json:"path"`
+	StorageKey     string `json:"storage_key"`
 }
 
 // The cleanup's walk: the tenant's live and trashed objects in private
@@ -656,7 +657,7 @@ func (q *Queries) MigrationListCleanable(ctx context.Context, tenantID pgtype.UU
 	var items []MigrationListCleanableRow
 	for rows.Next() {
 		var i MigrationListCleanableRow
-		if err := rows.Scan(&i.CollectionName, &i.Path); err != nil {
+		if err := rows.Scan(&i.CollectionName, &i.Path, &i.StorageKey); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -668,7 +669,7 @@ func (q *Queries) MigrationListCleanable(ctx context.Context, tenantID pgtype.UU
 }
 
 const migrationListMovable = `-- name: MigrationListMovable :many
-SELECT o.id, c.name AS collection_name, o.path,
+SELECT o.id, c.name AS collection_name, o.path, o.storage_key,
        COALESCE(o.size_bytes, 0)::bigint AS size_bytes,
        COALESCE(o.etag, '')::text AS etag,
        (o.state = 'DELETED')::bool AS trashed,
@@ -690,6 +691,7 @@ type MigrationListMovableRow struct {
 	ID             pgtype.UUID        `json:"id"`
 	CollectionName string             `json:"collection_name"`
 	Path           string             `json:"path"`
+	StorageKey     string             `json:"storage_key"`
 	SizeBytes      int64              `json:"size_bytes"`
 	Etag           string             `json:"etag"`
 	Trashed        bool               `json:"trashed"`
@@ -719,6 +721,7 @@ func (q *Queries) MigrationListMovable(ctx context.Context, tenantID pgtype.UUID
 			&i.ID,
 			&i.CollectionName,
 			&i.Path,
+			&i.StorageKey,
 			&i.SizeBytes,
 			&i.Etag,
 			&i.Trashed,

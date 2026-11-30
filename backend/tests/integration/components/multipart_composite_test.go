@@ -37,7 +37,7 @@ func TestMultipartCompositeChecksumRoundTrip(t *testing.T) {
 	}
 	backendID, bucket := meta.BackendID, meta.BucketName
 	if _, err := repo.InitiateSession(ctx, multiparth.InitiateArgs{
-		TenantID: f.tenantID, Collection: f.collection, Key: "mpu-" + uuid.New().String()[:8],
+		TenantID: f.tenantID, Collection: f.collection, Key: "mpu-" + uuid.New().String()[:8], Path: pathOf(f.tenantID, f.collection, "mpu-"+uuid.New().String()[:8]),
 		ContentType: "application/octet-stream", TotalParts: 2, PartSizeBytes: partSize, SizeHint: partSize + 1,
 		ChecksumAlgo: "SHA256",
 	}, objectID, "storage-upload-composite", backendID, bucket); err != nil {

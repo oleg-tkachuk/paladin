@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/zap"
 
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
 )
@@ -31,7 +32,7 @@ type scriptedDeleter struct {
 	err      error
 }
 
-func (d *scriptedDeleter) DeleteObject(context.Context, string, string, uuid.UUID, string, string) error {
+func (d *scriptedDeleter) DeleteObject(context.Context, string, string, storagepath.Path) error {
 	d.calls++
 	if d.calls <= d.failures {
 		return d.err

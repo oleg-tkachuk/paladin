@@ -10,6 +10,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 )
 
@@ -116,8 +117,11 @@ func (w *MultipartAbortDrainer) Sweep(ctx context.Context) error {
 // could not; it returns the failure it logged.
 func (w *MultipartAbortDrainer) abortOne(ctx context.Context, q *sqlc.Queries, r sqlc.ClaimDueMultipartAbortsRow) error {
 	tenantID := uuid.UUID(r.TenantID.Bytes)
-	if err := w.Storage.AbortMultipart(ctx, r.BackendName, r.BucketName, tenantID,
-		r.StorageUploadID, r.CollectionName, r.Path); err != nil {
+	path, err := storagepath.StoredPath(tenantID, r.StorageKey)
+	if err == nil {
+		err = w.Storage.AbortMultipart(ctx, r.BackendName, r.BucketName, path, r.StorageUploadID)
+	}
+	if err != nil {
 		w.log().Warn("multipart abort drainer: abort failed; debt kept",
 			zap.String("storage_upload_id", r.StorageUploadID),
 			zap.String("tenant_id", tenantID.String()),

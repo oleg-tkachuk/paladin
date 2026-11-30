@@ -47,7 +47,7 @@ func TestPublicURL(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			c := newClient(aws.Config{Region: tc.backend.Region, Credentials: fakeCreds{}}, tc.backend)
-			got, err := c.PublicURL(context.Background(), "pub", tc.base, testTenant, "photos", publicKey)
+			got, err := c.PublicURL(context.Background(), "pub", tc.base, pathOf(testTenant, "photos", publicKey))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -63,7 +63,7 @@ func TestPublicURL(t *testing.T) {
 func TestPresignPutSignsCacheControl(t *testing.T) {
 	c := clientWithCreds(t, fakeCreds{})
 	u, hdrs, _, err := c.PresignPut(context.Background(), objecth.PresignPutArgs{
-		TenantID: testTenant, Bucket: "b", Collection: "photos", Key: publicKey, ContentType: "image/jpeg",
+		Bucket: "b", Path: pathOf(testTenant, "photos", publicKey), ContentType: "image/jpeg",
 		SizeBytes: 1, ChecksumAlgo: checksum.SHA256, ChecksumValue: sha256Empty, TTL: time.Minute,
 		CacheControl: publicread.DefaultCacheControl,
 	})
@@ -78,7 +78,7 @@ func TestPresignPutSignsCacheControl(t *testing.T) {
 func TestPresignPutWithoutCacheControlSignsNone(t *testing.T) {
 	c := clientWithCreds(t, fakeCreds{})
 	u, hdrs, _, err := c.PresignPut(context.Background(), objecth.PresignPutArgs{
-		TenantID: testTenant, Bucket: "b", Collection: "docs", Key: "k", ContentType: "image/jpeg",
+		Bucket: "b", Path: pathOf(testTenant, "docs", "k"), ContentType: "image/jpeg",
 		SizeBytes: 1, ChecksumAlgo: checksum.SHA256, ChecksumValue: sha256Empty, TTL: time.Minute,
 	})
 	if err != nil {
@@ -92,7 +92,7 @@ func TestPresignPutWithoutCacheControlSignsNone(t *testing.T) {
 func TestPresignPostBindsCacheControl(t *testing.T) {
 	c := clientWithCreds(t, fakeCreds{})
 	_, fields, _, err := c.PresignPost(context.Background(), objecth.PresignPostArgs{
-		TenantID: testTenant, Bucket: "b", Collection: "photos", Key: publicKey, ContentType: "image/jpeg",
+		Bucket: "b", Path: pathOf(testTenant, "photos", publicKey), ContentType: "image/jpeg",
 		SizeBytes: 1, ChecksumAlgo: checksum.SHA256, ChecksumValue: sha256Empty, TTL: time.Minute,
 		CacheControl: publicread.DefaultCacheControl,
 	})
@@ -108,7 +108,7 @@ func TestPresignPostBindsCacheControl(t *testing.T) {
 func TestInitiateMultipartSendsCacheControl(t *testing.T) {
 	f := newFakeS3(t)
 	c := newTestClient(t, f.srv.URL)
-	if _, err := c.InitiateMultipart(testCtx, "b", testTenant, "photos", publicKey, "image/jpeg", publicread.DefaultCacheControl, checksum.SHA256); err != nil {
+	if _, err := c.InitiateMultipart(testCtx, "b", pathOf(testTenant, "photos", publicKey), "image/jpeg", publicread.DefaultCacheControl, checksum.SHA256); err != nil {
 		t.Fatal(err)
 	}
 	creates := f.requestsFor(http.MethodPost, "")
@@ -132,8 +132,8 @@ func TestCopyObjectCacheControl(t *testing.T) {
 			f := newFakeS3(t)
 			c := newTestClient(t, f.srv.URL)
 			if err := c.CopyObject(testCtx,
-				objecth.Location{TenantID: testTenant, Bucket: "b", Collection: "src", Key: "k"},
-				objecth.Location{TenantID: testTenant, Bucket: "b", Collection: "photos", Key: publicKey,
+				objecth.Location{TenantID: testTenant, Bucket: "b", Collection: "src", Key: "k", Path: pathOf(testTenant, "src", "k")},
+				objecth.Location{TenantID: testTenant, Bucket: "b", Collection: "photos", Key: publicKey, Path: pathOf(testTenant, "photos", publicKey),
 					CacheControl: tc.cacheControl, ContentType: "image/jpeg"}); err != nil {
 				t.Fatal(err)
 			}

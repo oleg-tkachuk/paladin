@@ -14,6 +14,7 @@ import (
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
 	"github.com/oleg-tkachuk/paladin/backend/internal/eventtype"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/objectpath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 )
@@ -203,7 +204,7 @@ func (w *PurgeDrainer) drainOne(ctx context.Context, tx pgx.Tx, r sqlc.ListDuePu
 			zap.String("collection", r.CollectionName))
 	}
 	if verdict == objectpath.Delete {
-		if err := w.Storage.DeleteObject(ctx, r.BackendName, r.BucketName, tenantID, r.CollectionName, r.Path); err != nil {
+		if err := w.deleteBytes(ctx, tenantID, r); err != nil {
 			keepFirst(failed, err)
 			keepFirst(failed, w.reschedule(ctx, tx, r, logger, err))
 			return nil
@@ -241,6 +242,15 @@ func (w *PurgeDrainer) drainOne(ctx context.Context, tx pgx.Tx, r sqlc.ListDuePu
 	}
 	logger.Info("purged", zap.Bool("superseded", verdict == objectpath.Superseded))
 	return nil
+}
+
+// deleteBytes deletes the bytes at the path r records (ADR-0052).
+func (w *PurgeDrainer) deleteBytes(ctx context.Context, tenantID uuid.UUID, r sqlc.ListDuePurgesRow) error {
+	path, err := storagepath.StoredPath(tenantID, r.StorageKey)
+	if err != nil {
+		return err
+	}
+	return w.Storage.DeleteObject(ctx, r.BackendName, r.BucketName, path)
 }
 
 // check decides r under the path lock. The debt for the key a deleted row's

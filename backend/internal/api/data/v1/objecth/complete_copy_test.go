@@ -12,6 +12,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/uploadpolicy"
 )
 
@@ -81,7 +82,7 @@ func (r *completeRepo) CreateObject(_ context.Context, a CreateObjectArgs) (Obje
 	if r.createErr != nil {
 		return Object{}, r.createErr
 	}
-	return Object{ObjectID: uuid.NewV7(), Collection: a.Collection, Key: a.Key}, nil
+	return Object{ObjectID: uuid.NewV7(), TenantID: a.TenantID, Collection: a.Collection, Key: a.Key, StorageKey: a.Path.String()}, nil
 }
 
 // headStorage answers HEAD with values the test chooses.
@@ -92,7 +93,7 @@ type headStorage struct {
 	err  error
 }
 
-func (s headStorage) Head(context.Context, string, string, uuid.UUID, string, string, string) (string, int64, string, string, error) {
+func (s headStorage) Head(context.Context, string, string, storagepath.Path, string) (string, int64, string, string, error) {
 	if s.err != nil {
 		return "", 0, "", "", s.err
 	}
@@ -334,6 +335,6 @@ func TestCopyObjectUnknownSourceIsNotFound(t *testing.T) {
 	}
 }
 
-func (headStorage) PublicURL(context.Context, string, string, string, uuid.UUID, string, string) (string, error) {
+func (headStorage) PublicURL(context.Context, string, string, string, storagepath.Path) (string, error) {
 	return "", nil
 }

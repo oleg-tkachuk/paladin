@@ -6,9 +6,9 @@ import (
 	"context"
 	"fmt"
 	"testing"
-	"uuid"
 
 	objecth "github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
 )
 
@@ -20,7 +20,7 @@ func (s *fakeObjectStore) sizeOf(l worker.CopyLocation) (int64, bool) {
 }
 
 func (f publicMigrationFixture) loc(bucket, collection, key string) worker.CopyLocation {
-	return worker.CopyLocation{BackendID: f.backend, TenantID: f.tenant, Bucket: bucket, Collection: collection, Key: key}
+	return worker.CopyLocation{BackendID: f.backend, TenantID: f.tenant, Bucket: bucket, Collection: collection, Key: key, Path: pathOf(f.tenant, collection, key)}
 }
 
 // upload is a tenant write whose URL has expired and settled: its bytes in
@@ -76,7 +76,7 @@ func (f publicMigrationFixture) assertOnSource(t *testing.T, ctx context.Context
 }
 
 func storeLoc(l objecth.Location) worker.CopyLocation {
-	return worker.CopyLocation{BackendID: l.BackendID, TenantID: l.TenantID, Bucket: l.Bucket, Collection: l.Collection, Key: l.Key}
+	return worker.CopyLocation{BackendID: l.BackendID, TenantID: l.TenantID, Bucket: l.Bucket, Collection: l.Collection, Key: l.Key, Path: l.Path}
 }
 
 // storeObjects is objecth.Storage and adapters.HeadProber over the fake store
@@ -88,8 +88,8 @@ type storeObjects struct {
 	notFound error // what a HEAD of nothing wraps
 }
 
-func (o storeObjects) Head(_ context.Context, backendID, bucket string, tenantID uuid.UUID, collection, key, _ string) (string, int64, string, string, error) {
-	l := worker.CopyLocation{BackendID: backendID, TenantID: tenantID, Bucket: bucket, Collection: collection, Key: key}
+func (o storeObjects) Head(_ context.Context, backendID string, bucket string, path storagepath.Path, _ string) (string, int64, string, string, error) {
+	l := worker.CopyLocation{BackendID: backendID, Bucket: bucket, Path: path}
 	size, ok := o.s.sizeOf(l)
 	if !ok {
 		return "", 0, "", "", fmt.Errorf("head %s: %w", storeKey(l), o.notFound)
@@ -101,8 +101,8 @@ func (o storeObjects) CopyObject(ctx context.Context, src, dst objecth.Location)
 	return o.s.CopyObject(ctx, storeLoc(src), storeLoc(dst))
 }
 
-func (o storeObjects) DeleteObject(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, collection, key string) error {
-	return o.s.DeleteObject(ctx, worker.CopyLocation{BackendID: backendID, TenantID: tenantID, Bucket: bucket, Collection: collection, Key: key})
+func (o storeObjects) DeleteObject(ctx context.Context, backendID string, bucket string, path storagepath.Path) error {
+	return o.s.DeleteObject(ctx, worker.CopyLocation{BackendID: backendID, Bucket: bucket, Path: path})
 }
 
 // presignBeforeRebind registers lateKey as UploadObject does, its URL signed

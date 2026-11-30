@@ -130,7 +130,7 @@ WHERE id = $1 AND storage_layout IS DISTINCT FROM $2;
 -- URL can write their key there any more (ADR-0051) — after the pass's
 -- cursor, by id. A PENDING row is placed nowhere and is not listed; its
 -- promote places it, and a later pass moves it.
-SELECT o.id, c.name AS collection_name, o.path,
+SELECT o.id, c.name AS collection_name, o.path, o.storage_key,
        COALESCE(o.size_bytes, 0)::bigint AS size_bytes,
        COALESCE(o.etag, '')::text AS etag,
        (o.state = 'DELETED')::bool AS trashed,
@@ -243,7 +243,7 @@ WHERE tenant_id = sqlc.arg('tenant_id') AND state = sqlc.arg('from_state')
 -- collections placed in the target, after the cursor by (collection, path).
 -- Each one's source copy is deleted; an object that never had one costs a
 -- delete of an absent key, which succeeds.
-SELECT c.name AS collection_name, o.path
+SELECT c.name AS collection_name, o.path, o.storage_key
 FROM objects o
 JOIN collections c ON c.id = o.collection_id
 WHERE o.tenant_id = sqlc.arg('tenant_id')

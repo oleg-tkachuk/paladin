@@ -3,13 +3,14 @@
 -- denormalised here because the object row is gone before the purge runs.
 
 -- name: InsertPendingPurge :exec
+-- storage_key is the deleted row's: the path its bytes are at (ADR-0052).
 INSERT INTO pending_purges (
-    id, tenant_id, object_id, bucket_id, collection_name, path
+    id, tenant_id, object_id, bucket_id, collection_name, path, storage_key
 ) VALUES ($1, $2, $3,
           (SELECT b.id FROM buckets b
              JOIN storage_backends sb ON sb.id = b.backend_id
             WHERE sb.name = $4 AND b.name = $5),
-          $6, $7);
+          $6, $7, sqlc.arg('storage_key'));
 
 -- name: InsertMigrationPurgeDebts :execrows
 -- The purge of an object while its tenant migrates (ADR-0051): one debt for
@@ -27,9 +28,9 @@ INSERT INTO pending_purges (
 -- stay pinned behind the bucket gate. Only while the bound bucket is one of
 -- the two: a public collection never moves, and its bucket is neither.
 -- migration_copy marks the debts as the migration's: they announce nothing.
-INSERT INTO pending_purges (tenant_id, object_id, bucket_id, collection_name, path, migration_copy)
+INSERT INTO pending_purges (tenant_id, object_id, bucket_id, collection_name, path, storage_key, migration_copy)
 SELECT m.tenant_id, sqlc.arg('object_id'), x.bucket_id,
-       sqlc.arg('collection_name'), sqlc.arg('path'), true
+       sqlc.arg('collection_name'), sqlc.arg('path'), sqlc.arg('storage_key'), true
   FROM tenant_storage_migrations m
  CROSS JOIN LATERAL (VALUES (m.source_bucket_id), (m.target_bucket_id)) AS x (bucket_id)
   JOIN buckets b ON b.id = x.bucket_id
@@ -60,7 +61,7 @@ DELETE FROM pending_purges WHERE id = $1;
 -- migration 139) is due only once that URL is past its expiry by the
 -- write-settle grace: a PUT the store accepted before the expiry may still be
 -- landing until then, and the key is deleted after it.
-SELECT p.id, p.tenant_id, p.object_id, p.collection_name, p.path, p.attempts,
+SELECT p.id, p.tenant_id, p.object_id, p.collection_name, p.path, p.storage_key, p.attempts,
        p.migration_copy, p.writable_until,
        sb.name AS backend_name,
        b.name  AS bucket_name,

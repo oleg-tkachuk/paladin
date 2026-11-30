@@ -42,6 +42,7 @@ func (r *PresignRepo) LookupObject(ctx context.Context, tenantID uuid.UUID, coll
 	return presignh.ObjectRef{
 		Collection:    row.CollectionName,
 		Key:           row.Object.Path,
+		StorageKey:    row.Object.StorageKey,
 		State:         string(row.Object.State),
 		ContentType:   row.Object.ContentType,
 		SizeBytes:     row.Object.SizeBytes,

@@ -62,15 +62,26 @@ type fakeRepo struct {
 
 func (f *fakeRepo) LookupObject(ctx context.Context, tenantID uuid.UUID, collection string, objectID uuid.UUID) (ObjectRef, error) {
 	if f.lookupObjectFn == nil {
-		return ObjectRef{Collection: collection, Key: "phys-key", State: "AVAILABLE", ContentType: "image/png", ETag: "etag-7",
-			Stored: &objecth.BucketRef{BackendID: "backend-1", Bucket: "bucket-1", State: bucketgate.State{Enabled: true, ProvisionState: bucketgate.ProvisionReady}}}, nil
+		return recorded(ObjectRef{Collection: collection, Key: "phys-key", State: "AVAILABLE", ContentType: "image/png", ETag: "etag-7",
+			Stored: &objecth.BucketRef{BackendID: "backend-1", Bucket: "bucket-1", State: bucketgate.State{Enabled: true, ProvisionState: bucketgate.ProvisionReady}}}, tenantID, objectID), nil
 	}
 	ref, err := f.lookupObjectFn(ctx, tenantID, collection, objectID)
 	if ref.Upload == nil {
 		// Every row is anchored to the bucket its first URL was signed for.
 		ref.Upload = &objecth.BucketRef{BackendID: "backend-1", Bucket: "bucket-1", State: bucketgate.State{Enabled: true, ProvisionState: bucketgate.ProvisionReady}}
 	}
-	return ref, err
+	return recorded(ref, tenantID, objectID), err
+}
+
+// recorded is ref as the store reads it: every row records the path of its
+// bytes (objects.storage_key is NOT NULL). A fixture that set none gets its
+// row's own layout, "<tenant>/_<object id>/<key>", which no composition of
+// its collection and key gives (ADR-0052).
+func recorded(ref ObjectRef, tenantID, objectID uuid.UUID) ObjectRef {
+	if ref.StorageKey == "" {
+		ref.StorageKey = tenantID.String() + "/_" + objectID.String() + "/" + ref.Key
+	}
+	return ref
 }
 
 func (f *fakeRepo) LookupBucketMeta(ctx context.Context, tenantID uuid.UUID, collection string, access bucketgate.Access) (objecth.BucketMeta, error) {
@@ -125,6 +136,7 @@ type fakeStorage struct {
 	gotBucket      string
 	gotIfMatch     string
 	gotPut         objecth.PresignPutArgs
+	gotGet         objecth.PresignGetArgs
 }
 
 // putExpiry is what the fake presigner reports as the PUT URL's expiry; the
@@ -135,6 +147,7 @@ func (f *fakeStorage) PresignGet(_ context.Context, a objecth.PresignGetArgs) (s
 	f.getCalled = true
 	f.gotTTL, f.gotDisposition, f.gotBackendID, f.gotBucket = a.TTL, a.ContentDisposition, a.BackendID, a.Bucket
 	f.gotIfMatch = a.IfMatch
+	f.gotGet = a
 	if f.err != nil {
 		return "", nil, time.Time{}, f.err
 	}

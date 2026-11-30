@@ -65,8 +65,9 @@ RETURNING r.tenant_id, r.collection_name, r.path, r.object_id, r.generation, r.a
 -- write a replica of it must match:
 -- bytes_written_at, which every promote sets, or for a row promoted before
 -- migration 111 its first commit. Every column cel.ObjectVars projects, so
--- the bucket's filter sees what a ListObjects filter sees.
-SELECT o.id, o.state, o.placement_bucket_id AS bucket_id, o.path, o.content_type, o.size_bytes, o.external_ref,
+-- the bucket's filter sees what a ListObjects filter sees. storage_key is
+-- where the source's bytes are (ADR-0052).
+SELECT o.id, o.state, o.placement_bucket_id AS bucket_id, o.path, o.storage_key, o.content_type, o.size_bytes, o.external_ref,
        o.metadata, o.tags, o.created_at, o.updated_at, o.committed_at, o.resource_version,
        COALESCE(o.bytes_written_at, o.committed_at, o.created_at)::timestamptz AS written_at
   FROM objects o

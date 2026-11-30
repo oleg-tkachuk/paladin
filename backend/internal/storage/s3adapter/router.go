@@ -9,6 +9,7 @@ import (
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/multiparth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 )
 
 // Routers implement the handler-facing storage interfaces (object.Storage —
@@ -54,12 +55,12 @@ func (r *ObjectRouter) PresignGet(ctx context.Context, a objecth.PresignGetArgs)
 	return c.PresignGet(ctx, a)
 }
 
-func (r *ObjectRouter) Head(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, collection, key, checksumAlgo string) (string, int64, string, string, error) {
+func (r *ObjectRouter) Head(ctx context.Context, backendID, bucket string, path storagepath.Path, checksumAlgo string) (string, int64, string, string, error) {
 	c, err := r.reg.For(ctx, backendID)
 	if err != nil {
 		return "", 0, "", "", err
 	}
-	return c.Head(ctx, bucket, tenantID, collection, key, checksumAlgo)
+	return c.Head(ctx, bucket, path, checksumAlgo)
 }
 
 func (r *ObjectRouter) CopyObject(ctx context.Context, src, dst objecth.Location) error {
@@ -88,13 +89,13 @@ func (r *ObjectRouter) streamThrough(ctx context.Context, src, dst objecth.Locat
 	if err != nil {
 		return fmt.Errorf("stream copy: dest backend: %w", err)
 	}
-	reader, contentType, err := srcC.GetStream(ctx, src.Bucket, src.TenantID, src.Collection, src.Key)
+	reader, contentType, err := srcC.GetStream(ctx, src.Bucket, src.Path)
 	if err != nil {
 		return fmt.Errorf("stream copy: open source: %w", err)
 	}
 	defer func() { _ = reader.Close() }()
 
-	w, err := dstC.Open(ctx, dst.Bucket, dst.TenantID, dst.Collection, dst.Key, contentType, 0)
+	w, err := dstC.Open(ctx, dst.Bucket, dst.Path, contentType, 0)
 	if err != nil {
 		return fmt.Errorf("stream copy: open dest: %w", err)
 	}
@@ -108,12 +109,12 @@ func (r *ObjectRouter) streamThrough(ctx context.Context, src, dst objecth.Locat
 	return nil
 }
 
-func (r *ObjectRouter) DeleteObject(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, collection, key string) error {
+func (r *ObjectRouter) DeleteObject(ctx context.Context, backendID, bucket string, path storagepath.Path) error {
 	c, err := r.reg.For(ctx, backendID)
 	if err != nil {
 		return err
 	}
-	return c.DeleteObject(ctx, bucket, tenantID, collection, key)
+	return c.DeleteObject(ctx, bucket, path)
 }
 
 // MultipartRouter routes multipart.Storage calls by backend id.
@@ -128,56 +129,56 @@ func (r *MultipartRouter) CopyObject(ctx context.Context, src, dst objecth.Locat
 }
 
 // Head reads an object as ObjectRouter does.
-func (r *MultipartRouter) Head(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, collection, key, checksumAlgo string) (string, int64, string, string, error) {
-	return NewObjectRouter(r.reg).Head(ctx, backendID, bucket, tenantID, collection, key, checksumAlgo)
+func (r *MultipartRouter) Head(ctx context.Context, backendID, bucket string, path storagepath.Path, checksumAlgo string) (string, int64, string, string, error) {
+	return NewObjectRouter(r.reg).Head(ctx, backendID, bucket, path, checksumAlgo)
 }
 
-func (r *MultipartRouter) InitiateMultipart(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, collection, key, contentType, cacheControl, checksumAlgo string) (string, error) {
+func (r *MultipartRouter) InitiateMultipart(ctx context.Context, backendID, bucket string, path storagepath.Path, contentType, cacheControl, checksumAlgo string) (string, error) {
 	c, err := r.reg.For(ctx, backendID)
 	if err != nil {
 		return "", err
 	}
-	return c.InitiateMultipart(ctx, bucket, tenantID, collection, key, contentType, cacheControl, checksumAlgo)
+	return c.InitiateMultipart(ctx, bucket, path, contentType, cacheControl, checksumAlgo)
 }
 
-func (r *MultipartRouter) CompleteMultipart(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, storageUploadID, collection, key, checksumAlgo string, parts []multiparth.PartETag) (string, int64, error) {
+func (r *MultipartRouter) CompleteMultipart(ctx context.Context, backendID, bucket string, path storagepath.Path, storageUploadID, checksumAlgo string, parts []multiparth.PartETag) (string, int64, error) {
 	c, err := r.reg.For(ctx, backendID)
 	if err != nil {
 		return "", 0, err
 	}
-	return c.CompleteMultipart(ctx, bucket, tenantID, storageUploadID, collection, key, checksumAlgo, parts)
+	return c.CompleteMultipart(ctx, bucket, path, storageUploadID, checksumAlgo, parts)
 }
 
-func (r *MultipartRouter) ListMultipartParts(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, storageUploadID, collection, key string, maxParts, afterPartNumber int32) ([]multiparth.Part, int32, error) {
+func (r *MultipartRouter) ListMultipartParts(ctx context.Context, backendID, bucket string, path storagepath.Path, storageUploadID string, maxParts, afterPartNumber int32) ([]multiparth.Part, int32, error) {
 	c, err := r.reg.For(ctx, backendID)
 	if err != nil {
 		return nil, 0, err
 	}
-	return c.ListMultipartParts(ctx, bucket, tenantID, storageUploadID, collection, key, maxParts, afterPartNumber)
+	return c.ListMultipartParts(ctx, bucket, path, storageUploadID, maxParts, afterPartNumber)
 }
 
-func (r *MultipartRouter) AbortMultipart(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, storageUploadID, collection, key string) error {
+func (r *MultipartRouter) AbortMultipart(ctx context.Context, backendID, bucket string, path storagepath.Path, storageUploadID string) error {
 	c, err := r.reg.For(ctx, backendID)
 	if err != nil {
 		return err
 	}
-	return c.AbortMultipart(ctx, bucket, tenantID, storageUploadID, collection, key)
+	return c.AbortMultipart(ctx, bucket, path, storageUploadID)
 }
 
-func (r *MultipartRouter) DeleteObject(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, collection, key string) error {
+func (r *MultipartRouter) DeleteObject(ctx context.Context, backendID, bucket string, path storagepath.Path) error {
 	c, err := r.reg.For(ctx, backendID)
 	if err != nil {
 		return err
 	}
-	return c.DeleteObject(ctx, bucket, tenantID, collection, key)
+	return c.DeleteObject(ctx, bucket, path)
 }
 
-func (r *MultipartRouter) PresignPart(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, storageUploadID, collection, key string, part multiparth.PartBinding, ttl time.Duration) (string, map[string]string, time.Time, error) {
+func (r *MultipartRouter) PresignPart(ctx context.Context, backendID, bucket string, path storagepath.Path, storageUploadID string, part multiparth.PartBinding, ttl time.Duration) (string, map[string]string, time.Time, error) {
 	c, err := r.reg.For(ctx, backendID)
 	if err != nil {
 		return "", nil, time.Time{}, err
 	}
-	return c.PresignPart(ctx, bucket, tenantID, storageUploadID, collection, key, part, ttl)
+	return c.PresignPart(ctx, bucket, path, storageUploadID, part, ttl)
 }
 
 // ProvisionerRouter routes bucketh.Provisioner calls by backend id. The backend
@@ -233,19 +234,19 @@ func (r *ProvisionerRouter) SetAnonymousReadPolicy(ctx context.Context, backendI
 }
 
 // PublicURL routes to the backend holding the bucket (ADR-0027).
-func (r *ObjectRouter) PublicURL(ctx context.Context, backendID, bucket, publicBaseURL string, tenantID uuid.UUID, collection, key string) (string, error) {
+func (r *ObjectRouter) PublicURL(ctx context.Context, backendID, bucket, publicBaseURL string, path storagepath.Path) (string, error) {
 	c, err := r.reg.For(ctx, backendID)
 	if err != nil {
 		return "", err
 	}
-	return c.PublicURL(ctx, bucket, publicBaseURL, tenantID, collection, key)
+	return c.PublicURL(ctx, bucket, publicBaseURL, path)
 }
 
 // PublicURL routes to the backend holding the bucket (ADR-0027).
-func (r *MultipartRouter) PublicURL(ctx context.Context, backendID, bucket, publicBaseURL string, tenantID uuid.UUID, collection, key string) (string, error) {
+func (r *MultipartRouter) PublicURL(ctx context.Context, backendID, bucket, publicBaseURL string, path storagepath.Path) (string, error) {
 	c, err := r.reg.For(ctx, backendID)
 	if err != nil {
 		return "", err
 	}
-	return c.PublicURL(ctx, bucket, publicBaseURL, tenantID, collection, key)
+	return c.PublicURL(ctx, bucket, publicBaseURL, path)
 }

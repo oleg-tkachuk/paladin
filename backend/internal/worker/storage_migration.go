@@ -14,6 +14,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
 	"github.com/oleg-tkachuk/paladin/backend/internal/migstate"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 )
 
 // The storage migration (ADR-0015, ADR-0051): a tenant switched to the
@@ -97,6 +98,9 @@ type CopyLocation struct {
 	Bucket     string
 	Collection string
 	Key        string
+	// Path is where the object's bytes are, the same in every bucket of the
+	// migration: the path its row records (ADR-0052).
+	Path storagepath.Path
 }
 
 // ObjectCopier copies one object between physical locations under the same
@@ -200,9 +204,14 @@ func (m StorageMigration) direction() (from, to MigrationBucket, layout string) 
 	return m.Source, m.Target, LayoutDedicated
 }
 
-// loc is o's address in b.
-func (m StorageMigration) loc(b MigrationBucket, collection, key string) CopyLocation {
-	return CopyLocation{BackendID: b.BackendID, TenantID: m.TenantID, Bucket: b.Bucket, Collection: collection, Key: key}
+// loc is the address in b of the object (collection, key) whose row records
+// its bytes at storageKey: the same path in either bucket (ADR-0052).
+func (m StorageMigration) loc(b MigrationBucket, collection, key, storageKey string) (CopyLocation, error) {
+	path, err := storagepath.StoredPath(m.TenantID, storageKey)
+	if err != nil {
+		return CopyLocation{}, fmt.Errorf("object at %s/%s: %w", collection, key, err)
+	}
+	return CopyLocation{BackendID: b.BackendID, TenantID: m.TenantID, Bucket: b.Bucket, Collection: collection, Key: key, Path: path}, nil
 }
 
 // MoveCandidate is one object a pass may move: its row, where it is, and
@@ -212,6 +221,8 @@ type MoveCandidate struct {
 	ID         uuid.UUID
 	Collection string
 	Key        string
+	// StorageKey is where the row records the object's bytes (ADR-0052).
+	StorageKey string
 	SizeBytes  int64
 	ETag       string
 	// Trashed: the row is in the trash. Its bytes stay until the lifecycle
@@ -225,6 +236,8 @@ type MoveCandidate struct {
 type ObjectRef struct {
 	Collection string
 	Key        string
+	// StorageKey is where the row records the object's bytes (ADR-0052).
+	StorageKey string
 }
 
 // MigrationHolds is what keeps the bucket being emptied in use (ADR-0051).
@@ -767,7 +780,14 @@ func (w *StorageMigrationWorker) refusedBackoff() time.Duration {
 // copy's ETag with the source's where both are a plain MD5 digest, which a
 // server-side copy and a single-part upload keep.
 func (w *StorageMigrationWorker) moveBytes(ctx context.Context, log *zap.Logger, m StorageMigration, from, to MigrationBucket, c MoveCandidate) (string, error) {
-	src, dst := m.loc(from, c.Collection, c.Key), m.loc(to, c.Collection, c.Key)
+	src, err := m.loc(from, c.Collection, c.Key, c.StorageKey)
+	if err != nil {
+		return "", err
+	}
+	dst, err := m.loc(to, c.Collection, c.Key, c.StorageKey)
+	if err != nil {
+		return "", err
+	}
 	if c.Trashed {
 		gone, err := w.bytesGone(ctx, src)
 		if err != nil {
@@ -890,7 +910,11 @@ func (w *StorageMigrationWorker) clean(ctx context.Context, log *zap.Logger, m S
 			return nil
 		}
 		err := w.Repo.AdvanceCleanup(ctx, m.Read(), o.Collection, o.Key, func(ctx context.Context) error {
-			if err := w.Deleter.DeleteObject(ctx, m.loc(m.Source, o.Collection, o.Key)); err != nil {
+			src, err := m.loc(m.Source, o.Collection, o.Key, o.StorageKey)
+			if err != nil {
+				return err
+			}
+			if err := w.Deleter.DeleteObject(ctx, src); err != nil {
 				return fmt.Errorf("delete the source copy of %s/%s: %w", o.Collection, o.Key, err)
 			}
 			return nil

@@ -126,7 +126,7 @@ func (q *Queries) GetObjectReplicationState(ctx context.Context, tenantID pgtype
 }
 
 const getReplicaObjects = `-- name: GetReplicaObjects :many
-SELECT o.id, o.state, o.placement_bucket_id AS bucket_id, o.path, o.content_type, o.size_bytes, o.external_ref,
+SELECT o.id, o.state, o.placement_bucket_id AS bucket_id, o.path, o.storage_key, o.content_type, o.size_bytes, o.external_ref,
        o.metadata, o.tags, o.created_at, o.updated_at, o.committed_at, o.resource_version,
        COALESCE(o.bytes_written_at, o.committed_at, o.created_at)::timestamptz AS written_at
   FROM objects o
@@ -138,6 +138,7 @@ type GetReplicaObjectsRow struct {
 	State           ObjectState        `json:"state"`
 	BucketID        pgtype.UUID        `json:"bucket_id"`
 	Path            string             `json:"path"`
+	StorageKey      string             `json:"storage_key"`
 	ContentType     string             `json:"content_type"`
 	SizeBytes       *int64             `json:"size_bytes"`
 	ExternalRef     *string            `json:"external_ref"`
@@ -156,7 +157,8 @@ type GetReplicaObjectsRow struct {
 // write a replica of it must match:
 // bytes_written_at, which every promote sets, or for a row promoted before
 // migration 111 its first commit. Every column cel.ObjectVars projects, so
-// the bucket's filter sees what a ListObjects filter sees.
+// the bucket's filter sees what a ListObjects filter sees. storage_key is
+// where the source's bytes are (ADR-0052).
 func (q *Queries) GetReplicaObjects(ctx context.Context, ids []pgtype.UUID) ([]GetReplicaObjectsRow, error) {
 	rows, err := q.db.Query(ctx, getReplicaObjects, ids)
 	if err != nil {
@@ -171,6 +173,7 @@ func (q *Queries) GetReplicaObjects(ctx context.Context, ids []pgtype.UUID) ([]G
 			&i.State,
 			&i.BucketID,
 			&i.Path,
+			&i.StorageKey,
 			&i.ContentType,
 			&i.SizeBytes,
 			&i.ExternalRef,

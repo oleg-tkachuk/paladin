@@ -13,6 +13,7 @@ import (
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/adapters"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
@@ -48,8 +49,8 @@ type recordingStorage struct {
 	err     error
 }
 
-func (s *recordingStorage) DeleteObject(_ context.Context, backendID, bucket string, _ uuid.UUID, collection, key string) error {
-	s.deleted = append(s.deleted, backendID+"/"+bucket+"/"+collection+"/"+key)
+func (s *recordingStorage) DeleteObject(_ context.Context, backendID string, bucket string, path storagepath.Path) error {
+	s.deleted = append(s.deleted, backendID+"/"+bucket+"/"+path.String())
 	return s.err
 }
 

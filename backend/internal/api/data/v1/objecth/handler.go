@@ -47,6 +47,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/publicread"
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/pgerr"
 	"github.com/oleg-tkachuk/paladin/backend/internal/uploadpolicy"
 	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
@@ -82,14 +83,14 @@ type Storage interface {
 	// Head reports the stored object; checksum is its checksum under
 	// checksumAlgo, "" when the store keeps none for that algorithm. An
 	// object the backend answered is absent is ErrStoredObjectNotFound.
-	Head(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, collection, key, checksumAlgo string) (etag string, sizeBytes int64, checksum, sequencer string, err error)
+	Head(ctx context.Context, backendID, bucket string, path storagepath.Path, checksumAlgo string) (etag string, sizeBytes int64, checksum, sequencer string, err error)
 	CopyObject(ctx context.Context, src, dst Location) error
 	// PublicURL is where an object in a public collection is read unsigned
 	// (ADR-0027): under publicBaseURL when set, else the backend's public
 	// endpoint.
-	PublicURL(ctx context.Context, backendID, bucket, publicBaseURL string, tenantID uuid.UUID, collection, key string) (string, error)
+	PublicURL(ctx context.Context, backendID, bucket, publicBaseURL string, path storagepath.Path) (string, error)
 	// DeleteObject is optional — for permanent deletes only.
-	DeleteObject(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, collection, key string) error
+	DeleteObject(ctx context.Context, backendID, bucket string, path storagepath.Path) error
 }
 
 // ErrStoredObjectNotFound is Storage.Head's answer when the backend was
@@ -223,8 +224,11 @@ const (
 	CompletionModeExplicit
 )
 
-// Location identifies an S3 object: the physical (backend, bucket) plus the
-// composed key (tenant_id/collection/key). Bucket may be empty, in which case
+// Location identifies an S3 object: the physical (backend, bucket), the path
+// its bytes are at in the bucket, and the object's name. The storage adapter
+// reads and writes at Path alone (ADR-0052); TenantID, Collection and Key name
+// the object to events and logs and are never composed into a path by the
+// adapter. Bucket may be empty, in which case
 // the storage adapter falls back to its configured default; BackendID likewise
 // empty selects the default backend. Together (BackendID, Bucket) are the
 // physical-location key the multi-backend routing dispatches on — src and dst
@@ -233,8 +237,9 @@ type Location struct {
 	BackendID  string // storage backend id; "" = default backend
 	TenantID   uuid.UUID
 	Bucket     string // physical S3 bucket
-	Collection string // Paladin namespace within the bucket
-	Key        string // storage key inside the prefix
+	Collection string // Paladin namespace the object is named in
+	Key        string // the object's key in its collection
+	Path       storagepath.Path
 	// CacheControl, on a copy's destination in a public collection, is what
 	// the copy is stored with, and ContentType is restated with it; both are
 	// ignored elsewhere (ADR-0027).
@@ -246,10 +251,8 @@ type Location struct {
 // size, Content-Type and checksum are all signed into the URL.
 type PresignPutArgs struct {
 	BackendID     string // storage backend id; "" = default backend
-	TenantID      uuid.UUID
 	Bucket        string // physical S3 bucket; resolved from Collection row
-	Collection    string
-	Key           string
+	Path          storagepath.Path
 	ContentType   string
 	SizeBytes     int64
 	ChecksumAlgo  string
@@ -264,10 +267,8 @@ type PresignPutArgs struct {
 // policy binds the same size, Content-Type and checksum.
 type PresignPostArgs struct {
 	BackendID     string // storage backend id; "" = default backend
-	TenantID      uuid.UUID
 	Bucket        string
-	Collection    string
-	Key           string
+	Path          storagepath.Path
 	ContentType   string
 	SizeBytes     int64
 	ChecksumAlgo  string
@@ -280,10 +281,8 @@ type PresignPostArgs struct {
 
 type PresignGetArgs struct {
 	BackendID          string // storage backend id; "" = default backend
-	TenantID           uuid.UUID
 	Bucket             string
-	Collection         string
-	Key                string
+	Path               storagepath.Path
 	TTL                time.Duration
 	ContentDisposition string
 	// IfMatch, when set, binds the URL to this ETag (see
@@ -385,18 +384,25 @@ type PurgeDebt struct {
 	BucketName string
 	Collection string
 	Key        string
+	// StorageKey is where the deleted row recorded its bytes (ADR-0052).
+	StorageKey string
 	// ObjectState is the deleted row's state: a storage migration counted
 	// only live and trashed objects (package purgedebt).
 	ObjectState statemachine.State
 }
 
 type Object struct {
-	ObjectID     uuid.UUID
-	TenantID     uuid.UUID
-	BackendID    string // FK column from collections; populated when JOINed
-	Bucket       string // physical S3 bucket; populated when JOINed
-	Collection   string
-	Key          string
+	ObjectID   uuid.UUID
+	TenantID   uuid.UUID
+	BackendID  string // FK column from collections; populated when JOINed
+	Bucket     string // physical S3 bucket; populated when JOINed
+	Collection string
+	Key        string
+	// StorageKey is where the object's bytes are in whichever bucket holds
+	// them: the path its row records (objects.storage_key, ADR-0052), never
+	// recomposed from Collection and Key. Read through At, which holds it to
+	// the tenant's prefix.
+	StorageKey   string
 	State        statemachine.State
 	ContentType  string
 	SizeBytes    int64
@@ -461,9 +467,12 @@ type Object struct {
 }
 
 type CreateObjectArgs struct {
-	TenantID    uuid.UUID
-	Collection  string
-	Key         string
+	TenantID   uuid.UUID
+	Collection string
+	Key        string
+	// Path is where the object's bytes are written, from NewObjectPath; the
+	// row records it for its life (ADR-0052).
+	Path        storagepath.Path
 	ContentType string
 	// SizeBytes is the size the object is registered with — what policy and
 	// quota admitted, and what promotion holds the stored bytes to. nil when
@@ -923,7 +932,11 @@ func (h *Handler) registerUpload(ctx context.Context, tenantID uuid.UUID, in Upl
 		return nil, err
 	}
 	presignExp := time.Now().Add(ttl)
-	publicURL, err := h.publicURL(ctx, meta, tenantID, in.Collection, key)
+	path, err := NewObjectPath(tenantID, in.Collection, key)
+	if err != nil {
+		return nil, apiutil.MapError(err)
+	}
+	publicURL, err := h.publicURL(ctx, meta, path)
 	if err != nil {
 		return nil, err
 	}
@@ -931,6 +944,7 @@ func (h *Handler) registerUpload(ctx context.Context, tenantID uuid.UUID, in Upl
 		TenantID:         tenantID,
 		Collection:       in.Collection,
 		Key:              key,
+		Path:             path,
 		ContentType:      in.ContentType,
 		SizeBytes:        &in.SizeBytes,
 		ChecksumAlgo:     in.ChecksumAlgo,
@@ -953,7 +967,7 @@ func (h *Handler) registerUpload(ctx context.Context, tenantID uuid.UUID, in Upl
 		CompletionMode: completionMode(meta),
 		Method:         http.MethodPut,
 	}
-	if err := h.presignUpload(ctx, tenantID, in, meta, key, ttl, out); err != nil {
+	if err := h.presignUpload(ctx, in, meta, path, ttl, out); err != nil {
 		return nil, err
 	}
 	// Capability budget — burns AFTER the row + URL exist so the
@@ -968,15 +982,13 @@ func (h *Handler) registerUpload(ctx context.Context, tenantID uuid.UUID, in Upl
 
 // presignUpload signs the upload's URL into out: a POST form when the caller
 // asked for one, else a PUT.
-func (h *Handler) presignUpload(ctx context.Context, tenantID uuid.UUID, in UploadObjectInput, meta BucketMeta, key string, ttl time.Duration, out *UploadObjectOutput) error {
+func (h *Handler) presignUpload(ctx context.Context, in UploadObjectInput, meta BucketMeta, path storagepath.Path, ttl time.Duration, out *UploadObjectOutput) error {
 	bucket := meta.BucketName
 	if in.TransportPOST {
 		action, fields, exp, err := h.storage.PresignPost(ctx, PresignPostArgs{
 			BackendID:     meta.BackendID,
-			TenantID:      tenantID,
 			Bucket:        bucket,
-			Collection:    in.Collection,
-			Key:           key,
+			Path:          path,
 			ContentType:   in.ContentType,
 			SizeBytes:     in.SizeBytes,
 			ChecksumAlgo:  in.ChecksumAlgo,
@@ -994,10 +1006,8 @@ func (h *Handler) presignUpload(ctx context.Context, tenantID uuid.UUID, in Uplo
 	} else {
 		url, headers, exp, err := h.storage.PresignPut(ctx, PresignPutArgs{
 			BackendID:     meta.BackendID,
-			TenantID:      tenantID,
 			Bucket:        bucket,
-			Collection:    in.Collection,
-			Key:           key,
+			Path:          path,
 			ContentType:   in.ContentType,
 			SizeBytes:     in.SizeBytes,
 			ChecksumAlgo:  in.ChecksumAlgo,
@@ -1207,7 +1217,7 @@ func (h *Handler) promotedObject(ctx context.Context, tenantID uuid.UUID, collec
 // gone over bytes nothing will remove. The caller gets FailedPrecondition naming
 // what did not match.
 func (h *Handler) discardMismatched(ctx context.Context, objectID uuid.UUID, loc Location, cause error) error {
-	if err := h.storage.DeleteObject(ctx, loc.BackendID, loc.Bucket, loc.TenantID, loc.Collection, loc.Key); err != nil {
+	if err := h.storage.DeleteObject(ctx, loc.BackendID, loc.Bucket, loc.Path); err != nil {
 		return rpcerr.New(connect.CodeInternal, fmt.Errorf("%w; deleting the stored bytes failed: %w", cause, err))
 	}
 	if err := h.sm.DiscardFailed(ctx, objectID, statemachine.FailedContentMismatch); err != nil {
@@ -1766,10 +1776,8 @@ func (h *Handler) presignDownload(ctx context.Context, tenantID uuid.UUID, colle
 	}
 	args := PresignGetArgs{
 		BackendID:          at.BackendID,
-		TenantID:           tenantID,
 		Bucket:             at.Bucket,
-		Collection:         collection,
-		Key:                obj.Key,
+		Path:               at.Path,
 		TTL:                ttl,
 		ContentDisposition: disposition,
 	}
@@ -2163,6 +2171,7 @@ func (h *Handler) PermanentDelete(
 		BucketName:  bucket,
 		Collection:  collection,
 		Key:         obj.Key,
+		StorageKey:  obj.StorageKey,
 		ObjectState: obj.State,
 	}
 	if err := h.repo.RunInTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
@@ -2212,7 +2221,11 @@ func (h *Handler) reclaimBytes(ctx context.Context, debt PurgeDebt, okPrefix str
 	if err := h.repo.RunInTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		var perr error
 		paid, perr = h.repo.PurgeBytesTx(ctx, tx, tenantID, collection, key, func() error {
-			return h.storage.DeleteObject(ctx, backendID, bucket, tenantID, collection, key)
+			path, err := storagepath.StoredPath(tenantID, debt.StorageKey)
+			if err != nil {
+				return err
+			}
+			return h.storage.DeleteObject(ctx, backendID, bucket, path)
 		})
 		return perr
 	}); err != nil {
@@ -2516,7 +2529,11 @@ func (h *Handler) copyBytes(ctx context.Context, tenantID uuid.UUID, in CopyObje
 	if err != nil {
 		return nil, MapResolveErr(err)
 	}
-	publicURL, err := h.publicURL(ctx, dstMeta, tenantID, in.DestCollection, destKey)
+	path, err := NewObjectPath(tenantID, in.DestCollection, destKey)
+	if err != nil {
+		return nil, apiutil.MapError(err)
+	}
+	publicURL, err := h.publicURL(ctx, dstMeta, path)
 	if err != nil {
 		return nil, err
 	}
@@ -2526,6 +2543,7 @@ func (h *Handler) copyBytes(ctx context.Context, tenantID uuid.UUID, in CopyObje
 		TenantID:         tenantID,
 		Collection:       in.DestCollection,
 		Key:              destKey,
+		Path:             path,
 		ContentType:      src.ContentType,
 		SizeBytes:        &src.SizeBytes,
 		ChecksumAlgo:     src.ChecksumAlgo,
@@ -2542,10 +2560,13 @@ func (h *Handler) copyBytes(ctx context.Context, tenantID uuid.UUID, in CopyObje
 	if err != nil {
 		return nil, mapCreateErr(err)
 	}
-	if err := h.storage.CopyObject(ctx, from, Location{
+	to := Location{
 		BackendID: dstBackendID, TenantID: tenantID, Bucket: dstBucket, Collection: in.DestCollection, Key: destKey,
-		CacheControl: dstMeta.CacheControl, ContentType: src.ContentType,
-	}); err != nil {
+		Path: path,
+	}
+	withHeaders := to
+	withHeaders.CacheControl, withHeaders.ContentType = dstMeta.CacheControl, src.ContentType
+	if err := h.storage.CopyObject(ctx, from, withHeaders); err != nil {
 		return nil, h.copyFailed(ctx, dst.ObjectID, err)
 	}
 	// Promote + paladin.object.uploaded fan-out in one tx (ADR-0003): the
@@ -2553,9 +2574,7 @@ func (h *Handler) copyBytes(ctx context.Context, tenantID uuid.UUID, in CopyObje
 	// `paladin.object.uploaded` they'd get from a normal CompleteObject path.
 	// The payload's `source` discriminator lets a consumer that cares
 	// about origin route copies vs direct uploads.
-	changed, err := h.promoteUploaded(ctx, opCopy, dst.ObjectID, Location{
-		BackendID: dstBackendID, TenantID: tenantID, Bucket: dstBucket, Collection: in.DestCollection, Key: destKey,
-	}, true, storedBytes{etag: src.ETag, size: src.SizeBytes, checksum: src.Checksum}, map[string]any{
+	changed, err := h.promoteUploaded(ctx, opCopy, dst.ObjectID, to, true, storedBytes{etag: src.ETag, size: src.SizeBytes, checksum: src.Checksum}, map[string]any{
 		payloadSizeBytes:        src.SizeBytes,
 		payloadETag:             src.ETag,
 		payloadContentType:      src.ContentType,
@@ -2687,7 +2706,7 @@ func (h *Handler) assertBytesPresent(ctx context.Context, tenantID uuid.UUID, ob
 	if err != nil {
 		return MapResolveErr(err)
 	}
-	_, _, _, _, err = h.storage.Head(ctx, at.BackendID, at.Bucket, tenantID, obj.Collection, obj.Key, obj.ChecksumAlgo)
+	_, _, _, _, err = h.storage.Head(ctx, at.BackendID, at.Bucket, at.Path, obj.ChecksumAlgo)
 	switch {
 	case err == nil:
 		return nil

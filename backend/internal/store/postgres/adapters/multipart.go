@@ -47,6 +47,9 @@ func (r *MultipartRepo) InitiateSession(ctx context.Context, args multiparth.Ini
 	if _, err := storagepath.Compose(args.TenantID, args.Collection, args.Key); err != nil {
 		return multiparth.Session{}, fmt.Errorf("initiate multipart session: %w", err)
 	}
+	if args.Path.IsZero() {
+		return multiparth.Session{}, fmt.Errorf("initiate multipart session: %w", ErrNoObjectPath)
+	}
 	uploadID := uuid.NewV7().String()
 
 	tx, err := r.pool.Begin(ctx)
@@ -86,6 +89,7 @@ func (r *MultipartRepo) InitiateSession(ctx context.Context, args multiparth.Ini
 		args.PublicURL,
 		pgtype.UUID{}, // an upload session, not an operation, creates it
 		uploadBucketID,
+		args.Path.String(),
 	); err != nil {
 		return multiparth.Session{}, fmt.Errorf("create multipart object row: %w", err)
 	}
@@ -106,6 +110,7 @@ func (r *MultipartRepo) InitiateSession(ctx context.Context, args multiparth.Ini
 		// row is already gone and the key could not be recovered by a join.
 		args.Collection,
 		args.Key,
+		args.Path.String(),
 	); err != nil {
 		return multiparth.Session{}, fmt.Errorf("create multipart upload row: %w", err)
 	}
@@ -125,6 +130,7 @@ func (r *MultipartRepo) InitiateSession(ctx context.Context, args multiparth.Ini
 		Bucket:          bucket,
 		Collection:      args.Collection,
 		Key:             args.Key,
+		Path:            args.Path,
 		StorageUploadID: storageUploadID,
 		PartSizeBytes:   args.PartSizeBytes,
 		TotalParts:      args.TotalParts,
@@ -149,7 +155,7 @@ func (r *MultipartRepo) GetSession(ctx context.Context, uploadID string) (multip
 				SELECT mu.id, mu.object_id, mu.storage_upload_id,
 		       mu.part_size_bytes, mu.total_parts, mu.created_at,
 		       sb.name, bk.name,
-		       o.tenant_id, c.name, o.path,
+		       o.tenant_id, c.name, o.path, mu.storage_key,
 		       o.size_bytes, o.checksum_algorithm,
 		       sb.enabled, sb.read_only, bk.provision_state, bk.constraints
 		FROM multipart_uploads mu
@@ -166,6 +172,7 @@ func (r *MultipartRepo) GetSession(ctx context.Context, uploadID string) (multip
 		createdAt  time.Time
 		collection string
 		key        string
+		storageKey string
 		partSize   int64
 		totalParts int32
 		size       *int64
@@ -184,6 +191,7 @@ func (r *MultipartRepo) GetSession(ctx context.Context, uploadID string) (multip
 		&tenantID,
 		&collection,
 		&key,
+		&storageKey,
 		&size,
 		&algo,
 		&s.BucketState.Enabled,
@@ -211,6 +219,9 @@ func (r *MultipartRepo) GetSession(ctx context.Context, uploadID string) (multip
 	s.CreatedAt = createdAt
 	s.Collection = collection
 	s.Key = key
+	if s.Path, err = storagepath.StoredPath(tenantID, storageKey); err != nil {
+		return multiparth.Session{}, fmt.Errorf("upload %q: %w", uploadID, err)
+	}
 	if size != nil {
 		s.SizeBytes = *size
 	}

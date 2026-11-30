@@ -11,6 +11,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/checksum"
 	"github.com/oleg-tkachuk/paladin/backend/internal/publicread"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/uploadpolicy"
 )
 
@@ -25,8 +26,8 @@ type publicURLStorage struct {
 	recordingUploadStorage
 }
 
-func (*publicURLStorage) PublicURL(_ context.Context, _, _, base string, tenantID uuid.UUID, collection, key string) (string, error) {
-	return base + "/" + tenantID.String() + "/" + collection + "/" + key, nil
+func (*publicURLStorage) PublicURL(_ context.Context, _ string, _ string, base string, path storagepath.Path) (string, error) {
+	return base + "/" + path.String(), nil
 }
 
 func publicMeta() BucketMeta {
@@ -73,12 +74,12 @@ func TestUploadIntoAPublicCollection(t *testing.T) {
 			}
 			var cc, signedKey string
 			if post {
-				cc, signedKey = storage.post.CacheControl, storage.post.Key
+				cc, signedKey = storage.post.CacheControl, storage.post.Path.String()
 			} else {
-				cc, signedKey = storage.put.CacheControl, storage.put.Key
+				cc, signedKey = storage.put.CacheControl, storage.put.Path.String()
 			}
-			if cc != publicread.DefaultCacheControl || signedKey != created.Key {
-				t.Errorf("signed key %q with cache control %q, want %q with %q", signedKey, cc, created.Key, publicread.DefaultCacheControl)
+			if cc != publicread.DefaultCacheControl || signedKey != created.Path.String() {
+				t.Errorf("signed path %q with cache control %q, want %q with %q", signedKey, cc, created.Path, publicread.DefaultCacheControl)
 			}
 		})
 	}

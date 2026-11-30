@@ -130,7 +130,7 @@ func TestReplicaKeepsTheSourceHeaders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w, err := c.OpenWithHeaders(ctx, replSrcBucket, tenant, collection, key, replicaSourceHeaders, int64(len(body)))
+	w, err := c.OpenWithHeaders(ctx, replSrcBucket, pathOf(tenant, collection, key), replicaSourceHeaders, int64(len(body)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,10 +140,10 @@ func TestReplicaKeepsTheSourceHeaders(t *testing.T) {
 	if _, _, _, err := w.Close(); err != nil {
 		t.Fatal(err)
 	}
-	src := objecth.Location{BackendID: "a", Bucket: replSrcBucket, TenantID: tenant, Collection: collection, Key: key}
+	src := objecth.Location{BackendID: "a", Bucket: replSrcBucket, TenantID: tenant, Collection: collection, Key: key, Path: pathOf(tenant, collection, key)}
 	for name, dst := range map[string]objecth.Location{
-		"streamed":    {BackendID: "b", Bucket: replDstBucket, TenantID: tenant, Collection: collection, Key: key},
-		"server-side": {BackendID: "a", Bucket: replSameBucket, TenantID: tenant, Collection: collection, Key: key},
+		"streamed":    {BackendID: "b", Bucket: replDstBucket, TenantID: tenant, Collection: collection, Key: key, Path: pathOf(tenant, collection, key)},
+		"server-side": {BackendID: "a", Bucket: replSameBucket, TenantID: tenant, Collection: collection, Key: key, Path: pathOf(tenant, collection, key)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if err := f.router.Replicate(ctx, src, dst, int64(len(body))); err != nil {
@@ -182,7 +182,7 @@ func (f replicationFixture) put(t *testing.T, backend, bucket string, tenant uui
 	if err != nil {
 		t.Fatal(err)
 	}
-	w, err := c.Open(ctx, bucket, tenant, collection, key, "application/octet-stream", int64(len(body)))
+	w, err := c.Open(ctx, bucket, pathOf(tenant, collection, key), "application/octet-stream", int64(len(body)))
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
@@ -202,7 +202,7 @@ func (f replicationFixture) read(t *testing.T, loc objecth.Location) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, _, err := c.GetStream(ctx, loc.Bucket, loc.TenantID, loc.Collection, loc.Key)
+	r, _, err := c.GetStream(ctx, loc.Bucket, pathOf(loc.TenantID, loc.Collection, loc.Key))
 	if err != nil {
 		t.Fatalf("read %s/%s: %v", loc.BackendID, loc.Bucket, err)
 	}
@@ -243,8 +243,8 @@ func TestReplicateBetweenTwoSeaweedFSBackends(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			f.put(t, "a", replSrcBucket, tenant, collection, tc.key, tc.body)
-			src := objecth.Location{BackendID: "a", Bucket: replSrcBucket, TenantID: tenant, Collection: collection, Key: tc.key}
-			dst := objecth.Location{BackendID: tc.dstBackend, Bucket: tc.dstBucket, TenantID: tenant, Collection: collection, Key: tc.key}
+			src := objecth.Location{BackendID: "a", Bucket: replSrcBucket, TenantID: tenant, Collection: collection, Key: tc.key, Path: pathOf(tenant, collection, tc.key)}
+			dst := objecth.Location{BackendID: tc.dstBackend, Bucket: tc.dstBucket, TenantID: tenant, Collection: collection, Key: tc.key, Path: pathOf(tenant, collection, tc.key)}
 			if err := f.router.Replicate(ctx, src, dst, int64(len(tc.body))); err != nil {
 				t.Fatalf("Replicate: %v", err)
 			}
@@ -255,8 +255,8 @@ func TestReplicateBetweenTwoSeaweedFSBackends(t *testing.T) {
 	}
 
 	t.Run("source missing", func(t *testing.T) {
-		src := objecth.Location{BackendID: "a", Bucket: replSrcBucket, TenantID: tenant, Collection: collection, Key: "absent"}
-		dst := objecth.Location{BackendID: "b", Bucket: replDstBucket, TenantID: tenant, Collection: collection, Key: "absent"}
+		src := objecth.Location{BackendID: "a", Bucket: replSrcBucket, TenantID: tenant, Collection: collection, Key: "absent", Path: pathOf(tenant, collection, "absent")}
+		dst := objecth.Location{BackendID: "b", Bucket: replDstBucket, TenantID: tenant, Collection: collection, Key: "absent", Path: pathOf(tenant, collection, "absent")}
 		err := f.router.Replicate(ctx, src, dst, int64(len("x")))
 		if !errors.Is(err, s3adapter.ErrObjectNotFound) {
 			t.Errorf("Replicate of a missing source = %v, want ErrObjectNotFound", err)

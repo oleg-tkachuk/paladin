@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 )
 
@@ -19,19 +20,19 @@ import (
 type fakeStorage struct {
 	mu     sync.Mutex
 	calls  []deleteCall
-	failOn map[string]error // bucket+key → error to return
+	failOn map[string]error // bucket+"/"+path → error to return
 }
 
 type deleteCall struct {
-	backendID, bucket, collection, key string
-	tenantID                           uuid.UUID
+	backendID, bucket string
+	path              storagepath.Path
 }
 
-func (f *fakeStorage) DeleteObject(_ context.Context, backendID, bucket string, tenantID uuid.UUID, collection, key string) error {
+func (f *fakeStorage) DeleteObject(_ context.Context, backendID string, bucket string, path storagepath.Path) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.calls = append(f.calls, deleteCall{backendID: backendID, bucket: bucket, collection: collection, key: key, tenantID: tenantID})
-	if err, ok := f.failOn[bucket+"/"+key]; ok {
+	f.calls = append(f.calls, deleteCall{backendID: backendID, bucket: bucket, path: path})
+	if err, ok := f.failOn[bucket+"/"+path.String()]; ok {
 		return err
 	}
 	return nil
@@ -62,6 +63,7 @@ func TestLifecycleHardDeleter_Sweep_DeletesS3ThenDB(t *testing.T) {
 		TenantID:        pgtype.UUID{Bytes: tenantID, Valid: true},
 		CollectionName:  "docs",
 		Path:            "a.pdf",
+		StorageKey:      tenantID.String() + "/docs/a.pdf",
 		ResourceVersion: 1,
 		BackendName:     "primary",
 		BucketName:      "paladin-test",
@@ -75,13 +77,12 @@ func TestLifecycleHardDeleter_Sweep_DeletesS3ThenDB(t *testing.T) {
 	// only that step. This mirrors the worker's first-failure path
 	// which is the bit unit tests can cover; the DB-DELETE-then-
 	// version-mismatch path lives in the integration test.
+	path := mustStoredPath(t, tenantID, row.StorageKey)
 	if err := w.Storage.DeleteObject(
 		context.Background(),
 		row.BackendName,
 		row.BucketName,
-		uuid.UUID(row.TenantID.Bytes),
-		row.CollectionName,
-		row.Path,
+		path,
 	); err != nil {
 		t.Fatalf("storage delete: %v", err)
 	}
@@ -92,7 +93,7 @@ func TestLifecycleHardDeleter_Sweep_DeletesS3ThenDB(t *testing.T) {
 		t.Fatalf("delete calls = %d, want 1", len(storage.calls))
 	}
 	c := storage.calls[0]
-	if c.bucket != "paladin-test" || c.collection != "docs" || c.key != "a.pdf" {
+	if c.bucket != "paladin-test" || c.path != path {
 		t.Errorf("delete call = %+v", c)
 	}
 }
@@ -100,18 +101,18 @@ func TestLifecycleHardDeleter_Sweep_DeletesS3ThenDB(t *testing.T) {
 func TestLifecycleHardDeleter_Sweep_StorageFailureDoesNotPanic(t *testing.T) {
 	// The worker's contract: storage failure logs + skips, doesn't
 	// panic. Drive the storage seam directly.
+	tenantID := uuid.New()
+	path := mustStoredPath(t, tenantID, tenantID.String()+"/docs/a.pdf")
 	storage := &fakeStorage{
 		failOn: map[string]error{
-			"paladin-test/a.pdf": errors.New("simulated S3 outage"),
+			"paladin-test/" + path.String(): errors.New("simulated S3 outage"),
 		},
 	}
 	err := storage.DeleteObject(
 		context.Background(),
 		"primary",
 		"paladin-test",
-		uuid.New(),
-		"docs",
-		"a.pdf",
+		path,
 	)
 	if err == nil {
 		t.Fatal("expected configured failure")

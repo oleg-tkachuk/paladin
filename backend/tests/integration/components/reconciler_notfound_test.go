@@ -15,6 +15,7 @@ import (
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
 	"github.com/oleg-tkachuk/paladin/backend/internal/storage/s3adapter"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/adapters"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
@@ -33,15 +34,15 @@ import (
 // object" warnings in four minutes.
 
 // headFunc adapts a function to adapters.HeadProber.
-type headFunc func(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, collection, key string) (string, int64, string, string, error)
+type headFunc func(ctx context.Context, backendID, bucket string, path storagepath.Path) (string, int64, string, string, error)
 
-func (f headFunc) Head(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, collection, key, _ string) (string, int64, string, string, error) {
-	return f(ctx, backendID, bucket, tenantID, collection, key)
+func (f headFunc) Head(ctx context.Context, backendID string, bucket string, path storagepath.Path, _ string) (string, int64, string, string, error) {
+	return f(ctx, backendID, bucket, path)
 }
 
 // DeleteObject is never reached here: these objects are absent, not
 // mismatched.
-func (headFunc) DeleteObject(context.Context, string, string, uuid.UUID, string, string) error {
+func (headFunc) DeleteObject(context.Context, string, string, storagepath.Path) error {
 	return nil
 }
 
@@ -100,7 +101,7 @@ func TestReconcilerDiscardsWhenBytesAreAbsent(t *testing.T) {
 	// object is not there. Built through the real s3adapter wrapper so the
 	// test depends on the sentinel contract, not on a hand-made error.
 	probe := adapters.NewReconcilerProbe(sqlc.New(pool),
-		headFunc(func(context.Context, string, string, uuid.UUID, string, string) (string, int64, string, string, error) {
+		headFunc(func(context.Context, string, string, storagepath.Path) (string, int64, string, string, error) {
 			return "", 0, "", "", fmt.Errorf("head: %w: %w", s3adapter.ErrObjectNotFound,
 				errors.New("operation error S3: HeadObject, https response error StatusCode: 404, NotFound"))
 		}))
@@ -138,7 +139,7 @@ func TestReconcilerLeavesPendingWhenBackendIsUnreachable(t *testing.T) {
 		id, f.tenantID, f.collection)
 
 	probe := adapters.NewReconcilerProbe(sqlc.New(pool),
-		headFunc(func(context.Context, string, string, uuid.UUID, string, string) (string, int64, string, string, error) {
+		headFunc(func(context.Context, string, string, storagepath.Path) (string, int64, string, string, error) {
 			// No sentinel: the backend is down, not empty.
 			return "", 0, "", "", errors.New("head: dial tcp: connection refused")
 		}))
@@ -171,7 +172,7 @@ func TestReconcilerPromotesWhenBytesArePresent(t *testing.T) {
 		id, f.tenantID, f.collection)
 
 	probe := adapters.NewReconcilerProbe(sqlc.New(pool),
-		headFunc(func(context.Context, string, string, uuid.UUID, string, string) (string, int64, string, string, error) {
+		headFunc(func(context.Context, string, string, storagepath.Path) (string, int64, string, string, error) {
 			return "etag-1", 4096, "", "", nil
 		}))
 
@@ -206,7 +207,7 @@ func TestPendingOverdueCountsWhatTheReconcilerCannotSettle(t *testing.T) {
 	seed("k-settled", objectrow.StateAvailable, overdue)
 
 	probe := adapters.NewReconcilerProbe(sqlc.New(pool),
-		headFunc(func(context.Context, string, string, uuid.UUID, string, string) (string, int64, string, string, error) {
+		headFunc(func(context.Context, string, string, storagepath.Path) (string, int64, string, string, error) {
 			return "", 0, "", "", errors.New("head: dial tcp: connection refused")
 		}))
 	sm := statemachine.New(pool)

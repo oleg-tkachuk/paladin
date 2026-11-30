@@ -21,8 +21,8 @@ const (
 )
 
 func replicaLocs(srcBackend, dstBackend string) (objecth.Location, objecth.Location) {
-	return objecth.Location{BackendID: srcBackend, Bucket: "sb", TenantID: testTenant, Collection: "c", Key: "k"},
-		objecth.Location{BackendID: dstBackend, Bucket: "db", TenantID: testTenant, Collection: "c", Key: "k"}
+	return objecth.Location{BackendID: srcBackend, Bucket: "sb", TenantID: testTenant, Collection: "c", Key: "k", Path: pathOf(testTenant, "c", "k")},
+		objecth.Location{BackendID: dstBackend, Bucket: "db", TenantID: testTenant, Collection: "c", Key: "k", Path: pathOf(testTenant, "c", "k")}
 }
 
 // sawServerSideCopy reports whether f received a CopyObject request.
@@ -128,7 +128,7 @@ func TestReplicateSameBackendCopiesServerSide(t *testing.T) {
 	if got := f.requestsFor(http.MethodGet, ""); len(got) != 0 {
 		t.Errorf("a server-side copy read the source body %d times", len(got))
 	}
-	if got := f.requestsFor(http.MethodHead, mustComposeKey(t, testTenant, "c", "k")); len(got) != 1 {
+	if got := f.requestsFor(http.MethodHead, pathOf(testTenant, "c", "k").String()); len(got) != 1 {
 		t.Errorf("the copy was read back %d times, want once", len(got))
 	}
 }
@@ -164,7 +164,7 @@ func TestReplicateSameBackendStreamsAnObjectAboveTheCopyCeiling(t *testing.T) {
 	if sawServerSideCopy(f) {
 		t.Error("an object above the copy ceiling was sent to CopyObject")
 	}
-	if got := f.requestsFor(http.MethodGet, mustComposeKey(t, testTenant, "c", "k")); len(got) != 1 {
+	if got := f.requestsFor(http.MethodGet, pathOf(testTenant, "c", "k").String()); len(got) != 1 {
 		t.Errorf("source GETs = %d, want 1", len(got))
 	}
 }
@@ -395,7 +395,7 @@ func TestGetStreamQualifiesANotFound(t *testing.T) {
 				failBucketHead(f, tc.bucketHead)
 			}
 			c := newTestClient(t, f.srv.URL)
-			_, _, err := c.GetStream(testCtx, "b", testTenant, "c", "k")
+			_, _, err := c.GetStream(testCtx, "b", pathOf(testTenant, "c", "k"))
 			if got := errors.Is(err, ErrObjectNotFound); got != tc.wantMissing {
 				t.Errorf("GetStream = %v, ErrObjectNotFound %v, want %v", err, got, tc.wantMissing)
 			}
@@ -432,7 +432,7 @@ func TestReplicateNamesADestinationNotFound(t *testing.T) {
 func TestStreamWriterClosesAnEmptyObjectWithOneEmptyPart(t *testing.T) {
 	f := newFakeS3(t)
 	c := newTestClient(t, f.srv.URL)
-	w, err := c.Open(testCtx, "b", testTenant, "ok", "k", "text/plain", 0)
+	w, err := c.Open(testCtx, "b", pathOf(testTenant, "ok", "k"), "text/plain", 0)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}

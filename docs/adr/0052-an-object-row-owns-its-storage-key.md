@@ -65,7 +65,11 @@ place, as before.
 
 1. The column, backfilled and filled for every new row in the earlier
    layout; every reader takes the key from the row; the debts carry it. No
-   behaviour changes.
+   behaviour changes. The S3 adapter takes a `storagepath.Path` and composes
+   none: a path is either chosen for a new row (`objecth.NewObjectPath`, the
+   one place stage 2 changes) or read back from one (`storagepath.StoredPath`,
+   which holds it to the row's tenant). A replica's destination is the one
+   path still composed from a location.
 2. New rows take the new layout: the handlers mint the row's id before they
    compose its public URL or initiate a multipart upload.
 3. Storage events look the row up by its key.

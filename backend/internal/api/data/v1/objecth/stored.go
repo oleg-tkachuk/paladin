@@ -16,7 +16,7 @@ import (
 // migration or an operator may have moved since — admitted by the bucket
 // gate for access there (BucketRef.At).
 func StoredAt(obj Object, access bucketgate.Access) (Location, error) {
-	return obj.Stored.At(obj.TenantID, obj.Collection, obj.Key, access)
+	return obj.Stored.At(obj.TenantID, obj.Collection, obj.Key, obj.StorageKey, access)
 }
 
 // deletedBytesAt is the bucket a permanent delete of obj removes bytes from
@@ -30,7 +30,7 @@ func deletedBytesAt(ctx context.Context, tenantID uuid.UUID, obj Object) (backen
 	if ref == nil {
 		ref = obj.Upload
 	}
-	at, err := ref.At(tenantID, obj.Collection, obj.Key, bucketgate.BytesWrite)
+	at, err := ref.At(tenantID, obj.Collection, obj.Key, obj.StorageKey, bucketgate.BytesWrite)
 	if errors.Is(err, ErrNotStored) {
 		logger.FromContext(ctx).Error("object is neither placed nor anchored; refusing its permanent delete",
 			append(objectFields(obj.Collection, obj.ObjectID.String()), zap.String(fieldState, string(obj.State)))...)

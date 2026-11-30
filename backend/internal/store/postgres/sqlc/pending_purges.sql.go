@@ -24,18 +24,18 @@ func (q *Queries) DeletePendingPurge(ctx context.Context, id pgtype.UUID) (int64
 }
 
 const insertMigrationPurgeDebts = `-- name: InsertMigrationPurgeDebts :execrows
-INSERT INTO pending_purges (tenant_id, object_id, bucket_id, collection_name, path, migration_copy)
+INSERT INTO pending_purges (tenant_id, object_id, bucket_id, collection_name, path, storage_key, migration_copy)
 SELECT m.tenant_id, $1, x.bucket_id,
-       $2, $3, true
+       $2, $3, $4, true
   FROM tenant_storage_migrations m
  CROSS JOIN LATERAL (VALUES (m.source_bucket_id), (m.target_bucket_id)) AS x (bucket_id)
   JOIN buckets b ON b.id = x.bucket_id
   JOIN (SELECT bb.id FROM buckets bb
           JOIN storage_backends sb ON sb.id = bb.backend_id
-         WHERE sb.name = $4 AND bb.name = $5) bound
+         WHERE sb.name = $5 AND bb.name = $6) bound
     ON bound.id IN (m.source_bucket_id, m.target_bucket_id)
- WHERE m.tenant_id = $6
-   AND m.state = ANY($7::text[])
+ WHERE m.tenant_id = $7
+   AND m.state = ANY($8::text[])
    AND b.provision_state = 'ready'
    AND x.bucket_id <> bound.id
 `
@@ -55,11 +55,12 @@ SELECT m.tenant_id, $1, x.bucket_id,
 // stay pinned behind the bucket gate. Only while the bound bucket is one of
 // the two: a public collection never moves, and its bucket is neither.
 // migration_copy marks the debts as the migration's: they announce nothing.
-func (q *Queries) InsertMigrationPurgeDebts(ctx context.Context, objectID pgtype.UUID, collectionName string, path string, boundBackendName string, boundBucketName string, tenantID pgtype.UUID, owingStates []string) (int64, error) {
+func (q *Queries) InsertMigrationPurgeDebts(ctx context.Context, objectID pgtype.UUID, collectionName string, path string, storageKey string, boundBackendName string, boundBucketName string, tenantID pgtype.UUID, owingStates []string) (int64, error) {
 	result, err := q.db.Exec(ctx, insertMigrationPurgeDebts,
 		objectID,
 		collectionName,
 		path,
+		storageKey,
 		boundBackendName,
 		boundBucketName,
 		tenantID,
@@ -74,18 +75,19 @@ func (q *Queries) InsertMigrationPurgeDebts(ctx context.Context, objectID pgtype
 const insertPendingPurge = `-- name: InsertPendingPurge :exec
 
 INSERT INTO pending_purges (
-    id, tenant_id, object_id, bucket_id, collection_name, path
+    id, tenant_id, object_id, bucket_id, collection_name, path, storage_key
 ) VALUES ($1, $2, $3,
           (SELECT b.id FROM buckets b
              JOIN storage_backends sb ON sb.id = b.backend_id
             WHERE sb.name = $4 AND b.name = $5),
-          $6, $7)
+          $6, $7, $8)
 `
 
 // Purge debt: the retry handle for bytes whose DB row is already gone.
 // See ADR-0017 and migrations/001_initial_schema.sql: storage_path is
 // denormalised here because the object row is gone before the purge runs.
-func (q *Queries) InsertPendingPurge(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, objectID pgtype.UUID, name string, name_2 string, collectionName string, path string) error {
+// storage_key is the deleted row's: the path its bytes are at (ADR-0052).
+func (q *Queries) InsertPendingPurge(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, objectID pgtype.UUID, name string, name_2 string, collectionName string, path string, storageKey string) error {
 	_, err := q.db.Exec(ctx, insertPendingPurge,
 		iD,
 		tenantID,
@@ -94,12 +96,13 @@ func (q *Queries) InsertPendingPurge(ctx context.Context, iD pgtype.UUID, tenant
 		name_2,
 		collectionName,
 		path,
+		storageKey,
 	)
 	return err
 }
 
 const listDuePurges = `-- name: ListDuePurges :many
-SELECT p.id, p.tenant_id, p.object_id, p.collection_name, p.path, p.attempts,
+SELECT p.id, p.tenant_id, p.object_id, p.collection_name, p.path, p.storage_key, p.attempts,
        p.migration_copy, p.writable_until,
        sb.name AS backend_name,
        b.name  AS bucket_name,
@@ -123,6 +126,7 @@ type ListDuePurgesRow struct {
 	ObjectID       pgtype.UUID        `json:"object_id"`
 	CollectionName string             `json:"collection_name"`
 	Path           string             `json:"path"`
+	StorageKey     string             `json:"storage_key"`
 	Attempts       int32              `json:"attempts"`
 	MigrationCopy  bool               `json:"migration_copy"`
 	WritableUntil  pgtype.Timestamptz `json:"writable_until"`
@@ -163,6 +167,7 @@ func (q *Queries) ListDuePurges(ctx context.Context, limit int32, writeSettleGra
 			&i.ObjectID,
 			&i.CollectionName,
 			&i.Path,
+			&i.StorageKey,
 			&i.Attempts,
 			&i.MigrationCopy,
 			&i.WritableUntil,

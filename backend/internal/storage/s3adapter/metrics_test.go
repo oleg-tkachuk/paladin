@@ -108,7 +108,7 @@ func TestStorageCallsAreCounted(t *testing.T) {
 	}
 	fc := newTestClient(t, fail.srv.URL)
 	fc.SetBackendID("primary")
-	if err := fc.DeleteObject(testCtx, "", testTenant, "coll", "key"); err == nil {
+	if err := fc.DeleteObject(testCtx, "", pathOf(testTenant, "coll", "key")); err == nil {
 		t.Fatal("expected the 500 to surface as an error")
 	}
 

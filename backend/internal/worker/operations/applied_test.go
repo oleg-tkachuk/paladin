@@ -189,8 +189,12 @@ func (*occupiedCopyRepo) CreateObject(context.Context, objecth.CreateObjectArgs)
 	return objecth.Object{}, &pgconn.PgError{Code: "23505"}
 }
 
-func (r *occupiedCopyRepo) FindByPath(context.Context, uuid.UUID, string, string) (objecth.Object, error) {
-	return r.dst, r.dstErr
+func (r *occupiedCopyRepo) FindByPath(_ context.Context, tenantID uuid.UUID, _, _ string) (objecth.Object, error) {
+	dst := r.dst
+	if dst.TenantID == uuid.Nil() {
+		dst.TenantID = tenantID
+	}
+	return recorded(dst), r.dstErr
 }
 
 func TestBatchCopyOccupiedDestination(t *testing.T) {
@@ -444,10 +448,13 @@ func (f *fakeAdoption) AdoptPending(_ context.Context, _, objectID, creator, ado
 type countingStorage struct {
 	copyFakeStorage
 	copies int
+	// to is the destination of the last copy.
+	to objecth.Location
 }
 
-func (s *countingStorage) CopyObject(context.Context, objecth.Location, objecth.Location) error {
+func (s *countingStorage) CopyObject(_ context.Context, _, to objecth.Location) error {
 	s.copies++
+	s.to = to
 	return nil
 }
 
@@ -538,6 +545,12 @@ func TestBatchCopyAdoptsAPendingDestinationFromADeadRun(t *testing.T) {
 				}
 				if storage.copies != 1 || !tr.promoteHit {
 					t.Errorf("copies = %d, promoted = %v; want the adopted row filled", storage.copies, tr.promoteHit)
+				}
+				// The adopted row's bytes go where it records them (ADR-0052).
+				adoptedRow := tc.dst
+				adoptedRow.TenantID = tenant
+				if want := recorded(adoptedRow).StorageKey; storage.to.Path.String() != want {
+					t.Errorf("copied to %s, want the adopted row's %s", storage.to.Path, want)
 				}
 				a := adoption.adoptions[0]
 				if a.objectID != tc.dst.ObjectID || a.creator != deadRun || a.adopter != opID {

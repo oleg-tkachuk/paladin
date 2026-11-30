@@ -16,6 +16,7 @@ import (
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
 	"github.com/oleg-tkachuk/paladin/backend/internal/storage/s3adapter"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/adapters"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
@@ -42,7 +43,7 @@ type recheckStore struct {
 	afterHead func()
 }
 
-func (s *recheckStore) Head(context.Context, string, string, uuid.UUID, string, string, string) (string, int64, string, string, error) {
+func (s *recheckStore) Head(context.Context, string, string, storagepath.Path, string) (string, int64, string, string, error) {
 	s.mu.Lock()
 	present, size, hook := s.present, s.size, s.afterHead
 	s.afterHead = nil
@@ -56,7 +57,7 @@ func (s *recheckStore) Head(context.Context, string, string, uuid.UUID, string, 
 	return recheckETag, size, "", "", nil
 }
 
-func (s *recheckStore) DeleteObject(context.Context, string, string, uuid.UUID, string, string) error {
+func (s *recheckStore) DeleteObject(context.Context, string, string, storagepath.Path) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.deleteErr != nil {

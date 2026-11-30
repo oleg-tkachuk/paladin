@@ -12,6 +12,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/uploadpolicy"
 )
 
@@ -47,7 +48,7 @@ func (r *downloadRepo) FindByName(_ context.Context, tenantID uuid.UUID, collect
 	if r.findErr != nil {
 		return Object{}, r.findErr
 	}
-	return Object{
+	return recorded(Object{
 		ObjectID:    uuid.NewV7(),
 		TenantID:    tenantID,
 		Collection:  collection,
@@ -57,7 +58,7 @@ func (r *downloadRepo) FindByName(_ context.Context, tenantID uuid.UUID, collect
 		ContentType: "application/pdf",
 		ETag:        r.etag,
 		Stored:      storedIn("backend-7", r.bucket),
-	}, nil
+	}), nil
 }
 
 func (r *downloadRepo) LookupBucket(_ context.Context, _ uuid.UUID, _ string, _ bucketgate.Access) (string, string, error) {
@@ -160,7 +161,7 @@ func TestDownloadObjectRefusesUnavailableStates(t *testing.T) {
 			if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 				t.Fatalf("code = %v, want FailedPrecondition for a %s object", connect.CodeOf(err), state)
 			}
-			if storage.got.Key != "" {
+			if !storage.got.Path.IsZero() {
 				t.Error("the presigner was called anyway — the state guard must run before the URL is minted")
 			}
 		})
@@ -253,6 +254,6 @@ func TestDownloadObjectNormalizesContentDisposition(t *testing.T) {
 	})
 }
 
-func (*presignGetStorage) PublicURL(context.Context, string, string, string, uuid.UUID, string, string) (string, error) {
+func (*presignGetStorage) PublicURL(context.Context, string, string, string, storagepath.Path) (string, error) {
 	return "", nil
 }

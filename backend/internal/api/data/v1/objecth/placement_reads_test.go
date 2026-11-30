@@ -6,6 +6,7 @@ import (
 	"uuid"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 )
 
 // The bucket the tests place an object's bytes in, away from every fake's
@@ -19,7 +20,7 @@ const (
 // placedAway is obj with its bytes in movedBackend/movedBucket.
 func placedAway(obj Object) Object {
 	obj.Stored = storedIn(movedBackend, movedBucket)
-	return obj
+	return recorded(obj)
 }
 
 // awayDownloadRepo serves downloadRepo's object with its bytes placed away
@@ -81,9 +82,9 @@ type headAtStorage struct {
 	backendID, bucket *string
 }
 
-func (s headAtStorage) Head(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, collection, key, algo string) (string, int64, string, string, error) {
+func (s headAtStorage) Head(ctx context.Context, backendID string, bucket string, path storagepath.Path, algo string) (string, int64, string, string, error) {
 	*s.backendID, *s.bucket = backendID, bucket
-	return s.headStorage.Head(ctx, backendID, bucket, tenantID, collection, key, algo)
+	return s.headStorage.Head(ctx, backendID, bucket, path, algo)
 }
 
 // A restore checks the bytes where they are.

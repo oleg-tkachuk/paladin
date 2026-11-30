@@ -17,6 +17,7 @@ import (
 	tenantpkg "github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/tenanth"
 	objectpkg "github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/adapters"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 )
@@ -138,7 +139,7 @@ func TestTenantHandler_TrashAndRestoreDispatch(t *testing.T) {
 // bytes are still on the backend. Anything else panics on the nil interface.
 type presentStorage struct{ objectpkg.Storage }
 
-func (presentStorage) Head(context.Context, string, string, uuid.UUID, string, string, string) (string, int64, string, string, error) {
+func (presentStorage) Head(context.Context, string, string, storagepath.Path, string) (string, int64, string, string, error) {
 	return "", 0, "", "", nil
 }
 

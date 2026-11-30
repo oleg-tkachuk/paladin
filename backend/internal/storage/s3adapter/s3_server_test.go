@@ -522,7 +522,7 @@ func TestClientHead(t *testing.T) {
 	f := newFakeS3(t)
 	c := newTestClient(t, f.srv.URL)
 
-	etag, size, sum, seq, err := c.Head(testCtx, "bkt", testTenant, "ok", "k1", checksum.SHA256)
+	etag, size, sum, seq, err := c.Head(testCtx, "bkt", pathOf(testTenant, "ok", "k1"), checksum.SHA256)
 	if err != nil {
 		t.Fatalf("Head: %v", err)
 	}
@@ -543,7 +543,7 @@ func TestClientHead(t *testing.T) {
 	if len(heads) != 1 {
 		t.Fatalf("want one HEAD, got %d", len(heads))
 	}
-	wantKey := mustComposeKey(t, testTenant, "ok", "k1")
+	wantKey := pathOf(testTenant, "ok", "k1").String()
 	if heads[0].Key != wantKey {
 		t.Errorf("key = %q, want %q", heads[0].Key, wantKey)
 	}
@@ -595,7 +595,7 @@ func TestClientHeadReportsTheObjectsAlgorithm(t *testing.T) {
 			}
 			c := newTestClient(t, f.srv.URL)
 
-			_, _, got, _, err := c.Head(testCtx, "b", testTenant, "ok", "k", tc.algo)
+			_, _, got, _, err := c.Head(testCtx, "b", pathOf(testTenant, "ok", "k"), tc.algo)
 			if err != nil {
 				t.Fatalf("Head: %v", err)
 			}
@@ -617,7 +617,7 @@ func TestClientHeadError(t *testing.T) {
 	}
 	c := newTestClient(t, f.srv.URL)
 
-	if _, _, _, _, err := c.Head(testCtx, "b", testTenant, "ok", "k", ""); err == nil {
+	if _, _, _, _, err := c.Head(testCtx, "b", pathOf(testTenant, "ok", "k"), ""); err == nil {
 		t.Fatal("HEAD of a missing object: want error")
 	}
 }
@@ -628,7 +628,7 @@ func TestClientHeadFallsBackToConfiguredBucket(t *testing.T) {
 	f := newFakeS3(t)
 	c := newTestClient(t, f.srv.URL)
 
-	if _, _, _, _, err := c.Head(testCtx, "", testTenant, "ok", "k", ""); err != nil {
+	if _, _, _, _, err := c.Head(testCtx, "", pathOf(testTenant, "ok", "k"), ""); err != nil {
 		t.Fatalf("Head: %v", err)
 	}
 	if got := f.requestsFor(http.MethodHead, "")[0].Bucket; got != "default-bkt" {
@@ -640,8 +640,8 @@ func TestClientCopyObject(t *testing.T) {
 	f := newFakeS3(t)
 	c := newTestClient(t, f.srv.URL)
 
-	src := objecth.Location{Bucket: "src-b", TenantID: testTenant, Collection: "ok1", Key: "k1"}
-	dst := objecth.Location{Bucket: "dst-b", TenantID: testTenant, Collection: "ok2", Key: "k2"}
+	src := objecth.Location{Bucket: "src-b", TenantID: testTenant, Collection: "ok1", Key: "k1", Path: pathOf(testTenant, "ok1", "k1")}
+	dst := objecth.Location{Bucket: "dst-b", TenantID: testTenant, Collection: "ok2", Key: "k2", Path: pathOf(testTenant, "ok2", "k2")}
 	if err := c.CopyObject(testCtx, src, dst); err != nil {
 		t.Fatalf("CopyObject: %v", err)
 	}
@@ -658,14 +658,14 @@ func TestClientCopyObject(t *testing.T) {
 		t.Fatal("CopyObject must send x-amz-copy-source")
 	}
 	// A wrong copy-source silently copies the wrong bytes, so pin it exactly.
-	wantSrc := "src-b/" + mustComposeKey(t, testTenant, "ok1", "k1")
+	wantSrc := "src-b/" + pathOf(testTenant, "ok1", "k1").String()
 	if got := copyReq.Header.Get("x-amz-copy-source"); got != wantSrc {
 		t.Errorf("copy-source = %q, want %q", got, wantSrc)
 	}
 	if copyReq.Bucket != "dst-b" {
 		t.Errorf("destination bucket = %q, want dst-b", copyReq.Bucket)
 	}
-	if want := mustComposeKey(t, testTenant, "ok2", "k2"); copyReq.Key != want {
+	if want := pathOf(testTenant, "ok2", "k2").String(); copyReq.Key != want {
 		t.Errorf("destination key = %q, want %q", copyReq.Key, want)
 	}
 }
@@ -682,8 +682,8 @@ func TestClientCopyObjectError(t *testing.T) {
 	c := newTestClient(t, f.srv.URL)
 
 	err := c.CopyObject(testCtx,
-		objecth.Location{Bucket: "a", TenantID: testTenant, Collection: "o", Key: "k"},
-		objecth.Location{Bucket: "b", TenantID: testTenant, Collection: "o", Key: "k"})
+		objecth.Location{Bucket: "a", TenantID: testTenant, Collection: "o", Key: "k", Path: pathOf(testTenant, "o", "k")},
+		objecth.Location{Bucket: "b", TenantID: testTenant, Collection: "o", Key: "k", Path: pathOf(testTenant, "o", "k")})
 	if err == nil {
 		t.Fatal("copy of a missing source: want error")
 	}
@@ -693,7 +693,7 @@ func TestClientGetStream(t *testing.T) {
 	f := newFakeS3(t)
 	c := newTestClient(t, f.srv.URL)
 
-	rc, contentType, err := c.GetStream(testCtx, "b", testTenant, "ok", "k")
+	rc, contentType, err := c.GetStream(testCtx, "b", pathOf(testTenant, "ok", "k"))
 	if err != nil {
 		t.Fatalf("GetStream: %v", err)
 	}
@@ -722,7 +722,7 @@ func TestClientGetStreamError(t *testing.T) {
 	}
 	c := newTestClient(t, f.srv.URL)
 
-	if _, _, err := c.GetStream(testCtx, "b", testTenant, "ok", "k"); err == nil {
+	if _, _, err := c.GetStream(testCtx, "b", pathOf(testTenant, "ok", "k")); err == nil {
 		t.Fatal("GetStream of a missing object: want error")
 	}
 }
@@ -731,10 +731,10 @@ func TestClientDeleteObject(t *testing.T) {
 	f := newFakeS3(t)
 	c := newTestClient(t, f.srv.URL)
 
-	if err := c.DeleteObject(testCtx, "b", testTenant, "ok", "k"); err != nil {
+	if err := c.DeleteObject(testCtx, "b", pathOf(testTenant, "ok", "k")); err != nil {
 		t.Fatalf("DeleteObject: %v", err)
 	}
-	dels := f.requestsFor(http.MethodDelete, mustComposeKey(t, testTenant, "ok", "k"))
+	dels := f.requestsFor(http.MethodDelete, pathOf(testTenant, "ok", "k").String())
 	if len(dels) != 1 {
 		t.Fatalf("want one keyed DELETE, got %d", len(dels))
 	}
@@ -751,7 +751,7 @@ func TestClientDeleteObjectError(t *testing.T) {
 	}
 	c := newTestClient(t, f.srv.URL)
 
-	if err := c.DeleteObject(testCtx, "b", testTenant, "ok", "k"); err == nil {
+	if err := c.DeleteObject(testCtx, "b", pathOf(testTenant, "ok", "k")); err == nil {
 		t.Fatal("DeleteObject rejection: want error")
 	}
 }
@@ -762,14 +762,14 @@ func TestClientInitiateMultipart(t *testing.T) {
 	f := newFakeS3(t)
 	c := newTestClient(t, f.srv.URL)
 
-	id, err := c.InitiateMultipart(testCtx, "b", testTenant, "ok", "k", "application/pdf", "", checksum.SHA256)
+	id, err := c.InitiateMultipart(testCtx, "b", pathOf(testTenant, "ok", "k"), "application/pdf", "", checksum.SHA256)
 	if err != nil {
 		t.Fatalf("InitiateMultipart: %v", err)
 	}
 	if id != fakeUploadID {
 		t.Errorf("uploadID = %q, want %q", id, fakeUploadID)
 	}
-	posts := f.requestsFor(http.MethodPost, mustComposeKey(t, testTenant, "ok", "k"))
+	posts := f.requestsFor(http.MethodPost, pathOf(testTenant, "ok", "k").String())
 	if len(posts) != 1 {
 		t.Fatalf("want one initiate POST, got %d", len(posts))
 	}
@@ -789,7 +789,7 @@ func TestClientInitiateMultipartError(t *testing.T) {
 	}
 	c := newTestClient(t, f.srv.URL)
 
-	if _, err := c.InitiateMultipart(testCtx, "b", testTenant, "ok", "k", "", "", checksum.SHA256); err == nil {
+	if _, err := c.InitiateMultipart(testCtx, "b", pathOf(testTenant, "ok", "k"), "", "", checksum.SHA256); err == nil {
 		t.Fatal("initiate rejection: want error")
 	}
 }
@@ -799,7 +799,7 @@ func TestClientCompleteMultipart(t *testing.T) {
 	c := newTestClient(t, f.srv.URL)
 
 	parts := []multiparth.PartETag{{PartNumber: 1, ETag: "e1"}, {PartNumber: 2, ETag: "e2"}}
-	etag, size, err := c.CompleteMultipart(testCtx, "b", testTenant, fakeUploadID, "ok", "k", checksum.SHA256, parts)
+	etag, size, err := c.CompleteMultipart(testCtx, "b", pathOf(testTenant, "ok", "k"), fakeUploadID, checksum.SHA256, parts)
 	if err != nil {
 		t.Fatalf("CompleteMultipart: %v", err)
 	}
@@ -810,7 +810,7 @@ func TestClientCompleteMultipart(t *testing.T) {
 	if size != fakeHeadSize {
 		t.Errorf("size = %d, want %d (from the HEAD after complete)", size, fakeHeadSize)
 	}
-	posts := f.requestsFor(http.MethodPost, mustComposeKey(t, testTenant, "ok", "k"))
+	posts := f.requestsFor(http.MethodPost, pathOf(testTenant, "ok", "k").String())
 	if len(posts) != 1 {
 		t.Fatalf("want one complete POST, got %d", len(posts))
 	}
@@ -833,7 +833,7 @@ func TestClientCompleteMultipartError(t *testing.T) {
 	}
 	c := newTestClient(t, f.srv.URL)
 
-	if _, _, err := c.CompleteMultipart(testCtx, "b", testTenant, "u", "ok", "k", checksum.SHA256, nil); err == nil {
+	if _, _, err := c.CompleteMultipart(testCtx, "b", pathOf(testTenant, "ok", "k"), "u", checksum.SHA256, nil); err == nil {
 		t.Fatal("complete with a bad part: want error")
 	}
 }
@@ -851,7 +851,7 @@ func TestClientCompleteMultipartHeadFailure(t *testing.T) {
 	}
 	c := newTestClient(t, f.srv.URL)
 
-	etag, size, err := c.CompleteMultipart(testCtx, "b", testTenant, "u", "ok", "k", checksum.SHA256, nil)
+	etag, size, err := c.CompleteMultipart(testCtx, "b", pathOf(testTenant, "ok", "k"), "u", checksum.SHA256, nil)
 	if err == nil {
 		t.Fatal("head-after-complete failure: want error")
 	}
@@ -867,10 +867,10 @@ func TestClientAbortMultipart(t *testing.T) {
 	f := newFakeS3(t)
 	c := newTestClient(t, f.srv.URL)
 
-	if err := c.AbortMultipart(testCtx, "b", testTenant, fakeUploadID, "ok", "k"); err != nil {
+	if err := c.AbortMultipart(testCtx, "b", pathOf(testTenant, "ok", "k"), fakeUploadID); err != nil {
 		t.Fatalf("AbortMultipart: %v", err)
 	}
-	dels := f.requestsFor(http.MethodDelete, mustComposeKey(t, testTenant, "ok", "k"))
+	dels := f.requestsFor(http.MethodDelete, pathOf(testTenant, "ok", "k").String())
 	if len(dels) != 1 {
 		t.Fatalf("want one abort DELETE, got %d", len(dels))
 	}
@@ -890,7 +890,7 @@ func TestClientAbortMultipartError(t *testing.T) {
 	}
 	c := newTestClient(t, f.srv.URL)
 
-	if err := c.AbortMultipart(testCtx, "b", testTenant, "u", "ok", "k"); err == nil {
+	if err := c.AbortMultipart(testCtx, "b", pathOf(testTenant, "ok", "k"), "u"); err == nil {
 		t.Fatal("abort of an unknown upload: want error")
 	}
 }
@@ -902,7 +902,7 @@ func TestClientOpenAndStreamWrite(t *testing.T) {
 	// A tiny part size forces the multi-part path on a small payload.
 	c := newTestClient(t, f.srv.URL, func(b *config.StorageBackend) { b.PartSizeBytes = 8 })
 
-	w, err := c.Open(testCtx, "b", testTenant, "ok", "k", "text/plain", 0)
+	w, err := c.Open(testCtx, "b", pathOf(testTenant, "ok", "k"), "text/plain", 0)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -953,7 +953,7 @@ func TestStreamWriterSplitsOneLargeWrite(t *testing.T) {
 	f := newFakeS3(t)
 	c := newTestClient(t, f.srv.URL, func(b *config.StorageBackend) { b.PartSizeBytes = 4 })
 
-	w, err := c.Open(testCtx, "b", testTenant, "ok", "k", "", 0)
+	w, err := c.Open(testCtx, "b", pathOf(testTenant, "ok", "k"), "", 0)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -988,7 +988,7 @@ func TestStreamWriterExactMultipleOfPartSize(t *testing.T) {
 	f := newFakeS3(t)
 	c := newTestClient(t, f.srv.URL, func(b *config.StorageBackend) { b.PartSizeBytes = 4 })
 
-	w, err := c.Open(testCtx, "b", testTenant, "ok", "k", "", 0)
+	w, err := c.Open(testCtx, "b", pathOf(testTenant, "ok", "k"), "", 0)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -1035,7 +1035,7 @@ func TestStreamWriterCloseIsIdempotentlyGuarded(t *testing.T) {
 	f := newFakeS3(t)
 	c := newTestClient(t, f.srv.URL)
 
-	w, err := c.Open(testCtx, "b", testTenant, "ok", "k", "", 0)
+	w, err := c.Open(testCtx, "b", pathOf(testTenant, "ok", "k"), "", 0)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -1053,7 +1053,7 @@ func TestStreamWriterAbortAfterCloseIsNoop(t *testing.T) {
 	f := newFakeS3(t)
 	c := newTestClient(t, f.srv.URL)
 
-	w, err := c.Open(testCtx, "b", testTenant, "ok", "k", "", 0)
+	w, err := c.Open(testCtx, "b", pathOf(testTenant, "ok", "k"), "", 0)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -1073,7 +1073,7 @@ func TestStreamWriterAbort(t *testing.T) {
 	f := newFakeS3(t)
 	c := newTestClient(t, f.srv.URL)
 
-	w, err := c.Open(testCtx, "b", testTenant, "ok", "k", "", 0)
+	w, err := c.Open(testCtx, "b", pathOf(testTenant, "ok", "k"), "", 0)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -1083,7 +1083,7 @@ func TestStreamWriterAbort(t *testing.T) {
 	if err := w.Abort(); err != nil {
 		t.Fatalf("Abort: %v", err)
 	}
-	if len(f.requestsFor(http.MethodDelete, mustComposeKey(t, testTenant, "ok", "k"))) != 1 {
+	if len(f.requestsFor(http.MethodDelete, pathOf(testTenant, "ok", "k").String())) != 1 {
 		t.Error("Abort must issue AbortMultipartUpload")
 	}
 	// Second abort is a no-op.
@@ -1103,7 +1103,7 @@ func TestClientOpenError(t *testing.T) {
 	}
 	c := newTestClient(t, f.srv.URL)
 
-	if _, err := c.Open(testCtx, "b", testTenant, "ok", "k", "", 0); err == nil {
+	if _, err := c.Open(testCtx, "b", pathOf(testTenant, "ok", "k"), "", 0); err == nil {
 		t.Fatal("Open against a rejecting backend: want error")
 	}
 }
@@ -1121,7 +1121,7 @@ func TestStreamWriterUploadPartFailure(t *testing.T) {
 	}
 	c := newTestClient(t, f.srv.URL, func(b *config.StorageBackend) { b.PartSizeBytes = 4 })
 
-	w, err := c.Open(testCtx, "b", testTenant, "ok", "k", "", 0)
+	w, err := c.Open(testCtx, "b", pathOf(testTenant, "ok", "k"), "", 0)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -1139,11 +1139,11 @@ func TestClientPresignPutGetPost(t *testing.T) {
 	f := newFakeS3(t)
 	c := newTestClient(t, f.srv.URL)
 	ttl := 15 * time.Minute
-	wantKey := mustComposeKey(t, testTenant, "ok", "k")
+	wantKey := pathOf(testTenant, "ok", "k").String()
 
 	t.Run("put", func(t *testing.T) {
 		url, hdrs, exp, err := c.PresignPut(testCtx, objecth.PresignPutArgs{
-			TenantID: testTenant, Bucket: "b", Collection: "ok", Key: "k",
+			Bucket: "b", Path: pathOf(testTenant, "ok", "k"),
 			ContentType: "text/plain", SizeBytes: 5, ChecksumAlgo: checksum.SHA256, ChecksumValue: testChecksum, TTL: ttl,
 		})
 		if err != nil {
@@ -1158,7 +1158,7 @@ func TestClientPresignPutGetPost(t *testing.T) {
 
 	t.Run("get", func(t *testing.T) {
 		url, _, exp, err := c.PresignGet(testCtx, objecth.PresignGetArgs{
-			TenantID: testTenant, Bucket: "b", Collection: "ok", Key: "k",
+			Bucket: "b", Path: pathOf(testTenant, "ok", "k"),
 			TTL: ttl, ContentDisposition: `attachment; filename="r.pdf"`,
 		})
 		if err != nil {
@@ -1174,7 +1174,7 @@ func TestClientPresignPutGetPost(t *testing.T) {
 
 	t.Run("post is a real POST policy", func(t *testing.T) {
 		action, fields, exp, err := c.PresignPost(testCtx, objecth.PresignPostArgs{
-			TenantID: testTenant, Bucket: "b", Collection: "ok", Key: "k",
+			Bucket: "b", Path: pathOf(testTenant, "ok", "k"),
 			ContentType: "text/plain", SizeBytes: 4096, ChecksumAlgo: checksum.SHA256, ChecksumValue: testChecksum, TTL: ttl,
 		})
 		if err != nil {
@@ -1195,11 +1195,11 @@ func TestPresignPart(t *testing.T) {
 	f := newFakeS3(t)
 	c := newTestClient(t, f.srv.URL)
 
-	url, _, exp, err := c.PresignPart(testCtx, "b", testTenant, fakeUploadID, "ok", "k", multiparth.PartBinding{Number: 3, SizeBytes: 5, ChecksumAlgo: checksum.SHA256, ChecksumValue: testChecksum}, time.Minute)
+	url, _, exp, err := c.PresignPart(testCtx, "b", pathOf(testTenant, "ok", "k"), fakeUploadID, multiparth.PartBinding{Number: 3, SizeBytes: 5, ChecksumAlgo: checksum.SHA256, ChecksumValue: testChecksum}, time.Minute)
 	if err != nil {
 		t.Fatalf("PresignPart: %v", err)
 	}
-	assertPresigned(t, url, mustComposeKey(t, testTenant, "ok", "k"), "b")
+	assertPresigned(t, url, pathOf(testTenant, "ok", "k").String(), "b")
 	// Part number and upload id are what bind the URL to one slot of one upload.
 	if !strings.Contains(url, "partNumber=3") {
 		t.Errorf("partNumber missing: %s", url)
@@ -1219,7 +1219,7 @@ func TestPresignUsesPublicEndpoint(t *testing.T) {
 	})
 
 	url, _, _, err := c.PresignGet(testCtx, objecth.PresignGetArgs{
-		TenantID: testTenant, Bucket: "b", Collection: "ok", Key: "k", TTL: time.Minute,
+		Bucket: "b", Path: pathOf(testTenant, "ok", "k"), TTL: time.Minute,
 	})
 	if err != nil {
 		t.Fatalf("PresignGet: %v", err)
@@ -1262,7 +1262,7 @@ func TestObjectRouterDelegatesToResolvedBackend(t *testing.T) {
 
 	// Routing on the id carried by the call is the router's entire job, so
 	// assert the *other* backend stayed untouched.
-	if _, _, _, _, err := rt.Head(testCtx, "secondary", "b", testTenant, "ok", "k", ""); err != nil {
+	if _, _, _, _, err := rt.Head(testCtx, "secondary", "b", pathOf(testTenant, "ok", "k"), ""); err != nil {
 		t.Fatalf("Head: %v", err)
 	}
 	if len(fSecondary.requestsFor(http.MethodHead, "")) != 1 {
@@ -1272,7 +1272,7 @@ func TestObjectRouterDelegatesToResolvedBackend(t *testing.T) {
 		t.Error("primary must not see a call routed to secondary")
 	}
 
-	if err := rt.DeleteObject(testCtx, "primary", "b", testTenant, "ok", "k"); err != nil {
+	if err := rt.DeleteObject(testCtx, "primary", "b", pathOf(testTenant, "ok", "k")); err != nil {
 		t.Fatalf("DeleteObject: %v", err)
 	}
 	if len(fPrimary.requestsFor(http.MethodDelete, "")) != 1 {
@@ -1285,19 +1285,19 @@ func TestObjectRouterDelegatesToResolvedBackend(t *testing.T) {
 	}{
 		{"PresignPut", func() error {
 			_, _, _, err := rt.PresignPut(testCtx, objecth.PresignPutArgs{
-				BackendID: "primary", TenantID: testTenant, Bucket: "b", Collection: "ok", Key: "k", TTL: time.Minute,
+				BackendID: "primary", Bucket: "b", Path: pathOf(testTenant, "ok", "k"), TTL: time.Minute,
 				ChecksumAlgo: checksum.SHA256, ChecksumValue: testChecksum})
 			return err
 		}},
 		{"PresignPost", func() error {
 			_, _, _, err := rt.PresignPost(testCtx, objecth.PresignPostArgs{
-				BackendID: "primary", TenantID: testTenant, Bucket: "b", Collection: "ok", Key: "k", TTL: time.Minute,
+				BackendID: "primary", Bucket: "b", Path: pathOf(testTenant, "ok", "k"), TTL: time.Minute,
 				ChecksumAlgo: checksum.SHA256, ChecksumValue: testChecksum})
 			return err
 		}},
 		{"PresignGet", func() error {
 			_, _, _, err := rt.PresignGet(testCtx, objecth.PresignGetArgs{
-				BackendID: "primary", TenantID: testTenant, Bucket: "b", Collection: "ok", Key: "k", TTL: time.Minute})
+				BackendID: "primary", Bucket: "b", Path: pathOf(testTenant, "ok", "k"), TTL: time.Minute})
 			return err
 		}},
 	} {
@@ -1312,8 +1312,8 @@ func TestObjectRouterSameBackendCopyStaysServerSide(t *testing.T) {
 	reg := registryWith(map[string]*Client{"primary": newTestClient(t, f.srv.URL)})
 	rt := NewObjectRouter(reg)
 
-	src := objecth.Location{BackendID: "primary", Bucket: "b", TenantID: testTenant, Collection: "o1", Key: "k1"}
-	dst := objecth.Location{BackendID: "primary", Bucket: "b", TenantID: testTenant, Collection: "o2", Key: "k2"}
+	src := objecth.Location{BackendID: "primary", Bucket: "b", TenantID: testTenant, Collection: "o1", Key: "k1", Path: pathOf(testTenant, "o1", "k1")}
+	dst := objecth.Location{BackendID: "primary", Bucket: "b", TenantID: testTenant, Collection: "o2", Key: "k2", Path: pathOf(testTenant, "o2", "k2")}
 	if err := rt.CopyObject(testCtx, src, dst); err != nil {
 		t.Fatalf("CopyObject: %v", err)
 	}
@@ -1342,13 +1342,13 @@ func TestObjectRouterCrossBackendStreamsThrough(t *testing.T) {
 	})
 	rt := NewObjectRouter(reg)
 
-	src := objecth.Location{BackendID: "src", Bucket: "sb", TenantID: testTenant, Collection: "o1", Key: "k1"}
-	dst := objecth.Location{BackendID: "dst", Bucket: "db", TenantID: testTenant, Collection: "o2", Key: "k2"}
+	src := objecth.Location{BackendID: "src", Bucket: "sb", TenantID: testTenant, Collection: "o1", Key: "k1", Path: pathOf(testTenant, "o1", "k1")}
+	dst := objecth.Location{BackendID: "dst", Bucket: "db", TenantID: testTenant, Collection: "o2", Key: "k2", Path: pathOf(testTenant, "o2", "k2")}
 	if err := rt.CopyObject(testCtx, src, dst); err != nil {
 		t.Fatalf("cross-backend CopyObject: %v", err)
 	}
 
-	if len(fSrc.requestsFor(http.MethodGet, mustComposeKey(t, testTenant, "o1", "k1"))) != 1 {
+	if len(fSrc.requestsFor(http.MethodGet, pathOf(testTenant, "o1", "k1").String())) != 1 {
 		t.Error("source backend should have been read once")
 	}
 	// The destination must receive the source bytes verbatim.
@@ -1361,7 +1361,7 @@ func TestObjectRouterCrossBackendStreamsThrough(t *testing.T) {
 	if string(assembled) != fakeBodyText {
 		t.Errorf("destination received %q, want %q", assembled, fakeBodyText)
 	}
-	if len(fDst.requestsFor(http.MethodPost, mustComposeKey(t, testTenant, "o2", "k2"))) < 2 {
+	if len(fDst.requestsFor(http.MethodPost, pathOf(testTenant, "o2", "k2").String())) < 2 {
 		t.Error("destination should see both an initiate and a complete POST")
 	}
 }
@@ -1372,8 +1372,8 @@ func TestObjectRouterStreamThroughErrors(t *testing.T) {
 		"src": newTestClient(t, fSrc.srv.URL),
 		"dst": newTestClient(t, fDst.srv.URL),
 	}
-	src := objecth.Location{BackendID: "src", Bucket: "sb", TenantID: testTenant, Collection: "o", Key: "k"}
-	dst := objecth.Location{BackendID: "dst", Bucket: "db", TenantID: testTenant, Collection: "o", Key: "k"}
+	src := objecth.Location{BackendID: "src", Bucket: "sb", TenantID: testTenant, Collection: "o", Key: "k", Path: pathOf(testTenant, "o", "k")}
+	dst := objecth.Location{BackendID: "dst", Bucket: "db", TenantID: testTenant, Collection: "o", Key: "k", Path: pathOf(testTenant, "o", "k")}
 
 	t.Run("unknown source backend", func(t *testing.T) {
 		rt := NewObjectRouter(registryWith(map[string]*Client{"dst": good["dst"]}))
@@ -1433,7 +1433,7 @@ func TestMultipartRouterDelegates(t *testing.T) {
 	reg := registryWith(map[string]*Client{"primary": newTestClient(t, f.srv.URL)})
 	rt := NewMultipartRouter(reg)
 
-	id, err := rt.InitiateMultipart(testCtx, "primary", "b", testTenant, "ok", "k", "text/plain", "", checksum.SHA256)
+	id, err := rt.InitiateMultipart(testCtx, "primary", "b", pathOf(testTenant, "ok", "k"), "text/plain", "", checksum.SHA256)
 	if err != nil {
 		t.Fatalf("InitiateMultipart: %v", err)
 	}
@@ -1441,7 +1441,7 @@ func TestMultipartRouterDelegates(t *testing.T) {
 		t.Errorf("uploadID = %q, want %q", id, fakeUploadID)
 	}
 
-	etag, size, err := rt.CompleteMultipart(testCtx, "primary", "b", testTenant, id, "ok", "k", checksum.SHA256,
+	etag, size, err := rt.CompleteMultipart(testCtx, "primary", "b", pathOf(testTenant, "ok", "k"), id, checksum.SHA256,
 		[]multiparth.PartETag{{PartNumber: 1, ETag: "e1"}})
 	if err != nil {
 		t.Fatalf("CompleteMultipart: %v", err)
@@ -1450,10 +1450,10 @@ func TestMultipartRouterDelegates(t *testing.T) {
 		t.Errorf("complete returned (%q,%d), want (%q,%d)", etag, size, fakeCompleteETag, fakeHeadSize)
 	}
 
-	if _, _, _, err := rt.PresignPart(testCtx, "primary", "b", testTenant, id, "ok", "k", multiparth.PartBinding{Number: 1, SizeBytes: 5, ChecksumAlgo: checksum.SHA256, ChecksumValue: testChecksum}, time.Minute); err != nil {
+	if _, _, _, err := rt.PresignPart(testCtx, "primary", "b", pathOf(testTenant, "ok", "k"), id, multiparth.PartBinding{Number: 1, SizeBytes: 5, ChecksumAlgo: checksum.SHA256, ChecksumValue: testChecksum}, time.Minute); err != nil {
 		t.Fatalf("PresignPart: %v", err)
 	}
-	if err := rt.AbortMultipart(testCtx, "primary", "b", testTenant, id, "ok", "k"); err != nil {
+	if err := rt.AbortMultipart(testCtx, "primary", "b", pathOf(testTenant, "ok", "k"), id); err != nil {
 		t.Fatalf("AbortMultipart: %v", err)
 	}
 }
@@ -1461,16 +1461,16 @@ func TestMultipartRouterDelegates(t *testing.T) {
 func TestMultipartRouterUnknownBackend(t *testing.T) {
 	rt := NewMultipartRouter(registryWith(map[string]*Client{}))
 
-	if _, err := rt.InitiateMultipart(testCtx, "nope", "b", testTenant, "ok", "k", "", "", checksum.SHA256); err == nil {
+	if _, err := rt.InitiateMultipart(testCtx, "nope", "b", pathOf(testTenant, "ok", "k"), "", "", checksum.SHA256); err == nil {
 		t.Error("InitiateMultipart to unknown backend: want error")
 	}
-	if _, _, err := rt.CompleteMultipart(testCtx, "nope", "b", testTenant, "u", "ok", "k", checksum.SHA256, nil); err == nil {
+	if _, _, err := rt.CompleteMultipart(testCtx, "nope", "b", pathOf(testTenant, "ok", "k"), "u", checksum.SHA256, nil); err == nil {
 		t.Error("CompleteMultipart to unknown backend: want error")
 	}
-	if err := rt.AbortMultipart(testCtx, "nope", "b", testTenant, "u", "ok", "k"); err == nil {
+	if err := rt.AbortMultipart(testCtx, "nope", "b", pathOf(testTenant, "ok", "k"), "u"); err == nil {
 		t.Error("AbortMultipart to unknown backend: want error")
 	}
-	if _, _, _, err := rt.PresignPart(testCtx, "nope", "b", testTenant, "u", "ok", "k", multiparth.PartBinding{Number: 1, SizeBytes: 5, ChecksumAlgo: checksum.SHA256, ChecksumValue: testChecksum}, time.Minute); err == nil {
+	if _, _, _, err := rt.PresignPart(testCtx, "nope", "b", pathOf(testTenant, "ok", "k"), "u", multiparth.PartBinding{Number: 1, SizeBytes: 5, ChecksumAlgo: checksum.SHA256, ChecksumValue: testChecksum}, time.Minute); err == nil {
 		t.Error("PresignPart to unknown backend: want error")
 	}
 }
@@ -1636,14 +1636,4 @@ func TestNewDefaultChainBuilds(t *testing.T) {
 	if c == nil {
 		t.Fatal("New returned a nil client")
 	}
-}
-
-// mustComposeKey is composeKey for inputs a test knows to be canonical.
-func mustComposeKey(t *testing.T, tenantID uuid.UUID, collection, key string) string {
-	t.Helper()
-	path, err := composeKey(tenantID, collection, key)
-	if err != nil {
-		t.Fatalf("composeKey(%q, %q): %v", collection, key, err)
-	}
-	return path
 }

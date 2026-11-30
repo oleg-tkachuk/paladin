@@ -10,6 +10,7 @@ import (
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/storage/s3adapter"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
 )
 
@@ -27,12 +28,12 @@ func (f *fakeReplicaStore) Replicate(_ context.Context, src, dst objecth.Locatio
 	return f.err
 }
 
-func (f *fakeReplicaStore) DeleteObject(_ context.Context, backendID, bucket string, tenantID uuid.UUID, collection, key string) error {
-	f.gotDst = objecth.Location{BackendID: backendID, Bucket: bucket, TenantID: tenantID, Collection: collection, Key: key}
+func (f *fakeReplicaStore) DeleteObject(_ context.Context, backendID string, bucket string, path storagepath.Path) error {
+	f.gotDst = objecth.Location{BackendID: backendID, Bucket: bucket, Path: path}
 	return f.deleteErr
 }
 
-func (f *fakeReplicaStore) Head(context.Context, string, string, uuid.UUID, string, string, string) (string, int64, string, string, error) {
+func (f *fakeReplicaStore) Head(context.Context, string, string, storagepath.Path, string) (string, int64, string, string, error) {
 	return "", 0, "", "", f.headErr
 }
 
@@ -111,15 +112,20 @@ func TestStorageReplicatorDeleteReplica(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			store := &fakeReplicaStore{deleteErr: tc.err}
-			dst := worker.ReplicationTarget{BackendID: "b", BucketName: "db", TenantID: uuid.New(), Collection: "c", Key: "k"}
-			err := newStorageReplicator(store).DeleteReplica(context.Background(), dst)
+			tenantID := uuid.New()
+			path, err := storagepath.ComposePath(tenantID, "c", "k")
+			if err != nil {
+				t.Fatal(err)
+			}
+			dst := worker.ReplicationTarget{BackendID: "b", BucketName: "db", TenantID: tenantID, Collection: "c", Key: "k", Path: path}
+			err = newStorageReplicator(store).DeleteReplica(context.Background(), dst)
 			if !errors.Is(err, tc.err) {
 				t.Fatalf("DeleteReplica = %v, want %v kept in the chain", err, tc.err)
 			}
 			if got := errors.Is(err, worker.ErrCopyTransient); got != tc.wantTransient {
 				t.Errorf("ErrCopyTransient = %v, want %v", got, tc.wantTransient)
 			}
-			want := objecth.Location{BackendID: "b", Bucket: "db", TenantID: dst.TenantID, Collection: "c", Key: "k"}
+			want := objecth.Location{BackendID: "b", Bucket: "db", Path: path}
 			if store.gotDst != want {
 				t.Errorf("deleted %+v, want %+v", store.gotDst, want)
 			}

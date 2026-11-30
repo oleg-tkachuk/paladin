@@ -32,6 +32,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/presignttl"
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/pgerr"
 	"github.com/oleg-tkachuk/paladin/backend/internal/uploadpolicy"
 	"go.uber.org/zap"
@@ -42,27 +43,27 @@ type Storage interface {
 	// InitiateMultipart opens the storage upload with the checksum algorithm
 	// its parts are bound by.
 	// cacheControl is bound into the object in a public collection, "" elsewhere.
-	InitiateMultipart(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, collection, key, contentType, cacheControl, checksumAlgo string) (storageUploadID string, err error)
+	InitiateMultipart(ctx context.Context, backendID, bucket string, path storagepath.Path, contentType, cacheControl, checksumAlgo string) (storageUploadID string, err error)
 	// PublicURL is objecth.Storage's: where a public object is read unsigned.
-	PublicURL(ctx context.Context, backendID, bucket, publicBaseURL string, tenantID uuid.UUID, collection, key string) (string, error)
+	PublicURL(ctx context.Context, backendID, bucket, publicBaseURL string, path storagepath.Path) (string, error)
 	// CompleteMultipart assembles the parts; each carries the checksum it was
 	// presigned with, which the store checks against the part it recorded.
-	CompleteMultipart(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, storageUploadID, collection, key, checksumAlgo string, parts []PartETag) (etag string, sizeBytes int64, err error)
-	AbortMultipart(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, storageUploadID, collection, key string) error
+	CompleteMultipart(ctx context.Context, backendID, bucket string, path storagepath.Path, storageUploadID, checksumAlgo string, parts []PartETag) (etag string, sizeBytes int64, err error)
+	AbortMultipart(ctx context.Context, backendID, bucket string, path storagepath.Path, storageUploadID string) error
 	// ListMultipartParts asks the backend which parts have actually landed.
 	// It has to be the backend: clients PUT parts straight to the object
 	// store through presigned URLs, so no part upload passes through Paladin
 	// and no table here can know what arrived.
-	ListMultipartParts(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, storageUploadID, collection, key string, maxParts, afterPartNumber int32) ([]Part, int32, error)
-	PresignPart(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, storageUploadID, collection, key string, part PartBinding, ttl time.Duration) (url string, headers map[string]string, expiresAt time.Time, err error)
+	ListMultipartParts(ctx context.Context, backendID, bucket string, path storagepath.Path, storageUploadID string, maxParts, afterPartNumber int32) ([]Part, int32, error)
+	PresignPart(ctx context.Context, backendID, bucket string, path storagepath.Path, storageUploadID string, part PartBinding, ttl time.Duration) (url string, headers map[string]string, expiresAt time.Time, err error)
 	// DeleteObject removes an assembled object whose bytes broke its
 	// registration (see discardMismatched).
-	DeleteObject(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, collection, key string) error
+	DeleteObject(ctx context.Context, backendID, bucket string, path storagepath.Path) error
 	// CopyObject and Head move an object assembled in the bucket its session
 	// was anchored to into the one its collection is bound to now, and check
 	// the copy (relocate).
 	CopyObject(ctx context.Context, src, dst objecth.Location) error
-	Head(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, collection, key, checksumAlgo string) (etag string, sizeBytes int64, checksum, sequencer string, err error)
+	Head(ctx context.Context, backendID, bucket string, path storagepath.Path, checksumAlgo string) (etag string, sizeBytes int64, checksum, sequencer string, err error)
 }
 
 // StateMachine is the slice of *statemachine.Transitioner the handler uses.
@@ -128,13 +129,16 @@ func assertSessionMatches(sess Session, want SessionRef) error {
 }
 
 type Session struct {
-	UploadID        string
-	ObjectID        uuid.UUID
-	TenantID        uuid.UUID
-	BackendID       string // storage backend the upload was initiated against
-	Bucket          string // physical S3 bucket; anchored at initiate time
-	Collection      string
-	Key             string
+	UploadID   string
+	ObjectID   uuid.UUID
+	TenantID   uuid.UUID
+	BackendID  string // storage backend the upload was initiated against
+	Bucket     string // physical S3 bucket; anchored at initiate time
+	Collection string
+	Key        string
+	// Path is where the session's object is assembled: the path its row
+	// records (ADR-0052).
+	Path            storagepath.Path
 	StorageUploadID string
 	PartSizeBytes   int64
 	TotalParts      int32
@@ -188,6 +192,9 @@ type InitiateArgs struct {
 	// PublicURL is the object's address in a public collection (ADR-0027);
 	// "" elsewhere. Set by Initiate, never by the caller.
 	PublicURL string
+	// Path is where the object's bytes are assembled
+	// (objecth.NewObjectPath). Set by Initiate, never by the caller.
+	Path storagepath.Path
 }
 
 type CompleteArgs struct {
@@ -363,15 +370,18 @@ func (h *Handler) InitiateMultipartUpload(ctx context.Context, args InitiateArgs
 // openSession opens the admitted upload args describes: the storage upload
 // first, then the PENDING object and the session that tracks it.
 func (h *Handler) openSession(ctx context.Context, args InitiateArgs, meta objecth.BucketMeta) (*Session, error) {
-	tenantID, backendID, bucket := args.TenantID, meta.BackendID, meta.BucketName
+	backendID, bucket := meta.BackendID, meta.BucketName
+	var err error
+	if args.Path, err = objecth.NewObjectPath(args.TenantID, args.Collection, args.Key); err != nil {
+		return nil, apiutil.MapError(err)
+	}
 	if meta.PublicRead {
-		var err error
-		args.PublicURL, err = h.storage.PublicURL(ctx, backendID, bucket, meta.PublicBaseURL, tenantID, args.Collection, args.Key)
+		args.PublicURL, err = h.storage.PublicURL(ctx, backendID, bucket, meta.PublicBaseURL, args.Path)
 		if err != nil {
 			return nil, rpcerr.New(connect.CodeInternal, fmt.Errorf("public url: %w", err))
 		}
 	}
-	storageUploadID, err := h.storage.InitiateMultipart(ctx, backendID, bucket, tenantID, args.Collection, args.Key, args.ContentType, meta.CacheControl, args.ChecksumAlgo)
+	storageUploadID, err := h.storage.InitiateMultipart(ctx, backendID, bucket, args.Path, args.ContentType, meta.CacheControl, args.ChecksumAlgo)
 	if err != nil {
 		return nil, rpcerr.New(connect.CodeInternal, fmt.Errorf("storage initiate: %w", err))
 	}
@@ -382,7 +392,7 @@ func (h *Handler) openSession(ctx context.Context, args InitiateArgs, meta objec
 		// Best-effort rollback: abort the orphan storage session. Log and
 		// proceed — a background sweeper eventually cleans stragglers.
 		objecth.LogSideEffect(ctx, objecth.EffectStorageCleanup, objectID,
-			h.storage.AbortMultipart(ctx, backendID, bucket, tenantID, storageUploadID, args.Collection, args.Key))
+			h.storage.AbortMultipart(ctx, backendID, bucket, args.Path, storageUploadID))
 		// The path is taken — by an object in any state, the trash included —
 		// as UploadObject reports it: a conflict the caller can act on, not a
 		// failure of the server.
@@ -519,11 +529,11 @@ type assembled struct {
 // assemble has the store assemble the parts in the bucket the session was
 // anchored to, and promotes the object there (settle).
 func (h *Handler) assemble(ctx context.Context, sess Session, backendID, bucket string, args CompleteArgs) (assembled, error) {
-	etag, size, err := h.storage.CompleteMultipart(ctx, backendID, bucket, args.TenantID, sess.StorageUploadID, sess.Collection, sess.Key, sess.ChecksumAlgo, args.Parts)
+	etag, size, err := h.storage.CompleteMultipart(ctx, backendID, bucket, sess.Path, sess.StorageUploadID, sess.ChecksumAlgo, args.Parts)
 	if err != nil {
 		return assembled{}, rpcerr.New(connect.CodeInternal, fmt.Errorf("storage complete: %w", err))
 	}
-	anchor := objecth.Location{BackendID: backendID, TenantID: args.TenantID, Bucket: bucket, Collection: sess.Collection, Key: sess.Key}
+	anchor := objecth.Location{BackendID: backendID, TenantID: args.TenantID, Bucket: bucket, Collection: sess.Collection, Key: sess.Key, Path: sess.Path}
 	return h.settle(ctx, sess, anchor, assembled{etag: etag, size: size}, args.UploadID)
 }
 
@@ -608,7 +618,7 @@ func (h *Handler) AbortMultipartUpload(ctx context.Context, uploadID string, wan
 	if err := h.authorize(ctx, principal, tenantID, sess.Collection, sess.Key, backendID, bucket, cedar.ActionDeleteObject, 0, ""); err != nil {
 		return err
 	}
-	if err := h.storage.AbortMultipart(ctx, backendID, bucket, tenantID, sess.StorageUploadID, sess.Collection, sess.Key); err != nil {
+	if err := h.storage.AbortMultipart(ctx, backendID, bucket, sess.Path, sess.StorageUploadID); err != nil {
 		return connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
 	// The session first, marked as aborted: discarding the object cascades
@@ -716,7 +726,7 @@ func (h *Handler) signPart(ctx context.Context, tenantID uuid.UUID, sess Session
 	if ttl, err = objecth.CapWriteTTL(ttl, deadline, ok, time.Now()); err != nil {
 		return "", nil, time.Time{}, apiutil.MapError(err)
 	}
-	url, hdrs, exp, err := h.storage.PresignPart(ctx, backendID, bucket, tenantID, sess.StorageUploadID, sess.Collection, sess.Key, part, ttl)
+	url, hdrs, exp, err := h.storage.PresignPart(ctx, backendID, bucket, sess.Path, sess.StorageUploadID, part, ttl)
 	if err != nil {
 		return "", nil, time.Time{}, rpcerr.New(connect.CodeInternal, fmt.Errorf("presign part: %w", err))
 	}
@@ -764,7 +774,7 @@ func (s Session) compositeChecksum(parts []PartETag) (string, error) {
 // bytes nothing will remove.
 func (h *Handler) discardMismatched(ctx context.Context, sess Session, uploadID string, cause error, at ...objecth.Location) error {
 	for _, loc := range at {
-		if err := h.storage.DeleteObject(ctx, loc.BackendID, loc.Bucket, sess.TenantID, sess.Collection, sess.Key); err != nil {
+		if err := h.storage.DeleteObject(ctx, loc.BackendID, loc.Bucket, loc.Path); err != nil {
 			return rpcerr.New(connect.CodeInternal, fmt.Errorf("%w; deleting the stored bytes failed: %w", cause, err))
 		}
 	}
@@ -819,8 +829,8 @@ func (h *Handler) ListParts(ctx context.Context, uploadID string, pageSize int32
 		return nil, "", err
 	}
 	parts, next, err := h.storage.ListMultipartParts(ctx,
-		backendID, bucket, tenantID, sess.StorageUploadID,
-		sess.Collection, sess.Key, partsPageSize(pageSize), after)
+		backendID, bucket, sess.Path, sess.StorageUploadID,
+		partsPageSize(pageSize), after)
 	if err != nil {
 		return nil, "", connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}

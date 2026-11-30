@@ -140,6 +140,9 @@ func (s *fakeReplicaStore) existing(key string) ReplicaObject {
 		BucketID:  fakeSrcID,
 		WrittenAt: fakeWriteEpoch.Add(time.Duration(len(s.objects)) * time.Second),
 	}
+	// The row's own layout, which no composition of its location gives
+	// (ADR-0052).
+	obj.StorageKey = s.tenant.String() + "/_" + obj.Row.ObjectID.String() + "/" + key
 	s.objects[obj.Row.ObjectID] = obj
 	return obj
 }

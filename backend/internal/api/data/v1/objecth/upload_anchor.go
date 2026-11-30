@@ -18,7 +18,7 @@ var ErrNotAnchored = errors.New("the upload is anchored to no bucket")
 // write, where the promote places the object (ADR-0051). Reading there is a
 // read; the completion asked the write gate of the collection already.
 func (h *Handler) uploadedBytes(ctx context.Context, obj Object) (Location, storedBytes, error) {
-	at, err := obj.Upload.At(obj.TenantID, obj.Collection, obj.Key, bucketgate.Read)
+	at, err := obj.Upload.At(obj.TenantID, obj.Collection, obj.Key, obj.StorageKey, bucketgate.Read)
 	if errors.Is(err, ErrNotStored) {
 		return Location{}, storedBytes{}, fmt.Errorf("object %s: %w", obj.ObjectID, ErrNotAnchored)
 	}
@@ -36,6 +36,6 @@ func (h *Handler) head(ctx context.Context, loc Location, checksumAlgo string) (
 		b   storedBytes
 		err error
 	)
-	b.etag, b.size, b.checksum, b.sequencer, err = h.storage.Head(ctx, loc.BackendID, loc.Bucket, loc.TenantID, loc.Collection, loc.Key, checksumAlgo)
+	b.etag, b.size, b.checksum, b.sequencer, err = h.storage.Head(ctx, loc.BackendID, loc.Bucket, loc.Path, checksumAlgo)
 	return b, err
 }

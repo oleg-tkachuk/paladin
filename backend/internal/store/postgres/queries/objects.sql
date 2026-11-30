@@ -4,17 +4,19 @@
 -- collection_id is resolved by the caller via ResolveCollectionID, and
 -- upload_bucket_id, the bucket an upload's URL is signed for (migration 113),
 -- via ResolveUploadBucketID. A PENDING row anchored nowhere is refused
--- (objects_pending_anchored, 132).
+-- (objects_pending_anchored, 132). storage_key is the path the row's bytes
+-- are written at, chosen by the caller and never changed (ADR-0052).
 INSERT INTO objects (
     id, tenant_id, collection_id, path, state,
     content_type, size_bytes, checksum_algorithm, checksum,
     metadata, tags, external_ref, presign_expires_at, public_url,
-    created_by_operation, upload_bucket_id
+    created_by_operation, upload_bucket_id, storage_key
 ) VALUES (
     $1, $2, $3, $4, $5::object_state,
     $6, $7, $8, $9,
     $10, $11, $12, $13, $14,
-    sqlc.narg('created_by_operation'), sqlc.narg('upload_bucket_id')
+    sqlc.narg('created_by_operation'), sqlc.narg('upload_bucket_id'),
+    sqlc.arg('storage_key')
 );
 
 -- name: ResolveUploadBucketID :one
@@ -89,7 +91,8 @@ WHERE objects.tenant_id = $1 AND objects.id = ANY($2::uuid[]);
 -- checksum_algorithm tells a HEAD which stored checksum is the object's.
 -- enabled, read_only and provision_state are the bucket gate's state
 -- (bucketgate.State), for a worker that deletes the object's bytes.
-SELECT o.id, o.tenant_id, o.path, o.state, o.checksum_algorithm,
+-- storage_key is the path the bytes are at (ADR-0052).
+SELECT o.id, o.tenant_id, o.path, o.storage_key, o.state, o.checksum_algorithm,
        c.name  AS collection_name,
        sb.name AS backend_name,
        bk.name AS bucket_name,
@@ -233,7 +236,7 @@ SELECT tenant_id, id, collection_id FROM erased;
 -- back the buckets it refused so the next claim leaves their rows out. One
 -- capped query both bounds the work and keeps a refused bucket's trash from
 -- heading every batch.
-SELECT o.id, o.tenant_id, o.path, o.resource_version,
+SELECT o.id, o.tenant_id, o.path, o.storage_key, o.resource_version,
        sb.name AS backend_name,
        b.name  AS bucket_name,
        k.name  AS collection_name,

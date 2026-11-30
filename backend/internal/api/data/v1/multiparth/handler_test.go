@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/apiutil"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 
 	"connectrpc.com/connect/v2"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -86,6 +87,7 @@ func (f *fakeRepo) InitiateSession(ctx context.Context, args InitiateArgs, objec
 		Bucket:          bucket,
 		Collection:      args.Collection,
 		Key:             args.Key,
+		Path:            args.Path,
 		StorageUploadID: storageUploadID,
 	}, nil
 }
@@ -153,8 +155,7 @@ type fakeStorage struct {
 
 	lastInitiate struct {
 		backendID, bucket string
-		tenantID          uuid.UUID
-		collection, key   string
+		path              storagepath.Path
 		contentType       string
 		checksumAlgo      string
 	}
@@ -181,7 +182,9 @@ type fakeStorage struct {
 		maxParts, after   int32
 	}
 	abortCalled bool
-	deleted     []string
+	// paths records each call as "<op> <path>".
+	paths   []string
+	deleted []string
 	// deletedIn is the bucket of each delete, in order.
 	deletedIn []string
 	deleteErr error
@@ -193,10 +196,41 @@ type fakeStorage struct {
 	headFn func(bucket string) (string, int64, string, string, error)
 }
 
+// testSessionObject is the test session's object; its row records
+// testRowPath's path for it.
+var testSessionObject = uuid.MustParse("0190a3b2-7c4d-7e8f-9a0b-1c2d3e4f5a6b")
+
+// testRowPath is the path the test session's row records: a row's own
+// layout, which no composition of its collection and key gives, so a call
+// at it proves the handler read the session's path (ADR-0052).
+func testRowPath(tid, objectID uuid.UUID) storagepath.Path {
+	p, err := storagepath.StoredPath(tid, tid.String()+"/_"+objectID.String()+"/cat.jpg")
+	if err != nil {
+		panic(err)
+	}
+	return p
+}
+
+// errNoPath is the fake store's refusal of a call that names no path, as the
+// adapter refuses one.
+var errNoPath = errors.New("fake storage: no object path")
+
+// called records op at path, and refuses the zero path.
+func (f *fakeStorage) called(op string, path storagepath.Path) error {
+	f.paths = append(f.paths, op+" "+path.String())
+	if path.IsZero() {
+		return errNoPath
+	}
+	return nil
+}
+
 // testCompletedSize is the size the fake store reports for an assembled object.
 const testCompletedSize = int64(123)
 
-func (f *fakeStorage) ListMultipartParts(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, storageUploadID, collection, key string, maxParts, after int32) ([]Part, int32, error) {
+func (f *fakeStorage) ListMultipartParts(ctx context.Context, backendID string, bucket string, path storagepath.Path, storageUploadID string, maxParts int32, after int32) ([]Part, int32, error) {
+	if err := f.called("list", path); err != nil {
+		return nil, 0, err
+	}
 	f.lastListParts.backendID = backendID
 	f.lastListParts.bucket = bucket
 	f.lastListParts.storageUploadID = storageUploadID
@@ -208,14 +242,15 @@ func (f *fakeStorage) ListMultipartParts(ctx context.Context, backendID, bucket 
 	return nil, 0, nil
 }
 
-func (f *fakeStorage) InitiateMultipart(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, collection, key, contentType, cacheControl, checksumAlgo string) (string, error) {
+func (f *fakeStorage) InitiateMultipart(ctx context.Context, backendID string, bucket string, path storagepath.Path, contentType string, cacheControl string, checksumAlgo string) (string, error) {
+	if err := f.called("initiate", path); err != nil {
+		return "", err
+	}
 	f.cacheControl = cacheControl
 	f.lastInitiate.checksumAlgo = checksumAlgo
 	f.lastInitiate.backendID = backendID
 	f.lastInitiate.bucket = bucket
-	f.lastInitiate.tenantID = tenantID
-	f.lastInitiate.collection = collection
-	f.lastInitiate.key = key
+	f.lastInitiate.path = path
 	f.lastInitiate.contentType = contentType
 	if f.initiateFn != nil {
 		return f.initiateFn()
@@ -223,7 +258,10 @@ func (f *fakeStorage) InitiateMultipart(ctx context.Context, backendID, bucket s
 	return "storage-up-1", nil
 }
 
-func (f *fakeStorage) CompleteMultipart(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, storageUploadID, collection, key, checksumAlgo string, parts []PartETag) (string, int64, error) {
+func (f *fakeStorage) CompleteMultipart(ctx context.Context, backendID string, bucket string, path storagepath.Path, storageUploadID string, checksumAlgo string, parts []PartETag) (string, int64, error) {
+	if err := f.called("complete", path); err != nil {
+		return "", 0, err
+	}
 	f.lastComplete.checksumAlgo = checksumAlgo
 	f.lastComplete.backendID = backendID
 	f.lastComplete.bucket = bucket
@@ -235,7 +273,10 @@ func (f *fakeStorage) CompleteMultipart(ctx context.Context, backendID, bucket s
 	return "etag-1", testCompletedSize, nil
 }
 
-func (f *fakeStorage) AbortMultipart(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, storageUploadID, collection, key string) error {
+func (f *fakeStorage) AbortMultipart(ctx context.Context, backendID string, bucket string, path storagepath.Path, storageUploadID string) error {
+	if err := f.called("abort", path); err != nil {
+		return err
+	}
 	f.abortCalled = true
 	f.lastAbort.backendID = backendID
 	f.lastAbort.bucket = bucket
@@ -246,8 +287,11 @@ func (f *fakeStorage) AbortMultipart(ctx context.Context, backendID, bucket stri
 	return nil
 }
 
-func (f *fakeStorage) DeleteObject(_ context.Context, backendID, bucket string, _ uuid.UUID, collection, key string) error {
-	f.deleted = append(f.deleted, collection+"/"+key)
+func (f *fakeStorage) DeleteObject(_ context.Context, backendID string, bucket string, path storagepath.Path) error {
+	if err := f.called("delete", path); err != nil {
+		return err
+	}
+	f.deleted = append(f.deleted, path.String())
 	f.deletedIn = append(f.deletedIn, bucket)
 	return f.deleteErr
 }
@@ -260,7 +304,10 @@ func (f *fakeStorage) CopyObject(_ context.Context, src, dst objecth.Location) e
 	return f.copyErr
 }
 
-func (f *fakeStorage) Head(_ context.Context, _, bucket string, _ uuid.UUID, _, _, _ string) (string, int64, string, string, error) {
+func (f *fakeStorage) Head(_ context.Context, _ string, bucket string, path storagepath.Path, _ string) (string, int64, string, string, error) {
+	if err := f.called("head", path); err != nil {
+		return "", 0, "", "", err
+	}
 	f.heads = append(f.heads, bucket)
 	if f.headFn != nil {
 		return f.headFn(bucket)
@@ -268,7 +315,10 @@ func (f *fakeStorage) Head(_ context.Context, _, bucket string, _ uuid.UUID, _, 
 	return fakeCopiedETag, testCompletedSize, "", "", nil
 }
 
-func (f *fakeStorage) PresignPart(ctx context.Context, backendID, bucket string, tenantID uuid.UUID, storageUploadID, collection, key string, part PartBinding, ttl time.Duration) (string, map[string]string, time.Time, error) {
+func (f *fakeStorage) PresignPart(ctx context.Context, backendID string, bucket string, path storagepath.Path, storageUploadID string, part PartBinding, ttl time.Duration) (string, map[string]string, time.Time, error) {
+	if err := f.called("presign-part", path); err != nil {
+		return "", nil, time.Time{}, err
+	}
 	partNumber := part.Number
 	f.lastPresign.part = part
 	f.lastPresign.backendID = backendID
@@ -366,12 +416,13 @@ func sessionForTenant(tid uuid.UUID) Session {
 	return Session{
 		BucketState:     healthyState,
 		UploadID:        "up-1",
-		ObjectID:        uuid.NewV7(),
+		ObjectID:        testSessionObject,
 		TenantID:        tid,
 		BackendID:       testSessionBackend,
 		Bucket:          testSessionBucket,
 		Collection:      "photos",
 		Key:             "cat.jpg",
+		Path:            testRowPath(tid, testSessionObject),
 		StorageUploadID: "storage-up-9",
 		TotalParts:      testTotalParts,
 		PartSizeBytes:   testPartSize,
@@ -953,7 +1004,10 @@ func TestListParts(t *testing.T) {
 	})
 }
 
-func (f *fakeStorage) PublicURL(_ context.Context, _, bucket, base string, tenantID uuid.UUID, collection, key string) (string, error) {
+func (f *fakeStorage) PublicURL(_ context.Context, _ string, bucket string, base string, path storagepath.Path) (string, error) {
 	f.publicURLs++
-	return "https://public.example/" + bucket + "/" + tenantID.String() + "/" + collection + "/" + key, nil
+	if err := f.called("public-url", path); err != nil {
+		return "", err
+	}
+	return "https://public.example/" + bucket + "/" + path.String(), nil
 }

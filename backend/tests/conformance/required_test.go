@@ -91,7 +91,7 @@ func TestConformance(t *testing.T) {
 		if !ok(status) {
 			t.Fatalf("POST within its policy: status %d\n%s", status, msg)
 		}
-		_ = tg.client.DeleteObject(ctx, tg.bucket, tg.tenant, tg.collection, pkey)
+		_ = tg.client.DeleteObject(ctx, tg.bucket, pathOf(tg.tenant, tg.collection, pkey))
 
 		other := bytes.Repeat([]byte("y"), len(body))
 		if status, _, err := postSigned(ctx, tg, "conf/post-wrong", body, other, nil); err != nil || ok(status) {
@@ -106,7 +106,7 @@ func TestConformance(t *testing.T) {
 	})
 
 	t.Run("required/HEAD returns the object just written", func(t *testing.T) {
-		etag, size, sum, sequencer, err := tg.client.Head(ctx, tg.bucket, tg.tenant, tg.collection, key, checksum.SHA256)
+		etag, size, sum, sequencer, err := tg.client.Head(ctx, tg.bucket, pathOf(tg.tenant, tg.collection, key), checksum.SHA256)
 		if err != nil {
 			t.Fatalf("Head: %v", err)
 		}
@@ -123,7 +123,7 @@ func TestConformance(t *testing.T) {
 	})
 
 	t.Run("required/GetStream reads the bytes back", func(t *testing.T) {
-		rc, _, err := tg.client.GetStream(ctx, tg.bucket, tg.tenant, tg.collection, key)
+		rc, _, err := tg.client.GetStream(ctx, tg.bucket, pathOf(tg.tenant, tg.collection, key))
 		if err != nil {
 			t.Fatalf("GetStream: %v", err)
 		}
@@ -141,7 +141,7 @@ func TestConformance(t *testing.T) {
 		// The reconciler makes a terminal decision on this: anything other
 		// than ErrObjectNotFound must stay retryable, and anything that is
 		// not-found must say so.
-		_, _, _, _, err := tg.client.Head(ctx, tg.bucket, tg.tenant, tg.collection, "conf/definitely-absent", "")
+		_, _, _, _, err := tg.client.Head(ctx, tg.bucket, pathOf(tg.tenant, tg.collection, "conf/definitely-absent"), "")
 		if err == nil {
 			t.Fatal("HEAD of an absent key returned success")
 		}
@@ -151,23 +151,24 @@ func TestConformance(t *testing.T) {
 	})
 
 	t.Run("required/CopyObject duplicates within the backend", func(t *testing.T) {
-		src := objecth.Location{Bucket: tg.bucket, TenantID: tg.tenant, Collection: tg.collection, Key: key}
+		src := objecth.Location{Bucket: tg.bucket, TenantID: tg.tenant, Collection: tg.collection, Key: key, Path: pathOf(tg.tenant, tg.collection, key)}
 		dst := src
 		dst.Key = "conf/copied.txt"
+		dst.Path = pathOf(tg.tenant, tg.collection, dst.Key)
 		if err := tg.client.CopyObject(ctx, src, dst); err != nil {
 			t.Fatalf("CopyObject: %v", err)
 		}
-		if _, size, _, _, err := tg.client.Head(ctx, tg.bucket, tg.tenant, tg.collection, dst.Key, ""); err != nil {
+		if _, size, _, _, err := tg.client.Head(ctx, tg.bucket, pathOf(tg.tenant, tg.collection, dst.Key), ""); err != nil {
 			t.Fatalf("HEAD the copy: %v", err)
 		} else if size != int64(len(body)) {
 			t.Errorf("copy size = %d, want %d", size, len(body))
 		}
-		_ = tg.client.DeleteObject(ctx, tg.bucket, tg.tenant, tg.collection, dst.Key)
+		_ = tg.client.DeleteObject(ctx, tg.bucket, pathOf(tg.tenant, tg.collection, dst.Key))
 	})
 
 	t.Run("required/multipart round trip", func(t *testing.T) {
 		mkey := "conf/multi.bin"
-		uploadID, err := tg.client.InitiateMultipart(ctx, tg.bucket, tg.tenant, tg.collection, mkey, "application/octet-stream", "", checksum.SHA256)
+		uploadID, err := tg.client.InitiateMultipart(ctx, tg.bucket, pathOf(tg.tenant, tg.collection, mkey), "application/octet-stream", "", checksum.SHA256)
 		if err != nil {
 			t.Fatalf("InitiateMultipart: %v", err)
 		}
@@ -176,7 +177,7 @@ func TestConformance(t *testing.T) {
 		// files that still went the multipart route.
 		part := bytes.Repeat([]byte("x"), 1024)
 		binding := multiparth.PartBinding{Number: 1, SizeBytes: int64(len(part)), ChecksumAlgo: checksum.SHA256, ChecksumValue: digest(checksum.SHA256, part)}
-		purl, pheaders, _, err := tg.client.PresignPart(ctx, tg.bucket, tg.tenant, uploadID, tg.collection, mkey, binding, ttl())
+		purl, pheaders, _, err := tg.client.PresignPart(ctx, tg.bucket, pathOf(tg.tenant, tg.collection, mkey), uploadID, binding, ttl())
 		if err != nil {
 			t.Fatalf("PresignPart: %v", err)
 		}
@@ -195,23 +196,23 @@ func TestConformance(t *testing.T) {
 		if etag == "" {
 			t.Fatal("part upload returned no ETag — CompleteMultipart needs it")
 		}
-		if _, _, err := tg.client.CompleteMultipart(ctx, tg.bucket, tg.tenant, uploadID, tg.collection, mkey, checksum.SHA256,
+		if _, _, err := tg.client.CompleteMultipart(ctx, tg.bucket, pathOf(tg.tenant, tg.collection, mkey), uploadID, checksum.SHA256,
 			[]multiparth.PartETag{{PartNumber: 1, ETag: etag, ChecksumValue: binding.ChecksumValue}}); err != nil {
 			t.Fatalf("CompleteMultipart: %v", err)
 		}
-		if _, size, _, _, err := tg.client.Head(ctx, tg.bucket, tg.tenant, tg.collection, mkey, ""); err != nil {
+		if _, size, _, _, err := tg.client.Head(ctx, tg.bucket, pathOf(tg.tenant, tg.collection, mkey), ""); err != nil {
 			t.Fatalf("HEAD the completed upload: %v", err)
 		} else if size != int64(len(part)) {
 			t.Errorf("completed size = %d, want %d", size, len(part))
 		}
-		_ = tg.client.DeleteObject(ctx, tg.bucket, tg.tenant, tg.collection, mkey)
+		_ = tg.client.DeleteObject(ctx, tg.bucket, pathOf(tg.tenant, tg.collection, mkey))
 	})
 
 	t.Run("required/DeleteObject removes it", func(t *testing.T) {
-		if err := tg.client.DeleteObject(ctx, tg.bucket, tg.tenant, tg.collection, key); err != nil {
+		if err := tg.client.DeleteObject(ctx, tg.bucket, pathOf(tg.tenant, tg.collection, key)); err != nil {
 			t.Fatalf("DeleteObject: %v", err)
 		}
-		if _, _, _, _, err := tg.client.Head(ctx, tg.bucket, tg.tenant, tg.collection, key, ""); !errors.Is(err, s3adapter.ErrObjectNotFound) {
+		if _, _, _, _, err := tg.client.Head(ctx, tg.bucket, pathOf(tg.tenant, tg.collection, key), ""); !errors.Is(err, s3adapter.ErrObjectNotFound) {
 			t.Errorf("after delete, HEAD = %v, want not-found", err)
 		}
 	})

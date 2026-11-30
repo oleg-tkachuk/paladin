@@ -10,6 +10,7 @@ import (
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/checksum"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/uploadpolicy"
 )
 
@@ -75,8 +76,8 @@ type deletingStorage struct {
 	deleteErr error
 }
 
-func (s *deletingStorage) DeleteObject(_ context.Context, _, _ string, _ uuid.UUID, collection, key string) error {
-	s.deleted = append(s.deleted, collection+"/"+key)
+func (s *deletingStorage) DeleteObject(_ context.Context, _ string, _ string, path storagepath.Path) error {
+	s.deleted = append(s.deleted, path.String())
 	return s.deleteErr
 }
 
@@ -100,7 +101,7 @@ func TestCompleteObjectDiscardsMismatchedBytes(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !errors.Is(err, statemachine.ErrContentMismatch) {
 		t.Fatalf("err = %v, want FailedPrecondition naming the mismatch", err)
 	}
-	if len(st.deleted) != 1 || st.deleted[0] != "docs/a.txt" {
+	if len(st.deleted) != 1 || st.deleted[0] != rowKey(repo.obj) {
 		t.Fatalf("deleted %v, want the object's bytes", st.deleted)
 	}
 	if len(sm.markFailedBy) != 1 || sm.markFailedBy[0] != statemachine.FailedContentMismatch {
@@ -144,7 +145,7 @@ type headAlgoStorage struct {
 	algo *string
 }
 
-func (s headAlgoStorage) Head(_ context.Context, _, _ string, _ uuid.UUID, _, _, algo string) (string, int64, string, string, error) {
+func (s headAlgoStorage) Head(_ context.Context, _ string, _ string, path storagepath.Path, algo string) (string, int64, string, string, error) {
 	*s.algo = algo
 	return "e", 1, "", "", nil
 }

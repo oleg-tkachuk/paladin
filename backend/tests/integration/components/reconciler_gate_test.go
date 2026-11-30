@@ -5,9 +5,9 @@ package components
 import (
 	"context"
 	"testing"
-	"uuid"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/adapters"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 )
@@ -22,11 +22,11 @@ type mismatchedHead struct {
 	deletes int
 }
 
-func (h *mismatchedHead) Head(context.Context, string, string, uuid.UUID, string, string, string) (string, int64, string, string, error) {
+func (h *mismatchedHead) Head(context.Context, string, string, storagepath.Path, string) (string, int64, string, string, error) {
 	return "etag", registeredSize + 1, "", "", nil
 }
 
-func (h *mismatchedHead) DeleteObject(context.Context, string, string, uuid.UUID, string, string) error {
+func (h *mismatchedHead) DeleteObject(context.Context, string, string, storagepath.Path) error {
 	h.deletes++
 	return nil
 }

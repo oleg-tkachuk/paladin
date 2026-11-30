@@ -50,7 +50,7 @@ func TestCapabilities(t *testing.T) {
 		// claimed the wire answer and would have reported "yes" for every
 		// backend alike.
 		gone := tg.bucket + "-absent"
-		_, _, _, _, err := tg.client.Head(ctx, gone, tg.tenant, tg.collection, "any", "")
+		_, _, _, _, err := tg.client.Head(ctx, gone, pathOf(tg.tenant, tg.collection, "any"), "")
 		switch {
 		case err == nil:
 			tg.record("head.missing_bucket_not_notfound", "unknown", "HEAD on a missing bucket succeeded")
@@ -66,14 +66,14 @@ func TestCapabilities(t *testing.T) {
 		// is a second line: whether the store also compares the completion
 		// list's checksums with the parts it recorded.
 		mkey := "conf/multi-checks"
-		uploadID, err := tg.client.InitiateMultipart(ctx, tg.bucket, tg.tenant, tg.collection, mkey, "application/octet-stream", "", checksum.SHA256)
+		uploadID, err := tg.client.InitiateMultipart(ctx, tg.bucket, pathOf(tg.tenant, tg.collection, mkey), "application/octet-stream", "", checksum.SHA256)
 		if err != nil {
 			tg.record("multipart.complete_checks_part_checksums", "unknown", errText(err))
 			return
 		}
 		part := []byte("part-one")
 		b := multiparth.PartBinding{Number: 1, SizeBytes: int64(len(part)), ChecksumAlgo: checksum.SHA256, ChecksumValue: digest(checksum.SHA256, part)}
-		purl, ph, _, err := tg.client.PresignPart(ctx, tg.bucket, tg.tenant, uploadID, tg.collection, mkey, b, ttl())
+		purl, ph, _, err := tg.client.PresignPart(ctx, tg.bucket, pathOf(tg.tenant, tg.collection, mkey), uploadID, b, ttl())
 		if err != nil {
 			tg.record("multipart.complete_checks_part_checksums", "unknown", errText(err))
 			return
@@ -84,11 +84,11 @@ func TestCapabilities(t *testing.T) {
 			return
 		}
 		wrong := digest(checksum.SHA256, []byte("something else"))
-		_, _, err = tg.client.CompleteMultipart(ctx, tg.bucket, tg.tenant, uploadID, tg.collection, mkey, checksum.SHA256,
+		_, _, err = tg.client.CompleteMultipart(ctx, tg.bucket, pathOf(tg.tenant, tg.collection, mkey), uploadID, checksum.SHA256,
 			[]multiparth.PartETag{{PartNumber: 1, ETag: hdr.Get("ETag"), ChecksumValue: wrong}})
 		tg.record("multipart.complete_checks_part_checksums", yesNo(err != nil), errText(err))
-		_ = tg.client.AbortMultipart(ctx, tg.bucket, tg.tenant, uploadID, tg.collection, mkey)
-		_ = tg.client.DeleteObject(ctx, tg.bucket, tg.tenant, tg.collection, mkey)
+		_ = tg.client.AbortMultipart(ctx, tg.bucket, pathOf(tg.tenant, tg.collection, mkey), uploadID)
+		_ = tg.client.DeleteObject(ctx, tg.bucket, pathOf(tg.tenant, tg.collection, mkey))
 	})
 
 	t.Run("a presigned GET bound by If-Match", func(t *testing.T) {
@@ -100,7 +100,7 @@ func TestCapabilities(t *testing.T) {
 			return
 		}
 		url, headers, _, err := tg.client.PresignGet(ctx, objecth.PresignGetArgs{
-			Bucket: tg.bucket, TenantID: tg.tenant, Collection: tg.collection, Key: key, TTL: ttl(),
+			Bucket: tg.bucket, Path: pathOf(tg.tenant, tg.collection, key), TTL: ttl(),
 			IfMatch: "not-the-etag",
 		})
 		if err != nil {
@@ -109,7 +109,7 @@ func TestCapabilities(t *testing.T) {
 		}
 		status, _, _, err := send(ctx, http.MethodGet, url, headers, nil)
 		tg.record("presign.get_if_match", yesNo(err == nil && status == http.StatusPreconditionFailed), errText(err))
-		_ = tg.client.DeleteObject(ctx, tg.bucket, tg.tenant, tg.collection, key)
+		_ = tg.client.DeleteObject(ctx, tg.bucket, pathOf(tg.tenant, tg.collection, key))
 	})
 
 	t.Run("bucket delete on a non-empty bucket", func(t *testing.T) {
@@ -130,7 +130,7 @@ func TestCapabilities(t *testing.T) {
 			_ = tg.client.CreateBucket(ctx, "", tg.bucket, "us-east-1")
 			return
 		}
-		_ = tg.client.DeleteObject(ctx, tg.bucket, tg.tenant, tg.collection, key)
+		_ = tg.client.DeleteObject(ctx, tg.bucket, pathOf(tg.tenant, tg.collection, key))
 	})
 }
 

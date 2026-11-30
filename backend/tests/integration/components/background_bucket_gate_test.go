@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/zap"
 
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
 	"github.com/oleg-tkachuk/paladin/backend/tests/objectrow"
@@ -77,7 +78,7 @@ type bucketRecorder struct {
 	buckets []string
 }
 
-func (r *bucketRecorder) DeleteObject(_ context.Context, _, bucket string, _ uuid.UUID, _, _ string) error {
+func (r *bucketRecorder) DeleteObject(_ context.Context, _ string, bucket string, path storagepath.Path) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.buckets = append(r.buckets, bucket)

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
-	"uuid"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -18,12 +17,12 @@ import (
 // when one is set; otherwise at the backend's public endpoint (its internal
 // one when it has none), addressed path- or host-style as presigned URLs
 // are, by the SDK's own endpoint resolver.
-func (c *Client) PublicURL(ctx context.Context, bucket, publicBaseURL string, tenantID uuid.UUID, collection, key string) (string, error) {
-	path, err := composeKey(tenantID, collection, key)
+func (c *Client) PublicURL(ctx context.Context, bucket, publicBaseURL string, path storagepath.Path) (string, error) {
+	key, err := keyOf(path)
 	if err != nil {
 		return "", err
 	}
-	segments := strings.Split(path, storagepath.Separator)
+	segments := strings.Split(key, storagepath.Separator)
 	if publicBaseURL != "" {
 		base, err := url.Parse(publicBaseURL)
 		if err != nil {
