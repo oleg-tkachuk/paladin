@@ -88,7 +88,10 @@ func (r *ObjectRepo) CreateObject(ctx context.Context, args objecth.CreateObject
 	if args.Path.IsZero() {
 		return objecth.Object{}, fmt.Errorf("create object: %w", ErrNoObjectPath)
 	}
-	objectID := uuid.NewV7()
+	if args.ObjectID == uuid.Nil() {
+		return objecth.Object{}, fmt.Errorf("create object: %w", ErrNoObjectID)
+	}
+	objectID := args.ObjectID
 	// Under the path lock, so a purge of bytes a deleted object left at this
 	// path cannot delete this one's (package objectpath).
 	tx, err := r.pool.Begin(ctx)
@@ -137,6 +140,10 @@ func (r *ObjectRepo) CreateObject(ctx context.Context, args objecth.CreateObject
 	}
 	return r.getByID(ctx, args.TenantID, objectID)
 }
+
+// ErrNoObjectID is a new object created without the id its path was minted
+// for (objecth.NewObjectPath).
+var ErrNoObjectID = errors.New("the object names no id")
 
 // ErrNoObjectPath is a new object created without the path its bytes are
 // written at (objecth.NewObjectPath).

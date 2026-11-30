@@ -17,9 +17,11 @@ const backendRoot = "../../.."
 // takes the path its row records: a new composer would read bytes no row
 // records there.
 var composers = map[string][]string{
-	"storagepath.ComposePath(": {
+	"storagepath.RowPath(": {
 		// The one place a new object's path is chosen.
 		"internal/api/data/v1/objecth/object_path.go",
+	},
+	"storagepath.ComposePath(": {
 		// A replica's destination is its logical location (ADR-0050).
 		"internal/worker/replication.go",
 	},

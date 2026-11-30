@@ -48,8 +48,9 @@ func TestASessionCallsTheStoreAtItsRecordedPath(t *testing.T) {
 	}
 }
 
-// Initiate chooses the object's path once (objecth.NewObjectPath) and uses it
-// for the storage upload, the public URL and the row it records.
+// Initiate chooses the object's path once — its row's own, for the id it
+// mints first (objecth.NewObjectPath) — and uses it for the storage upload,
+// the public URL and the row it records.
 func TestInitiateUsesOnePathForTheUploadTheURLAndTheRow(t *testing.T) {
 	tid := uuid.New()
 	repo := &fakeRepo{public: true}
@@ -59,7 +60,7 @@ func TestInitiateUsesOnePathForTheUploadTheURLAndTheRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	recorded := repo.lastInitiate.args.Path
-	want, err := objecth.NewObjectPath(tid, "docs", repo.lastInitiate.args.Key)
+	want, err := objecth.NewObjectPath(tid, repo.lastInitiate.objectID, repo.lastInitiate.args.Key)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -30,8 +30,10 @@ func TestInitiateIntoAPublicCollection(t *testing.T) {
 	if !regexp.MustCompile(`^[a-z2-7]{26}$`).MatchString(got.Key) {
 		t.Errorf("key %q is not one the server names a public object with", got.Key)
 	}
-	if !strings.HasSuffix(got.PublicURL, "/photos/"+got.Key) || storage.publicURLs != 1 {
-		t.Errorf("public url %q (%d lookups), want one ending in the new key", got.PublicURL, storage.publicURLs)
+	// The row's own path: the key is its tail (ADR-0052).
+	if !strings.HasSuffix(got.PublicURL, "/"+got.Path.String()) || !strings.HasSuffix(got.PublicURL, "/"+got.Key) ||
+		storage.publicURLs != 1 {
+		t.Errorf("public url %q (%d lookups), want one at the row's path %s", got.PublicURL, storage.publicURLs, got.Path)
 	}
 	if storage.cacheControl != publicread.DefaultCacheControl {
 		t.Errorf("store upload opened with cache control %q, want the collection's", storage.cacheControl)

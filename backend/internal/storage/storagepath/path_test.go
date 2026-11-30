@@ -72,3 +72,40 @@ func TestTheZeroPathNamesNothing(t *testing.T) {
 		t.Errorf("the zero Path is %q, zero %v", p, p.IsZero())
 	}
 }
+
+func TestRowPath(t *testing.T) {
+	objectID := uuid.MustParse("0190a3b2-7c4d-7e8f-9a0b-1c2d3e4f5a6b")
+	got, err := RowPath(testTenant, objectID, "a/b.pdf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := testTenant.String() + "/_" + objectID.String() + "/a/b.pdf"
+	if got.String() != want {
+		t.Fatalf("RowPath = %q, want %q", got, want)
+	}
+	// What a row records reads back as itself.
+	if back, err := StoredPath(testTenant, got.String()); err != nil || back != got {
+		t.Errorf("StoredPath(RowPath) = %q, %v; want it back", back, err)
+	}
+	for _, key := range []string{"", "a//b", "../a", "a/", "\xff"} {
+		if _, err := RowPath(testTenant, objectID, key); !errors.Is(err, ErrNotCanonical) {
+			t.Errorf("RowPath(%q) = %v, want ErrNotCanonical", key, err)
+		}
+	}
+	// The longest key any collection admits has a row path too.
+	if _, err := RowPath(testTenant, objectID, strings.Repeat("k/", MaxKeyBytes/2)+"k"); err != nil {
+		t.Errorf("the longest key: %v", err)
+	}
+}
+
+// A row's own segment is never a collection's, so no path of the earlier
+// layout equals one of a row's (ADR-0052).
+func TestARowSegmentIsNoCollectionSegment(t *testing.T) {
+	segment := RowSegmentPrefix + uuid.New().String()
+	if _, err := ParseCollectionSegment(segment); err == nil {
+		t.Fatalf("%q decodes to a collection", segment)
+	}
+	if err := ValidateCollection(segment); err == nil {
+		t.Fatalf("%q is a collection name", segment)
+	}
+}

@@ -124,7 +124,7 @@ func (f publicMigrationFixture) active(t *testing.T, ctx context.Context) worker
 func (f publicMigrationFixture) registerUpload(t *testing.T, ctx context.Context, key, bucket string) uuid.UUID {
 	t.Helper()
 	size := lateSize
-	obj, err := adapters.NewObjectRepo(sqlc.New(f.pool), f.pool).CreateObject(ctx, objecth.CreateObjectArgs{
+	obj, err := adapters.NewObjectRepo(sqlc.New(f.pool), f.pool).CreateObject(ctx, objecth.CreateObjectArgs{ObjectID: uuid.NewV7(),
 		TenantID: f.tenant, Collection: "docs", Key: key, Path: pathOf(f.tenant, "docs", key), ContentType: "text/plain", SizeBytes: &size,
 		PresignExpiresAt: time.Now().Add(movesURLWindow), UploadBackendID: f.backend, UploadBucket: bucket,
 	})

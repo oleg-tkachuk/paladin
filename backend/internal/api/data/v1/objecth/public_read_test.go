@@ -3,6 +3,7 @@ package objecth
 import (
 	"context"
 	"regexp"
+	"strings"
 	"testing"
 	"uuid"
 
@@ -69,7 +70,9 @@ func TestUploadIntoAPublicCollection(t *testing.T) {
 			if !publicKeyShape.MatchString(created.Key) {
 				t.Errorf("key %q is not one the server names a public object with", created.Key)
 			}
-			if want := testPublicBase + "/" + tenantID.String() + "/photos/" + created.Key; created.PublicURL != want {
+			// At the row's own path, the key its tail (ADR-0052).
+			if want := testPublicBase + "/" + created.Path.String(); created.PublicURL != want ||
+				!strings.HasPrefix(created.Path.String(), tenantID.String()+"/") || !strings.HasSuffix(want, "/"+created.Key) {
 				t.Errorf("public url = %q, want %q", created.PublicURL, want)
 			}
 			var cc, signedKey string
@@ -167,7 +170,8 @@ func TestCopyIntoAPublicCollection(t *testing.T) {
 	if !publicKeyShape.MatchString(repo.created.Key) {
 		t.Errorf("copy key %q is not one the server names a public object with", repo.created.Key)
 	}
-	if want := testPublicBase + "/" + tenantID.String() + "/photos/" + repo.created.Key; repo.created.PublicURL != want {
+	if want := testPublicBase + "/" + repo.created.Path.String(); repo.created.PublicURL != want ||
+		!strings.HasPrefix(repo.created.Path.String(), tenantID.String()+"/") || !strings.HasSuffix(want, "/"+repo.created.Key) {
 		t.Errorf("public url = %q, want %q", repo.created.PublicURL, want)
 	}
 	if storage.dst == nil || storage.dst.Key != repo.created.Key ||
