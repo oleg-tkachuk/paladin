@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/zap"
 
+	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/adapters"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
@@ -78,7 +79,7 @@ func TestObjectReadsCarryTheRecordedKey(t *testing.T) {
 	ctx := context.Background()
 	pool := startPostgres(t)
 	f := seedFixture(t, ctx, pool)
-	id, own := seedOwnKeyObject(t, ctx, f, pool, objectrow.StateAvailable, "docs/a.pdf")
+	id, own := seedOwnKeyObject(t, ctx, f, pool, objectrow.StateAvailable, "a.pdf")
 	q := sqlc.New(pool)
 
 	obj, err := adapters.NewObjectRepo(q, pool).FindByName(ctx, f.tenantID, f.collection, id.String())
@@ -88,6 +89,24 @@ func TestObjectReadsCarryTheRecordedKey(t *testing.T) {
 	ref, err := adapters.NewPresignRepo(q, pool).LookupObject(ctx, f.tenantID, f.collection, id)
 	if err != nil || ref.StorageKey != own {
 		t.Errorf("LookupObject = %q, %v; want %q", ref.StorageKey, err, own)
+	}
+	repo := adapters.NewObjectRepo(q, pool)
+	byPath, err := repo.FindByPath(ctx, f.tenantID, f.collection, "a.pdf")
+	if err != nil || byPath.StorageKey != own {
+		t.Errorf("FindByPath = %q, %v; want %q", byPath.StorageKey, err, own)
+	}
+	byIDs, err := repo.FindByIDs(ctx, f.tenantID, []uuid.UUID{id})
+	if err != nil || len(byIDs) != 1 || byIDs[0].StorageKey != own {
+		t.Errorf("FindByIDs = %+v, %v; want %q", byIDs, err, own)
+	}
+	newPath := pathOf(f.tenantID, f.collection, "new.bin")
+	created, err := repo.CreateObject(ctx, objecth.CreateObjectArgs{
+		TenantID: f.tenantID, Collection: f.collection, Key: "new.bin", Path: newPath,
+		ContentType: "application/octet-stream", PresignExpiresAt: time.Now().Add(time.Hour),
+		UploadBackendID: f.backend, UploadBucket: f.bucket,
+	})
+	if err != nil || created.StorageKey != newPath.String() {
+		t.Errorf("CreateObject = %q, %v; want %q", created.StorageKey, err, newPath)
 	}
 	replicas, err := adapters.NewReplicaRepo(q).ReplicaObjects(ctx, []uuid.UUID{id})
 	if err != nil || replicas[id].StorageKey != own {
