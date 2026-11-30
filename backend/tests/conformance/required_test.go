@@ -154,6 +154,7 @@ func TestConformance(t *testing.T) {
 		src := objecth.Location{Bucket: tg.bucket, TenantID: tg.tenant, Collection: tg.collection, Key: key, Path: pathOf(tg.tenant, tg.collection, key)}
 		dst := src
 		dst.Key = "conf/copied.txt"
+		dst.Path = pathOf(tg.tenant, tg.collection, dst.Key)
 		if err := tg.client.CopyObject(ctx, src, dst); err != nil {
 			t.Fatalf("CopyObject: %v", err)
 		}
