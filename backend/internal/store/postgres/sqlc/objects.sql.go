@@ -984,6 +984,76 @@ func (q *Queries) LookupObjectByKey(ctx context.Context, tenantID pgtype.UUID, n
 	return i, err
 }
 
+const lookupObjectByStorageKey = `-- name: LookupObjectByStorageKey :one
+SELECT o.id, o.tenant_id, o.collection_id, o.path, o.state, o.content_type, o.size_bytes, o.etag, o.checksum_algorithm, o.checksum, o.sequencer, o.metadata, o.tags, o.external_ref, o.current_version_id, o.resource_version, o.created_at, o.updated_at, o.committed_at, o.terminated_at, o.presign_expires_at, o.taint, o.checksum_part_size_bytes, o.public_url, o.created_by_operation, o.bytes_written_at, o.upload_bucket_id, o.placement_bucket_id, o.storage_key, c.name AS collection_name,
+       asb.name AS anchor_backend_name, ab.name AS anchor_bucket_name,
+       psb.name AS placement_backend_name, pb.name AS placement_bucket_name
+FROM objects o
+JOIN collections c ON c.id = o.collection_id
+LEFT JOIN buckets ab           ON ab.id = o.upload_bucket_id
+LEFT JOIN storage_backends asb ON asb.id = ab.backend_id
+LEFT JOIN buckets pb           ON pb.id = o.placement_bucket_id
+LEFT JOIN storage_backends psb ON psb.id = pb.backend_id
+WHERE o.tenant_id = $1
+  AND o.storage_key = $2
+  AND o.state <> 'DELETED'
+`
+
+type LookupObjectByStorageKeyRow struct {
+	Object               Object  `json:"object"`
+	CollectionName       string  `json:"collection_name"`
+	AnchorBackendName    *string `json:"anchor_backend_name"`
+	AnchorBucketName     *string `json:"anchor_bucket_name"`
+	PlacementBackendName *string `json:"placement_backend_name"`
+	PlacementBucketName  *string `json:"placement_bucket_name"`
+}
+
+// The row whose bytes are at storage_key (ADR-0052): what a storage event
+// naming a bucket path is matched against. The path is unique across rows
+// (objects_storage_key_key); a row in the trash is not matched, as
+// LookupObjectByKey does not match it. The columns are LookupObjectByKey's.
+func (q *Queries) LookupObjectByStorageKey(ctx context.Context, tenantID pgtype.UUID, storageKey string) (LookupObjectByStorageKeyRow, error) {
+	row := q.db.QueryRow(ctx, lookupObjectByStorageKey, tenantID, storageKey)
+	var i LookupObjectByStorageKeyRow
+	err := row.Scan(
+		&i.Object.ID,
+		&i.Object.TenantID,
+		&i.Object.CollectionID,
+		&i.Object.Path,
+		&i.Object.State,
+		&i.Object.ContentType,
+		&i.Object.SizeBytes,
+		&i.Object.Etag,
+		&i.Object.ChecksumAlgorithm,
+		&i.Object.Checksum,
+		&i.Object.Sequencer,
+		&i.Object.Metadata,
+		&i.Object.Tags,
+		&i.Object.ExternalRef,
+		&i.Object.CurrentVersionID,
+		&i.Object.ResourceVersion,
+		&i.Object.CreatedAt,
+		&i.Object.UpdatedAt,
+		&i.Object.CommittedAt,
+		&i.Object.TerminatedAt,
+		&i.Object.PresignExpiresAt,
+		&i.Object.Taint,
+		&i.Object.ChecksumPartSizeBytes,
+		&i.Object.PublicUrl,
+		&i.Object.CreatedByOperation,
+		&i.Object.BytesWrittenAt,
+		&i.Object.UploadBucketID,
+		&i.Object.PlacementBucketID,
+		&i.Object.StorageKey,
+		&i.CollectionName,
+		&i.AnchorBackendName,
+		&i.AnchorBucketName,
+		&i.PlacementBackendName,
+		&i.PlacementBucketName,
+	)
+	return i, err
+}
+
 const lookupUploadBucket = `-- name: LookupUploadBucket :one
 SELECT sb.name AS backend_name, b.name AS bucket_name,
        sb.enabled, sb.read_only, b.provision_state

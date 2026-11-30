@@ -87,19 +87,29 @@ type CloudEvent struct {
 // refers to. The handler resolves an object_id from this tuple and
 // promotes the matching row.
 //
-// At least TenantID + Collection + Key must be present for the handler
-// to act; if any is missing the event is logged and dropped (with a
-// dedup row written so we don't reprocess the same garbage).
+// The handler acts on a TenantID with either a StoragePath — a bucket path,
+// which a row records whole (ADR-0052) — or a Collection and Key, the
+// object's name; anything less is logged and dropped (with a dedup row
+// written so we don't reprocess the same garbage).
 type SubjectFields struct {
 	TenantID string // UUID; "" if the source key didn't include one
 	// Bucket is the bucket the event came from; "" when the source does not
 	// say. PromoteHandler acts only on the collection's own bucket.
-	Bucket     string
-	Collection string // logical namespace
-	Key        string // intra-namespace key
-	Etag       string // S3 etag, when source provides it
-	SizeBytes  int64  // when source provides it
-	Sequencer  string // S3 sequencer for ordering, when source provides it
+	Bucket string
+	// StoragePath is the path the event names inside its bucket,
+	// "<tenant>/...", when the source names a bucket path.
+	StoragePath string
+	Collection  string // logical namespace, when the source names the object
+	Key         string // intra-namespace key, likewise
+	Etag        string // S3 etag, when source provides it
+	SizeBytes   int64  // when source provides it
+	Sequencer   string // S3 sequencer for ordering, when source provides it
+}
+
+// complete reports whether f names an object the handler can resolve: a
+// tenant, with a bucket path or a collection and key.
+func (f SubjectFields) complete() bool {
+	return f.TenantID != "" && (f.StoragePath != "" || (f.Collection != "" && f.Key != ""))
 }
 
 // ErrUnrecognisedEvent is returned by source adapters when the payload

@@ -27,6 +27,13 @@ type ObjectLookup interface {
 		tenantID pgtype.UUID,
 		collection, key string,
 	) (sqlc.LookupObjectByKeyRow, error)
+	// LookupObjectByStorageKey resolves the row whose bytes are at a bucket
+	// path (ADR-0052).
+	LookupObjectByStorageKey(
+		ctx context.Context,
+		tenantID pgtype.UUID,
+		storageKey string,
+	) (sqlc.LookupObjectByStorageKeyRow, error)
 	// GetCollection resolves a collection row (for its backend_id +
 	// bucket_name binding) so the emitted event carries the canonical
 	// resource name (ADR-0014 Phase 1).
@@ -101,9 +108,7 @@ func (h *PromoteHandler) Handle(ctx context.Context, ev CloudEvent) error {
 	// Subject fields are required for object resolution. A source
 	// adapter that produced an event without them has a bug; we
 	// log + skip rather than retry forever.
-	if ev.SubjectFields.TenantID == "" ||
-		ev.SubjectFields.Collection == "" ||
-		ev.SubjectFields.Key == "" {
+	if !ev.SubjectFields.complete() {
 		logger.Warn("event subject is incomplete; skipping",
 			zap.String("subject", ev.Subject),
 		)
@@ -133,38 +138,17 @@ func (h *PromoteHandler) Handle(ctx context.Context, ev CloudEvent) error {
 
 	tenantPg := pgtype.UUID{Bytes: tenantUUID, Valid: true}
 
-	// The collection occupies one segment of the bucket path, so the source
-	// adapters' split is exact (storagepath.Compose). A key no object can have
-	// a path of its own under was written by something other than Paladin: no
-	// object can own it. A key stored before the boundary's length and
-	// control-character rules still names its object.
-	collection, key := ev.SubjectFields.Collection, ev.SubjectFields.Key
-	if err := storagepath.ValidateStoredKey(key); err != nil {
-		logger.Warn("event names a key outside the object key contract; skipping",
-			zap.String("tenant_id", ev.SubjectFields.TenantID),
-			zap.String("collection", collection),
-			zap.Error(err),
-		)
+	row, found, err := h.lookup(ctx, logger, tenantPg, ev.SubjectFields)
+	if err != nil {
+		return err
+	}
+	if !found {
 		return nil
 	}
 
-	row, err := h.Lookup.LookupObjectByKey(ctx, tenantPg, collection, key)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			// Race window: event arrived before the data-plane PUT
-			// committed the objects row. Skip; reconciler picks up
-			// any orphans and a re-delivery would still find no row.
-			logger.Debug("no matching object for event; skipping",
-				zap.String("tenant_id", ev.SubjectFields.TenantID),
-				zap.String("collection", ev.SubjectFields.Collection),
-				zap.String("key", ev.SubjectFields.Key),
-			)
-			return nil
-		}
-		return fmt.Errorf("lookup object: %w", err)
-	}
-
 	objectID := uuid.UUID(row.Object.ID.Bytes)
+	// The object's name is its row's, whatever the event named it by.
+	collection, key := row.CollectionName, row.Object.Path
 
 	switch ev.Type {
 	case EventTypeUploaded:
@@ -422,4 +406,49 @@ func (h *PromoteHandler) log() *zap.Logger {
 		return zap.NewNop()
 	}
 	return h.Logger
+}
+
+// lookup resolves the row an event is about: by the bucket path its row
+// records, when the event names one (ADR-0052), else by the object's name.
+// found is false, with nothing to do, for a subject no row can own and for
+// one no row owns — the race window in which the event arrives before the
+// data-plane PUT committed the row, or a write through a deleted row's URL,
+// whose path no row records any more.
+func (h *PromoteHandler) lookup(ctx context.Context, logger *zap.Logger, tenant pgtype.UUID, f SubjectFields) (sqlc.LookupObjectByKeyRow, bool, error) {
+	var (
+		row sqlc.LookupObjectByKeyRow
+		err error
+	)
+	if f.StoragePath != "" {
+		var byPath sqlc.LookupObjectByStorageKeyRow
+		byPath, err = h.Lookup.LookupObjectByStorageKey(ctx, tenant, f.StoragePath)
+		row = sqlc.LookupObjectByKeyRow(byPath)
+	} else {
+		// A key no object can have a path of its own under was written by
+		// something other than Paladin: no object can own it. A key stored
+		// before the boundary's length and control-character rules still
+		// names its object.
+		if verr := storagepath.ValidateStoredKey(f.Key); verr != nil {
+			logger.Warn("event names a key outside the object key contract; skipping",
+				zap.String("tenant_id", f.TenantID),
+				zap.String("collection", f.Collection),
+				zap.Error(verr),
+			)
+			return row, false, nil
+		}
+		row, err = h.Lookup.LookupObjectByKey(ctx, tenant, f.Collection, f.Key)
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		logger.Debug("no matching object for event; skipping",
+			zap.String("tenant_id", f.TenantID),
+			zap.String("storage_path", f.StoragePath),
+			zap.String("collection", f.Collection),
+			zap.String("key", f.Key),
+		)
+		return row, false, nil
+	}
+	if err != nil {
+		return row, false, fmt.Errorf("lookup object: %w", err)
+	}
+	return row, true, nil
 }

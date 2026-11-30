@@ -24,7 +24,7 @@ type rowLookup struct {
 func (r *rowLookup) LookupObjectByKey(context.Context, pgtype.UUID, string, string) (sqlc.LookupObjectByKeyRow, error) {
 	// Anchored to and placed in the bucket the tests' events name none of.
 	backend, bucket := foundBackend, foundBucket
-	return sqlc.LookupObjectByKeyRow{Object: r.row,
+	return sqlc.LookupObjectByKeyRow{Object: r.row, CollectionName: "docs",
 		AnchorBackendName: &backend, AnchorBucketName: &bucket,
 		PlacementBackendName: &backend, PlacementBucketName: &bucket}, nil
 }
@@ -76,6 +76,7 @@ func deleteFixture(state sqlc.ObjectState) (uuid.UUID, *rowLookup, CloudEvent) {
 		ID:              pgtype.UUID{Bytes: id, Valid: true},
 		State:           state,
 		ResourceVersion: deletedObjectVersion,
+		Path:            "a.txt",
 	}}
 	ev := CloudEvent{ID: "e", Type: EventTypeDeleted, Source: "s3://assets", SubjectFields: SubjectFields{
 		TenantID: tenant.String(), Collection: "docs", Key: "a.txt",
@@ -184,4 +185,10 @@ func TestHandle_DeleteEventWithoutAProbeIsNoted(t *testing.T) {
 	if deleter.called {
 		t.Error("deleted without asking the store")
 	}
+}
+
+// LookupObjectByStorageKey answers as LookupObjectByKey does.
+func (r *rowLookup) LookupObjectByStorageKey(ctx context.Context, tenant pgtype.UUID, path string) (sqlc.LookupObjectByStorageKeyRow, error) {
+	row, err := r.LookupObjectByKey(ctx, tenant, "", "")
+	return sqlc.LookupObjectByStorageKeyRow(row), err
 }

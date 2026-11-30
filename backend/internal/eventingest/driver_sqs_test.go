@@ -109,7 +109,7 @@ func driveOnce(t *testing.T, fake *fakeSQS, d *SQSDriver, deliver func(context.C
 }
 
 func TestSQSDriver_ValidEvent_DeliveredAndDeleted(t *testing.T) {
-	fake := newFakeSQS(sqsMsg("h1", s3Body("s3:ObjectCreated:Put", "b", "t/ok/k")))
+	fake := newFakeSQS(sqsMsg("h1", s3Body("s3:ObjectCreated:Put", "b", testTenant+"/ok/k")))
 	got := make(chan CloudEvent, 1)
 	driveOnce(t, fake, &SQSDriver{}, func(_ context.Context, ev CloudEvent) error {
 		got <- ev
@@ -118,7 +118,7 @@ func TestSQSDriver_ValidEvent_DeliveredAndDeleted(t *testing.T) {
 
 	select {
 	case ev := <-got:
-		if ev.Type != EventTypeUploaded || ev.SubjectFields.TenantID != "t" {
+		if ev.Type != EventTypeUploaded || ev.SubjectFields.TenantID != testTenant {
 			t.Errorf("unexpected event: %+v", ev)
 		}
 	default:
@@ -132,7 +132,7 @@ func TestSQSDriver_ValidEvent_DeliveredAndDeleted(t *testing.T) {
 func TestSQSDriver_SNSWrapped_Unwrapped(t *testing.T) {
 	env, _ := json.Marshal(map[string]string{
 		"Type":    "Notification",
-		"Message": s3Body("s3:ObjectCreated:Put", "b", "t/ok/k"),
+		"Message": s3Body("s3:ObjectCreated:Put", "b", testTenant+"/ok/k"),
 	})
 	fake := newFakeSQS(sqsMsg("h1", string(env)))
 	got := make(chan CloudEvent, 1)
@@ -143,7 +143,7 @@ func TestSQSDriver_SNSWrapped_Unwrapped(t *testing.T) {
 
 	select {
 	case ev := <-got:
-		if ev.SubjectFields.Key != "k" {
+		if ev.SubjectFields.StoragePath != testTenant+"/ok/k" {
 			t.Errorf("unwrapped event wrong: %+v", ev)
 		}
 	default:
@@ -156,7 +156,7 @@ func TestSQSDriver_SNSWrapped_Unwrapped(t *testing.T) {
 
 func TestSQSDriver_IgnoredEvent_DeletedNotDelivered(t *testing.T) {
 	// ObjectAccessed → ErrIgnoredEvent → ack (delete), never delivered.
-	fake := newFakeSQS(sqsMsg("h1", s3Body("s3:ObjectAccessed:Get", "b", "t/ok/k")))
+	fake := newFakeSQS(sqsMsg("h1", s3Body("s3:ObjectAccessed:Get", "b", testTenant+"/ok/k")))
 	var delivered int
 	var mu sync.Mutex
 	driveOnce(t, fake, &SQSDriver{}, func(context.Context, CloudEvent) error {
@@ -195,7 +195,7 @@ func TestSQSDriver_Unrecognised_DeletedAsPoison(t *testing.T) {
 }
 
 func TestSQSDriver_DeliveryError_LeftForRedelivery(t *testing.T) {
-	fake := newFakeSQS(sqsMsg("h1", s3Body("s3:ObjectCreated:Put", "b", "t/ok/k")))
+	fake := newFakeSQS(sqsMsg("h1", s3Body("s3:ObjectCreated:Put", "b", testTenant+"/ok/k")))
 	driveOnce(t, fake, &SQSDriver{}, func(context.Context, CloudEvent) error {
 		return errors.New("db down") // transient
 	})
@@ -205,7 +205,7 @@ func TestSQSDriver_DeliveryError_LeftForRedelivery(t *testing.T) {
 }
 
 func TestUnwrapSNS(t *testing.T) {
-	inner := s3Body("s3:ObjectCreated:Put", "b", "t/ok/k")
+	inner := s3Body("s3:ObjectCreated:Put", "b", testTenant+"/ok/k")
 	env, _ := json.Marshal(map[string]string{"Type": "Notification", "Message": inner})
 	if out, ok := unwrapSNS(env); !ok || string(out) != inner {
 		t.Errorf("unwrap Notification: ok=%v out=%s", ok, out)

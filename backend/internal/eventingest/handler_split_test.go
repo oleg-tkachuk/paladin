@@ -17,11 +17,12 @@ import (
 // fakeLookup records the (collection, key) the handler resolves to and returns
 // ErrNoRows from LookupObjectByKey so Handle skips before the state machine.
 type fakeLookup struct {
-	gotCollection string
-	gotKey        string
-	lookupCalled  bool
-	binding       sqlc.GetCollectionRow
-	bindingErr    error
+	gotStoragePath string
+	gotCollection  string
+	gotKey         string
+	lookupCalled   bool
+	binding        sqlc.GetCollectionRow
+	bindingErr     error
 }
 
 func (f *fakeLookup) GetCollection(_ context.Context, _ pgtype.UUID, _ string) (sqlc.GetCollectionRow, error) {
@@ -82,6 +83,37 @@ func TestHandle_SkipsAKeyOutsideTheContract(t *testing.T) {
 		}
 		if f.lookupCalled {
 			t.Errorf("key %q was looked up", key)
+		}
+	}
+}
+
+// LookupObjectByStorageKey answers as LookupObjectByKey does.
+func (f *fakeLookup) LookupObjectByStorageKey(ctx context.Context, tenant pgtype.UUID, path string) (sqlc.LookupObjectByStorageKeyRow, error) {
+	f.gotStoragePath = path
+	row, err := f.LookupObjectByKey(ctx, tenant, "", "")
+	return sqlc.LookupObjectByStorageKeyRow(row), err
+}
+
+// An event naming a bucket path finds the row that records the path whole
+// (ADR-0052): it is not split into a collection and a key, so a row of
+// either layout is found, and a write through a deleted row's URL finds none.
+func TestHandle_LooksUpABucketPathWhole(t *testing.T) {
+	tenant := uuid.New()
+	for _, path := range []string{
+		tenant.String() + "/invoices.2026.q1/report.pdf",
+		tenant.String() + "/_0190a3b2-7c4d-7e8f-9a0b-1c2d3e4f5a6b/report.pdf",
+	} {
+		f := &fakeLookup{}
+		h := &PromoteHandler{Lookup: f, Logger: zap.NewNop()}
+		ev := CloudEvent{ID: "evt-1", Type: EventTypeUploaded, SubjectFields: SubjectFields{
+			TenantID: tenant.String(), StoragePath: path,
+		}}
+		if err := h.Handle(context.Background(), ev); err != nil {
+			t.Fatalf("Handle(%q): %v", path, err)
+		}
+		if f.gotStoragePath != path || f.gotCollection != "" || f.gotKey != "" {
+			t.Errorf("looked up path %q, name (%q, %q); want the path %q whole",
+				f.gotStoragePath, f.gotCollection, f.gotKey, path)
 		}
 	}
 }

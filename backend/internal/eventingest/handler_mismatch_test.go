@@ -75,3 +75,9 @@ func TestHandleReturnsOtherPromoteErrors(t *testing.T) {
 		t.Fatal("a database error was swallowed")
 	}
 }
+
+// LookupObjectByStorageKey answers as LookupObjectByKey does.
+func (f *foundLookup) LookupObjectByStorageKey(ctx context.Context, tenant pgtype.UUID, path string) (sqlc.LookupObjectByStorageKeyRow, error) {
+	row, err := f.LookupObjectByKey(ctx, tenant, "", "")
+	return sqlc.LookupObjectByStorageKeyRow(row), err
+}

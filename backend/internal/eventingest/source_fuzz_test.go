@@ -27,12 +27,11 @@ const subjectSep = "/"
 // same event on every run.
 var fuzzNow = time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC)
 
-// segmented is how a source splits its storage path: whether the tenant and
-// the collection it reports each come from one segment, and whether the
-// tenant must already be a UUID. A collection from one segment is a valid
-// collection name, decoded from its segment (storagepath.ParseCollectionSegment),
-// so it may hold '/' only as a nested collection does. The cloud-events
-// subject anchors on its separators, so its collection is taken as written.
+// segmented is how a source reads its storage path: whether a bucket path it
+// reports must be one an object's row could record (its tenant's, admitted
+// by storagepath.StoredPath), and whether the tenant must already be a UUID.
+// The cloud-events subject in its canonical form names the object instead,
+// and its collection is taken as written.
 type segmented struct {
 	oneSegment, uuidTenant bool
 }
@@ -60,13 +59,11 @@ func checkParsed(t *testing.T, raw []byte, evs []CloudEvent, err error, shape se
 			t.Fatalf("Parse(%q) event %d has type %q", raw, i, ev.Type)
 		}
 		s := ev.SubjectFields
-		if ev.ID == "" || s.TenantID == "" || s.Collection == "" || s.Key == "" {
+		if ev.ID == "" || !s.complete() {
 			t.Fatalf("Parse(%q) event %d is incomplete: id %q, subject %+v", raw, i, ev.ID, s)
 		}
-		if shape.oneSegment && (strings.Contains(s.TenantID, subjectSep) ||
-			storagepath.ValidateCollection(s.Collection) != nil ||
-			strings.Contains(storagepath.CollectionSegment(s.Collection), subjectSep)) {
-			t.Fatalf("Parse(%q) event %d splits its path at the wrong place: %+v", raw, i, s)
+		if shape.oneSegment && s.StoragePath != "" && !isBucketPath(s) {
+			t.Fatalf("Parse(%q) event %d names no bucket path of its tenant: %+v", raw, i, s)
 		}
 		if _, perr := uuid.Parse(s.TenantID); shape.uuidTenant && perr != nil {
 			t.Fatalf("Parse(%q) event %d names tenant %q", raw, i, s.TenantID)
@@ -155,4 +152,15 @@ func FuzzParseSeaweedFSNATS(f *testing.F) {
 		evs, err := src.Parse(raw, "")
 		checkParsed(t, raw, evs, err, segmented{oneSegment: true, uuidTenant: true})
 	})
+}
+
+// isBucketPath reports whether s names a path an object's row could record:
+// one under its tenant that storagepath.StoredPath admits.
+func isBucketPath(s SubjectFields) bool {
+	id, err := uuid.Parse(s.TenantID)
+	if err != nil || strings.Contains(s.TenantID, subjectSep) {
+		return false
+	}
+	_, err = storagepath.StoredPath(id, s.StoragePath)
+	return err == nil
 }
