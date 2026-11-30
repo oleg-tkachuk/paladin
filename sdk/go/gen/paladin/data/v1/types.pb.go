@@ -508,10 +508,13 @@ func (x *ObjectLockState) GetLegalHold() bool {
 }
 
 type PhysicalPlacement struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	BackendId     string                 `protobuf:"bytes,1,opt,name=backend_id,json=backendId,proto3" json:"backend_id,omitempty"`
-	BucketId      string                 `protobuf:"bytes,2,opt,name=bucket_id,json=bucketId,proto3" json:"bucket_id,omitempty"`
-	StoragePath   string                 `protobuf:"bytes,3,opt,name=storage_path,json=storagePath,proto3" json:"storage_path,omitempty"` // composed: "<tenant>/<collection>/<key>"
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	BackendId string                 `protobuf:"bytes,1,opt,name=backend_id,json=backendId,proto3" json:"backend_id,omitempty"`
+	BucketId  string                 `protobuf:"bytes,2,opt,name=bucket_id,json=bucketId,proto3" json:"bucket_id,omitempty"`
+	// The path the object's row records for its bytes:
+	// "<tenant>/_<object id>/<key>", or "<tenant>/<collection>/<key>" for an
+	// object created before rows chose their own path (ADR-0052).
+	StoragePath   string `protobuf:"bytes,3,opt,name=storage_path,json=storagePath,proto3" json:"storage_path,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }

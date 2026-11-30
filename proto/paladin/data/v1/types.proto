@@ -101,7 +101,10 @@ message ObjectLockState {
 message PhysicalPlacement {
   string backend_id = 1;
   string bucket_id = 2;
-  string storage_path = 3; // composed: "<tenant>/<collection>/<key>"
+  // The path the object's row records for its bytes:
+  // "<tenant>/_<object id>/<key>", or "<tenant>/<collection>/<key>" for an
+  // object created before rows chose their own path (ADR-0052).
+  string storage_path = 3;
 }
 
 // CompletedPart / PartInfo for multipart.
