@@ -534,6 +534,7 @@ type MultipartUpload struct {
 	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
 	CollectionName     string             `json:"collection_name"`
 	Path               string             `json:"path"`
+	StorageKey         string             `json:"storage_key"`
 }
 
 type OauthAuthorizationCode struct {
@@ -594,6 +595,7 @@ type Object struct {
 	BytesWrittenAt        pgtype.Timestamptz `json:"bytes_written_at"`
 	UploadBucketID        pgtype.UUID        `json:"upload_bucket_id"`
 	PlacementBucketID     pgtype.UUID        `json:"placement_bucket_id"`
+	StorageKey            string             `json:"storage_key"`
 }
 
 type ObjectLock struct {
@@ -672,6 +674,7 @@ type PendingMultipartAbort struct {
 	NextAttemptAt   pgtype.Timestamptz `json:"next_attempt_at"`
 	LastError       *string            `json:"last_error"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	StorageKey      string             `json:"storage_key"`
 }
 
 type PendingPurge struct {
@@ -687,6 +690,7 @@ type PendingPurge struct {
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	MigrationCopy  bool               `json:"migration_copy"`
 	WritableUntil  pgtype.Timestamptz `json:"writable_until"`
+	StorageKey     string             `json:"storage_key"`
 }
 
 type PolicyVersion struct {

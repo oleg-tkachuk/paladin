@@ -597,7 +597,8 @@ backoff, its bucket gate and its path lock, and frees the path at once.
   store that honours `If-None-Match`, the newer upload's PUT is refused with
   `412` until the drainer deletes the key, at most `max_ttl` plus the grace
   later; its `CompleteObject` finds the deleted object's bytes, and discards
-  them and its row if they break its registration (BACKLOG).
+  them and its row if they break its registration; ADR-0052 gives each row
+  a key of its own.
 - **A storage migration's source copy.** If the path's newer object was moved
   out of the URL's bucket, the debt deletes the copy the move left there
   before the cleanup would, so a GET URL signed for the source before the move

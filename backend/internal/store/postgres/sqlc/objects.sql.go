@@ -146,7 +146,7 @@ func (q *Queries) ExtendPendingPresign(ctx context.Context, tenantID pgtype.UUID
 }
 
 const getObject = `-- name: GetObject :one
-SELECT objects.id, objects.tenant_id, objects.collection_id, objects.path, objects.state, objects.content_type, objects.size_bytes, objects.etag, objects.checksum_algorithm, objects.checksum, objects.sequencer, objects.metadata, objects.tags, objects.external_ref, objects.current_version_id, objects.resource_version, objects.created_at, objects.updated_at, objects.committed_at, objects.terminated_at, objects.presign_expires_at, objects.taint, objects.checksum_part_size_bytes, objects.public_url, objects.created_by_operation, objects.bytes_written_at, objects.upload_bucket_id, objects.placement_bucket_id, c.name AS collection_name,
+SELECT objects.id, objects.tenant_id, objects.collection_id, objects.path, objects.state, objects.content_type, objects.size_bytes, objects.etag, objects.checksum_algorithm, objects.checksum, objects.sequencer, objects.metadata, objects.tags, objects.external_ref, objects.current_version_id, objects.resource_version, objects.created_at, objects.updated_at, objects.committed_at, objects.terminated_at, objects.presign_expires_at, objects.taint, objects.checksum_part_size_bytes, objects.public_url, objects.created_by_operation, objects.bytes_written_at, objects.upload_bucket_id, objects.placement_bucket_id, objects.storage_key, c.name AS collection_name,
        usb.name AS upload_backend_name, ub.name AS upload_bucket_name,
        usb.enabled AS upload_enabled, usb.read_only AS upload_read_only,
        ub.provision_state AS upload_provision_state,
@@ -214,6 +214,7 @@ func (q *Queries) GetObject(ctx context.Context, tenantID pgtype.UUID, iD pgtype
 		&i.Object.BytesWrittenAt,
 		&i.Object.UploadBucketID,
 		&i.Object.PlacementBucketID,
+		&i.Object.StorageKey,
 		&i.CollectionName,
 		&i.UploadBackendName,
 		&i.UploadBucketName,
@@ -258,7 +259,7 @@ func (q *Queries) GetObjectLockState(ctx context.Context, tenantID pgtype.UUID, 
 }
 
 const getObjectsByIDs = `-- name: GetObjectsByIDs :many
-SELECT objects.id, objects.tenant_id, objects.collection_id, objects.path, objects.state, objects.content_type, objects.size_bytes, objects.etag, objects.checksum_algorithm, objects.checksum, objects.sequencer, objects.metadata, objects.tags, objects.external_ref, objects.current_version_id, objects.resource_version, objects.created_at, objects.updated_at, objects.committed_at, objects.terminated_at, objects.presign_expires_at, objects.taint, objects.checksum_part_size_bytes, objects.public_url, objects.created_by_operation, objects.bytes_written_at, objects.upload_bucket_id, objects.placement_bucket_id, c.name AS collection_name,
+SELECT objects.id, objects.tenant_id, objects.collection_id, objects.path, objects.state, objects.content_type, objects.size_bytes, objects.etag, objects.checksum_algorithm, objects.checksum, objects.sequencer, objects.metadata, objects.tags, objects.external_ref, objects.current_version_id, objects.resource_version, objects.created_at, objects.updated_at, objects.committed_at, objects.terminated_at, objects.presign_expires_at, objects.taint, objects.checksum_part_size_bytes, objects.public_url, objects.created_by_operation, objects.bytes_written_at, objects.upload_bucket_id, objects.placement_bucket_id, objects.storage_key, c.name AS collection_name,
        usb.name AS upload_backend_name, ub.name AS upload_bucket_name,
        usb.enabled AS upload_enabled, usb.read_only AS upload_read_only,
        ub.provision_state AS upload_provision_state,
@@ -332,6 +333,7 @@ func (q *Queries) GetObjectsByIDs(ctx context.Context, tenantID pgtype.UUID, col
 			&i.Object.BytesWrittenAt,
 			&i.Object.UploadBucketID,
 			&i.Object.PlacementBucketID,
+			&i.Object.StorageKey,
 			&i.CollectionName,
 			&i.UploadBackendName,
 			&i.UploadBucketName,
@@ -663,7 +665,7 @@ func (q *Queries) ListObjectVersionLocks(ctx context.Context, tenantID pgtype.UU
 }
 
 const listObjects = `-- name: ListObjects :many
-SELECT o.id, o.tenant_id, o.collection_id, o.path, o.state, o.content_type, o.size_bytes, o.etag, o.checksum_algorithm, o.checksum, o.sequencer, o.metadata, o.tags, o.external_ref, o.current_version_id, o.resource_version, o.created_at, o.updated_at, o.committed_at, o.terminated_at, o.presign_expires_at, o.taint, o.checksum_part_size_bytes, o.public_url, o.created_by_operation, o.bytes_written_at, o.upload_bucket_id, o.placement_bucket_id, $1::text AS collection_name,
+SELECT o.id, o.tenant_id, o.collection_id, o.path, o.state, o.content_type, o.size_bytes, o.etag, o.checksum_algorithm, o.checksum, o.sequencer, o.metadata, o.tags, o.external_ref, o.current_version_id, o.resource_version, o.created_at, o.updated_at, o.committed_at, o.terminated_at, o.presign_expires_at, o.taint, o.checksum_part_size_bytes, o.public_url, o.created_by_operation, o.bytes_written_at, o.upload_bucket_id, o.placement_bucket_id, o.storage_key, $1::text AS collection_name,
        psb.name AS placement_backend_name, pb.name AS placement_bucket_name,
        psb.enabled AS placement_enabled, psb.read_only AS placement_read_only,
        pb.provision_state AS placement_provision_state
@@ -786,6 +788,7 @@ func (q *Queries) ListObjects(ctx context.Context, collection string, tenantID p
 			&i.Object.BytesWrittenAt,
 			&i.Object.UploadBucketID,
 			&i.Object.PlacementBucketID,
+			&i.Object.StorageKey,
 			&i.CollectionName,
 			&i.PlacementBackendName,
 			&i.PlacementBucketName,
@@ -903,7 +906,7 @@ func (q *Queries) LookupObjectByID(ctx context.Context, id pgtype.UUID) (LookupO
 }
 
 const lookupObjectByKey = `-- name: LookupObjectByKey :one
-SELECT o.id, o.tenant_id, o.collection_id, o.path, o.state, o.content_type, o.size_bytes, o.etag, o.checksum_algorithm, o.checksum, o.sequencer, o.metadata, o.tags, o.external_ref, o.current_version_id, o.resource_version, o.created_at, o.updated_at, o.committed_at, o.terminated_at, o.presign_expires_at, o.taint, o.checksum_part_size_bytes, o.public_url, o.created_by_operation, o.bytes_written_at, o.upload_bucket_id, o.placement_bucket_id, c.name AS collection_name,
+SELECT o.id, o.tenant_id, o.collection_id, o.path, o.state, o.content_type, o.size_bytes, o.etag, o.checksum_algorithm, o.checksum, o.sequencer, o.metadata, o.tags, o.external_ref, o.current_version_id, o.resource_version, o.created_at, o.updated_at, o.committed_at, o.terminated_at, o.presign_expires_at, o.taint, o.checksum_part_size_bytes, o.public_url, o.created_by_operation, o.bytes_written_at, o.upload_bucket_id, o.placement_bucket_id, o.storage_key, c.name AS collection_name,
        asb.name AS anchor_backend_name, ab.name AS anchor_bucket_name,
        psb.name AS placement_backend_name, pb.name AS placement_bucket_name
 FROM objects o
@@ -963,6 +966,7 @@ func (q *Queries) LookupObjectByKey(ctx context.Context, tenantID pgtype.UUID, n
 		&i.Object.BytesWrittenAt,
 		&i.Object.UploadBucketID,
 		&i.Object.PlacementBucketID,
+		&i.Object.StorageKey,
 		&i.CollectionName,
 		&i.AnchorBackendName,
 		&i.AnchorBucketName,
@@ -1084,7 +1088,7 @@ func (q *Queries) RestoreObject(ctx context.Context, tenantID pgtype.UUID, iD pg
 }
 
 const scanPendingExpired = `-- name: ScanPendingExpired :many
-SELECT objects.id, objects.tenant_id, objects.collection_id, objects.path, objects.state, objects.content_type, objects.size_bytes, objects.etag, objects.checksum_algorithm, objects.checksum, objects.sequencer, objects.metadata, objects.tags, objects.external_ref, objects.current_version_id, objects.resource_version, objects.created_at, objects.updated_at, objects.committed_at, objects.terminated_at, objects.presign_expires_at, objects.taint, objects.checksum_part_size_bytes, objects.public_url, objects.created_by_operation, objects.bytes_written_at, objects.upload_bucket_id, objects.placement_bucket_id, c.name AS collection_name
+SELECT objects.id, objects.tenant_id, objects.collection_id, objects.path, objects.state, objects.content_type, objects.size_bytes, objects.etag, objects.checksum_algorithm, objects.checksum, objects.sequencer, objects.metadata, objects.tags, objects.external_ref, objects.current_version_id, objects.resource_version, objects.created_at, objects.updated_at, objects.committed_at, objects.terminated_at, objects.presign_expires_at, objects.taint, objects.checksum_part_size_bytes, objects.public_url, objects.created_by_operation, objects.bytes_written_at, objects.upload_bucket_id, objects.placement_bucket_id, objects.storage_key, c.name AS collection_name
 FROM objects
 JOIN collections c ON c.id = objects.collection_id
 WHERE state = 'PENDING'
@@ -1137,6 +1141,7 @@ func (q *Queries) ScanPendingExpired(ctx context.Context, batchSize int32) ([]Sc
 			&i.Object.BytesWrittenAt,
 			&i.Object.UploadBucketID,
 			&i.Object.PlacementBucketID,
+			&i.Object.StorageKey,
 			&i.CollectionName,
 		); err != nil {
 			return nil, err

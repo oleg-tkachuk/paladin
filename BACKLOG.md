@@ -498,22 +498,33 @@ the same commit. Treat this file like a runtime invariant.
 
 ### A deleted object's URL can take its key before a newer upload does
 
-- **Status:** Deferred.
+- **Status:** In progress — ADR-0052, stage 1 of 4 started: every object
+  row, multipart session and debt records its storage key (migration 142).
 - **Reason:** a deleted object's upload URL stays valid for up to
-  `limits.presign.max_ttl`, and its key is owed to the purge drainer until
-  then (ADR-0051, amendment of 2026-11-28). A PUT through it that lands before
-  a newer upload at the same path takes the key: on a store that honours
-  `If-None-Match: *` the newer upload's PUT is refused with `412`, and its
-  `CompleteObject` finds the deleted object's bytes, discarding them with the
-  newer row when they break its registration. The newer upload succeeds only
-  on a retry after that, or after the drainer deletes the key.
-- **Definition of Done:** a newer upload at a path is not refused by bytes a
-  deleted object's URL wrote — for instance by giving each object row a key
-  of its own, so two rows never share one — with a test that writes through
-  the deleted object's URL first and then completes the newer upload.
-- **Blockers:** a key of its own changes the storage key contract
-  (`storagepath.Compose`) and every reader of it, the migration's moves and
-  cleanup included.
+  `limits.presign.max_ttl`, and its key is the path's, shared with a newer
+  upload at the same path. A PUT through it that lands first takes the key:
+  the newer upload's PUT is refused with `412`, and its `CompleteObject`
+  finds the deleted object's bytes and may discard them with the newer row.
+- **Definition of Done:** the stages of ADR-0052 — every reader takes the key
+  from the row; new rows take `<tenant>/_<object id>/<key>`, with a test
+  that writes through a deleted object's URL first and then completes the
+  newer upload; storage events find their row by key; the purge's ownership
+  check and `objectpath` removed where the key can no longer be shared, and
+  the fill triggers of migration 142 dropped once every writer sets the key.
+- **Blockers:** none; the readers change in the next stage.
+
+### `ObjectVersion.storage_path` holds the key, not a storage path
+
+- **Status:** Deferred.
+- **Reason:** `object_versions.storage_path` is filled with the object's
+  client key (`version_handler.go`), while the schema comment and the field's
+  name promise the composed storage path. Versions share the object's bytes
+  (ADR-0051), so the field names no storage location of its own.
+- **Definition of Done:** decided whether the field reports the object row's
+  `storage_key` or is removed from the contract, and the column, the proto
+  field and the console's version details agree with it.
+- **Blockers:** ADR-0052's stage 2, after which the object's key and its
+  storage path differ in shape.
 
 ## Database
 
