@@ -30,9 +30,6 @@ var composers = map[string][]string{
 		// claims it; the composed path is discarded.
 		"internal/store/postgres/adapters/multipart.go",
 		"internal/store/postgres/adapters/object.go",
-		// The path lock and the purge's ownership check, removed by
-		// ADR-0052's stage 4.
-		"internal/store/postgres/objectpath/objectpath.go",
 	},
 }
 

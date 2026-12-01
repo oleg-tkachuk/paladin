@@ -724,16 +724,6 @@ type Querier interface {
 	// (CancelTenantStorageMigration): the change is decided on the state read
 	// here, and a worker's transition waits for it, as it waits for a move.
 	LockLatestStorageMigration(ctx context.Context, tenantID pgtype.UUID) (LockLatestStorageMigrationRow, error)
-	// The row of a storage path, locked, and whether it owns the path in one
-	// bucket: its bytes are placed there, or a URL of it may still write there.
-	// FOR UPDATE conflicts with the FOR KEY SHARE a storage migration's move holds
-	// while it copies the row's bytes into another bucket and before it records
-	// the new placement, so a purge never reads the row between the two; SKIP
-	// LOCKED, so it never waits: no row comes back while one is held.
-	LockObjectAtPathForBucket(ctx context.Context, tenantID pgtype.UUID, name string, path string, bucketID pgtype.UUID) (LockObjectAtPathForBucketRow, error)
-	// Waits for the object-path lock (see package objectpath); held until the
-	// transaction ends.
-	LockObjectPath(ctx context.Context, lockKey int64) error
 	// Every transition below applies only to the migration as the worker read
 	// it: the same state AND the same attempts. Each change of state moves
 	// resource_version, the operator's compare-and-set; a pass's progress does
@@ -842,8 +832,6 @@ type Querier interface {
 	// from here on lands there; an operator's choice of another bucket is left
 	// alone.
 	MigrationRepointDefaultBinding(ctx context.Context, tenantID pgtype.UUID, toBucketID pgtype.UUID, setBy string, fromBucketID pgtype.UUID) (int64, error)
-	// The state of the row that owns a storage path now, if any.
-	ObjectStateAtPath(ctx context.Context, tenantID pgtype.UUID, name string, path string) (ObjectState, error)
 	// The taint of the live object at a path, for the capability read gate. No
 	// row means no live object, which the handler reports on its own.
 	ObjectTaintAtPath(ctx context.Context, tenantID pgtype.UUID, name string, path string) ([]string, error)
@@ -1222,8 +1210,6 @@ type Querier interface {
 	// ReclaimStaleOperations would fail it while it was still working.
 	TouchOperation(ctx context.Context, id pgtype.UUID) (int64, error)
 	TouchUserLogin(ctx context.Context, iD pgtype.UUID, lastLoginAt pgtype.Timestamptz) error
-	// Takes the object-path lock if it is free; held until the transaction ends.
-	TryLockObjectPath(ctx context.Context, lockKey int64) (bool, error)
 	// expected_version=0 disables the OCC guard (force update).
 	UpdateBucket(ctx context.Context, name string, name_2 string, displayName *string, labels []byte, expectedVersion int64) (int64, error)
 	UpdateBucketBasic(ctx context.Context, name string, name_2 string, displayName *string, labels []byte, ownerTenantID pgtype.UUID, expectedVersion int64) (int64, error)

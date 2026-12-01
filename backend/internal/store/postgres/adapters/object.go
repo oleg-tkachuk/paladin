@@ -24,7 +24,6 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/filter/cel"
 	"github.com/oleg-tkachuk/paladin/backend/internal/keyset"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
-	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/objectpath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/purgedebt"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 )
@@ -92,17 +91,12 @@ func (r *ObjectRepo) CreateObject(ctx context.Context, args objecth.CreateObject
 		return objecth.Object{}, fmt.Errorf("create object: %w", ErrNoObjectID)
 	}
 	objectID := args.ObjectID
-	// Under the path lock, so a purge of bytes a deleted object left at this
-	// path cannot delete this one's (package objectpath).
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return objecth.Object{}, fmt.Errorf("begin create object: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	qtx := r.q.WithTx(tx)
-	if err := objectpath.Lock(ctx, qtx, args.TenantID, args.Collection, args.Key); err != nil {
-		return objecth.Object{}, fmt.Errorf("lock object path: %w", err)
-	}
 	// The collection is known by name here; CreateObject stores its id.
 	// Resolved rather than joined because sqlc rejects a parameter used only
 	// inside a subquery in VALUES.
