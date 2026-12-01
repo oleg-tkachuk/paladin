@@ -74,6 +74,7 @@ import { useTablePage } from "@/hooks/useTablePage";
 import { TablePagination } from "@/components/ui/TablePagination";
 import { useTenants } from "@/hooks/useTenants";
 import { bucketHref } from "@/lib/navigation/hrefs";
+import { TABLE_IDS } from "@/lib/preferences/tableIds";
 
 /** The bucket tab the row menu opens. */
 const LIFECYCLE_TAB = "lifecycle";
@@ -155,7 +156,12 @@ export default function TenantBucketsPage() {
     [tenants, tenant.tenantId, tenant.slug, tenant.displayName],
   );
 
-  const facets = useTableFacets(buckets, BUCKET_FACETS, PAGE_TABLE);
+  const facets = useTableFacets(
+    buckets,
+    BUCKET_FACETS,
+    PAGE_TABLE,
+    TABLE_IDS.tenantBuckets,
+  );
   const filtered = useMemo(() => {
     let list = facets.rows;
     const q = search.trim().toLowerCase();
@@ -227,6 +233,7 @@ export default function TenantBucketsPage() {
         searchLabel="Search buckets"
         placeholder="Search by name or display label…"
         facets={facets.controls}
+        savedFacets={facets.saved}
         csv={csvExport(
           scopedListName(tenant.slug || tenant.tenantId, BUCKETS_LIST),
           exportColumns(bucketColumns(tenantNames)),

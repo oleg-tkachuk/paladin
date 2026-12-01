@@ -692,20 +692,3 @@ the same commit. Treat this file like a runtime invariant.
   it shows; the server-paged ones export by the rule decided above, with a
   test each.
 - **Blockers:** the server-paged rule.
-
-### Remembered facet choices on the remaining lists
-
-- **Status:** Deferred.
-- **Reason:** facet choices are remembered (useTableFacets and
-  useServerFacets given a table id) on the lists that have one: users,
-  tenants, trash, storage backends, buckets, collections (platform and
-  tenant), M2M tokens and both audit logs. The others have no table id in
-  console.tables: operations, capabilities, a tenant's and a backend's
-  buckets, MCP authorizations, connected applications and a user's
-  capabilities. The objects list has an id but also saved views, which set
-  every facet at once; whether a remembered choice or a saved view wins
-  there is undecided.
-- **Definition of Done:** each of those lists takes a table id and passes it
-  with `savedFacets` to its toolbar; for objects, the rule between saved
-  views and remembered choices is decided and tested.
-- **Blockers:** the objects rule.

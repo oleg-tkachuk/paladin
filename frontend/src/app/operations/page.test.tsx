@@ -3,7 +3,15 @@ import userEvent from "@testing-library/user-event";
 import { create } from "@bufbuild/protobuf";
 import { timestampNow } from "@bufbuild/protobuf/wkt";
 
-import { render, screen, waitFor, within } from "@/test/utils";
+import {
+  rememberedFacets,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@/test/utils";
+import { SAVED_FACETS_LABEL } from "@/components/ui/TableToolbar";
+import { TABLE_IDS } from "@/lib/preferences/tableIds";
 import { OperationSchema } from "@/gen/paladin/admin/v1/operation_service_pb";
 import { OperationState } from "@/gen/paladin/common/v1/operation_pb";
 import type { UseOperationsArgs } from "@/hooks/useOperations";
@@ -118,6 +126,16 @@ describe("OperationsPage", () => {
       }),
     );
     expect(lastArgs().facets[OP_FACET_TYPE]).toEqual([OP_BATCH_COPY]);
+  });
+
+  it("asks the server for the type chosen on an earlier visit", () => {
+    render(<OperationsPage />, {
+      preferences: rememberedFacets(TABLE_IDS.operations, {
+        [OP_FACET_TYPE]: [OP_BATCH_COPY],
+      }),
+    });
+    expect(lastArgs().facets[OP_FACET_TYPE]).toEqual([OP_BATCH_COPY]);
+    expect(screen.getByText(SAVED_FACETS_LABEL)).toBeInTheDocument();
   });
 
   it("asks the server for the failures, the scope and the cleared", async () => {

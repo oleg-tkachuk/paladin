@@ -66,9 +66,10 @@ import { exportColumns, type TableColumns } from "@/lib/table/columns";
 import { csvExport } from "@/lib/table/csv";
 import { plainLabels, tenantStatus } from "./tenantView";
 import { TenantSummary, TenantTiles } from "./TenantViews";
+import { TABLE_IDS } from "@/lib/preferences/tableIds";
 
 /** This list's id in the user's table preferences. */
-const TABLE_ID = "tenants";
+const TABLE_ID = TABLE_IDS.tenants;
 
 const SORT_COLUMNS = ["slug", "displayName"] as const;
 type SortColumn = (typeof SORT_COLUMNS)[number];

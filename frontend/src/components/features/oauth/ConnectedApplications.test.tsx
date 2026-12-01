@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@/test/utils";
+import {
+  fireEvent,
+  rememberedFacets,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@/test/utils";
 import userEvent from "@testing-library/user-event";
 
 const h = vi.hoisted(() => ({
@@ -17,6 +24,12 @@ vi.mock("@/lib/connect/client", () => ({
 import { OAuthGrant_State } from "@/gen/paladin/iam/v1/user_service_pb";
 
 import { ConnectedApplications } from "./ConnectedApplications";
+import { SAVED_FACETS_LABEL } from "@/components/ui/TableToolbar";
+import { TABLE_IDS } from "@/lib/preferences/tableIds";
+import { lifecycleFacet, type Lifecycle } from "@/lib/table/lifecycle";
+
+const STATE_FACET = lifecycleFacet(() => "active").id;
+const REVOKED_STATE: Lifecycle = "revoked";
 
 const USER = "tenants/t1/users/u1";
 const GRANT = {
@@ -113,6 +126,18 @@ describe("ConnectedApplications", () => {
     await userEvent.click(screen.getByRole("menuitem", { name: "Clear" }));
     await waitFor(() => expect(shownClients()).toHaveLength(3));
     expect(screen.getByText("3 shown")).toBeInTheDocument();
+  });
+
+  it("opens on the states chosen on an earlier visit", async () => {
+    h.list.mockResolvedValue({ grants: [GRANT, REVOKED, EXPIRED] });
+    render(<ConnectedApplications userName={USER} own />, {
+      preferences: rememberedFacets(TABLE_IDS.connectedApplications, {
+        [STATE_FACET]: [REVOKED_STATE],
+      }),
+    });
+    await row(REVOKED.clientId);
+    expect(shownClients()).toEqual([REVOKED.clientId]);
+    expect(screen.getByText(SAVED_FACETS_LABEL)).toBeInTheDocument();
   });
 
   it("searches the application, plane and scopes", async () => {

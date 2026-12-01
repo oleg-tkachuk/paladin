@@ -22,6 +22,7 @@ vi.mock("@/lib/connect/client", () => ({
 
 import { useServerFacets, useTableFacets } from "./useTableFacets";
 import { PREFERENCE_KEYS } from "@/lib/preferences/keys";
+import { TABLE_IDS } from "@/lib/preferences/tableIds";
 import type { Facet } from "@/lib/table/facets";
 import { PAGE_TABLE } from "@/lib/table/urlState";
 import { USER_SETTINGS_QUERY_KEY } from "@/lib/theme";
@@ -46,7 +47,8 @@ const ROWS: Row[] = [
   { id: "a", state: "on" },
   { id: "b", state: "off" },
 ];
-const TABLE = "things";
+// Any list's entry: the hook reads and writes only the one it is given.
+const TABLE = TABLE_IDS.users;
 
 function navigate(search: string) {
   window.history.replaceState(null, "", `/list${search}`);

@@ -55,9 +55,10 @@ import { bucketHref } from "@/lib/navigation/hrefs";
 import { TableScope } from "@/components/ui/TableScope";
 import { exportColumns } from "@/lib/table/columns";
 import { csvExport } from "@/lib/table/csv";
+import { TABLE_IDS } from "@/lib/preferences/tableIds";
 
 /** This list's id in the user's table preferences. */
-const TABLE_ID = "buckets";
+const TABLE_ID = TABLE_IDS.buckets;
 
 /** The bucket tab the row menu opens. */
 const LIFECYCLE_TAB = "lifecycle";

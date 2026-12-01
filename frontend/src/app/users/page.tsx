@@ -57,9 +57,10 @@ import { csvExport } from "@/lib/table/csv";
 import { formatTimestampUTC } from "@/lib/format/timestamp";
 import { TableScope } from "@/components/ui/TableScope";
 import { TenantHoverCard } from "@/components/features/hover/ResourceHoverCards";
+import { TABLE_IDS } from "@/lib/preferences/tableIds";
 
 /** This list's id in the user's table preferences. */
-const TABLE_ID = "users";
+const TABLE_ID = TABLE_IDS.users;
 
 // The columns of the users table; the placeholder rows span them.
 const USER_COLUMNS = 6;

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import {
   fireEvent,
+  rememberedFacets,
   render,
   screen,
   typeToConfirm,
@@ -13,6 +14,8 @@ import type { MCPInspectResponse } from "@/gen/paladin/admin/v1/mcp_inspect_serv
 import { MCPAuthorization } from "./MCPAuthorization";
 import { MCPConnect } from "./MCPOverview";
 import { EffectBadge } from "./MCPCatalog";
+import { SAVED_FACETS_LABEL } from "@/components/ui/TableToolbar";
+import { TABLE_IDS } from "@/lib/preferences/tableIds";
 
 const h = vi.hoisted(() => ({ deleteOAuthClient: vi.fn() }));
 vi.mock("@/components/ui/Notification", () => ({
@@ -147,6 +150,23 @@ describe("MCPAuthorization client table", () => {
     );
     await userEvent.keyboard("{Escape}");
     expect(clientColumn()).toHaveLength(1);
+  });
+
+  it("opens on the source chosen on an earlier visit", () => {
+    render(
+      <MCPAuthorization
+        inspect={inspect({
+          registeredClients: [MCP_SERVER, REGISTERED, AGENT],
+        } as never)}
+      />,
+      {
+        preferences: rememberedFacets(TABLE_IDS.mcpAuthorizations, {
+          source: ["registered"],
+        }),
+      },
+    );
+    expect(clientColumn()).toEqual([REGISTERED.clientId]);
+    expect(screen.getByText(SAVED_FACETS_LABEL)).toBeInTheDocument();
   });
 
   it("searches the scopes and audiences too, and sorts by client", () => {

@@ -150,9 +150,10 @@ import { exportColumns, type TableColumns } from "@/lib/table/columns";
 import { csvExport } from "@/lib/table/csv";
 import { formatTimestampUTC } from "@/lib/format/timestamp";
 import { RetiredSlugs } from "@/components/features/tenants/RetiredSlugs";
+import { TABLE_IDS } from "@/lib/preferences/tableIds";
 
 /** This list's id in the user's table preferences. */
-const TABLE_ID = "trash";
+const TABLE_ID = TABLE_IDS.trash;
 
 export default function TrashPage() {
   // The trash, as its own cached list. Restore and purge take the row out at

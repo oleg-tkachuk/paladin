@@ -8,7 +8,12 @@
 import { useCallback, useMemo } from "react";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 
-import { type FacetControl, useServerFacets } from "@/hooks/useTableFacets";
+import {
+  type FacetControl,
+  type SavedFacets,
+  useServerFacets,
+} from "@/hooks/useTableFacets";
+import { TABLE_IDS } from "@/lib/preferences/tableIds";
 import { useTableSort } from "@/hooks/useTableSort";
 import { useTableQuery } from "@/hooks/useTableUrl";
 import { flagParam, textParam, useUrlState } from "@/hooks/useUrlState";
@@ -61,6 +66,12 @@ export interface ObjectListState {
     counts: FacetCounts,
     counting: FacetCounting,
   ) => FacetControl[];
+  /**
+   * The facet choices remembered from an earlier visit, when the list opened
+   * on them. Applying a saved view is a choice like any other: the view's
+   * facets are what the next visit opens on.
+   */
+  savedFacets: SavedFacets | null;
   /** Replaces every facet's choices, as a saved view does. */
   setFacetSelection: (selection: FacetSelection) => void;
   tagFilter: string | undefined;
@@ -91,7 +102,8 @@ export function useObjectListState(): ObjectListState {
     selection: facetSelection,
     controls: facetControls,
     choose,
-  } = useServerFacets(OBJECT_FACETS, PAGE_TABLE);
+    saved: savedFacets,
+  } = useServerFacets(OBJECT_FACETS, PAGE_TABLE, TABLE_IDS.objects);
   const [tag, setTag] = useUrlState(TAG, "");
   const [meta, setMeta] = useUrlState(META, "");
   const [recursive, setRecursive] = useUrlState(RECURSIVE, false);
@@ -147,6 +159,7 @@ export function useObjectListState(): ObjectListState {
     facetSelection,
     facets,
     facetControls,
+    savedFacets,
     setFacetSelection,
     tagFilter: unset(tag),
     metaFilter: unset(meta),

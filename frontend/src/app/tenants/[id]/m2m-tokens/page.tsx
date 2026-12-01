@@ -60,9 +60,10 @@ import { TableScope } from "@/components/ui/TableScope";
 import { exportColumns, type TableColumns } from "@/lib/table/columns";
 import { csvExport, scopedListName } from "@/lib/table/csv";
 import { formatTimestampUTC } from "@/lib/format/timestamp";
+import { TABLE_IDS } from "@/lib/preferences/tableIds";
 
 /** This list's id in the user's table preferences. */
-const TABLE_ID = "m2mTokens";
+const TABLE_ID = TABLE_IDS.m2mTokens;
 
 // Optional columns appear by the width of the table's card (see Table):
 // least useful goes first, so Status and the actions menu always fit.

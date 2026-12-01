@@ -48,6 +48,7 @@ import { PAGE_TABLE } from "@/lib/table/urlState";
 import type { SortAccessors } from "@/lib/table/view";
 import { T } from "@/lib/ui/typography";
 import { cn } from "@/lib/utils";
+import { TABLE_IDS } from "@/lib/preferences/tableIds";
 
 // The columns of the table; the empty and loading rows span them.
 const COLUMNS = 6;
@@ -64,7 +65,11 @@ const ms = (t: Capability["issuedAt"]) =>
   t ? timestampDate(t).getTime() : undefined;
 
 export default function PlatformCapabilitiesPage() {
-  const facets = useServerFacets(CAPABILITY_FACETS, PAGE_TABLE);
+  const facets = useServerFacets(
+    CAPABILITY_FACETS,
+    PAGE_TABLE,
+    TABLE_IDS.capabilities,
+  );
   const dispositions = useMemo(
     () => dispositionsFor(facets.selection[STATE_FACET] ?? []),
     [facets.selection],
@@ -134,6 +139,7 @@ export default function PlatformCapabilitiesPage() {
             placeholder="Search by tenant, principal, client or id…"
             searchLabel="Search capabilities"
             facets={facetControls}
+            savedFacets={facets.saved}
             count={
               query.isPending
                 ? undefined

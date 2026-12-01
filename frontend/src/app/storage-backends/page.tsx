@@ -90,9 +90,10 @@ import { ViewModeSwitcher } from "@/components/ui/ViewModeSwitcher";
 import { useTableViewMode } from "@/hooks/useTableViewMode";
 import { backendStatus } from "./backendView";
 import { BackendSummary, BackendTiles } from "./BackendViews";
+import { TABLE_IDS } from "@/lib/preferences/tableIds";
 
 /** This list's id in the user's table preferences. */
-const TABLE_ID = "storageBackends";
+const TABLE_ID = TABLE_IDS.storageBackends;
 
 // Checkbox, backend, storage, region, state, health, menu.
 const COLUMN_COUNT = 7;

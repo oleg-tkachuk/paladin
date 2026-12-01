@@ -7,6 +7,8 @@ import { OBJECT_FACETS, OBJECT_FACET_TAG } from "@/lib/objectFacets";
 import { FACET_COUNTING } from "@/lib/table/facets";
 
 import { ObjectsFilterBar, type FilterState } from "./ObjectsFilterBar";
+import { SAVED_FACETS_LABEL } from "@/components/ui/TableToolbar";
+import { CLEAR_FILTERS_LABEL } from "@/components/ui/EmptyState";
 
 const VIEW = { name: "Pending only", filters: { status: "pending" } };
 
@@ -50,6 +52,23 @@ function bar(filter: Partial<FilterState> = {}) {
   render(<ObjectsFilterBar {...props} />);
   return props;
 }
+
+describe("ObjectsFilterBar remembered facets", () => {
+  it("says the list opened on remembered choices, and clears them", async () => {
+    const clear = vi.fn();
+    render(<ObjectsFilterBar {...barProps()} savedFacets={{ clear }} />);
+    const chip = screen.getByText(SAVED_FACETS_LABEL);
+    await userEvent.click(
+      within(chip).getByRole("button", { name: CLEAR_FILTERS_LABEL }),
+    );
+    expect(clear).toHaveBeenCalledOnce();
+  });
+
+  it("says nothing when the list opened on none", () => {
+    bar();
+    expect(screen.queryByText(SAVED_FACETS_LABEL)).toBeNull();
+  });
+});
 
 describe("ObjectsFilterBar saved views", () => {
   // The click handler sat on a div inside the menu item, so Enter on the item

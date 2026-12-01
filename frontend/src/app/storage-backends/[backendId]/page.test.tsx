@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@/test/utils";
+import { rememberedFacets, render, screen, within } from "@/test/utils";
 import userEvent from "@testing-library/user-event";
 
 // A failed backend or bucket read used to render as a claim about the data:
@@ -56,6 +56,8 @@ vi.mock("@/hooks/useBuckets", () => ({
 vi.mock("@/hooks/useTenants", () => ({ useTenants: () => h.tenants }));
 
 import StorageBackendDetailPage from "./page";
+import { SAVED_FACETS_LABEL } from "@/components/ui/TableToolbar";
+import { TABLE_IDS } from "@/lib/preferences/tableIds";
 
 // features and compatibility as the server sends them for a backend never probed.
 const PRIMARY = {
@@ -174,6 +176,18 @@ describe("StorageBackendDetailPage bucket list", () => {
     );
     expect(screen.getByText("shared-pool")).toBeInTheDocument();
     expect(screen.queryByText("private")).toBeNull();
+  });
+
+  it("opens on the sharing chosen on an earlier visit", () => {
+    h.buckets.buckets = [bucket("shared-pool", ["t-a"]), bucket("private")];
+    render(<StorageBackendDetailPage />, {
+      preferences: rememberedFacets(TABLE_IDS.backendBuckets, {
+        sharing: ["owner-only"],
+      }),
+    });
+    expect(screen.getByText("private")).toBeInTheDocument();
+    expect(screen.queryByText("shared-pool")).toBeNull();
+    expect(screen.getByText(SAVED_FACETS_LABEL)).toBeInTheDocument();
   });
 });
 
