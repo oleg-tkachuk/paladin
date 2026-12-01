@@ -14,7 +14,6 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
 	"github.com/oleg-tkachuk/paladin/backend/internal/eventtype"
 	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
-	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/objectpath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/purgedebt"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 )
@@ -187,17 +186,9 @@ func (w *LifecycleHardDeleter) deleteOne(ctx context.Context, r sqlc.ListHardDel
 			zap.Time("url_expires_at", r.UploadUrlExpiresAt.Time))
 	}
 
-	verdict, err := w.deleteBytes(ctx, r, tenantID)
-	if err != nil {
+	if err := w.deleteBytes(ctx, r, tenantID, logger); err != nil {
 		logger.Warn("storage delete failed; the purge drainer retries it", zap.Error(err))
 		return err
-	}
-	if verdict == objectpath.Defer {
-		logger.Info("a new object is being written at this path; the purge drainer retries it")
-		return nil
-	}
-	if verdict == objectpath.Unaddressable {
-		logger.Warn("the key predates the key contract and names no bytes of its own; settling without a delete")
 	}
 	if err := w.settleAndAnnounce(ctx, r, tenantID, purgeID); err != nil {
 		logger.Warn("settling the purge failed; the purge drainer retries it", zap.Error(err))
@@ -254,28 +245,17 @@ func (w *LifecycleHardDeleter) deleteRowRecordingDebt(ctx context.Context, r sql
 	return true, nil
 }
 
-// deleteBytes deletes the row's bytes unless an object uploaded at the same
-// path since owns them (package objectpath), holding the path lock across the
-// storage call. Superseded and Delete both pay the debt.
-func (w *LifecycleHardDeleter) deleteBytes(ctx context.Context, r sqlc.ListHardDeletableRow, tenantID uuid.UUID) (objectpath.Verdict, error) {
-	tx, err := w.Pool.Begin(ctx)
-	if err != nil {
-		return objectpath.Defer, err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	verdict, err := objectpath.Check(ctx, w.Q.WithTx(tx), tenantID, r.CollectionName, r.Path)
-	if err != nil || verdict != objectpath.Delete {
-		return verdict, err
-	}
+// deleteBytes deletes the row's bytes. The key was the row's own (ADR-0052)
+// and no row holds it since, so nothing referees the delete. A key StoredPath
+// refuses predates the key contract and names no bytes of its own: the debt
+// settles without a delete, since a retry could never succeed.
+func (w *LifecycleHardDeleter) deleteBytes(ctx context.Context, r sqlc.ListHardDeletableRow, tenantID uuid.UUID, logger *zap.Logger) error {
 	path, err := storagepath.StoredPath(tenantID, r.StorageKey)
 	if err != nil {
-		return objectpath.Defer, err
+		logger.Warn("the key names no bytes of its own; settling without a delete", zap.Error(err))
+		return nil
 	}
-	if err := w.Storage.DeleteObject(ctx, r.BackendName, r.BucketName, path); err != nil {
-		return objectpath.Defer, err
-	}
-	return verdict, tx.Commit(ctx)
+	return w.Storage.DeleteObject(ctx, r.BackendName, r.BucketName, path)
 }
 
 // settleAndAnnounce clears the debt the bytes' removal paid, and emits

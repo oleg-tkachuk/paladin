@@ -421,37 +421,6 @@ WHERE tenant_id = $1 AND id = $2
   AND state = 'AVAILABLE'
   AND resource_version = sqlc.arg('expected_version');
 
--- name: LockObjectPath :exec
--- Waits for the object-path lock (see package objectpath); held until the
--- transaction ends.
-SELECT pg_advisory_xact_lock(sqlc.arg('lock_key')::bigint);
-
--- name: TryLockObjectPath :one
--- Takes the object-path lock if it is free; held until the transaction ends.
-SELECT pg_try_advisory_xact_lock(sqlc.arg('lock_key')::bigint)::bool AS locked;
-
--- name: ObjectStateAtPath :one
--- The state of the row that owns a storage path now, if any.
-SELECT o.state
-FROM objects o
-JOIN collections c ON c.id = o.collection_id
-WHERE o.tenant_id = $1 AND c.name = $2 AND o.path = $3;
-
--- name: LockObjectAtPathForBucket :one
--- The row of a storage path, locked, and whether it owns the path in one
--- bucket: its bytes are placed there, or a URL of it may still write there.
--- FOR UPDATE conflicts with the FOR KEY SHARE a storage migration's move holds
--- while it copies the row's bytes into another bucket and before it records
--- the new placement, so a purge never reads the row between the two; SKIP
--- LOCKED, so it never waits: no row comes back while one is held.
-SELECT o.state,
-       (o.placement_bucket_id IS NOT DISTINCT FROM sqlc.arg('bucket_id')::uuid
-        OR o.upload_bucket_id IS NOT DISTINCT FROM sqlc.arg('bucket_id')::uuid)::bool AS in_bucket
-FROM objects o
-JOIN collections c ON c.id = o.collection_id
-WHERE o.tenant_id = $1 AND c.name = $2 AND o.path = $3
-FOR UPDATE OF o SKIP LOCKED;
-
 -- name: SetObjectTaint :one
 -- Replaces an object's taint signals. An empty array clears it. Bumps the
 -- resource version: whether a capability may read the object just changed.

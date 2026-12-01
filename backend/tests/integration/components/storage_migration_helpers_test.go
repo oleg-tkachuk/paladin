@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/oleg-tkachuk/paladin/backend/tests/objectrow"
+
 	objecth "github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
@@ -34,8 +36,8 @@ func (f publicMigrationFixture) upload(t *testing.T, ctx context.Context, collec
 	if err != nil {
 		t.Fatalf("read the uploaded ETag: %v", err)
 	}
-	mustExec(t, ctx, f.pool, `INSERT INTO objects (tenant_id, collection_id, path, state, content_type, size_bytes, etag, placement_bucket_id)
-		SELECT $1, c.id, $3, 'AVAILABLE', 'text/plain', $4, $5, c.bucket_id FROM collections c
+	mustExec(t, ctx, f.pool, `INSERT INTO objects (tenant_id, collection_id, path, state, content_type, size_bytes, etag, placement_bucket_id, storage_key)
+		SELECT $1, c.id, $3, 'AVAILABLE', 'text/plain', $4, $5, c.bucket_id, `+objectrow.EarlierKey("$1", "c.name", "$3")+` FROM collections c
 		 WHERE c.tenant_id = $1 AND c.name = $2`, f.tenant, collection, key, size, etag)
 }
 

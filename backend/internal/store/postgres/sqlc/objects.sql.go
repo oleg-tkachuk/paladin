@@ -811,50 +811,6 @@ func (q *Queries) ListObjects(ctx context.Context, collection string, tenantID p
 	return items, nil
 }
 
-const lockObjectAtPathForBucket = `-- name: LockObjectAtPathForBucket :one
-SELECT o.state,
-       (o.placement_bucket_id IS NOT DISTINCT FROM $4::uuid
-        OR o.upload_bucket_id IS NOT DISTINCT FROM $4::uuid)::bool AS in_bucket
-FROM objects o
-JOIN collections c ON c.id = o.collection_id
-WHERE o.tenant_id = $1 AND c.name = $2 AND o.path = $3
-FOR UPDATE OF o SKIP LOCKED
-`
-
-type LockObjectAtPathForBucketRow struct {
-	State    ObjectState `json:"state"`
-	InBucket bool        `json:"in_bucket"`
-}
-
-// The row of a storage path, locked, and whether it owns the path in one
-// bucket: its bytes are placed there, or a URL of it may still write there.
-// FOR UPDATE conflicts with the FOR KEY SHARE a storage migration's move holds
-// while it copies the row's bytes into another bucket and before it records
-// the new placement, so a purge never reads the row between the two; SKIP
-// LOCKED, so it never waits: no row comes back while one is held.
-func (q *Queries) LockObjectAtPathForBucket(ctx context.Context, tenantID pgtype.UUID, name string, path string, bucketID pgtype.UUID) (LockObjectAtPathForBucketRow, error) {
-	row := q.db.QueryRow(ctx, lockObjectAtPathForBucket,
-		tenantID,
-		name,
-		path,
-		bucketID,
-	)
-	var i LockObjectAtPathForBucketRow
-	err := row.Scan(&i.State, &i.InBucket)
-	return i, err
-}
-
-const lockObjectPath = `-- name: LockObjectPath :exec
-SELECT pg_advisory_xact_lock($1::bigint)
-`
-
-// Waits for the object-path lock (see package objectpath); held until the
-// transaction ends.
-func (q *Queries) LockObjectPath(ctx context.Context, lockKey int64) error {
-	_, err := q.db.Exec(ctx, lockObjectPath, lockKey)
-	return err
-}
-
 const lookupObjectByID = `-- name: LookupObjectByID :one
 SELECT o.id, o.tenant_id, o.path, o.storage_key, o.state, o.checksum_algorithm,
        c.name  AS collection_name,
@@ -1087,21 +1043,6 @@ func (q *Queries) LookupUploadBucket(ctx context.Context, id pgtype.UUID) (Looku
 	return i, err
 }
 
-const objectStateAtPath = `-- name: ObjectStateAtPath :one
-SELECT o.state
-FROM objects o
-JOIN collections c ON c.id = o.collection_id
-WHERE o.tenant_id = $1 AND c.name = $2 AND o.path = $3
-`
-
-// The state of the row that owns a storage path now, if any.
-func (q *Queries) ObjectStateAtPath(ctx context.Context, tenantID pgtype.UUID, name string, path string) (ObjectState, error) {
-	row := q.db.QueryRow(ctx, objectStateAtPath, tenantID, name, path)
-	var state ObjectState
-	err := row.Scan(&state)
-	return state, err
-}
-
 const objectTaintAtPath = `-- name: ObjectTaintAtPath :one
 SELECT o.taint
 FROM objects o
@@ -1248,18 +1189,6 @@ func (q *Queries) SetObjectTaint(ctx context.Context, tenantID pgtype.UUID, iD p
 	var taint_2 []string
 	err := row.Scan(&taint_2)
 	return taint_2, err
-}
-
-const tryLockObjectPath = `-- name: TryLockObjectPath :one
-SELECT pg_try_advisory_xact_lock($1::bigint)::bool AS locked
-`
-
-// Takes the object-path lock if it is free; held until the transaction ends.
-func (q *Queries) TryLockObjectPath(ctx context.Context, lockKey int64) (bool, error) {
-	row := q.db.QueryRow(ctx, tryLockObjectPath, lockKey)
-	var locked bool
-	err := row.Scan(&locked)
-	return locked, err
 }
 
 const updateObjectMetadata = `-- name: UpdateObjectMetadata :execrows

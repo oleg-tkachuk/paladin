@@ -50,8 +50,8 @@ func TestMultipartAbortDebt(t *testing.T) {
 		mustExec(t, ctx, pool,
 			`INSERT INTO multipart_uploads
 			   (id, tenant_id, object_id, bucket_id, storage_upload_id, part_size_bytes,
-			    total_parts, initiated_by_subject, initiated_by_kind, collection_name, path)
-			 SELECT $1, $2, $3, b.id, $4, 5242880, 2, 'e2e', 'user', $5, 'k'
+			    total_parts, initiated_by_subject, initiated_by_kind, collection_name, path, storage_key)
+			 SELECT $1, $2, $3, b.id, $4, 5242880, 2, 'e2e', 'user', $5, 'k', (SELECT storage_key FROM objects WHERE id = $3)
 			 FROM buckets b WHERE b.name = $6`,
 			upload, tenant, object, storageID, collection, bucket)
 		return tenant, object, upload, storageID

@@ -134,8 +134,8 @@ func TestListCommonPrefixes_Truncated(t *testing.T) {
 	seedBucketRow(t, ctx, admin)
 	seedCollectionFor(t, ctx, admin, tenant, "docs")
 	mustExec(t, ctx, admin, `
-		INSERT INTO objects (tenant_id, collection_id, path, state, content_type, placement_bucket_id)
-		SELECT $1, c.id, 'f' || lpad(g::text, 5, '0') || '/x', 'AVAILABLE', 'text/plain', c.bucket_id
+		INSERT INTO objects (tenant_id, collection_id, path, state, content_type, placement_bucket_id, storage_key)
+		SELECT $1, c.id, 'f' || lpad(g::text, 5, '0') || '/x', 'AVAILABLE', 'text/plain', c.bucket_id, `+objectrow.EarlierKey("$1", "c.name", "'f' || lpad(g::text, 5, '0') || '/x'")+`
 		  FROM generate_series(1, $2::int) g
 		  JOIN collections c ON c.tenant_id = $1 AND c.name = 'docs'`, tenant, objecth.MaxCommonPrefixes+1)
 	pool := rlsPool(t, ctx, admin)
@@ -165,8 +165,8 @@ func TestListObjectPrefixes_Scoped(t *testing.T) {
 	for _, tid := range []uuid.UUID{tenantA, tenantB} {
 		seedCollectionFor(t, ctx, admin, tid, "docs")
 		mustExec(t, ctx, admin, `
-			INSERT INTO objects (tenant_id, collection_id, path, state, content_type, placement_bucket_id)
-			SELECT $1, c.id, 'x/1', 'AVAILABLE', 'text/plain', c.bucket_id
+			INSERT INTO objects (tenant_id, collection_id, path, state, content_type, placement_bucket_id, storage_key)
+			SELECT $1, c.id, 'x/1', 'AVAILABLE', 'text/plain', c.bucket_id, `+objectrow.EarlierKey("$1", "c.name", "'x/1'")+`
 			  FROM collections c WHERE c.tenant_id = $1 AND c.name = 'docs'`, tid)
 	}
 	pool := rlsPool(t, ctx, admin)

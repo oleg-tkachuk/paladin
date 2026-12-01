@@ -24,7 +24,6 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/filter/cel"
 	"github.com/oleg-tkachuk/paladin/backend/internal/keyset"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
-	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/objectpath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/purgedebt"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 )
@@ -92,17 +91,12 @@ func (r *ObjectRepo) CreateObject(ctx context.Context, args objecth.CreateObject
 		return objecth.Object{}, fmt.Errorf("create object: %w", ErrNoObjectID)
 	}
 	objectID := args.ObjectID
-	// Under the path lock, so a purge of bytes a deleted object left at this
-	// path cannot delete this one's (package objectpath).
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return objecth.Object{}, fmt.Errorf("begin create object: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	qtx := r.q.WithTx(tx)
-	if err := objectpath.Lock(ctx, qtx, args.TenantID, args.Collection, args.Key); err != nil {
-		return objecth.Object{}, fmt.Errorf("lock object path: %w", err)
-	}
 	// The collection is known by name here; CreateObject stores its id.
 	// Resolved rather than joined because sqlc rejects a parameter used only
 	// inside a subquery in VALUES.
@@ -856,27 +850,6 @@ func (r *ObjectRepo) SettlePurgeTx(ctx context.Context, tx pgx.Tx, purgeID uuid.
 		return fmt.Errorf("settle purge: %w", err)
 	}
 	return nil
-}
-
-// PurgeBytesTx decides the purge under the path lock (package objectpath).
-func (r *ObjectRepo) PurgeBytesTx(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, collection, key string, deleteBytes func() error) (bool, error) {
-	verdict, err := objectpath.Check(ctx, r.q.WithTx(tx), tenantID, collection, key)
-	if err != nil {
-		return false, fmt.Errorf("purge path check: %w", err)
-	}
-	switch verdict {
-	case objectpath.Delete:
-		if err := deleteBytes(); err != nil {
-			return false, err
-		}
-		return true, nil
-	case objectpath.Superseded, objectpath.Unaddressable:
-		// Unaddressable: a key from before the key contract; its debt
-		// settles without a delete.
-		return true, nil
-	default:
-		return false, nil
-	}
 }
 
 func hardDeleteObject(ctx context.Context, q *sqlc.Queries, tenantID, objectID uuid.UUID, expectedVersion int64) error {

@@ -15,7 +15,6 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/multiparth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
-	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/objectpath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 )
 
@@ -59,10 +58,6 @@ func (r *MultipartRepo) InitiateSession(ctx context.Context, args multiparth.Ini
 	defer func() { _ = tx.Rollback(ctx) }()
 	qtx := r.q.WithTx(tx)
 
-	// Under the path lock, as every object insert (package objectpath).
-	if err := objectpath.Lock(ctx, qtx, args.TenantID, args.Collection, args.Key); err != nil {
-		return multiparth.Session{}, fmt.Errorf("lock object path: %w", err)
-	}
 	collectionID, err := qtx.ResolveCollectionID(ctx, pgUUID(args.TenantID), args.Collection)
 	if err != nil {
 		return multiparth.Session{}, fmt.Errorf("resolve collection %q: %w", args.Collection, err)

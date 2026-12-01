@@ -20,6 +20,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/oleg-tkachuk/paladin/backend/tests/objectrow"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -101,9 +103,9 @@ func mustInsertPendingObject(t *testing.T, pool *pgxpool.Pool, tenantID uuid.UUI
         INSERT INTO objects (
             id, tenant_id, collection_id, upload_bucket_id, path, state,
             content_type, checksum_algorithm, presign_expires_at
-        )
+        , storage_key)
         SELECT $1, $2, c.id, c.bucket_id, $4, 'PENDING',
-               'application/octet-stream', 1, now() + interval '15 minutes'
+               'application/octet-stream', 1, now() + interval '15 minutes', `+objectrow.EarlierKey("$2", "c.name", "$4")+`
           FROM collections c
          WHERE c.tenant_id = $2 AND c.name = $3
     `, objID, tenantID, collection, key)

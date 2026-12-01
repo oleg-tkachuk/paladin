@@ -90,8 +90,8 @@ func seedMultipart(t *testing.T, ctx context.Context, pool *pgxpool.Pool, age ti
 	mustExec(t, ctx, pool,
 		`INSERT INTO multipart_uploads
 		   (id, tenant_id, object_id, bucket_id, storage_upload_id, part_size_bytes,
-		    total_parts, initiated_by_subject, initiated_by_kind, collection_name, path, created_at)
-		 SELECT $1, $2, $3, b.id, $4, 5242880, 2, 'e2e', 'user', $5, $6, now() - $8::interval
+		    total_parts, initiated_by_subject, initiated_by_kind, collection_name, path, created_at, storage_key)
+		 SELECT $1, $2, $3, b.id, $4, 5242880, 2, 'e2e', 'user', $5, $6, now() - $8::interval, (SELECT storage_key FROM objects WHERE id = $3)
 		 FROM buckets b WHERE b.name = $7`,
 		s.upload, s.tenant, s.object, s.storageID, s.collect, s.path, s.bucket, age.String())
 	return s
