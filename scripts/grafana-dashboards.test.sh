@@ -69,3 +69,31 @@ if [[ ${BASH_REMATCH[1]} != "$alert_outcomes" ]]; then
     echo "!!! panel \"$REFUSED_PANEL\" counts ${BASH_REMATCH[1]}; the alert's refusedOutcomes are $alert_outcomes" >&2
     exit 1
 fi
+
+# The side-effects panel and the PaladinObjectSideEffectsFailing alert must read
+# the counter the code adds to; a renamed instrument would leave both empty.
+readonly SIDE_EFFECTS_PANEL="Object side effects left unwritten"
+readonly SIDE_EFFECTS_SOURCE="$root/backend/internal/metrics/domain.go"
+readonly SIDE_EFFECTS_ALERT="$root/backend/deploy/chart/templates/_alerts-operations.tpl"
+side_effects_metric=$(sed -nE 's/^const ObjectSideEffectFailuresMetric = "([^"]+)"$/\1/p' "$SIDE_EFFECTS_SOURCE")
+if [[ -z $side_effects_metric ]]; then
+    echo "!!! $SIDE_EFFECTS_SOURCE declares no ObjectSideEffectFailuresMetric" >&2
+    exit 1
+fi
+side_effects_expr=$(python3 - "$SIDE_EFFECTS_PANEL" ./paladin-operations.json <<'PY'
+import json, sys
+title, path = sys.argv[1], sys.argv[2]
+exprs = [t["expr"] for p in json.load(open(path))["panels"] if p["title"] == title for t in p["targets"]]
+if len(exprs) != 1:
+    sys.exit(f"!!! {path}: expected one query on panel {title!r}, found {len(exprs)}")
+print(exprs[0])
+PY
+)
+if [[ $side_effects_expr != *"${side_effects_metric}["* ]]; then
+    echo "!!! panel \"$SIDE_EFFECTS_PANEL\" does not read $side_effects_metric: $side_effects_expr" >&2
+    exit 1
+fi
+if ! grep -qF "${side_effects_metric}[" "$SIDE_EFFECTS_ALERT"; then
+    echo "!!! PaladinObjectSideEffectsFailing does not read $side_effects_metric" >&2
+    exit 1
+fi

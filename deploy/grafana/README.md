@@ -15,7 +15,7 @@ the chart and take `spec.groups` from it as a rule file:
 | File | Contents |
 |------|----------|
 | `paladin-rpc-red.json` | RPC rate, errors and duration per service and method |
-| `paladin-operations.json` | outbox, workers, Postgres, rate limiting, presigns, capability charges, overdue uploads |
+| `paladin-operations.json` | outbox, workers, Postgres, rate limiting, presigns, capability charges, overdue uploads, object side effects left unwritten |
 
 `task -t Taskfile.dev.yaml verify:grafana-dashboards` parses every dashboard
 query with `promtool`; `verify:chart-alerts` checks the rules. Metric names
@@ -90,6 +90,7 @@ The work that does not show up in RPC metrics.
 | Capability request bumps | `limes_request_bumps_total` (labels `limes_outcome`, `limes_scope` on a refusal, `limes_tenant_id`) | limes otelmetric, wired in `internal/app/build_capability.go` |
 | Wait for a tenant's aggregate | `limes_tenant_wait_seconds` (histogram; labels `limes_operation`, `limes_tenant_id`) | limes otelmetric store events, wired in `internal/app/build_capability.go` |
 | Overdue uploads | `paladin_objects_pending_overdue`, `paladin_objects_pending_overdue_age_seconds` | `internal/worker/metrics.go`, sampled by the reconciler |
+| Object side effects left unwritten | `paladin_object_side_effect_failures_total` (label `effect`) | `internal/metrics/domain.go`, counted by `objecth.LogSideEffect` |
 
 `tenant_id` appears on the rate-limit series only, `limes_tenant_id` on the
 capability-charge series; the
