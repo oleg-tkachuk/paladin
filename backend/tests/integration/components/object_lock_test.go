@@ -73,8 +73,8 @@ func newLockFixture(t *testing.T) (context.Context, lockFixture) {
 
 	versionID := uuid.NewV7()
 	mustExec(t, ctx, pool,
-		`INSERT INTO object_versions (id, tenant_id, object_id, storage_path)
-		 VALUES ($1, $2, $3, 'tenant/docs/report.pdf')`, versionID, tenant, objectID)
+		`INSERT INTO object_versions (id, tenant_id, object_id)
+		 VALUES ($1, $2, $3)`, versionID, tenant, objectID)
 	mustExec(t, ctx, pool,
 		`UPDATE objects SET current_version_id = $2 WHERE id = $1`, objectID, versionID)
 

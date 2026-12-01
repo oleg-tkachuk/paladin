@@ -467,7 +467,7 @@ func TestVersionToProtoCarriesTheIdentityAndBody(t *testing.T) {
 		Object:         oid.String(),
 	}
 	got := versionToProto(parent, &objecth.ObjectVersion{
-		VersionID: vid, ObjectID: oid, StoragePath: "docs/a.txt", SizeBytes: 42,
+		VersionID: vid, ObjectID: oid, SizeBytes: 42,
 		ETag: "etag-1", ContentType: "text/plain",
 		Metadata: map[string]string{"k": "v"}, Tags: map[string]string{"env": "prod"},
 		CreatedAt: created, IsCurrent: true,
@@ -482,7 +482,7 @@ func TestVersionToProtoCarriesTheIdentityAndBody(t *testing.T) {
 			got.GetVersionId(), got.GetObjectId(), vid, oid)
 	}
 	if got.GetSizeBytes() != 42 || got.GetEtag() != "etag-1" ||
-		got.GetContentType() != "text/plain" || got.GetStoragePath() != "docs/a.txt" {
+		got.GetContentType() != "text/plain" {
 		t.Errorf("body = %+v", got)
 	}
 	if got.GetMetadata()["k"] != "v" || got.GetTags()["env"] != "prod" {

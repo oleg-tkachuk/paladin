@@ -445,7 +445,7 @@ type Querier interface {
 	InsertMigrationPurgeDebts(ctx context.Context, objectID pgtype.UUID, collectionName string, path string, storageKey string, boundBackendName string, boundBucketName string, tenantID pgtype.UUID, owingStates []string) (int64, error)
 	// ObjectVersion queries — immutable history rows. Populated by the
 	// promotion path when the parent bucket has versioning_enabled = true.
-	InsertObjectVersion(ctx context.Context, iD pgtype.UUID, objectID pgtype.UUID, isDeleteMarker bool, storagePath string, sizeBytes *int64, etag *string, checksumAlgorithm int16, checksum *string, checksumPartSizeBytes *int64, contentType *string, metadata []byte, tags []byte) error
+	InsertObjectVersion(ctx context.Context, iD pgtype.UUID, objectID pgtype.UUID, isDeleteMarker bool, sizeBytes *int64, etag *string, checksumAlgorithm int16, checksum *string, checksumPartSizeBytes *int64, contentType *string, metadata []byte, tags []byte) error
 	// Purge debt: the retry handle for bytes whose DB row is already gone.
 	// See ADR-0017 and migrations/001_initial_schema.sql: storage_path is
 	// denormalised here because the object row is gone before the purge runs.
