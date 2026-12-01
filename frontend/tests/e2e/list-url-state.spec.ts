@@ -86,7 +86,11 @@ test("a list remembers its facet choice until it is cleared", async ({
   await gotoSettled(page, "/users?state=disabled");
   await expect(page).toHaveURL(/[?&]state=disabled(&|$)/);
 
+  // Cleared before the next visit reloads the page under the write: a
+  // navigation cancels a request still in flight.
+  const cleared = page.waitForResponse((r) => r.url().endsWith(UPDATE_MINE));
   await clear.first().click();
+  await cleared;
   await expect(saved).toBeHidden();
   await gotoSettled(page, "/users");
   await expect(
