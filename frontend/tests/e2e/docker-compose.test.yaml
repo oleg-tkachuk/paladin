@@ -159,7 +159,10 @@ services:
       # fails without it.
       - "${PALADIN_E2E_PORT_S3:-9000}:8333"
 
-  # One-shot: waits for SeaweedFS and creates the bucket, then exits 0.
+  # One-shot: waits for SeaweedFS and creates the buckets, then exits 0: the
+  # shared one every object spec writes to, and the one with versioning on
+  # that the version-history specs keep to themselves
+  # (seedVersionedPhysicalBucket).
   #
   # The same image as the service above rather than a second one. MinIO needed
   # a separate mc image here because its own image carries no shell; the
@@ -170,6 +173,7 @@ services:
     restart: "no"
     environment:
       S3_BUCKET: ${PALADIN_E2E_S3_BUCKET:-paladin-e2e}
+      S3_VERSIONED_BUCKET: ${PALADIN_E2E_S3_VERSIONED_BUCKET:-paladin-e2e-versioned}
     entrypoint: ["/bin/sh", "-c"]
     command:
       # `weed shell` round-trips to the master, so it doubles as the readiness
@@ -177,20 +181,22 @@ services:
       # up" into a job that hangs until the 30-minute timeout.
       - |
         set -eu
-        ready=""
-        for i in $$(seq 1 60); do
-          if echo "s3.bucket.create -name $$S3_BUCKET" \
-              | weed shell -master seaweedfs:9333 >/dev/null 2>&1; then
-            ready=1
-            echo "bucket $$S3_BUCKET ready after $${i}s"
-            break
+        for bucket in "$$S3_BUCKET" "$$S3_VERSIONED_BUCKET"; do
+          ready=""
+          for i in $$(seq 1 60); do
+            if echo "s3.bucket.create -name $$bucket" \
+                | weed shell -master seaweedfs:9333 >/dev/null 2>&1; then
+              ready=1
+              echo "bucket $$bucket ready after $${i}s"
+              break
+            fi
+            sleep 1
+          done
+          if [ -z "$$ready" ]; then
+            echo "SeaweedFS did not create the bucket $$bucket within 60s" >&2
+            exit 1
           fi
-          sleep 1
         done
-        if [ -z "$$ready" ]; then
-          echo "SeaweedFS did not create the bucket within 60s" >&2
-          exit 1
-        fi
     depends_on:
       seaweedfs:
         condition: service_started

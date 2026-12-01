@@ -25,7 +25,7 @@ readonly RENDERED_RULES=prometheusrule.yaml
 readonly RUNBOOKS=docs/runbooks
 readonly SELECTOR='namespace="paladin"'
 # Every rule the chart ships, all enabled by default.
-readonly RULE_COUNT=14
+readonly RULE_COUNT=15
 # The lifecycle rules have no runbook of their own: their descriptions say
 # what to inspect. Every other rule links one.
 readonly LIFECYCLE_RULES=3

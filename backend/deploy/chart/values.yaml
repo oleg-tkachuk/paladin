@@ -684,6 +684,16 @@ metrics:
         window: 10m
         for: 5m
         runbook: rate-limit-failing-open.md
+      objectSideEffectsFailing:
+        enabled: true
+        severity: warning
+        # Fires when any write an object's committed transition owed — a
+        # version, a delete marker, quota, a storage cleanup — failed within
+        # `window`. The transition stands and nothing else fails, so a gap
+        # in the version history showed only in the logs.
+        window: 15m
+        for: 0m
+        runbook: object-side-effects-failing.md
       capabilityChargesRefused:
         enabled: true
         severity: warning

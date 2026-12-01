@@ -70,6 +70,26 @@ on absence.
       names: rate_limit_buckets in Postgres, or Valkey.
     {{- include "chart.alerts.runbook" (dict "ctx" . "rule" $failOpen) | nindent 4 }}
 {{- end }}
+{{- if $rules.objectSideEffectsFailing.enabled }}
+{{- $sideEffects := $rules.objectSideEffectsFailing }}
+{{- /* A write an object's committed transition owed and did not make: the
+       transition stands and the RPC succeeds, so neither the traffic nor
+       the worker alerts see it. A version history that never filled showed
+       only as a log line. */}}
+- alert: PaladinObjectSideEffectsFailing
+  expr: |
+    sum by (effect) (increase(paladin_object_side_effect_failures_total[{{ $sideEffects.window }}])) > 0
+  for: {{ $sideEffects.for }}
+  labels:
+    severity: {{ $sideEffects.severity }}
+  annotations:
+    summary: "Paladin object transitions are leaving their {{ "{{ $labels.effect }}" }} unwritten"
+    description: >-
+      Objects changed state, but the {{ "{{ $labels.effect }}" }} write their
+      transition owed failed. Check the api logs for object side effect not
+      written; the line names the object and the error.
+    {{- include "chart.alerts.runbook" (dict "ctx" . "rule" $sideEffects) | nindent 4 }}
+{{- end }}
 {{- if $rules.capabilityChargesRefused.enabled }}
 {{- $charges := $rules.capabilityChargesRefused }}
 {{- /* Occasional refusals are a cap working; a tenant refused nearly every

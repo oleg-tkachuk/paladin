@@ -361,6 +361,37 @@ tests:
                 names: rate_limit_buckets in Postgres, or Valkey.
               runbook_url: "https://github.com/oleg-tkachuk/paladin/blob/main/docs/runbooks/rate-limit-failing-open.md"
 
+  # A version write failed after its transition committed: the effect is the
+  # label, and the alert fires at once.
+  - interval: 1m
+    input_series:
+      - series: 'paladin_object_side_effect_failures_total{effect="version history"}'
+        values: "0 0 0 1 1 1 1 1 1 1 1 1"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: PaladinObjectSideEffectsFailing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              effect: version history
+            exp_annotations:
+              summary: "Paladin object transitions are leaving their version history unwritten"
+              description: >-
+                Objects changed state, but the version history write their
+                transition owed failed. Check the api logs for object side effect not
+                written; the line names the object and the error.
+              runbook_url: "https://github.com/oleg-tkachuk/paladin/blob/main/docs/runbooks/object-side-effects-failing.md"
+
+  # The counter holds still past the window: nothing failed recently.
+  - interval: 1m
+    input_series:
+      - series: 'paladin_object_side_effect_failures_total{effect="quota usage"}'
+        values: "4x40"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: PaladinObjectSideEffectsFailing
+        exp_alerts: []
+
   # Neither fail-open counter nor the degraded counter moves.
   - interval: 1m
     input_series:

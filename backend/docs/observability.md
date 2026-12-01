@@ -52,6 +52,7 @@ Instruments defined in `internal/metrics`:
 | `paladin_login_attempts_total` | counter | sign-ins, by method and outcome |
 | `paladin_idempotency_lookups_total` | counter | idempotency-key lookups, by result |
 | `paladin_object_lock_operations_total` | counter | object-lock changes |
+| `paladin_object_side_effect_failures_total` | counter | writes a committed object transition owed and did not make, by `effect` ([runbook](../../docs/runbooks/object-side-effects-failing.md)) |
 | `paladin_resource_name_shape_total` | counter | collection names resolved, by shape ([canonical-resource-names.md](canonical-resource-names.md)) |
 | `paladin_worker_runs_total` | counter | background job runs, by job and outcome |
 | `paladin_worker_run_duration_seconds` | histogram | background job duration |
