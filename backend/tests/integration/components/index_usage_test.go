@@ -8,6 +8,8 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/oleg-tkachuk/paladin/backend/tests/objectrow"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -145,9 +147,9 @@ func TestIndexUsage_MultipartReaper(t *testing.T) {
 		mustExec(t, ctx, pool,
 			`INSERT INTO multipart_uploads
 			   (id, tenant_id, object_id, storage_upload_id, part_size_bytes,
-			    total_parts, bucket_id, initiated_by_subject, initiated_by_kind, created_at)
+			    total_parts, bucket_id, initiated_by_subject, initiated_by_kind, created_at, storage_key)
 			 SELECT $1, o.tenant_id, $2, 's3-upload', 5242880, 4, c.bucket_id,
-			        'test', 'user', now() - make_interval(hours => $3)
+			        'test', 'user', now() - make_interval(hours => $3), (SELECT storage_key FROM objects WHERE id = $2)
 			   FROM objects o JOIN collections c ON c.id = o.collection_id
 			  WHERE o.id = $2`, uuid.NewV7(), oid, i%200)
 	}
@@ -309,11 +311,11 @@ func seedObjectsUnder(t *testing.T, ctx context.Context, pool *pgxpool.Pool, f f
 	mustExec(t, ctx, pool, `
 		INSERT INTO objects (id, tenant_id, collection_id, path, state,
 		                     content_type, checksum_algorithm, size_bytes,
-		                     upload_bucket_id, placement_bucket_id)
+		                     upload_bucket_id, placement_bucket_id, storage_key)
 		SELECT gen_random_uuid(), $1, c.id, 'k-' || g, $3::object_state,
 		       'application/octet-stream', 0, 100,
 		       CASE WHEN $3::object_state = 'PENDING' THEN c.bucket_id END,
-		       CASE WHEN $3::object_state <> 'PENDING' THEN c.bucket_id END
+		       CASE WHEN $3::object_state <> 'PENDING' THEN c.bucket_id END, `+objectrow.EarlierKey("$1", "c.name", "'k-' || g")+`
 		  FROM generate_series(1, $4) AS g
 		 CROSS JOIN collections c
 		 WHERE c.tenant_id = $1 AND c.name = $2`,

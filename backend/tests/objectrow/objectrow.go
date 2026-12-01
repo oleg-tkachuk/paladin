@@ -19,6 +19,8 @@ import (
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 )
 
 // The object states a fixture names, as object_state spells them.
@@ -75,16 +77,26 @@ type Row struct {
 	// write, and the reconciler has yet to settle it.
 	Unsettled bool
 	// StorageKey is the path the row records for its bytes (ADR-0052); empty
-	// takes the one the insert trigger fills.
+	// takes the earlier layout's (EarlierKey), as a row created before rows
+	// took keys of their own holds.
 	StorageKey string
 }
 
 // ErrNoCollection is a Row whose collection matched no row.
 var ErrNoCollection = errors.New("objectrow: no such collection")
 
+// EarlierKey is SQL for the key a row of the earlier layout holds: its
+// tenant, its collection as one segment and its path, as storagepath.Compose
+// builds them (ADR-0052). tenant, collection and path are SQL expressions.
+func EarlierKey(tenant, collection, path string) string {
+	return "((" + tenant + ")::uuid::text || '" + storagepath.Separator + "' || replace(" + collection +
+		", '" + storagepath.Separator + "', '" + storagepath.CollectionSegmentSeparator + "') || '" +
+		storagepath.Separator + "' || " + path + ")"
+}
+
 // insertSQL inserts one row, its collection resolved by id or by name under
 // the tenant, its anchor and placement following its state.
-const insertSQL = `
+var insertSQL = `
 INSERT INTO objects (
     id, tenant_id, collection_id, path, state, content_type, checksum_algorithm,
     checksum, size_bytes, etag, tags, metadata, created_at, committed_at,
@@ -96,7 +108,7 @@ SELECT $1, c.tenant_id, c.id, $4, $5::object_state, $6, $7,
        $15, $16, $17, $18,
        CASE WHEN $5::object_state = 'PENDING' OR $20::bool THEN COALESCE($19::uuid, c.bucket_id) END,
        CASE WHEN $5::object_state <> 'PENDING' THEN COALESCE($19::uuid, c.bucket_id) END,
-       $22
+       COALESCE($22, ` + EarlierKey("c.tenant_id", "c.name", "$4") + `)
   FROM collections c
  WHERE c.tenant_id = $2
    AND (($3::uuid IS NOT NULL AND c.id = $3::uuid) OR ($3::uuid IS NULL AND c.name = $21))

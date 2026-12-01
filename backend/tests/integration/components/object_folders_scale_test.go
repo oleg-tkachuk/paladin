@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/oleg-tkachuk/paladin/backend/tests/objectrow"
+
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/adapters"
@@ -57,10 +59,10 @@ func TestFolderListingScale(t *testing.T) {
 
 	start := time.Now()
 	mustExec(t, ctx, admin, `
-		INSERT INTO objects (tenant_id, collection_id, path, state, content_type, placement_bucket_id)
+		INSERT INTO objects (tenant_id, collection_id, path, state, content_type, placement_bucket_id, storage_key)
 		SELECT $1, c.id,
 		       'd' || (i % $3) || '/s' || ((i / $3) % $4) || '/o' || i,
-		       'AVAILABLE', 'text/plain', c.bucket_id
+		       'AVAILABLE', 'text/plain', c.bucket_id, `+objectrow.EarlierKey("$1", "c.name", "'d' || (i % $3) || '/s' || ((i / $3) % $4) || '/o' || i")+`
 		  FROM collections c, generate_series(1, $2) AS i
 		 WHERE c.tenant_id = $1 AND c.name = $5`,
 		tenant, objects, rootFolders, subFolders, scaleCollection)
@@ -109,8 +111,8 @@ func TestFolderListingScale(t *testing.T) {
 		t.Helper()
 		begin := time.Now()
 		mustExec(t, ctx, admin, `
-			INSERT INTO objects (tenant_id, collection_id, path, state, content_type, placement_bucket_id)
-			SELECT $1, c.id, 'w/o' || i, 'AVAILABLE', 'text/plain', c.bucket_id
+			INSERT INTO objects (tenant_id, collection_id, path, state, content_type, placement_bucket_id, storage_key)
+			SELECT $1, c.id, 'w/o' || i, 'AVAILABLE', 'text/plain', c.bucket_id, `+objectrow.EarlierKey("$1", "c.name", "'w/o' || i")+`
 			  FROM collections c, generate_series($2::int, $2::int + $3::int - 1) AS i
 			 WHERE c.tenant_id = $1 AND c.name = $4`,
 			tenant, from, writeBatch, scaleCollection)

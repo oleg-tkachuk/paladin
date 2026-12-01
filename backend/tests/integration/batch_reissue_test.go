@@ -9,6 +9,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/oleg-tkachuk/paladin/backend/tests/objectrow"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/batchh"
@@ -241,9 +243,9 @@ func TestBatchExecutor_ReissuedCopyAdoptsADeadRunsPendingRow(t *testing.T) {
 		id := uuid.New()
 		if _, err := h.PoolMigrate.Exec(ctx, `
 			INSERT INTO objects (id, tenant_id, collection_id, upload_bucket_id, path, state, content_type,
-			                     checksum_algorithm, size_bytes, presign_expires_at, created_by_operation)
+			                     checksum_algorithm, size_bytes, presign_expires_at, created_by_operation, storage_key)
 			SELECT $1, $2, c.id, c.bucket_id, $3, 'PENDING', 'application/octet-stream', 1, 100,
-			       now() + interval '1 minute', $4
+			       now() + interval '1 minute', $4, `+objectrow.EarlierKey("$2", "c.name", "$3")+`
 			  FROM collections c WHERE c.tenant_id = $2 AND c.name = 'dst'`,
 			id, tenantID, key, creator); err != nil {
 			t.Fatalf("insert pending copy: %v", err)

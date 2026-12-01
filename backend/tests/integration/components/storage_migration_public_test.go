@@ -11,6 +11,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/oleg-tkachuk/paladin/backend/tests/objectrow"
+
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -156,8 +158,8 @@ func (f publicMigrationFixture) addCollection(t *testing.T, ctx context.Context,
 		 WHERE sb.name = $3 AND b.name = $4`,
 		f.tenant, name, f.backend, bucket, public, cacheControl)
 	const key, size = "obj-1", int64(42)
-	mustExec(t, ctx, f.pool, `INSERT INTO objects (tenant_id, collection_id, path, state, content_type, size_bytes, placement_bucket_id)
-		SELECT $1, c.id, $3, 'AVAILABLE', 'image/png', $4, c.bucket_id FROM collections c
+	mustExec(t, ctx, f.pool, `INSERT INTO objects (tenant_id, collection_id, path, state, content_type, size_bytes, placement_bucket_id, storage_key)
+		SELECT $1, c.id, $3, 'AVAILABLE', 'image/png', $4, c.bucket_id, `+objectrow.EarlierKey("$1", "c.name", "$3")+` FROM collections c
 		 WHERE c.tenant_id = $1 AND c.name = $2`,
 		f.tenant, name, key, size)
 	f.store.put(worker.CopyLocation{BackendID: f.backend, TenantID: f.tenant, Bucket: bucket, Collection: name, Key: key, Path: pathOf(f.tenant, name, key)}, size)

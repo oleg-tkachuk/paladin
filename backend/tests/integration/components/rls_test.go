@@ -8,6 +8,8 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/oleg-tkachuk/paladin/backend/tests/objectrow"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -145,8 +147,8 @@ func TestRLSTenantIsolation(t *testing.T) {
 			// the RLS WITH CHECK (tenant_id must equal the GUC) can reject
 			// this — proving the policy, not a constraint, is the gate.
 			_, err := tx.Exec(ctx,
-				`INSERT INTO objects (id, tenant_id, collection_id, path, state, content_type, checksum_algorithm, upload_bucket_id)
-				 VALUES ($1, $2, $3, 'rls-probe', 'PENDING', 'application/octet-stream', 0, $4)`, uuid.NewV7(), fB.tenantID, fB.collectionID, bucketB)
+				`INSERT INTO objects (id, tenant_id, collection_id, path, state, content_type, checksum_algorithm, upload_bucket_id, storage_key)
+				 VALUES ($1, $2, $3, 'rls-probe', 'PENDING', 'application/octet-stream', 0, $4, `+objectrow.EarlierKey("$2", "(SELECT name FROM collections WHERE id = $3)", "'rls-probe'")+`)`, uuid.NewV7(), fB.tenantID, fB.collectionID, bucketB)
 			if err == nil {
 				t.Fatal("cross-tenant INSERT succeeded — WITH CHECK not enforced")
 			}
@@ -160,8 +162,8 @@ func TestRLSTenantIsolation(t *testing.T) {
 	t.Run("WITH CHECK allows own-tenant INSERT", func(t *testing.T) {
 		asApp(t, fA.tenantID.String(), func(tx pgx.Tx) {
 			_, err := tx.Exec(ctx,
-				`INSERT INTO objects (id, tenant_id, collection_id, path, state, content_type, checksum_algorithm, upload_bucket_id)
-				 VALUES ($1, $2, $3, 'rls-ok', 'PENDING', 'application/octet-stream', 0, $4)`, uuid.NewV7(), fA.tenantID, fA.collectionID, bucketA)
+				`INSERT INTO objects (id, tenant_id, collection_id, path, state, content_type, checksum_algorithm, upload_bucket_id, storage_key)
+				 VALUES ($1, $2, $3, 'rls-ok', 'PENDING', 'application/octet-stream', 0, $4, `+objectrow.EarlierKey("$2", "(SELECT name FROM collections WHERE id = $3)", "'rls-ok'")+`)`, uuid.NewV7(), fA.tenantID, fA.collectionID, bucketA)
 			if err != nil {
 				t.Fatalf("own-tenant INSERT rejected: %v", err)
 			}

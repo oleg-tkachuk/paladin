@@ -56,9 +56,9 @@ func TestObjectRowsArePlacedAndAnchored(t *testing.T) {
 	insert := func(state string, anchored, placed bool) error {
 		_, err := pool.Exec(ctx, `
 			INSERT INTO objects (tenant_id, collection_id, path, state, content_type,
-			                     upload_bucket_id, placement_bucket_id)
+			                     upload_bucket_id, placement_bucket_id, storage_key)
 			SELECT c.tenant_id, c.id, $2, $3::object_state, 'text/plain',
-			       CASE WHEN $4 THEN c.bucket_id END, CASE WHEN $5 THEN c.bucket_id END
+			       CASE WHEN $4 THEN c.bucket_id END, CASE WHEN $5 THEN c.bucket_id END, `+objectrow.EarlierKey("c.tenant_id", "c.name", "$2")+`
 			  FROM collections c WHERE c.id = $1`,
 			f.collectionID, "k-"+uuid.New().String()[:8], state, anchored, placed)
 		return err

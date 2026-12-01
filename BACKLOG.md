@@ -494,26 +494,6 @@ the same commit. Treat this file like a runtime invariant.
 
 ---
 
-## Data-plane handlers
-
-### The referees of a shared storage key outlive the sharing
-
-- **Status:** Deferred — ADR-0052's stage 4; stages 1–3 are done, and every
-  object created since takes a path of its own.
-- **Reason:** no new row shares a path with another, but rows and purge
-  debts of the earlier layout remain, and a debt written before the release
-  may still name a path a live row of that layout holds. `objectpath`'s lock
-  and the purge's ownership check keep refereeing until none does, and the
-  insert triggers of migration 142 still fill a key a writer leaves out.
-- **Definition of Done:** `objectpath` and the purge drainer's and hard
-  deleter's ownership checks removed, with the `pending_purges` and
-  `pending_multipart_aborts` writers' tests showing none names a path a
-  live row holds; the fill triggers of migration 142 dropped and every
-  insert of `objects`, `multipart_uploads` and `pending_purges` writing
-  `storage_key` itself, the test fixtures included.
-- **Blockers:** every purge debt written before the release that changed
-  the layout has been paid or has expired.
-
 ## Database
 
 ### Index candidates considered and rejected (2026-08-18 audit)

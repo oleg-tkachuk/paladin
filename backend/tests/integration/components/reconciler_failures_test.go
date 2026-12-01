@@ -8,6 +8,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/oleg-tkachuk/paladin/backend/tests/objectrow"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
@@ -60,9 +62,9 @@ func seedOverdue(t *testing.T, ctx context.Context, pool *pgxpool.Pool, size int
 	f := seedFixture(t, ctx, pool)
 	mustExec(t, ctx, pool, `
 		INSERT INTO objects (id, tenant_id, collection_id, upload_bucket_id, path, state, content_type,
-		                     size_bytes, checksum_algorithm, presign_expires_at)
+		                     size_bytes, checksum_algorithm, presign_expires_at, storage_key)
 		SELECT $1, $2, c.id, c.bucket_id, 'k-overdue', 'PENDING', 'application/octet-stream', $4, 0,
-		       now() - interval '48 hours'
+		       now() - interval '48 hours', `+objectrow.EarlierKey("$2", "c.name", "'k-overdue'")+`
 		  FROM collections c WHERE c.tenant_id = $2 AND c.name = $3`, uuid.NewV7(), f.tenantID, f.collection, size)
 }
 

@@ -8,6 +8,8 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/oleg-tkachuk/paladin/backend/tests/objectrow"
+
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/adapters"
@@ -29,8 +31,8 @@ func TestObjectVersion_RecordedUnderRLS(t *testing.T) {
 		seedCollectionFor(t, ctx, admin, tenant, "docs")
 		var id uuid.UUID
 		if err := admin.QueryRow(ctx, `
-			INSERT INTO objects (tenant_id, collection_id, path, state, content_type, placement_bucket_id)
-			SELECT $1, c.id, 'report.txt', 'AVAILABLE', 'text/plain', c.bucket_id
+			INSERT INTO objects (tenant_id, collection_id, path, state, content_type, placement_bucket_id, storage_key)
+			SELECT $1, c.id, 'report.txt', 'AVAILABLE', 'text/plain', c.bucket_id, `+objectrow.EarlierKey("$1", "c.name", "'report.txt'")+`
 			  FROM collections c WHERE c.tenant_id = $1 AND c.name = 'docs'
 			RETURNING id`, tenant).Scan(&id); err != nil {
 			t.Fatal(err)

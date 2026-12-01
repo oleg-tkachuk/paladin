@@ -9,6 +9,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/oleg-tkachuk/paladin/backend/tests/objectrow"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/zap"
@@ -54,8 +56,8 @@ func seedPurgeDebtAt(t *testing.T, ctx context.Context, pool *pgxpool.Pool, f fi
 	id := uuid.New()
 	mustExec(t, ctx, pool, `
 		INSERT INTO pending_purges
-		  (id, tenant_id, object_id, bucket_id, collection_name, path)
-		SELECT $1, $2, $3, c.bucket_id, c.name, $5
+		  (id, tenant_id, object_id, bucket_id, collection_name, path, storage_key)
+		SELECT $1, $2, $3, c.bucket_id, c.name, $5, `+objectrow.EarlierKey("$2", "c.name", "$5")+`
 		  FROM collections c
 		 WHERE c.tenant_id = $2 AND c.name = $4`,
 		id, f.tenantID, uuid.New(), f.collection, path)

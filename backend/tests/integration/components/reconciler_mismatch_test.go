@@ -9,6 +9,8 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/oleg-tkachuk/paladin/backend/tests/objectrow"
+
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
 	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/adapters"
@@ -54,9 +56,9 @@ func TestReconcilerDiscardsBytesThatBreakTheRegistration(t *testing.T) {
 	id := uuid.NewV7()
 	mustExec(t, ctx, pool, `
 		INSERT INTO objects (id, tenant_id, collection_id, upload_bucket_id, path, state, content_type,
-		                     size_bytes, checksum_algorithm, checksum, presign_expires_at)
+		                     size_bytes, checksum_algorithm, checksum, presign_expires_at, storage_key)
 		SELECT $1, $2, c.id, c.bucket_id, 'k-wrong', 'PENDING', 'text/plain', 10, 2,
-		       '47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=', now() - interval '48 hours'
+		       '47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=', now() - interval '48 hours', `+objectrow.EarlierKey("$2", "c.name", "'k-wrong'")+`
 		  FROM collections c WHERE c.tenant_id = $2 AND c.name = $3`,
 		id, f.tenantID, f.collection)
 
@@ -88,9 +90,9 @@ func TestReconcilerDiscardsAChecksumMismatch(t *testing.T) {
 	id := uuid.NewV7()
 	mustExec(t, ctx, pool, `
 		INSERT INTO objects (id, tenant_id, collection_id, upload_bucket_id, path, state, content_type,
-		                     size_bytes, checksum_algorithm, checksum, presign_expires_at)
+		                     size_bytes, checksum_algorithm, checksum, presign_expires_at, storage_key)
 		SELECT $1, $2, c.id, c.bucket_id, 'k-sum', 'PENDING', 'text/plain', 10, 2,
-		       '47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=', now() - interval '48 hours'
+		       '47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=', now() - interval '48 hours', `+objectrow.EarlierKey("$2", "c.name", "'k-sum'")+`
 		  FROM collections c WHERE c.tenant_id = $2 AND c.name = $3`,
 		id, f.tenantID, f.collection)
 
@@ -113,8 +115,8 @@ func TestReconcilerKeepsAMismatchPendingWhileItsBytesRemain(t *testing.T) {
 	id := uuid.NewV7()
 	mustExec(t, ctx, pool, `
 		INSERT INTO objects (id, tenant_id, collection_id, upload_bucket_id, path, state, content_type,
-		                     size_bytes, checksum_algorithm, presign_expires_at)
-		SELECT $1, $2, c.id, c.bucket_id, 'k-stuck', 'PENDING', 'text/plain', 10, 2, now() - interval '48 hours'
+		                     size_bytes, checksum_algorithm, presign_expires_at, storage_key)
+		SELECT $1, $2, c.id, c.bucket_id, 'k-stuck', 'PENDING', 'text/plain', 10, 2, now() - interval '48 hours', `+objectrow.EarlierKey("$2", "c.name", "'k-stuck'")+`
 		  FROM collections c WHERE c.tenant_id = $2 AND c.name = $3`,
 		id, f.tenantID, f.collection)
 
@@ -137,9 +139,9 @@ func TestReconcilerPromotesBytesThatMatchTheRegistration(t *testing.T) {
 	id := uuid.NewV7()
 	mustExec(t, ctx, pool, `
 		INSERT INTO objects (id, tenant_id, collection_id, upload_bucket_id, path, state, content_type,
-		                     size_bytes, checksum_algorithm, checksum, presign_expires_at)
+		                     size_bytes, checksum_algorithm, checksum, presign_expires_at, storage_key)
 		SELECT $1, $2, c.id, c.bucket_id, 'k-right', 'PENDING', 'text/plain', 10, 2,
-		       '47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=', now() - interval '48 hours'
+		       '47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=', now() - interval '48 hours', `+objectrow.EarlierKey("$2", "c.name", "'k-right'")+`
 		  FROM collections c WHERE c.tenant_id = $2 AND c.name = $3`,
 		id, f.tenantID, f.collection)
 
