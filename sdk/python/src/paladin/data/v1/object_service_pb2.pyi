@@ -47,7 +47,7 @@ OBJECT_CONTENT_CATEGORY_JSON: ObjectContentCategory
 OBJECT_CONTENT_CATEGORY_OTHER: ObjectContentCategory
 
 class ObjectVersion(_message.Message):
-    __slots__ = ("name", "version_id", "object_id", "is_delete_marker", "storage_path", "size_bytes", "etag", "checksum", "content_type", "metadata", "tags", "lock", "created_at", "is_current")
+    __slots__ = ("name", "version_id", "object_id", "is_delete_marker", "size_bytes", "etag", "checksum", "content_type", "metadata", "tags", "lock", "created_at", "is_current")
     class MetadataEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -66,7 +66,6 @@ class ObjectVersion(_message.Message):
     VERSION_ID_FIELD_NUMBER: _ClassVar[int]
     OBJECT_ID_FIELD_NUMBER: _ClassVar[int]
     IS_DELETE_MARKER_FIELD_NUMBER: _ClassVar[int]
-    STORAGE_PATH_FIELD_NUMBER: _ClassVar[int]
     SIZE_BYTES_FIELD_NUMBER: _ClassVar[int]
     ETAG_FIELD_NUMBER: _ClassVar[int]
     CHECKSUM_FIELD_NUMBER: _ClassVar[int]
@@ -80,7 +79,6 @@ class ObjectVersion(_message.Message):
     version_id: str
     object_id: str
     is_delete_marker: bool
-    storage_path: str
     size_bytes: int
     etag: str
     checksum: _types_pb2.ChecksumDigest
@@ -90,7 +88,7 @@ class ObjectVersion(_message.Message):
     lock: _types_pb2.ObjectLockState
     created_at: _timestamp_pb2.Timestamp
     is_current: bool
-    def __init__(self, name: _Optional[str] = ..., version_id: _Optional[str] = ..., object_id: _Optional[str] = ..., is_delete_marker: _Optional[bool] = ..., storage_path: _Optional[str] = ..., size_bytes: _Optional[int] = ..., etag: _Optional[str] = ..., checksum: _Optional[_Union[_types_pb2.ChecksumDigest, _Mapping]] = ..., content_type: _Optional[str] = ..., metadata: _Optional[_Mapping[str, str]] = ..., tags: _Optional[_Mapping[str, str]] = ..., lock: _Optional[_Union[_types_pb2.ObjectLockState, _Mapping]] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., is_current: _Optional[bool] = ...) -> None: ...
+    def __init__(self, name: _Optional[str] = ..., version_id: _Optional[str] = ..., object_id: _Optional[str] = ..., is_delete_marker: _Optional[bool] = ..., size_bytes: _Optional[int] = ..., etag: _Optional[str] = ..., checksum: _Optional[_Union[_types_pb2.ChecksumDigest, _Mapping]] = ..., content_type: _Optional[str] = ..., metadata: _Optional[_Mapping[str, str]] = ..., tags: _Optional[_Mapping[str, str]] = ..., lock: _Optional[_Union[_types_pb2.ObjectLockState, _Mapping]] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., is_current: _Optional[bool] = ...) -> None: ...
 
 class ListObjectVersionsRequest(_message.Message):
     __slots__ = ("parent", "page")

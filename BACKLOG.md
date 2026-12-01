@@ -514,19 +514,6 @@ the same commit. Treat this file like a runtime invariant.
 - **Blockers:** every purge debt written before the release that changed
   the layout has been paid or has expired.
 
-### `ObjectVersion.storage_path` holds the key, not a storage path
-
-- **Status:** Deferred.
-- **Reason:** `object_versions.storage_path` is filled with the object's
-  client key (`version_handler.go`), while the schema comment and the field's
-  name promise the composed storage path. Versions share the object's bytes
-  (ADR-0051), so the field names no storage location of its own.
-- **Definition of Done:** decided whether the field reports the object row's
-  `storage_key` or is removed from the contract, and the column, the proto
-  field and the console's version details agree with it.
-- **Blockers:** ADR-0052's stage 2, after which the object's key and its
-  storage path differ in shape.
-
 ## Database
 
 ### Index candidates considered and rejected (2026-08-18 audit)

@@ -34,8 +34,8 @@ func TestHardDeleteHonoursALockOnAnOlderVersion(t *testing.T) {
 			lock.apply(t, ctx, f, f.versionID)
 			newer := uuid.NewV7()
 			mustExec(t, ctx, f.pool,
-				`INSERT INTO object_versions (id, tenant_id, object_id, storage_path)
-				 VALUES ($1, $2, $3, 'tenant/docs/report.pdf')`, newer, f.tenant, f.objectID)
+				`INSERT INTO object_versions (id, tenant_id, object_id)
+				 VALUES ($1, $2, $3)`, newer, f.tenant, f.objectID)
 			mustExec(t, ctx, f.pool,
 				`UPDATE objects SET current_version_id = $2 WHERE id = $1`, f.objectID, newer)
 
@@ -121,8 +121,8 @@ func TestHardDeleterTakesTheObjectOnceAnOlderHoldIsReleased(t *testing.T) {
 	}
 	newer := uuid.NewV7()
 	mustExec(t, ctx, f.pool,
-		`INSERT INTO object_versions (id, tenant_id, object_id, storage_path)
-		 VALUES ($1, $2, $3, 'tenant/docs/report.pdf')`, newer, f.tenant, f.objectID)
+		`INSERT INTO object_versions (id, tenant_id, object_id)
+		 VALUES ($1, $2, $3)`, newer, f.tenant, f.objectID)
 	mustExec(t, ctx, f.pool,
 		`UPDATE objects SET current_version_id = $2, state = 'DELETED',
 		        terminated_at = now() - interval '365 days'

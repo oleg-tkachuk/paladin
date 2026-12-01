@@ -72,9 +72,6 @@ export function VersionDetailsDialog({
           <RecordField label="Checksum" mono>
             {checksumDisplay(version.checksum, false)}
           </RecordField>
-          <RecordField label="S3 key" mono>
-            {version.storagePath || "—"}
-          </RecordField>
           <RecordField label="Delete marker">
             {version.isDeleteMarker ? "yes" : "no"}
           </RecordField>

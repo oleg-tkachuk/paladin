@@ -370,7 +370,6 @@ func (h *VersionHandler) OnPromote(ctx context.Context, obj Object) error {
 	if err := h.RecordPromotion(ctx, ObjectVersion{
 		VersionID:             versionID,
 		ObjectID:              obj.ObjectID,
-		StoragePath:           obj.Key,
 		SizeBytes:             obj.SizeBytes,
 		ETag:                  obj.ETag,
 		ChecksumAlgo:          obj.ChecksumAlgo,
@@ -496,7 +495,6 @@ func (h *VersionHandler) OnSoftDelete(ctx context.Context, obj Object) error {
 		VersionID:      uuid.NewV7(),
 		ObjectID:       obj.ObjectID,
 		IsDeleteMarker: true,
-		StoragePath:    obj.Key,
 		ContentType:    obj.ContentType,
 	})
 }

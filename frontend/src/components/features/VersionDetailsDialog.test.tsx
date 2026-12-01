@@ -13,7 +13,6 @@ const VERSION = {
   sizeBytes: 2048n,
   contentType: "application/json",
   etag: "etag-1",
-  storagePath: "buckets/b/key-1",
   metadata: { owner: "ops" },
   tags: {},
 } as unknown as ObjectVersion;
@@ -27,7 +26,8 @@ describe("VersionDetailsDialog", () => {
     expect(dialog).toHaveAccessibleDescription("v-0001");
     expect(within(dialog).getByText("current")).toBeInTheDocument();
     expect(within(dialog).getByText(VERSION.name)).toHaveClass("break-all");
-    expect(within(dialog).getByText("buckets/b/key-1")).toBeInTheDocument();
+    // A version keeps no bytes of its own, so it names no storage key.
+    expect(within(dialog).queryByText("S3 key")).not.toBeInTheDocument();
     expect(within(dialog).getByText("owner = ops")).toBeInTheDocument();
   });
 

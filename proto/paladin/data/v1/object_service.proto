@@ -147,7 +147,9 @@ message ObjectVersion {
   string version_id = 2;
   string object_id = 3;
   bool is_delete_marker = 4;
-  string storage_path = 5;
+  // A version keeps no bytes of its own; the object's placement names them.
+  reserved 5;
+  reserved "storage_path";
   int64 size_bytes = 6;
   string etag = 7;
   ChecksumDigest checksum = 8;

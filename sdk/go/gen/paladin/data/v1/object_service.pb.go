@@ -164,7 +164,6 @@ type ObjectVersion struct {
 	VersionId      string                 `protobuf:"bytes,2,opt,name=version_id,json=versionId,proto3" json:"version_id,omitempty"`
 	ObjectId       string                 `protobuf:"bytes,3,opt,name=object_id,json=objectId,proto3" json:"object_id,omitempty"`
 	IsDeleteMarker bool                   `protobuf:"varint,4,opt,name=is_delete_marker,json=isDeleteMarker,proto3" json:"is_delete_marker,omitempty"`
-	StoragePath    string                 `protobuf:"bytes,5,opt,name=storage_path,json=storagePath,proto3" json:"storage_path,omitempty"`
 	SizeBytes      int64                  `protobuf:"varint,6,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
 	Etag           string                 `protobuf:"bytes,7,opt,name=etag,proto3" json:"etag,omitempty"`
 	Checksum       *ChecksumDigest        `protobuf:"bytes,8,opt,name=checksum,proto3" json:"checksum,omitempty"`
@@ -234,13 +233,6 @@ func (x *ObjectVersion) GetIsDeleteMarker() bool {
 		return x.IsDeleteMarker
 	}
 	return false
-}
-
-func (x *ObjectVersion) GetStoragePath() string {
-	if x != nil {
-		return x.StoragePath
-	}
-	return ""
 }
 
 func (x *ObjectVersion) GetSizeBytes() int64 {
@@ -2201,14 +2193,13 @@ var File_paladin_data_v1_object_service_proto protoreflect.FileDescriptor
 
 const file_paladin_data_v1_object_service_proto_rawDesc = "" +
 	"\n" +
-	"$paladin/data/v1/object_service.proto\x12\x0fpaladin.data.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1dpaladin/common/v1/facet.proto\x1a\"paladin/common/v1/pagination.proto\x1a paladin/common/v1/resource.proto\x1a\x1bpaladin/data/v1/types.proto\x1a\x1fgoogle/api/field_behavior.proto\"\xd7\x05\n" +
+	"$paladin/data/v1/object_service.proto\x12\x0fpaladin.data.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1dpaladin/common/v1/facet.proto\x1a\"paladin/common/v1/pagination.proto\x1a paladin/common/v1/resource.proto\x1a\x1bpaladin/data/v1/types.proto\x1a\x1fgoogle/api/field_behavior.proto\"\xc8\x05\n" +
 	"\rObjectVersion\x12\x17\n" +
 	"\x04name\x18\x01 \x01(\tB\x03\xe0A\bR\x04name\x12\x1d\n" +
 	"\n" +
 	"version_id\x18\x02 \x01(\tR\tversionId\x12\x1b\n" +
 	"\tobject_id\x18\x03 \x01(\tR\bobjectId\x12(\n" +
-	"\x10is_delete_marker\x18\x04 \x01(\bR\x0eisDeleteMarker\x12!\n" +
-	"\fstorage_path\x18\x05 \x01(\tR\vstoragePath\x12\x1d\n" +
+	"\x10is_delete_marker\x18\x04 \x01(\bR\x0eisDeleteMarker\x12\x1d\n" +
 	"\n" +
 	"size_bytes\x18\x06 \x01(\x03R\tsizeBytes\x12\x12\n" +
 	"\x04etag\x18\a \x01(\tR\x04etag\x12;\n" +
@@ -2227,7 +2218,7 @@ const file_paladin_data_v1_object_service_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a7\n" +
 	"\tTagsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"p\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01J\x04\b\x05\x10\x06R\fstorage_path\"p\n" +
 	"\x19ListObjectVersionsRequest\x12\x1f\n" +
 	"\x06parent\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06parent\x122\n" +
 	"\x04page\x18\x02 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04page\"\x8d\x01\n" +

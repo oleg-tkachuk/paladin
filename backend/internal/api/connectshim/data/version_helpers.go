@@ -37,7 +37,6 @@ func versionToProto(parent paladin.ObjectName, v *objecth.ObjectVersion) *pb.Obj
 		VersionId:      v.VersionID.String(),
 		ObjectId:       v.ObjectID.String(),
 		IsDeleteMarker: v.IsDeleteMarker,
-		StoragePath:    v.StoragePath,
 		SizeBytes:      v.SizeBytes,
 		Etag:           v.ETag,
 		ContentType:    v.ContentType,

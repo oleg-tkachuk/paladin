@@ -632,7 +632,6 @@ type ObjectVersion struct {
 	TenantID              pgtype.UUID        `json:"tenant_id"`
 	ObjectID              pgtype.UUID        `json:"object_id"`
 	IsDeleteMarker        bool               `json:"is_delete_marker"`
-	StoragePath           string             `json:"storage_path"`
 	SizeBytes             *int64             `json:"size_bytes"`
 	Etag                  *string            `json:"etag"`
 	ChecksumAlgorithm     int16              `json:"checksum_algorithm"`
