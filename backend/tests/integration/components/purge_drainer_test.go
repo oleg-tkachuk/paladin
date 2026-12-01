@@ -30,10 +30,13 @@ type scriptedDeleter struct {
 	failures int
 	calls    int
 	err      error
+	// paths are the paths it was asked to delete, in order.
+	paths []storagepath.Path
 }
 
-func (d *scriptedDeleter) DeleteObject(context.Context, string, string, storagepath.Path) error {
+func (d *scriptedDeleter) DeleteObject(_ context.Context, _, _ string, path storagepath.Path) error {
 	d.calls++
+	d.paths = append(d.paths, path)
 	if d.calls <= d.failures {
 		return d.err
 	}

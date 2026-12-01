@@ -858,27 +858,6 @@ func (r *ObjectRepo) SettlePurgeTx(ctx context.Context, tx pgx.Tx, purgeID uuid.
 	return nil
 }
 
-// PurgeBytesTx decides the purge under the path lock (package objectpath).
-func (r *ObjectRepo) PurgeBytesTx(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, collection, key string, deleteBytes func() error) (bool, error) {
-	verdict, err := objectpath.Check(ctx, r.q.WithTx(tx), tenantID, collection, key)
-	if err != nil {
-		return false, fmt.Errorf("purge path check: %w", err)
-	}
-	switch verdict {
-	case objectpath.Delete:
-		if err := deleteBytes(); err != nil {
-			return false, err
-		}
-		return true, nil
-	case objectpath.Superseded, objectpath.Unaddressable:
-		// Unaddressable: a key from before the key contract; its debt
-		// settles without a delete.
-		return true, nil
-	default:
-		return false, nil
-	}
-}
-
 func hardDeleteObject(ctx context.Context, q *sqlc.Queries, tenantID, objectID uuid.UUID, expectedVersion int64) error {
 	rows, err := q.HardDeleteObject(ctx, pgUUID(tenantID), pgUUID(objectID), expectedVersion)
 	if err != nil {

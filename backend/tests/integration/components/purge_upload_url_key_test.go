@@ -23,6 +23,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/config"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
 	"github.com/oleg-tkachuk/paladin/backend/internal/storage/s3adapter"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/adapters"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
@@ -31,10 +32,12 @@ import (
 // A deleted object's upload URL can still write its key until it expires
 // (ADR-0051, amendment of 2026-11-28). The delete owes the key to the purge
 // drainer, which deletes it once the URL has expired by the write-settle
-// grace, unless a newer object owns the key in that bucket.
+// grace. The key was the deleted row's own (ADR-0052): a newer object at the
+// path has a key of its own, so nothing a newer row holds is deleted.
 
 const (
-	// urlKeyPath is the path the deleted object and its successor share.
+	// urlKeyPath is the path the deleted object and its successor share; each
+	// row's bytes are at a key of its own under it (urlKeyRowPath).
 	urlKeyPath = "k-url"
 	// urlKeyTTL is how long the test's upload URLs are valid: long enough
 	// that each PUT through one lands before it expires.
@@ -76,11 +79,21 @@ type signedPut struct {
 	expires time.Time
 }
 
-func (s urlKeyStore) sign(t *testing.T, ctx context.Context, body []byte) signedPut {
+// urlKeyRowPath is where the row id's bytes are: a key of its own under
+// urlKeyPath, as every new row's (ADR-0052).
+func urlKeyRowPath(f fixture, id uuid.UUID) storagepath.Path {
+	p, err := storagepath.RowPath(f.tenantID, id, urlKeyPath)
+	if err != nil {
+		panic(err)
+	}
+	return p
+}
+
+func (s urlKeyStore) sign(t *testing.T, ctx context.Context, path storagepath.Path, body []byte) signedPut {
 	t.Helper()
 	sum := sha256.Sum256(body)
 	u, h, exp, err := s.objects.PresignPut(ctx, objecth.PresignPutArgs{
-		BackendID: s.f.backend, Path: pathOf(s.f.tenantID, s.f.collection, urlKeyPath), Bucket: s.f.bucket, ContentType: urlKeyContentType,
+		BackendID: s.f.backend, Path: path, Bucket: s.f.bucket, ContentType: urlKeyContentType,
 		SizeBytes: int64(len(body)), ChecksumAlgo: checksum.SHA256,
 		ChecksumValue: base64.StdEncoding.EncodeToString(sum[:]), TTL: urlKeyTTL,
 	})
@@ -109,10 +122,10 @@ func (p signedPut) put(t *testing.T, ctx context.Context) (int, string) {
 	return resp.StatusCode, resp.Header.Get("ETag")
 }
 
-// etag is the ETag the bucket holds at urlKeyPath, or "" when the key is gone.
-func (s urlKeyStore) etag(t *testing.T, ctx context.Context) string {
+// etag is the ETag the bucket holds at path, or "" when the key is gone.
+func (s urlKeyStore) etag(t *testing.T, ctx context.Context, path storagepath.Path) string {
 	t.Helper()
-	etag, _, _, _, err := s.objects.Head(ctx, s.f.backend, s.f.bucket, pathOf(s.f.tenantID, s.f.collection, urlKeyPath), "")
+	etag, _, _, _, err := s.objects.Head(ctx, s.f.backend, s.f.bucket, path, "")
 	if errors.Is(err, s3adapter.ErrObjectNotFound) {
 		return ""
 	}
@@ -122,17 +135,17 @@ func (s urlKeyStore) etag(t *testing.T, ctx context.Context) string {
 	return etag
 }
 
-// insertUpload registers a PENDING upload at urlKeyPath anchored to the
-// fixture's bucket, its URL expiring at expires, as UploadObject does.
-func insertUpload(t *testing.T, ctx context.Context, pool *pgxpool.Pool, f fixture, expires time.Time) uuid.UUID {
+// insertUpload registers a PENDING upload of row id at urlKeyPath, its bytes
+// at urlKeyRowPath, anchored to the fixture's bucket, its URL expiring at
+// expires, as UploadObject does.
+func insertUpload(t *testing.T, ctx context.Context, pool *pgxpool.Pool, f fixture, id uuid.UUID, expires time.Time) uuid.UUID {
 	t.Helper()
-	id := uuid.NewV7()
 	mustExec(t, ctx, pool, `
-		INSERT INTO objects (id, tenant_id, collection_id, upload_bucket_id, path, state,
+		INSERT INTO objects (id, tenant_id, collection_id, upload_bucket_id, path, storage_key, state,
 		                     content_type, checksum_algorithm, presign_expires_at)
-		SELECT $1, $2, c.id, c.bucket_id, $4, 'PENDING', $5, 0, $6
+		SELECT $1, $2, c.id, c.bucket_id, $4, $7, 'PENDING', $5, 0, $6
 		  FROM collections c WHERE c.tenant_id = $2 AND c.name = $3`,
-		id, f.tenantID, f.collection, urlKeyPath, urlKeyContentType, expires)
+		id, f.tenantID, f.collection, urlKeyPath, urlKeyContentType, expires, urlKeyRowPath(f, id).String())
 	return id
 }
 
@@ -178,8 +191,10 @@ func TestPurgeDrainerDeletesWhatADeletedObjectsURLWroteAfterItExpired(t *testing
 	pool := startPostgres(t)
 	f := seedFixture(t, ctx, pool)
 	store := startURLKeyStore(t, ctx, f)
-	url := store.sign(t, ctx, []byte("written after the delete"))
-	id := insertUpload(t, ctx, pool, f, url.expires)
+	id := uuid.NewV7()
+	key := urlKeyRowPath(f, id)
+	url := store.sign(t, ctx, key, []byte("written after the delete"))
+	insertUpload(t, ctx, pool, f, id, url.expires)
 
 	// CompleteObject discards an upload whose bytes broke its registration,
 	// while its URL is still live.
@@ -205,7 +220,7 @@ func TestPurgeDrainerDeletesWhatADeletedObjectsURLWroteAfterItExpired(t *testing
 	if status, _ := url.put(t, ctx); status != http.StatusOK {
 		t.Fatalf("PUT through the deleted object's URL answered %d, want 200", status)
 	}
-	if store.etag(t, ctx) == "" {
+	if store.etag(t, ctx, key) == "" {
 		t.Fatal("the PUT left nothing under the key")
 	}
 
@@ -217,7 +232,7 @@ func TestPurgeDrainerDeletesWhatADeletedObjectsURLWroteAfterItExpired(t *testing
 	if got := purgeRowCount(t, ctx, pool, debt); got != 1 {
 		t.Fatalf("debt rows = %d within the write-settle grace, want 1", got)
 	}
-	if store.etag(t, ctx) == "" {
+	if store.etag(t, ctx, key) == "" {
 		t.Fatal("the key was deleted within the write-settle grace")
 	}
 
@@ -225,7 +240,7 @@ func TestPurgeDrainerDeletesWhatADeletedObjectsURLWroteAfterItExpired(t *testing
 	if err := d.Sweep(ctx); err != nil {
 		t.Fatalf("sweep past the grace: %v", err)
 	}
-	if got := store.etag(t, ctx); got != "" {
+	if got := store.etag(t, ctx, key); got != "" {
 		t.Errorf("the bytes the deleted object's URL wrote are still there (ETag %s)", got)
 	}
 	if got := purgeRowCount(t, ctx, pool, debt); got != 0 {
@@ -236,17 +251,19 @@ func TestPurgeDrainerDeletesWhatADeletedObjectsURLWroteAfterItExpired(t *testing
 	}
 }
 
-// A newer object that took the path keeps its bytes. On SeaweedFS the deleted
-// object's URL cannot overwrite them (If-None-Match: *), and the drainer
-// settles the debt without a delete once the URL has expired.
-func TestPurgeDrainerKeepsTheBytesOfANewerObjectAtTheKey(t *testing.T) {
+// A newer object at the path keeps its bytes: they are at a key of its own,
+// so the deleted object's URL writes beside them and the drainer deletes only
+// what that URL wrote, once it has expired.
+func TestPurgeDrainerKeepsTheBytesOfANewerObjectAtThePath(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	pool := startPostgres(t)
 	f := seedFixture(t, ctx, pool)
 	store := startURLKeyStore(t, ctx, f)
-	oldURL := store.sign(t, ctx, []byte("the deleted object's bytes"))
-	oldID := insertUpload(t, ctx, pool, f, oldURL.expires)
+	oldID := uuid.NewV7()
+	oldKey := urlKeyRowPath(f, oldID)
+	oldURL := store.sign(t, ctx, oldKey, []byte("the deleted object's bytes"))
+	insertUpload(t, ctx, pool, f, oldID, oldURL.expires)
 
 	repo := adapters.NewObjectRepo(sqlc.New(pool), pool)
 	if err := repo.RunInTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
@@ -259,62 +276,52 @@ func TestPurgeDrainerKeepsTheBytesOfANewerObjectAtTheKey(t *testing.T) {
 		t.Fatal("the permanent delete left no debt for the key its URL can still write")
 	}
 
-	newURL := store.sign(t, ctx, []byte("the newer object's bytes"))
-	newID := insertUpload(t, ctx, pool, f, newURL.expires)
+	newID := uuid.NewV7()
+	newKey := urlKeyRowPath(f, newID)
+	newURL := store.sign(t, ctx, newKey, []byte("the newer object's bytes"))
+	insertUpload(t, ctx, pool, f, newID, newURL.expires)
 	if status, _ := newURL.put(t, ctx); status != http.StatusOK {
 		t.Fatalf("the newer object's PUT answered %d, want 200", status)
 	}
-	newETag := store.etag(t, ctx)
+	newETag := store.etag(t, ctx, newKey)
 	mustExec(t, ctx, pool, `UPDATE objects SET state = 'AVAILABLE', placement_bucket_id = upload_bucket_id, etag = $2 WHERE id = $1`,
 		newID, newETag)
-
-	if status, _ := oldURL.put(t, ctx); status != http.StatusPreconditionFailed {
-		t.Errorf("the deleted object's URL over a newer object's bytes answered %d, want %d", status, http.StatusPreconditionFailed)
+	if status, _ := oldURL.put(t, ctx); status != http.StatusOK {
+		t.Fatalf("the deleted object's PUT answered %d, want 200: its key is no other row's", status)
 	}
 
 	expireURLKeyDebt(t, ctx, pool, debt, 2*urlKeySettleGrace)
 	if err := urlKeyDrainer(pool, store.objects).Sweep(ctx); err != nil {
 		t.Fatalf("sweep: %v", err)
 	}
-	if got := store.etag(t, ctx); got != newETag {
-		t.Errorf("the key holds ETag %q after the drain, want the newer object's %q", got, newETag)
+	if got := store.etag(t, ctx, oldKey); got != "" {
+		t.Errorf("what the deleted object's URL wrote is still there (ETag %s)", got)
+	}
+	if got := store.etag(t, ctx, newKey); got != newETag {
+		t.Errorf("the newer object's key holds ETag %q after the drain, want %q", got, newETag)
 	}
 	if got := purgeRowCount(t, ctx, pool, debt); got != 0 {
-		t.Errorf("debt rows = %d, want 0: the newer object's write paid it", got)
+		t.Errorf("debt rows = %d, want 0", got)
 	}
 }
 
-// A row of the same path bound to another bucket owns no bytes in the URL's:
-// the drainer deletes what the deleted object's URL wrote there.
-func TestPurgeDrainerDeletesTheURLKeyWhenTheNewerObjectIsInAnotherBucket(t *testing.T) {
+// The drainer does not wait on a newer object at the path: not on its
+// upload, not on a storage migration's move holding its row. Its key is its
+// own, so the debt's key is deleted at once.
+func TestPurgeDrainerDoesNotWaitOnANewerObjectAtThePath(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	pool := startPostgres(t)
 	f := seedFixture(t, ctx, pool)
-	oldID := insertUpload(t, ctx, pool, f, time.Now().Add(urlKeyTTL))
+	oldID := insertUpload(t, ctx, pool, f, uuid.NewV7(), time.Now().Add(urlKeyTTL))
 	mustExec(t, ctx, pool, `DELETE FROM objects WHERE id = $1`, oldID)
 	debt, _, ok := urlKeyDebt(t, ctx, pool, oldID)
 	if !ok {
 		t.Fatal("the delete left no debt for the key its URL can still write")
 	}
-
-	// The collection is rebound; the newer object is uploaded to the other
-	// bucket.
-	other := "bkt-" + uuid.New().String()[:8]
-	mustExec(t, ctx, pool, `INSERT INTO buckets (backend_id, name, owner_tenant_id)
-		 SELECT sb.id, $2, $3 FROM storage_backends sb WHERE sb.name = $1`, f.backend, other, f.tenantID)
-	mustExec(t, ctx, pool, `UPDATE collections SET bucket_id = (SELECT id FROM buckets WHERE name = $2)
-		 WHERE id = $1`, f.collectionID, other)
-	newID := insertUpload(t, ctx, pool, f, time.Now().Add(urlKeyTTL))
-	mustExec(t, ctx, pool, `UPDATE objects SET state = 'AVAILABLE', placement_bucket_id = upload_bucket_id WHERE id = $1`, newID)
-
+	newID := insertUpload(t, ctx, pool, f, uuid.NewV7(), time.Now().Add(urlKeyTTL))
 	expireURLKeyDebt(t, ctx, pool, debt, 2*urlKeySettleGrace)
-	deleter := &scriptedDeleter{}
-	d := urlKeyDrainer(pool, deleter)
 
-	// A storage migration's move holds the newer object's row while it copies
-	// its bytes, perhaps into the URL's bucket, and records the placement
-	// after: the drainer leaves the key until the move is done.
 	move, err := pool.Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -323,25 +330,12 @@ func TestPurgeDrainerDeletesTheURLKeyWhenTheNewerObjectIsInAnotherBucket(t *test
 	if _, err := move.Exec(ctx, `SELECT 1 FROM objects WHERE id = $1 FOR KEY SHARE`, newID); err != nil {
 		t.Fatalf("hold the row as a move does: %v", err)
 	}
-	if err := d.Sweep(ctx); err != nil {
-		t.Fatalf("sweep during the move: %v", err)
-	}
-	if deleter.calls != 0 {
-		t.Fatalf("storage deletes = %d while a move holds the newer object, want 0", deleter.calls)
-	}
-	if got := purgeRowCount(t, ctx, pool, debt); got != 1 {
-		t.Fatalf("debt rows = %d while a move holds the newer object, want 1", got)
-	}
-	if err := move.Rollback(ctx); err != nil {
-		t.Fatal(err)
-	}
-
-	mustExec(t, ctx, pool, `UPDATE pending_purges SET next_attempt_at = now() WHERE id = $1`, debt)
-	if err := d.Sweep(ctx); err != nil {
+	deleter := &scriptedDeleter{}
+	if err := urlKeyDrainer(pool, deleter).Sweep(ctx); err != nil {
 		t.Fatalf("sweep: %v", err)
 	}
 	if deleter.calls != 1 {
-		t.Errorf("storage deletes = %d, want 1: the newer object is in another bucket", deleter.calls)
+		t.Errorf("storage deletes = %d, want 1: a newer row holds no key of the debt's", deleter.calls)
 	}
 	if got := purgeRowCount(t, ctx, pool, debt); got != 0 {
 		t.Errorf("debt rows = %d, want 0", got)
@@ -438,7 +432,7 @@ func TestEveryDeleteOfAnAnchoredObjectOwesItsURLKey(t *testing.T) {
 			if expires.IsZero() {
 				expires = live
 			}
-			id := insertUpload(t, ctx, pool, f, expires)
+			id := insertUpload(t, ctx, pool, f, uuid.NewV7(), expires)
 			if tc.prepare != "" {
 				mustExec(t, ctx, pool, tc.prepare, id)
 			}

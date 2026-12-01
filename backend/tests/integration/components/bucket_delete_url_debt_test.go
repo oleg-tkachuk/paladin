@@ -93,7 +93,7 @@ func TestDeleteBucketTakesTheDebtsOfItsUploadURLs(t *testing.T) {
 			t.Parallel()
 			pool := startPostgres(t)
 			f := seedFixture(t, ctx, pool)
-			id := insertUpload(t, ctx, pool, f, time.Now().Add(urlKeyTTL))
+			id := insertUpload(t, ctx, pool, f, uuid.NewV7(), time.Now().Add(urlKeyTTL))
 			mustExec(t, ctx, pool, `DELETE FROM objects WHERE id = $1`, id)
 			if _, _, owes := urlKeyDebt(t, ctx, pool, id); !owes {
 				t.Fatal("the delete left no debt for the key its URL can still write")
@@ -119,7 +119,7 @@ func TestDeleteBucketIsStillHeldByAnObjectsPurgeDebt(t *testing.T) {
 	pool := startPostgres(t)
 	f := seedFixture(t, ctx, pool)
 	seedPurgeDebt(t, ctx, pool, f)
-	id := insertUpload(t, ctx, pool, f, time.Now().Add(urlKeyTTL))
+	id := insertUpload(t, ctx, pool, f, uuid.NewV7(), time.Now().Add(urlKeyTTL))
 	mustExec(t, ctx, pool, `DELETE FROM objects WHERE id = $1`, id)
 	unboundFixture(t, ctx, pool, f)
 

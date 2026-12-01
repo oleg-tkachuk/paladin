@@ -219,6 +219,48 @@ func TestHardDelete_StorageFailureLeavesADebt(t *testing.T) {
 	}
 }
 
+// TestHardDelete_SettlesAnUnaddressableKeyWithoutADelete: a row's key from
+// before the key contract names no bytes of its own, so a delete could never
+// succeed. The row goes and its debt settles with no storage call, rather
+// than being retried for ever.
+func TestHardDelete_SettlesAnUnaddressableKeyWithoutADelete(t *testing.T) {
+	h := pgharness.Setup(t)
+	tenantID := mustCreateTenant(t, h.PoolMigrate, "hd-legacy")
+	mustCreateCollection(t, h.PoolMigrate, tenantID, "docs")
+	objectID := mustInsertAvailableObject(t, h.PoolMigrate, tenantID, "docs", "legacy")
+	if _, err := h.PoolMigrate.Exec(context.Background(),
+		`ALTER TABLE objects DISABLE TRIGGER objects_keep_storage_key`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.PoolMigrate.Exec(context.Background(),
+		`UPDATE objects SET storage_key = tenant_id::text || '/docs/legacy//key' WHERE id = $1`, objectID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.PoolMigrate.Exec(context.Background(),
+		`ALTER TABLE objects ENABLE TRIGGER objects_keep_storage_key`); err != nil {
+		t.Fatal(err)
+	}
+	mustSoftDeleteWithBackdate(t, h.PoolMigrate, objectID, 24*time.Hour)
+
+	storage := &recordingStorage{err: errors.New("must not be called")}
+	w := &worker.LifecycleHardDeleter{
+		Q: sqlc.New(h.PoolMigrate), Pool: h.PoolMigrate, Storage: storage,
+		TTL: time.Hour, BatchSize: 100,
+	}
+	if err := w.Sweep(context.Background()); err != nil {
+		t.Fatalf("Sweep = %v, want nil", err)
+	}
+	if len(storage.calls) != 0 {
+		t.Errorf("storage deletes = %d for a key StoredPath refuses, want 0", len(storage.calls))
+	}
+	if mustObjectExists(t, h.PoolMigrate, objectID) {
+		t.Error("row still present after the hard delete")
+	}
+	if n := pendingPurges(t, h.PoolMigrate, objectID); n != 0 {
+		t.Errorf("pending_purges rows = %d, want 0: an unaddressable debt settles", n)
+	}
+}
+
 // ─── helpers ────────────────────────────────────────────────────────
 
 type recordedDelete struct {
