@@ -1,12 +1,18 @@
 -- ObjectVersion queries — immutable history rows. Populated by the
 -- promotion path when the parent bucket has versioning_enabled = true.
 
--- name: InsertObjectVersion :exec
+-- name: InsertObjectVersion :execrows
+-- The version's tenant is its object's: read from the row in the same
+-- statement, so the pair always matches the foreign key and the RLS check.
+-- An object the session cannot see inserts nothing (zero rows).
 INSERT INTO object_versions (
-    id, object_id, is_delete_marker,
+    id, tenant_id, object_id, is_delete_marker,
     size_bytes, etag, checksum_algorithm, checksum, checksum_part_size_bytes,
     content_type, metadata, tags
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
+)
+SELECT $1, o.tenant_id, o.id, $3, $4, $5, $6, $7, $8, $9, $10, $11
+  FROM objects o
+ WHERE o.id = $2;
 
 -- name: SetObjectRetention :one
 -- Applies or extends a retention window on a version (ADR-0013).
