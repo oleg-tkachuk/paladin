@@ -97,6 +97,12 @@ var (
 	idempotencyLookups metric.Int64Counter
 	capabilityCalls    metric.Int64Counter
 	capabilitySeconds  metric.Float64Histogram
+
+	// objectSideEffectFailures counts the writes an object's transition owes
+	// after it committed — a version, a delete marker, quota, a storage
+	// cleanup — that failed. The transition stands, so nothing else fails:
+	// a version history that never filled showed only as a log line.
+	objectSideEffectFailures metric.Int64Counter
 )
 
 func init() {
@@ -169,6 +175,16 @@ func init() {
 			"Login attempts by outcome (ok|invalid_credentials|audience_denied|"+
 				"invalid_argument|error). The failure RATE is the signal — a "+
 				"credential-stuffing run is ordinary Login traffic to otelconnect."),
+	); err != nil {
+		otel.Handle(err)
+	}
+	if objectSideEffectFailures, err = meterDomain.Int64Counter(
+		ObjectSideEffectFailuresMetric,
+		metric.WithDescription(
+			"Writes an object's committed transition owed and did not make, by effect "+
+				"(version history|delete marker|quota usage|storage cleanup). Any is a "+
+				"gap the transition left behind: a version missing from the history, "+
+				"quota drifting until the reconciler, bytes left in storage."),
 	); err != nil {
 		otel.Handle(err)
 	}
@@ -339,6 +355,20 @@ func RecordLoginAttempt(ctx context.Context, outcome string) {
 		return
 	}
 	loginAttempts.Add(ctx, 1, metric.WithAttributes(attribute.String("outcome", outcome)))
+}
+
+// ObjectSideEffectFailuresMetric is the counter RecordObjectSideEffectFailure
+// adds to, as the PaladinObjectSideEffectsFailing alert queries it.
+const ObjectSideEffectFailuresMetric = "paladin_object_side_effect_failures_total"
+
+// RecordObjectSideEffectFailure counts one write an object's committed
+// transition owed and did not make. effect names which, from a closed set the
+// handlers define; nothing per object or tenant, which the log line carries.
+func RecordObjectSideEffectFailure(ctx context.Context, effect string) {
+	if objectSideEffectFailures == nil {
+		return
+	}
+	objectSideEffectFailures.Add(ctx, 1, metric.WithAttributes(attribute.String("effect", effect)))
 }
 
 // RecordIdempotencyLookup counts one key lookup by outcome:

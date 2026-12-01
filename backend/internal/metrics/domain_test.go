@@ -83,6 +83,9 @@ func TestDomainInstrumentsReachACollector(t *testing.T) {
 	if capabilitySeconds, err = newCapabilityCallDuration(meterDomain); err != nil {
 		t.Fatalf("histogram: %v", err)
 	}
+	if objectSideEffectFailures, err = meterDomain.Int64Counter(ObjectSideEffectFailuresMetric); err != nil {
+		t.Fatalf("counter: %v", err)
+	}
 
 	ctx := context.Background()
 	RecordPresign(ctx, "put", "ok", 0.012)
@@ -93,6 +96,7 @@ func TestDomainInstrumentsReachACollector(t *testing.T) {
 	RecordLoginAttempt(ctx, "invalid_credentials")
 	RecordIdempotencyLookup(ctx, "/paladin.admin.v1.TenantService/CreateTenant", "replayed")
 	RecordCapabilityCall(ctx, "verifier", "verify", CapabilityCallRefused, "expired", 0.001)
+	RecordObjectSideEffectFailure(ctx, "version history")
 
 	got := names(collect(t, reader))
 	for _, want := range []string{
@@ -107,6 +111,7 @@ func TestDomainInstrumentsReachACollector(t *testing.T) {
 		"paladin_idempotency_lookups_total",
 		"paladin_capability_calls_total",
 		"paladin_capability_call_duration_seconds",
+		ObjectSideEffectFailuresMetric,
 	} {
 		if !got[want] {
 			t.Errorf("%s never reached the collector", want)
@@ -127,6 +132,7 @@ func TestRecordingWithNilInstrumentsIsSafe(t *testing.T) {
 	loginAttempts = nil
 	idempotencyLookups = nil
 	capabilityCalls, capabilitySeconds = nil, nil
+	objectSideEffectFailures = nil
 
 	ctx := context.Background()
 	RecordPresign(ctx, "get", "ok", 1)
@@ -137,6 +143,7 @@ func TestRecordingWithNilInstrumentsIsSafe(t *testing.T) {
 	RecordLoginAttempt(ctx, "ok")
 	RecordIdempotencyLookup(ctx, "m", "miss")
 	RecordCapabilityCall(ctx, "issuer", "issue", CapabilityCallOK, "", 1)
+	RecordObjectSideEffectFailure(ctx, "quota usage")
 }
 
 // attrsOf returns the attribute sets recorded for one metric.
@@ -210,5 +217,33 @@ func TestStorageCallOmitsAnEmptyBackendID(t *testing.T) {
 	}
 	if _, ok := sets[0].Value("backend_id"); ok {
 		t.Error("an empty backend_id was recorded as a label")
+	}
+}
+
+// A side-effect failure is counted by effect alone: the object and tenant are
+// in the log line, and as labels they would be unbounded.
+func TestObjectSideEffectFailureCarriesOnlyTheEffect(t *testing.T) {
+	reader := metric.NewManualReader()
+	prev := otel.GetMeterProvider()
+	otel.SetMeterProvider(metric.NewMeterProvider(metric.WithReader(reader)))
+	t.Cleanup(func() { otel.SetMeterProvider(prev) })
+
+	meterDomain = otel.Meter("test")
+	var err error
+	if objectSideEffectFailures, err = meterDomain.Int64Counter(ObjectSideEffectFailuresMetric); err != nil {
+		t.Fatalf("counter: %v", err)
+	}
+
+	RecordObjectSideEffectFailure(context.Background(), "delete marker")
+
+	sets := attrsOf(collect(t, reader), ObjectSideEffectFailuresMetric)
+	if len(sets) != 1 {
+		t.Fatalf("want 1 datapoint, got %d", len(sets))
+	}
+	if got := sets[0].Len(); got != 1 {
+		t.Errorf("the failure carries %d attributes, want exactly 1 (effect)", got)
+	}
+	if v, ok := sets[0].Value("effect"); !ok || v.AsString() != "delete marker" {
+		t.Errorf("effect = %q (present=%v), want delete marker", v.AsString(), ok)
 	}
 }

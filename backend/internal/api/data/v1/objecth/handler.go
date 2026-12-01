@@ -2736,11 +2736,14 @@ const (
 // after the transition committed. The transition stands — undoing a
 // delivered event for a version row would be worse — but a version missing
 // from the history, or quota left drifting until the reconciler, was
-// otherwise invisible.
+// otherwise invisible. Each one is counted too, by effect, for the
+// PaladinObjectSideEffectsFailing alert: a log line alone hid a version
+// history that never filled.
 func LogSideEffect(ctx context.Context, effect string, objectID uuid.UUID, err error) {
 	if err == nil {
 		return
 	}
+	metrics.RecordObjectSideEffectFailure(ctx, effect)
 	logger.FromContext(ctx).Warn("object side effect not written",
 		zap.String("effect", effect),
 		zap.String("object_id", objectID.String()),
