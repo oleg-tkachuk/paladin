@@ -421,8 +421,74 @@ const PHYSICAL_BUCKET_DISPLAY_NAME = "E2E physical bucket";
  * grant is revoked on teardown.
  */
 export async function seedPhysicalBucket(): Promise<SeededBucket> {
+  return registerPhysicalBucket(
+    process.env.PALADIN_E2E_S3_BUCKET ?? "paladin-e2e",
+    PHYSICAL_BUCKET_DISPLAY_NAME,
+    false,
+  );
+}
+
+/** The display name the versioned physical bucket is registered under. */
+const VERSIONED_BUCKET_DISPLAY_NAME = "E2E versioned bucket";
+
+/** How long a provisioned bucket may take to become ready, and how often it
+ *  is read meanwhile. The bucket reconciler ticks every 30s on the cluster
+ *  (worker.jobs.reconciler.interval). */
+const BUCKET_READY_TIMEOUT_MS = 90_000;
+const BUCKET_READY_POLL_MS = 1_000;
+
+/** The provision_state of a bucket whose backend bucket exists. */
+const BUCKET_READY = "ready";
+
+/**
+ * A physical bucket of its own with versioning on, for the specs that read an
+ * object's version history. Versioning on the shared bucket would change
+ * what every other object spec writes there, so it stays off there.
+ *
+ * Where bytes can land differs by stack. The compose stack runs no worker,
+ * so its seaweedfs-setup container creates this bucket beside the shared
+ * one and it is registered as it is; a stack that runs the worker provisions
+ * it. Either way it is registered once and kept, like the shared bucket.
+ */
+export async function seedVersionedPhysicalBucket(): Promise<SeededBucket> {
+  const bucket = await registerPhysicalBucket(
+    process.env.PALADIN_E2E_S3_VERSIONED_BUCKET ?? "paladin-e2e-versioned",
+    VERSIONED_BUCKET_DISPLAY_NAME,
+    STACK_RUNS_WORKER,
+  );
+  const name = `storageBackends/${bucket.backendId}/buckets/${bucket.bucketId}`;
+  const deadline = Date.now() + BUCKET_READY_TIMEOUT_MS;
+  let current = await bucketAdminClient().getBucket({ name });
+  while (current.provisionState !== BUCKET_READY) {
+    if (Date.now() >= deadline) {
+      throw new Error(
+        `${name} is ${current.provisionState} ${BUCKET_READY_TIMEOUT_MS / 1000}s after it was registered`,
+      );
+    }
+    await new Promise((resolve) => setTimeout(resolve, BUCKET_READY_POLL_MS));
+    current = await bucketAdminClient().getBucket({ name });
+  }
+  if (!current.versioning?.enabled) {
+    await setBucketVersioning({
+      backendId: bucket.backendId,
+      bucketId: bucket.bucketId,
+      enabled: true,
+    });
+  }
+  return bucket;
+}
+
+/**
+ * Registers the bucket bucketId on the primary backend, owned by the platform
+ * tenant, unless an earlier test already did: provisioned on the backend when
+ * provision, registered as it is otherwise.
+ */
+async function registerPhysicalBucket(
+  bucketId: string,
+  displayName: string,
+  provision: boolean,
+): Promise<SeededBucket> {
   const backendId = "primary";
-  const bucketId = process.env.PALADIN_E2E_S3_BUCKET ?? "paladin-e2e";
   const ownerTenantId = await seedAdminTenantID();
   try {
     await bucketAdminClient().createBucket({
@@ -431,10 +497,10 @@ export async function seedPhysicalBucket(): Promise<SeededBucket> {
       bucket: {
         backendId,
         bucketId,
-        displayName: PHYSICAL_BUCKET_DISPLAY_NAME,
+        displayName,
         ownerTenantId,
       },
-      provisionOnBackend: false,
+      provisionOnBackend: provision,
     });
   } catch (e) {
     // Already registered by an earlier test in this run. The conflict
@@ -456,7 +522,7 @@ export async function seedPhysicalBucket(): Promise<SeededBucket> {
     // BUCKET_NOT_GRANTED on a collection.
     if (existing.ownerTenantId !== ownerTenantId) {
       throw new Error(
-        `seedPhysicalBucket: ${bucketId} is owned by tenant ` +
+        `registerPhysicalBucket: ${bucketId} is owned by tenant ` +
           `${existing.ownerTenantId}, not the platform tenant ${ownerTenantId}`,
       );
     }
@@ -464,7 +530,7 @@ export async function seedPhysicalBucket(): Promise<SeededBucket> {
   return {
     backendId,
     bucketId,
-    displayName: PHYSICAL_BUCKET_DISPLAY_NAME,
+    displayName,
     ownerTenantId,
   };
 }
