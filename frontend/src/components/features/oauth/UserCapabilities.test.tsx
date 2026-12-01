@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@/test/utils";
+import {
+  fireEvent,
+  rememberedFacets,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@/test/utils";
 
 const h = vi.hoisted(() => ({ list: vi.fn() }));
 vi.mock("@/lib/connect/client", () => ({
@@ -9,6 +16,12 @@ vi.mock("@/lib/connect/client", () => ({
 import { UserCapability_State } from "@/gen/paladin/iam/v1/user_service_pb";
 
 import { UserCapabilities } from "./UserCapabilities";
+import { SAVED_FACETS_LABEL } from "@/components/ui/TableToolbar";
+import { TABLE_IDS } from "@/lib/preferences/tableIds";
+import type { Lifecycle } from "@/lib/table/lifecycle";
+import { USER_CAPABILITY_FACETS } from "@/lib/userCapabilities";
+
+const REVOKED_STATE: Lifecycle = "revoked";
 
 const USER = "tenants/t1/users/u1";
 const ACTIVE = {
@@ -85,6 +98,22 @@ describe("UserCapabilities", () => {
         expect.anything(),
       ),
     );
+  });
+
+  // The list is paged on the server: the remembered choice is what it asks for.
+  it("asks for the states chosen on an earlier visit", async () => {
+    h.list.mockResolvedValue({ capabilities: [REVOKED], nextPageToken: "" });
+    render(<UserCapabilities userName={USER} own />, {
+      preferences: rememberedFacets(TABLE_IDS.userCapabilities, {
+        [USER_CAPABILITY_FACETS[0].id]: [REVOKED_STATE],
+      }),
+    });
+    await row(REVOKED.clientId);
+    expect(h.list).toHaveBeenCalledWith(
+      expect.objectContaining({ states: [UserCapability_State.REVOKED] }),
+      expect.anything(),
+    );
+    expect(screen.getByText(SAVED_FACETS_LABEL)).toBeInTheDocument();
   });
 
   it("says why a revoked one was revoked", async () => {

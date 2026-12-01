@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 
 // tag, metadata and search are read out of the QUERY STRING, so they are text
 // a link can carry into a CEL expression the server compiles. This file exists
@@ -21,6 +23,28 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/tenants/t-1/collections/ok-1/objects",
 }));
 
+// The user's settings as the server stores them, for the remembered facets.
+const settings = vi.hoisted(() => ({
+  stored: {} as Record<string, unknown>,
+}));
+vi.mock("@/lib/connect/client", () => ({
+  userSettingsClient: {
+    getMine: async () => ({ preferences: { ...settings.stored } }),
+    updateMine: async ({
+      preferences,
+    }: {
+      preferences: Record<string, unknown>;
+    }) => {
+      settings.stored = { ...preferences };
+      return { preferences: { ...settings.stored } };
+    },
+  },
+}));
+
+import { PREFERENCE_KEYS } from "@/lib/preferences/keys";
+import { TABLE_IDS } from "@/lib/preferences/tableIds";
+import { USER_SETTINGS_QUERY_KEY } from "@/lib/theme";
+import { OBJECT_FACET_TYPE } from "@/lib/objectFacets";
 import { ObjectContentCategory } from "@/gen/paladin/data/v1/object_service_pb";
 import { ObjectState } from "@/gen/paladin/data/v1/types_pb";
 
@@ -167,5 +191,81 @@ describe("useObjectListState folder", () => {
     );
     act(() => result.current.handlePrefixChange(""));
     expect(window.location.search).toBe("?q=x");
+  });
+});
+
+describe("useObjectListState remembered facets", () => {
+  /** Signed in, with the settings the server holds now. */
+  function signedIn() {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    client.setQueryData(USER_SETTINGS_QUERY_KEY, {
+      preferences: settings.stored,
+    });
+    return function Wrapper({ children }: { children: ReactNode }) {
+      return (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      );
+    };
+  }
+  const remember = (facets: Record<string, string[]>) => {
+    settings.stored = {
+      [PREFERENCE_KEYS.tables]: { [TABLE_IDS.objects]: { facets } },
+    };
+  };
+  const rememberedType = () =>
+    (
+      settings.stored[PREFERENCE_KEYS.tables] as
+        Record<string, { facets?: Record<string, string[]> }> | undefined
+    )?.[TABLE_IDS.objects]?.facets?.[OBJECT_FACET_TYPE];
+
+  it("opens on the choices of an earlier visit when the URL names none", () => {
+    remember({ [OBJECT_FACET_TYPE]: ["image"] });
+    openAt("");
+    const { result } = renderHook(() => useObjectListState(), {
+      wrapper: signedIn(),
+    });
+    expect(result.current.facets.contentCategories).toEqual([
+      ObjectContentCategory.IMAGE,
+    ]);
+    expect(result.current.savedFacets).not.toBeNull();
+  });
+
+  it("opens on the URL's choices when a link names some", () => {
+    remember({ [OBJECT_FACET_TYPE]: ["image"] });
+    openAt("type=pdf");
+    const { result } = renderHook(() => useObjectListState(), {
+      wrapper: signedIn(),
+    });
+    expect(result.current.facets.contentCategories).toEqual([
+      ObjectContentCategory.PDF,
+    ]);
+  });
+
+  // A saved view is applied on asking, never on opening: applying one is the
+  // latest choice made, so the next visit opens on the view's facets.
+  it("remembers a saved view's facets as the latest choice", async () => {
+    remember({ [OBJECT_FACET_TYPE]: ["image"] });
+    openAt("");
+    const first = renderHook(() => useObjectListState(), {
+      wrapper: signedIn(),
+    });
+    act(() =>
+      first.result.current.setFacetSelection({
+        status: [],
+        [OBJECT_FACET_TYPE]: ["pdf"],
+      }),
+    );
+    await waitFor(() => expect(rememberedType()).toEqual(["pdf"]));
+    first.unmount();
+
+    openAt("");
+    const next = renderHook(() => useObjectListState(), {
+      wrapper: signedIn(),
+    });
+    expect(next.result.current.facets.contentCategories).toEqual([
+      ObjectContentCategory.PDF,
+    ]);
   });
 });

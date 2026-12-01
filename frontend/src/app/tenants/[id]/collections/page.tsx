@@ -78,9 +78,10 @@ import {
 } from "@/components/features/collections/collectionColumns";
 import { exportColumns } from "@/lib/table/columns";
 import { csvExport, scopedListName } from "@/lib/table/csv";
+import { TABLE_IDS } from "@/lib/preferences/tableIds";
 
 /** This list's id in the user's table preferences. */
-const TABLE_ID = "tenantCollections";
+const TABLE_ID = TABLE_IDS.tenantCollections;
 
 const SORT_COLUMNS = COLLECTION_SORT_COLUMNS;
 

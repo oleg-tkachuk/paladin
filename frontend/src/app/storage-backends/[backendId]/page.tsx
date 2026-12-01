@@ -58,6 +58,7 @@ import {
 import { cn } from "@/lib/utils";
 import { T } from "@/lib/ui/typography";
 import { useRouteParams } from "@/lib/navigation/routeParams";
+import { TABLE_IDS } from "@/lib/preferences/tableIds";
 
 /** The bucket facets but the backend: every bucket here is on this one. */
 const BACKEND_BUCKET_FACETS: readonly Facet<Bucket>[] = BUCKET_FACETS.filter(
@@ -102,7 +103,12 @@ export default function StorageBackendDetailPage() {
     [buckets, backendId],
   );
   const [search, setSearch] = useTableQuery(PAGE_TABLE);
-  const facets = useTableFacets(bucketsHere, BACKEND_BUCKET_FACETS, PAGE_TABLE);
+  const facets = useTableFacets(
+    bucketsHere,
+    BACKEND_BUCKET_FACETS,
+    PAGE_TABLE,
+    TABLE_IDS.backendBuckets,
+  );
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
     return q ? facets.rows.filter((b) => bucketMatches(b, q)) : facets.rows;
@@ -224,6 +230,7 @@ export default function StorageBackendDetailPage() {
         searchLabel="Search this backend's buckets"
         placeholder="Search by name or display label…"
         facets={facets.controls}
+        savedFacets={facets.saved}
         csv={csvExport(
           scopedListName(backendId, BUCKETS_LIST),
           exportColumns(bucketColumns(tenantNames)),

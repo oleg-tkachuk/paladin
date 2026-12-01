@@ -47,6 +47,7 @@ import {
 import { userTenant } from "@/lib/userPath";
 import { T } from "@/lib/ui/typography";
 import { cn } from "@/lib/utils";
+import { TABLE_IDS } from "@/lib/preferences/tableIds";
 
 // The columns of the table; the empty and loading rows span them.
 const COLUMNS = 6;
@@ -87,6 +88,7 @@ export function UserCapabilities({
   const facets = useServerFacets(
     USER_CAPABILITY_FACETS,
     USER_CAPABILITIES_TABLE,
+    TABLE_IDS.userCapabilities,
   );
   const states = useMemo(
     () => statesFor(facets.selection[STATE_FACET] ?? []),
@@ -133,6 +135,7 @@ export function UserCapabilities({
         placeholder="Search by application, operation or plane…"
         searchLabel="Search capabilities"
         facets={facetControls}
+        savedFacets={facets.saved}
         count={
           query.isPending
             ? undefined

@@ -69,9 +69,10 @@ import { collectionColumns } from "@/components/features/collections/collectionC
 import { exportColumns } from "@/lib/table/columns";
 import { csvExport } from "@/lib/table/csv";
 import { TenantHoverCard } from "@/components/features/hover/ResourceHoverCards";
+import { TABLE_IDS } from "@/lib/preferences/tableIds";
 
 /** This list's id in the user's table preferences. */
-const TABLE_ID = "collections";
+const TABLE_ID = TABLE_IDS.collections;
 
 const SORT_COLUMNS = COLLECTION_SORT_COLUMNS;
 type SortColumn = (typeof SORT_COLUMNS)[number];

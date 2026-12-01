@@ -14,6 +14,7 @@ import { useUrlState, type UrlCodec } from "@/hooks/useUrlState";
 import { updatePreference, usePreferenceSnapshot } from "@/hooks/usePreference";
 import { PREFERENCE_KEYS } from "@/lib/preferences/keys";
 import { readTablePrefs, withTablePrefs } from "@/lib/preferences/tablePrefs";
+import type { TableId } from "@/lib/preferences/tableIds";
 import {
   activeFacets,
   chosen,
@@ -78,7 +79,7 @@ export interface FacetControl {
 function useFacetSelection<R>(
   facets: readonly Facet<R>[],
   url?: TableUrl,
-  tableId?: string,
+  tableId?: TableId,
 ) {
   const qc = useContext(QueryClientContext);
   const stored = usePreferenceSnapshot(PREFERENCE_KEYS.tables);
@@ -180,7 +181,7 @@ export function useTableFacets<R>(
   rows: readonly R[],
   facets: readonly Facet<R>[],
   url?: TableUrl,
-  tableId?: string,
+  tableId?: TableId,
 ) {
   const { selection, choose, clear, saved } = useFacetSelection(
     facets,
@@ -222,7 +223,7 @@ export function useTableFacets<R>(
 export function useServerFacets<R>(
   facets: readonly Facet<R>[],
   url?: TableUrl,
-  tableId?: string,
+  tableId?: TableId,
 ) {
   const { selection, choose, clear, saved } = useFacetSelection(
     facets,

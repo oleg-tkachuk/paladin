@@ -55,6 +55,7 @@ import { describeOAuthScope, grantsWrite } from "@/lib/auth/oauthScopes";
 import { T } from "@/lib/ui/typography";
 import { cn } from "@/lib/utils";
 import { Duration } from "@/components/Duration";
+import { TABLE_IDS } from "@/lib/preferences/tableIds";
 
 /**
  * The query key of a user's grants: every one whose rows remain, ended ones
@@ -137,7 +138,12 @@ export function ConnectedApplications({
     enabled: !!userName,
   });
   const grants = query.data?.grants ?? NO_GRANTS;
-  const facets = useTableFacets(grants, GRANT_FACETS, OAUTH_GRANTS_TABLE);
+  const facets = useTableFacets(
+    grants,
+    GRANT_FACETS,
+    OAUTH_GRANTS_TABLE,
+    TABLE_IDS.connectedApplications,
+  );
   const view = useTableView(facets.rows, {
     text: SEARCH_IN,
     accessors: SORT_BY,
@@ -201,6 +207,7 @@ export function ConnectedApplications({
             placeholder="Search by application, plane or scope…"
             searchLabel="Search connected applications"
             facets={facets.controls}
+            savedFacets={facets.saved}
             count={
               query.isPending
                 ? undefined

@@ -68,9 +68,10 @@ import { useUpload } from "@/hooks/useUpload";
 import { useUndoTrash } from "@/hooks/useUndoTrash";
 import { useFileDrop } from "@/hooks/useFileDrop";
 import { useTenantChangesBlocked } from "../../../tenant-context";
+import { TABLE_IDS } from "@/lib/preferences/tableIds";
 
 /** The object table's id in the user's table preferences. */
-const OBJECTS_TABLE_ID = "objects";
+const OBJECTS_TABLE_ID = TABLE_IDS.objects;
 
 /** How often the list asks again while Live. */
 const OBJECTS_LIVE_POLL_MS = 15_000;
@@ -108,6 +109,7 @@ function CollectionObjectsContent() {
     facetSelection,
     facets,
     facetControls: controlsFor,
+    savedFacets,
     setFacetSelection,
     tagFilter,
     metaFilter,
@@ -810,6 +812,7 @@ function CollectionObjectsContent() {
               recursive,
             }}
             facets={facetControls}
+            savedFacets={savedFacets}
             onFilterChange={(patch) => {
               if ("search" in patch) handleSearchChange(patch.search!);
               if ("tag" in patch) handleTagChange(patch.tag);

@@ -43,6 +43,7 @@ import type {
   MCPOAuthClient,
 } from "@/gen/paladin/admin/v1/mcp_inspect_service_pb";
 import { T } from "@/lib/ui/typography";
+import { TABLE_IDS } from "@/lib/preferences/tableIds";
 
 /**
  * The clients to show: every one the Authorization Server holds when it could
@@ -159,7 +160,12 @@ export function MCPAuthorization({ inspect }: { inspect: MCPInspectResponse }) {
   const oauth = inspect.oauth;
   const exchanging = !!oauth?.edgeAudience;
   const all = shownClients(oauth);
-  const facets = useTableFacets(all, CLIENT_FACETS, PAGE_TABLE);
+  const facets = useTableFacets(
+    all,
+    CLIENT_FACETS,
+    PAGE_TABLE,
+    TABLE_IDS.mcpAuthorizations,
+  );
   const view = useTableView(facets.rows, {
     text: CLIENT_SEARCH,
     accessors: CLIENT_SORT,
@@ -270,6 +276,7 @@ export function MCPAuthorization({ inspect }: { inspect: MCPInspectResponse }) {
         searchLabel="Search OAuth clients"
         placeholder="Search by client, kind, scope or audience…"
         facets={facets.controls}
+        savedFacets={facets.saved}
         count={{ shown: view.rows.length, total: all.length }}
       />
       <Card className="p-0">

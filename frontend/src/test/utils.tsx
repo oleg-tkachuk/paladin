@@ -7,7 +7,12 @@ import {
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
+import type { JsonObject } from "@bufbuild/protobuf";
+
 import { TooltipProvider } from "@/components/ui/Tooltip";
+import { PREFERENCE_KEYS } from "@/lib/preferences/keys";
+import type { TableId } from "@/lib/preferences/tableIds";
+import { USER_SETTINGS_QUERY_KEY } from "@/lib/theme";
 
 // Re-export the RTL helpers the suites use so a test only needs one import.
 export {
@@ -28,7 +33,13 @@ export {
  */
 export function render(
   ui: ReactElement,
-  options?: Omit<RenderOptions, "wrapper">,
+  {
+    preferences,
+    ...options
+  }: Omit<RenderOptions, "wrapper"> & {
+    /** The user's preferences as loaded after sign-in; none when omitted. */
+    preferences?: JsonObject;
+  } = {},
 ) {
   const client = new QueryClient({
     defaultOptions: {
@@ -36,6 +47,12 @@ export function render(
       mutations: { retry: false },
     },
   });
+  if (preferences) {
+    // Kept for the whole test: the shell holds the settings while signed in,
+    // and the default gcTime of 0 would drop them before a page reads them.
+    client.setQueryDefaults(USER_SETTINGS_QUERY_KEY, { gcTime: Infinity });
+    client.setQueryData(USER_SETTINGS_QUERY_KEY, { preferences });
+  }
   const Wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
       <TooltipProvider>{children}</TooltipProvider>
@@ -54,4 +71,15 @@ export async function typeToConfirm(text: string) {
     await screen.findByRole("textbox", { name: `Type ${text} to confirm` }),
     { target: { value: text } },
   );
+}
+
+/**
+ * Preferences holding the facet choices one list remembers from an earlier
+ * visit (console.tables[tableId].facets), for render's `preferences`.
+ */
+export function rememberedFacets(
+  tableId: TableId,
+  facets: Record<string, string[]>,
+): JsonObject {
+  return { [PREFERENCE_KEYS.tables]: { [tableId]: { facets } } };
 }

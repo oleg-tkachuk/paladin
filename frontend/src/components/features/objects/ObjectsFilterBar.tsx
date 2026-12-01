@@ -17,7 +17,8 @@ import { Select } from "@/components/ui/Select";
 import { TablePrefsMenu } from "@/components/ui/TablePrefsMenu";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { FacetFilter } from "@/components/ui/FacetFilter";
-import type { FacetControl } from "@/hooks/useTableFacets";
+import { SavedFacetsChip } from "@/components/ui/TableToolbar";
+import type { FacetControl, SavedFacets } from "@/hooks/useTableFacets";
 import { tagOptionLabel } from "@/lib/objectFacets";
 import {
   FACET_COUNTING,
@@ -63,6 +64,8 @@ interface ObjectsFilterBarProps {
   onFilterChange: (patch: Partial<FilterState>) => void;
   /** The status and content-type facets, counted by the server. */
   facets: readonly FacetControl[];
+  /** The facet choices remembered from an earlier visit, when any. */
+  savedFacets?: SavedFacets | null;
   /** Distinct "key=value" pairs seen across loaded objects. */
   tagOptions: string[];
   /** How many objects of the listing carry each tag, as the server counted. */
@@ -85,6 +88,7 @@ export function ObjectsFilterBar({
   filter,
   onFilterChange,
   facets,
+  savedFacets,
   tagOptions,
   tagCounts = NO_TAG_COUNTS,
   visibleColumns,
@@ -154,6 +158,7 @@ export function ObjectsFilterBar({
         {facets.map(({ id, ...facet }) => (
           <FacetFilter key={id} {...facet} />
         ))}
+        {savedFacets ? <SavedFacetsChip saved={savedFacets} /> : null}
 
         {tagOptions.length > 0 && (
           <Select

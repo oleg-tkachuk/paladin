@@ -70,6 +70,7 @@ import {
 } from "@/lib/operations";
 import { T } from "@/lib/ui/typography";
 import { cn } from "@/lib/utils";
+import { TABLE_IDS } from "@/lib/preferences/tableIds";
 
 // /operations — the long-running work behind the console's batch actions, in
 // more detail than the drawer has room for: who started it, how far it got,
@@ -103,7 +104,11 @@ export default function OperationsPage() {
 
   // The facets narrow the listing on the server, which counts them with its
   // first page.
-  const facets = useServerFacets(OPERATION_FACETS, PAGE_TABLE);
+  const facets = useServerFacets(
+    OPERATION_FACETS,
+    PAGE_TABLE,
+    TABLE_IDS.operations,
+  );
   const {
     operations,
     facetCounts,
@@ -205,6 +210,7 @@ export default function OperationsPage() {
               searchLabel="Search the operations"
               placeholder="Search by operation, collection, error…"
               facets={facetControls}
+              savedFacets={facets.saved}
               count={{ shown: shown.length, total: operations.length }}
             >
               <div role="group" aria-label="Whose" className="flex gap-1">

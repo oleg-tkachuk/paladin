@@ -28,6 +28,29 @@ export const SAVED_FACETS_LABEL = "Saved filters";
 const SAVED_FACETS_HINT =
   "The filters chosen on an earlier visit open this list until cleared.";
 
+/**
+ * Says the list opened on facet choices saved from an earlier visit, and
+ * clears them; for a list's own filter bar as for TableToolbar.
+ */
+export function SavedFacetsChip({ saved }: { saved: SavedFacets }) {
+  return (
+    <span
+      className="inline-flex items-center gap-1 rounded-md border border-dashed px-2 py-1 text-xs text-muted-foreground"
+      title={SAVED_FACETS_HINT}
+    >
+      <BookmarkIcon className="size-3.5" />
+      {SAVED_FACETS_LABEL}
+      <button
+        type="button"
+        onClick={saved.clear}
+        className="ml-1 font-medium text-foreground underline-offset-2 hover:underline"
+      >
+        {CLEAR_FILTERS_LABEL}
+      </button>
+    </span>
+  );
+}
+
 /** One choice of a toolbar filter. */
 export interface ToolbarFilterOption<V extends string> {
   value: V;
@@ -124,22 +147,7 @@ export function TableToolbar<V extends string>({
       {facets?.map(({ id, ...facet }) => (
         <FacetFilter key={id} {...facet} />
       ))}
-      {savedFacets ? (
-        <span
-          className="inline-flex items-center gap-1 rounded-md border border-dashed px-2 py-1 text-xs text-muted-foreground"
-          title={SAVED_FACETS_HINT}
-        >
-          <BookmarkIcon className="size-3.5" />
-          {SAVED_FACETS_LABEL}
-          <button
-            type="button"
-            onClick={savedFacets.clear}
-            className="ml-1 font-medium text-foreground underline-offset-2 hover:underline"
-          >
-            {CLEAR_FILTERS_LABEL}
-          </button>
-        </span>
-      ) : null}
+      {savedFacets ? <SavedFacetsChip saved={savedFacets} /> : null}
       {filter ? (
         <div
           role="group"

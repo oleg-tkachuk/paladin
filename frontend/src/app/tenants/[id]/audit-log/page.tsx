@@ -38,9 +38,10 @@ import {
   AUDIT_ENTRY_TABS,
   AuditEntryPanel,
 } from "@/components/features/audit/AuditEntryPanel";
+import { TABLE_IDS } from "@/lib/preferences/tableIds";
 
 /** This list's id in the user's table preferences. */
-const TABLE_ID = "tenantAudit";
+const TABLE_ID = TABLE_IDS.tenantAudit;
 
 /** Entries per page of the tenant's trail. */
 const TENANT_AUDIT_PAGE_SIZE = 100;

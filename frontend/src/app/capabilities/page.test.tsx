@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@/test/utils";
+import { rememberedFacets, render, screen, within } from "@/test/utils";
 
 const h = vi.hoisted(() => ({ list: vi.fn(), tenants: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -19,6 +19,12 @@ import {
 } from "@/gen/paladin/admin/v1/capability_service_pb";
 
 import PlatformCapabilitiesPage from "./page";
+import { SAVED_FACETS_LABEL } from "@/components/ui/TableToolbar";
+import { CAPABILITY_FACETS } from "@/lib/capabilityLifecycle";
+import { TABLE_IDS } from "@/lib/preferences/tableIds";
+import type { Lifecycle } from "@/lib/table/lifecycle";
+
+const REVOKED_STATE: Lifecycle = "revoked";
 
 const ACME = "0199-acme";
 const CAP = {
@@ -62,6 +68,24 @@ describe("/capabilities", () => {
       }),
       expect.anything(),
     );
+  });
+
+  // Paged on the server: the remembered choice is what the page asks for.
+  it("asks for the states chosen on an earlier visit", async () => {
+    h.list.mockResolvedValue({ capabilities: [CAP], nextPageToken: "" });
+    render(<PlatformCapabilitiesPage />, {
+      preferences: rememberedFacets(TABLE_IDS.capabilities, {
+        [CAPABILITY_FACETS[0].id]: [REVOKED_STATE],
+      }),
+    });
+    await screen.findByRole("row", { name: /mcp-relay/ });
+    expect(h.list).toHaveBeenCalledWith(
+      expect.objectContaining({
+        dispositions: [CapabilityDisposition.REVOKED],
+      }),
+      expect.anything(),
+    );
+    expect(screen.getByText(SAVED_FACETS_LABEL)).toBeInTheDocument();
   });
 
   it("names a tenant it cannot find by its id", async () => {

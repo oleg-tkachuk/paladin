@@ -3,6 +3,7 @@ import {
   render,
   screen,
   fireEvent,
+  rememberedFacets,
   typeToConfirm,
   waitFor,
 } from "@/test/utils";
@@ -63,6 +64,9 @@ vi.mock("@/components/ui/Notification", () => ({
 }));
 
 import TenantBucketsPage from "./page";
+import { BUCKET_FACETS } from "@/components/features/buckets/BucketTable";
+import { SAVED_FACETS_LABEL } from "@/components/ui/TableToolbar";
+import { TABLE_IDS } from "@/lib/preferences/tableIds";
 import { PROVISION_POLL_MS } from "@/lib/bucketProvision";
 import {
   STORAGE_LAYOUT_DEDICATED,
@@ -141,6 +145,24 @@ describe("TenantBucketsPage", () => {
     await userEvent.keyboard("{Escape}");
     expect(screen.getByText("on-two")).toBeInTheDocument();
     expect(screen.queryByText("on-one")).toBeNull();
+  });
+
+  // The list remembers its own choices, apart from the platform's bucket
+  // list: a choice saved there does not narrow a tenant's buckets.
+  it.each([
+    [TABLE_IDS.tenantBuckets, true],
+    [TABLE_IDS.buckets, false],
+  ] as const)("opens on the backend remembered for %s: %s", (id, narrows) => {
+    h.buckets = [
+      makeBucket("on-one"),
+      { ...makeBucket("on-two"), backendId: "be-2" },
+    ];
+    render(<TenantBucketsPage />, {
+      preferences: rememberedFacets(id, { [BUCKET_FACETS[0].id]: ["be-2"] }),
+    });
+    expect(screen.getByText("on-two")).toBeInTheDocument();
+    expect(screen.queryByText("on-one") === null).toBe(narrows);
+    expect(screen.queryByText(SAVED_FACETS_LABEL) !== null).toBe(narrows);
   });
 
   // Refresh called fetchBuckets() bare, which lists every tenant's buckets.
