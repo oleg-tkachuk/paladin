@@ -88,6 +88,12 @@
     },
     {
       "matchManagers": ["gomod"],
+      "matchPackageNames": ["k8s.io/kube-openapi", "k8s.io/utils", "sigs.k8s.io/json"],
+      "enabled": false,
+      "description": "The Kubernetes client's companions are untagged, cut at the commits a client-go release requires, and move when client-go does (go mod tidy raises them). Taken on their own, the newest commit can already need the next release's structured-merge-diff major, which apimachinery does not build against. scripts/renovate-k8s-companions.test.sh fails on a pseudo-version Kubernetes module this rule does not hold."
+    },
+    {
+      "matchManagers": ["gomod"],
       "matchUpdateTypes": ["minor", "patch", "digest"],
       "groupName": "go dependencies",
       "schedule": ["before 6am on the first day of the month"],

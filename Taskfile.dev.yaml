@@ -312,6 +312,7 @@ tasks:
       - task: verify:publish-target
       - task: verify:postgres-version
       - task: verify:release-age
+      - task: verify:renovate-k8s-companions
       - task: verify:compose-images
       - task: verify:renovate-annotations
       - task: verify:release-rules
@@ -742,6 +743,11 @@ tasks:
     desc: "Fail when Renovate would propose an npm release pnpm refuses to install"
     cmds:
       - ./scripts/release-age.test.sh
+
+  verify:renovate-k8s-companions:
+    desc: "Fail when Renovate would move a Kubernetes client companion apart from client-go"
+    cmds:
+      - ./scripts/renovate-k8s-companions.test.sh
 
   verify:renovate-annotations:
     desc: "Fail when a `# renovate:` comment pins a version no Renovate manager reads"
