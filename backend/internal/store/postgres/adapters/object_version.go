@@ -35,7 +35,7 @@ func (r *ObjectVersionRepo) Insert(ctx context.Context, v objecth.ObjectVersion)
 		s := v.SizeBytes
 		sizeBytes = &s
 	}
-	return r.q.InsertObjectVersion(ctx,
+	n, err := r.q.InsertObjectVersion(ctx,
 		pgUUID(v.VersionID),
 		pgUUID(v.ObjectID),
 		v.IsDeleteMarker,
@@ -48,6 +48,13 @@ func (r *ObjectVersionRepo) Insert(ctx context.Context, v objecth.ObjectVersion)
 		encodeMap(v.Metadata),
 		encodeMap(v.Tags),
 	)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return fmt.Errorf("version of object %s: %w", v.ObjectID, objecth.ErrObjectNotFound)
+	}
+	return nil
 }
 
 func (r *ObjectVersionRepo) Get(ctx context.Context, versionID uuid.UUID) (objecth.ObjectVersion, error) {

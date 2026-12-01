@@ -108,21 +108,27 @@ func (q *Queries) GetObjectVersion(ctx context.Context, id pgtype.UUID) (GetObje
 	return i, err
 }
 
-const insertObjectVersion = `-- name: InsertObjectVersion :exec
+const insertObjectVersion = `-- name: InsertObjectVersion :execrows
 
 INSERT INTO object_versions (
-    id, object_id, is_delete_marker,
+    id, tenant_id, object_id, is_delete_marker,
     size_bytes, etag, checksum_algorithm, checksum, checksum_part_size_bytes,
     content_type, metadata, tags
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+)
+SELECT $1, o.tenant_id, o.id, $3, $4, $5, $6, $7, $8, $9, $10, $11
+  FROM objects o
+ WHERE o.id = $2
 `
 
 // ObjectVersion queries — immutable history rows. Populated by the
 // promotion path when the parent bucket has versioning_enabled = true.
-func (q *Queries) InsertObjectVersion(ctx context.Context, iD pgtype.UUID, objectID pgtype.UUID, isDeleteMarker bool, sizeBytes *int64, etag *string, checksumAlgorithm int16, checksum *string, checksumPartSizeBytes *int64, contentType *string, metadata []byte, tags []byte) error {
-	_, err := q.db.Exec(ctx, insertObjectVersion,
+// The version's tenant is its object's: read from the row in the same
+// statement, so the pair always matches the foreign key and the RLS check.
+// An object the session cannot see inserts nothing (zero rows).
+func (q *Queries) InsertObjectVersion(ctx context.Context, iD pgtype.UUID, iD_2 pgtype.UUID, isDeleteMarker bool, sizeBytes *int64, etag *string, checksumAlgorithm int16, checksum *string, checksumPartSizeBytes *int64, contentType *string, metadata []byte, tags []byte) (int64, error) {
+	result, err := q.db.Exec(ctx, insertObjectVersion,
 		iD,
-		objectID,
+		iD_2,
 		isDeleteMarker,
 		sizeBytes,
 		etag,
@@ -133,7 +139,10 @@ func (q *Queries) InsertObjectVersion(ctx context.Context, iD pgtype.UUID, objec
 		metadata,
 		tags,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const listObjectVersions = `-- name: ListObjectVersions :many
