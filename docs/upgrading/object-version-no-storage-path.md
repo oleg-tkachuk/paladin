@@ -1,4 +1,4 @@
-## Unreleased — an object version no longer carries a storage path
+## sdk/python/v0.155.0, sdk/go/v0.155.0 — an object version no longer carries a storage path
 
 - `ObjectVersion.storage_path` (field 5) is removed and reserved. It held the
   object's key, not a storage location: a version keeps no bytes of its own

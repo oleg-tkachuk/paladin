@@ -89,6 +89,41 @@ here.
 
 <!-- sections: written by the release from docs/upgrading/, newest first; add a file there instead -->
 
+## sdk/python/v0.155.0, sdk/go/v0.155.0 — an object version no longer carries a storage path
+
+- `ObjectVersion.storage_path` (field 5) is removed and reserved. It held the
+  object's key, not a storage location: a version keeps no bytes of its own
+  (ADR-0051). The path of an object's bytes is `Object.placement.storage_path`.
+- A client that read the field gets an empty string from an older stub and a
+  compile error from a regenerated one. JSON responses no longer include
+  `storagePath` on a version.
+- Migration 143 drops `object_versions.storage_path`.
+- The console's version details no longer show an "S3 key" row.
+
+## Unreleased — every new object's bytes are at a path of its own
+
+- A new object's bytes are stored at `<tenant>/_<object id>/<key>` (ADR-0052),
+  and its row records the path. A permanently deleted object's upload URL can
+  no longer refuse, displace or overwrite a newer upload at the same key.
+- `Object.public_url` of a new object in a public collection is under that
+  path; the key stays its last segments. An object deleted and created again
+  at the same key gets a new URL.
+- `Object.placement.storage_path` reports the path the row records: the new
+  layout for new objects, the earlier `<tenant>/<collection>/<key>` for
+  objects stored before this release, which keep their paths and URLs.
+- A storage event naming a bucket path finds the object whose row records
+  that path. An event naming `tenants/<id>/collections/<c>/objects-by-key/<k>`
+  still finds the object by its name.
+- A bucket's contents are no longer grouped by collection for new objects:
+  the collection is in the row, not in the path.
+
+## Unreleased — a storage migration's move keeps an object's version
+
+- A storage migration's move that records a different ETag for the copy no
+  longer bumps the object's `resource_version` (migration 141). A client's
+  compare-and-set made with the version it read before the move still
+  applies; the object's `etag` may differ at the same version.
+
 ## Unreleased — a bucket cannot replicate into itself
 
 - `SetReplication` refuses a `replication.destination_bucket` naming the
