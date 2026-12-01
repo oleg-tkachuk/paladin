@@ -171,8 +171,6 @@ github.com/fatih/structtag v1.2.0 h1:/OdNE99OxoI/PqaW/SuSK9uxxT3f/tcSZgon/ssNSx4
 github.com/fatih/structtag v1.2.0/go.mod h1:mBJUNpUnHmRKrKlQQlmCrh5PuhftFbNv8Ys4/aAZl94=
 github.com/felixge/httpsnoop v1.1.0 h1:3YtUj32ZZkqZtt3sZZsClsymw/QDuVfpNhoA31zeORc=
 github.com/felixge/httpsnoop v1.1.0/go.mod h1:Zqxgdd+1Rkcz8euOqdr7lqgCRJztwr5hp9vDSi5UZCE=
-github.com/frankban/quicktest v1.14.6 h1:7Xjx+VpznH+oBnejlPUj8oUpdxnVs4f8XU8WnHkI4W8=
-github.com/frankban/quicktest v1.14.6/go.mod h1:4ptaffx2x8+WTWXmUCuVU6aPUX1/Mz7zb5vbUoiM6w0=
 github.com/fsnotify/fsnotify v1.10.1 h1:b0/UzAf9yR5rhf3RPm9gf3ehBPpf0oZKIjtpKrx59Ho=
 github.com/fsnotify/fsnotify v1.10.1/go.mod h1:TLheqan6HD6GBK6PrDWyDPBaEV8LspOxvPSjC+bVfgo=
 github.com/fxamacker/cbor/v2 v2.10.0 h1:HVF3T5vYwLqO81ebPirWEPNv2SMrUMD3HLnKgEr6uWE=
@@ -415,8 +413,8 @@ github.com/oleg-tkachuk/limes/exchange v0.28.3 h1:GJ2RamgTyGnkVFwKF5zxdizQFPj0Gy
 github.com/oleg-tkachuk/limes/exchange v0.28.3/go.mod h1:q4SUILgcEKtgWMURszw0OeugV7vLV/m79+aS6e7jZfw=
 github.com/oleg-tkachuk/limes/otelmetric v0.23.1 h1:dY1FDjKcrbFBBZn2l63oSBk7sU9YTxUIHhZJnWHe25A=
 github.com/oleg-tkachuk/limes/otelmetric v0.23.1/go.mod h1:C1KajlePIXaohH8wEfhnWgudDYkP2puLQNo6YOrmQbg=
-github.com/oleg-tkachuk/limes/pgstore v0.85.2 h1:IFO+3YDqI+DPDNMU5p/+P/eV/IhsoAycvWFH5nZ3Wig=
-github.com/oleg-tkachuk/limes/pgstore v0.85.2/go.mod h1:8/CkPe24HWtB4tcuP7iyGQx4LWGEcHj/uSjYo4WdN2g=
+github.com/oleg-tkachuk/limes/pgstore v0.85.4 h1:x/zWMGZU0J29sOk53Dz2vn8aRzcog65sHMFNkteb+VQ=
+github.com/oleg-tkachuk/limes/pgstore v0.85.4/go.mod h1:8/CkPe24HWtB4tcuP7iyGQx4LWGEcHj/uSjYo4WdN2g=
 github.com/onsi/ginkgo/v2 v2.33.1 h1:62XfWJbEIjPSCSDYrsCPP/SHcmH7O0M8ne8zfqQ2iz4=
 github.com/onsi/ginkgo/v2 v2.33.1/go.mod h1:+aXOY+vzZ5mu2iI2HpTZUPmM//oQfsNFX6gU9kNcA44=
 github.com/onsi/gomega v1.44.0 h1:eAiGl3Pw5jz5GQdDff0BcxYpAX1JxW8xD7mFUuwNfZQ=
