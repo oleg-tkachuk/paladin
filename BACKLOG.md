@@ -597,8 +597,8 @@ the same commit. Treat this file like a runtime invariant.
 
 - **Status:** Deferred, narrowed 2026-08-28 (timestamps), 2026-10-05
   (operation `state` and `done`), 2026-10-06 (value sets), 2026-11-06
-  (the bucket browser's collection list, tenant `labels` entries) and
-  2026-11-07 (disjunctions across fields).
+  (the bucket browser's collection list, tenant `labels` entries),
+  2026-11-07 (disjunctions across fields) and 2026-12-02 (negation, `endsWith`).
 - **Reason:** The filterable list RPCs extract the SQL-expressible subset of
   the caller's CEL (`cel.ExtractPushdown`) and hand it to the query, so
   `filter` selects from the table rather than from whichever page the cursor
@@ -613,10 +613,16 @@ the same commit. Treat this file like a runtime invariant.
   merged in the list's order, up to eight branches. Strict `>` / `<` are widened
   to their inclusive forms deliberately: the pushdown may only narrow, so an
   extra boundary row is free and a missing one is a wrong answer.
+  As of 2026-12-02 a `!` is pushed through `&&` and `||` by De Morgan's laws
+  (a negated conjunction fanning out as branches), and a negated predicate
+  becomes its complement where the query has one: equality and inequality,
+  a bool, a `created_at` bound. `endsWith` is a suffix `LIKE`.
   What still reaches only the in-memory pass: an arm of a disjunction that
-  pushes nothing (which leaves the whole disjunction to it), negation,
-  functions, and `updated_at` — which is left out on purpose rather than
-  forgotten, since a mutable column pushed into the query can exclude a row
+  pushes nothing (which leaves the whole disjunction to it), a negated prefix,
+  suffix, substring or value set (no `NOT LIKE` / `NOT IN` hint is threaded),
+  `!=` on any column but `error_message`, `matches` (RE2 and Postgres regex
+  differ), `size` and other functions, and `updated_at` — which is left out
+  on purpose rather than forgotten, since a mutable column pushed into the query can exclude a row
   that the CEL pass, running microseconds later against a row someone just
   touched, would have accepted. A filter made entirely of those reads the
   whole table one page at a time: correct (paging continues, no row is

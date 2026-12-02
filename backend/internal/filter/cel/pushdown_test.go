@@ -429,7 +429,7 @@ func TestPushdownNeverExcludesARowTheFilterAccepts(t *testing.T) {
 // predicate or a bound for.
 func predicates(p Pushdown) int {
 	return len(p.In) + len(p.Neq) + len(p.BoolEq) + len(p.Prefix) +
-		len(p.Contains) + len(p.TimeGTE) + len(p.TimeLTE) + len(p.MapEq)
+		len(p.Contains) + len(p.Suffix) + len(p.TimeGTE) + len(p.TimeLTE) + len(p.MapEq)
 }
 
 // The same invariant for value sets: whatever `in` or a one-field disjunction

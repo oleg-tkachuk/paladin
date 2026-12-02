@@ -3,6 +3,7 @@ package cel
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -132,19 +133,43 @@ func TestPushdownBranchesNeverExcludeARowTheFilterAccepts(t *testing.T) {
 }
 
 // fetches is what the tenant query's predicates select, for the fields the
-// test rows carry.
-func fetches(b Pushdown, slug, display string, _ time.Time) bool {
+// test rows carry: the hints a query reads (StringHint, NeqHint, TimeHint),
+// not the raw maps, so a hint the query would apply differently is caught.
+func fetches(b Pushdown, slug, display string, at time.Time) bool {
 	matches := func(field, v string) bool {
-		if in, ok := b.In[field]; ok && !slices.Contains(in, v) {
+		in, like := b.StringHint(field)
+		if in != nil && !slices.Contains(in, v) {
 			return false
 		}
-		if p, ok := b.Prefix[field]; ok && (len(v) < len(p) || v[:len(p)] != p) {
+		if like != nil && !likeMatches(*like, v) {
 			return false
 		}
-		if n, ok := b.Neq[field]; ok && v == n {
+		if n := b.NeqHint(field); n != nil && v == *n {
 			return false
 		}
 		return true
 	}
+	gte, lte := b.TimeHint("created_at")
+	if (gte != nil && at.Before(*gte)) || (lte != nil && at.After(*lte)) {
+		return false
+	}
 	return matches("slug", slug) && matches("display_name", display)
+}
+
+// likeMatches evaluates the three pattern shapes StringHint produces — "p%",
+// "%s" and "%c%" — over literals free of LIKE metacharacters.
+func likeMatches(pattern, v string) bool {
+	lead := strings.HasPrefix(pattern, "%")
+	trail := strings.HasSuffix(pattern, "%") && len(pattern) > 1
+	lit := strings.TrimSuffix(strings.TrimPrefix(pattern, "%"), "%")
+	switch {
+	case lead && trail:
+		return strings.Contains(v, lit)
+	case lead:
+		return strings.HasSuffix(v, lit)
+	case trail:
+		return strings.HasPrefix(v, lit)
+	default:
+		return v == lit
+	}
 }
