@@ -53,6 +53,10 @@ func pushdownDNF(e celast.Expr, schema *Schema) []Pushdown {
 			return conjunctionDNF(e.AsCall().Args(), schema)
 		case "_||_":
 			return disjunctionDNF(e, schema)
+		case "!_":
+			if args := e.AsCall().Args(); len(args) == 1 {
+				return negatedDNF(args[0], schema)
+			}
 		}
 	}
 	var p Pushdown
@@ -60,11 +64,40 @@ func pushdownDNF(e celast.Expr, schema *Schema) []Pushdown {
 	return []Pushdown{p}
 }
 
+// negatedDNF is the DNF of `!e`, by De Morgan's laws: a negated conjunction
+// is the union of its operands' negations, a negated disjunction their
+// conjunction, and a double negation cancels.
+func negatedDNF(e celast.Expr, schema *Schema) []Pushdown {
+	branch := func(a celast.Expr) []Pushdown { return negatedDNF(a, schema) }
+	if e != nil && e.Kind() == celast.CallKind {
+		c := e.AsCall()
+		switch c.FunctionName() {
+		case "_&&_":
+			return unite(c.Args(), branch)
+		case "_||_":
+			return conjoin(c.Args(), branch)
+		case "!_":
+			if args := c.Args(); len(args) == 1 {
+				return pushdownDNF(args[0], schema)
+			}
+		}
+	}
+	var p Pushdown
+	p.walkNegated(e, schema)
+	return []Pushdown{p}
+}
+
 // conjunctionDNF distributes a conjunction over its operands' branches.
 func conjunctionDNF(args []celast.Expr, schema *Schema) []Pushdown {
+	return conjoin(args, func(a celast.Expr) []Pushdown { return pushdownDNF(a, schema) })
+}
+
+// conjoin distributes a conjunction over the branches branch gives each
+// operand.
+func conjoin(args []celast.Expr, branch func(celast.Expr) []Pushdown) []Pushdown {
 	out := unconstrainedBranches()
 	for _, a := range args {
-		sub := pushdownDNF(a, schema)
+		sub := branch(a)
 		next := make([]Pushdown, 0, len(out)*len(sub))
 		for _, x := range out {
 			for _, y := range sub {
@@ -87,9 +120,15 @@ func disjunctionDNF(e celast.Expr, schema *Schema) []Pushdown {
 	if !sameField.empty() {
 		return []Pushdown{sameField}
 	}
+	return unite(e.AsCall().Args(), func(a celast.Expr) []Pushdown { return pushdownDNF(a, schema) })
+}
+
+// unite is the union of the branches branch gives each operand of a
+// disjunction: unconstrained when any of them is, or past the cap.
+func unite(args []celast.Expr, branch func(celast.Expr) []Pushdown) []Pushdown {
 	var out []Pushdown
-	for _, a := range e.AsCall().Args() {
-		for _, b := range pushdownDNF(a, schema) {
+	for _, a := range args {
+		for _, b := range branch(a) {
 			if b.empty() {
 				return unconstrainedBranches()
 			}
@@ -105,7 +144,7 @@ func disjunctionDNF(e celast.Expr, schema *Schema) []Pushdown {
 // empty reports whether p narrows nothing.
 func (p Pushdown) empty() bool {
 	return len(p.In) == 0 && len(p.Neq) == 0 && len(p.BoolEq) == 0 &&
-		len(p.Prefix) == 0 && len(p.Contains) == 0 &&
+		len(p.Prefix) == 0 && len(p.Contains) == 0 && len(p.Suffix) == 0 &&
 		len(p.TimeGTE) == 0 && len(p.TimeLTE) == 0 && len(p.MapEq) == 0
 }
 
@@ -119,6 +158,7 @@ func (p Pushdown) and(q Pushdown) Pushdown {
 		BoolEq:   cloneMerged(p.BoolEq, q.BoolEq, same[bool]),
 		Prefix:   cloneMerged(p.Prefix, q.Prefix, same[string]),
 		Contains: cloneMerged(p.Contains, q.Contains, same[string]),
+		Suffix:   cloneMerged(p.Suffix, q.Suffix, same[string]),
 		TimeGTE:  cloneMerged(p.TimeGTE, q.TimeGTE, same),
 		TimeLTE:  cloneMerged(p.TimeLTE, q.TimeLTE, same),
 	}

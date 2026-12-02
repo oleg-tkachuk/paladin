@@ -34,9 +34,11 @@ type Pushdown struct {
 	Neq map[string]string
 	// BoolEq holds `field == true` / `!field` for bool-typed fields.
 	BoolEq map[string]bool
-	// Prefix and Contains hold field.startsWith / field.contains literals.
+	// Prefix, Contains and Suffix hold field.startsWith / field.contains /
+	// field.endsWith literals.
 	Prefix   map[string]string
 	Contains map[string]string
+	Suffix   map[string]string
 
 	// TimeGTE and TimeLTE hold the bounds of `field >= timestamp("…")` and
 	// `field <= timestamp("…")` over timestamp-typed fields. Strict `>` and
@@ -92,106 +94,74 @@ func (p *Pushdown) walk(e celast.Expr, schema *Schema) {
 		return
 	}
 	c := e.AsCall()
-	if c.FunctionName() == "_&&_" {
+	switch c.FunctionName() {
+	case "_&&_":
 		for _, a := range c.Args() {
 			p.walk(a, schema)
 		}
-		return
-	}
-	if c.FunctionName() == "_||_" {
+	case "_||_":
 		p.recogniseDisjunction(e, schema)
+	case "!_":
+		if args := c.Args(); len(args) == 1 {
+			p.walkNegated(args[0], schema)
+		}
+	default:
+		p.recognise(c, schema)
+	}
+}
+
+// walkNegated is walk for the operand of a `!`. De Morgan's laws turn a
+// negated disjunction into a conjunction of negations, which this walk can
+// push; a negated conjunction is a disjunction, which it cannot, so that is
+// left to ExtractPushdownBranches. A double negation cancels.
+func (p *Pushdown) walkNegated(e celast.Expr, schema *Schema) {
+	if e == nil {
 		return
 	}
-	p.recognise(c, schema)
+	if e.Kind() == celast.IdentKind {
+		// `!enabled` is how a filter author writes `enabled == false`.
+		if field, ok := identName(e); ok && fieldType(schema, field) == typeBool {
+			p.setBool(field, false)
+		}
+		return
+	}
+	if e.Kind() != celast.CallKind {
+		return
+	}
+	c := e.AsCall()
+	switch c.FunctionName() {
+	case "_||_":
+		for _, a := range c.Args() {
+			p.walkNegated(a, schema)
+		}
+	case "!_":
+		if args := c.Args(); len(args) == 1 {
+			p.walk(args[0], schema)
+		}
+	case "_==_", "_!=_":
+		p.recogniseEquality(c, schema, true)
+	case "_>=_", "_>_", "_<=_", "_<_":
+		p.recogniseBound(c, schema, true)
+	default:
+		// A negated prefix, value set, map entry or function has no
+		// complement among the hints a query reads: it narrows nothing.
+	}
 }
 
 func (p *Pushdown) recognise(c celast.CallExpr, schema *Schema) {
 	switch c.FunctionName() {
-	case "_==_":
-		// CEL does not normalise operand order, so `state == "X"` and
-		// `"X" == state` are different ASTs for the same predicate.
-		args := c.Args()
-		if len(args) != 2 {
-			return
-		}
-		if p.recogniseMapEntry(args[0], args[1], schema) || p.recogniseMapEntry(args[1], args[0], schema) {
-			return
-		}
-		field, lit, ok := identAndLiteral(args[0], args[1])
-		if !ok {
-			return
-		}
-		switch fieldType(schema, field) {
-		case typeString:
-			s, ok := lit.(string)
-			if !ok {
-				return
-			}
-			p.setValues(field, []string{s})
-		case typeBool:
-			b, ok := lit.(bool)
-			if !ok {
-				return
-			}
-			p.setBool(field, b)
-		default:
-		}
-
-	case "_!=_":
-		args := c.Args()
-		if len(args) != 2 {
-			return
-		}
-		field, lit, ok := identAndLiteral(args[0], args[1])
-		if !ok || fieldType(schema, field) != typeString {
-			return
-		}
-		v, ok := lit.(string)
-		if !ok {
-			return
-		}
-		p.setOnce(&p.Neq, field, v)
+	case "_==_", "_!=_":
+		p.recogniseEquality(c, schema, false)
 
 	case "@in":
 		if field, values, ok := inValues(c, schema); ok {
 			p.setValues(field, values)
 		}
 
-	case "!_":
-		// `!disabled` is how a filter author writes `disabled == false`.
-		args := c.Args()
-		if len(args) != 1 {
-			return
-		}
-		field, ok := identName(args[0])
-		if !ok || fieldType(schema, field) != typeBool {
-			return
-		}
-		p.setBool(field, false)
-
 	case "_>=_", "_>_", "_<=_", "_<_":
-		// Timestamp ranges. Either operand order: `created_at >= t` and
-		// `t <= created_at` are the same predicate, so a literal on the left
-		// flips the comparison rather than being rejected.
-		args := c.Args()
-		if len(args) != 2 {
-			return
-		}
-		field, ts, flipped, ok := identAndTimestamp(args[0], args[1])
-		if !ok || fieldType(schema, field) != typeTimestamp {
-			return
-		}
-		lower := strings.HasPrefix(c.FunctionName(), "_>")
-		if flipped {
-			lower = !lower
-		}
-		if lower {
-			setTime(&p.TimeGTE, field, ts)
-			return
-		}
-		setTime(&p.TimeLTE, field, ts)
+		p.recogniseBound(c, schema, false)
 
-	case "startsWith", "contains":
+	case "startsWith", "contains", "endsWith":
 		field, ok := identName(c.Target())
 		if !ok || fieldType(schema, field) != typeString {
 			return
@@ -204,12 +174,78 @@ func (p *Pushdown) recognise(c celast.CallExpr, schema *Schema) {
 		if !ok {
 			return
 		}
-		if c.FunctionName() == "startsWith" {
+		switch c.FunctionName() {
+		case "startsWith":
 			p.setOnce(&p.Prefix, field, lit)
+		case "contains":
+			p.setOnce(&p.Contains, field, lit)
+		default:
+			p.setOnce(&p.Suffix, field, lit)
+		}
+	}
+}
+
+// recogniseEquality records `field == literal` or `field != literal`, in either
+// operand order, or — when negated — the complement: `!(f == "x")` is
+// `f != "x"` and `!(f != "x")` is `f == "x"`. A string equality becomes a value
+// set and an inequality a Neq; a bool one of either becomes the value the
+// field must hold.
+func (p *Pushdown) recogniseEquality(c celast.CallExpr, schema *Schema, negated bool) {
+	// CEL does not normalise operand order, so `state == "X"` and
+	// `"X" == state` are different ASTs for the same predicate.
+	args := c.Args()
+	if len(args) != 2 {
+		return
+	}
+	equal := (c.FunctionName() == "_==_") != negated
+	if equal && (p.recogniseMapEntry(args[0], args[1], schema) || p.recogniseMapEntry(args[1], args[0], schema)) {
+		return
+	}
+	field, lit, ok := identAndLiteral(args[0], args[1])
+	if !ok {
+		return
+	}
+	switch fieldType(schema, field) {
+	case typeString:
+		s, ok := lit.(string)
+		if !ok {
 			return
 		}
-		p.setOnce(&p.Contains, field, lit)
+		if equal {
+			p.setValues(field, []string{s})
+			return
+		}
+		p.setOnce(&p.Neq, field, s)
+	case typeBool:
+		b, ok := lit.(bool)
+		if !ok {
+			return
+		}
+		p.setBool(field, b == equal)
+	default:
 	}
+}
+
+// recogniseBound records a timestamp range, or — when negated — its
+// complement: `!(f >= t)` is `f < t`, pushed as `f <= t` like any strict
+// bound. Either operand order: `created_at >= t` and `t <= created_at` are the
+// same predicate, so a literal on the left flips the comparison rather than
+// being rejected.
+func (p *Pushdown) recogniseBound(c celast.CallExpr, schema *Schema, negated bool) {
+	args := c.Args()
+	if len(args) != 2 {
+		return
+	}
+	field, ts, flipped, ok := identAndTimestamp(args[0], args[1])
+	if !ok || fieldType(schema, field) != typeTimestamp {
+		return
+	}
+	lower := strings.HasPrefix(c.FunctionName(), "_>") != flipped != negated
+	if lower {
+		setTime(&p.TimeGTE, field, ts)
+		return
+	}
+	setTime(&p.TimeLTE, field, ts)
 }
 
 // recogniseMapEntry records `field["k"] == "v"` when entry is an entry of a
@@ -416,6 +452,11 @@ func (p Pushdown) StringHint(field string) (in []string, like *string) {
 	} else if v, ok := p.Contains[field]; ok && likeSafe(v) {
 		pat := "%" + v + "%"
 		like = &pat
+	} else if v, ok := p.Suffix[field]; ok && likeSafe(v) {
+		// One pattern per column: "p%s" for a prefix and a suffix together
+		// would reject a value where the two overlap.
+		pat := "%" + v
+		like = &pat
 	}
 	return in, like
 }
@@ -528,3 +569,7 @@ func literalValue(e celast.Expr) (any, bool) {
 	}
 	return e.AsLiteral().Value(), true
 }
+
+// mutate4go-manifest-begin
+// {"version":1,"tested_at":"2026-12-02T21:21:34+02:00","module_hash":"86e11c87b417d0a6575fde8c34057c83dfe39296f41d1171a845c428503d56ec","functions":[{"id":"func/ExtractPushdown","name":"ExtractPushdown","line":68,"end_line":83,"hash":"fb58930d3033dbb5b5ad2d291b716ecbfa508f03eb7a7af3386980f3aa26f30c"},{"id":"func/Pushdown.walk","name":"Pushdown.walk","line":85,"end_line":111,"hash":"55a9b75bf448f460d13540c821aada92d8c86e677cba9f5cafe1321919565081"},{"id":"func/Pushdown.walkNegated","name":"Pushdown.walkNegated","line":117,"end_line":149,"hash":"9d798931b09ef0efc8e0fdadf409db08dd11278fc7f1ad83536d0d68d604d074"},{"id":"func/Pushdown.recognise","name":"Pushdown.recognise","line":151,"end_line":186,"hash":"e3db5275d752456121caaf02fc73012b6fd0c7533038a479d290ada8d787a489"},{"id":"func/Pushdown.recogniseEquality","name":"Pushdown.recogniseEquality","line":193,"end_line":227,"hash":"7fef329504b436cb4bcfe1d87e0de9909df58854a5986013959bf3264726f44a"},{"id":"func/Pushdown.recogniseBound","name":"Pushdown.recogniseBound","line":234,"end_line":249,"hash":"3048884d9da4877efd6a30383837277ca259bd6e74cc70c2b1aba6f19c6648d2"},{"id":"func/Pushdown.recogniseMapEntry","name":"Pushdown.recogniseMapEntry","line":253,"end_line":272,"hash":"7e41d3a49f6b3e278c7eca7f9601be12967bbb0e1436acdeb6b131cdc25fb837"},{"id":"func/Pushdown.recogniseIdent","name":"Pushdown.recogniseIdent","line":276,"end_line":282,"hash":"ac8a412b32dbd4853b2a1911420394caf5e82f2e23439c2bb18bf75cf557b98c"},{"id":"func/Pushdown.recogniseDisjunction","name":"Pushdown.recogniseDisjunction","line":289,"end_line":323,"hash":"fe87310089803632ebde521cd1b1a2914a7c65a6b3338271ec50b053970e9e65"},{"id":"func/equalityValues","name":"equalityValues","line":327,"end_line":347,"hash":"768c4ba310bb8304f114172cdfbe549e8ec3ba1e3fa26fb02e228f2f52d6e9ef"},{"id":"func/inValues","name":"inValues","line":351,"end_line":376,"hash":"64d6107efb1ee33600e914f2913a6c77adfe6226289890d3a20b0363c2911f72"},{"id":"func/Pushdown.setValues","name":"Pushdown.setValues","line":382,"end_line":390,"hash":"742e420361732a92fe0686a9c6bcc534cbae286958fc9ba6e1a8a0a41cafb297"},{"id":"func/Pushdown.setBool","name":"Pushdown.setBool","line":392,"end_line":400,"hash":"bf3f9a611904ff69ce849214d633063133a96243aa940181253f054827d0d0d4"},{"id":"func/Pushdown.setOnce","name":"Pushdown.setOnce","line":402,"end_line":410,"hash":"a64655dff2fd263d0f419e0cab711f18b3df1ecf36d5969b8bb2d7185e62a478"},{"id":"func/setTime","name":"setTime","line":423,"end_line":431,"hash":"616e6391c6badb94fbcc419fdc1dfe3e37a7220b400789acf7b88df380a2bff8"},{"id":"func/Pushdown.TimeHint","name":"Pushdown.TimeHint","line":435,"end_line":445,"hash":"3f41341b1dbcd5bfa022245ef83a36981aa54918436d520dd98c02c090021b89"},{"id":"func/Pushdown.StringHint","name":"Pushdown.StringHint","line":447,"end_line":462,"hash":"defdfe3bc9ff371b946a8718d88c2919dd37d8303fc6064e19eb98406627163e"},{"id":"func/Pushdown.NeqHint","name":"Pushdown.NeqHint","line":466,"end_line":471,"hash":"a9141a5114faf0bf90669ff86c949737c6ade4a52387b05f3bdddf60f189240a"},{"id":"func/Pushdown.BoolHint","name":"Pushdown.BoolHint","line":474,"end_line":479,"hash":"832cf829d0e357ce6edcc8f56b45e4c03ffe41fa91f2e557664f7c429bfa0cfc"},{"id":"func/Pushdown.MapContainsHint","name":"Pushdown.MapContainsHint","line":483,"end_line":494,"hash":"a75f9943f38f82cb3ae7384512683f91eafa2bd72f7a20af2f3f25a7278f09f2"},{"id":"func/likeSafe","name":"likeSafe","line":496,"end_line":498,"hash":"b1f0e0f51ab68ac97d2d9086cf35d81f22407b21865a3b520df69c61a7e82579"},{"id":"func/fieldType","name":"fieldType","line":513,"end_line":531,"hash":"a35842a313d29d78ac6d5e059b56bee116eeb36142bdfce3da8bf390dd6d1197"},{"id":"func/identAndLiteral","name":"identAndLiteral","line":535,"end_line":547,"hash":"8d52f7f5d6520f10328fbb07993964e9443942c6902670a5998bc8134466ed75"},{"id":"func/identAndTimestamp","name":"identAndTimestamp","line":552,"end_line":564,"hash":"e15bba39f2967f645a993a458d8437907222315673ea0a832b58aff6ad8d01ab"},{"id":"func/literalValue","name":"literalValue","line":566,"end_line":571,"hash":"7021e217bc07df83d5c9ff499dc0108983eed7292586aa77cd1b03f4f5b977d7"}]}
+// mutate4go-manifest-end

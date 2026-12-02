@@ -91,6 +91,28 @@ func TestPushdown_Backends(t *testing.T) {
 	if want := []string{prefix + "-01", last}; !slices.Equal(seen, want) {
 		t.Errorf("cross-field disjunction walked %v, want %v", seen, want)
 	}
+
+	// A suffix is a LIKE anchored at the end: the last row, found from the
+	// first two-row page.
+	got, _, err = repo.List(ctx, 2, "", fmt.Sprintf(`backend_id.endsWith(%q)`, last))
+	if err != nil {
+		t.Fatalf("list suffix: %v", err)
+	}
+	if len(got) != 1 || got[0].BackendID != last {
+		t.Fatalf("suffix returned %v, want just %s", names(got), last)
+	}
+
+	// A negation is pushed through De Morgan's laws: this is the disabled
+	// rows under the prefix, both on the first two-row page only when the
+	// bool reaches the query (unpushed, that page is -00 and -01).
+	got, _, err = repo.List(ctx, 2, "",
+		fmt.Sprintf(`!(enabled != false || !backend_id.startsWith(%q))`, prefix))
+	if err != nil {
+		t.Fatalf("list negation: %v", err)
+	}
+	if want := []string{prefix + "-01", prefix + "-03"}; !slices.Equal(names(got), want) {
+		t.Errorf("negated disjunction returned %v, want %v", names(got), want)
+	}
 }
 
 func names(bs []admindomain.StorageBackend) []string {
