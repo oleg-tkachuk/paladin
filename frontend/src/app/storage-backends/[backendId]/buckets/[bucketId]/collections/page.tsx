@@ -45,7 +45,14 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/utils";
 import { T } from "@/lib/ui/typography";
 import { errorMessage } from "@/hooks/errorContract";
-import { collectionHref, tenantHref } from "@/lib/navigation/hrefs";
+import {
+  collectionHref,
+  parseBucketName,
+  tenantHref,
+} from "@/lib/navigation/hrefs";
+import { collectionColumns } from "@/components/features/collections/collectionColumns";
+import { exportColumns } from "@/lib/table/columns";
+import { csvExport, scopedListName } from "@/lib/table/csv";
 
 import { useBucket } from "../bucket-context";
 
@@ -61,6 +68,22 @@ const COLLECTION_SORT: SortAccessors<Collection, CollectionColumn> = {
   size: (c) => collectionSortValue(c, "size"),
   lastUpload: (c) => collectionSortValue(c, "lastUpload"),
 };
+
+/** The list an export of a bucket's collections is named after. */
+const COLLECTIONS_LIST = "collections";
+
+/**
+ * What an export writes: the tenant first, as the page groups by it, then
+ * the collection and its usage — every row's bucket is this one, so the
+ * file leaves it out.
+ */
+function bucketCollectionColumns(
+  tenants: Parameters<typeof collectionColumns>[0],
+) {
+  const { tenant, name, displayName, objects, size, lastUpload } =
+    collectionColumns(tenants);
+  return { tenant, name, displayName, objects, size, lastUpload };
+}
 
 interface TenantCollections {
   tenantId: string;
@@ -137,6 +160,8 @@ export default function BucketCollectionsPage() {
     );
   }, [matching, sort, tenantByID]);
 
+  const columns = bucketCollectionColumns(tenantByID);
+
   return (
     <div className="space-y-4">
       <TableToolbar
@@ -149,6 +174,15 @@ export default function BucketCollectionsPage() {
             ? { shown: matching.length, total: collections.length }
             : undefined
         }
+        csv={csvExport(
+          scopedListName(
+            parseBucketName(bucket.name)?.bucketId ?? bucket.name,
+            COLLECTIONS_LIST,
+          ),
+          exportColumns(columns),
+          // As the page shows them: tenant by tenant, each one's sorted.
+          filtered.flatMap((g) => g.collections),
+        )}
         actions={
           <>
             <Button
@@ -222,13 +256,13 @@ export default function BucketCollectionsPage() {
                 <TableHeader>
                   <TableRow>
                     <SortableHead
-                      label="Collection"
+                      label={columns.name.header}
                       column="collection"
                       className="@md:w-65"
                       {...sortProps}
                     />
                     <SortableHead
-                      label="Display name"
+                      label={columns.displayName.header}
                       column="display"
                       {...sortProps}
                     />
