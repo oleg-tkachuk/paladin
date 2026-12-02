@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@/test/utils";
+import { fireEvent, render, screen, waitFor } from "@/test/utils";
 
 import { csvExport } from "@/lib/table/csv";
 
@@ -227,7 +227,7 @@ describe("TableToolbar", () => {
       render(toolbar([{ n: "alice" }, { n: "=bob" }]));
       fireEvent.click(screen.getByRole("button", { name: "Export as CSV" }));
 
-      expect(names).toHaveLength(1);
+      await waitFor(() => expect(names).toHaveLength(1));
       expect(names[0]).toMatch(/^users-\d{8}-\d{6}\.csv$/);
       expect(blobs[0].type).toBe("text/csv;charset=utf-8");
       const bytes = new Uint8Array(await blobs[0].arrayBuffer());

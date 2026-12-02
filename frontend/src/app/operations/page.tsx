@@ -63,6 +63,7 @@ import {
   operationLabel,
   operationFacetCounts,
   operationMatches,
+  operationColumns,
   operationProgress,
   operationStatus,
   outcomeLine,
@@ -71,6 +72,8 @@ import {
 import { T } from "@/lib/ui/typography";
 import { cn } from "@/lib/utils";
 import { TABLE_IDS } from "@/lib/preferences/tableIds";
+import { exportColumns } from "@/lib/table/columns";
+import { pagedCsvExport } from "@/lib/table/csv";
 
 // /operations — the long-running work behind the console's batch actions, in
 // more detail than the drawer has room for: who started it, how far it got,
@@ -117,6 +120,7 @@ export default function OperationsPage() {
     hasMore,
     refresh,
     loadMore,
+    fetchPage,
   } = useOperations({
     facets: facets.selection,
     failuresOnly,
@@ -133,6 +137,8 @@ export default function OperationsPage() {
     () => operations.filter((op) => operationMatches(op, search)),
     [operations, search],
   );
+  // The header's labels and the export's text; durations as of this render.
+  const columns = operationColumns(new Date());
   // Clearing marks the user's own list only (the server matches the
   // initiator), so it is offered on that list alone: on the tenant's, a clear
   // of someone else's operation would change nothing and say nothing.
@@ -212,6 +218,14 @@ export default function OperationsPage() {
               facets={facetControls}
               savedFacets={facets.saved}
               count={{ shown: shown.length, total: operations.length }}
+              csv={pagedCsvExport({
+                name: TABLE_IDS.operations,
+                columns: exportColumns(columns),
+                shown,
+                more: hasMore,
+                fetchPage,
+                keep: (op) => operationMatches(op, search),
+              })}
             >
               <div role="group" aria-label="Whose" className="flex gap-1">
                 {SCOPES.map((s) => (
@@ -273,14 +287,24 @@ export default function OperationsPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Operation</TableHead>
-              <TableHead className={COL_TARGET}>Target</TableHead>
-              <TableHead className="min-w-40">Status</TableHead>
-              <TableHead className={COL_STARTED_BY}>Started by</TableHead>
-              <TableHead className={COL_STARTED}>Started</TableHead>
-              <TableHead className={COL_DURATION}>Duration</TableHead>
+              <TableHead>{columns.operation.header}</TableHead>
+              <TableHead className={COL_TARGET}>
+                {columns.target.header}
+              </TableHead>
+              <TableHead className="min-w-40">
+                {columns.status.header}
+              </TableHead>
+              <TableHead className={COL_STARTED_BY}>
+                {columns.startedBy.header}
+              </TableHead>
+              <TableHead className={COL_STARTED}>
+                {columns.started.header}
+              </TableHead>
+              <TableHead className={COL_DURATION}>
+                {columns.duration.header}
+              </TableHead>
               <TableHead className="w-16">
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{columns.actions.header}</span>
               </TableHead>
             </TableRow>
           </TableHeader>

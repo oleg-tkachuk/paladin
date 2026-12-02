@@ -14,6 +14,8 @@ import { OperationState } from "@/gen/paladin/common/v1/operation_pb";
 import { SortOrder } from "@/gen/paladin/common/v1/pagination_pb";
 import { OP_BATCH_COPY, OP_FACET_STATE, OP_FACET_TYPE } from "@/lib/operations";
 
+import { EXPORT_PAGE_SIZE } from "@/lib/table/pages";
+
 import {
   OPERATIONS_POLL_MS,
   useOperations,
@@ -136,6 +138,47 @@ describe("useOperations", () => {
     await waitFor(() => expect(result.current.operations).toHaveLength(2));
     expect(h.listOperations.mock.calls[1][0].page.pageToken).toBe("tok");
     expect(result.current.hasMore).toBe(false);
+  });
+
+  it("reads the same listing for an export, at the export's page size, apart from the list's pages", async () => {
+    h.listOperations.mockReset().mockResolvedValue(page(["operations/a"]));
+    const facets = { [OP_FACET_TYPE]: [OP_BATCH_COPY] };
+    const { result } = renderHook(
+      () =>
+        useOperations({
+          ...base,
+          facets,
+          failuresOnly: true,
+          scope: "tenant",
+        }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.operations).toHaveLength(1));
+    h.listOperations.mockResolvedValueOnce(page(["operations/x"], "next"));
+    const read = await result.current.fetchPage(
+      "tok",
+      new AbortController().signal,
+    );
+    expect(read).toEqual({ rows: [{ name: "operations/x" }], next: "next" });
+    const [listRequest] = h.listOperations.mock.calls[0];
+    const [exportRequest] = h.listOperations.mock.calls.at(-1)!;
+    expect(exportRequest).toEqual({
+      ...listRequest,
+      page: { pageSize: EXPORT_PAGE_SIZE, pageToken: "tok" },
+      countFacets: false,
+    });
+    // The list's own pages are untouched by the export's.
+    expect(result.current.operations).toHaveLength(1);
+  });
+
+  it("says why an export's page could not be read", async () => {
+    h.listOperations.mockReset().mockResolvedValue(page([]));
+    const { result } = renderHook(() => useOperations(base), { wrapper });
+    await waitFor(() => expect(h.listOperations).toHaveBeenCalled());
+    h.listOperations.mockRejectedValueOnce(new Error("denied"));
+    await expect(
+      result.current.fetchPage("", new AbortController().signal),
+    ).rejects.toThrow(/denied/);
   });
 
   it("says why the list could not be read", async () => {

@@ -677,18 +677,20 @@ the same commit. Treat this file like a runtime invariant.
 - **Reason:** the toolbar's export (`csv` on TableToolbar, columns from
   `lib/table/columns`) is wired on the lists that load whole and render a
   plain table: users, tenants, trash, storage backends, buckets (platform,
-  tenant, backend), collections (platform, tenant) and M2M tokens. The other
-  toolbars have none yet. The server-paged lists — audit (which has its
-  server-side export), operations, capabilities, objects and a collection's
-  trash — hold one page at a time, so "what the list shows" needs a
-  decision: the page loaded, or every page fetched for the file. The
-  objects list also honours hidden columns, which its export must too.
-  The rest are client lists not yet moved onto column definitions: MCP
-  sessions, catalogue and authorizations, connected applications, a user's
-  capabilities, a bucket's grants, a bucket's collections (grouped by
-  tenant), the config view and the topology list.
+  tenant, backend), collections (platform, tenant) and M2M tokens — and on
+  operations, the first server-paged one. A server-paged list exports its
+  whole filtered result set: `pagedCsvExport` reads every page with the
+  list's own request (`lib/table/pages`), applies its client-side search,
+  and stops at `EXPORT_ROW_LIMIT`, naming the file partial and saying so.
+  Still without an export: the server-paged capabilities, objects (which
+  must honour its hidden columns, and whose button sits in
+  `ObjectsFilterBar`) and a collection's trash; and the client lists not
+  yet moved onto column definitions — MCP sessions, catalogue and
+  authorizations, connected applications, a user's capabilities, a bucket's
+  grants, a bucket's collections (grouped by tenant), the config view and
+  the topology list. Audit keeps its server-side export.
 - **Definition of Done:** each of those lists declares its columns once,
-  its header reads them, and its toolbar is handed `csvExport` over the rows
-  it shows; the server-paged ones export by the rule decided above, with a
+  its header reads them, and its toolbar is handed `csvExport` (or
+  `pagedCsvExport` for a server-paged list) over the rows it shows, with a
   test each.
-- **Blockers:** the server-paged rule.
+- **Blockers:** none.

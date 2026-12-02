@@ -5,7 +5,7 @@
 import { toJson } from "@bufbuild/protobuf";
 import { anyUnpackTo, StructSchema, type Any } from "@bufbuild/protobuf/wkt";
 import { create } from "@bufbuild/protobuf";
-import { spanMs } from "@/lib/format/duration";
+import { formatDuration, spanMs } from "@/lib/format/duration";
 
 import type { Operation } from "@/gen/paladin/admin/v1/operation_service_pb";
 import {
@@ -26,6 +26,8 @@ import {
   type FacetSelection,
 } from "@/lib/table/facets";
 import { StatusTone } from "@/lib/ui/status";
+import { formatTimestampUTC } from "@/lib/format/timestamp";
+import type { TableColumns } from "@/lib/table/columns";
 
 /**
  * Where an operation stands. partial is a batch that ran to its end, so the
@@ -369,4 +371,72 @@ export function operationFacetsRequest(selection: FacetSelection): {
     return v ? [v.number as OperationState] : [];
   });
   return { states, types: [...(selection[OP_FACET_TYPE] ?? [])] };
+}
+
+/** The operations list's columns, in the order the table renders them. */
+export type OperationColumn =
+  | "operation"
+  | "target"
+  | "status"
+  | "startedBy"
+  | "started"
+  | "duration"
+  | "actions";
+
+/** Stands for a value an operation does not have. */
+const NONE = "—";
+
+/** The target as one line: source → destination · count. */
+function targetText(op: Operation): string {
+  const t = op.target;
+  if (!t) return NONE;
+  const where = t.destination
+    ? `${t.collection} → ${t.destination}`
+    : t.collection;
+  return `${where} · ${objectCountLabel(t.objectCount)}`;
+}
+
+/** Where it stands, how it ended and why it failed, as one line. */
+function statusText(op: Operation): string {
+  return [
+    OP_STATUS_BADGE[operationStatus(op)].label,
+    outcomeLine(op),
+    operationError(op),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/**
+ * The operations list's columns: the header the table shows and the text an
+ * export writes — the operation's full name, the initiator as recorded, an
+ * absolute start time, and the duration as of `now`.
+ */
+export function operationColumns(
+  now: Date,
+): TableColumns<Operation, OperationColumn> {
+  return {
+    operation: {
+      header: "Operation",
+      text: (op) => `${operationLabel(op)} (${op.name})`,
+    },
+    target: { header: "Target", text: targetText },
+    status: { header: "Status", text: statusText },
+    startedBy: {
+      header: "Started by",
+      text: (op) => op.initiatorSubject || NONE,
+    },
+    started: {
+      header: "Started",
+      text: (op) => (op.createdAt ? formatTimestampUTC(op.createdAt) : NONE),
+    },
+    duration: {
+      header: "Duration",
+      text: (op) => {
+        const ms = operationElapsedMs(op, now);
+        return ms === null ? NONE : formatDuration(ms);
+      },
+    },
+    actions: { header: "Actions" },
+  };
 }

@@ -11,11 +11,13 @@ import {
   type Operation,
 } from "@/gen/paladin/admin/v1/operation_service_pb";
 import { OperationState } from "@/gen/paladin/common/v1/operation_pb";
+import { formatDuration } from "@/lib/format/duration";
 
 import {
   hasFailures,
   isActive,
   OP_STATUS_BADGE,
+  operationColumns,
   operationElapsedMs,
   operationId,
   operationLabel,
@@ -244,5 +246,76 @@ describe("operationId", () => {
   });
   it("is the whole name when it is not in the collection", () => {
     expect(operationId({ name: "0199-ab" })).toBe("0199-ab");
+  });
+});
+
+describe("operationColumns", () => {
+  const start = new Date("2026-10-18T10:00:00Z");
+  const now = new Date("2026-10-18T10:05:00Z");
+  const columns = operationColumns(now);
+  const text = (id: keyof typeof columns, o: Operation) =>
+    columns[id].text?.(o);
+
+  it("names the columns the table renders, in its order", () => {
+    expect(Object.values(columns).map((c) => c.header)).toEqual([
+      "Operation",
+      "Target",
+      "Status",
+      "Started by",
+      "Started",
+      "Duration",
+      "Actions",
+    ]);
+    // The row's actions are rendered, not exported.
+    expect(columns.actions.text).toBeUndefined();
+  });
+
+  it("writes a copy in full: its name, both collections, the count, the initiator", () => {
+    const copy = op({
+      name: "operations/c-1",
+      type: "BatchCopy",
+      state: OperationState.RUNNING,
+      createdAt: timestampFromDate(start),
+      initiatorSubject: "0199-alice",
+      target: {
+        collection: "tenants/t/collections/a",
+        destination: "tenants/t/collections/b",
+        objectCount: 3,
+      } as never,
+    });
+    expect(text("operation", copy)).toBe(
+      `${operationLabel(copy)} (operations/c-1)`,
+    );
+    expect(text("target", copy)).toBe(
+      "tenants/t/collections/a → tenants/t/collections/b · 3 objects",
+    );
+    expect(text("status", copy)).toBe(OP_STATUS_BADGE.running.label);
+    expect(text("startedBy", copy)).toBe("0199-alice");
+    expect(text("started", copy)).toMatch(/^2026-10-18/);
+    expect(text("duration", copy)).toBe(formatDuration(300_000));
+  });
+
+  it("writes one target alone, and the failure beside the state", () => {
+    const failed = op({
+      state: OperationState.FAILED,
+      done: true,
+      target: {
+        collection: "tenants/t/collections/a",
+        objectCount: 1,
+      } as never,
+      result: { case: "error", value: { message: "disk full" } } as never,
+    });
+    expect(text("target", failed)).toBe("tenants/t/collections/a · 1 object");
+    expect(text("status", failed)).toBe(
+      `${OP_STATUS_BADGE.failed.label} · disk full`,
+    );
+  });
+
+  it("writes a dash for what an operation does not have", () => {
+    const bare = op({ done: true });
+    expect(text("target", bare)).toBe("—");
+    expect(text("startedBy", bare)).toBe("—");
+    expect(text("started", bare)).toBe("—");
+    expect(text("duration", bare)).toBe("—");
   });
 });
