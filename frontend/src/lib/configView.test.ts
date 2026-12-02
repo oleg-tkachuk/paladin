@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  CONFIG_COLUMNS,
+  configRows,
+  configValueText,
+  NOT_SET_LABEL,
+  REDACTED_LABEL,
   REDACTED,
   comparableConfigs,
   filterConfigSections,
@@ -190,5 +195,36 @@ describe("comparableConfigs", () => {
 
   it("throws on a document that is not YAML", () => {
     expect(() => comparableConfigs("a: 1\n", "a: [1\n")).toThrow();
+  });
+});
+
+describe("configValueText", () => {
+  it.each([
+    [{ kind: "text", text: "info" }, "info"],
+    [{ kind: "number", text: "8080" }, "8080"],
+    [{ kind: "bool", value: true }, "true"],
+    [{ kind: "bool", value: false }, "false"],
+    [{ kind: "empty" }, NOT_SET_LABEL],
+    [{ kind: "redacted" }, REDACTED_LABEL],
+    [{ kind: "list", items: ["a", "b"] }, "a; b"],
+    [{ kind: "list", items: [] }, ""],
+  ] as const)("%j reads %j", (value, want) => {
+    expect(configValueText(value as never)).toBe(want);
+  });
+});
+
+describe("configRows", () => {
+  it("writes each setting under its full path, a scalar section under its key", () => {
+    const sections = parseConfigSections(
+      "log:\n  level: info\n  format: json\nmode: dev\n",
+    );
+    const rows = configRows(sections).map((r) =>
+      Object.values(CONFIG_COLUMNS).map((c) => c.text?.(r)),
+    );
+    expect(rows).toEqual([
+      ["log", "log.level", "info"],
+      ["log", "log.format", "json"],
+      ["mode", "mode", "dev"],
+    ]);
   });
 });

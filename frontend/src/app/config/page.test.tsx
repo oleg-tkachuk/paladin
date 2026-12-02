@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 
-import { render, screen, within } from "@/test/utils";
+import { render, screen, waitFor, within } from "@/test/utils";
 
 const h = vi.hoisted(() => ({
   config: {
@@ -14,7 +14,9 @@ const h = vi.hoisted(() => ({
   },
   copy: vi.fn(),
   notify: vi.fn(),
+  save: vi.fn(),
 }));
+vi.mock("@/lib/saveText", () => ({ saveText: h.save }));
 
 vi.mock("@/hooks/useConfig", () => ({ useConfig: () => h.config }));
 vi.mock("@/components/layout/PageHeader", () => ({
@@ -29,6 +31,10 @@ vi.mock("@/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/utils")>()),
   copyToClipboard: h.copy,
 }));
+
+import { EXPORT_CSV_LABEL } from "@/components/ui/ExportCsvButton";
+import { CSV_BYTE_ORDER_MARK } from "@/lib/table/csv";
+import { REDACTED_LABEL } from "@/lib/configView";
 
 import ConfigPage from "./page";
 
@@ -50,6 +56,7 @@ beforeEach(() => {
   h.config.loading = false;
   h.copy.mockReset().mockResolvedValue(true);
   h.notify.mockReset();
+  h.save.mockReset();
 });
 
 const section = (key: string) =>
@@ -111,6 +118,32 @@ describe("ConfigPage", () => {
     expect(
       within(section("datastores")).queryByText("postgres.password"),
     ).toBeNull();
+  });
+
+  it("exports the settings shown, each under its full path", async () => {
+    render(<ConfigPage />);
+    await userEvent.type(
+      screen.getByRole("searchbox", { name: "Search the configuration" }),
+      "postgres",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: EXPORT_CSV_LABEL }),
+    );
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    const [text, fileName] = h.save.mock.calls[0] as [string, string];
+    expect(fileName).toMatch(/^config-\d{8}-\d{6}\.csv$/);
+    expect(text.replace(CSV_BYTE_ORDER_MARK, "").split("\r\n")).toEqual([
+      '"Section","Setting","Value"',
+      '"datastores","datastores.postgres.dsn","postgres://paladin_app@pg/paladin"',
+      `"datastores","datastores.postgres.password","${REDACTED_LABEL}"`,
+      "",
+    ]);
+  });
+
+  it("offers no export outside the sections", async () => {
+    render(<ConfigPage />);
+    await userEvent.click(screen.getByRole("button", { name: "YAML" }));
+    expect(screen.queryByRole("button", { name: EXPORT_CSV_LABEL })).toBeNull();
   });
 
   it("copies one section as YAML", async () => {
