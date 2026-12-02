@@ -1,4 +1,4 @@
-## Unreleased — a store failing behind a lookup is INTERNAL, not NOT_FOUND
+## release/v0.5.0 — a store failing behind a lookup is INTERNAL, not NOT_FOUND
 
 - `GetTenant`, `PurgeTenant`, `PreviewPurgeTenant`, `GetTenantStorageMigration`
   and `MigrateTenantStorageLayout` answer `NOT_FOUND` only for a tenant that is

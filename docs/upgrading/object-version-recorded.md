@@ -1,4 +1,4 @@
-## Unreleased — a versioned bucket records its objects' versions
+## release/v0.5.0 — a versioned bucket records its objects' versions
 
 - With versioning on, every completed upload and soft delete now records a
   version. The row named no tenant, the row-level security check refused it,

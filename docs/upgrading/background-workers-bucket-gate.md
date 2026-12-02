@@ -1,4 +1,4 @@
-## Unreleased — background deletes wait for a backend that takes writes
+## release/v0.5.0 — background deletes wait for a backend that takes writes
 
 - The lifecycle hard delete and the purge drainer no longer delete bytes on a
   draining (read-only) or disabled backend, as `DeleteObject` with `permanent`

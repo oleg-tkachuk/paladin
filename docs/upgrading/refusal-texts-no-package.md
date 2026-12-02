@@ -1,4 +1,4 @@
-## sdk/python/v0.151.0, sdk/go/v0.151.0 — refusal messages no longer begin with a package name
+## release/v0.5.0, sdk/python/v0.151.0, sdk/go/v0.151.0 — refusal messages no longer begin with a package name
 
 Codes and `ErrorInfo` reasons are unchanged; only the message text moved. A
 client that matches on the text should match on the reason instead.

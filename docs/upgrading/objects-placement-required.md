@@ -1,4 +1,4 @@
-## Unreleased — every object row is placed or anchored
+## release/v0.5.0 — every object row is placed or anchored
 
 - Migrations 132 and 133 make an object's placement a schema guarantee
   (ADR-0051): a `PENDING` row must name the bucket its upload URL is signed

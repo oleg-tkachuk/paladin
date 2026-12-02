@@ -1,4 +1,4 @@
-## Unreleased — operators see and redrive a bucket's failed replicas
+## release/v0.5.0 — operators see and redrive a bucket's failed replicas
 
 - `BucketService.ListFailedReplicas` lists a bucket's failed replicas: the
   objects whose last copy to the replication destination (or, for a purged

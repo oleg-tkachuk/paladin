@@ -1,4 +1,4 @@
-## Unreleased — a billing summary says when the tenant's budget cannot be read
+## release/v0.5.0 — a billing summary says when the tenant's budget cannot be read
 
 - `GetTenantSummaryResponse.budget_ceiling` has a new arm,
   `budget_unreadable` (an empty `BudgetUnreadable` message): the tenant budget

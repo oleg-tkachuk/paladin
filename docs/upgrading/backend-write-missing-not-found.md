@@ -1,4 +1,4 @@
-## Unreleased — updating or deleting a backend that is not there is NOT_FOUND
+## release/v0.5.0 — updating or deleting a backend that is not there is NOT_FOUND
 
 - `UpdateBackend` and `DeleteBackend` on a storage backend that is not
   registered now answer `NOT_FOUND`, as `GetBackend` does. They used to answer

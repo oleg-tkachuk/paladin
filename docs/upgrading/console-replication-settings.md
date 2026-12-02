@@ -1,4 +1,4 @@
-## Unreleased — the console edits a bucket's replication settings
+## release/v0.5.0 — the console edits a bucket's replication settings
 
 - The bucket Replication tab turns replication on and off, picks the
   destination from the registered buckets and edits the filter, checked

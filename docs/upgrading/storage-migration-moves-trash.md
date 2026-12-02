@@ -1,4 +1,4 @@
-## Unreleased — a storage migration moves the trash with the tenant
+## release/v0.5.0 — a storage migration moves the trash with the tenant
 
 - A shared→dedicated storage migration now copies, verifies and cleans up
   trashed objects as well as live ones, so `RestoreObject` works on an object

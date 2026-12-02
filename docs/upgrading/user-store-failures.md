@@ -1,4 +1,4 @@
-## Unreleased — UserService tells a failing store from a missing user
+## release/v0.5.0 — UserService tells a failing store from a missing user
 
 - Every `UserService` RPC that reads a user first (`UpdateUser`,
   `DeleteUser`, `GrantScopes`, `RevokeScopes`, `ResetPassword`,

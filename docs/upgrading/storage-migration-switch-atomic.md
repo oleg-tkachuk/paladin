@@ -1,4 +1,4 @@
-## Unreleased — a storage migration's switch is one transaction
+## release/v0.5.0 — a storage migration's switch is one transaction
 
 - A storage migration points the tenant's collections, default binding and
   layout at the dedicated bucket in the same transaction that moves it to

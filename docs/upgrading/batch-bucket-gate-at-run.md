@@ -1,4 +1,4 @@
-## Unreleased — batches ask the bucket gate again when they run
+## release/v0.5.0 — batches ask the bucket gate again when they run
 
 - The tag, restore and trash batches fail when their collection's backend was
   disabled after the batch was submitted, and write nothing. A permanent

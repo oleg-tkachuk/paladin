@@ -1,4 +1,4 @@
-## Unreleased — refusals no longer name the package that wrote them
+## release/v0.5.0 — refusals no longer name the package that wrote them
 
 - A call with no principal is refused `UNAUTHENTICATED` with `no
   authenticated principal`, and one whose principal has no tenant with `the

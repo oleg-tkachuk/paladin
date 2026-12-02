@@ -1,4 +1,4 @@
-## Unreleased — every write answers the backend's and bucket's state alike
+## release/v0.5.0 — every write answers the backend's and bucket's state alike
 
 - A bucket still provisioning on its backend now refuses a write with
   `UNAVAILABLE` and the new reason `ERROR_REASON_BUCKET_PROVISIONING`, not

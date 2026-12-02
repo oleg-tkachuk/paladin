@@ -1,4 +1,4 @@
-## Unreleased — bucket replication copies objects
+## release/v0.5.0 — bucket replication copies objects
 
 - With `worker.jobs.replication.enabled: true`, the replication worker now
   copies each replicated bucket's objects to its

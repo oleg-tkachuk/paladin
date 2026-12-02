@@ -1,4 +1,4 @@
-## Unreleased — a storage migration's cleanup keeps a source write no event has recorded
+## release/v0.5.0 — a storage migration's cleanup keeps a source write no event has recorded
 
 - Migration 120 adds the `storage_migration_source_etags` table: the ETag
   the source bucket reported for each object key just before the migration

@@ -1,4 +1,4 @@
-## Unreleased — every new object's bytes are at a path of its own
+## release/v0.5.0 — every new object's bytes are at a path of its own
 
 - A new object's bytes are stored at `<tenant>/_<object id>/<key>` (ADR-0052),
   and its row records the path. A permanently deleted object's upload URL can

@@ -1,4 +1,4 @@
-## Unreleased — writing an event subscription that is not there is NOT_FOUND
+## release/v0.5.0 — writing an event subscription that is not there is NOT_FOUND
 
 - `UpdateEventSubscription` and `DeleteEventSubscription` on a subscription
   removed after it was read now answer `NOT_FOUND` with

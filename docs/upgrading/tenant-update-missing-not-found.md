@@ -1,4 +1,4 @@
-## Unreleased — updating a tenant that is not there is NOT_FOUND
+## release/v0.5.0 — updating a tenant that is not there is NOT_FOUND
 
 - `UpdateTenant` on a tenant that does not exist now answers `NOT_FOUND` with
   `ERROR_REASON_NOT_FOUND`, as `GetTenant` does. It used to answer

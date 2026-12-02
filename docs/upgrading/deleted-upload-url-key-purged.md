@@ -1,4 +1,4 @@
-## Unreleased — a deleted object's upload URL no longer leaves bytes behind
+## release/v0.5.0 — a deleted object's upload URL no longer leaves bytes behind
 
 - Deleting an object whose upload URL is still valid — a permanent delete, the
   trash emptying, or `CompleteObject` discarding an upload whose bytes broke

@@ -1,4 +1,4 @@
-## Unreleased — updating an object that is not AVAILABLE is FAILED_PRECONDITION
+## release/v0.5.0 — updating an object that is not AVAILABLE is FAILED_PRECONDITION
 
 - `UpdateObject`, and the `PutObjectTags` / `DeleteObjectTags` calls built on
   it, on an object in the trash or still uploading now answer

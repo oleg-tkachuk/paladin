@@ -1,4 +1,4 @@
-## Unreleased — `GetBridgeStatus` answers a verdict, not a transport error
+## release/v0.5.0 — `GetBridgeStatus` answers a verdict, not a transport error
 
 When no MCP replica answered, `error` is one of `the MCP server is
 unreachable`, `the MCP server timed out`, `the MCP server answered HTTP <n>` or

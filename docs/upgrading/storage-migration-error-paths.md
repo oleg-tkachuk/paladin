@@ -1,4 +1,4 @@
-## Unreleased — storage migration refusals say what holds them
+## release/v0.5.0 — storage migration refusals say what holds them
 
 - `CancelTenantStorageMigration` behind an object move or a cleanup delete
   that holds the migration past the database's `lock_timeout` is

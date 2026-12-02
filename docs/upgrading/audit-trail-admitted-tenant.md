@@ -1,4 +1,4 @@
-## Unreleased — a tenant's audit trail holds only what was admitted to it
+## release/v0.5.0 — a tenant's audit trail holds only what was admitted to it
 
 - An audit entry is filed in the trail of the tenant its resource names only
   when the call was admitted to that tenant: it is the caller's own, or the

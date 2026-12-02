@@ -1,4 +1,4 @@
-## Unreleased — writes that race a storage migration's rebind are not lost
+## release/v0.5.0 — writes that race a storage migration's rebind are not lost
 
 - A completion, a copy or a storage event that promotes an object now
   checks, on the promote's own transaction, that the object's collection is

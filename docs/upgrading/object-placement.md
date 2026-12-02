@@ -1,4 +1,4 @@
-## Unreleased — an object is read from the bucket its bytes are in
+## release/v0.5.0 — an object is read from the bucket its bytes are in
 
 - Every object now records the bucket its bytes are in
   (`objects.placement_bucket_id`, ADR-0051). Migration 123 adds the column,

@@ -1,4 +1,4 @@
-## Unreleased — a storage migration completes once its URLs have expired
+## release/v0.5.0 — a storage migration completes once its URLs have expired
 
 - A migration no longer waits `limits.presign.max_ttl` plus
   `worker.jobs.reconciler.min_object_age` after it starts moving. It

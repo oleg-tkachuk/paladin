@@ -1,4 +1,4 @@
-## Unreleased — TenantBudgetService authorizes each call
+## release/v0.5.0 — TenantBudgetService authorizes each call
 
 `TenantBudgetService` now asks the policy engine on every call, under two new
 Cedar actions on the `Tenant` resource: `ReadTenantBudget` and

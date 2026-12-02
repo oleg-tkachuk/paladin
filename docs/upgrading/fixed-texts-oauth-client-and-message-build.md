@@ -1,4 +1,4 @@
-## Unreleased — fixed texts for OAuth client refusals and unbuildable messages
+## release/v0.5.0 — fixed texts for OAuth client refusals and unbuildable messages
 
 - An RPC whose request or response message the server cannot build is
   `INTERNAL` with the message `the server cannot build this procedure's

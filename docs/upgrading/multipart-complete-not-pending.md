@@ -1,4 +1,4 @@
-## Unreleased — completing a multipart upload whose object moved on is refused
+## release/v0.5.0 — completing a multipart upload whose object moved on is refused
 
 - `CompleteMultipartUpload` for an upload whose object is no longer PENDING
   went on to assemble the parts. It now answers `FAILED_PRECONDITION`

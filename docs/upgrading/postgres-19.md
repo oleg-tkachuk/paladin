@@ -1,4 +1,4 @@
-## Unreleased — the compose stack and the test suites run Postgres 19
+## release/v0.5.0 — the compose stack and the test suites run Postgres 19
 
 `backend/deploy/docker-compose.yaml`, the e2e stack and the testcontainers
 suites move from Postgres 18.7 to 19.0. A major cannot read the previous

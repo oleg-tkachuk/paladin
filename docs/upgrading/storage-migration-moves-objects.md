@@ -1,4 +1,4 @@
-## Unreleased — a storage migration moves objects one by one
+## release/v0.5.0 — a storage migration moves objects one by one
 
 - A tenant's storage migration no longer rebinds every collection at one
   instant (ADR-0051). Once its dedicated bucket is ready it enters the new

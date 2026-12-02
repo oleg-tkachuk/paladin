@@ -1,4 +1,4 @@
-## Unreleased — a late target write after a storage migration's rollback is moved
+## release/v0.5.0 — a late target write after a storage migration's rollback is moved
 
 - Migration 119 adds `tenant_storage_migrations.rebound_back_at`: when a
   rolled-back migration rebound the tenant's collections back to the source.

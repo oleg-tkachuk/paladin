@@ -1,4 +1,4 @@
-## Unreleased — refused deletes name resources, not tables
+## release/v0.5.0 — refused deletes name resources, not tables
 
 Codes and reasons are unchanged; the message text moved. The table and the
 constraint behind each refusal are in the server's RPC log line instead.

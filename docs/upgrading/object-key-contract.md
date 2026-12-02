@@ -1,4 +1,4 @@
-## Unreleased — every object has a storage path of its own
+## release/v0.5.0 — every object has a storage path of its own
 
 - A nested collection occupies one segment of the bucket path: its `/` is
   written `.`. Collection `invoices/2026/q1` stores key `report.pdf` at
