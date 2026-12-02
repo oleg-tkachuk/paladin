@@ -1,5 +1,8 @@
 "use client";
 
+import { exportColumns, type TableColumns } from "@/lib/table/columns";
+import { csvExport } from "@/lib/table/csv";
+import { formatTimestampUTC } from "@/lib/format/timestamp";
 import { useState } from "react";
 import Link from "next/link";
 import { TrashIcon } from "@heroicons/react/24/outline";
@@ -108,6 +111,24 @@ function access(g: OAuthGrant) {
   return grantsWrite(g.scopes) ? ACCESS.write : ACCESS.read;
 }
 
+/** Stands for a time a grant does not have. */
+const NONE = "—";
+const when = (t: OAuthGrant["grantedAt"]) => (t ? formatTimestampUTC(t) : NONE);
+
+/**
+ * The grants table's columns: the header it shows and the text an export
+ * writes, absolute times where the cells say "3 hours ago".
+ */
+const GRANT_TABLE: TableColumns<OAuthGrant, GrantColumn | "actions"> = {
+  application: { header: "Application", text: (g) => g.clientId },
+  access: { header: "Access", text: (g) => access(g).label },
+  state: { header: "State", text: (g) => LIFECYCLE_BADGE[lifecycle(g)].label },
+  plane: { header: "Plane", text: (g) => g.audience },
+  granted: { header: "Granted", text: (g) => when(g.grantedAt) },
+  used: { header: "Last used", text: (g) => when(g.refreshedAt) },
+  actions: { header: "Actions" },
+};
+
 /**
  * The OAuth clients a user has let in — agents and apps that authorized at
  * /oauth/authorize — one per row, opening to the whole grant, and a way to cut
@@ -213,38 +234,53 @@ export function ConnectedApplications({
                 ? undefined
                 : { shown: view.rows.length, total: grants.length }
             }
+            csv={csvExport(
+              TABLE_IDS.connectedApplications,
+              exportColumns(GRANT_TABLE),
+              view.rows,
+            )}
           />
           <Card className="p-0">
             <Table>
               <TableHeader>
                 <TableRow>
                   <SortableHead
-                    label="Application"
+                    label={GRANT_TABLE.application.header}
                     column="application"
                     {...sortProps}
                   />
-                  <SortableHead label="Access" column="access" {...sortProps} />
-                  <SortableHead label="State" column="state" {...sortProps} />
                   <SortableHead
-                    label="Plane"
+                    label={GRANT_TABLE.access.header}
+                    column="access"
+                    {...sortProps}
+                  />
+                  <SortableHead
+                    label={GRANT_TABLE.state.header}
+                    column="state"
+                    {...sortProps}
+                  />
+                  <SortableHead
+                    label={GRANT_TABLE.plane.header}
                     column="plane"
                     className="hidden @lg:table-cell"
                     {...sortProps}
                   />
                   <SortableHead
-                    label="Granted"
+                    label={GRANT_TABLE.granted.header}
                     column="granted"
                     className="hidden @2xl:table-cell"
                     {...sortProps}
                   />
                   <SortableHead
-                    label="Last used"
+                    label={GRANT_TABLE.used.header}
                     column="used"
                     className="hidden @xl:table-cell"
                     {...sortProps}
                   />
                   <TableHead className="w-24 text-right">
-                    <span className="sr-only">Actions</span>
+                    <span className="sr-only">
+                      {GRANT_TABLE.actions.header}
+                    </span>
                   </TableHead>
                 </TableRow>
               </TableHeader>

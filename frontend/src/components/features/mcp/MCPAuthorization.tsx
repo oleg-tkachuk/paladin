@@ -1,5 +1,7 @@
 "use client";
 
+import { exportColumns, type TableColumns } from "@/lib/table/columns";
+import { csvExport } from "@/lib/table/csv";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -139,6 +141,33 @@ const CLIENT_FACETS: readonly Facet<MCPOAuthClient>[] = [
 ];
 
 type ClientColumn = "client" | "source" | "kind";
+
+/** Stands for a value a client does not have. */
+const NONE = "—";
+
+/** A client's statuses as words: its source, and whether it skips consent. */
+function sourceText(c: MCPOAuthClient): string {
+  const source = CLIENT_SOURCE[clientSource(c)].label;
+  return c.skipConsent ? `${source}, ${SKIPS_CONSENT}` : source;
+}
+
+/** A client's scopes, or a dash for none. */
+const scopesText = (c: MCPOAuthClient) => c.allowedScopes.join(" ") || NONE;
+/** A client's audiences, or a dash for none. */
+const audiencesText = (c: MCPOAuthClient) =>
+  c.allowedAudiences.join(" ") || NONE;
+
+/** The clients table's columns: the header it shows, the text an export writes. */
+const CLIENT_TABLE: TableColumns<
+  MCPOAuthClient,
+  ClientColumn | "scopes" | "audiences"
+> = {
+  client: { header: "Client", text: (c) => c.clientId },
+  source: { header: "Source", text: sourceText },
+  kind: { header: "Kind", text: clientKind },
+  scopes: { header: "Scopes", text: scopesText },
+  audiences: { header: "Audiences", text: audiencesText },
+};
 const CLIENT_SORT: SortAccessors<MCPOAuthClient, ClientColumn> = {
   client: (c) => c.clientId,
   source: (c) => CLIENT_SOURCE[clientSource(c)].label,
@@ -278,22 +307,37 @@ export function MCPAuthorization({ inspect }: { inspect: MCPInspectResponse }) {
         facets={facets.controls}
         savedFacets={facets.saved}
         count={{ shown: view.rows.length, total: all.length }}
+        csv={csvExport(
+          TABLE_IDS.mcpAuthorizations,
+          exportColumns(CLIENT_TABLE),
+          view.rows,
+        )}
       />
       <Card className="p-0">
         <Table>
           <TableHeader>
             <TableRow>
-              <SortableHead label="Client" column="client" {...sortProps} />
-              <SortableHead label="Source" column="source" {...sortProps} />
               <SortableHead
-                label="Kind"
+                label={CLIENT_TABLE.client.header}
+                column="client"
+                {...sortProps}
+              />
+              <SortableHead
+                label={CLIENT_TABLE.source.header}
+                column="source"
+                {...sortProps}
+              />
+              <SortableHead
+                label={CLIENT_TABLE.kind.header}
                 column="kind"
                 className="hidden @sm:table-cell"
                 {...sortProps}
               />
-              <StaticHead className="hidden @md:table-cell">Scopes</StaticHead>
               <StaticHead className="hidden @md:table-cell">
-                Audiences
+                {CLIENT_TABLE.scopes.header}
+              </StaticHead>
+              <StaticHead className="hidden @md:table-cell">
+                {CLIENT_TABLE.audiences.header}
               </StaticHead>
             </TableRow>
           </TableHeader>
@@ -332,12 +376,12 @@ export function MCPAuthorization({ inspect }: { inspect: MCPInspectResponse }) {
                   <TableCell
                     className={`hidden @md:table-cell ${T.code} whitespace-normal break-words text-muted-foreground`}
                   >
-                    {c.allowedScopes.join(" ") || "—"}
+                    {scopesText(c)}
                   </TableCell>
                   <TableCell
                     className={`hidden @md:table-cell ${T.code} whitespace-normal break-words text-muted-foreground`}
                   >
-                    {c.allowedAudiences.join(" ") || "—"}
+                    {audiencesText(c)}
                   </TableCell>
                 </TableRow>
               ))

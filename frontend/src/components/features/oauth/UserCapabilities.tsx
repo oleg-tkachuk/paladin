@@ -33,7 +33,13 @@ import { useTableView } from "@/hooks/useTableView";
 import { textParam, useUrlState } from "@/hooks/useUrlState";
 import { emptyReason } from "@/lib/emptyState";
 import { grantHref, ownGrantHref } from "@/lib/oauthGrants";
-import { userCapabilitiesQuery } from "@/lib/queries/userCapabilities";
+import {
+  userCapabilitiesExportPages,
+  userCapabilitiesQuery,
+} from "@/lib/queries/userCapabilities";
+import { exportColumns, type TableColumns } from "@/lib/table/columns";
+import { pagedCsvExport } from "@/lib/table/csv";
+import { formatTimestampUTC } from "@/lib/format/timestamp";
 import { FACET_COUNTING, narrowedFromInitial } from "@/lib/table/facets";
 import { LIFECYCLE_BADGE } from "@/lib/table/lifecycle";
 import type { SortAccessors } from "@/lib/table/view";
@@ -67,6 +73,37 @@ const SORT_BY: SortAccessors<UserCapability, Column> = {
   issued: (c) => ms(c.issuedAt),
   expires: (c) => ms(c.expiresAt),
 };
+/** Stands for a value a capability does not have. */
+const NONE = "—";
+const when = (t: UserCapability["issuedAt"]) =>
+  t ? formatTimestampUTC(t) : NONE;
+
+/** Its state, with the reason when it was revoked. */
+function stateText(c: UserCapability): string {
+  const state = userCapabilityLifecycle(c);
+  const label = LIFECYCLE_BADGE[state].label;
+  return state === "revoked" && c.revocationReason
+    ? `${label}: ${c.revocationReason}`
+    : label;
+}
+
+/**
+ * The table's columns: the header it shows and the text an export writes,
+ * absolute times where the cells say "in 3 minutes".
+ */
+const TABLE: TableColumns<UserCapability, Column | "may" | "grant"> = {
+  application: { header: "Application", text: (c) => c.clientId || NONE },
+  may: {
+    header: "May",
+    text: (c) =>
+      `${c.operations.join(", ") || NONE} on ${c.audience.join(", ") || NONE}`,
+  },
+  state: { header: "State", text: stateText },
+  issued: { header: "Issued", text: (c) => when(c.issuedAt) },
+  expires: { header: "Expires", text: (c) => when(c.expiresAt) },
+  grant: { header: "Grant", text: (c) => c.grantId || NONE },
+};
+
 const SEARCH_IN = (c: UserCapability) => [
   c.clientId,
   c.operations.join(" "),
@@ -94,9 +131,8 @@ export function UserCapabilities({
     () => statesFor(facets.selection[STATE_FACET] ?? []),
     [facets.selection],
   );
-  const query = useInfiniteQuery(
-    userCapabilitiesQuery({ userName, grant, states }),
-  );
+  const listing = { userName, grant, states };
+  const query = useInfiniteQuery(userCapabilitiesQuery(listing));
   const rows = useMemo(
     () => query.data?.pages.flatMap((p) => p.capabilities) ?? [],
     [query.data],
@@ -141,6 +177,14 @@ export function UserCapabilities({
             ? undefined
             : { shown: view.rows.length, total: rows.length }
         }
+        csv={pagedCsvExport({
+          name: TABLE_IDS.userCapabilities,
+          columns: exportColumns(TABLE),
+          shown: view.rows,
+          more: query.hasNextPage,
+          fetchPage: userCapabilitiesExportPages(listing),
+          view: view.apply,
+        })}
       />
       {grant ? (
         <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -156,20 +200,30 @@ export function UserCapabilities({
           <TableHeader>
             <TableRow>
               <SortableHead
-                label="Application"
+                label={TABLE.application.header}
                 column="application"
                 {...sortProps}
               />
-              <StaticHead>May</StaticHead>
-              <SortableHead label="State" column="state" {...sortProps} />
+              <StaticHead>{TABLE.may.header}</StaticHead>
               <SortableHead
-                label="Issued"
+                label={TABLE.state.header}
+                column="state"
+                {...sortProps}
+              />
+              <SortableHead
+                label={TABLE.issued.header}
                 column="issued"
                 className="hidden @xl:table-cell"
                 {...sortProps}
               />
-              <SortableHead label="Expires" column="expires" {...sortProps} />
-              <StaticHead className="hidden @2xl:table-cell">Grant</StaticHead>
+              <SortableHead
+                label={TABLE.expires.header}
+                column="expires"
+                {...sortProps}
+              />
+              <StaticHead className="hidden @2xl:table-cell">
+                {TABLE.grant.header}
+              </StaticHead>
             </TableRow>
           </TableHeader>
           <TableBody>

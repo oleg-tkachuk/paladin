@@ -8,7 +8,8 @@ import {
   within,
 } from "@/test/utils";
 
-const h = vi.hoisted(() => ({ list: vi.fn() }));
+const h = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn() }));
+vi.mock("@/lib/saveText", () => ({ saveText: h.save }));
 vi.mock("@/lib/connect/client", () => ({
   userClient: { listUserCapabilities: h.list },
 }));
@@ -17,6 +18,9 @@ import { UserCapability_State } from "@/gen/paladin/iam/v1/user_service_pb";
 
 import { UserCapabilities } from "./UserCapabilities";
 import { SAVED_FACETS_LABEL } from "@/components/ui/TableToolbar";
+import { EXPORT_CSV_LABEL } from "@/components/ui/ExportCsvButton";
+import { CSV_BYTE_ORDER_MARK } from "@/lib/table/csv";
+import { EXPORT_PAGE_SIZE } from "@/lib/table/pages";
 import { TABLE_IDS } from "@/lib/preferences/tableIds";
 import type { Lifecycle } from "@/lib/table/lifecycle";
 import { USER_CAPABILITY_FACETS } from "@/lib/userCapabilities";
@@ -180,5 +184,44 @@ describe("UserCapabilities", () => {
     render(<UserCapabilities userName={USER} own />);
     fireEvent.click(await screen.findByRole("button", { name: /retry/i }));
     await row(ACTIVE.clientId);
+  });
+});
+
+/** The lines of the file the export saved. */
+const savedLines = (save: ReturnType<typeof vi.fn>) =>
+  (save.mock.calls[0][0] as string)
+    .replace(CSV_BYTE_ORDER_MARK, "")
+    .split("\r\n")
+    .slice(0, -1);
+
+describe("UserCapabilities export", () => {
+  beforeEach(() => {
+    h.save.mockReset();
+    h.list.mockReset();
+  });
+
+  it("reads every page of the same listing, with a revoked one's reason", async () => {
+    h.list
+      .mockResolvedValueOnce({ capabilities: [ACTIVE], nextPageToken: "more" })
+      .mockResolvedValueOnce({ capabilities: [ACTIVE], nextPageToken: "p2" })
+      .mockResolvedValueOnce({ capabilities: [REVOKED], nextPageToken: "" });
+    render(<UserCapabilities userName={USER} own />);
+    await row(ACTIVE.clientId);
+    fireEvent.click(screen.getByRole("button", { name: EXPORT_CSV_LABEL }));
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    expect(h.list.mock.calls[1][0]).toMatchObject({
+      name: USER,
+      grantId: "",
+      states: [UserCapability_State.ACTIVE],
+      pageSize: EXPORT_PAGE_SIZE,
+      pageToken: "",
+    });
+    expect(h.list.mock.calls[2][0]).toMatchObject({ pageToken: "p2" });
+    const [header, ...rows] = savedLines(h.save);
+    expect(header).toBe(
+      '"Application","May","State","Issued","Expires","Grant"',
+    );
+    expect(rows[0]).toContain('"read, list on paladin-data"');
+    expect(rows[1]).toContain(`: ${REVOKED.revocationReason}"`);
   });
 });

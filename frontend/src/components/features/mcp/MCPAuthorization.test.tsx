@@ -15,9 +15,12 @@ import { MCPAuthorization } from "./MCPAuthorization";
 import { MCPConnect } from "./MCPOverview";
 import { EffectBadge } from "./MCPCatalog";
 import { SAVED_FACETS_LABEL } from "@/components/ui/TableToolbar";
+import { EXPORT_CSV_LABEL } from "@/components/ui/ExportCsvButton";
+import { CSV_BYTE_ORDER_MARK } from "@/lib/table/csv";
 import { TABLE_IDS } from "@/lib/preferences/tableIds";
 
-const h = vi.hoisted(() => ({ deleteOAuthClient: vi.fn() }));
+const h = vi.hoisted(() => ({ deleteOAuthClient: vi.fn(), save: vi.fn() }));
+vi.mock("@/lib/saveText", () => ({ saveText: h.save }));
 vi.mock("@/components/ui/Notification", () => ({
   useNotification: () => ({ showNotification: vi.fn() }),
 }));
@@ -467,5 +470,30 @@ describe("the clients table", () => {
     const [client, source] = within(row).getAllByRole("cell");
     expect(within(source).getByText(label)).toBeInTheDocument();
     expect(client).toHaveTextContent(new RegExp(`^${c.clientId}$`));
+  });
+});
+
+/** The lines of the file the export saved. */
+const savedLines = (save: ReturnType<typeof vi.fn>) =>
+  (save.mock.calls[0][0] as string)
+    .replace(CSV_BYTE_ORDER_MARK, "")
+    .split("\r\n")
+    .slice(0, -1);
+
+describe("MCPAuthorization export", () => {
+  it("writes the clients the list shows, in its columns", async () => {
+    h.save.mockReset();
+    render(
+      <MCPAuthorization
+        inspect={inspect({ seedClients: [AGENT, MCP_SERVER] } as never)}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: EXPORT_CSV_LABEL }));
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    const [header, ...rows] = savedLines(h.save);
+    expect(header).toBe('"Client","Source","Kind","Scopes","Audiences"');
+    expect(rows).toHaveLength(2);
+    expect(rows.join("\n")).toContain(`"${AGENT.clientId}"`);
+    expect(h.save.mock.calls[0][1]).toMatch(/^mcpauthorizations-\d{8}/);
   });
 });
