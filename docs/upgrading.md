@@ -89,6 +89,31 @@ here.
 
 <!-- sections: written by the release from docs/upgrading/, newest first; add a file there instead -->
 
+## Unreleased — purges no longer referee a shared storage key
+
+- A purge deletes its debt's key at once: the key was the deleted row's own
+  (ADR-0052), so it no longer waits on, or spares the bytes of, a newer object
+  at the same path. The object path lock is gone.
+- Every writer records a row's storage key itself. Migration 144 drops the
+  triggers that filled a missing key in the earlier layout; an insert into
+  `objects`, `multipart_uploads` or `pending_purges` without one is refused.
+- Migration 144 refuses to apply while a purge or multipart abort debt names
+  a key a live object holds, which only a release before ADR-0052's stage 2
+  writes. Upgrading from one, the earlier release's pods keep paying those
+  debts while the migration is refused; run it again once they are gone.
+  Until the rollout ends, those pods cannot create objects: they write no
+  key.
+
+## Unreleased — a versioned bucket records its objects' versions
+
+- With versioning on, every completed upload and soft delete now records a
+  version. The row named no tenant, the row-level security check refused it,
+  and the failure was only logged ("object side effect not written"), so no
+  version had been recorded on any deployment that runs under RLS.
+- A version's tenant is its object's, read from the object row as it is
+  written. Versions created before this release do not exist and are not
+  backfilled: the history of an object starts with its next write.
+
 ## sdk/python/v0.155.0, sdk/go/v0.155.0 — an object version no longer carries a storage path
 
 - `ObjectVersion.storage_path` (field 5) is removed and reserved. It held the
