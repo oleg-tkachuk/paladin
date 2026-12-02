@@ -9,6 +9,8 @@ import { FACET_COUNTING } from "@/lib/table/facets";
 import { ObjectsFilterBar, type FilterState } from "./ObjectsFilterBar";
 import { SAVED_FACETS_LABEL } from "@/components/ui/TableToolbar";
 import { CLEAR_FILTERS_LABEL } from "@/components/ui/EmptyState";
+import { EXPORT_CSV_LABEL } from "@/components/ui/ExportCsvButton";
+import { csvExport } from "@/lib/table/csv";
 
 const VIEW = { name: "Pending only", filters: { status: "pending" } };
 
@@ -67,6 +69,25 @@ describe("ObjectsFilterBar remembered facets", () => {
   it("says nothing when the list opened on none", () => {
     bar();
     expect(screen.queryByText(SAVED_FACETS_LABEL)).toBeNull();
+  });
+});
+
+describe("ObjectsFilterBar export", () => {
+  it("offers the export it is handed, counting the objects loaded", () => {
+    render(
+      <ObjectsFilterBar
+        {...barProps()}
+        csv={csvExport("ok-1-objects", [], [{}, {}])}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: EXPORT_CSV_LABEL }),
+    ).toHaveAttribute("title", `${EXPORT_CSV_LABEL} (2 rows)`);
+  });
+
+  it("offers none when handed none", () => {
+    bar();
+    expect(screen.queryByRole("button", { name: EXPORT_CSV_LABEL })).toBeNull();
   });
 });
 

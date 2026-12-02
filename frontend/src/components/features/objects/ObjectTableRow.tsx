@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ObjectState, type Object$ } from "@/gen/paladin/data/v1/types_pb";
+import type { Object$ } from "@/gen/paladin/data/v1/types_pb";
 import {
   DocumentIcon,
   TrashIcon,
@@ -27,7 +27,11 @@ import { Tooltip } from "@/components/ui/Tooltip";
 import { cn, formatDate, timestampToDate } from "@/lib/utils";
 import { T } from "@/lib/ui/typography";
 import { formatDateTime } from "@/lib/format/locale";
-import { OBJECT_COLUMN_CLASS } from "./columns";
+import {
+  OBJECT_COLUMN_CLASS,
+  OBJECT_STATE_BADGE,
+  UNKNOWN_STATE_LABEL,
+} from "./columns";
 import { Bytes } from "@/components/ui/Bytes";
 import { PRESSED, SELECTED_SURFACE } from "@/lib/ui/states";
 
@@ -72,19 +76,6 @@ interface ObjectTableRowProps {
     collection: string,
   ) => Promise<{ url: string } | undefined>;
 }
-
-// A state's chip: the badge variant it reads as, and its words.
-const STATUS_BADGE: Partial<
-  Record<
-    ObjectState,
-    { variant: "info" | "success" | "outline"; label: string }
-  >
-> = {
-  [ObjectState.PENDING]: { variant: "info", label: "Pending" },
-  [ObjectState.AVAILABLE]: { variant: "success", label: "Available" },
-  // Neutral: it lives in the trash.
-  [ObjectState.DELETED]: { variant: "outline", label: "Deleted" },
-};
 
 export const ObjectTableRow = React.memo(function ObjectTableRow({
   obj,
@@ -327,8 +318,8 @@ export const ObjectTableRow = React.memo(function ObjectTableRow({
       {/* Status */}
       {visibleColumns.has("status") && (
         <td className="px-2 py-3 @lg:px-6 @lg:py-4 whitespace-nowrap">
-          <Badge variant={STATUS_BADGE[obj.state]?.variant ?? "outline"}>
-            {STATUS_BADGE[obj.state]?.label ?? "Unknown"}
+          <Badge variant={OBJECT_STATE_BADGE[obj.state]?.variant ?? "outline"}>
+            {OBJECT_STATE_BADGE[obj.state]?.label ?? UNKNOWN_STATE_LABEL}
           </Badge>
         </td>
       )}
