@@ -1,5 +1,11 @@
-import { describe, expect, it } from "vitest";
-import { fireEvent, render, screen } from "@/test/utils";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@/test/utils";
+
+const h = vi.hoisted(() => ({ save: vi.fn() }));
+vi.mock("@/lib/saveText", () => ({ saveText: h.save }));
+
+import { EXPORT_CSV_LABEL } from "@/components/ui/ExportCsvButton";
+import { CSV_BYTE_ORDER_MARK } from "@/lib/table/csv";
 
 import type { TopologyGraph as Graph } from "@/lib/topology/model";
 
@@ -56,5 +62,25 @@ describe("TopologyGraph highlighting", () => {
     // The backend's two children, and nothing past them.
     expect(lit()).toHaveLength(2);
     expect(box("acme")).toHaveClass("opacity-40");
+  });
+});
+
+describe("TopologyGraph export", () => {
+  it("exports the nodes the filter matches, with what holds them", async () => {
+    render(<TopologyGraph graph={GRAPH} label="Topology" />);
+    fireEvent.change(
+      screen.getByRole("searchbox", { name: "Filter the topology" }),
+      { target: { value: "Bucket" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: EXPORT_CSV_LABEL }));
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    const [text, fileName] = h.save.mock.calls[0] as [string, string];
+    expect(fileName).toMatch(/^topology-\d{8}-\d{6}\.csv$/);
+    expect(text.replace(CSV_BYTE_ORDER_MARK, "").split("\r\n")).toEqual([
+      '"Kind","Name","Detail","State","Held by"',
+      '"Bucket","alpha","—","—","Storage backend primary"',
+      '"Bucket","beta","—","—","Storage backend primary"',
+      "",
+    ]);
   });
 });

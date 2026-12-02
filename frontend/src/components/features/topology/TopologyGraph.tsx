@@ -35,6 +35,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { StatusIcon } from "@/components/ui/StatusIcon";
 import { TableToolbar } from "@/components/ui/TableToolbar";
+import { exportColumns } from "@/lib/table/columns";
+import { csvExport } from "@/lib/table/csv";
+import { topologyColumns, topologyRows } from "@/lib/topology/columns";
 import { groupSiblings, isGroup } from "@/lib/topology/group";
 import {
   NODE_HEIGHT,
@@ -63,6 +66,8 @@ import { cn } from "@/lib/utils";
 
 /** Siblings past this many fold into one node while grouping is on. */
 const GROUP_ABOVE = 5;
+/** The list an export of the topology is named after. */
+const TOPOLOGY_LIST = "topology";
 /** The viewport's height (max-h-160), which "fit" fits the graph into. */
 const VIEWPORT_HEIGHT = 640;
 
@@ -147,6 +152,12 @@ export function TopologyGraph({
     return STATUS_ORDER.filter((t) => present.has(t));
   }, [shown]);
   const orphans = shown.nodes.some((n) => n.orphan);
+  // An export lists the graph's own nodes the filter matches, never the
+  // groups the drawing folds them into.
+  const exportCols = useMemo(
+    () => exportColumns(topologyColumns(graph)),
+    [graph],
+  );
 
   // A plain wheel scrolls the viewport, as on any page; with Ctrl or ⌘ it
   // zooms, as a map does. React's wheel listener is passive and could not
@@ -181,6 +192,7 @@ export function TopologyGraph({
         searchLabel="Filter the topology"
         placeholder="Filter by name, kind or state…"
         count={{ shown: matching.size, total: shown.nodes.length }}
+        csv={csvExport(TOPOLOGY_LIST, exportCols, topologyRows(graph, query))}
         actions={
           <>
             <Button
