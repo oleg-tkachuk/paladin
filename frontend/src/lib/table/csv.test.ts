@@ -205,7 +205,7 @@ describe("pagedCsvExport", () => {
       more: true,
       fetchPage: async () => ({ rows: [row("a"), row("b")], next: "more" }),
       keep: () => true,
-      limit: 2,
+      limits: { rows: 2, pages: 10 },
     });
     await expect(ex.build(signal())).resolves.toMatchObject({
       rowCount: 2,

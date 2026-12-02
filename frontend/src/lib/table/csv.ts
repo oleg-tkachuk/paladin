@@ -4,7 +4,12 @@
 // with one departure a spreadsheet makes necessary: a cell that would open as
 // a formula is written as text. Pure, so every list exports the same way and
 // the rules are tested once.
-import { collectPages, EXPORT_ROW_LIMIT, type FetchListPage } from "./pages";
+import {
+  collectPages,
+  EXPORT_LIMITS,
+  type FetchListPage,
+  type WalkLimits,
+} from "./pages";
 
 /** One column of an export: the header the table shows and a row's text. */
 export interface CsvColumn<R> {
@@ -197,15 +202,15 @@ export interface PagedCsvSource<R> {
   fetchPage: FetchListPage<R>;
   /** The list's search, which the server does not apply. */
   keep: (row: R) => boolean;
-  /** The most rows the walk reads; EXPORT_ROW_LIMIT unless a test says. */
-  limit?: number;
+  /** How far the walk goes; EXPORT_LIMITS unless a test says. */
+  limits?: WalkLimits;
 }
 
 /**
  * The export of a list the server pages: the whole filtered result set.
  * With every page loaded it writes the rows shown; otherwise it reads every
  * page with the list's own filters and sort, keeps what the search keeps,
- * and marks the file partial if the row limit stopped it.
+ * and marks the file partial if a limit stopped it.
  */
 export function pagedCsvExport<R>({
   name,
@@ -214,7 +219,7 @@ export function pagedCsvExport<R>({
   more,
   fetchPage,
   keep,
-  limit = EXPORT_ROW_LIMIT,
+  limits = EXPORT_LIMITS,
 }: PagedCsvSource<R>): CsvExport {
   if (!more) return csvExport(name, columns, shown);
   return {
@@ -222,7 +227,7 @@ export function pagedCsvExport<R>({
     rowCount: shown.length,
     more,
     build: async (signal) => {
-      const read = await collectPages(fetchPage, limit, signal);
+      const read = await collectPages(fetchPage, limits, signal);
       const rows = read.rows.filter(keep);
       return {
         text: toCsv(columns, rows),

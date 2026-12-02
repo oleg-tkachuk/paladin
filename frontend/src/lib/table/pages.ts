@@ -5,7 +5,7 @@
 // again for every page an export read.
 
 /** One page of a listing: its rows, and the token of the next, if any. */
-export interface ListPage<R> {
+export interface FetchedPage<R> {
   rows: readonly R[];
   /** The next page's token; empty or undefined when this page is the last. */
   next: string | undefined;
@@ -15,7 +15,7 @@ export interface ListPage<R> {
 export type FetchListPage<R> = (
   token: string,
   signal: AbortSignal,
-) => Promise<ListPage<R>>;
+) => Promise<FetchedPage<R>>;
 
 /** What a walk read: the rows, and whether the server held more of them. */
 export interface CollectedPages<R> {
@@ -37,31 +37,57 @@ export const EXPORT_PAGE_SIZE = 1000;
  */
 export const EXPORT_ROW_LIMIT = 10_000;
 
+/**
+ * The most pages one export reads. Rows alone do not bound the walk: a
+ * listing may answer a page with no rows and a next token — a delimiter
+ * listing whose page held only folders — and a server that kept doing so
+ * would be asked forever.
+ */
+export const EXPORT_PAGE_LIMIT = 100;
+
 /** The token that asks for a listing's first page. */
 const FIRST_PAGE = "";
 
+/** How far one walk may go. */
+export interface WalkLimits {
+  /** The most rows it keeps. */
+  rows: number;
+  /** The most pages it reads. */
+  pages: number;
+}
+
+/** An export's limits. */
+export const EXPORT_LIMITS: WalkLimits = {
+  rows: EXPORT_ROW_LIMIT,
+  pages: EXPORT_PAGE_LIMIT,
+};
+
 /**
- * Reads page after page until the last, or until `limit` rows are in hand
- * while the server still has a next page — then the rows are cut at the
- * limit and marked truncated. A failed or cancelled page rejects the whole
- * walk, so no caller writes a short file as if it were whole.
+ * Reads page after page until the last, or until a limit is reached while
+ * the server still has a next page — `limits.rows` rows in hand, or
+ * `limits.pages` pages read — then the rows are cut at the row limit and
+ * marked truncated. A failed or cancelled page rejects the whole walk, so no
+ * caller writes a short file as if it were whole.
  */
 export async function collectPages<R>(
   fetchPage: FetchListPage<R>,
-  limit: number,
+  limits: WalkLimits,
   signal: AbortSignal,
 ): Promise<CollectedPages<R>> {
   const rows: R[] = [];
   let token = FIRST_PAGE;
-  for (;;) {
+  for (let read = 1; ; read++) {
     signal.throwIfAborted();
     const page = await fetchPage(token, signal);
     rows.push(...page.rows);
     const next = page.next ?? "";
-    if (rows.length > limit || (rows.length === limit && next)) {
-      return { rows: rows.slice(0, limit), truncated: true };
+    if (rows.length > limits.rows) {
+      return { rows: rows.slice(0, limits.rows), truncated: true };
     }
     if (!next) return { rows, truncated: false };
+    if (rows.length === limits.rows || read === limits.pages) {
+      return { rows, truncated: true };
+    }
     token = next;
   }
 }

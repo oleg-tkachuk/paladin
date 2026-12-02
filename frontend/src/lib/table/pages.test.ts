@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { collectPages, type ListPage } from "./pages";
+import { collectPages, type FetchedPage } from "./pages";
 
 /** A listing of `pages`, each named by the token that asks for it. */
-function listing(pages: Record<string, ListPage<number>>) {
+function listing(pages: Record<string, FetchedPage<number>>) {
   return vi.fn(async (token: string) => {
     const page = pages[token];
     if (!page) throw new Error(`no page ${token}`);
@@ -12,6 +12,8 @@ function listing(pages: Record<string, ListPage<number>>) {
 }
 
 const signal = () => new AbortController().signal;
+/** Limits that let a test's rows, not its pages, decide. */
+const rowsUpTo = (rows: number) => ({ rows, pages: 100 });
 
 describe("collectPages", () => {
   it("reads page after page until the last", async () => {
@@ -19,7 +21,9 @@ describe("collectPages", () => {
       "": { rows: [1, 2], next: "b" },
       b: { rows: [3], next: "" },
     });
-    await expect(collectPages(fetchPage, 10, signal())).resolves.toEqual({
+    await expect(
+      collectPages(fetchPage, rowsUpTo(10), signal()),
+    ).resolves.toEqual({
       rows: [1, 2, 3],
       truncated: false,
     });
@@ -31,7 +35,9 @@ describe("collectPages", () => {
       "": { rows: [1, 2], next: "b" },
       b: { rows: [3, 4], next: undefined },
     });
-    await expect(collectPages(fetchPage, 4, signal())).resolves.toEqual({
+    await expect(
+      collectPages(fetchPage, rowsUpTo(4), signal()),
+    ).resolves.toEqual({
       rows: [1, 2, 3, 4],
       truncated: false,
     });
@@ -42,7 +48,9 @@ describe("collectPages", () => {
       "": { rows: [1, 2], next: "b" },
       b: { rows: [3, 4], next: "c" },
     });
-    await expect(collectPages(fetchPage, 4, signal())).resolves.toEqual({
+    await expect(
+      collectPages(fetchPage, rowsUpTo(4), signal()),
+    ).resolves.toEqual({
       rows: [1, 2, 3, 4],
       truncated: true,
     });
@@ -51,7 +59,9 @@ describe("collectPages", () => {
 
   it("cuts a page that runs past the limit", async () => {
     const fetchPage = listing({ "": { rows: [1, 2, 3], next: undefined } });
-    await expect(collectPages(fetchPage, 2, signal())).resolves.toEqual({
+    await expect(
+      collectPages(fetchPage, rowsUpTo(2), signal()),
+    ).resolves.toEqual({
       rows: [1, 2],
       truncated: true,
     });
@@ -59,9 +69,9 @@ describe("collectPages", () => {
 
   it("fails whole when a page in the middle fails", async () => {
     const fetchPage = listing({ "": { rows: [1], next: "missing" } });
-    await expect(collectPages(fetchPage, 10, signal())).rejects.toThrow(
-      "no page missing",
-    );
+    await expect(
+      collectPages(fetchPage, rowsUpTo(10), signal()),
+    ).rejects.toThrow("no page missing");
   });
 
   it("reads no further once cancelled", async () => {
@@ -71,8 +81,26 @@ describe("collectPages", () => {
       return { rows: [1], next: "b" };
     });
     await expect(
-      collectPages(fetchPage, 10, controller.signal),
+      collectPages(fetchPage, rowsUpTo(10), controller.signal),
     ).rejects.toThrow();
     expect(fetchPage).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops after the page limit, even on pages without rows", async () => {
+    const fetchPage = vi.fn(async () => ({ rows: [], next: "again" }));
+    await expect(
+      collectPages(fetchPage, { rows: 10, pages: 3 }, signal()),
+    ).resolves.toEqual({ rows: [], truncated: true });
+    expect(fetchPage).toHaveBeenCalledTimes(3);
+  });
+
+  it("is whole when the last page is the page limit's", async () => {
+    const fetchPage = listing({
+      "": { rows: [1], next: "b" },
+      b: { rows: [2], next: "" },
+    });
+    await expect(
+      collectPages(fetchPage, { rows: 10, pages: 2 }, signal()),
+    ).resolves.toEqual({ rows: [1, 2], truncated: false });
   });
 });
