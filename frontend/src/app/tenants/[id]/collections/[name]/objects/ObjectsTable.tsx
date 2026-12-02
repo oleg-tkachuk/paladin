@@ -27,7 +27,10 @@ import {
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { ObjectTableRow } from "@/components/features/objects/ObjectTableRow";
-import { OBJECT_COLUMN_CLASS } from "@/components/features/objects/columns";
+import {
+  OBJECT_COLUMN_CLASS,
+  OBJECT_COLUMNS,
+} from "@/components/features/objects/columns";
 import type { Object$ } from "@/gen/paladin/data/v1/types_pb";
 
 import { SortableHead, StaticHead } from "@/components/ui/SortHeader";
@@ -132,7 +135,7 @@ export function ObjectsTable({
             </TableHead>
             {visibleColumns.has("key") && (
               <SortableHead
-                label="Name / ID"
+                label={OBJECT_COLUMNS.key.header}
                 column={OBJECT_ORDER.key}
                 current={sort}
                 onSort={onSort}
@@ -141,13 +144,13 @@ export function ObjectsTable({
             {/* Tags are a map, so there is no one value to sort them by. */}
             {visibleColumns.has("object_tag") && (
               <StaticHead className={OBJECT_COLUMN_CLASS.object_tag}>
-                Object Tags
+                {OBJECT_COLUMNS.object_tag.header}
               </StaticHead>
             )}
             {visibleColumns.has("mime") && (
               <SortableHead
                 className={OBJECT_COLUMN_CLASS.mime}
-                label="MIME"
+                label={OBJECT_COLUMNS.mime.header}
                 column={OBJECT_ORDER.contentType}
                 current={sort}
                 onSort={onSort}
@@ -156,7 +159,7 @@ export function ObjectsTable({
             {visibleColumns.has("size") && (
               <SortableHead
                 className={cn(OBJECT_COLUMN_CLASS.size, "text-right")}
-                label="Size"
+                label={OBJECT_COLUMNS.size.header}
                 column={OBJECT_ORDER.size}
                 current={sort}
                 onSort={onSort}
@@ -165,7 +168,7 @@ export function ObjectsTable({
             )}
             {visibleColumns.has("status") && (
               <SortableHead
-                label="State"
+                label={OBJECT_COLUMNS.status.header}
                 column={OBJECT_ORDER.state}
                 current={sort}
                 onSort={onSort}
@@ -174,7 +177,7 @@ export function ObjectsTable({
             {visibleColumns.has("created") && (
               <SortableHead
                 className={OBJECT_COLUMN_CLASS.created}
-                label="Created"
+                label={OBJECT_COLUMNS.created.header}
                 column={OBJECT_ORDER.createdAt}
                 current={sort}
                 onSort={onSort}
@@ -192,7 +195,7 @@ export function ObjectsTable({
             )}
             {visibleColumns.has("actions") && (
               <TableHead className="text-right">
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{OBJECT_COLUMNS.actions.header}</span>
               </TableHead>
             )}
           </TableRow>

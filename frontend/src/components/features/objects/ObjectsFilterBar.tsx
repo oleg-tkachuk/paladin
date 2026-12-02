@@ -1,5 +1,7 @@
 "use client";
 
+import { ExportCsvButton } from "@/components/ui/ExportCsvButton";
+import type { CsvExport } from "@/lib/table/csv";
 import { COLUMN_OPTIONS } from "@/components/features/objects/columns";
 import {
   MagnifyingGlassIcon,
@@ -82,6 +84,11 @@ interface ObjectsFilterBarProps {
   onSaveView: () => void;
   loading: boolean;
   onRefresh: () => void;
+  /**
+   * The objects the list shows, as an export (pagedCsvExport): every page of
+   * the listing, in the columns not hidden. Omitted, no export shows.
+   */
+  csv?: CsvExport;
 }
 
 export function ObjectsFilterBar({
@@ -99,6 +106,7 @@ export function ObjectsFilterBar({
   onSaveView,
   loading,
   onRefresh,
+  csv,
 }: ObjectsFilterBarProps) {
   // Re-derive the per-field values + setters from the bundled filter so the
   // markup below stays unchanged. Each setter emits a single-field patch.
@@ -262,6 +270,7 @@ export function ObjectsFilterBar({
         </Dropdown>
 
         <TablePrefsMenu />
+        {csv ? <ExportCsvButton csv={csv} /> : null}
       </div>
     </div>
   );

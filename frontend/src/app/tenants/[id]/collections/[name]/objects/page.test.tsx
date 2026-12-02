@@ -21,7 +21,10 @@ import { ObjectState } from "@/gen/paladin/data/v1/types_pb";
 // exactly the pieces the extraction will move.
 const h = vi.hoisted(() => ({
   refresh: vi.fn(),
-  loadMore: vi.fn(),
+  loadMore: vi.fn() as undefined | (() => void),
+  // The export's read of the listing, and the export the bar was handed.
+  fetchPage: vi.fn(),
+  csv: undefined as import("@/lib/table/csv").CsvExport | undefined,
   softDelete: vi.fn(() => Promise.resolve()),
   purge: vi.fn(() => Promise.resolve()),
   bulkDelete: vi.fn(() => Promise.resolve()),
@@ -87,6 +90,7 @@ vi.mock("@/hooks/useObjects", () => ({
       error: null,
       refresh: h.refresh,
       loadMore: h.loadMore,
+      fetchPage: h.fetchPage,
       nextCursor: undefined,
       softDeleteObject: h.softDelete,
       purgeObject: h.purge,
@@ -161,7 +165,9 @@ vi.mock("@/components/features/objects/ObjectsFilterBar", async () => {
       facets,
       savedViews,
       onApplyView,
+      csv,
     }: {
+      csv?: import("@/lib/table/csv").CsvExport;
       onFilterChange: (patch: {
         search?: string;
         tag?: string | undefined;
@@ -172,17 +178,20 @@ vi.mock("@/components/features/objects/ObjectsFilterBar", async () => {
       savedViews: { name: string }[];
       onApplyView: (view: { name: string }) => void;
     }) => (
-      <div>
-        {facets.map(({ id, ...facet }) => (
-          <FacetFilter key={id} {...facet} />
-        ))}
-        {savedViews.map((v) => (
-          <button key={v.name} onClick={() => onApplyView(v)}>
-            apply {v.name}
-          </button>
-        ))}
-        <FilterButtons onFilterChange={onFilterChange} />
-      </div>
+      (h.csv = csv),
+      (
+        <div>
+          {facets.map(({ id, ...facet }) => (
+            <FacetFilter key={id} {...facet} />
+          ))}
+          {savedViews.map((v) => (
+            <button key={v.name} onClick={() => onApplyView(v)}>
+              apply {v.name}
+            </button>
+          ))}
+          <FilterButtons onFilterChange={onFilterChange} />
+        </div>
+      )
     ),
   };
 });
@@ -326,7 +335,6 @@ const makeObj = (key: string) => ({
 beforeEach(() => {
   for (const k of [
     "refresh",
-    "loadMore",
     "softDelete",
     "purge",
     "bulkDelete",
@@ -340,6 +348,7 @@ beforeEach(() => {
   ] as const) {
     h[k].mockClear();
   }
+  h.loadMore = vi.fn();
   h.objects = [makeObj("path/to/file.txt")];
   h.access = 0;
   h.lastOpts = undefined;
@@ -892,6 +901,44 @@ describe("CollectionObjectsPage live", () => {
 describe("CollectionObjectsPage columns", () => {
   afterEach(() => {
     h.hidden = [];
+    h.loadMore = vi.fn();
+  });
+
+  const header = (text: string) =>
+    text
+      .split("\r\n")[0]
+      .split(",")
+      .map((c) => c.replaceAll('"', ""));
+
+  it("exports every page of the listing, less the columns the user hid", async () => {
+    h.hidden = ["mime"];
+    h.fetchPage
+      .mockReset()
+      .mockResolvedValueOnce({ rows: [makeObj("a.txt")], next: "p2" })
+      .mockResolvedValueOnce({ rows: [makeObj("b.txt")], next: "" });
+    render(<CollectionObjectsPage />);
+    expect(h.csv).toMatchObject({ more: true });
+    expect(h.csv!.name).toBe("ok-1-objects");
+    const file = await h.csv!.build(new AbortController().signal);
+    expect(h.fetchPage.mock.calls.map(([token]) => token)).toEqual(["", "p2"]);
+    expect(header(file.text)).toEqual([
+      "Name / ID",
+      "Object Tags",
+      "Size",
+      "State",
+      "Created",
+    ]);
+    expect(file.rowCount).toBe(2);
+  });
+
+  it("writes the objects shown when every page is loaded", async () => {
+    h.loadMore = undefined;
+    h.fetchPage.mockReset();
+    h.objects = [makeObj("a.txt")];
+    render(<CollectionObjectsPage />);
+    const file = await h.csv!.build(new AbortController().signal);
+    expect(h.fetchPage).not.toHaveBeenCalled();
+    expect(file.text).toContain("a.txt (o1)");
   });
 
   it("leaves out the columns the user hid", () => {

@@ -10,7 +10,12 @@
 
 import { TableScope } from "@/components/ui/TableScope";
 import { useTablePrefs } from "@/hooks/useTablePrefs";
-import { COLUMN_OPTIONS } from "@/components/features/objects/columns";
+import {
+  COLUMN_OPTIONS,
+  OBJECT_COLUMNS,
+} from "@/components/features/objects/columns";
+import { exportColumns } from "@/lib/table/columns";
+import { pagedCsvExport, scopedListName } from "@/lib/table/csv";
 import { CollectionAccess } from "@/gen/paladin/admin/v1/types_pb";
 import { ObjectState } from "@/gen/paladin/data/v1/types_pb";
 import {
@@ -69,6 +74,9 @@ import { useUndoTrash } from "@/hooks/useUndoTrash";
 import { useFileDrop } from "@/hooks/useFileDrop";
 import { useTenantChangesBlocked } from "../../../tenant-context";
 import { TABLE_IDS } from "@/lib/preferences/tableIds";
+
+/** The object list's name within its collection, as an export names its file. */
+const OBJECTS_LIST = "objects";
 
 /** The object table's id in the user's table preferences. */
 const OBJECTS_TABLE_ID = TABLE_IDS.objects;
@@ -158,6 +166,7 @@ function CollectionObjectsContent() {
   >(null);
 
   const {
+    fetchPage,
     objects,
     folders,
     foldersTruncated,
@@ -829,6 +838,17 @@ function CollectionObjectsContent() {
             onSaveView={() => setIsSavingView(true)}
             loading={loading}
             onRefresh={refresh}
+            csv={pagedCsvExport({
+              name: scopedListName(collection, OBJECTS_LIST),
+              // The columns the user hid stay out of the file too.
+              columns: exportColumns(OBJECT_COLUMNS, tablePrefs.hidden),
+              shown: objects,
+              more: !!loadMore,
+              fetchPage,
+              // Searched, narrowed and sorted on the server, by the same
+              // request; the folders beside the objects are not rows.
+              view: (rows) => rows,
+            })}
           />
 
           <FolderTrail
