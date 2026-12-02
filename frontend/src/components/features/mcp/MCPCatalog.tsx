@@ -1,5 +1,7 @@
 "use client";
 
+import { exportColumns, type TableColumns } from "@/lib/table/columns";
+import { csvExport } from "@/lib/table/csv";
 import { useMemo, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -85,15 +87,64 @@ export function EffectBadge({
   return (
     <span className="inline-flex flex-wrap gap-1">
       {tool.destructive ? (
-        <Badge variant="destructive">destructive</Badge>
+        <Badge variant="destructive">{EFFECT_WORDS.destructive}</Badge>
       ) : tool.mutates ? (
-        <Badge variant="warning">changes state</Badge>
+        <Badge variant="warning">{EFFECT_WORDS.mutates}</Badge>
       ) : (
-        <Badge variant="outline">read</Badge>
+        <Badge variant="outline">{EFFECT_WORDS.read}</Badge>
       )}
-      {tool.openWorld ? <Badge variant="info">open world</Badge> : null}
+      {tool.openWorld ? (
+        <Badge variant="info">{EFFECT_WORDS.openWorld}</Badge>
+      ) : null}
     </span>
   );
+}
+
+/** The words of a tool's effect badges. */
+const EFFECT_WORDS = {
+  destructive: "destructive",
+  mutates: "changes state",
+  read: "read",
+  openWorld: "open world",
+} as const;
+
+/** A tool's effect as its badges say it, in words. */
+function effectText(t: MCPTool): string {
+  const effect = t.destructive
+    ? EFFECT_WORDS.destructive
+    : t.mutates
+      ? EFFECT_WORDS.mutates
+      : EFFECT_WORDS.read;
+  return t.openWorld ? `${effect}, ${EFFECT_WORDS.openWorld}` : effect;
+}
+
+/** The badge of a tool the server always denies. */
+const ALWAYS_DENIED = "always denied";
+/** Stands for a value a tool does not have. */
+const NONE = "—";
+/** The tools list's name, as an export names its file. */
+const TOOLS_LIST = "mcp-tools";
+
+/**
+ * The tools table's columns: the header it shows and the text an export
+ * writes. Whether a tool is always denied depends on the server's list.
+ */
+function toolColumns(
+  inspect: MCPInspectResponse,
+): TableColumns<MCPTool, ToolColumn | "description"> {
+  return {
+    tool: {
+      header: "Tool",
+      text: (t) =>
+        matchingEntry(inspect.alwaysDeny, t.name)
+          ? `${t.name} (${ALWAYS_DENIED})`
+          : t.name,
+    },
+    plane: { header: "Plane", text: (t) => t.audience },
+    effect: { header: "Effect", text: effectText },
+    op: { header: "Capability op", text: (t) => t.capabilityOp || NONE },
+    description: { header: "Description", text: (t) => t.description },
+  };
 }
 
 // How many of a profile's patterns its row shows before "+N more".
@@ -327,6 +378,7 @@ export function MCPTools({ inspect }: { inspect: MCPInspectResponse }) {
   });
   const rows = view.rows;
   const sortProps = { current: view.sort, onSort: view.toggleSort };
+  const columns = toolColumns(inspect);
 
   return (
     <div className="space-y-3">
@@ -336,6 +388,7 @@ export function MCPTools({ inspect }: { inspect: MCPInspectResponse }) {
         searchLabel="Search tools"
         placeholder="Search by name or description…"
         count={{ shown: rows.length, total: inspect.toolCatalog.length }}
+        csv={csvExport(TOOLS_LIST, exportColumns(columns), rows)}
       >
         <SelectRoot value={plane} onValueChange={setPlane}>
           <SelectTrigger aria-label="Plane" className="w-[150px]">
@@ -368,17 +421,29 @@ export function MCPTools({ inspect }: { inspect: MCPInspectResponse }) {
         <Table>
           <TableHeader>
             <TableRow>
-              <SortableHead label="Tool" column="tool" {...sortProps} />
-              <SortableHead label="Plane" column="plane" {...sortProps} />
-              <SortableHead label="Effect" column="effect" {...sortProps} />
               <SortableHead
-                label="Capability op"
+                label={columns.tool.header}
+                column="tool"
+                {...sortProps}
+              />
+              <SortableHead
+                label={columns.plane.header}
+                column="plane"
+                {...sortProps}
+              />
+              <SortableHead
+                label={columns.effect.header}
+                column="effect"
+                {...sortProps}
+              />
+              <SortableHead
+                label={columns.op.header}
                 column="op"
                 className="hidden @md:table-cell"
                 {...sortProps}
               />
               <StaticHead className="hidden @2xl:table-cell">
-                Description
+                {columns.description.header}
               </StaticHead>
             </TableRow>
           </TableHeader>
@@ -403,7 +468,7 @@ export function MCPTools({ inspect }: { inspect: MCPInspectResponse }) {
                     {t.name}
                     {matchingEntry(inspect.alwaysDeny, t.name) ? (
                       <Badge variant="destructive" className="ml-2">
-                        always denied
+                        {ALWAYS_DENIED}
                       </Badge>
                     ) : null}
                   </TableCell>
@@ -416,7 +481,7 @@ export function MCPTools({ inspect }: { inspect: MCPInspectResponse }) {
                   <TableCell
                     className={`hidden @md:table-cell ${T.code} text-muted-foreground`}
                   >
-                    {t.capabilityOp || "—"}
+                    {t.capabilityOp || NONE}
                   </TableCell>
                   <TableCell className="hidden @2xl:table-cell whitespace-normal text-muted-foreground">
                     {t.description}

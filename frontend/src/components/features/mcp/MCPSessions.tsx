@@ -1,5 +1,8 @@
 "use client";
 
+import { exportColumns, type TableColumns } from "@/lib/table/columns";
+import { csvExport } from "@/lib/table/csv";
+import { formatTimestampUTC } from "@/lib/format/timestamp";
 import { useState } from "react";
 
 import { DetailPanel } from "@/components/ui/DetailPanel";
@@ -56,6 +59,27 @@ const SESSION_SORT: SortAccessors<MCPSession, SessionColumn> = {
   requests: (s) => s.requestCount,
 };
 const SESSION_SEARCH = (s: MCPSession) => [s.id, s.agentSubject];
+
+/** The list's name, as an export names its file. */
+const SESSIONS_LIST = "mcp-sessions";
+/** Stands for a session no agent is known for. */
+const UNKNOWN_AGENT = "unknown";
+/** Stands for a time a session does not have. */
+const NONE = "—";
+const when = (t: MCPSession["startedAt"]) => (t ? formatTimestampUTC(t) : NONE);
+
+/**
+ * The sessions table's columns: the header it shows and the text an export
+ * writes — the whole session id, absolute times.
+ */
+const SESSION_TABLE: TableColumns<MCPSession, SessionColumn> = {
+  session: { header: "Session", text: (s) => s.id },
+  agent: { header: "Agent", text: (s) => s.agentSubject || UNKNOWN_AGENT },
+  started: { header: "Started", text: (s) => when(s.startedAt) },
+  seen: { header: "Last seen", text: (s) => when(s.lastSeen) },
+  calls: { header: "Tool calls", text: (s) => s.toolCallCount.toString() },
+  requests: { header: "Requests", text: (s) => s.requestCount.toString() },
+};
 
 /**
  * Live streamable-HTTP sessions, refreshed while the page is open.
@@ -115,24 +139,41 @@ export function MCPSessions() {
         searchLabel="Search sessions"
         placeholder="Search by session or agent…"
         count={{ shown: view.rows.length, total: view.total }}
+        csv={csvExport(SESSIONS_LIST, exportColumns(SESSION_TABLE), view.rows)}
       />
       <Card className="p-0">
         <Table>
           <TableHeader>
             <TableRow>
-              <SortableHead label="Session" column="session" {...sortProps} />
-              <SortableHead label="Agent" column="agent" {...sortProps} />
-              <SortableHead label="Started" column="started" {...sortProps} />
-              <SortableHead label="Last seen" column="seen" {...sortProps} />
               <SortableHead
-                label="Tool calls"
+                label={SESSION_TABLE.session.header}
+                column="session"
+                {...sortProps}
+              />
+              <SortableHead
+                label={SESSION_TABLE.agent.header}
+                column="agent"
+                {...sortProps}
+              />
+              <SortableHead
+                label={SESSION_TABLE.started.header}
+                column="started"
+                {...sortProps}
+              />
+              <SortableHead
+                label={SESSION_TABLE.seen.header}
+                column="seen"
+                {...sortProps}
+              />
+              <SortableHead
+                label={SESSION_TABLE.calls.header}
                 column="calls"
                 align="end"
                 className="text-right"
                 {...sortProps}
               />
               <SortableHead
-                label="Requests"
+                label={SESSION_TABLE.requests.header}
                 column="requests"
                 align="end"
                 className="text-right"
@@ -165,7 +206,9 @@ export function MCPSessions() {
                 </TableCell>
                 <TableCell>
                   {s.agentSubject || (
-                    <span className="text-muted-foreground">unknown</span>
+                    <span className="text-muted-foreground">
+                      {UNKNOWN_AGENT}
+                    </span>
                   )}
                 </TableCell>
                 <TableCell>
@@ -209,7 +252,7 @@ function SessionPanel({
       {session ? (
         <RecordFields>
           <RecordField label="Agent" mono>
-            {session.agentSubject || "unknown"}
+            {session.agentSubject || UNKNOWN_AGENT}
           </RecordField>
           <RecordField label="Started">
             <Timestamp ts={session.startedAt} />
