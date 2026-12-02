@@ -12,6 +12,8 @@ import { Code, ConnectError } from "@connectrpc/connect";
 
 import { ObjectState } from "@/gen/paladin/data/v1/types_pb";
 import { TooltipProvider } from "@/components/ui/Tooltip";
+import { EXPORT_CSV_LABEL } from "@/components/ui/ExportCsvButton";
+import { CSV_BYTE_ORDER_MARK } from "@/lib/table/csv";
 
 const h = vi.hoisted(() => ({
   blocked: null as string | null,
@@ -21,6 +23,8 @@ const h = vi.hoisted(() => ({
   bulkRestoreObjects: vi.fn(),
   getObject: vi.fn(),
   loadMore: undefined as undefined | (() => void),
+  fetchPage: vi.fn(),
+  save: vi.fn(),
   options: [] as Array<{
     filter?: string;
     orderBy?: string;
@@ -45,6 +49,7 @@ vi.mock("@/hooks/useObjects", () => ({
       ],
       loading: false,
       loadMore: h.loadMore,
+      fetchPage: h.fetchPage,
       restoreObject: h.restoreObject,
       purgeObject: h.purgeObject,
       bulkDeleteObjects: h.bulkDeleteObjects,
@@ -52,6 +57,7 @@ vi.mock("@/hooks/useObjects", () => ({
     }
   ),
 }));
+vi.mock("@/lib/saveText", () => ({ saveText: h.save }));
 vi.mock("@/lib/connect/client", () => ({
   objectClient: { getObject: h.getObject },
 }));
@@ -406,5 +412,54 @@ describe("CollectionTrashPage sorting", () => {
       orderBy: "size_bytes",
       sortDirection: "asc",
     });
+  });
+});
+
+describe("CollectionTrashPage export", () => {
+  beforeEach(() => {
+    h.blocked = null;
+    h.loadMore = undefined;
+    h.save.mockReset();
+    h.fetchPage.mockReset();
+  });
+  afterEach(() => {
+    h.loadMore = undefined;
+  });
+  const exportButton = () =>
+    screen.getByRole("button", { name: EXPORT_CSV_LABEL });
+  const lines = () =>
+    (h.save.mock.calls[0][0] as string)
+      .replace(CSV_BYTE_ORDER_MARK, "")
+      .split("\r\n");
+
+  it("writes the trash it holds when every page is loaded, under the collection's name", async () => {
+    renderPage();
+    fireEvent.click(exportButton());
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    expect(h.fetchPage).not.toHaveBeenCalled();
+    expect(lines()[0]).toBe(
+      '"Name","Tag","MIME","Size","Deleted at","Version"',
+    );
+    expect(lines()[1]).toMatch(/^"old.pdf \(o1\)","—",".+","1",/);
+    expect(h.save.mock.calls[0][1]).toMatch(/^docs-trash-\d{8}/);
+  });
+
+  it("reads every page the server holds when more are left", async () => {
+    h.loadMore = () => {};
+    h.fetchPage
+      .mockResolvedValueOnce({
+        rows: [{ objectId: "o1", key: "old.pdf", sizeBytes: 1n, tags: {} }],
+        next: "p2",
+      })
+      .mockResolvedValueOnce({
+        rows: [{ objectId: "o2", key: "older.pdf", sizeBytes: 2n, tags: {} }],
+        next: "",
+      });
+    renderPage();
+    fireEvent.click(exportButton());
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    expect(h.fetchPage.mock.calls.map(([token]) => token)).toEqual(["", "p2"]);
+    expect(lines().slice(1, -1)).toHaveLength(2);
+    expect(lines()[2]).toMatch(/^"older.pdf \(o2\)"/);
   });
 });

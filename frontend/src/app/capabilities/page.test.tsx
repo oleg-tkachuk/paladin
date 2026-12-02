@@ -1,7 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { rememberedFacets, render, screen, within } from "@/test/utils";
+import userEvent from "@testing-library/user-event";
+import {
+  rememberedFacets,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@/test/utils";
 
-const h = vi.hoisted(() => ({ list: vi.fn(), tenants: vi.fn() }));
+const h = vi.hoisted(() => ({
+  list: vi.fn(),
+  tenants: vi.fn(),
+  save: vi.fn(),
+}));
+vi.mock("@/lib/saveText", () => ({ saveText: h.save }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => "/capabilities",
@@ -20,6 +32,9 @@ import {
 
 import PlatformCapabilitiesPage from "./page";
 import { SAVED_FACETS_LABEL } from "@/components/ui/TableToolbar";
+import { EXPORT_CSV_LABEL } from "@/components/ui/ExportCsvButton";
+import { EXPORT_PAGE_SIZE } from "@/lib/table/pages";
+import { CSV_BYTE_ORDER_MARK } from "@/lib/table/csv";
 import { CAPABILITY_FACETS } from "@/lib/capabilityLifecycle";
 import { TABLE_IDS } from "@/lib/preferences/tableIds";
 import type { Lifecycle } from "@/lib/table/lifecycle";
@@ -40,6 +55,7 @@ describe("/capabilities", () => {
   beforeEach(() => {
     window.history.replaceState(null, "", "/capabilities");
     h.list.mockReset();
+    h.save.mockReset();
     h.tenants.mockReset().mockResolvedValue({
       tenants: [{ tenantId: ACME, slug: "acme", displayName: "Acme" }],
       page: { nextPageToken: "" },
@@ -112,5 +128,73 @@ describe("/capabilities", () => {
     expect(
       await screen.findByText(/requires platform.admin/),
     ).toBeInTheDocument();
+  });
+
+  describe("export", () => {
+    const cap = (id: string, subject: string) => ({
+      ...CAP,
+      id,
+      subject: { ...CAP.subject, subject },
+    });
+    const saved = () =>
+      (h.save.mock.calls[0][0] as string).replace(CSV_BYTE_ORDER_MARK, "");
+
+    it("writes the rows shown when every page is loaded", async () => {
+      h.list.mockResolvedValue({ capabilities: [CAP], nextPageToken: "" });
+      render(<PlatformCapabilitiesPage />);
+      await screen.findByRole("row", { name: /mcp-relay/ });
+      await userEvent.click(
+        screen.getByRole("button", { name: EXPORT_CSV_LABEL }),
+      );
+      await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+      const [header, row] = saved().split("\r\n");
+      expect(header).toBe(
+        '"Tenant","Principal","Client","State","Issued","Expires"',
+      );
+      expect(row).toMatch(/^"Acme","mcp-relay \(.+\)","claude-agent",/);
+      expect(h.list).toHaveBeenCalledTimes(1);
+    });
+
+    it("reads every page of the same states, then searches and sorts them as the list does", async () => {
+      h.list
+        .mockResolvedValueOnce({
+          capabilities: [cap("a", "relay-b")],
+          nextPageToken: "more",
+        })
+        .mockResolvedValueOnce({
+          capabilities: [cap("a", "relay-b"), cap("x", "other")],
+          nextPageToken: "p2",
+        })
+        .mockResolvedValueOnce({
+          capabilities: [cap("c", "relay-a")],
+          nextPageToken: "",
+        });
+      const user = userEvent.setup();
+      render(<PlatformCapabilitiesPage />);
+      await screen.findByRole("row", { name: /relay-b/ });
+      await user.type(
+        screen.getByRole("searchbox", { name: "Search capabilities" }),
+        "relay",
+      );
+      await user.click(screen.getByRole("button", { name: /Principal/ }));
+      await user.click(screen.getByRole("button", { name: EXPORT_CSV_LABEL }));
+      await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+
+      const [, second, third] = h.list.mock.calls.map(([req]) => req);
+      expect(second).toMatchObject({
+        dispositions: [CapabilityDisposition.ACTIVE],
+        pageSize: EXPORT_PAGE_SIZE,
+        pageToken: "",
+      });
+      expect(third).toMatchObject({ pageToken: "p2" });
+      const principals = saved()
+        .split("\r\n")
+        .slice(1, -1)
+        .map((line) => line.split('","')[1]);
+      expect(principals.map((p) => p.split(" ")[0])).toEqual([
+        "relay-a",
+        "relay-b",
+      ]);
+    });
   });
 });

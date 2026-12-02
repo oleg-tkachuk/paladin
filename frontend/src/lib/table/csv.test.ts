@@ -166,7 +166,7 @@ describe("pagedCsvExport", () => {
       shown: [row("a")],
       more: false,
       fetchPage,
-      keep: () => true,
+      view: (rows) => rows,
     });
     expect(ex).toMatchObject({ rowCount: 1, more: false });
     await expect(ex.build(signal())).resolves.toMatchObject({
@@ -176,7 +176,7 @@ describe("pagedCsvExport", () => {
     expect(fetchPage).not.toHaveBeenCalled();
   });
 
-  it("reads every page and keeps what the search keeps", async () => {
+  it("reads every page and shows them as the list does", async () => {
     const pages: Record<string, { rows: Row[]; next: string | undefined }> = {
       "": { rows: [row("apple"), row("pear")], next: "p2" },
       p2: { rows: [row("apricot")], next: undefined },
@@ -187,11 +187,15 @@ describe("pagedCsvExport", () => {
       shown: [row("apple")],
       more: true,
       fetchPage: async (token) => pages[token],
-      keep: (r) => r.name.startsWith("ap"),
+      // A search for "ap", sorted descending.
+      view: (rows) =>
+        rows
+          .filter((r) => r.name.startsWith("ap"))
+          .sort((a, b) => b.name.localeCompare(a.name)),
     });
     expect(ex).toMatchObject({ rowCount: 1, more: true });
     await expect(ex.build(signal())).resolves.toEqual({
-      text: '"Name"\r\n"apple"\r\n"apricot"\r\n',
+      text: '"Name"\r\n"apricot"\r\n"apple"\r\n',
       rowCount: 2,
       truncated: false,
     });
@@ -204,7 +208,7 @@ describe("pagedCsvExport", () => {
       shown: [],
       more: true,
       fetchPage: async () => ({ rows: [row("a"), row("b")], next: "more" }),
-      keep: () => true,
+      view: (rows) => rows,
       limits: { rows: 2, pages: 10 },
     });
     await expect(ex.build(signal())).resolves.toMatchObject({

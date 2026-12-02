@@ -60,6 +60,9 @@ import { useCollection } from "../collection-context";
 import { useTenantChangesBlocked } from "../../../tenant-context";
 import { formatDateTime } from "@/lib/format/locale";
 import { Bytes } from "@/components/ui/Bytes";
+import { exportColumns, type TableColumns } from "@/lib/table/columns";
+import { pagedCsvExport, scopedListName } from "@/lib/table/csv";
+import { formatTimestampUTC } from "@/lib/format/timestamp";
 
 import {
   DEFAULT_CONTENT_TYPE,
@@ -70,6 +73,43 @@ import {
 
 /** The state a trashed object is in. */
 const TRASHED_STATE = "DELETED";
+
+/** Stands for a value an object does not have. */
+const NONE = "—";
+
+/** The trash's columns, in the order the table renders them. */
+type TrashColumn =
+  | "select"
+  | "name"
+  | "tag"
+  | "mime"
+  | "size"
+  | "deletedAt"
+  | "version"
+  | "actions";
+
+/**
+ * The header the table shows and the text an export writes: the full key
+ * and id, the size in bytes, an absolute time where the cell may say
+ * "2 days ago".
+ */
+const TRASH_COLUMNS: TableColumns<Object$, TrashColumn> = {
+  // The row checkboxes and the row actions: rendered, not exported.
+  select: { header: "Select" },
+  name: { header: "Name", text: (o) => `${o.key} (${o.objectId})` },
+  tag: { header: "Tag", text: (o) => o.tags?.object_tag || NONE },
+  mime: { header: "MIME", text: (o) => o.contentType || DEFAULT_CONTENT_TYPE },
+  size: { header: "Size", text: (o) => String(o.sizeBytes) },
+  deletedAt: {
+    header: "Deleted at",
+    text: (o) => (o.terminatedAt ? formatTimestampUTC(o.terminatedAt) : NONE),
+  },
+  version: { header: "Version", text: (o) => o.resourceVersion || NONE },
+  actions: { header: "Actions" },
+};
+
+/** The trash's name within its collection, as an export names its file. */
+const TRASH_LIST = "trash";
 /** How long the search waits after a keystroke before asking the server. */
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -97,6 +137,7 @@ export default function CollectionTrashPage() {
   const sortProps = { current: sort, onSort: toggleSort };
 
   const {
+    fetchPage,
     objects,
     loading,
     loadMore,
@@ -241,6 +282,15 @@ export default function CollectionTrashPage() {
         onQueryChange={setSearch}
         searchLabel="Search the trash"
         placeholder="Search by key…"
+        csv={pagedCsvExport({
+          name: scopedListName(collection, TRASH_LIST),
+          columns: exportColumns(TRASH_COLUMNS),
+          shown: objects,
+          more: !!loadMore,
+          fetchPage,
+          // Searched and sorted on the server, by the same request.
+          view: (rows) => rows,
+        })}
       >
         <Badge variant="secondary" className="font-mono tabular-nums">
           {objects.length}
@@ -260,26 +310,28 @@ export default function CollectionTrashPage() {
                 />
               </TableHead>
               <SortableHead
-                label="Name"
+                label={TRASH_COLUMNS.name.header}
                 column={OBJECT_ORDER.key}
                 {...sortProps}
               />
-              <StaticHead className="hidden @md:table-cell">Tag</StaticHead>
+              <StaticHead className="hidden @md:table-cell">
+                {TRASH_COLUMNS.tag.header}
+              </StaticHead>
               <SortableHead
-                label="MIME"
+                label={TRASH_COLUMNS.mime.header}
                 column={OBJECT_ORDER.contentType}
                 className="hidden @2xl:table-cell"
                 {...sortProps}
               />
               <SortableHead
-                label="Size"
+                label={TRASH_COLUMNS.size.header}
                 column={OBJECT_ORDER.size}
                 className="hidden @md:table-cell text-right"
                 align="end"
                 {...sortProps}
               />
               <SortableHead
-                label="Deleted at"
+                label={TRASH_COLUMNS.deletedAt.header}
                 column={OBJECT_ORDER.terminatedAt}
                 className="hidden @xs:table-cell"
                 {...sortProps}
@@ -298,7 +350,7 @@ export default function CollectionTrashPage() {
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <span className="cursor-help border-b border-dotted border-muted-foreground/50">
-                      Version
+                      {TRASH_COLUMNS.version.header}
                     </span>
                   </TooltipTrigger>
                   <TooltipContent>
@@ -309,7 +361,7 @@ export default function CollectionTrashPage() {
                 </Tooltip>
               </TableHead>
               <TableHead className="text-right">
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{TRASH_COLUMNS.actions.header}</span>
               </TableHead>
             </TableRow>
           </TableHeader>

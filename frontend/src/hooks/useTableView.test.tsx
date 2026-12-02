@@ -40,6 +40,22 @@ describe("useTableView", () => {
     ]);
   });
 
+  it("applies its search and sort to rows it was not given", () => {
+    const { result } = renderHook(() => useTableView(rows, options));
+    act(() => result.current.setQuery("alpha"));
+    act(() => result.current.toggleSort("size"));
+    const more: Row[] = [
+      { name: "alphanumeric", size: 9 },
+      { name: "gamma", size: 0 },
+      ...rows,
+    ];
+    expect(result.current.apply(more).map((r) => r.name)).toEqual([
+      "alphabet",
+      "alpha",
+      "alphanumeric",
+    ]);
+  });
+
   it("starts from the sort it is given", () => {
     const { result } = renderHook(() =>
       useTableView(rows, {

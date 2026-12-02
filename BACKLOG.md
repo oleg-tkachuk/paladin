@@ -678,13 +678,13 @@ the same commit. Treat this file like a runtime invariant.
   `lib/table/columns`) is wired on the lists that load whole and render a
   plain table: users, tenants, trash, storage backends, buckets (platform,
   tenant, backend), collections (platform, tenant) and M2M tokens — and on
-  operations, the first server-paged one. A server-paged list exports its
-  whole filtered result set: `pagedCsvExport` reads every page with the
-  list's own request (`lib/table/pages`), applies its client-side search,
-  and stops at `EXPORT_ROW_LIMIT`, naming the file partial and saying so.
-  Still without an export: the server-paged capabilities, objects (which
-  must honour its hidden columns, and whose button sits in
-  `ObjectsFilterBar`) and a collection's trash; and the client lists not
+  the server-paged operations, capabilities and a collection's trash. A
+  server-paged list exports its whole filtered result set: `pagedCsvExport`
+  reads every page with the list's own request (`lib/table/pages`), applies
+  the list's client-side search and sort, and stops at the export's limits,
+  naming the file partial and saying so. Still without an export: objects
+  (which must honour its hidden columns, and whose button sits in
+  `ObjectsFilterBar`); and the client lists not
   yet moved onto column definitions — MCP sessions, catalogue and
   authorizations, connected applications, a user's capabilities, a bucket's
   grants, a bucket's collections (grouped by tenant), the config view and
