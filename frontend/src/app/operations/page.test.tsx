@@ -11,6 +11,7 @@ import {
   within,
 } from "@/test/utils";
 import { SAVED_FACETS_LABEL } from "@/components/ui/TableToolbar";
+import { EXPORT_CSV_LABEL } from "@/components/ui/ExportCsvButton";
 import { TABLE_IDS } from "@/lib/preferences/tableIds";
 import { OperationSchema } from "@/gen/paladin/admin/v1/operation_service_pb";
 import { OperationState } from "@/gen/paladin/common/v1/operation_pb";
@@ -22,6 +23,9 @@ const h = vi.hoisted(() => ({
   operations: [] as unknown[],
   facetCounts: [] as unknown[],
   error: null as string | null,
+  hasMore: false,
+  fetchPage: vi.fn(),
+  save: vi.fn(),
   refresh: vi.fn(),
   cancel: vi.fn(),
   dismiss: vi.fn(),
@@ -44,7 +48,8 @@ vi.mock("@/hooks/useOperations", () => ({
       facetCounts: h.facetCounts,
       loading: false,
       error: h.error,
-      hasMore: false,
+      hasMore: h.hasMore,
+      fetchPage: h.fetchPage,
       refresh: h.refresh,
       loadMore: vi.fn(),
     }
@@ -56,6 +61,7 @@ vi.mock("@/lib/connect/client", () => ({
     dismissOperations: h.dismiss,
   },
 }));
+vi.mock("@/lib/saveText", () => ({ saveText: h.save }));
 vi.mock("@/components/features/audit/ActorName", () => ({
   ActorName: ({ subject }: { subject: string }) => subject,
 }));
@@ -89,6 +95,9 @@ beforeEach(() => {
     { facet: OP_FACET_TYPE, value: OP_BATCH_COPY, count: 2n },
   ];
   h.error = null;
+  h.hasMore = false;
+  h.fetchPage.mockReset();
+  h.save.mockReset();
   h.refresh.mockReset().mockResolvedValue(undefined);
   h.cancel.mockReset().mockResolvedValue({});
   h.dismiss.mockReset().mockResolvedValue({});
@@ -262,5 +271,54 @@ describe("OperationsPage", () => {
       within(linked[0] as HTMLElement).getByTitle("operations/run-1"),
     ).toBeInTheDocument();
     window.history.replaceState(null, "", "/operations");
+  });
+
+  describe("export", () => {
+    const exportButton = () =>
+      screen.getByRole("button", { name: EXPORT_CSV_LABEL });
+    const saved = () => h.save.mock.calls[0][0] as string;
+
+    it("writes the rows shown when every page is loaded", async () => {
+      render(<OperationsPage />);
+      await userEvent.click(exportButton());
+      await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+      expect(h.fetchPage).not.toHaveBeenCalled();
+      expect(saved()).toContain('"Operation","Target","Status","Started by"');
+      expect(saved()).toContain("operations/run-1");
+      expect(saved()).toContain("operations/old-1");
+      expect(h.save.mock.calls[0][1]).toMatch(/^operations-\d{8}/);
+    });
+
+    it("reads every page the server holds, keeping what the search keeps", async () => {
+      h.hasMore = true;
+      h.fetchPage
+        .mockResolvedValueOnce({ rows: [running, finished], next: "p2" })
+        .mockResolvedValueOnce({
+          rows: [
+            create(OperationSchema, {
+              name: "operations/copy-2",
+              type: "BatchCopy",
+              state: OperationState.SUCCEEDED,
+              done: true,
+            }),
+          ],
+          next: "",
+        });
+      const user = userEvent.setup();
+      render(<OperationsPage />);
+      await user.type(
+        screen.getByRole("searchbox", { name: "Search the operations" }),
+        "copy",
+      );
+      await user.click(exportButton());
+      await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+      expect(h.fetchPage.mock.calls.map(([token]) => token)).toEqual([
+        "",
+        "p2",
+      ]);
+      expect(saved()).toContain("operations/run-1");
+      expect(saved()).toContain("operations/copy-2");
+      expect(saved()).not.toContain("operations/old-1");
+    });
   });
 });

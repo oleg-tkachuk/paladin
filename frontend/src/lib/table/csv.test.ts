@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   csvExport,
   csvField,
+  pagedCsvExport,
   csvFileName,
   neutraliseFormula,
   scopedListName,
@@ -120,10 +121,16 @@ describe("csvFileName", () => {
   it("falls back when nothing of the name is left", () => {
     expect(csvFileName("///", at)).toBe("export-20261104-090507.csv");
   });
+
+  it("marks a file the limit cut short", () => {
+    expect(csvFileName("operations", at, true)).toBe(
+      "operations-partial-20261104-090507.csv",
+    );
+  });
 });
 
 describe("csvExport", () => {
-  it("counts the rows and builds the text only when asked", () => {
+  it("counts the rows and builds the text only when asked", async () => {
     let reads = 0;
     const counted: CsvColumn<Row>[] = [
       {
@@ -135,9 +142,74 @@ describe("csvExport", () => {
       },
     ];
     const ex = csvExport("users", counted, [{ name: "a", size: 1 }]);
-    expect(ex).toMatchObject({ name: "users", rowCount: 1 });
+    expect(ex).toMatchObject({ name: "users", rowCount: 1, more: false });
     expect(reads).toBe(0);
-    expect(ex.build()).toBe('"Name"\r\n"a"\r\n');
+    await expect(ex.build(new AbortController().signal)).resolves.toEqual({
+      text: '"Name"\r\n"a"\r\n',
+      rowCount: 1,
+      truncated: false,
+    });
     expect(reads).toBe(1);
+  });
+});
+
+describe("pagedCsvExport", () => {
+  const NAME: CsvColumn<Row>[] = [{ header: "Name", text: (r) => r.name }];
+  const row = (name: string): Row => ({ name, size: 0 });
+  const signal = () => new AbortController().signal;
+
+  it("writes the rows shown, reading nothing, when every page is loaded", async () => {
+    const fetchPage = vi.fn();
+    const ex = pagedCsvExport({
+      name: "operations",
+      columns: NAME,
+      shown: [row("a")],
+      more: false,
+      fetchPage,
+      keep: () => true,
+    });
+    expect(ex).toMatchObject({ rowCount: 1, more: false });
+    await expect(ex.build(signal())).resolves.toMatchObject({
+      text: '"Name"\r\n"a"\r\n',
+      truncated: false,
+    });
+    expect(fetchPage).not.toHaveBeenCalled();
+  });
+
+  it("reads every page and keeps what the search keeps", async () => {
+    const pages: Record<string, { rows: Row[]; next: string | undefined }> = {
+      "": { rows: [row("apple"), row("pear")], next: "p2" },
+      p2: { rows: [row("apricot")], next: undefined },
+    };
+    const ex = pagedCsvExport({
+      name: "operations",
+      columns: NAME,
+      shown: [row("apple")],
+      more: true,
+      fetchPage: async (token) => pages[token],
+      keep: (r) => r.name.startsWith("ap"),
+    });
+    expect(ex).toMatchObject({ rowCount: 1, more: true });
+    await expect(ex.build(signal())).resolves.toEqual({
+      text: '"Name"\r\n"apple"\r\n"apricot"\r\n',
+      rowCount: 2,
+      truncated: false,
+    });
+  });
+
+  it("says the file is partial when the limit stopped the walk", async () => {
+    const ex = pagedCsvExport({
+      name: "operations",
+      columns: NAME,
+      shown: [],
+      more: true,
+      fetchPage: async () => ({ rows: [row("a"), row("b")], next: "more" }),
+      keep: () => true,
+      limit: 2,
+    });
+    await expect(ex.build(signal())).resolves.toMatchObject({
+      rowCount: 2,
+      truncated: true,
+    });
   });
 });

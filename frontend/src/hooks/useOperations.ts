@@ -14,6 +14,7 @@ import {
   type OpView,
 } from "@/lib/operations";
 import type { FacetSelection } from "@/lib/table/facets";
+import { EXPORT_PAGE_SIZE, type FetchListPage } from "@/lib/table/pages";
 
 // useOperations — admin/v1.OperationService.ListOperations, a page at a time,
 // newest first, for the operations page. The drawer reads the shell's copy
@@ -60,6 +61,30 @@ export interface UseOperationsResult {
   hasMore: boolean;
   refresh: () => Promise<void>;
   loadMore: () => Promise<void>;
+  /**
+   * The same listing — filters, facets, scope, order — a page at a time at
+   * the export's page size, apart from the list's own pages: what a CSV of
+   * the whole list reads.
+   */
+  fetchPage: FetchListPage<Operation>;
+}
+
+/** The listing the arguments ask for, less its page and the facet counts. */
+export function operationsListing({
+  facets,
+  failuresOnly,
+  scope,
+  includeDismissed,
+}: Omit<UseOperationsArgs, "live">) {
+  const mine = scope === "mine";
+  return {
+    filter: operationsFilter(failuresOnly ? FAILURES_VIEW : ALL_VIEW),
+    sortOrder: SortOrder.DESC,
+    mine,
+    // Cleared is a mark on the user's own list; the tenant's list shows them all.
+    includeDismissed: mine && includeDismissed,
+    facets: operationFacetsRequest(facets),
+  };
 }
 
 export function useOperations({
@@ -69,24 +94,27 @@ export function useOperations({
   includeDismissed,
   live,
 }: UseOperationsArgs): UseOperationsResult {
-  const filter = operationsFilter(failuresOnly ? FAILURES_VIEW : ALL_VIEW);
-  const narrow = operationFacetsRequest(facets);
-  const mine = scope === "mine";
-  // Cleared is a mark on the user's own list; the tenant's list shows them all.
-  const withDismissed = mine && includeDismissed;
+  const listing = operationsListing({
+    facets,
+    failuresOnly,
+    scope,
+    includeDismissed,
+  });
   const query = useInfiniteQuery({
-    queryKey: ["operations", filter, narrow, mine, withDismissed],
+    queryKey: [
+      "operations",
+      listing.filter,
+      listing.facets,
+      listing.mine,
+      listing.includeDismissed,
+    ],
     initialPageParam: "",
     queryFn: async ({ pageParam, signal }) => {
       try {
         return await adminOperationClient.listOperations(
           {
+            ...listing,
             page: { pageSize: OPERATIONS_PAGE_SIZE, pageToken: pageParam },
-            filter,
-            sortOrder: SortOrder.DESC,
-            mine,
-            includeDismissed: withDismissed,
-            facets: narrow,
             // Counted once, with the first page: a later one is the same
             // listing, and the server answers it without counts.
             countFacets: pageParam === "",
@@ -109,7 +137,26 @@ export function useOperations({
     if (hasNextPage) await fetchNextPage();
   }, [hasNextPage, fetchNextPage]);
 
+  // Read when an export is taken, never by an effect, so a new identity per
+  // render costs nothing.
+  const fetchPage: FetchListPage<Operation> = async (pageToken, signal) => {
+    try {
+      const res = await adminOperationClient.listOperations(
+        {
+          ...listing,
+          page: { pageSize: EXPORT_PAGE_SIZE, pageToken },
+          countFacets: false,
+        },
+        { signal },
+      );
+      return { rows: res.operations, next: res.page?.nextPageToken };
+    } catch (err) {
+      throw normalizeError(err);
+    }
+  };
+
   return {
+    fetchPage,
     operations: query.data?.pages.flatMap((p) => p.operations) ?? [],
     facetCounts: query.data?.pages[0]?.facetCounts ?? NO_COUNTS,
     loading: query.isFetching,

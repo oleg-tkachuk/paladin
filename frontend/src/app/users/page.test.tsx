@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@/test/utils";
+import { fireEvent, render, screen, waitFor } from "@/test/utils";
 import userEvent from "@testing-library/user-event";
 
 const h = vi.hoisted(() => ({ listUsers: vi.fn() }));
@@ -166,6 +166,7 @@ describe("UsersPage", () => {
     render(<UsersPage />);
     await screen.findByRole("link", { name: "User59" });
     fireEvent.click(screen.getByRole("button", { name: "Export as CSV" }));
+    await waitFor(() => expect(blobs).toHaveLength(1));
     click.mockRestore();
 
     const lines = (await blobs[0].text()).replace(/^\uFEFF/, "").split("\r\n");

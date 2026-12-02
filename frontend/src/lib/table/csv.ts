@@ -4,6 +4,7 @@
 // with one departure a spreadsheet makes necessary: a cell that would open as
 // a formula is written as text. Pure, so every list exports the same way and
 // the rules are tested once.
+import { collectPages, EXPORT_ROW_LIMIT, type FetchListPage } from "./pages";
 
 /** One column of an export: the header the table shows and a row's text. */
 export interface CsvColumn<R> {
@@ -118,12 +119,17 @@ export function scopedListName(scope: string, list: string): string {
   return `${scope}${NAME_SEPARATOR}${list}`;
 }
 
+/** Marks the file of an export the row limit cut short. */
+const PARTIAL_MARK = "partial";
+
 /**
  * The file an export downloads as: the list's name and the local time it
  * was taken, as in users-20261124-153012.csv, so two exports sort in the
- * order they were made and neither overwrites the other.
+ * order they were made and neither overwrites the other. A file cut short
+ * says so in its name — users-partial-20261124-153012.csv — wherever it is
+ * later opened.
  */
-export function csvFileName(name: string, at: Date): string {
+export function csvFileName(name: string, at: Date, partial = false): string {
   const slug =
     name
       .toLowerCase()
@@ -131,17 +137,34 @@ export function csvFileName(name: string, at: Date): string {
       .replace(EDGE_DASHES, "") || UNNAMED_LIST;
   const date = `${at.getFullYear()}${pad(at.getMonth() + 1)}${pad(at.getDate())}`;
   const time = `${pad(at.getHours())}${pad(at.getMinutes())}${pad(at.getSeconds())}`;
-  return [slug, date, time].join(NAME_SEPARATOR) + CSV_EXTENSION;
+  return (
+    [slug, ...(partial ? [PARTIAL_MARK] : []), date, time].join(
+      NAME_SEPARATOR,
+    ) + CSV_EXTENSION
+  );
+}
+
+/** An export's text, as built when the button is pressed. */
+export interface CsvFile {
+  text: string;
+  /** The rows the file holds. */
+  rowCount: number;
+  /** The row limit stopped it while the list held more. */
+  truncated: boolean;
 }
 
 /**
- * What a toolbar's export button takes: the list's name, how many rows it
- * would write, and the text, built only when asked for.
+ * What a toolbar's export button takes: the list's name, the rows on hand,
+ * and the file, built only when asked for — from the rows on hand, or from
+ * every page the server holds when `more` says they are not all loaded.
  */
 export interface CsvExport {
   name: string;
+  /** The rows the list holds on screen. */
   rowCount: number;
-  build: () => string;
+  /** The server holds rows the screen has not loaded; the file reads them. */
+  more: boolean;
+  build: (signal: AbortSignal) => Promise<CsvFile>;
 }
 
 /** An export of `rows` through `columns`, as the toolbar takes it. */
@@ -150,5 +173,62 @@ export function csvExport<R>(
   columns: readonly CsvColumn<R>[],
   rows: readonly R[],
 ): CsvExport {
-  return { name, rowCount: rows.length, build: () => toCsv(columns, rows) };
+  return {
+    name,
+    rowCount: rows.length,
+    more: false,
+    build: async () => ({
+      text: toCsv(columns, rows),
+      rowCount: rows.length,
+      truncated: false,
+    }),
+  };
+}
+
+/** A server-paged list's export: what it shows, and how to read it all. */
+export interface PagedCsvSource<R> {
+  name: string;
+  columns: readonly CsvColumn<R>[];
+  /** The rows the list shows, after its search, from the pages loaded. */
+  shown: readonly R[];
+  /** The server holds pages the list has not loaded. */
+  more: boolean;
+  /** The list's own request, a page at a time. */
+  fetchPage: FetchListPage<R>;
+  /** The list's search, which the server does not apply. */
+  keep: (row: R) => boolean;
+  /** The most rows the walk reads; EXPORT_ROW_LIMIT unless a test says. */
+  limit?: number;
+}
+
+/**
+ * The export of a list the server pages: the whole filtered result set.
+ * With every page loaded it writes the rows shown; otherwise it reads every
+ * page with the list's own filters and sort, keeps what the search keeps,
+ * and marks the file partial if the row limit stopped it.
+ */
+export function pagedCsvExport<R>({
+  name,
+  columns,
+  shown,
+  more,
+  fetchPage,
+  keep,
+  limit = EXPORT_ROW_LIMIT,
+}: PagedCsvSource<R>): CsvExport {
+  if (!more) return csvExport(name, columns, shown);
+  return {
+    name,
+    rowCount: shown.length,
+    more,
+    build: async (signal) => {
+      const read = await collectPages(fetchPage, limit, signal);
+      const rows = read.rows.filter(keep);
+      return {
+        text: toCsv(columns, rows),
+        rowCount: rows.length,
+        truncated: read.truncated,
+      };
+    },
+  };
 }
