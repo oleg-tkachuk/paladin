@@ -1,4 +1,4 @@
-## Unreleased — an upload presigned before a storage migration's rebind completes
+## release/v0.5.0 — an upload presigned before a storage migration's rebind completes
 
 - An upload records the bucket its URL is signed for. When a storage
   migration rebinds the collection between `UploadObject` and the PUT, the

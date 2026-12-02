@@ -1,4 +1,4 @@
-## Unreleased — object and multipart store failures are no longer the caller's fault
+## release/v0.5.0 — object and multipart store failures are no longer the caller's fault
 
 - `CompleteMultipartUpload`, `AbortMultipartUpload`, `PresignPart` and
   `ListParts` answered `NOT_FOUND` whenever the upload session could not be

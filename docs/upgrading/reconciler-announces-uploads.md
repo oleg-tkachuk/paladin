@@ -1,4 +1,4 @@
-## Unreleased — the reconciler announces the writes it finds
+## release/v0.5.0 — the reconciler announces the writes it finds
 
 - An upload the reconciler promotes after its completion never came, and a
   later write through its URL that no storage event reported, now reach

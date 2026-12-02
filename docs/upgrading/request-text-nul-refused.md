@@ -1,4 +1,4 @@
-## Unreleased — request text holding NUL is refused on every RPC
+## release/v0.5.0 — request text holding NUL is refused on every RPC
 
 - Every RPC on the data, admin and IAM planes refuses a request whose
   strings hold a NUL character (U+0000) as `INVALID_ARGUMENT`, before any

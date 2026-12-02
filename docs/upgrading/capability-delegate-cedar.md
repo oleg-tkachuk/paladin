@@ -1,4 +1,4 @@
-## Unreleased — breaking: tenant policies can forbid capability delegation
+## release/v0.5.0 — breaking: tenant policies can forbid capability delegation
 
 - **`CapabilityService.Delegate` now asks Cedar `DelegateCapability`**, with
   the presented capability as the principal (`principal.kind ==

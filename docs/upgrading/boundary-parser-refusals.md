@@ -1,4 +1,4 @@
-## Unreleased — inputs the server misread are refused
+## release/v0.5.0 — inputs the server misread are refused
 
 - A checksum must be its digest's one base64 spelling. A value with a line
   break, or with unused trailing bits set (`AAAAAB==` for `AAAAAA==`), is

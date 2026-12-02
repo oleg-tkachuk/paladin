@@ -1,4 +1,4 @@
-## Unreleased — multipart sessions answer the bucket gate of their own bucket
+## release/v0.5.0 — multipart sessions answer the bucket gate of their own bucket
 
 - `CompleteMultipartUpload` and `PresignPart` ask the bucket gate about the
   bucket the upload was started in, where its parts are, rather than the

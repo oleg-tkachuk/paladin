@@ -1,4 +1,4 @@
-## Unreleased — the remaining storage migration windows are closed
+## release/v0.5.0 — the remaining storage migration windows are closed
 
 - A storage event for an overwrite in a migration's source bucket that is
   delivered after the migration rebound the collection is no longer skipped:

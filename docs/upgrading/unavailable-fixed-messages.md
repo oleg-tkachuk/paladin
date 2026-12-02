@@ -1,4 +1,4 @@
-## Unreleased — `UNAVAILABLE` answers no longer quote the backend that failed
+## release/v0.5.0 — `UNAVAILABLE` answers no longer quote the backend that failed
 
 The code is unchanged; the message is a fixed sentence and the backend's own
 error is in the server's RPC log line.

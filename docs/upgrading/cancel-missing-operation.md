@@ -1,4 +1,4 @@
-## Unreleased — cancelling an operation that is not there is NOT_FOUND
+## release/v0.5.0 — cancelling an operation that is not there is NOT_FOUND
 
 - `CancelOperation` on an operation the tenant does not have now answers
   `NOT_FOUND`, as `GetOperation` does. It used to answer

@@ -1,4 +1,4 @@
-## Unreleased — a key set that will not load is answered Unavailable
+## release/v0.5.0 — a key set that will not load is answered Unavailable
 
 - A bearer or refresh token whose signing key the server must fetch, from an
   identity provider that does not answer, is answered `UNAVAILABLE` rather

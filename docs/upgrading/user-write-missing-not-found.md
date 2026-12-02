@@ -1,4 +1,4 @@
-## Unreleased — writing a user that is not there is NOT_FOUND
+## release/v0.5.0 — writing a user that is not there is NOT_FOUND
 
 - `UpdateUser` and `DeleteUser` on a user removed after it was read now
   answer `NOT_FOUND` with `ERROR_REASON_NOT_FOUND`. They used to answer

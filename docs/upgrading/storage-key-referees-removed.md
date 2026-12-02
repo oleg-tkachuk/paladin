@@ -1,4 +1,4 @@
-## Unreleased — purges no longer referee a shared storage key
+## release/v0.5.0 — purges no longer referee a shared storage key
 
 - A purge deletes its debt's key at once: the key was the deleted row's own
   (ADR-0052), so it no longer waits on, or spares the bytes of, a newer object

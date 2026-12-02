@@ -1,4 +1,4 @@
-## Unreleased — writing to a collection that is not there is NOT_FOUND
+## release/v0.5.0 — writing to a collection that is not there is NOT_FOUND
 
 - `UpdateCollection`, `DeleteCollection` and `BindCollectionToBucket` on a
   collection the tenant does not have now answer `NOT_FOUND`, as

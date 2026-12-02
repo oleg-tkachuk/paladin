@@ -1,4 +1,4 @@
-## Unreleased — lifecycle expiry and the reconciler skip a disabled backend
+## release/v0.5.0 — lifecycle expiry and the reconciler skip a disabled backend
 
 - The lifecycle expiry no longer moves objects to the trash on a disabled
   backend, as `DeleteObject` to the trash is refused there. Its buckets are

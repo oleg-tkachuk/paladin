@@ -1,4 +1,4 @@
-## Unreleased — the console checks an object key before sending it
+## release/v0.5.0 — the console checks an object key before sending it
 
 - The console holds every key it sends to the object key rule first
   (`frontend/src/lib/objects/objectKey.ts`, tested against

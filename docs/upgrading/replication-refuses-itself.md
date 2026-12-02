@@ -1,4 +1,4 @@
-## Unreleased — a bucket cannot replicate into itself
+## release/v0.5.0 — a bucket cannot replicate into itself
 
 - `SetReplication` refuses a `replication.destination_bucket` naming the
   bucket itself, with `INVALID_ARGUMENT`. The worker copied each object onto

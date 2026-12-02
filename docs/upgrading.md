@@ -89,7 +89,7 @@ here.
 
 <!-- sections: written by the release from docs/upgrading/, newest first; add a file there instead -->
 
-## Unreleased — purges no longer referee a shared storage key
+## release/v0.5.0 — purges no longer referee a shared storage key
 
 - A purge deletes its debt's key at once: the key was the deleted row's own
   (ADR-0052), so it no longer waits on, or spares the bytes of, a newer object
@@ -104,7 +104,7 @@ here.
   Until the rollout ends, those pods cannot create objects: they write no
   key.
 
-## Unreleased — a versioned bucket records its objects' versions
+## release/v0.5.0 — a versioned bucket records its objects' versions
 
 - With versioning on, every completed upload and soft delete now records a
   version. The row named no tenant, the row-level security check refused it,
@@ -114,7 +114,7 @@ here.
   written. Versions created before this release do not exist and are not
   backfilled: the history of an object starts with its next write.
 
-## sdk/python/v0.155.0, sdk/go/v0.155.0 — an object version no longer carries a storage path
+## release/v0.5.0, sdk/python/v0.155.0, sdk/go/v0.155.0 — an object version no longer carries a storage path
 
 - `ObjectVersion.storage_path` (field 5) is removed and reserved. It held the
   object's key, not a storage location: a version keeps no bytes of its own
@@ -125,7 +125,7 @@ here.
 - Migration 143 drops `object_versions.storage_path`.
 - The console's version details no longer show an "S3 key" row.
 
-## Unreleased — every new object's bytes are at a path of its own
+## release/v0.5.0 — every new object's bytes are at a path of its own
 
 - A new object's bytes are stored at `<tenant>/_<object id>/<key>` (ADR-0052),
   and its row records the path. A permanently deleted object's upload URL can
@@ -142,14 +142,14 @@ here.
 - A bucket's contents are no longer grouped by collection for new objects:
   the collection is in the row, not in the path.
 
-## Unreleased — a storage migration's move keeps an object's version
+## release/v0.5.0 — a storage migration's move keeps an object's version
 
 - A storage migration's move that records a different ETag for the copy no
   longer bumps the object's `resource_version` (migration 141). A client's
   compare-and-set made with the version it read before the move still
   applies; the object's `etag` may differ at the same version.
 
-## Unreleased — a bucket cannot replicate into itself
+## release/v0.5.0 — a bucket cannot replicate into itself
 
 - `SetReplication` refuses a `replication.destination_bucket` naming the
   bucket itself, with `INVALID_ARGUMENT`. The worker copied each object onto
@@ -157,7 +157,7 @@ here.
   with it. A bucket already set so keeps the setting until it is changed:
   check each bucket with `replication.enabled` and point it elsewhere.
 
-## Unreleased — the console edits a bucket's replication settings
+## release/v0.5.0 — the console edits a bucket's replication settings
 
 - The bucket Replication tab turns replication on and off, picks the
   destination from the registered buckets and edits the filter, checked
@@ -168,7 +168,7 @@ here.
   subscription filter) reads as validating, and holds its form's submit,
   from each edit until the server has checked that text.
 
-## Unreleased — operators see and redrive a bucket's failed replicas
+## release/v0.5.0 — operators see and redrive a bucket's failed replicas
 
 - `BucketService.ListFailedReplicas` lists a bucket's failed replicas: the
   objects whose last copy to the replication destination (or, for a purged
@@ -191,7 +191,7 @@ here.
 - Migration `140` builds a partial index on the failed rows of
   `object_replicas`, concurrently.
 
-## Unreleased — a deleted object's upload URL no longer leaves bytes behind
+## release/v0.5.0 — a deleted object's upload URL no longer leaves bytes behind
 
 - Deleting an object whose upload URL is still valid — a permanent delete, the
   trash emptying, or `CompleteObject` discarding an upload whose bytes broke
@@ -212,7 +212,7 @@ here.
   discarded upload, multipart abort and failed copy now leaves a debt too, and
   with the drainer off they accumulate and hold their buckets.
 
-## Unreleased — storage migration refusals say what holds them
+## release/v0.5.0 — storage migration refusals say what holds them
 
 - `CancelTenantStorageMigration` behind an object move or a cleanup delete
   that holds the migration past the database's `lock_timeout` is
@@ -233,7 +233,7 @@ here.
   bucket was deleted takes the `target_backend_id` asked for (or the
   source's backend when none is), instead of refusing every backend named.
 
-## sdk/python/v0.153.1, sdk/go/v0.153.1 — a finished storage migration no longer holds its buckets
+## release/v0.5.0, sdk/python/v0.153.1, sdk/go/v0.153.1 — a finished storage migration no longer holds its buckets
 
 - A `failed` or `cleaned` storage migration no longer refuses the delete of
   its buckets: `DeleteBucket` on a migrated tenant's dedicated bucket, or on
@@ -250,7 +250,7 @@ here.
 - A migration whose bucket was deleted reports that bucket as empty in
   `GetTenantStorageMigration`; a retry provisions the dedicated bucket anew.
 
-## Unreleased — a storage migration's switch is one transaction
+## release/v0.5.0 — a storage migration's switch is one transaction
 
 - A storage migration points the tenant's collections, default binding and
   layout at the dedicated bucket in the same transaction that moves it to
@@ -263,7 +263,7 @@ here.
 - Each repoint is logged at INFO with the tenant, both buckets and the
   collections repointed.
 
-## sdk/python/v0.153.0, sdk/go/v0.153.0 — an operator can cancel a storage migration
+## release/v0.5.0, sdk/python/v0.153.0, sdk/go/v0.153.0 — an operator can cancel a storage migration
 
 - `CancelTenantStorageMigration` (admin `TenantService`) cancels a tenant's
   storage migration at the `resource_version` read from
@@ -281,7 +281,7 @@ here.
 - The cleanup of a completed migration's source copies now deletes each one
   while holding the migration row, so a cancel waits for a delete in flight.
 
-## Unreleased — the reconciler announces the writes it finds
+## release/v0.5.0 — the reconciler announces the writes it finds
 
 - An upload the reconciler promotes after its completion never came, and a
   later write through its URL that no storage event reported, now reach
@@ -290,7 +290,7 @@ here.
   first, or a settle that finds the bytes the object records, is not
   announced again.
 
-## Unreleased — every object row is placed or anchored
+## release/v0.5.0 — every object row is placed or anchored
 
 - Migrations 132 and 133 make an object's placement a schema guarantee
   (ADR-0051): a `PENDING` row must name the bucket its upload URL is signed
@@ -303,7 +303,7 @@ here.
   bucket an upload is still anchored to. It used to delete the bucket and
   clear the anchor.
 
-## Unreleased — a rolled-back storage migration keeps passing after it fails
+## release/v0.5.0 — a rolled-back storage migration keeps passing after it fails
 
 - A storage migration that rolled back keeps running its passes while it is
   `failed`, until it settles: an upload or a collection that read the
@@ -320,7 +320,7 @@ here.
 - Migration 131 adds `tenant_storage_migrations.settle_after` and
   `settled_at`, and takes every migration already `failed` as settled.
 
-## Unreleased — a storage migration completes once its URLs have expired
+## release/v0.5.0 — a storage migration completes once its URLs have expired
 
 - A migration no longer waits `limits.presign.max_ttl` plus
   `worker.jobs.reconciler.min_object_age` after it starts moving. It
@@ -345,7 +345,7 @@ here.
 - No key is removed. Ship the schema with the binary: the loader refuses the
   new keys before it.
 
-## Unreleased — the old storage-migration bookkeeping is dropped
+## release/v0.5.0 — the old storage-migration bookkeeping is dropped
 
 - Migration 130 drops what the rebind-at-an-instant migration kept: the
   tables `storage_migration_caught_up`, `storage_migration_copied_back` and
@@ -360,7 +360,7 @@ here.
   failed no longer starts a rollback: a failed migration now always leaves
   its tenant `shared`, and the call is refused as for any dedicated tenant.
 
-## Unreleased — a storage migration moves objects one by one
+## release/v0.5.0 — a storage migration moves objects one by one
 
 - A tenant's storage migration no longer rebinds every collection at one
   instant (ADR-0051). Once its dedicated bucket is ready it enters the new
@@ -400,7 +400,7 @@ here.
 - `CreateCollection` no longer refuses a collection bound to a bucket a
   migration has left (`ABORTED`); the migration's next pass moves it.
 
-## Unreleased — an object is read from the bucket its bytes are in
+## release/v0.5.0 — an object is read from the bucket its bytes are in
 
 - Every object now records the bucket its bytes are in
   (`objects.placement_bucket_id`, ADR-0051). Migration 123 adds the column,
@@ -423,7 +423,7 @@ here.
   to the new bucket. The placement an authorised reader sees
   (`Object.placement`) is the bucket the bytes are in.
 
-## Unreleased — a storage migration's cleanup keeps a source write no event has recorded
+## release/v0.5.0 — a storage migration's cleanup keeps a source write no event has recorded
 
 - Migration 120 adds the `storage_migration_source_etags` table: the ETag
   the source bucket reported for each object key just before the migration
@@ -444,7 +444,7 @@ here.
 - A migration that copied before this release has no recorded ETags. Its
   cleanup behaves as before.
 
-## Unreleased — a late target write after a storage migration's rollback is moved
+## release/v0.5.0 — a late target write after a storage migration's rollback is moved
 
 - Migration 119 adds `tenant_storage_migrations.rebound_back_at`: when a
   rolled-back migration rebound the tenant's collections back to the source.
@@ -460,7 +460,7 @@ here.
   object was written since the rebind back; or once the dedicated bucket is
   being deleted or the migration is retried.
 
-## Unreleased — bucket replication copies objects
+## release/v0.5.0 — bucket replication copies objects
 
 - With `worker.jobs.replication.enabled: true`, the replication worker now
   copies each replicated bucket's objects to its
@@ -488,7 +488,7 @@ here.
 - Migrations 121 and 122 add triggers on `objects` and `buckets` and drop
   `replication_state`. See ADR-0050.
 
-## Unreleased — the remaining storage migration windows are closed
+## release/v0.5.0 — the remaining storage migration windows are closed
 
 - A storage event for an overwrite in a migration's source bucket that is
   delivered after the migration rebound the collection is no longer skipped:
@@ -519,7 +519,7 @@ here.
   harmless. `tenant_storage_migrations.rollback_cursor_at` and
   `rollback_cursor_id` are no longer read.
 
-## Unreleased — writes that race a storage migration's rebind are not lost
+## release/v0.5.0 — writes that race a storage migration's rebind are not lost
 
 - A completion, a copy or a storage event that promotes an object now
   checks, on the promote's own transaction, that the object's collection is
@@ -560,7 +560,7 @@ here.
   migration's row for its transaction (`FOR SHARE`). Promotes do not wait on
   each other; the migration's rebind waits for the promotes in flight.
 
-## Unreleased — an upload presigned before a storage migration's rebind completes
+## release/v0.5.0 — an upload presigned before a storage migration's rebind completes
 
 - An upload records the bucket its URL is signed for. When a storage
   migration rebinds the collection between `UploadObject` and the PUT, the
@@ -579,7 +579,7 @@ here.
   names it is still pending, at most until its URL expires and the
   reconciler settles it.
 
-## Unreleased — batches ask the bucket gate again when they run
+## release/v0.5.0 — batches ask the bucket gate again when they run
 
 - The tag, restore and trash batches fail when their collection's backend was
   disabled after the batch was submitted, and write nothing. A permanent
@@ -594,7 +594,7 @@ here.
 - The worker logs a refused batch at Warn and any other failed batch at Error
   (it was Warn); a batch cut short by the worker's shutdown stays at Warn.
 
-## Unreleased — lifecycle expiry and the reconciler skip a disabled backend
+## release/v0.5.0 — lifecycle expiry and the reconciler skip a disabled backend
 
 - The lifecycle expiry no longer moves objects to the trash on a disabled
   backend, as `DeleteObject` to the trash is refused there. Its buckets are
@@ -604,7 +604,7 @@ here.
   disabled backend; they stay `PENDING`, and the overdue-pending gauge counts
   them, until it is enabled. Each tick logs the deferral at Warn.
 
-## Unreleased — multipart sessions answer the bucket gate of their own bucket
+## release/v0.5.0 — multipart sessions answer the bucket gate of their own bucket
 
 - `CompleteMultipartUpload` and `PresignPart` ask the bucket gate about the
   bucket the upload was started in, where its parts are, rather than the
@@ -619,7 +619,7 @@ here.
 - A part URL's lifetime is bounded by the `max_presign_put_ttl` of the bucket
   the upload was started in.
 
-## sdk/python/v0.152.1, sdk/go/v0.152.1 — the SDK fakes refuse request text holding NUL
+## release/v0.5.0, sdk/python/v0.152.1, sdk/go/v0.152.1 — the SDK fakes refuse request text holding NUL
 
 - `paladintest` (Go) and `paladin.testing` (Python) refuse a request any of
   whose strings holds a NUL character (U+0000) as `INVALID_ARGUMENT`, with the
@@ -629,7 +629,7 @@ here.
 - A test that passed such text through either fake now fails as it would
   against the server.
 
-## Unreleased — fixed texts for OAuth client refusals and unbuildable messages
+## release/v0.5.0 — fixed texts for OAuth client refusals and unbuildable messages
 
 - An RPC whose request or response message the server cannot build is
   `INTERNAL` with the message `the server cannot build this procedure's
@@ -641,7 +641,7 @@ here.
   `invalid client_secret`), now fixed sentences rather than an error's text.
   The refusal's log line carries the cause in a `cause` field.
 
-## Unreleased — the MCP presign tools bound `ttl_seconds`
+## release/v0.5.0 — the MCP presign tools bound `ttl_seconds`
 
 - `paladin_presign_download`, `paladin_regenerate_upload_url` and
   `paladin_presign_part` refuse a `ttl_seconds` above 9223372036 as
@@ -649,7 +649,7 @@ here.
   before the data plane is called. It used to wrap, and the plane refused a
   TTL the agent did not send.
 
-## Unreleased — the session role answers a key set that will not load as 503
+## release/v0.5.0 — the session role answers a key set that will not load as 503
 
 - `POST /session/refresh` answers `503` with `{"code":"unavailable"}` and the
   message `the keys that verify a bearer token could not be loaded; retry the
@@ -661,7 +661,7 @@ here.
   reads the `503` as signed out, so deploy the console with or before the
   session role.
 
-## Unreleased — request text holding NUL is refused on every RPC
+## release/v0.5.0 — request text holding NUL is refused on every RPC
 
 - Every RPC on the data, admin and IAM planes refuses a request whose
   strings hold a NUL character (U+0000) as `INVALID_ARGUMENT`, before any
@@ -683,7 +683,7 @@ here.
 - A client that sends such text deliberately should strip or replace it
   before the call; there is no flag to accept it.
 
-## Unreleased — what a client is told about its own input
+## release/v0.5.0 — what a client is told about its own input
 
 - A list RPC refuses a filter that does not compile with one line ending in
   `<line>:<column>: <message>`, in place of the CEL report that echoed the
@@ -715,7 +715,7 @@ here.
   create and update, refused before the insert rather than by its CHECK
   constraint.
 
-## Unreleased — breaking: tenant policies can forbid capability delegation
+## release/v0.5.0 — breaking: tenant policies can forbid capability delegation
 
 - **`CapabilityService.Delegate` now asks Cedar `DelegateCapability`**, with
   the presented capability as the principal (`principal.kind ==
@@ -735,7 +735,7 @@ here.
   procedure. No operation has the `CAVEATS_ONLY` basis any more; the enum
   value stays.
 
-## sdk/python/v0.151.5, sdk/go/v0.151.5 — a capability names a nested collection as one segment
+## release/v0.5.0, sdk/python/v0.151.5, sdk/go/v0.151.5 — a capability names a nested collection as one segment
 
 - The resource a capability names an object by is
   `object://{tenant-id}/{collection segment}/{key}`: a nested collection's
@@ -763,7 +763,7 @@ here.
   collection, which the server reads as described above. Upgrade the SDK
   with the server.
 
-## Unreleased — the console checks an object key before sending it
+## release/v0.5.0 — the console checks an object key before sending it
 
 - The console holds every key it sends to the object key rule first
   (`frontend/src/lib/objects/objectKey.ts`, tested against
@@ -772,7 +772,7 @@ here.
   disabled, and an upload whose folder and file name make a refused key
   fails in the upload list without a request.
 
-## sdk/python/v0.151.5, sdk/go/v0.151.5 — an object key is bounded in length and text
+## release/v0.5.0, sdk/python/v0.151.5, sdk/go/v0.151.5 — an object key is bounded in length and text
 
 - An object key is at most 731 bytes of UTF-8, in segments of at most 255
   bytes, without control characters (Unicode category Cc: U+0000–U+001F,
@@ -800,7 +800,7 @@ here.
   held to the server by `max_key_bytes`, `max_segment_bytes` and the
   `lengths` cases of `sdk/testdata/object_keys.json`.
 
-## Unreleased — every object has a storage path of its own
+## release/v0.5.0 — every object has a storage path of its own
 
 - A nested collection occupies one segment of the bucket path: its `/` is
   written `.`. Collection `invoices/2026/q1` stores key `report.pdf` at
@@ -853,7 +853,7 @@ here.
   then delete each through the API, or, where the data is disposable,
   delete the rows.
 
-## Unreleased — TenantBudgetService authorizes each call
+## release/v0.5.0 — TenantBudgetService authorizes each call
 
 `TenantBudgetService` now asks the policy engine on every call, under two new
 Cedar actions on the `Tenant` resource: `ReadTenantBudget` and
@@ -882,7 +882,7 @@ Cedar actions on the `Tenant` resource: `ReadTenantBudget` and
   form to change them, and leaves the dashboard's budget alerts to platform
   admins.
 
-## Unreleased — a tenant's audit trail holds only what was admitted to it
+## release/v0.5.0 — a tenant's audit trail holds only what was admitted to it
 
 - An audit entry is filed in the trail of the tenant its resource names only
   when the call was admitted to that tenant: it is the caller's own, or the
@@ -897,7 +897,7 @@ Cedar actions on the `Tenant` resource: `ReadTenantBudget` and
 - Migration 112 applies the rule to existing entries: a refused entry filed
   under a tenant other than its actor's is taken out of that tenant's trail.
 
-## Unreleased — inputs the server misread are refused
+## release/v0.5.0 — inputs the server misread are refused
 
 - A checksum must be its digest's one base64 spelling. A value with a line
   break, or with unused trailing bits set (`AAAAAB==` for `AAAAAA==`), is
@@ -920,7 +920,7 @@ Cedar actions on the `Tenant` resource: `ReadTenantBudget` and
   refused when a role builds its listener, and the role does not start. Such
   an entry never trusted anything; write the address without its zone.
 
-## Unreleased — the compose stack and the test suites run Postgres 19
+## release/v0.5.0 — the compose stack and the test suites run Postgres 19
 
 `backend/deploy/docker-compose.yaml`, the e2e stack and the testcontainers
 suites move from Postgres 18.7 to 19.0. A major cannot read the previous
@@ -937,7 +937,7 @@ A deployment on its own Postgres needs a major upgrade (`pg_upgrade`, or a
 CloudNativePG major upgrade) before it runs against 19; Paladin's migrations
 run unchanged on both majors.
 
-## sdk/python/v0.151.3, sdk/go/v0.151.3 — the Python fake's lease refusals speak as the server does
+## release/v0.5.0, sdk/python/v0.151.3, sdk/go/v0.151.3 — the Python fake's lease refusals speak as the server does
 
 `paladin.testing`'s `Lease`, `GetLease` and `SettleLease` refuse with the
 server's messages, which are limes's problem titles: `The capability holds no
@@ -947,7 +947,7 @@ invalid: lease of no amount and no requests`. They used to be limes's own
 error texts, such as `limes: lease not found`. Codes and `ErrorInfo` are
 unchanged; a test matching the old text should match the limes code instead.
 
-## Unreleased — refusals no longer name the package that wrote them
+## release/v0.5.0 — refusals no longer name the package that wrote them
 
 - A call with no principal is refused `UNAUTHENTICATED` with `no
   authenticated principal`, and one whose principal has no tenant with `the
@@ -966,7 +966,7 @@ unchanged; a test matching the old text should match the limes code instead.
   could not be deleted`, where the message was `delete oauth client: ` and the
   store's own error.
 
-## Unreleased — the HTTP edges answer a key set that will not load with 503
+## release/v0.5.0 — the HTTP edges answer a key set that will not load with 503
 
 - The MCP server's `/mcp`, `/sessions` and `/status` endpoints and the audit
   stream answer a bearer token whose signing key could not be fetched with
@@ -978,7 +978,7 @@ unchanged; a test matching the old text should match the limes code instead.
 - A token refused — expired, forged, another audience — is still `401` with
   the challenge it had.
 
-## Unreleased — background deletes wait for a backend that takes writes
+## release/v0.5.0 — background deletes wait for a backend that takes writes
 
 - The lifecycle hard delete and the purge drainer no longer delete bytes on a
   draining (read-only) or disabled backend, as `DeleteObject` with `permanent`
@@ -999,7 +999,7 @@ unchanged; a test matching the old text should match the limes code instead.
   until the backend takes writes again, and each tick logs the deferral at
   Warn.
 
-## Unreleased — a storage migration moves the trash with the tenant
+## release/v0.5.0 — a storage migration moves the trash with the tenant
 
 - A shared→dedicated storage migration now copies, verifies and cleans up
   trashed objects as well as live ones, so `RestoreObject` works on an object
@@ -1012,7 +1012,7 @@ unchanged; a test matching the old text should match the limes code instead.
 - A rollback copies back objects trashed after the rebind as well, so they
   stay restorable on the source bucket. They stay in the trash.
 
-## sdk/python/v0.151.2, sdk/go/v0.151.2 — lease and Delegate refusals name the presented capability
+## release/v0.5.0, sdk/python/v0.151.2, sdk/go/v0.151.2 — lease and Delegate refusals name the presented capability
 
 Codes and reasons are unchanged; only the message text moved. A client that
 matches on the text should match on the code and the reason instead.
@@ -1043,7 +1043,7 @@ matches on the text should match on the code and the reason instead.
   `op_not_allowed` — where it said `capability: caller lacks OpShare`, and
   checks `parent_id` and a Biscuit copy before `share`, in the server's order.
 
-## Unreleased — a key set that will not load is answered Unavailable
+## release/v0.5.0 — a key set that will not load is answered Unavailable
 
 - A bearer or refresh token whose signing key the server must fetch, from an
   identity provider that does not answer, is answered `UNAVAILABLE` rather
@@ -1057,7 +1057,7 @@ matches on the text should match on the code and the reason instead.
   fetch that succeeded, is still `UNAUTHENTICATED`, `bearer token signed by
   an unknown key`.
 
-## sdk/python/v0.151.1, sdk/go/v0.151.1 — a refused bearer token is answered without the JWT library's words
+## release/v0.5.0, sdk/python/v0.151.1, sdk/go/v0.151.1 — a refused bearer token is answered without the JWT library's words
 
 Codes are unchanged; only the message text moved. A client that matches on
 the text should match on the code and, for a capability, the reason instead.
@@ -1086,7 +1086,7 @@ the text should match on the code and, for a capability, the reason instead.
   answers a capability it does not know the same way with reason
   `CAPABILITY_INVALID_TOKEN`, rather than `capability: invalid signature`.
 
-## Unreleased — `UNAVAILABLE` answers no longer quote the backend that failed
+## release/v0.5.0 — `UNAVAILABLE` answers no longer quote the backend that failed
 
 The code is unchanged; the message is a fixed sentence and the backend's own
 error is in the server's RPC log line.
@@ -1103,7 +1103,7 @@ error is in the server's RPC log line.
   `the capability could not be checked; retry`, as other capability outages
   already read.
 
-## Unreleased — `GetBridgeStatus` answers a verdict, not a transport error
+## release/v0.5.0 — `GetBridgeStatus` answers a verdict, not a transport error
 
 When no MCP replica answered, `error` is one of `the MCP server is
 unreachable`, `the MCP server timed out`, `the MCP server answered HTTP <n>` or
@@ -1119,7 +1119,7 @@ the MCP server's own probe error. The full error, x509 detail included, is in
 the MCP server's `mcp upstream probe failed` log line. The console names the
 verdict on the unreachable plane's badge.
 
-## Unreleased — refused deletes name resources, not tables
+## release/v0.5.0 — refused deletes name resources, not tables
 
 Codes and reasons are unchanged; the message text moved. The table and the
 constraint behind each refusal are in the server's RPC log line instead.
@@ -1139,7 +1139,7 @@ constraint behind each refusal are in the server's RPC log line instead.
 - A purge refused by a legal hold or a retention window still names the object
   version holding it, as before.
 
-## sdk/python/v0.151.0, sdk/go/v0.151.0 — refusal messages no longer begin with a package name
+## release/v0.5.0, sdk/python/v0.151.0, sdk/go/v0.151.0 — refusal messages no longer begin with a package name
 
 Codes and `ErrorInfo` reasons are unchanged; only the message text moved. A
 client that matches on the text should match on the reason instead.
@@ -1157,7 +1157,7 @@ client that matches on the text should match on the reason instead.
   `object not found or not in the expected state`.
 - `cedar: stored policy does not compile` is `stored policy does not compile`.
 
-## Unreleased — every write answers the backend's and bucket's state alike
+## release/v0.5.0 — every write answers the backend's and bucket's state alike
 
 - A bucket still provisioning on its backend now refuses a write with
   `UNAVAILABLE` and the new reason `ERROR_REASON_BUCKET_PROVISIONING`, not
@@ -1196,7 +1196,7 @@ client that matches on the text should match on the reason instead.
   permanent batch delete does not, and a copy may still read from a draining
   source.
 
-## Unreleased — a store failing behind a lookup is INTERNAL, not NOT_FOUND
+## release/v0.5.0 — a store failing behind a lookup is INTERNAL, not NOT_FOUND
 
 - `GetTenant`, `PurgeTenant`, `PreviewPurgeTenant`, `GetTenantStorageMigration`
   and `MigrateTenantStorageLayout` answer `NOT_FOUND` only for a tenant that is
@@ -1216,7 +1216,7 @@ client that matches on the text should match on the reason instead.
   `user not found` (it was `auth/store: not found`); a store that failed is
   `INTERNAL`.
 
-## Unreleased — version reads that would answer wrongly fail instead
+## release/v0.5.0 — version reads that would answer wrongly fail instead
 
 - `GetObjectVersion` whose current-version pointer cannot be read answers
   `INTERNAL`, where it answered the version with `is_current: false`.
@@ -1224,41 +1224,41 @@ client that matches on the text should match on the reason instead.
   current version cannot be read answers `INTERNAL`, where it restored the
   object and left its current version on the delete marker.
 
-## Unreleased — completing a multipart upload whose object moved on is refused
+## release/v0.5.0 — completing a multipart upload whose object moved on is refused
 
 - `CompleteMultipartUpload` for an upload whose object is no longer PENDING
   went on to assemble the parts. It now answers `FAILED_PRECONDITION`
   unless the object is AVAILABLE with this completion's checksum: a retry
   of a completion whose object was already promoted is not refused.
 
-## Unreleased — a default binding for a missing tenant answers NOT_FOUND
+## release/v0.5.0 — a default binding for a missing tenant answers NOT_FOUND
 
 - `SetTenantDefaultBinding` naming a tenant id that does not exist answered
   `PERMISSION_DENIED` (`ERROR_REASON_BUCKET_NOT_GRANTED`), or
   `INVALID_ARGUMENT` when the bucket was missing too. It now answers
   `NOT_FOUND` for the tenant, as the slug form of the name already did.
 
-## Unreleased — a batch tag update refuses an object that is not AVAILABLE
+## release/v0.5.0 — a batch tag update refuses an object that is not AVAILABLE
 
 - `BatchUpdateTags` reported an object in the trash or still uploading as
   `resource_version mismatch`, after trying it three times. Its failure now
   says `failed_precondition: object state <STATE> takes no metadata update`,
   the reason `UpdateObject` gives, and the object is tried once.
 
-## Unreleased — every paladin.object.purged names the backend as `backend_id`
+## release/v0.5.0 — every paladin.object.purged names the backend as `backend_id`
 
 - A `paladin.object.purged` event from a lifecycle hard delete (`source:
   lifecycle`) carried the storage backend under `backend`; it now carries it
   under `backend_id`, as a permanent delete's and the purge drainer's always
   did. A subscriber reading `backend` on lifecycle purges reads `backend_id`.
 
-## Unreleased — ListAuditLog answers a failing store as INTERNAL
+## release/v0.5.0 — ListAuditLog answers a failing store as INTERNAL
 
 - `ListAuditLog` answers `INTERNAL` when the store fails; it used to answer
   `UNKNOWN`. A page token the store cannot resume is still
   `INVALID_ARGUMENT`.
 
-## Unreleased — UserService tells a failing store from a missing user
+## release/v0.5.0 — UserService tells a failing store from a missing user
 
 - Every `UserService` RPC that reads a user first (`UpdateUser`,
   `DeleteUser`, `GrantScopes`, `RevokeScopes`, `ResetPassword`,
@@ -1275,14 +1275,14 @@ client that matches on the text should match on the reason instead.
   be hashed for a reason other than its length; a password longer than 72
   bytes is still `INVALID_ARGUMENT`.
 
-## Unreleased — writing a user that is not there is NOT_FOUND
+## release/v0.5.0 — writing a user that is not there is NOT_FOUND
 
 - `UpdateUser` and `DeleteUser` on a user removed after it was read now
   answer `NOT_FOUND` with `ERROR_REASON_NOT_FOUND`. They used to answer
   `ABORTED` with `ERROR_REASON_VERSION_CONFLICT`. `ABORTED` is still the
   answer for a stale `resource_version`.
 
-## Unreleased — writing an event subscription that is not there is NOT_FOUND
+## release/v0.5.0 — writing an event subscription that is not there is NOT_FOUND
 
 - `UpdateEventSubscription` and `DeleteEventSubscription` on a subscription
   removed after it was read now answer `NOT_FOUND` with
@@ -1293,7 +1293,7 @@ client that matches on the text should match on the reason instead.
 - `ListEventSubscriptions` answers `INTERNAL` when the store fails; it used
   to answer `UNKNOWN`.
 
-## Unreleased — object and multipart store failures are no longer the caller's fault
+## release/v0.5.0 — object and multipart store failures are no longer the caller's fault
 
 - `CompleteMultipartUpload`, `AbortMultipartUpload`, `PresignPart` and
   `ListParts` answered `NOT_FOUND` whenever the upload session could not be
@@ -1304,14 +1304,14 @@ client that matches on the text should match on the reason instead.
 - `CompleteObject` answers a storage backend it could not reach with
   `UNAVAILABLE`; `FAILED_PRECONDITION` is kept for nothing uploaded yet.
 
-## Unreleased — TestBackend answers a store failure as INTERNAL
+## release/v0.5.0 — TestBackend answers a store failure as INTERNAL
 
 - `TestBackend` answers `INTERNAL` when the backend cannot be read; it
   answered `NOT_FOUND` for any failure, so a database outage read as a
   backend that does not exist. A backend that is not registered is still
   `NOT_FOUND`.
 
-## Unreleased — a collection RPC the store fails answers INTERNAL
+## release/v0.5.0 — a collection RPC the store fails answers INTERNAL
 
 - `BindCollectionToBucket` to a bucket that is not registered answers
   `NOT_FOUND` (`ERROR_REASON_BUCKET_NOT_FOUND`), as `CreateCollection` does,
@@ -1322,7 +1322,7 @@ client that matches on the text should match on the reason instead.
 - `EnsureTenantStorage` answers a collection whose bucket was deleted under
   it `NOT_FOUND`, not `INTERNAL`.
 
-## Unreleased — a bucket RPC the store fails answers INTERNAL
+## release/v0.5.0 — a bucket RPC the store fails answers INTERNAL
 
 - `ListBuckets` and `ListAccessibleBuckets` answer a store failure as
   `INTERNAL`; they used to return it with no code, which clients saw as
@@ -1331,7 +1331,7 @@ client that matches on the text should match on the reason instead.
   and `SetReplication` answer `INTERNAL` when the bucket cannot be read back
   after the write. They used to answer success with an empty bucket.
 
-## Unreleased — updating an object that is not AVAILABLE is FAILED_PRECONDITION
+## release/v0.5.0 — updating an object that is not AVAILABLE is FAILED_PRECONDITION
 
 - `UpdateObject`, and the `PutObjectTags` / `DeleteObjectTags` calls built on
   it, on an object in the trash or still uploading now answer
@@ -1340,7 +1340,7 @@ client that matches on the text should match on the reason instead.
   re-read and retry an update that could never land. `ABORTED` is still the
   answer for a stale `resource_version` on an AVAILABLE object.
 
-## Unreleased — updating a tenant that is not there is NOT_FOUND
+## release/v0.5.0 — updating a tenant that is not there is NOT_FOUND
 
 - `UpdateTenant` on a tenant that does not exist now answers `NOT_FOUND` with
   `ERROR_REASON_NOT_FOUND`, as `GetTenant` does. It used to answer
@@ -1349,7 +1349,7 @@ client that matches on the text should match on the reason instead.
   `resource_version`, and a tenant in the trash still answers
   `FAILED_PRECONDITION`.
 
-## Unreleased — writing to a collection that is not there is NOT_FOUND
+## release/v0.5.0 — writing to a collection that is not there is NOT_FOUND
 
 - `UpdateCollection`, `DeleteCollection` and `BindCollectionToBucket` on a
   collection the tenant does not have now answer `NOT_FOUND`, as
@@ -1357,7 +1357,7 @@ client that matches on the text should match on the reason instead.
   `ERROR_REASON_VERSION_CONFLICT`, which told a client to re-read and retry.
   `ABORTED` is still the answer for a stale `resource_version`.
 
-## Unreleased — a billing summary says when the tenant's budget cannot be read
+## release/v0.5.0 — a billing summary says when the tenant's budget cannot be read
 
 - `GetTenantSummaryResponse.budget_ceiling` has a new arm,
   `budget_unreadable` (an empty `BudgetUnreadable` message): the tenant budget
@@ -1374,21 +1374,21 @@ client that matches on the text should match on the reason instead.
   on, is unchanged: it logs the failure and answers in the platform's
   currency.
 
-## Unreleased — updating or deleting a backend that is not there is NOT_FOUND
+## release/v0.5.0 — updating or deleting a backend that is not there is NOT_FOUND
 
 - `UpdateBackend` and `DeleteBackend` on a storage backend that is not
   registered now answer `NOT_FOUND`, as `GetBackend` does. They used to answer
   `ABORTED` with `ERROR_REASON_VERSION_CONFLICT`, which told a client to re-read
   and retry. `ABORTED` is still the answer for a stale `resource_version`.
 
-## Unreleased — a quota for a tenant or bucket that is not there is NOT_FOUND
+## release/v0.5.0 — a quota for a tenant or bucket that is not there is NOT_FOUND
 
 - `SetQuota` for a tenant, or a backend and bucket, that does not exist now
   answers `NOT_FOUND`. It used to answer `INTERNAL` with the database's
   constraint error as its message. A client that retried an `INTERNAL` here
   should stop and check the tenant or bucket it names.
 
-## Unreleased — cancelling an operation that is not there is NOT_FOUND
+## release/v0.5.0 — cancelling an operation that is not there is NOT_FOUND
 
 - `CancelOperation` on an operation the tenant does not have now answers
   `NOT_FOUND`, as `GetOperation` does. It used to answer

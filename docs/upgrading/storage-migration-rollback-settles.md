@@ -1,4 +1,4 @@
-## Unreleased — a rolled-back storage migration keeps passing after it fails
+## release/v0.5.0 — a rolled-back storage migration keeps passing after it fails
 
 - A storage migration that rolled back keeps running its passes while it is
   `failed`, until it settles: an upload or a collection that read the

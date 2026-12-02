@@ -1,4 +1,4 @@
-## Unreleased — the MCP presign tools bound `ttl_seconds`
+## release/v0.5.0 — the MCP presign tools bound `ttl_seconds`
 
 - `paladin_presign_download`, `paladin_regenerate_upload_url` and
   `paladin_presign_part` refuse a `ttl_seconds` above 9223372036 as

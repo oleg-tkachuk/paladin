@@ -1,4 +1,4 @@
-## Unreleased — what a client is told about its own input
+## release/v0.5.0 — what a client is told about its own input
 
 - A list RPC refuses a filter that does not compile with one line ending in
   `<line>:<column>: <message>`, in place of the CEL report that echoed the

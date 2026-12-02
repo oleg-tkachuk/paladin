@@ -1,4 +1,4 @@
-## Unreleased — the session role answers a key set that will not load as 503
+## release/v0.5.0 — the session role answers a key set that will not load as 503
 
 - `POST /session/refresh` answers `503` with `{"code":"unavailable"}` and the
   message `the keys that verify a bearer token could not be loaded; retry the

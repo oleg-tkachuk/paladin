@@ -1,4 +1,4 @@
-## Unreleased — the old storage-migration bookkeeping is dropped
+## release/v0.5.0 — the old storage-migration bookkeeping is dropped
 
 - Migration 130 drops what the rebind-at-an-instant migration kept: the
   tables `storage_migration_caught_up`, `storage_migration_copied_back` and

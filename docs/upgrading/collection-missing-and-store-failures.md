@@ -1,4 +1,4 @@
-## Unreleased — a collection RPC the store fails answers INTERNAL
+## release/v0.5.0 — a collection RPC the store fails answers INTERNAL
 
 - `BindCollectionToBucket` to a bucket that is not registered answers
   `NOT_FOUND` (`ERROR_REASON_BUCKET_NOT_FOUND`), as `CreateCollection` does,

@@ -1,4 +1,4 @@
-## Unreleased — a bucket RPC the store fails answers INTERNAL
+## release/v0.5.0 — a bucket RPC the store fails answers INTERNAL
 
 - `ListBuckets` and `ListAccessibleBuckets` answer a store failure as
   `INTERNAL`; they used to return it with no code, which clients saw as

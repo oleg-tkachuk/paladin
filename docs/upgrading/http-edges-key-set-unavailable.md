@@ -1,4 +1,4 @@
-## Unreleased — the HTTP edges answer a key set that will not load with 503
+## release/v0.5.0 — the HTTP edges answer a key set that will not load with 503
 
 - The MCP server's `/mcp`, `/sessions` and `/status` endpoints and the audit
   stream answer a bearer token whose signing key could not be fetched with
