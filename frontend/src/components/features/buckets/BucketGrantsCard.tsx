@@ -32,6 +32,10 @@ import { ErrorReason } from "@/gen/paladin/common/v1/error_reason_pb";
 import { errorMessage, errorReason } from "@/hooks/errorContract";
 import { useBucketGrants } from "@/hooks/useBucketGrants";
 import { useTableView } from "@/hooks/useTableView";
+import { parseBucketName } from "@/lib/navigation/hrefs";
+import { exportColumns, type TableColumns } from "@/lib/table/columns";
+import { csvExport, scopedListName } from "@/lib/table/csv";
+import { formatTimestampUTC } from "@/lib/format/timestamp";
 import type { TableUrl } from "@/lib/table/urlState";
 import type { SearchText, SortAccessors } from "@/lib/table/view";
 import { formatDateTime } from "@/lib/format/locale";
@@ -44,8 +48,33 @@ const GRANTS_TABLE: TableUrl = { namespace: "grants" };
 
 type GrantColumn = "tenant" | "by" | "at";
 
+/** The list an export of the grants is named after, within its bucket. */
+const GRANTS_LIST = "grants";
+
+/** What a grant without a granter or a time shows. */
+const NONE = "—";
+
+/**
+ * The grants table's columns: the header it shows and the text an export
+ * writes — a grantee by its name and slug, as `tenantName` reads it, and
+ * the grant's time in full where the cell shows it local.
+ */
+export function grantColumns(
+  tenantName: (tenantId: string) => string,
+): TableColumns<BucketGrant, GrantColumn | "actions"> {
+  return {
+    tenant: { header: "Tenant", text: (g) => tenantName(g.tenantId) },
+    by: { header: "Granted by", text: (g) => g.grantedBy || NONE },
+    at: {
+      header: "Granted at",
+      text: (g) => (g.grantedAt ? formatTimestampUTC(g.grantedAt) : NONE),
+    },
+    actions: { header: "Actions" },
+  };
+}
+
 // The columns of the grants table; the no-match row spans them.
-const GRANT_TABLE_COLUMNS = 4;
+const GRANT_TABLE_COLUMNS = Object.keys(grantColumns(String)).length;
 
 /** What the operator reads when a revoke is refused for the tenant's collections. */
 export const GRANT_IN_USE_MESSAGE =
@@ -156,6 +185,14 @@ export function BucketGrantsCard({
     return t ? tenantOptionLabel(t) : tenantId;
   };
 
+  const columns = grantColumns(tenantName);
+  // A file named after the bucket it lists the grants of; its full name
+  // when it is not one.
+  const listName = scopedListName(
+    parseBucketName(bucketName)?.bucketId ?? bucketName,
+    GRANTS_LIST,
+  );
+
   const explain = (err: unknown, fallback: string) =>
     REASON_MESSAGES[errorReason(err)] ?? errorMessage(err, fallback);
 
@@ -263,25 +300,30 @@ export function BucketGrantsCard({
               searchLabel="Search grants"
               placeholder="Search by tenant or granter…"
               count={{ shown: view.rows.length, total: view.total }}
+              csv={csvExport(listName, exportColumns(columns), view.rows)}
             />
             <Table>
               <TableHeader>
                 <TableRow>
-                  <SortableHead label="Tenant" column="tenant" {...sortProps} />
                   <SortableHead
-                    label="Granted by"
+                    label={columns.tenant.header}
+                    column="tenant"
+                    {...sortProps}
+                  />
+                  <SortableHead
+                    label={columns.by.header}
                     column="by"
                     className="hidden @md:table-cell"
                     {...sortProps}
                   />
                   <SortableHead
-                    label="Granted at"
+                    label={columns.at.header}
                     column="at"
                     className="hidden @md:table-cell"
                     {...sortProps}
                   />
                   <TableHead className="w-12 text-right">
-                    <span className="sr-only">Actions</span>
+                    <span className="sr-only">{columns.actions.header}</span>
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -316,12 +358,12 @@ export function BucketGrantsCard({
                         )}
                       </TableCell>
                       <TableCell className="hidden @md:table-cell">
-                        <span className={T.code}>{g.grantedBy || "—"}</span>
+                        <span className={T.code}>{g.grantedBy || NONE}</span>
                       </TableCell>
                       <TableCell className="hidden @md:table-cell text-xs text-muted-foreground">
                         {g.grantedAt
                           ? formatDateTime(timestampToDate(g.grantedAt))
-                          : "—"}
+                          : NONE}
                       </TableCell>
                       <TableCell className="text-right">
                         <Button

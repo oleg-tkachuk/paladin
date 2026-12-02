@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@/test/utils";
+import { fireEvent, render, screen, waitFor, within } from "@/test/utils";
 
-const h = vi.hoisted(() => ({ live: vi.fn() }));
+const h = vi.hoisted(() => ({ live: vi.fn(), save: vi.fn() }));
 vi.mock("./mcp-status", () => ({ useMcpLive: h.live }));
+vi.mock("@/lib/saveText", () => ({ saveText: h.save }));
+
+import { EXPORT_CSV_LABEL } from "@/components/ui/ExportCsvButton";
+import { CSV_BYTE_ORDER_MARK } from "@/lib/table/csv";
 
 import { MCPSessions } from "./MCPSessions";
 
@@ -126,5 +130,33 @@ describe("MCPSessions", () => {
     expect(screen.getByRole("dialog", { name: "Session" })).toHaveTextContent(
       "Agentbob",
     );
+  });
+});
+
+describe("MCPSessions export", () => {
+  it("writes the sessions shown with their whole ids, in the list's sort", async () => {
+    window.history.replaceState(null, "", SESSIONS_PATH);
+    h.save.mockReset();
+    h.live.mockReturnValue({
+      status: { isPending: false, data: { reachable: true } },
+      sessions: { isPending: false, data: { sessions: SESSIONS } },
+    });
+    render(<MCPSessions />);
+    fireEvent.click(screen.getByRole("button", { name: /^Tool calls/ }));
+    fireEvent.click(screen.getByRole("button", { name: EXPORT_CSV_LABEL }));
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    const [header, ...rows] = (h.save.mock.calls[0][0] as string)
+      .replace(CSV_BYTE_ORDER_MARK, "")
+      .split("\r\n")
+      .slice(0, -1);
+    expect(header).toBe(
+      '"Session","Agent","Started","Last seen","Tool calls","Requests"',
+    );
+    expect(rows.map((r) => r.split(",")[0])).toEqual([
+      '"aaaa1111-session"',
+      '"cccc3333-session"',
+      '"bbbb2222-session"',
+    ]);
+    expect(rows[2]).toContain('"unknown"');
   });
 });

@@ -22,6 +22,10 @@ import { DiffView } from "@/components/ui/DiffView";
 import { TableToolbar } from "@/components/ui/TableToolbar";
 import { useConfig } from "@/hooks/useConfig";
 import {
+  CONFIG_COLUMNS,
+  configRows,
+  NOT_SET_LABEL,
+  REDACTED_LABEL,
   comparableConfigs,
   filterConfigSections,
   parseConfigSections,
@@ -30,6 +34,8 @@ import {
   type ConfigSection,
   type ConfigValue,
 } from "@/lib/configView";
+import { exportColumns } from "@/lib/table/columns";
+import { csvExport } from "@/lib/table/csv";
 import { T } from "@/lib/ui/typography";
 import { copyToClipboard, cn } from "@/lib/utils";
 import { FROSTED_MUTED, STICKY_BELOW_TOPBAR } from "@/lib/ui/states";
@@ -54,6 +60,9 @@ const VIEWS: { value: View; label: string }[] = [
  * the YAML top level is the config schema's, and none starts with "__".
  */
 const ALL_SECTIONS = "__all__";
+
+/** The list an export of the settings is named after. */
+const CONFIG_LIST = "config";
 
 const plural = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
@@ -202,6 +211,15 @@ export default function ConfigPage() {
             count={
               effectiveView === "sections"
                 ? { shown: matching, total }
+                : undefined
+            }
+            csv={
+              effectiveView === "sections"
+                ? csvExport(
+                    CONFIG_LIST,
+                    exportColumns(CONFIG_COLUMNS),
+                    configRows(shown),
+                  )
                 : undefined
             }
           >
@@ -414,11 +432,11 @@ function ValueView({ value }: { value: ConfigValue }) {
       return (
         <Badge variant="outline" className="gap-1 font-normal">
           <LockClosedIcon className="size-3" />
-          secret · redacted
+          {REDACTED_LABEL}
         </Badge>
       );
     case "empty":
-      return <span className={cn(T.hint, "italic")}>not set</span>;
+      return <span className={cn(T.hint, "italic")}>{NOT_SET_LABEL}</span>;
     case "bool":
       return (
         <span

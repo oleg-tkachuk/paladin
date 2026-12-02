@@ -13,7 +13,9 @@ const h = vi.hoisted(() => ({
   list: vi.fn(),
   revoke: vi.fn(),
   notify: vi.fn(),
+  save: vi.fn(),
 }));
+vi.mock("@/lib/saveText", () => ({ saveText: h.save }));
 vi.mock("@/components/ui/Notification", () => ({
   useNotification: () => ({ showNotification: h.notify }),
 }));
@@ -25,6 +27,8 @@ import { OAuthGrant_State } from "@/gen/paladin/iam/v1/user_service_pb";
 
 import { ConnectedApplications } from "./ConnectedApplications";
 import { SAVED_FACETS_LABEL } from "@/components/ui/TableToolbar";
+import { EXPORT_CSV_LABEL } from "@/components/ui/ExportCsvButton";
+import { CSV_BYTE_ORDER_MARK } from "@/lib/table/csv";
 import { TABLE_IDS } from "@/lib/preferences/tableIds";
 import { lifecycleFacet, type Lifecycle } from "@/lib/table/lifecycle";
 
@@ -290,5 +294,30 @@ describe("ConnectedApplications", () => {
     await waitFor(() =>
       expect(h.revoke).toHaveBeenCalledWith({ name: USER, grantId: GRANT.id }),
     );
+  });
+});
+
+/** The lines of the file the export saved. */
+const savedLines = (save: ReturnType<typeof vi.fn>) =>
+  (save.mock.calls[0][0] as string)
+    .replace(CSV_BYTE_ORDER_MARK, "")
+    .split("\r\n")
+    .slice(0, -1);
+
+describe("ConnectedApplications export", () => {
+  it("writes the grants the list shows, with absolute times", async () => {
+    h.save.mockReset();
+    h.list.mockReset().mockResolvedValue({ grants: [GRANT, WRITER] });
+    render(<ConnectedApplications userName={USER} own />);
+    await row(GRANT.clientId);
+    fireEvent.click(screen.getByRole("button", { name: EXPORT_CSV_LABEL }));
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    const [header, ...rows] = savedLines(h.save);
+    expect(header).toBe(
+      '"Application","Access","State","Plane","Granted","Last used"',
+    );
+    expect(rows).toHaveLength(2);
+    expect(rows.join("\n")).toContain('"read & write"');
+    expect(rows.join("\n")).toMatch(/"\d{4}-\d{2}-\d{2} /);
   });
 });

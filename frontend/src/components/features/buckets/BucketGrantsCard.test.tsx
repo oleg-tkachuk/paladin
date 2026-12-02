@@ -9,7 +9,9 @@ const h = vi.hoisted(() => ({
   grantBucket: vi.fn(),
   revokeBucketGrant: vi.fn(),
   showNotification: vi.fn(),
+  save: vi.fn(),
 }));
+vi.mock("@/lib/saveText", () => ({ saveText: h.save }));
 vi.mock("@/lib/connect/client", () => ({
   bucketClient: {
     listBucketGrants: h.listBucketGrants,
@@ -26,10 +28,16 @@ vi.mock("@/components/ui/Notification", () => ({
 
 import {
   BucketGrantsCard,
+  grantColumns,
   GRANT_IN_USE_MESSAGE,
   GRANT_PICKER_LABEL,
 } from "./BucketGrantsCard";
 import { ErrorInfoSchema } from "@/gen/google/rpc/error_details_pb";
+import { EXPORT_CSV_LABEL } from "@/components/ui/ExportCsvButton";
+import { tenantOptionLabel } from "@/components/features/tenants/TenantSelect";
+import { CSV_BYTE_ORDER_MARK } from "@/lib/table/csv";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { formatTimestampUTC } from "@/lib/format/timestamp";
 
 const BUCKET = "storageBackends/primary/buckets/pool";
 const OWNER = "t-platform";
@@ -60,6 +68,7 @@ beforeEach(() => {
   h.grantBucket.mockReset();
   h.revokeBucketGrant.mockReset();
   h.showNotification.mockReset();
+  h.save.mockReset();
 });
 
 describe("BucketGrantsCard", () => {
@@ -82,6 +91,27 @@ describe("BucketGrantsCard", () => {
       "glob",
     );
     expect(grantees()).toEqual(["Globexglobex"]);
+  });
+
+  it("exports the grants shown, in their order, named after the bucket", async () => {
+    h.listBucketGrants.mockResolvedValue({
+      grants: [grant("t-globex"), { ...grant("t-gone"), grantedBy: "" }],
+    });
+    renderCard();
+    await screen.findByRole("link", { name: /Globex/ });
+    await userEvent.click(screen.getByRole("button", { name: /^Tenant/ }));
+    await userEvent.click(
+      screen.getByRole("button", { name: EXPORT_CSV_LABEL }),
+    );
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    const [text, fileName] = h.save.mock.calls[0] as [string, string];
+    expect(fileName).toMatch(/^pool-grants-\d{8}-\d{6}\.csv$/);
+    expect(text.replace(CSV_BYTE_ORDER_MARK, "").split("\r\n")).toEqual([
+      '"Tenant","Granted by","Granted at"',
+      `"${tenantOptionLabel(TENANTS[2])}","e2e-admin","—"`,
+      '"t-gone","—","—"',
+      "",
+    ]);
   });
 
   it("lists each grant by tenant name, with who granted it", async () => {
@@ -240,5 +270,16 @@ describe("BucketGrantsCard", () => {
       GRANT_IN_USE_MESSAGE,
     );
     expect(screen.getByRole("link", { name: /Acme/ })).toBeInTheDocument();
+  });
+});
+
+describe("grantColumns", () => {
+  it("writes a grant's time in full, and the grantee as the name reads it", () => {
+    const at = timestampFromDate(new Date("2026-11-04T09:05:07Z"));
+    const columns = grantColumns((id) => `name of ${id}`);
+    const g = { ...grant("t-acme"), grantedAt: at } as never;
+    expect(columns.tenant.text?.(g)).toBe("name of t-acme");
+    expect(columns.at.text?.(g)).toBe(formatTimestampUTC(at));
+    expect(columns.actions.text).toBeUndefined();
   });
 });

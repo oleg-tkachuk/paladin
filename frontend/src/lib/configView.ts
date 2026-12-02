@@ -5,6 +5,8 @@
 
 import { dump, load } from "js-yaml";
 
+import type { TableColumns } from "@/lib/table/columns";
+
 /**
  * What the server writes in place of a secret (config.Redacted in
  * backend/internal/config/resolver.go; documented on GetConfigResponse.yaml).
@@ -183,3 +185,57 @@ export function comparableConfigs(
     other: canonical(redactedAsIn(otherDoc, runningDoc)),
   };
 }
+
+/** What a redacted secret reads as, on the page and in an export. */
+export const REDACTED_LABEL = "secret · redacted";
+
+/** What a setting with no value reads as, on the page and in an export. */
+export const NOT_SET_LABEL = "not set";
+
+/** How an export joins a list's items in one cell. */
+const LIST_SEPARATOR = "; ";
+
+/** A value as one line of text, as the page shows it. */
+export function configValueText(value: ConfigValue): string {
+  switch (value.kind) {
+    case "redacted":
+      return REDACTED_LABEL;
+    case "empty":
+      return NOT_SET_LABEL;
+    case "bool":
+      return String(value.value);
+    case "list":
+      return value.items.join(LIST_SEPARATOR);
+    case "number":
+    case "text":
+      return value.text;
+  }
+}
+
+/** One setting of one section: a row of an export. */
+export interface ConfigRow {
+  section: string;
+  entry: ConfigEntry;
+}
+
+/** Every setting of the sections, in their order, one row each. */
+export function configRows(sections: readonly ConfigSection[]): ConfigRow[] {
+  return sections.flatMap((s) =>
+    s.entries.map((entry) => ({ section: s.key, entry })),
+  );
+}
+
+/** The full dotted path of a setting; a scalar section's is its key. */
+export function settingPath({ section, entry }: ConfigRow): string {
+  return entry.path ? `${section}.${entry.path}` : section;
+}
+
+/** The columns an export of the sections writes. */
+export const CONFIG_COLUMNS: TableColumns<
+  ConfigRow,
+  "section" | "setting" | "value"
+> = {
+  section: { header: "Section", text: (r) => r.section },
+  setting: { header: "Setting", text: settingPath },
+  value: { header: "Value", text: (r) => configValueText(r.entry.value) },
+};

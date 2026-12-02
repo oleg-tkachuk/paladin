@@ -668,28 +668,3 @@ the same commit. Treat this file like a runtime invariant.
   (or a zone-aware entry is accepted), with a test for a zoned peer.
 - **Blockers:** whether trusting an address regardless of its link is
   acceptable.
-
-## UI / Admin Console
-
-### CSV export on the remaining lists
-
-- **Status:** Deferred.
-- **Reason:** the toolbar's export (`csv` on TableToolbar, columns from
-  `lib/table/columns`) is wired on the lists that load whole and render a
-  plain table: users, tenants, trash, storage backends, buckets (platform,
-  tenant, backend), collections (platform, tenant) and M2M tokens — and on
-  the server-paged operations, capabilities, objects (less the columns the
-  user hid) and a collection's trash. A server-paged list exports its whole
-  filtered result set: `pagedCsvExport` reads every page with the list's own
-  request (`lib/table/pages`), applies the list's client-side search and
-  sort, and stops at the export's limits, naming the file partial and saying
-  so. Still without an export: the client lists not
-  yet moved onto column definitions — MCP sessions, catalogue and
-  authorizations, connected applications, a user's capabilities, a bucket's
-  grants, a bucket's collections (grouped by tenant), the config view and
-  the topology list. Audit keeps its server-side export.
-- **Definition of Done:** each of those lists declares its columns once,
-  its header reads them, and its toolbar is handed `csvExport` (or
-  `pagedCsvExport` for a server-paged list) over the rows it shows, with a
-  test each.
-- **Blockers:** none.

@@ -1,5 +1,11 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { fireEvent, render, screen, within } from "@/test/utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@/test/utils";
+
+const h = vi.hoisted(() => ({ save: vi.fn() }));
+vi.mock("@/lib/saveText", () => ({ saveText: h.save }));
+
+import { EXPORT_CSV_LABEL } from "@/components/ui/ExportCsvButton";
+import { CSV_BYTE_ORDER_MARK } from "@/lib/table/csv";
 import type { MCPInspectResponse } from "@/gen/paladin/admin/v1/mcp_inspect_service_pb";
 
 import { MCPAlwaysDeny, MCPProfiles, MCPTools } from "./MCPCatalog";
@@ -75,6 +81,35 @@ describe("MCPTools", () => {
     });
     expect(toolColumn()).toEqual(["paladin_list_objects"]);
     expect(screen.getByText("1 of 3")).toBeInTheDocument();
+  });
+
+  it("exports the tools shown, in their order, a denied one marked", async () => {
+    h.save.mockClear();
+    render(
+      <MCPTools
+        inspect={
+          {
+            ...INSPECT,
+            alwaysDeny: ["paladin_delete_object"],
+          } as unknown as MCPInspectResponse
+        }
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Effect/ }));
+    fireEvent.click(screen.getByRole("button", { name: EXPORT_CSV_LABEL }));
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    const [header, ...rows] = (h.save.mock.calls[0][0] as string)
+      .replace(CSV_BYTE_ORDER_MARK, "")
+      .split("\r\n")
+      .slice(0, -1);
+    expect(header).toBe(
+      '"Tool","Plane","Effect","Capability op","Description"',
+    );
+    expect(rows).toEqual([
+      '"paladin_list_objects","data","read","list","paladin_list_objects does a thing"',
+      '"paladin_update_object","data","changes state","—","paladin_update_object does a thing"',
+      '"paladin_delete_object (always denied)","data","destructive","delete","paladin_delete_object does a thing"',
+    ]);
   });
 });
 

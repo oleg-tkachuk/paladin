@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@/test/utils";
+import { fireEvent, render, screen, waitFor } from "@/test/utils";
 
 // A bucket's Collections tab: what each tenant stores in it, by tenant, each
 // Collection linking to its one page in its tenant's workspace (ADR-0033).
@@ -7,7 +7,9 @@ const h = vi.hoisted(() => ({
   listCollections: vi.fn(),
   fetchTenants: vi.fn(),
   tenants: [] as Array<{ tenantId: string; slug: string; displayName: string }>,
+  save: vi.fn(),
 }));
+vi.mock("@/lib/saveText", () => ({ saveText: h.save }));
 vi.mock("@/hooks/useTenants", () => ({
   useTenants: () => ({
     tenants: h.tenants,
@@ -24,9 +26,13 @@ vi.mock("../bucket-context", () => ({
   }),
 }));
 
+import { EXPORT_CSV_LABEL } from "@/components/ui/ExportCsvButton";
+import { CSV_BYTE_ORDER_MARK } from "@/lib/table/csv";
+
 import BucketCollectionsPage from "./page";
 
 beforeEach(() => {
+  h.save.mockReset();
   h.tenants = [
     { tenantId: "t-a", slug: "tenant-a", displayName: "Tenant A" },
     { tenantId: "t-b", slug: "tenant-b", displayName: "" },
@@ -97,6 +103,34 @@ describe("BucketCollectionsPage", () => {
     fireEvent.click(header);
     fireEvent.click(header);
     expect(tenantA()).toEqual(["media", "docs"]);
+  });
+
+  it("exports the collections shown, tenant by tenant, named after the bucket", async () => {
+    h.listCollections.mockResolvedValue({
+      collections: [
+        { tenantId: "t-b", collection: "logs", displayName: "" },
+        {
+          tenantId: "t-a",
+          collection: "docs",
+          displayName: "",
+          usage: { objectCount: 3n, totalBytes: 2048n },
+        },
+        { tenantId: "t-a", collection: "media", displayName: "Media" },
+      ],
+    });
+    render(<BucketCollectionsPage />);
+    await screen.findByText("docs");
+    fireEvent.click(screen.getByRole("button", { name: EXPORT_CSV_LABEL }));
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    const [text, fileName] = h.save.mock.calls[0] as [string, string];
+    expect(fileName).toMatch(/^pool-collections-\d{8}-\d{6}\.csv$/);
+    expect(text.replace(CSV_BYTE_ORDER_MARK, "").split("\r\n")).toEqual([
+      '"Tenant","Collection","Display name","Objects","Size","Last upload"',
+      '"Tenant A","docs","","3","2048","—"',
+      '"Tenant A","media","Media","0","0","—"',
+      '"tenant-b","logs","","0","0","—"',
+      "",
+    ]);
   });
 
   it("says nothing is bound when the bucket holds no collection", async () => {
