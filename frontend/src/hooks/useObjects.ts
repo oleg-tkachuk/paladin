@@ -17,6 +17,7 @@ import { useActingTenantId } from "@/hooks/useActingTenant";
 import { useRefreshSignal, useBumpRefresh } from "@/context/RefreshContext";
 import { normalizeError } from "@/lib/connect/error";
 import { API_LIMIT_DEFAULT } from "@/constants";
+import { EXPORT_PAGE_SIZE, type FetchListPage } from "@/lib/table/pages";
 
 /**
  * useObjects — wrapper around data/v1.ObjectService + BatchService.
@@ -87,6 +88,38 @@ export function useObjects(options: UseObjectsOptions = {}) {
     [tenantId],
   );
 
+  // The listing the options ask for, one page of it: the list's request and
+  // an export's, which differ in size and in counting the facets.
+  const listing = (size: number, pageToken: string, countFacets: boolean) => ({
+    parent,
+    page: { pageSize: size, pageToken },
+    filter: options.filter ?? "",
+    orderBy: options.orderBy ?? "",
+    sortOrder: toSortOrder(options.sortDirection),
+    prefix: options.prefix ?? "",
+    delimiter: options.delimiter ?? "",
+    facets: options.facets && {
+      states: [...options.facets.states],
+      contentCategories: [...options.facets.contentCategories],
+      tags: options.facets.tags.map((t) => ({ ...t })),
+    },
+    countFacets,
+  });
+  // The same listing at the export's page size, apart from the list's own
+  // pages: what a CSV of the whole list reads. Read when an export is taken,
+  // never by an effect, so a new identity per render costs nothing.
+  const fetchPage: FetchListPage<Object$> = async (pageToken, signal) => {
+    try {
+      const res = await objectClient.listObjects(
+        listing(EXPORT_PAGE_SIZE, pageToken, false),
+        { signal },
+      );
+      return { rows: res.objects, next: res.page?.nextPageToken };
+    } catch (err) {
+      throw normalizeError(err);
+    }
+  };
+
   const refreshSignal = useRefreshSignal("objects");
   const bumpRefresh = useBumpRefresh();
   const pageSize = options.pageSize ?? options.limit ?? API_LIMIT_DEFAULT;
@@ -111,23 +144,15 @@ export function useObjects(options: UseObjectsOptions = {}) {
     initialPageParam: "",
     queryFn: async ({ pageParam }) => {
       try {
-        return await objectClient.listObjects({
-          parent,
-          page: { pageSize, pageToken: pageParam },
-          filter: options.filter ?? "",
-          orderBy: options.orderBy ?? "",
-          sortOrder: toSortOrder(options.sortDirection),
-          prefix: options.prefix ?? "",
-          delimiter: options.delimiter ?? "",
-          facets: options.facets && {
-            states: [...options.facets.states],
-            contentCategories: [...options.facets.contentCategories],
-            tags: options.facets.tags.map((t) => ({ ...t })),
-          },
+        return await objectClient.listObjects(
           // Counted once, with the first page: a later one is the same
           // listing, and the server answers it without counts.
-          countFacets: !!options.countFacets && pageParam === "",
-        });
+          listing(
+            pageSize,
+            pageParam,
+            !!options.countFacets && pageParam === "",
+          ),
+        );
       } catch (err) {
         throw normalizeError(err);
       }
@@ -323,6 +348,7 @@ export function useObjects(options: UseObjectsOptions = {}) {
   );
 
   return {
+    fetchPage,
     objects,
     folders,
     foldersTruncated,

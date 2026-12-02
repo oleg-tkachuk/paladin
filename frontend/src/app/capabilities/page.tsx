@@ -40,10 +40,16 @@ import {
 } from "@/lib/capabilityLifecycle";
 import { emptyReason } from "@/lib/emptyState";
 import { capabilityHref, tenantHref } from "@/lib/navigation/hrefs";
-import { platformCapabilitiesQuery } from "@/lib/queries/platformCapabilities";
+import {
+  platformCapabilitiesExportPages,
+  platformCapabilitiesQuery,
+} from "@/lib/queries/platformCapabilities";
 import { tenantsQuery } from "@/lib/queries/tenants";
 import { FACET_COUNTING, narrowedFromInitial } from "@/lib/table/facets";
 import { LIFECYCLE_BADGE } from "@/lib/table/lifecycle";
+import { exportColumns, type TableColumns } from "@/lib/table/columns";
+import { pagedCsvExport } from "@/lib/table/csv";
+import { formatTimestampUTC } from "@/lib/format/timestamp";
 import { PAGE_TABLE } from "@/lib/table/urlState";
 import type { SortAccessors } from "@/lib/table/view";
 import { T } from "@/lib/ui/typography";
@@ -61,6 +67,9 @@ const COL_CLIENT = "hidden @2xl:table-cell";
 const COL_ISSUED = "hidden @3xl:table-cell";
 
 type Column = "tenant" | "principal" | "state" | "issued" | "expires";
+/** Stands for a value a capability does not have. */
+const NONE = "—";
+const when = (t: Capability["issuedAt"]) => (t ? formatTimestampUTC(t) : NONE);
 const ms = (t: Capability["issuedAt"]) =>
   t ? timestampDate(t).getTime() : undefined;
 
@@ -106,6 +115,26 @@ export default function PlatformCapabilitiesPage() {
     ];
     return { tenantName: name, sortBy: accessors, searchIn: search };
   }, [tenantOf]);
+  // The header's labels and the export's text: the full principal and its
+  // kind, absolute times where the cells say "in 3 days".
+  const columns = useMemo<TableColumns<Capability, Column | "client">>(
+    () => ({
+      tenant: { header: "Tenant", text: tenantName },
+      principal: {
+        header: "Principal",
+        text: (c) =>
+          `${c.subject?.subject || c.id} (${principalKindLabel(c.subject?.kind)})`,
+      },
+      client: { header: "Client", text: (c) => c.clientId || NONE },
+      state: {
+        header: "State",
+        text: (c) => LIFECYCLE_BADGE[capabilityLifecycle(c)].label,
+      },
+      issued: { header: "Issued", text: (c) => when(c.issuedAt) },
+      expires: { header: "Expires", text: (c) => when(c.expiresAt) },
+    }),
+    [tenantName],
+  );
   const view = useTableView(rows, {
     text: searchIn,
     accessors: sortBy,
@@ -145,27 +174,45 @@ export default function PlatformCapabilitiesPage() {
                 ? undefined
                 : { shown: view.rows.length, total: rows.length }
             }
+            csv={pagedCsvExport({
+              name: TABLE_IDS.capabilities,
+              columns: exportColumns(columns),
+              shown: view.rows,
+              more: query.hasNextPage,
+              fetchPage: platformCapabilitiesExportPages(dispositions),
+              view: view.apply,
+            })}
           />
           <Card className="@container p-0">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <SortableHead label="Tenant" column="tenant" {...sortProps} />
                   <SortableHead
-                    label="Principal"
+                    label={columns.tenant.header}
+                    column="tenant"
+                    {...sortProps}
+                  />
+                  <SortableHead
+                    label={columns.principal.header}
                     column="principal"
                     {...sortProps}
                   />
-                  <StaticHead className={COL_CLIENT}>Client</StaticHead>
-                  <SortableHead label="State" column="state" {...sortProps} />
+                  <StaticHead className={COL_CLIENT}>
+                    {columns.client.header}
+                  </StaticHead>
                   <SortableHead
-                    label="Issued"
+                    label={columns.state.header}
+                    column="state"
+                    {...sortProps}
+                  />
+                  <SortableHead
+                    label={columns.issued.header}
                     column="issued"
                     className={COL_ISSUED}
                     {...sortProps}
                   />
                   <SortableHead
-                    label="Expires"
+                    label={columns.expires.header}
                     column="expires"
                     {...sortProps}
                   />

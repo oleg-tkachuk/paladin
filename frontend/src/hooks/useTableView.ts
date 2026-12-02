@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 
 import { useTableSort, type SortState } from "@/hooks/useTableSort";
 import { useTableQuery } from "@/hooks/useTableUrl";
@@ -45,9 +45,21 @@ export function useTableView<R, C extends string>(
     initialSort,
     url ? { url, columns, tableId } : undefined,
   );
-  const shown = useMemo(
-    () => sortRows(filterRows(rows, query, text), sort, accessors),
-    [rows, query, text, sort, accessors],
+  // The search and sort over any rows: the loaded ones, or every page an
+  // export reads.
+  const apply = useCallback(
+    (all: readonly R[]) =>
+      sortRows(filterRows(all, query, text), sort, accessors),
+    [query, text, sort, accessors],
   );
-  return { query, setQuery, sort, toggleSort, rows: shown, total: rows.length };
+  const shown = useMemo(() => apply(rows), [apply, rows]);
+  return {
+    query,
+    setQuery,
+    sort,
+    toggleSort,
+    rows: shown,
+    total: rows.length,
+    apply,
+  };
 }

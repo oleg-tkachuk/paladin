@@ -31,6 +31,7 @@ import { useObjects } from "./useObjects";
 import { ObjectContentCategory } from "@/gen/paladin/data/v1/object_service_pb";
 import { ObjectState } from "@/gen/paladin/data/v1/types_pb";
 import { SELECTOR_MAX_NAMES } from "@/lib/batchSelector";
+import { EXPORT_PAGE_SIZE } from "@/lib/table/pages";
 import { TenantProvider } from "@/app/tenants/[id]/tenant-context";
 import type { ResolvedTenant } from "@/lib/resources/tenant-resolve";
 
@@ -95,6 +96,60 @@ describe("useObjects tenant", () => {
     expect(h.listObjects).toHaveBeenCalledWith(
       expect.objectContaining({ parent: "tenants/t1/collections/docs" }),
     );
+  });
+});
+
+// An export reads the list's own listing at its own page size, apart from the
+// pages the list holds.
+describe("useObjects export pages", () => {
+  it("asks for the same listing at the export's page size, without counts", async () => {
+    h.listObjects.mockClear();
+    const options = {
+      collection: "docs",
+      filter: 'state == "DELETED"',
+      orderBy: "size_bytes",
+      sortDirection: "desc" as const,
+      prefix: "a/",
+      facets: {
+        states: [ObjectState.DELETED],
+        contentCategories: [ObjectContentCategory.IMAGE],
+        tags: [{ key: "k", value: "v" }],
+      },
+      countFacets: true,
+    };
+    const { result } = renderHook(() => useObjects(options), { wrapper });
+    await waitFor(() => expect(h.listObjects).toHaveBeenCalledTimes(1));
+    h.listObjects.mockResolvedValueOnce({
+      objects: [{ objectId: "o1" }] as never,
+      page: { nextPageToken: "next" },
+    });
+    const page = await result.current.fetchPage(
+      "tok",
+      new AbortController().signal,
+    );
+    expect(page).toEqual({ rows: [{ objectId: "o1" }], next: "next" });
+    const calls = h.listObjects.mock.calls as unknown as [
+      Record<string, unknown>,
+    ][];
+    const [listRequest] = calls[0];
+    const [exportRequest] = calls[1];
+    expect(listRequest.countFacets).toBe(true);
+    expect(exportRequest).toEqual({
+      ...listRequest,
+      page: { pageSize: EXPORT_PAGE_SIZE, pageToken: "tok" },
+      countFacets: false,
+    });
+  });
+
+  it("says why an export's page could not be read", async () => {
+    const { result } = renderHook(() => useObjects({ collection: "docs" }), {
+      wrapper,
+    });
+    await waitFor(() => expect(h.listObjects).toHaveBeenCalled());
+    h.listObjects.mockRejectedValueOnce(new Error("denied"));
+    await expect(
+      result.current.fetchPage("", new AbortController().signal),
+    ).rejects.toThrow(/denied/);
   });
 });
 

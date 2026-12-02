@@ -3,9 +3,13 @@
 // tenants.
 import { infiniteQueryOptions } from "@tanstack/react-query";
 
-import type { CapabilityDisposition } from "@/gen/paladin/admin/v1/capability_service_pb";
+import type {
+  Capability,
+  CapabilityDisposition,
+} from "@/gen/paladin/admin/v1/capability_service_pb";
 import { SortOrder } from "@/gen/paladin/common/v1/pagination_pb";
 import { capabilityClient } from "@/lib/connect/client";
+import { EXPORT_PAGE_SIZE, type FetchListPage } from "@/lib/table/pages";
 
 /** Every tenant's capabilities, whatever the filter. */
 export const PLATFORM_CAPABILITIES_QUERY_KEY = [
@@ -14,6 +18,28 @@ export const PLATFORM_CAPABILITIES_QUERY_KEY = [
 
 /** Capabilities one page shows. */
 export const PLATFORM_CAPABILITIES_PAGE_SIZE = 100;
+
+/**
+ * One page of every tenant's capabilities in these dispositions, newest
+ * first: the list's request and an export's, which differ only in size.
+ */
+export function listPlatformCapabilities(
+  dispositions: readonly CapabilityDisposition[],
+  pageSize: number,
+  pageToken: string,
+  signal?: AbortSignal,
+) {
+  return capabilityClient.list(
+    {
+      tenantId: "",
+      dispositions: [...dispositions],
+      sortOrder: SortOrder.DESC,
+      pageSize,
+      pageToken,
+    },
+    { signal },
+  );
+}
 
 /** Every tenant's capabilities in these dispositions, a page at a time. */
 export function platformCapabilitiesQuery(
@@ -24,16 +50,27 @@ export function platformCapabilitiesQuery(
     retry: false,
     initialPageParam: "",
     queryFn: ({ pageParam, signal }) =>
-      capabilityClient.list(
-        {
-          tenantId: "",
-          dispositions: [...dispositions],
-          sortOrder: SortOrder.DESC,
-          pageSize: PLATFORM_CAPABILITIES_PAGE_SIZE,
-          pageToken: pageParam,
-        },
-        { signal },
+      listPlatformCapabilities(
+        dispositions,
+        PLATFORM_CAPABILITIES_PAGE_SIZE,
+        pageParam,
+        signal,
       ),
     getNextPageParam: (last) => last.nextPageToken || undefined,
   });
+}
+
+/** Every tenant's capabilities in these dispositions, as an export reads them. */
+export function platformCapabilitiesExportPages(
+  dispositions: readonly CapabilityDisposition[],
+): FetchListPage<Capability> {
+  return async (pageToken, signal) => {
+    const res = await listPlatformCapabilities(
+      dispositions,
+      EXPORT_PAGE_SIZE,
+      pageToken,
+      signal,
+    );
+    return { rows: res.capabilities, next: res.nextPageToken };
+  };
 }

@@ -200,8 +200,11 @@ export interface PagedCsvSource<R> {
   more: boolean;
   /** The list's own request, a page at a time. */
   fetchPage: FetchListPage<R>;
-  /** The list's search, which the server does not apply. */
-  keep: (row: R) => boolean;
+  /**
+   * What the list does to its rows on the client — its search, its sort —
+   * applied to every row read, so the file holds what the list would show.
+   */
+  view: (rows: readonly R[]) => readonly R[];
   /** How far the walk goes; EXPORT_LIMITS unless a test says. */
   limits?: WalkLimits;
 }
@@ -209,7 +212,7 @@ export interface PagedCsvSource<R> {
 /**
  * The export of a list the server pages: the whole filtered result set.
  * With every page loaded it writes the rows shown; otherwise it reads every
- * page with the list's own filters and sort, keeps what the search keeps,
+ * page with the list's own request, applies the list's own view to them,
  * and marks the file partial if a limit stopped it.
  */
 export function pagedCsvExport<R>({
@@ -218,7 +221,7 @@ export function pagedCsvExport<R>({
   shown,
   more,
   fetchPage,
-  keep,
+  view,
   limits = EXPORT_LIMITS,
 }: PagedCsvSource<R>): CsvExport {
   if (!more) return csvExport(name, columns, shown);
@@ -228,7 +231,7 @@ export function pagedCsvExport<R>({
     more,
     build: async (signal) => {
       const read = await collectPages(fetchPage, limits, signal);
-      const rows = read.rows.filter(keep);
+      const rows = view(read.rows);
       return {
         text: toCsv(columns, rows),
         rowCount: rows.length,

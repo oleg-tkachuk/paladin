@@ -224,7 +224,7 @@ export default function OperationsPage() {
                 shown,
                 more: hasMore,
                 fetchPage,
-                keep: (op) => operationMatches(op, search),
+                view: (ops) => ops.filter((op) => operationMatches(op, search)),
               })}
             >
               <div role="group" aria-label="Whose" className="flex gap-1">
