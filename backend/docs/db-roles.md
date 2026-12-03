@@ -16,7 +16,7 @@ which excludes `DROP TABLE`, `ALTER ROLE`, `TRUNCATE`, schema-level
 Two functions are the exception to "DML only", each with `EXECUTE` revoked
 from `PUBLIC` and granted to `paladin_app` alone:
 
-- `search_object_ids` (migration 029, re-signed in 078, 081 and 085), a
+- `search_object_ids` (migration 029, re-signed in 078, 081, 085, 147 and 149), a
   SECURITY DEFINER function owned by `paladin_migrate` that lets object search
   use its indexes under RLS. It returns object ids only, for the session's own
   tenant, and the rows are then read under `paladin_app`'s RLS as usual — see

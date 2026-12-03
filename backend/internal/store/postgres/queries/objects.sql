@@ -341,7 +341,7 @@ FROM list_object_prefixes(
 -- filtering in Go. The post-load CEL pass stays authoritative, so
 -- over-fetching (a hint that's absent) only costs throughput, never
 -- correctness. Patterns arrive LIKE-escaped by the adapter (backslash,
--- Postgres' default escape); search_object_ids (147) documents each.
+-- Postgres' default escape); search_object_ids (149) documents each.
 --
 -- Two steps in one statement. search_object_ids (029) picks the page's ids
 -- with the trigram and GIN indexes (026–028), which RLS would otherwise keep
@@ -385,6 +385,12 @@ WHERE o.id = ANY (ARRAY(
             p_metadata             => sqlc.narg('metadata_contains')::jsonb,
             p_created_gte          => sqlc.narg('created_gte')::timestamptz,
             p_created_lte          => sqlc.narg('created_lte')::timestamptz,
+            p_size_gte             => sqlc.narg('size_gte')::bigint,
+            p_size_lte             => sqlc.narg('size_lte')::bigint,
+            p_committed_gte        => sqlc.narg('committed_gte')::timestamptz,
+            p_committed_lte        => sqlc.narg('committed_lte')::timestamptz,
+            p_updated_gte          => sqlc.narg('updated_gte')::timestamptz,
+            p_updated_lte          => sqlc.narg('updated_lte')::timestamptz,
             p_after_id             => sqlc.narg('after_id')::uuid,
             p_limit                => sqlc.arg('page_size')::integer,
             p_live_only            => sqlc.arg('live_only')::boolean,

@@ -19,8 +19,8 @@ import (
 )
 
 // What the object walker never pushed — exclusions, endsWith, a set of keys,
-// size(), the literals a `matches` demands, external_ref, a created_at range
-// — reaches search_object_ids (147).
+// size(), the literals a `matches` demands, external_ref, a created_at range,
+// size_bytes, committed_at and updated_at — reaches search_object_ids (149).
 // Hidden rows sort ahead of the kept one and the page holds one row, so only a
 // SQL predicate puts the kept row on it: the CEL pass alone would return an
 // empty first page.
@@ -32,6 +32,8 @@ const (
 	pushdownKeptKey   = "z/kept_1%.bin"
 	pushdownKeptRef   = "ext-kept"
 	pushdownKeptCType = "application/octet-stream"
+	// Hidden rows are empty; the kept one is this size.
+	pushdownKeptSize = 4096
 )
 
 func TestListObjects_PushesTheSharedWalkersPredicates(t *testing.T) {
@@ -42,19 +44,25 @@ func TestListObjects_PushesTheSharedWalkersPredicates(t *testing.T) {
 	seedBucketRow(t, ctx, admin)
 	seedCollectionFor(t, ctx, admin, tenant, "docs")
 	// Hidden rows: keys a/0.txt … sort before z/, text/plain, no external
-	// ref, created a day before the kept row.
+	// ref, empty, created, committed and updated a day before the kept row;
+	// the first never committed.
 	mustExec(t, ctx, admin, `
-		INSERT INTO objects (tenant_id, collection_id, path, state, content_type, external_ref, created_at, placement_bucket_id, storage_key)
+		INSERT INTO objects (tenant_id, collection_id, path, state, content_type, external_ref, created_at,
+		                     size_bytes, committed_at, updated_at, placement_bucket_id, storage_key)
 		SELECT $1, c.id, 'a/' || g || '.txt', 'AVAILABLE', 'text/plain', NULL, now() - interval '1 day',
+		       0, CASE WHEN g > 1 THEN now() - interval '1 day' END, now() - interval '1 day',
 		       c.bucket_id, `+objectrow.EarlierKey("$1", "c.name", "'a/' || g || '.txt'")+`
 		  FROM generate_series(1, $2::int) g
 		  JOIN collections c ON c.tenant_id = $1 AND c.name = 'docs'`, tenant, pushdownHiddenRows)
 	mustExec(t, ctx, admin, `
-		INSERT INTO objects (tenant_id, collection_id, path, state, content_type, external_ref, created_at, placement_bucket_id, storage_key)
-		SELECT $1, c.id, $2, 'AVAILABLE', $3, $4, now(),
+		INSERT INTO objects (tenant_id, collection_id, path, state, created_at, content_type,
+		                     committed_at, external_ref, updated_at, size_bytes, placement_bucket_id, storage_key)
+		SELECT $1, c.id, $2, 'AVAILABLE', t.at, $3, t.at, $4, t.at, $5,
 		       c.bucket_id, `+objectrow.EarlierKey("$1", "c.name", "$2")+`
-		  FROM collections c WHERE c.tenant_id = $1 AND c.name = 'docs'`,
-		tenant, pushdownKeptKey, pushdownKeptCType, pushdownKeptRef)
+		  FROM collections c, (SELECT now() AS at) t
+		 WHERE c.tenant_id = $1 AND c.name = 'docs'`,
+		tenant, pushdownKeptKey, pushdownKeptCType, pushdownKeptRef, pushdownKeptSize)
+	anHourAgo := time.Now().Add(-time.Hour).UTC().Format(time.RFC3339)
 
 	pool := rlsPool(t, ctx, admin)
 	repo := adapters.NewObjectRepo(sqlc.New(pool), pool)
@@ -77,7 +85,12 @@ func TestListObjects_PushesTheSharedWalkersPredicates(t *testing.T) {
 		`external_ref != ""`,
 		fmt.Sprintf(`external_ref == %q`, pushdownKeptRef),
 		`external_ref.startsWith("ext-")`,
-		fmt.Sprintf(`created_at > timestamp(%q)`, time.Now().Add(-time.Hour).UTC().Format(time.RFC3339)),
+		fmt.Sprintf(`created_at > timestamp(%q)`, anHourAgo),
+		fmt.Sprintf(`size_bytes >= %d`, pushdownKeptSize),
+		`size_bytes > 0 && size_bytes < 1000000`,
+		fmt.Sprintf(`committed_at > timestamp(%q)`, anHourAgo),
+		fmt.Sprintf(`!(committed_at < timestamp(%q))`, anHourAgo),
+		fmt.Sprintf(`updated_at >= timestamp(%q)`, anHourAgo),
 		`state in ["AVAILABLE", "PENDING"] && !key.startsWith("a/")`,
 	} {
 		t.Run(filter, func(t *testing.T) {
