@@ -40,6 +40,7 @@ const (
 const (
 	fieldCollection = "collection"
 	fieldObjectID   = "object_id"
+	fieldKey        = "key"
 	fieldState      = "state"
 )
 
@@ -50,7 +51,9 @@ func objectFields(collection, objectID string) []zap.Field {
 }
 
 // logOutcome records how op ended on l: done at success (info for a change,
-// debug for a read), refused at warn, failed at error. fields name what it
+// debug for a read), refused at warn, failed at error. A lookup that finds
+// nothing has answered rather than refused (see answeredNotFound), and is
+// logged at debug. fields name what it
 // acted on; never a URL, a signed header or an object's contents. A nil l
 // logs nowhere.
 func logOutcome(ctx context.Context, l *zap.Logger, op string, success zapcore.Level, err error, fields ...zap.Field) {
@@ -64,11 +67,21 @@ func logOutcome(ctx context.Context, l *zap.Logger, op string, success zapcore.L
 	switch code := connect.CodeOf(err); {
 	case err == nil:
 		l.Log(success, "object "+op, fields...)
+	case answeredNotFound(op, err):
+		l.Debug("object "+op+" found nothing", fields...)
 	case serverFault(err):
 		l.Error("object rpc failed", append(fields, zap.Error(err))...)
 	default:
 		l.Warn("object rpc refused", append(fields, zap.String("code", code.String()), zap.Error(err))...)
 	}
+}
+
+// answeredNotFound reports whether err is op's answer rather than a refusal:
+// a lookup by key asks whether an object is there, and callers ask it before
+// writing, so its NotFound is routine. At warn it was half of every api pod's
+// log.
+func answeredNotFound(op string, err error) bool {
+	return op == opLookup && connect.CodeOf(err) == connect.CodeNotFound
 }
 
 // serverFault reports whether err is the server's failure rather than a

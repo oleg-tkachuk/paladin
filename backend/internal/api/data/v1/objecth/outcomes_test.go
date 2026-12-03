@@ -167,3 +167,44 @@ func TestNilLoggerLogsNowhere(t *testing.T) {
 		t.Fatal("an unauthenticated read succeeded")
 	}
 }
+
+func (r *findRepo) FindByPath(context.Context, uuid.UUID, string, string) (Object, error) {
+	return r.obj, r.err
+}
+
+// A lookup by key asks whether an object is there, so "not found" is its
+// answer, not a refusal: it is logged at debug like a hit, and every outcome
+// names the key, which is all a caller looking up by path has to go on.
+func TestObjectLookupOutcomeLevels(t *testing.T) {
+	tid, oid := uuid.New(), uuid.New()
+	const key = "reports/a.txt"
+	available := Object{ObjectID: oid, Collection: "docs", Key: key, State: statemachine.StateAvailable}
+	for name, tc := range map[string]struct {
+		repo     *findRepo
+		level    zapcore.Level
+		objectID string
+	}{
+		"found":     {&findRepo{obj: available}, zapcore.DebugLevel, oid.String()},
+		"not found": {&findRepo{err: ErrObjectNotFound}, zapcore.DebugLevel, ""},
+		"failed":    {&findRepo{err: errors.New("connection refused")}, zapcore.ErrorLevel, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			core, logs := observer.New(zapcore.DebugLevel)
+			h := &Handler{repo: tc.repo, policy: allowAll{}}
+			h.SetLogger(zap.New(core))
+			_, _ = h.LookupObject(purgeCtx(tid), "docs", key)
+			lines := logs.FilterLevelExact(tc.level).All()
+			if len(lines) != 1 || len(logs.All()) != 1 {
+				t.Fatalf("want one %v line, got %v", tc.level, logs.All())
+			}
+			fields := lines[0].ContextMap()
+			if fields["op"] != opLookup || fields["tenant_id"] != tid.String() ||
+				fields["collection"] != "docs" || fields["key"] != key {
+				t.Errorf("line lacks op, tenant, collection or key: %v", fields)
+			}
+			if got, _ := fields["object_id"].(string); got != tc.objectID {
+				t.Errorf("object_id = %q, want %q", got, tc.objectID)
+			}
+		})
+	}
+}

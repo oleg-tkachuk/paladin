@@ -1638,7 +1638,7 @@ func (h *Handler) attachLock(ctx context.Context, tenantID uuid.UUID, obj *Objec
 // useful when callers only have the path-style identifier (S3-style).
 func (h *Handler) LookupObject(ctx context.Context, collection, key string) (out *Object, err error) {
 	defer func() {
-		fields := []zap.Field{zap.String(fieldCollection, collection)}
+		fields := []zap.Field{zap.String(fieldCollection, collection), zap.String(fieldKey, key)}
 		if out != nil {
 			fields = append(fields, zap.String(fieldObjectID, out.ObjectID.String()))
 		}
