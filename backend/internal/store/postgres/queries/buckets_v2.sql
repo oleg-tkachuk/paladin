@@ -126,6 +126,16 @@ WHERE (sqlc.narg('backend_name')::text IS NULL OR sb.name = sqlc.narg('backend_n
           || lower(coalesce(b.display_name, '') COLLATE "C") || chr(10)
           || lower(sb.name COLLATE "C")
           LIKE sqlc.narg('search_like')::text)
+  -- The same expression, which none of the exclusions may match.
+  AND (sqlc.narg('search_exclude')::text[] IS NULL
+       OR lower(b.name COLLATE "C") || chr(10)
+          || lower(coalesce(b.display_name, '') COLLATE "C") || chr(10)
+          || lower(sb.name COLLATE "C")
+          NOT LIKE ALL(sqlc.narg('search_exclude')::text[]))
+  -- `backend_id` is the backend's name. The typed backend_name above is one
+  -- backend; a set of them, or exclusions, come from the filter.
+  AND (sqlc.narg('backend_in')::text[] IS NULL OR sb.name = ANY(sqlc.narg('backend_in')::text[]))
+  AND (sqlc.narg('backend_exclude')::text[] IS NULL OR sb.name NOT LIKE ALL(sqlc.narg('backend_exclude')::text[]))
   AND (sqlc.narg('versioning_enabled')::bool IS NULL OR b.versioning_enabled = sqlc.narg('versioning_enabled')::bool)
   AND (sqlc.narg('object_lock_enabled')::bool IS NULL OR b.object_lock_enabled = sqlc.narg('object_lock_enabled')::bool)
   AND (sqlc.narg('replication_enabled')::bool IS NULL OR b.replication_enabled = sqlc.narg('replication_enabled')::bool)

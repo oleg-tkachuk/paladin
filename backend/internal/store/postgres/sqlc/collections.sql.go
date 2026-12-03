@@ -189,16 +189,29 @@ WHERE ($1::uuid IS NULL
   AND ($12::text IS NULL
        OR lower(collections.name COLLATE "C") || chr(10) || lower(coalesce(collections.display_name, '') COLLATE "C")
           LIKE $12::text)
-  AND ($13::text[] IS NULL OR sb.name = ANY($13::text[]))
+  -- The same expression, which none of the exclusions may match.
+  AND ($13::text[] IS NULL
+       OR lower(collections.name COLLATE "C") || chr(10) || lower(coalesce(collections.display_name, '') COLLATE "C")
+          NOT LIKE ALL($13::text[]))
+  -- ` + "`" + `storage_backend` + "`" + ` is the (backend, bucket) pair as collectionh renders it
+  -- (collectionRow): the backend name, then "/" and the bucket name when
+  -- there is one. Compared as that string, or a filter naming the pair
+  -- matches no row the CEL pass would accept.
+  AND ($14::text[] IS NULL
+       OR CASE WHEN b.name = '' THEN sb.name ELSE sb.name || '/' || b.name END
+          = ANY($14::text[]))
+  AND ($15::text[] IS NULL
+       OR CASE WHEN b.name = '' THEN sb.name ELSE sb.name || '/' || b.name END
+          NOT LIKE ALL($15::text[]))
   -- Timestamp bounds. Strict ` + "`" + `>` + "`" + ` / ` + "`" + `<` + "`" + ` in the filter arrive here widened to
   -- their inclusive forms: the pushdown may only narrow, so an extra boundary
   -- row is free and a missing one is not.
-  AND ($14::timestamptz IS NULL
-       OR collections.created_at >= $14::timestamptz)
-  AND ($15::timestamptz IS NULL
-       OR collections.created_at <= $15::timestamptz)
+  AND ($16::timestamptz IS NULL
+       OR collections.created_at >= $16::timestamptz)
+  AND ($17::timestamptz IS NULL
+       OR collections.created_at <= $17::timestamptz)
 ORDER BY collections.tenant_id, collections.name
-LIMIT $16
+LIMIT $18
 `
 
 type ListCollectionsRow struct {
@@ -211,7 +224,7 @@ type ListCollectionsRow struct {
 // handler allows only a platform admin reading across tenants. Rows and the
 // cursor run in (tenant_id, name) order, so a page boundary between two
 // tenants loses nothing; within one tenant that is the name order.
-func (q *Queries) ListCollections(ctx context.Context, tenantID pgtype.UUID, onBackend *string, onBucket *string, afterID *string, afterTenant pgtype.UUID, nameIn []string, nameLike *string, nameExclude []string, displayNameIn []string, displayNameLike *string, displayNameExclude []string, searchLike *string, backendIn []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]ListCollectionsRow, error) {
+func (q *Queries) ListCollections(ctx context.Context, tenantID pgtype.UUID, onBackend *string, onBucket *string, afterID *string, afterTenant pgtype.UUID, nameIn []string, nameLike *string, nameExclude []string, displayNameIn []string, displayNameLike *string, displayNameExclude []string, searchLike *string, searchExclude []string, backendIn []string, backendExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]ListCollectionsRow, error) {
 	rows, err := q.db.Query(ctx, listCollections,
 		tenantID,
 		onBackend,
@@ -225,7 +238,9 @@ func (q *Queries) ListCollections(ctx context.Context, tenantID pgtype.UUID, onB
 		displayNameLike,
 		displayNameExclude,
 		searchLike,
+		searchExclude,
 		backendIn,
+		backendExclude,
 		createdAtGte,
 		createdAtLte,
 		pageSize,

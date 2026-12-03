@@ -70,7 +70,20 @@ WHERE (sqlc.narg('tenant_id')::uuid IS NULL
   AND (sqlc.narg('search_like')::text IS NULL
        OR lower(collections.name COLLATE "C") || chr(10) || lower(coalesce(collections.display_name, '') COLLATE "C")
           LIKE sqlc.narg('search_like')::text)
-  AND (sqlc.narg('backend_in')::text[] IS NULL OR sb.name = ANY(sqlc.narg('backend_in')::text[]))
+  -- The same expression, which none of the exclusions may match.
+  AND (sqlc.narg('search_exclude')::text[] IS NULL
+       OR lower(collections.name COLLATE "C") || chr(10) || lower(coalesce(collections.display_name, '') COLLATE "C")
+          NOT LIKE ALL(sqlc.narg('search_exclude')::text[]))
+  -- `storage_backend` is the (backend, bucket) pair as collectionh renders it
+  -- (collectionRow): the backend name, then "/" and the bucket name when
+  -- there is one. Compared as that string, or a filter naming the pair
+  -- matches no row the CEL pass would accept.
+  AND (sqlc.narg('backend_in')::text[] IS NULL
+       OR CASE WHEN b.name = '' THEN sb.name ELSE sb.name || '/' || b.name END
+          = ANY(sqlc.narg('backend_in')::text[]))
+  AND (sqlc.narg('backend_exclude')::text[] IS NULL
+       OR CASE WHEN b.name = '' THEN sb.name ELSE sb.name || '/' || b.name END
+          NOT LIKE ALL(sqlc.narg('backend_exclude')::text[]))
   -- Timestamp bounds. Strict `>` / `<` in the filter arrive here widened to
   -- their inclusive forms: the pushdown may only narrow, so an extra boundary
   -- row is free and a missing one is not.

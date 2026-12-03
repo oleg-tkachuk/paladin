@@ -685,10 +685,12 @@ func (r *TenantRepo) listBranch(ctx context.Context, args tenanth.ListTenantsArg
 	displayIn, displayLike := pd.StringHint("display_name")
 	displayExclude := pd.ExcludeHint("display_name")
 	layoutIn, _ := pd.StringHint("storage_layout")
+	layoutExclude := pd.ExcludeHint("storage_layout")
 	labelsContain := pd.MapContainsHint(tenantLabelsField)
 	// Only the `like` half — the derived field exists for a search box, which
 	// emits `contains`. See admin_bucket.go.
 	_, searchLike := pd.StringHint("search")
+	searchExclude := pd.ExcludeHint("search")
 	createdGTE, createdLTE := createdBounds(pd)
 	// purge_eligible is judged by the handler's retention and instant, the
 	// same pair its CEL pass projects every row with.
@@ -704,7 +706,7 @@ func (r *TenantRepo) listBranch(ctx context.Context, args tenanth.ListTenantsArg
 		pgUUID(args.AfterID),
 		args.OnlyTrashed,
 		args.IncludeTrashed,
-		slugIn, slugLike, slugExclude, displayIn, displayLike, displayExclude, searchLike, layoutIn, labelsContain,
+		slugIn, slugLike, slugExclude, displayIn, displayLike, displayExclude, searchLike, searchExclude, layoutIn, layoutExclude, labelsContain,
 		createdGTE, createdLTE,
 		purgeEligible, retentionSeconds, asOf,
 		pageSize,

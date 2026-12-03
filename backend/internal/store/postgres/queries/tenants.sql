@@ -87,11 +87,19 @@ WHERE (sqlc.narg('after_id')::uuid IS NULL OR tenants.id > sqlc.narg('after_id')
           || lower(tenants.slug COLLATE "C") || chr(10)
           || lower(coalesce(tenants.display_name, '') COLLATE "C")
           LIKE sqlc.narg('search_like')::text)
+  -- The same expression, which none of the exclusions may match.
+  AND (sqlc.narg('search_exclude')::text[] IS NULL
+       OR lower(tenants.id::text COLLATE "C") || chr(10)
+          || lower(tenants.slug COLLATE "C") || chr(10)
+          || lower(coalesce(tenants.display_name, '') COLLATE "C")
+          NOT LIKE ALL(sqlc.narg('search_exclude')::text[]))
   -- Compared as text on purpose: the literal comes from a caller's filter, and
   -- casting an arbitrary string to the enum makes Postgres reject the whole
   -- query ("invalid input value for enum") instead of returning no rows.
   AND (sqlc.narg('storage_layout_in')::text[] IS NULL
        OR tenants.storage_layout::text = ANY(sqlc.narg('storage_layout_in')::text[]))
+  AND (sqlc.narg('storage_layout_exclude')::text[] IS NULL
+       OR tenants.storage_layout::text NOT LIKE ALL(sqlc.narg('storage_layout_exclude')::text[]))
   -- `labels["k"] == "v"` conjuncts, as one object the labels must contain.
   AND (sqlc.narg('labels_contain')::jsonb IS NULL
        OR tenants.labels @> sqlc.narg('labels_contain')::jsonb)

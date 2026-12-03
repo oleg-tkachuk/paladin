@@ -296,6 +296,10 @@ func (r *BucketRepoV2) getWith(ctx context.Context, q *sqlc.Queries, backendID, 
 	return bucketFromV2Row(row), nil
 }
 
+// bucketBackendField is the filter field naming a bucket's backend, by name
+// (cel.PhysicalBucketSchema).
+const bucketBackendField = "backend_id"
+
 func (r *BucketRepoV2) List(ctx context.Context, args admindomain.ListBucketsArgs) ([]admindomain.Bucket, string, error) {
 	pageSize := pageSizeOrDefault(args.PageSize)
 	var backendFilter *string
@@ -324,16 +328,6 @@ func (r *BucketRepoV2) List(ctx context.Context, args admindomain.ListBucketsArg
 	// (fanOut).
 	rows, err := fanOut(branchHints(cel.PhysicalBucketSchema, args.Filter), pageSize,
 		func(pd cel.Pushdown) ([]sqlc.ListBucketsV2Row, error) {
-			onBackend := backendFilter
-			if onBackend == nil {
-				// `backend_id == "x"` in the filter narrows the same way the
-				// typed field does; the typed field wins when both are set.
-				// The typed field is one backend, so a set of several is left
-				// to the CEL pass.
-				if in, _ := pd.StringHint("backend_id"); len(in) == 1 {
-					onBackend = &in[0]
-				}
-			}
 			nameIn, nameLike := pd.StringHint("bucket_id")
 			nameExclude := pd.ExcludeHint("bucket_id")
 			displayIn, displayLike := pd.StringHint("display_name")
@@ -344,12 +338,32 @@ func (r *BucketRepoV2) List(ctx context.Context, args admindomain.ListBucketsArg
 			// newline-joined concatenation is not something anyone types, so
 			// it falls through to the CEL pass — wider read, same answer.
 			_, searchLike := pd.StringHint("search")
-			return r.q.ListBucketsV2(ctx, onBackend, ownerFilter, usedByFilter,
-				nameIn, nameLike, nameExclude, displayIn, displayLike, displayExclude, searchLike,
-				pd.BoolHint("versioning_enabled"), pd.BoolHint("object_lock_enabled"),
-				pd.BoolHint("replication_enabled"),
-				createdGTE, createdLTE,
-				args.AfterBackend, args.AfterName, pageSize)
+			// `backend_id` in the filter is the backend's name; its values and
+			// exclusions narrow alongside the typed field, which is one backend.
+			backendIn, _ := pd.StringHint(bucketBackendField)
+			return r.q.ListBucketsV2(ctx, sqlc.ListBucketsV2Params{
+				BackendName:        backendFilter,
+				OwnerTenantID:      ownerFilter,
+				UsedByTenantID:     usedByFilter,
+				NameIn:             nameIn,
+				NameLike:           nameLike,
+				NameExclude:        nameExclude,
+				DisplayNameIn:      displayIn,
+				DisplayNameLike:    displayLike,
+				DisplayNameExclude: displayExclude,
+				SearchLike:         searchLike,
+				SearchExclude:      pd.ExcludeHint("search"),
+				BackendIn:          backendIn,
+				BackendExclude:     pd.ExcludeHint(bucketBackendField),
+				VersioningEnabled:  pd.BoolHint("versioning_enabled"),
+				ObjectLockEnabled:  pd.BoolHint("object_lock_enabled"),
+				ReplicationEnabled: pd.BoolHint("replication_enabled"),
+				CreatedAtGte:       createdGTE,
+				CreatedAtLte:       createdLTE,
+				AfterBackendID:     args.AfterBackend,
+				AfterName:          args.AfterName,
+				PageSize:           pageSize,
+			})
 		},
 		func(a, b sqlc.ListBucketsV2Row) bool {
 			return a.BackendName < b.BackendName || (a.BackendName == b.BackendName && a.Name < b.Name)
