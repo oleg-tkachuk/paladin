@@ -37,6 +37,12 @@ func describe(p Pushdown) string {
 	for f, v := range p.TimeLTE {
 		parts = append(parts, fmt.Sprintf("%s <= %s", f, v.Format(time.RFC3339)))
 	}
+	for f, v := range p.IntGTE {
+		parts = append(parts, fmt.Sprintf("%s >= %d", f, v))
+	}
+	for f, v := range p.IntLTE {
+		parts = append(parts, fmt.Sprintf("%s <= %d", f, v))
+	}
 	for f, entries := range p.MapEq {
 		for _, k := range slices.Sorted(maps.Keys(entries)) {
 			parts = append(parts, fmt.Sprintf("%s[%s] == %s", f, k, entries[k]))

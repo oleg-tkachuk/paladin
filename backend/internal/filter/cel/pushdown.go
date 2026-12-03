@@ -55,6 +55,14 @@ type Pushdown struct {
 	TimeGTE map[string]time.Time
 	TimeLTE map[string]time.Time
 
+	// IntGTE and IntLTE hold the bounds of `field >= n` and `field <= n` over
+	// int-typed fields, and both for `field == n`. Strict bounds are widened
+	// to inclusive ones as timestamps are: an extra boundary row costs nothing,
+	// and `n + 1` would overflow at the type's edge. Only an int literal is
+	// read; arithmetic such as `10 * 1024` is left to the CEL pass.
+	IntGTE map[string]int64
+	IntLTE map[string]int64
+
 	// MapEq holds `field["k"] == "v"` (or `field.k == "v"`) over string maps,
 	// by field and then key, for a non-empty v. The query turns each field's
 	// entries into one jsonb containment: the maps are string to string, so
@@ -279,11 +287,19 @@ func (p *Pushdown) recogniseEquality(c celast.CallExpr, schema *Schema, negated 
 			return
 		}
 		p.setBool(field, b == equal)
+	case typeInt:
+		// `f != n` has no range; its negation `f == n` is both bounds.
+		n, ok := lit.(int64)
+		if !ok || !equal {
+			return
+		}
+		setFirstValue(&p.IntGTE, field, n)
+		setFirstValue(&p.IntLTE, field, n)
 	default:
 	}
 }
 
-// recogniseBound records a timestamp range, or — when negated — its
+// recogniseBound records a timestamp or int range, or — when negated — its
 // complement: `!(f >= t)` is `f < t`, pushed as `f <= t` like any strict
 // bound. Either operand order: `created_at >= t` and `t <= created_at` are the
 // same predicate, so a literal on the left flips the comparison rather than
@@ -293,16 +309,24 @@ func (p *Pushdown) recogniseBound(c celast.CallExpr, schema *Schema, negated boo
 	if len(args) != 2 {
 		return
 	}
-	field, ts, flipped, ok := identAndTimestamp(args[0], args[1])
-	if !ok || fieldType(schema, field) != typeTimestamp {
+	lowerFor := func(flipped bool) bool {
+		return strings.HasPrefix(c.FunctionName(), "_>") != flipped != negated
+	}
+	if field, ts, flipped, ok := identAndTimestamp(args[0], args[1]); ok && fieldType(schema, field) == typeTimestamp {
+		if lowerFor(flipped) {
+			setFirstValue(&p.TimeGTE, field, ts)
+			return
+		}
+		setFirstValue(&p.TimeLTE, field, ts)
 		return
 	}
-	lower := strings.HasPrefix(c.FunctionName(), "_>") != flipped != negated
-	if lower {
-		setTime(&p.TimeGTE, field, ts)
-		return
+	if field, n, flipped, ok := identAndInt(args[0], args[1]); ok && fieldType(schema, field) == typeInt {
+		if lowerFor(flipped) {
+			setFirstValue(&p.IntGTE, field, n)
+			return
+		}
+		setFirstValue(&p.IntLTE, field, n)
 	}
-	setTime(&p.TimeLTE, field, ts)
 }
 
 // recogniseMapEntry records `field["k"] == "v"` when entry is an entry of a
@@ -479,25 +503,18 @@ func (p *Pushdown) setOnce(m *map[string]string, field, lit string) {
 	(*m)[field] = lit
 }
 
-// StringHint returns the SQL narrowing hints for one text column: the values
-// it must take and a LIKE pattern, either of which may be nil.
-//
-// A literal carrying LIKE metacharacters (%, _, \) is dropped rather than
-// escaped: the authoritative CEL pass still runs, so a dropped hint only
-// widens the scan, and an unescaped one would silently widen it anyway while
-// looking precise.
-// setTime records the FIRST bound seen for a field. A second one on the same
-// side is dropped rather than merged: `a >= X && a >= Y` is expressible as the
-// tighter of the two, but silently choosing it makes the pushdown's answer
+// setFirstValue records the FIRST bound seen for a field. A second one on the
+// same side is dropped rather than merged: `a >= X && a >= Y` is expressible as
+// the tighter of the two, but silently choosing it makes the pushdown's answer
 // depend on conjunct order, and the in-memory pass applies both anyway.
-func setTime(m *map[string]time.Time, field string, ts time.Time) {
+func setFirstValue[V any](m *map[string]V, field string, v V) {
 	if *m == nil {
-		*m = map[string]time.Time{}
+		*m = map[string]V{}
 	}
 	if _, dup := (*m)[field]; dup {
 		return
 	}
-	(*m)[field] = ts
+	(*m)[field] = v
 }
 
 // TimeHint returns the inclusive bounds pushed down for a timestamp field.
@@ -514,6 +531,25 @@ func (p Pushdown) TimeHint(field string) (gte *time.Time, lte *time.Time) {
 	return gte, lte
 }
 
+// IntHint returns the inclusive bounds pushed down for an int field. Either
+// may be nil, meaning unbounded on that side.
+func (p Pushdown) IntHint(field string) (gte, lte *int64) {
+	if v, ok := p.IntGTE[field]; ok {
+		gte = &v
+	}
+	if v, ok := p.IntLTE[field]; ok {
+		lte = &v
+	}
+	return gte, lte
+}
+
+// StringHint returns the SQL narrowing hints for one text column: the values
+// it must take and a LIKE pattern, either of which may be nil.
+//
+// A literal carrying LIKE metacharacters (%, _, \) is dropped rather than
+// escaped: the authoritative CEL pass still runs, so a dropped hint only
+// widens the scan, and an unescaped one would silently widen it anyway while
+// looking precise.
 func (p Pushdown) StringHint(field string) (in []string, like *string) {
 	in = p.In[field]
 	if v, ok := p.Prefix[field]; ok && likeSafe(v) {
@@ -595,6 +631,7 @@ const (
 	typeString
 	typeBool
 	typeTimestamp
+	typeInt
 	typeStringMap
 )
 
@@ -613,6 +650,8 @@ func fieldType(schema *Schema, field string) celFieldType {
 		return typeBool
 	case cel.TimestampType:
 		return typeTimestamp
+	case cel.IntType:
+		return typeInt
 	default:
 		if t.IsExactType(stringMapType) {
 			return typeStringMap
@@ -652,6 +691,22 @@ func identAndTimestamp(a, b celast.Expr) (field string, ts time.Time, flipped bo
 		}
 	}
 	return "", time.Time{}, false, false
+}
+
+// identAndInt accepts a comparison of a field with an int literal in either
+// order; flipped reports the field on the right.
+func identAndInt(a, b celast.Expr) (field string, n int64, flipped bool, ok bool) {
+	if name, isIdent := identName(a); isIdent {
+		if v, isInt := intLiteral(b); isInt {
+			return name, v, false, true
+		}
+	}
+	if name, isIdent := identName(b); isIdent {
+		if v, isInt := intLiteral(a); isInt {
+			return name, v, true, true
+		}
+	}
+	return "", 0, false, false
 }
 
 func literalValue(e celast.Expr) (any, bool) {
