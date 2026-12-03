@@ -145,9 +145,13 @@ func (p *Pushdown) walkNegated(e celast.Expr, schema *Schema) {
 			p.walk(args[0], schema)
 		}
 	case "_==_", "_!=_":
-		p.recogniseEquality(c, schema, true)
+		if !p.recogniseSize(c, schema, true) {
+			p.recogniseEquality(c, schema, true)
+		}
 	case "_>=_", "_>_", "_<=_", "_<_":
-		p.recogniseBound(c, schema, true)
+		if !p.recogniseSize(c, schema, true) {
+			p.recogniseBound(c, schema, true)
+		}
 	case "@in":
 		if field, values, ok := inValues(c, schema); ok {
 			for _, v := range values {
@@ -167,7 +171,9 @@ func (p *Pushdown) walkNegated(e celast.Expr, schema *Schema) {
 func (p *Pushdown) recognise(c celast.CallExpr, schema *Schema) {
 	switch c.FunctionName() {
 	case "_==_", "_!=_":
-		p.recogniseEquality(c, schema, false)
+		if !p.recogniseSize(c, schema, false) {
+			p.recogniseEquality(c, schema, false)
+		}
 
 	case "@in":
 		if field, values, ok := inValues(c, schema); ok {
@@ -175,7 +181,9 @@ func (p *Pushdown) recognise(c celast.CallExpr, schema *Schema) {
 		}
 
 	case "_>=_", "_>_", "_<=_", "_<_":
-		p.recogniseBound(c, schema, false)
+		if !p.recogniseSize(c, schema, false) {
+			p.recogniseBound(c, schema, false)
+		}
 
 	case fnStartsWith, fnContains, fnEndsWith:
 		field, lit, ok := patternOperand(c, schema)
