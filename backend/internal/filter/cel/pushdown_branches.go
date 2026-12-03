@@ -143,7 +143,7 @@ func unite(args []celast.Expr, branch func(celast.Expr) []Pushdown) []Pushdown {
 
 // empty reports whether p narrows nothing.
 func (p Pushdown) empty() bool {
-	return len(p.In) == 0 && len(p.Neq) == 0 && len(p.BoolEq) == 0 &&
+	return len(p.In) == 0 && len(p.Exclude) == 0 && len(p.BoolEq) == 0 &&
 		len(p.Prefix) == 0 && len(p.Contains) == 0 && len(p.Suffix) == 0 &&
 		len(p.TimeGTE) == 0 && len(p.TimeLTE) == 0 && len(p.MapEq) == 0
 }
@@ -154,7 +154,7 @@ func (p Pushdown) empty() bool {
 func (p Pushdown) and(q Pushdown) Pushdown {
 	out := Pushdown{
 		In:       cloneMerged(p.In, q.In, slices.Clone[[]string]),
-		Neq:      cloneMerged(p.Neq, q.Neq, same[string]),
+		Exclude:  unionMerged(p.Exclude, q.Exclude),
 		BoolEq:   cloneMerged(p.BoolEq, q.BoolEq, same[bool]),
 		Prefix:   cloneMerged(p.Prefix, q.Prefix, same[string]),
 		Contains: cloneMerged(p.Contains, q.Contains, same[string]),
@@ -173,6 +173,24 @@ func (p Pushdown) and(q Pushdown) Pushdown {
 }
 
 func same[V any](v V) V { return v }
+
+// unionMerged returns a new map holding, per key, a's values and then b's not
+// already among them; nil when both are empty. A conjunction of exclusions
+// excludes all of them.
+func unionMerged(a, b map[string][]string) map[string][]string {
+	out := cloneMerged(a, nil, slices.Clone[[]string])
+	for k, vs := range b {
+		if out == nil {
+			out = map[string][]string{}
+		}
+		for _, v := range vs {
+			if !slices.Contains(out[k], v) {
+				out[k] = append(out[k], v)
+			}
+		}
+	}
+	return out
+}
 
 // cloneMerged returns a new map holding a's entries, then b's for keys a
 // lacks, each value passed through clone; nil when both are empty.

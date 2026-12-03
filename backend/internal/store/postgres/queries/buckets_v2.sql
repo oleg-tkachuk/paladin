@@ -107,8 +107,10 @@ WHERE (sqlc.narg('backend_name')::text IS NULL OR sb.name = sqlc.narg('backend_n
   -- absent only widens the scan; see ListObjects for the contract.
   AND (sqlc.narg('name_in')::text[] IS NULL OR b.name = ANY(sqlc.narg('name_in')::text[]))
   AND (sqlc.narg('name_like')::text IS NULL OR b.name LIKE sqlc.narg('name_like')::text)
+  AND (sqlc.narg('name_exclude')::text[] IS NULL OR coalesce(b.name, '') NOT LIKE ALL(sqlc.narg('name_exclude')::text[]))
   AND (sqlc.narg('display_name_in')::text[] IS NULL OR b.display_name = ANY(sqlc.narg('display_name_in')::text[]))
   AND (sqlc.narg('display_name_like')::text IS NULL OR b.display_name LIKE sqlc.narg('display_name_like')::text)
+  AND (sqlc.narg('display_name_exclude')::text[] IS NULL OR coalesce(b.display_name, '') NOT LIKE ALL(sqlc.narg('display_name_exclude')::text[]))
   -- The derived `search` field, spelled to match cel.SearchText EXACTLY.
   -- ASCII-only folding via COLLATE "C" on both columns: Go's strings.ToLower
   -- and Postgres lower() are two Unicode implementations and may disagree, and

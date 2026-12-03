@@ -324,7 +324,9 @@ func (r *BucketRepoV2) List(ctx context.Context, args admindomain.ListBucketsArg
 				}
 			}
 			nameIn, nameLike := pd.StringHint("bucket_id")
+			nameExclude := pd.ExcludeHint("bucket_id")
 			displayIn, displayLike := pd.StringHint("display_name")
+			displayExclude := pd.ExcludeHint("display_name")
 			createdGTE, createdLTE := createdBounds(pd)
 			// Only the `like` half: the derived `search` field exists for a
 			// search box, which emits `contains`. An `==` over a
@@ -332,7 +334,7 @@ func (r *BucketRepoV2) List(ctx context.Context, args admindomain.ListBucketsArg
 			// it falls through to the CEL pass — wider read, same answer.
 			_, searchLike := pd.StringHint("search")
 			return r.q.ListBucketsV2(ctx, onBackend, ownerFilter, usedByFilter,
-				nameIn, nameLike, displayIn, displayLike, searchLike,
+				nameIn, nameLike, nameExclude, displayIn, displayLike, displayExclude, searchLike,
 				pd.BoolHint("versioning_enabled"), pd.BoolHint("object_lock_enabled"),
 				pd.BoolHint("replication_enabled"),
 				createdGTE, createdLTE,

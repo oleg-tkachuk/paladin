@@ -2,6 +2,7 @@ package cel
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -133,8 +134,9 @@ func TestPushdownBranchesNeverExcludeARowTheFilterAccepts(t *testing.T) {
 }
 
 // fetches is what the tenant query's predicates select, for the fields the
-// test rows carry: the hints a query reads (StringHint, NeqHint, TimeHint),
-// not the raw maps, so a hint the query would apply differently is caught.
+// test rows carry: the hints a query reads (StringHint, ExcludeHint,
+// TimeHint), not the raw maps, so a hint the query would apply differently is
+// caught.
 func fetches(b Pushdown, slug, display string, at time.Time) bool {
 	matches := func(field, v string) bool {
 		in, like := b.StringHint(field)
@@ -144,8 +146,10 @@ func fetches(b Pushdown, slug, display string, at time.Time) bool {
 		if like != nil && !likeMatches(*like, v) {
 			return false
 		}
-		if n := b.NeqHint(field); n != nil && v == *n {
-			return false
+		for _, pat := range b.ExcludeHint(field) {
+			if likeMatches(pat, v) {
+				return false
+			}
 		}
 		return true
 	}
@@ -156,20 +160,26 @@ func fetches(b Pushdown, slug, display string, at time.Time) bool {
 	return matches("slug", slug) && matches("display_name", display)
 }
 
-// likeMatches evaluates the three pattern shapes StringHint produces — "p%",
-// "%s" and "%c%" — over literals free of LIKE metacharacters.
+// likeMatches is Postgres's LIKE with its default escape: `%` any run, `_`
+// any one character, `\` taking the next character literally.
 func likeMatches(pattern, v string) bool {
-	lead := strings.HasPrefix(pattern, "%")
-	trail := strings.HasSuffix(pattern, "%") && len(pattern) > 1
-	lit := strings.TrimSuffix(strings.TrimPrefix(pattern, "%"), "%")
-	switch {
-	case lead && trail:
-		return strings.Contains(v, lit)
-	case lead:
-		return strings.HasSuffix(v, lit)
-	case trail:
-		return strings.HasPrefix(v, lit)
-	default:
-		return v == lit
+	var re strings.Builder
+	re.WriteString(`(?s)^`)
+	for rs := []rune(pattern); len(rs) > 0; rs = rs[1:] {
+		switch rs[0] {
+		case '%':
+			re.WriteString(`.*`)
+		case '_':
+			re.WriteString(`.`)
+		case '\\':
+			if len(rs) > 1 {
+				rs = rs[1:]
+			}
+			re.WriteString(regexp.QuoteMeta(string(rs[0])))
+		default:
+			re.WriteString(regexp.QuoteMeta(string(rs[0])))
+		}
 	}
+	re.WriteString(`$`)
+	return regexp.MustCompile(re.String()).MatchString(v)
 }

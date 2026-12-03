@@ -203,10 +203,11 @@ func (r *OperationRepo) Dismiss(ctx context.Context, tenantID uuid.UUID, initiat
 // operationPredicates are ListOperations' predicates as the queries take
 // them: the filter's pushdown hints, narrowed by the facets.
 type operationPredicates struct {
-	typeIn, errorCodeIn, stateIn []string
-	typeLike, errorMessageNeq    *string
-	done, hasFailures            *bool
-	createdGTE, createdLTE       pgtype.Timestamptz
+	typeIn, errorCodeIn, stateIn                       []string
+	typeExclude, errorCodeExclude, errorMessageExclude []string
+	typeLike                                           *string
+	done, hasFailures                                  *bool
+	createdGTE, createdLTE                             pgtype.Timestamptz
 }
 
 // predicatesOf is args' predicates. Pushdown: see admin_bucket.go. The
@@ -221,7 +222,9 @@ func predicatesOf(args operationh.ListArgs) operationPredicates {
 func predicatesFrom(args operationh.ListArgs, pd cel.Pushdown) operationPredicates {
 	var p operationPredicates
 	p.typeIn, p.typeLike = pd.StringHint("type")
+	p.typeExclude = pd.ExcludeHint("type")
 	p.errorCodeIn, _ = pd.StringHint("error_code")
+	p.errorCodeExclude = pd.ExcludeHint("error_code")
 	p.stateIn, _ = pd.StringHint("state")
 	p.done = pd.BoolHint("done")
 	p.hasFailures = pd.BoolHint("has_failures")
@@ -230,7 +233,7 @@ func predicatesFrom(args operationh.ListArgs, pd cel.Pushdown) operationPredicat
 	// the predicate only narrowed the page it was handed, so a page of five
 	// recent operations that happened to contain no failure rendered as "no
 	// failures" while failures sat one page back.
-	p.errorMessageNeq = pd.NeqHint("error_message")
+	p.errorMessageExclude = pd.ExcludeHint("error_message")
 	p.createdGTE, p.createdLTE = createdBounds(pd)
 	if args.State != nil {
 		p.stateIn = within(p.stateIn, stateNames([]operationh.State{*args.State}))
@@ -292,7 +295,7 @@ func (r *OperationRepo) List(ctx context.Context, args operationh.ListArgs) ([]o
 			var ops []sqlc.Operation
 			if newestFirst {
 				rows, err := r.q.ListOperationsDesc(ctx, pgUUID(tenantID), ns, pgUUID(afterID), strPtrNonEmpty(initiator), args.HideDismissed,
-					p.typeIn, p.typeLike, p.errorCodeIn, p.stateIn, p.done, p.hasFailures, p.errorMessageNeq,
+					p.typeIn, p.typeLike, p.typeExclude, p.errorCodeIn, p.errorCodeExclude, p.stateIn, p.done, p.hasFailures, p.errorMessageExclude,
 					p.createdGTE, p.createdLTE, pageSize)
 				for _, row := range rows {
 					ops = append(ops, row.Operation)
@@ -300,7 +303,7 @@ func (r *OperationRepo) List(ctx context.Context, args operationh.ListArgs) ([]o
 				return ops, err
 			}
 			rows, err := r.q.ListOperations(ctx, pgUUID(tenantID), ns, pgUUID(afterID), strPtrNonEmpty(initiator), args.HideDismissed,
-				p.typeIn, p.typeLike, p.errorCodeIn, p.stateIn, p.done, p.hasFailures, p.errorMessageNeq,
+				p.typeIn, p.typeLike, p.typeExclude, p.errorCodeIn, p.errorCodeExclude, p.stateIn, p.done, p.hasFailures, p.errorMessageExclude,
 				p.createdGTE, p.createdLTE, pageSize)
 			for _, row := range rows {
 				ops = append(ops, row.Operation)
@@ -331,7 +334,7 @@ func (r *OperationRepo) CountFacets(ctx context.Context, args operationh.ListArg
 	byState.Facets.States = nil
 	s := predicatesOf(byState)
 	stateRows, err := r.q.CountOperationsByState(ctx, pgUUID(args.TenantID), strPtrNonEmpty(args.Initiator), args.HideDismissed,
-		s.typeIn, s.typeLike, s.errorCodeIn, s.stateIn, s.done, s.hasFailures, s.errorMessageNeq, s.createdGTE, s.createdLTE)
+		s.typeIn, s.typeLike, s.typeExclude, s.errorCodeIn, s.errorCodeExclude, s.stateIn, s.done, s.hasFailures, s.errorMessageExclude, s.createdGTE, s.createdLTE)
 	if err != nil {
 		return nil, fmt.Errorf("count operations by state: %w", err)
 	}
@@ -339,7 +342,7 @@ func (r *OperationRepo) CountFacets(ctx context.Context, args operationh.ListArg
 	byType.Facets.Types = nil
 	t := predicatesOf(byType)
 	typeRows, err := r.q.CountOperationsByType(ctx, pgUUID(args.TenantID), strPtrNonEmpty(args.Initiator), args.HideDismissed,
-		t.typeIn, t.typeLike, t.errorCodeIn, t.stateIn, t.done, t.hasFailures, t.errorMessageNeq, t.createdGTE, t.createdLTE)
+		t.typeIn, t.typeLike, t.typeExclude, t.errorCodeIn, t.errorCodeExclude, t.stateIn, t.done, t.hasFailures, t.errorMessageExclude, t.createdGTE, t.createdLTE)
 	if err != nil {
 		return nil, fmt.Errorf("count operations by type: %w", err)
 	}

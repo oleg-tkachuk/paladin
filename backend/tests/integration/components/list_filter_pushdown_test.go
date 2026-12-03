@@ -113,6 +113,31 @@ func TestPushdown_Backends(t *testing.T) {
 	if want := []string{prefix + "-01", prefix + "-03"}; !slices.Equal(names(got), want) {
 		t.Errorf("negated disjunction returned %v, want %v", names(got), want)
 	}
+
+	// Exclusions reach the table: the one row left is found on the first
+	// one-row page, which unpushed would hold -00 and come back empty.
+	got, _, err = repo.List(ctx, 1, "", fmt.Sprintf(
+		`backend_id.startsWith(%q) && !(backend_id in [%q, %q]) && backend_id != %q && !display_name.endsWith("3")`,
+		prefix, first, prefix+"-01", prefix+"-02"))
+	if err != nil {
+		t.Fatalf("list exclusions: %v", err)
+	}
+	if want := []string{last}; !slices.Equal(names(got), want) {
+		t.Errorf("exclusions returned %v, want %v", names(got), want)
+	}
+
+	// An excluded literal is matched as written: unescaped, "%b_" would be
+	// "a b followed by anything" and drop every "backend number" row.
+	odd := prefix + "-05"
+	mustExec(t, ctx, pool,
+		`INSERT INTO storage_backends (name, kind, provider, region, display_name, enabled)
+		 VALUES ($1, 's3-compatible', 'minio', 'eu-central-1', 'a%b_c', true)`, odd)
+	seen = walkPages(t, func(token string) ([]admindomain.StorageBackend, string, error) {
+		return repo.List(ctx, 2, token, fmt.Sprintf(`backend_id.startsWith(%q) && !display_name.contains("%%b_")`, prefix))
+	}, func(b admindomain.StorageBackend) string { return b.BackendID })
+	if want := []string{first, prefix + "-01", prefix + "-02", prefix + "-03", last}; !slices.Equal(seen, want) {
+		t.Errorf("escaped exclusion walked %v, want %v", seen, want)
+	}
 }
 
 func names(bs []admindomain.StorageBackend) []string {
@@ -508,6 +533,25 @@ func TestPushdown_Users(t *testing.T) {
 	slices.Sort(seen)
 	if want := []string{prefix + "-01@example.test", prefix + "-04@example.test"}; !slices.Equal(seen, want) {
 		t.Errorf("cross-field disjunction walked %v, want %v", seen, want)
+	}
+
+	// A NULL display_name reads as "" in CEL, which an exclusion of "user …"
+	// accepts; a bare NOT LIKE on NULL would have dropped the row.
+	nameless := prefix + "-nameless@example.test"
+	mustExec(t, ctx, pool,
+		`INSERT INTO users (id, tenant_id, subject, display_name, password_hash, disabled)
+		 VALUES ($1, $2, $3, NULL, 'x', false)`,
+		uuid.New(), tenantID, nameless)
+	for _, filter := range []string{
+		fmt.Sprintf(`subject.startsWith(%q) && !display_name.startsWith("user")`, prefix),
+		fmt.Sprintf(`subject.startsWith(%q) && !(display_name in ["user 0", "user 1", "user 2", "user 3", "user 4"])`, prefix),
+	} {
+		seen := walkPages(t, func(token string) ([]authstore.User, string, error) {
+			return repo.List(ctx, authstore.ListUsersArgs{TenantID: tenantID, PageSize: 1, PageToken: token, Filter: filter})
+		}, func(u authstore.User) string { return u.Subject })
+		if want := []string{nameless}; !slices.Equal(seen, want) {
+			t.Errorf("%s walked %v, want %v", filter, seen, want)
+		}
 	}
 }
 

@@ -3,6 +3,7 @@ package cel
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -28,10 +29,15 @@ type Pushdown struct {
 	// `field == "x"`, several for `field in ["x", "y"]` or a disjunction of
 	// such on the one field (`field == "x" || field == "y"`).
 	In map[string][]string
-	// Neq holds `field != "literal"`. Kept apart from Eq because the SQL is
-	// not a negation of it: the domain projects a NULL column to "" before CEL
-	// sees it, so the predicate is over coalesce(col, ''), not over col.
-	Neq map[string]string
+	// Exclude holds, per string field, the LIKE patterns its value must match
+	// none of: `field != "x"`, and the negations of `==`, `in`, startsWith,
+	// contains and endsWith. A conjunction of exclusions is the exclusion of
+	// their union, so every one is kept. A literal is escaped rather than
+	// dropped: unlike a positive pattern, an exclusion that matched more than
+	// its literal would drop a row the filter accepts. The domain projects a
+	// NULL column to "" before CEL sees it, so the query compares
+	// coalesce(col, ''), not col.
+	Exclude map[string][]string
 	// BoolEq holds `field == true` / `!field` for bool-typed fields.
 	BoolEq map[string]bool
 	// Prefix, Contains and Suffix hold field.startsWith / field.contains /
@@ -142,9 +148,19 @@ func (p *Pushdown) walkNegated(e celast.Expr, schema *Schema) {
 		p.recogniseEquality(c, schema, true)
 	case "_>=_", "_>_", "_<=_", "_<_":
 		p.recogniseBound(c, schema, true)
+	case "@in":
+		if field, values, ok := inValues(c, schema); ok {
+			for _, v := range values {
+				p.exclude(field, escapeLike(v))
+			}
+		}
+	case fnStartsWith, fnContains, fnEndsWith:
+		if field, lit, ok := patternOperand(c, schema); ok {
+			p.exclude(field, likePattern(c.FunctionName(), escapeLike(lit)))
+		}
 	default:
-		// A negated prefix, value set, map entry or function has no
-		// complement among the hints a query reads: it narrows nothing.
+		// A negated map entry or other function has no complement among the
+		// hints a query reads: it narrows nothing.
 	}
 }
 
@@ -161,23 +177,15 @@ func (p *Pushdown) recognise(c celast.CallExpr, schema *Schema) {
 	case "_>=_", "_>_", "_<=_", "_<_":
 		p.recogniseBound(c, schema, false)
 
-	case "startsWith", "contains", "endsWith":
-		field, ok := identName(c.Target())
-		if !ok || fieldType(schema, field) != typeString {
-			return
-		}
-		args := c.Args()
-		if len(args) != 1 {
-			return
-		}
-		lit, ok := stringLiteral(args[0])
+	case fnStartsWith, fnContains, fnEndsWith:
+		field, lit, ok := patternOperand(c, schema)
 		if !ok {
 			return
 		}
 		switch c.FunctionName() {
-		case "startsWith":
+		case fnStartsWith:
 			p.setOnce(&p.Prefix, field, lit)
-		case "contains":
+		case fnContains:
 			p.setOnce(&p.Contains, field, lit)
 		default:
 			p.setOnce(&p.Suffix, field, lit)
@@ -185,10 +193,50 @@ func (p *Pushdown) recognise(c celast.CallExpr, schema *Schema) {
 	}
 }
 
+// CEL's string-matching functions, each answered by a LIKE pattern.
+const (
+	fnStartsWith = "startsWith"
+	fnContains   = "contains"
+	fnEndsWith   = "endsWith"
+)
+
+// patternOperand reads `field.fn("literal")` over a string-typed field.
+func patternOperand(c celast.CallExpr, schema *Schema) (field, lit string, ok bool) {
+	field, ok = identName(c.Target())
+	if !ok || fieldType(schema, field) != typeString {
+		return "", "", false
+	}
+	args := c.Args()
+	if len(args) != 1 {
+		return "", "", false
+	}
+	lit, ok = stringLiteral(args[0])
+	return field, lit, ok
+}
+
+// likePattern is the LIKE pattern matching what fn accepts for lit, which the
+// caller has escaped where it must be.
+func likePattern(fn, lit string) string {
+	switch fn {
+	case fnStartsWith:
+		return lit + "%"
+	case fnContains:
+		return "%" + lit + "%"
+	default:
+		return "%" + lit
+	}
+}
+
+// likeEscaper escapes LIKE's metacharacters with its default escape, `\`.
+var likeEscaper = strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`)
+
+// escapeLike is the LIKE pattern matching exactly s.
+func escapeLike(s string) string { return likeEscaper.Replace(s) }
+
 // recogniseEquality records `field == literal` or `field != literal`, in either
 // operand order, or — when negated — the complement: `!(f == "x")` is
 // `f != "x"` and `!(f != "x")` is `f == "x"`. A string equality becomes a value
-// set and an inequality a Neq; a bool one of either becomes the value the
+// set and an inequality an exclusion; a bool one of either becomes the value the
 // field must hold.
 func (p *Pushdown) recogniseEquality(c celast.CallExpr, schema *Schema, negated bool) {
 	// CEL does not normalise operand order, so `state == "X"` and
@@ -215,7 +263,7 @@ func (p *Pushdown) recogniseEquality(c celast.CallExpr, schema *Schema, negated 
 			p.setValues(field, []string{s})
 			return
 		}
-		p.setOnce(&p.Neq, field, s)
+		p.exclude(field, escapeLike(s))
 	case typeBool:
 		b, ok := lit.(bool)
 		if !ok {
@@ -399,6 +447,19 @@ func (p *Pushdown) setBool(field string, v bool) {
 	p.BoolEq[field] = v
 }
 
+// exclude records patterns a field's value must match none of, keeping every
+// one: see Pushdown.Exclude.
+func (p *Pushdown) exclude(field string, patterns ...string) {
+	if p.Exclude == nil {
+		p.Exclude = map[string][]string{}
+	}
+	for _, pat := range patterns {
+		if !slices.Contains(p.Exclude[field], pat) {
+			p.Exclude[field] = append(p.Exclude[field], pat)
+		}
+	}
+}
+
 func (p *Pushdown) setOnce(m *map[string]string, field, lit string) {
 	if *m == nil {
 		*m = map[string]string{}
@@ -461,13 +522,11 @@ func (p Pushdown) StringHint(field string) (in []string, like *string) {
 	return in, like
 }
 
-// NeqHint returns the `field != literal` hint for one text column, to be
-// compared against coalesce(col, ”) — see Pushdown.Neq.
-func (p Pushdown) NeqHint(field string) *string {
-	if v, ok := p.Neq[field]; ok {
-		return &v
-	}
-	return nil
+// ExcludeHint returns the LIKE patterns one text column must match none of,
+// to be compared against coalesce(col, ”) — see Pushdown.Exclude. Nil when
+// none was pushed.
+func (p Pushdown) ExcludeHint(field string) []string {
+	return slices.Clone(p.Exclude[field])
 }
 
 // BoolHint returns the SQL narrowing hint for one boolean column.
@@ -571,5 +630,5 @@ func literalValue(e celast.Expr) (any, bool) {
 }
 
 // mutate4go-manifest-begin
-// {"version":1,"tested_at":"2026-12-02T21:21:34+02:00","module_hash":"86e11c87b417d0a6575fde8c34057c83dfe39296f41d1171a845c428503d56ec","functions":[{"id":"func/ExtractPushdown","name":"ExtractPushdown","line":68,"end_line":83,"hash":"fb58930d3033dbb5b5ad2d291b716ecbfa508f03eb7a7af3386980f3aa26f30c"},{"id":"func/Pushdown.walk","name":"Pushdown.walk","line":85,"end_line":111,"hash":"55a9b75bf448f460d13540c821aada92d8c86e677cba9f5cafe1321919565081"},{"id":"func/Pushdown.walkNegated","name":"Pushdown.walkNegated","line":117,"end_line":149,"hash":"9d798931b09ef0efc8e0fdadf409db08dd11278fc7f1ad83536d0d68d604d074"},{"id":"func/Pushdown.recognise","name":"Pushdown.recognise","line":151,"end_line":186,"hash":"e3db5275d752456121caaf02fc73012b6fd0c7533038a479d290ada8d787a489"},{"id":"func/Pushdown.recogniseEquality","name":"Pushdown.recogniseEquality","line":193,"end_line":227,"hash":"7fef329504b436cb4bcfe1d87e0de9909df58854a5986013959bf3264726f44a"},{"id":"func/Pushdown.recogniseBound","name":"Pushdown.recogniseBound","line":234,"end_line":249,"hash":"3048884d9da4877efd6a30383837277ca259bd6e74cc70c2b1aba6f19c6648d2"},{"id":"func/Pushdown.recogniseMapEntry","name":"Pushdown.recogniseMapEntry","line":253,"end_line":272,"hash":"7e41d3a49f6b3e278c7eca7f9601be12967bbb0e1436acdeb6b131cdc25fb837"},{"id":"func/Pushdown.recogniseIdent","name":"Pushdown.recogniseIdent","line":276,"end_line":282,"hash":"ac8a412b32dbd4853b2a1911420394caf5e82f2e23439c2bb18bf75cf557b98c"},{"id":"func/Pushdown.recogniseDisjunction","name":"Pushdown.recogniseDisjunction","line":289,"end_line":323,"hash":"fe87310089803632ebde521cd1b1a2914a7c65a6b3338271ec50b053970e9e65"},{"id":"func/equalityValues","name":"equalityValues","line":327,"end_line":347,"hash":"768c4ba310bb8304f114172cdfbe549e8ec3ba1e3fa26fb02e228f2f52d6e9ef"},{"id":"func/inValues","name":"inValues","line":351,"end_line":376,"hash":"64d6107efb1ee33600e914f2913a6c77adfe6226289890d3a20b0363c2911f72"},{"id":"func/Pushdown.setValues","name":"Pushdown.setValues","line":382,"end_line":390,"hash":"742e420361732a92fe0686a9c6bcc534cbae286958fc9ba6e1a8a0a41cafb297"},{"id":"func/Pushdown.setBool","name":"Pushdown.setBool","line":392,"end_line":400,"hash":"bf3f9a611904ff69ce849214d633063133a96243aa940181253f054827d0d0d4"},{"id":"func/Pushdown.setOnce","name":"Pushdown.setOnce","line":402,"end_line":410,"hash":"a64655dff2fd263d0f419e0cab711f18b3df1ecf36d5969b8bb2d7185e62a478"},{"id":"func/setTime","name":"setTime","line":423,"end_line":431,"hash":"616e6391c6badb94fbcc419fdc1dfe3e37a7220b400789acf7b88df380a2bff8"},{"id":"func/Pushdown.TimeHint","name":"Pushdown.TimeHint","line":435,"end_line":445,"hash":"3f41341b1dbcd5bfa022245ef83a36981aa54918436d520dd98c02c090021b89"},{"id":"func/Pushdown.StringHint","name":"Pushdown.StringHint","line":447,"end_line":462,"hash":"defdfe3bc9ff371b946a8718d88c2919dd37d8303fc6064e19eb98406627163e"},{"id":"func/Pushdown.NeqHint","name":"Pushdown.NeqHint","line":466,"end_line":471,"hash":"a9141a5114faf0bf90669ff86c949737c6ade4a52387b05f3bdddf60f189240a"},{"id":"func/Pushdown.BoolHint","name":"Pushdown.BoolHint","line":474,"end_line":479,"hash":"832cf829d0e357ce6edcc8f56b45e4c03ffe41fa91f2e557664f7c429bfa0cfc"},{"id":"func/Pushdown.MapContainsHint","name":"Pushdown.MapContainsHint","line":483,"end_line":494,"hash":"a75f9943f38f82cb3ae7384512683f91eafa2bd72f7a20af2f3f25a7278f09f2"},{"id":"func/likeSafe","name":"likeSafe","line":496,"end_line":498,"hash":"b1f0e0f51ab68ac97d2d9086cf35d81f22407b21865a3b520df69c61a7e82579"},{"id":"func/fieldType","name":"fieldType","line":513,"end_line":531,"hash":"a35842a313d29d78ac6d5e059b56bee116eeb36142bdfce3da8bf390dd6d1197"},{"id":"func/identAndLiteral","name":"identAndLiteral","line":535,"end_line":547,"hash":"8d52f7f5d6520f10328fbb07993964e9443942c6902670a5998bc8134466ed75"},{"id":"func/identAndTimestamp","name":"identAndTimestamp","line":552,"end_line":564,"hash":"e15bba39f2967f645a993a458d8437907222315673ea0a832b58aff6ad8d01ab"},{"id":"func/literalValue","name":"literalValue","line":566,"end_line":571,"hash":"7021e217bc07df83d5c9ff499dc0108983eed7292586aa77cd1b03f4f5b977d7"}]}
+// {"version":1,"tested_at":"2026-12-03T10:14:05+02:00","module_hash":"209d284bd521043d8c3a105e365ca67c45952ebc8f2c9cb80bca83b37c0358e4","functions":[{"id":"func/ExtractPushdown","name":"ExtractPushdown","line":74,"end_line":89,"hash":"fb58930d3033dbb5b5ad2d291b716ecbfa508f03eb7a7af3386980f3aa26f30c"},{"id":"func/Pushdown.walk","name":"Pushdown.walk","line":91,"end_line":117,"hash":"55a9b75bf448f460d13540c821aada92d8c86e677cba9f5cafe1321919565081"},{"id":"func/Pushdown.walkNegated","name":"Pushdown.walkNegated","line":123,"end_line":165,"hash":"719f767197030da808443464b079e1ecb4471ba8366c3dd1fc4d0a906d72f7f6"},{"id":"func/Pushdown.recognise","name":"Pushdown.recognise","line":167,"end_line":194,"hash":"a65e3b23565bdf2e0d5288e976814ccee5f47a7dabe1bc6a56512b403c392338"},{"id":"func/patternOperand","name":"patternOperand","line":204,"end_line":215,"hash":"043ce3fc51d6a48fa3de3a32adecd72ba265827b67e697059f9455b418752a7c"},{"id":"func/likePattern","name":"likePattern","line":219,"end_line":228,"hash":"445126cd86c9925895be634c948f7879b6da8f981010c161ee86c470ef4dc59f"},{"id":"func/escapeLike","name":"escapeLike","line":234,"end_line":234,"hash":"63e0d72a14a454848d143ed3046e54cfe4bc0fbd5f6c6d97c1c388a280132b4c"},{"id":"func/Pushdown.recogniseEquality","name":"Pushdown.recogniseEquality","line":241,"end_line":275,"hash":"96b55a765d2584a155b74f463679bc9209e8d5c6b2bf9bd2e6b71f6e7a97abb9"},{"id":"func/Pushdown.recogniseBound","name":"Pushdown.recogniseBound","line":282,"end_line":297,"hash":"3048884d9da4877efd6a30383837277ca259bd6e74cc70c2b1aba6f19c6648d2"},{"id":"func/Pushdown.recogniseMapEntry","name":"Pushdown.recogniseMapEntry","line":301,"end_line":320,"hash":"7e41d3a49f6b3e278c7eca7f9601be12967bbb0e1436acdeb6b131cdc25fb837"},{"id":"func/Pushdown.recogniseIdent","name":"Pushdown.recogniseIdent","line":324,"end_line":330,"hash":"ac8a412b32dbd4853b2a1911420394caf5e82f2e23439c2bb18bf75cf557b98c"},{"id":"func/Pushdown.recogniseDisjunction","name":"Pushdown.recogniseDisjunction","line":337,"end_line":371,"hash":"fe87310089803632ebde521cd1b1a2914a7c65a6b3338271ec50b053970e9e65"},{"id":"func/equalityValues","name":"equalityValues","line":375,"end_line":395,"hash":"768c4ba310bb8304f114172cdfbe549e8ec3ba1e3fa26fb02e228f2f52d6e9ef"},{"id":"func/inValues","name":"inValues","line":399,"end_line":424,"hash":"64d6107efb1ee33600e914f2913a6c77adfe6226289890d3a20b0363c2911f72"},{"id":"func/Pushdown.setValues","name":"Pushdown.setValues","line":430,"end_line":438,"hash":"742e420361732a92fe0686a9c6bcc534cbae286958fc9ba6e1a8a0a41cafb297"},{"id":"func/Pushdown.setBool","name":"Pushdown.setBool","line":440,"end_line":448,"hash":"bf3f9a611904ff69ce849214d633063133a96243aa940181253f054827d0d0d4"},{"id":"func/Pushdown.exclude","name":"Pushdown.exclude","line":452,"end_line":461,"hash":"7e9b4e17ea584ac95c8d06bd7b3a1805fcc3ef4b8947255fdeb46449aac65484"},{"id":"func/Pushdown.setOnce","name":"Pushdown.setOnce","line":463,"end_line":471,"hash":"a64655dff2fd263d0f419e0cab711f18b3df1ecf36d5969b8bb2d7185e62a478"},{"id":"func/setTime","name":"setTime","line":484,"end_line":492,"hash":"616e6391c6badb94fbcc419fdc1dfe3e37a7220b400789acf7b88df380a2bff8"},{"id":"func/Pushdown.TimeHint","name":"Pushdown.TimeHint","line":496,"end_line":506,"hash":"3f41341b1dbcd5bfa022245ef83a36981aa54918436d520dd98c02c090021b89"},{"id":"func/Pushdown.StringHint","name":"Pushdown.StringHint","line":508,"end_line":523,"hash":"defdfe3bc9ff371b946a8718d88c2919dd37d8303fc6064e19eb98406627163e"},{"id":"func/Pushdown.ExcludeHint","name":"Pushdown.ExcludeHint","line":528,"end_line":530,"hash":"6d0e48ad01625ca05cc0d57785109dc2cac67d880074408b1c3eb733eccdb960"},{"id":"func/Pushdown.BoolHint","name":"Pushdown.BoolHint","line":533,"end_line":538,"hash":"832cf829d0e357ce6edcc8f56b45e4c03ffe41fa91f2e557664f7c429bfa0cfc"},{"id":"func/Pushdown.MapContainsHint","name":"Pushdown.MapContainsHint","line":542,"end_line":553,"hash":"a75f9943f38f82cb3ae7384512683f91eafa2bd72f7a20af2f3f25a7278f09f2"},{"id":"func/likeSafe","name":"likeSafe","line":555,"end_line":557,"hash":"b1f0e0f51ab68ac97d2d9086cf35d81f22407b21865a3b520df69c61a7e82579"},{"id":"func/fieldType","name":"fieldType","line":572,"end_line":590,"hash":"a35842a313d29d78ac6d5e059b56bee116eeb36142bdfce3da8bf390dd6d1197"},{"id":"func/identAndLiteral","name":"identAndLiteral","line":594,"end_line":606,"hash":"8d52f7f5d6520f10328fbb07993964e9443942c6902670a5998bc8134466ed75"},{"id":"func/identAndTimestamp","name":"identAndTimestamp","line":611,"end_line":623,"hash":"e15bba39f2967f645a993a458d8437907222315673ea0a832b58aff6ad8d01ab"},{"id":"func/literalValue","name":"literalValue","line":625,"end_line":630,"hash":"7021e217bc07df83d5c9ff499dc0108983eed7292586aa77cd1b03f4f5b977d7"}]}
 // mutate4go-manifest-end

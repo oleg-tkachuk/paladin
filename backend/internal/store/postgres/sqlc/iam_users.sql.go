@@ -250,31 +250,35 @@ WHERE ($1::uuid IS NULL
   -- absent only widens the scan; see ListObjects for the contract.
   AND ($2::text[] IS NULL OR subject = ANY($2::text[]))
   AND ($3::text IS NULL OR subject LIKE $3::text)
-  AND ($4::text[] IS NULL OR display_name = ANY($4::text[]))
-  AND ($5::text IS NULL OR display_name LIKE $5::text)
-  AND ($6::bool IS NULL OR disabled = $6::bool)
+  AND ($4::text[] IS NULL OR coalesce(subject, '') NOT LIKE ALL($4::text[]))
+  AND ($5::text[] IS NULL OR display_name = ANY($5::text[]))
+  AND ($6::text IS NULL OR display_name LIKE $6::text)
+  AND ($7::text[] IS NULL OR coalesce(display_name, '') NOT LIKE ALL($7::text[]))
+  AND ($8::bool IS NULL OR disabled = $8::bool)
   -- Timestamp bounds. Strict ` + "`" + `>` + "`" + ` / ` + "`" + `<` + "`" + ` in the filter arrive here widened to
   -- their inclusive forms: the pushdown may only narrow, so an extra boundary
   -- row is free and a missing one is not.
-  AND ($7::timestamptz IS NULL
-       OR created_at >= $7::timestamptz)
-  AND ($8::timestamptz IS NULL
-       OR created_at <= $8::timestamptz)
+  AND ($9::timestamptz IS NULL
+       OR created_at >= $9::timestamptz)
+  AND ($10::timestamptz IS NULL
+       OR created_at <= $10::timestamptz)
 ORDER BY id ASC
-LIMIT $9::int
+LIMIT $11::int
 `
 
 // Cross-tenant listing for platform.admin. Same NULL-safe after_id
 // pattern as ListUsersByTenant — without the IS-NULL guard the
 // /users page renders empty even when there are rows, because the
 // adapter sends pgUUID(uuid.Nil) which maps to SQL NULL.
-func (q *Queries) ListUsersAll(ctx context.Context, afterID pgtype.UUID, subjectIn []string, subjectLike *string, displayNameIn []string, displayNameLike *string, disabled *bool, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]User, error) {
+func (q *Queries) ListUsersAll(ctx context.Context, afterID pgtype.UUID, subjectIn []string, subjectLike *string, subjectExclude []string, displayNameIn []string, displayNameLike *string, displayNameExclude []string, disabled *bool, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]User, error) {
 	rows, err := q.db.Query(ctx, listUsersAll,
 		afterID,
 		subjectIn,
 		subjectLike,
+		subjectExclude,
 		displayNameIn,
 		displayNameLike,
+		displayNameExclude,
 		disabled,
 		createdAtGte,
 		createdAtLte,
@@ -324,18 +328,20 @@ WHERE tenant_id = $1
   -- absent only widens the scan; see ListObjects for the contract.
   AND ($3::text[] IS NULL OR subject = ANY($3::text[]))
   AND ($4::text IS NULL OR subject LIKE $4::text)
-  AND ($5::text[] IS NULL OR display_name = ANY($5::text[]))
-  AND ($6::text IS NULL OR display_name LIKE $6::text)
-  AND ($7::bool IS NULL OR disabled = $7::bool)
+  AND ($5::text[] IS NULL OR coalesce(subject, '') NOT LIKE ALL($5::text[]))
+  AND ($6::text[] IS NULL OR display_name = ANY($6::text[]))
+  AND ($7::text IS NULL OR display_name LIKE $7::text)
+  AND ($8::text[] IS NULL OR coalesce(display_name, '') NOT LIKE ALL($8::text[]))
+  AND ($9::bool IS NULL OR disabled = $9::bool)
   -- Timestamp bounds. Strict ` + "`" + `>` + "`" + ` / ` + "`" + `<` + "`" + ` in the filter arrive here widened to
   -- their inclusive forms: the pushdown may only narrow, so an extra boundary
   -- row is free and a missing one is not.
-  AND ($8::timestamptz IS NULL
-       OR created_at >= $8::timestamptz)
-  AND ($9::timestamptz IS NULL
-       OR created_at <= $9::timestamptz)
+  AND ($10::timestamptz IS NULL
+       OR created_at >= $10::timestamptz)
+  AND ($11::timestamptz IS NULL
+       OR created_at <= $11::timestamptz)
 ORDER BY id ASC
-LIMIT $10::int
+LIMIT $12::int
 `
 
 // after_id is NULL on first page (no page token). The IS-NULL guard
@@ -343,14 +349,16 @@ LIMIT $10::int
 // NULL` return zero rows. pgUUID() maps uuid.Nil → pgtype.UUID{
 // Valid:false} → SQL NULL, so the guard is the contract callers
 // rely on.
-func (q *Queries) ListUsersByTenant(ctx context.Context, tenantID pgtype.UUID, afterID pgtype.UUID, subjectIn []string, subjectLike *string, displayNameIn []string, displayNameLike *string, disabled *bool, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]User, error) {
+func (q *Queries) ListUsersByTenant(ctx context.Context, tenantID pgtype.UUID, afterID pgtype.UUID, subjectIn []string, subjectLike *string, subjectExclude []string, displayNameIn []string, displayNameLike *string, displayNameExclude []string, disabled *bool, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]User, error) {
 	rows, err := q.db.Query(ctx, listUsersByTenant,
 		tenantID,
 		afterID,
 		subjectIn,
 		subjectLike,
+		subjectExclude,
 		displayNameIn,
 		displayNameLike,
+		displayNameExclude,
 		disabled,
 		createdAtGte,
 		createdAtLte,

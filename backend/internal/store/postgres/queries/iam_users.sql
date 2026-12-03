@@ -62,8 +62,10 @@ WHERE tenant_id = $1
   -- absent only widens the scan; see ListObjects for the contract.
   AND (sqlc.narg('subject_in')::text[] IS NULL OR subject = ANY(sqlc.narg('subject_in')::text[]))
   AND (sqlc.narg('subject_like')::text IS NULL OR subject LIKE sqlc.narg('subject_like')::text)
+  AND (sqlc.narg('subject_exclude')::text[] IS NULL OR coalesce(subject, '') NOT LIKE ALL(sqlc.narg('subject_exclude')::text[]))
   AND (sqlc.narg('display_name_in')::text[] IS NULL OR display_name = ANY(sqlc.narg('display_name_in')::text[]))
   AND (sqlc.narg('display_name_like')::text IS NULL OR display_name LIKE sqlc.narg('display_name_like')::text)
+  AND (sqlc.narg('display_name_exclude')::text[] IS NULL OR coalesce(display_name, '') NOT LIKE ALL(sqlc.narg('display_name_exclude')::text[]))
   AND (sqlc.narg('disabled')::bool IS NULL OR disabled = sqlc.narg('disabled')::bool)
   -- Timestamp bounds. Strict `>` / `<` in the filter arrive here widened to
   -- their inclusive forms: the pushdown may only narrow, so an extra boundary
@@ -91,8 +93,10 @@ WHERE (sqlc.narg('after_id')::uuid IS NULL
   -- absent only widens the scan; see ListObjects for the contract.
   AND (sqlc.narg('subject_in')::text[] IS NULL OR subject = ANY(sqlc.narg('subject_in')::text[]))
   AND (sqlc.narg('subject_like')::text IS NULL OR subject LIKE sqlc.narg('subject_like')::text)
+  AND (sqlc.narg('subject_exclude')::text[] IS NULL OR coalesce(subject, '') NOT LIKE ALL(sqlc.narg('subject_exclude')::text[]))
   AND (sqlc.narg('display_name_in')::text[] IS NULL OR display_name = ANY(sqlc.narg('display_name_in')::text[]))
   AND (sqlc.narg('display_name_like')::text IS NULL OR display_name LIKE sqlc.narg('display_name_like')::text)
+  AND (sqlc.narg('display_name_exclude')::text[] IS NULL OR coalesce(display_name, '') NOT LIKE ALL(sqlc.narg('display_name_exclude')::text[]))
   AND (sqlc.narg('disabled')::bool IS NULL OR disabled = sqlc.narg('disabled')::bool)
   -- Timestamp bounds. Strict `>` / `<` in the filter arrive here widened to
   -- their inclusive forms: the pushdown may only narrow, so an extra boundary

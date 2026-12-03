@@ -184,16 +184,18 @@ func (r *UserRepo) List(ctx context.Context, args authstore.ListUsersArgs) ([]au
 	rows, err := fanOut(branchHints(cel.UserSchema, args.Filter), limit,
 		func(pd cel.Pushdown) ([]sqlc.User, error) {
 			subjectIn, subjectLike := pd.StringHint("subject")
+			subjectExclude := pd.ExcludeHint("subject")
 			displayIn, displayLike := pd.StringHint("display_name")
+			displayExclude := pd.ExcludeHint("display_name")
 			disabled := pd.BoolHint("disabled")
 			createdGTE, createdLTE := createdBounds(pd)
 			if args.TenantID == uuid.Nil() {
 				return r.q.ListUsersAll(ctx, pgUUID(afterID),
-					subjectIn, subjectLike, displayIn, displayLike, disabled,
+					subjectIn, subjectLike, subjectExclude, displayIn, displayLike, displayExclude, disabled,
 					createdGTE, createdLTE, limit)
 			}
 			return r.q.ListUsersByTenant(ctx, pgUUID(args.TenantID), pgUUID(afterID),
-				subjectIn, subjectLike, displayIn, displayLike, disabled,
+				subjectIn, subjectLike, subjectExclude, displayIn, displayLike, displayExclude, disabled,
 				createdGTE, createdLTE, limit)
 		},
 		func(a, b sqlc.User) bool { return uuidBefore(a.ID, b.ID) },

@@ -285,31 +285,33 @@ WHERE ($1::text IS NULL OR sb.name = $1::text)
   -- absent only widens the scan; see ListObjects for the contract.
   AND ($4::text[] IS NULL OR b.name = ANY($4::text[]))
   AND ($5::text IS NULL OR b.name LIKE $5::text)
-  AND ($6::text[] IS NULL OR b.display_name = ANY($6::text[]))
-  AND ($7::text IS NULL OR b.display_name LIKE $7::text)
+  AND ($6::text[] IS NULL OR coalesce(b.name, '') NOT LIKE ALL($6::text[]))
+  AND ($7::text[] IS NULL OR b.display_name = ANY($7::text[]))
+  AND ($8::text IS NULL OR b.display_name LIKE $8::text)
+  AND ($9::text[] IS NULL OR coalesce(b.display_name, '') NOT LIKE ALL($9::text[]))
   -- The derived ` + "`" + `search` + "`" + ` field, spelled to match cel.SearchText EXACTLY.
   -- ASCII-only folding via COLLATE "C" on both columns: Go's strings.ToLower
   -- and Postgres lower() are two Unicode implementations and may disagree, and
   -- a disagreement here drops a row the authoritative CEL pass accepts. See
   -- internal/filter/cel/searchtext.go.
-  AND ($8::text IS NULL
+  AND ($10::text IS NULL
        OR lower(b.name COLLATE "C") || chr(10)
           || lower(coalesce(b.display_name, '') COLLATE "C") || chr(10)
           || lower(sb.name COLLATE "C")
-          LIKE $8::text)
-  AND ($9::bool IS NULL OR b.versioning_enabled = $9::bool)
-  AND ($10::bool IS NULL OR b.object_lock_enabled = $10::bool)
-  AND ($11::bool IS NULL OR b.replication_enabled = $11::bool)
+          LIKE $10::text)
+  AND ($11::bool IS NULL OR b.versioning_enabled = $11::bool)
+  AND ($12::bool IS NULL OR b.object_lock_enabled = $12::bool)
+  AND ($13::bool IS NULL OR b.replication_enabled = $13::bool)
   -- Timestamp bounds. Strict ` + "`" + `>` + "`" + ` / ` + "`" + `<` + "`" + ` in the filter arrive here widened to
   -- their inclusive forms: the pushdown may only narrow, so an extra boundary
   -- row is free and a missing one is not.
-  AND ($12::timestamptz IS NULL
-       OR b.created_at >= $12::timestamptz)
-  AND ($13::timestamptz IS NULL
-       OR b.created_at <= $13::timestamptz)
-  AND (sb.name, b.name) > ($14::text, $15::text)
+  AND ($14::timestamptz IS NULL
+       OR b.created_at >= $14::timestamptz)
+  AND ($15::timestamptz IS NULL
+       OR b.created_at <= $15::timestamptz)
+  AND (sb.name, b.name) > ($16::text, $17::text)
 ORDER BY sb.name, b.name
-LIMIT $16
+LIMIT $18
 `
 
 type ListBucketsV2Row struct {
@@ -343,15 +345,17 @@ type ListBucketsV2Row struct {
 
 // owner_tenant_id is an optional filter (nullable arg → skipped). The index on
 // buckets(owner_tenant_id) (001_initial_schema.sql) makes it cheap.
-func (q *Queries) ListBucketsV2(ctx context.Context, backendName *string, ownerTenantID pgtype.UUID, usedByTenantID pgtype.UUID, nameIn []string, nameLike *string, displayNameIn []string, displayNameLike *string, searchLike *string, versioningEnabled *bool, objectLockEnabled *bool, replicationEnabled *bool, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, afterBackendID string, afterName string, pageSize int32) ([]ListBucketsV2Row, error) {
+func (q *Queries) ListBucketsV2(ctx context.Context, backendName *string, ownerTenantID pgtype.UUID, usedByTenantID pgtype.UUID, nameIn []string, nameLike *string, nameExclude []string, displayNameIn []string, displayNameLike *string, displayNameExclude []string, searchLike *string, versioningEnabled *bool, objectLockEnabled *bool, replicationEnabled *bool, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, afterBackendID string, afterName string, pageSize int32) ([]ListBucketsV2Row, error) {
 	rows, err := q.db.Query(ctx, listBucketsV2,
 		backendName,
 		ownerTenantID,
 		usedByTenantID,
 		nameIn,
 		nameLike,
+		nameExclude,
 		displayNameIn,
 		displayNameLike,
+		displayNameExclude,
 		searchLike,
 		versioningEnabled,
 		objectLockEnabled,

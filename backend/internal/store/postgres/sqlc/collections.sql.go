@@ -177,26 +177,28 @@ WHERE ($1::uuid IS NULL
   -- absent only widens the scan; see ListObjects for the contract.
   AND ($6::text[] IS NULL OR collections.name = ANY($6::text[]))
   AND ($7::text IS NULL OR collections.name LIKE $7::text)
-  AND ($8::text[] IS NULL OR collections.display_name = ANY($8::text[]))
-  AND ($9::text IS NULL OR collections.display_name LIKE $9::text)
+  AND ($8::text[] IS NULL OR coalesce(collections.name, '') NOT LIKE ALL($8::text[]))
+  AND ($9::text[] IS NULL OR collections.display_name = ANY($9::text[]))
+  AND ($10::text IS NULL OR collections.display_name LIKE $10::text)
+  AND ($11::text[] IS NULL OR coalesce(collections.display_name, '') NOT LIKE ALL($11::text[]))
   -- The derived ` + "`" + `search` + "`" + ` field, spelled to match cel.SearchText EXACTLY.
   -- ASCII-only folding via COLLATE "C" on both columns: Go's strings.ToLower
   -- and Postgres lower() are two Unicode implementations and may disagree, and
   -- a disagreement here drops a row the authoritative CEL pass accepts. See
   -- internal/filter/cel/searchtext.go.
-  AND ($10::text IS NULL
+  AND ($12::text IS NULL
        OR lower(collections.name COLLATE "C") || chr(10) || lower(coalesce(collections.display_name, '') COLLATE "C")
-          LIKE $10::text)
-  AND ($11::text[] IS NULL OR sb.name = ANY($11::text[]))
+          LIKE $12::text)
+  AND ($13::text[] IS NULL OR sb.name = ANY($13::text[]))
   -- Timestamp bounds. Strict ` + "`" + `>` + "`" + ` / ` + "`" + `<` + "`" + ` in the filter arrive here widened to
   -- their inclusive forms: the pushdown may only narrow, so an extra boundary
   -- row is free and a missing one is not.
-  AND ($12::timestamptz IS NULL
-       OR collections.created_at >= $12::timestamptz)
-  AND ($13::timestamptz IS NULL
-       OR collections.created_at <= $13::timestamptz)
+  AND ($14::timestamptz IS NULL
+       OR collections.created_at >= $14::timestamptz)
+  AND ($15::timestamptz IS NULL
+       OR collections.created_at <= $15::timestamptz)
 ORDER BY collections.tenant_id, collections.name
-LIMIT $14
+LIMIT $16
 `
 
 type ListCollectionsRow struct {
@@ -209,7 +211,7 @@ type ListCollectionsRow struct {
 // handler allows only a platform admin reading across tenants. Rows and the
 // cursor run in (tenant_id, name) order, so a page boundary between two
 // tenants loses nothing; within one tenant that is the name order.
-func (q *Queries) ListCollections(ctx context.Context, tenantID pgtype.UUID, onBackend *string, onBucket *string, afterID *string, afterTenant pgtype.UUID, nameIn []string, nameLike *string, displayNameIn []string, displayNameLike *string, searchLike *string, backendIn []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]ListCollectionsRow, error) {
+func (q *Queries) ListCollections(ctx context.Context, tenantID pgtype.UUID, onBackend *string, onBucket *string, afterID *string, afterTenant pgtype.UUID, nameIn []string, nameLike *string, nameExclude []string, displayNameIn []string, displayNameLike *string, displayNameExclude []string, searchLike *string, backendIn []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]ListCollectionsRow, error) {
 	rows, err := q.db.Query(ctx, listCollections,
 		tenantID,
 		onBackend,
@@ -218,8 +220,10 @@ func (q *Queries) ListCollections(ctx context.Context, tenantID pgtype.UUID, onB
 		afterTenant,
 		nameIn,
 		nameLike,
+		nameExclude,
 		displayNameIn,
 		displayNameLike,
+		displayNameExclude,
 		searchLike,
 		backendIn,
 		createdAtGte,
