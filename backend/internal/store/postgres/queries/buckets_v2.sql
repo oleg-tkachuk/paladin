@@ -19,13 +19,18 @@ WHERE id = (SELECT b.id FROM buckets b
               JOIN storage_backends sb ON sb.id = b.backend_id
              WHERE sb.name = $1 AND b.name = $2);
 
--- name: CreateBucketV2 :exec
+-- name: CreateBucketV2 :execrows
+-- Zero rows means the (backend, name) is taken: ON CONFLICT DO NOTHING rather
+-- than raising the unique violation, which aborts the caller's transaction
+-- (25P02) and logs an ERROR for an ordinary answer. An unknown backend still
+-- raises: the subselect yields NULL and backend_id is NOT NULL.
 INSERT INTO buckets (
     backend_id, name, display_name, region, labels,
     owner_tenant_id, cedar_policy, constraints,
     provision_state, public_read, public_base_url, created_on_backend
 ) VALUES ((SELECT sb.id FROM storage_backends sb WHERE sb.name = $1),
-        $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12);
+        $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+ON CONFLICT (backend_id, name) DO NOTHING;
 
 -- name: ListPendingBucketProvisions :many
 -- Worker query: drag the next batch of buckets that need a backend

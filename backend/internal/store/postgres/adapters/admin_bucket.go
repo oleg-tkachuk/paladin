@@ -85,7 +85,7 @@ func (r *BucketRepoV2) createWith(ctx context.Context, q *sqlc.Queries, b admind
 		// 'ready' rows.
 		state = admindomain.BucketProvisionStateReady
 	}
-	if err := q.CreateBucketV2(ctx,
+	n, err := q.CreateBucketV2(ctx,
 		b.BackendID,
 		b.BucketName,
 		b.DisplayName,
@@ -98,7 +98,8 @@ func (r *BucketRepoV2) createWith(ctx context.Context, q *sqlc.Queries, b admind
 		b.PublicRead,
 		b.PublicBaseURL,
 		b.CreatedOnBackend,
-	); err != nil {
+	)
+	if err != nil {
 		// Surface FK + unique violations as typed domain errors so the
 		// handler can map them to user-friendly Connect codes instead of
 		// leaking raw "buckets_backend_id_fkey (SQLSTATE 23503)" strings.
@@ -124,11 +125,21 @@ func (r *BucketRepoV2) createWith(ctx context.Context, q *sqlc.Queries, b admind
 			// arrived as the same code, and a client could only tell them
 			// apart by reading the prose. They call for opposite responses:
 			// one is done, the other needs the backend created first.
-			return fmt.Errorf("%w: bucket %q already exists in backend %q", admindomain.ErrAlreadyExists, b.BucketName, b.BackendID)
+			return bucketExists(b)
 		}
 		return err
 	}
+	if n == 0 {
+		// The query answers a taken (backend, name) with no row rather than
+		// the unique violation: see CreateBucketV2.
+		return bucketExists(b)
+	}
 	return nil
+}
+
+// bucketExists is the refusal of a create whose (backend, name) is taken.
+func bucketExists(b admindomain.Bucket) error {
+	return fmt.Errorf("%w: bucket %q already exists in backend %q", admindomain.ErrAlreadyExists, b.BucketName, b.BackendID)
 }
 
 // ─── outbox / reconciler ────────────────────────────────────────────────────

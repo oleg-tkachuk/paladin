@@ -141,7 +141,7 @@ func (r *TenantRepo) CreateTx(ctx context.Context, tx pgx.Tx, args tenanth.Creat
 	if args.StorageLayout == tenanth.StorageLayoutDedicated {
 		bucketName := tenanth.DedicatedBucketName(args.TenantID)
 		actor := actorFromContext(ctx)
-		if err := qtx.CreateBucketV2(ctx,
+		n, err := qtx.CreateBucketV2(ctx,
 			args.DedicatedBackend, bucketName,
 			"", "", []byte("{}"), // display_name, region, labels
 			pgUUID(args.TenantID), // owner_tenant_id
@@ -149,10 +149,17 @@ func (r *TenantRepo) CreateTx(ctx context.Context, tx pgx.Tx, args tenanth.Creat
 			"pending", // provision_state
 			false, "", // public_read, public_base_url: a tenant's dedicated bucket is private
 			true, // created_on_backend: the reconciler creates this bucket, named for the tenant
-		); err != nil {
+		)
+		if err != nil {
 			return fmt.Errorf("create tenant: provision dedicated bucket: %w", err)
 		}
-		n, err := qtx.SetTenantDefaultBinding(ctx,
+		if n == 0 {
+			// The name is derived from the new tenant's id, so a row already
+			// holding it is a leftover, not this tenant's bucket to adopt.
+			return fmt.Errorf("create tenant: dedicated bucket %q/%q already exists",
+				args.DedicatedBackend, bucketName)
+		}
+		n, err = qtx.SetTenantDefaultBinding(ctx,
 			pgUUID(args.TenantID), args.DedicatedBackend, bucketName, actor,
 		)
 		if err != nil {

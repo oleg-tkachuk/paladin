@@ -11,17 +11,22 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const createBucketV2 = `-- name: CreateBucketV2 :exec
+const createBucketV2 = `-- name: CreateBucketV2 :execrows
 INSERT INTO buckets (
     backend_id, name, display_name, region, labels,
     owner_tenant_id, cedar_policy, constraints,
     provision_state, public_read, public_base_url, created_on_backend
 ) VALUES ((SELECT sb.id FROM storage_backends sb WHERE sb.name = $1),
         $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+ON CONFLICT (backend_id, name) DO NOTHING
 `
 
-func (q *Queries) CreateBucketV2(ctx context.Context, name string, name_2 string, displayName string, region string, labels []byte, ownerTenantID pgtype.UUID, cedarPolicy string, constraints []byte, provisionState string, publicRead bool, publicBaseUrl string, createdOnBackend bool) error {
-	_, err := q.db.Exec(ctx, createBucketV2,
+// Zero rows means the (backend, name) is taken: ON CONFLICT DO NOTHING rather
+// than raising the unique violation, which aborts the caller's transaction
+// (25P02) and logs an ERROR for an ordinary answer. An unknown backend still
+// raises: the subselect yields NULL and backend_id is NOT NULL.
+func (q *Queries) CreateBucketV2(ctx context.Context, name string, name_2 string, displayName string, region string, labels []byte, ownerTenantID pgtype.UUID, cedarPolicy string, constraints []byte, provisionState string, publicRead bool, publicBaseUrl string, createdOnBackend bool) (int64, error) {
+	result, err := q.db.Exec(ctx, createBucketV2,
 		name,
 		name_2,
 		displayName,
@@ -35,7 +40,10 @@ func (q *Queries) CreateBucketV2(ctx context.Context, name string, name_2 string
 		publicBaseUrl,
 		createdOnBackend,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteBucketV2 = `-- name: DeleteBucketV2 :execrows
