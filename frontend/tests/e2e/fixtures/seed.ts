@@ -1187,13 +1187,23 @@ export async function m2mTokensOf(tenantId: string): Promise<
     revoked: boolean;
   }[]
 > {
+  // Every page: each run revokes the tokens it minted rather than deleting
+  // them, so the shared admin tenant's revoked tokens outgrow one page and a
+  // token minted now sorts past it.
   const client = createClient(APITokenService, adminTransport());
-  const res = await client.list({
-    parent: `tenants/${tenantId}`,
-    includeRevoked: true,
-    pageSize: 200,
-  });
-  return res.apiTokens.map((t) => ({
+  const tokens = [];
+  let pageToken = "";
+  do {
+    const res = await client.list({
+      parent: `tenants/${tenantId}`,
+      includeRevoked: true,
+      pageSize: 200,
+      pageToken,
+    });
+    tokens.push(...res.apiTokens);
+    pageToken = res.nextPageToken;
+  } while (pageToken);
+  return tokens.map((t) => ({
     name: t.name,
     displayName: t.displayName,
     prefix: t.prefix,
