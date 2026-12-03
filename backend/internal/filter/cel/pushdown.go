@@ -13,9 +13,9 @@ import (
 
 // Pushdown is the SQL-expressible subset of a CEL filter over any Schema.
 //
-// Every filterable list but audit reads it, objects included: objects once
-// had a walker of its own, which fell behind this one — no negation, no
-// exclusions, no endsWith — until it was retired. Writing near-identical
+// Every filterable list reads it, objects and audit included: those two once
+// had walkers of their own, which fell behind this one — no negation, no
+// exclusions, no endsWith — until they were retired. Writing near-identical
 // walkers is how two of them came to disagree about `_==_` argument order.
 //
 // The contract matches the other two: this only NARROWS the candidate set.
@@ -534,6 +534,21 @@ func (p Pushdown) StringHint(field string) (in []string, like *string) {
 // escapes them itself.
 func (p Pushdown) PatternLiterals(field string) (prefix, contains, suffix string) {
 	return p.Prefix[field], p.Contains[field], p.Suffix[field]
+}
+
+// LikePatterns returns, escaped, the LIKE patterns one text column must
+// match: one each for the startsWith, contains and endsWith literals pushed
+// for it, for a query that applies every one (LIKE ALL). Nil when none was;
+// an empty literal is left out, since every value matches it.
+func (p Pushdown) LikePatterns(field string) []string {
+	var out []string
+	for fn, lit := range map[string]string{fnStartsWith: p.Prefix[field], fnContains: p.Contains[field], fnEndsWith: p.Suffix[field]} {
+		if lit != "" {
+			out = append(out, likePattern(fn, escapeLike(lit)))
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // ExcludeHint returns the LIKE patterns one text column must match none of,

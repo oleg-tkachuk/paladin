@@ -61,7 +61,6 @@ func FuzzCompileFilter(f *testing.F) {
 			_, _ = ExtractPushdown(schema, expr)
 			_, _ = ExtractPushdownBranches(schema, expr)
 		}
-		_, _ = ExtractAuditPushdown(expr)
 		_, _ = ObjectFilterMentions(expr, "tags")
 	})
 }

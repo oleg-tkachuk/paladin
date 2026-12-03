@@ -256,8 +256,8 @@ func TestExtractPushdownRejectsGarbageWithoutPanicking(t *testing.T) {
 
 // Timestamp comparisons were the largest remaining hole: every list schema
 // exposes created_at, and a filter made only of one read the whole table a
-// page at a time. AuditPushdown had them for its own schema; this is the same
-// recognition generalised over any timestamp-typed field.
+// page at a time. The audit walker, since retired, had them for its own
+// schema; this is the same recognition generalised over any timestamp field.
 
 func mustTime(t *testing.T, s string) time.Time {
 	t.Helper()

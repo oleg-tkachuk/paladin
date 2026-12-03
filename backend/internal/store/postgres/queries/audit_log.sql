@@ -36,9 +36,9 @@ WHERE ctid IN (
 -- reads those rows. ANY() keeps no order, so the caller sorts them by the
 -- same key.
 --
--- The action_eq / action_prefix / at_gte / at_lte predicates are populated
--- by audith.applyAuditPushdown when the caller supplies a CEL filter whose
--- top-level conjuncts the extractor recognises. The full CEL program ALWAYS
+-- The action_eq / action_prefix / at_gte / at_lte predicates and the column
+-- hints (148) are populated by audith.applyAuditPushdown from the conjuncts
+-- of the caller's CEL filter the shared pushdown recognises. The full CEL program ALWAYS
 -- still runs in-memory after this fetch, so pushdown only narrows the
 -- candidate set; correctness lives in the handler, not in this WHERE clause.
 SELECT sqlc.embed(audit_log)
@@ -59,11 +59,17 @@ WHERE id = ANY (ARRAY(
             sqlc.arg('sort_desc')::boolean,
             sqlc.narg('after_value')::text,
             sqlc.narg('after_id')::uuid,
-            sqlc.arg('page_size')::integer)));
+            sqlc.arg('page_size')::integer,
+            sqlc.narg('in_columns')::text[],
+            sqlc.narg('in_values')::text[],
+            sqlc.narg('like_columns')::text[],
+            sqlc.narg('like_patterns')::text[],
+            sqlc.narg('exclude_columns')::text[],
+            sqlc.narg('exclude_patterns')::text[])));
 
 -- name: CountAuditByAudience :many
 -- How many entries of a listing came in on each plane: list_audit_entry_ids'
--- predicates (100), without its order or cursor, grouped. The caller leaves
+-- predicates (100, 148), without its order or cursor, grouped. The caller leaves
 -- out the plane facet's own choices, so each count says what choosing that
 -- plane gives.
 SELECT actor_audience AS value, count(*)::bigint AS count
@@ -80,6 +86,15 @@ WHERE (sqlc.narg('actor_subject')::text IS NULL OR actor_subject = sqlc.narg('ac
   AND (sqlc.narg('audiences')::text[] IS NULL OR actor_audience = ANY(sqlc.narg('audiences')::text[]))
   AND (sqlc.narg('is_error')::boolean IS NULL OR (COALESCE(error_message, '') <> '') = sqlc.narg('is_error')::boolean)
   AND (sqlc.narg('services')::text[] IS NULL OR audit_service(action) = ANY(sqlc.narg('services')::text[]))
+  -- Called only with hints to apply: it reads the whole row, so a count
+  -- with no filter must not pay for it on every entry.
+  AND ((sqlc.narg('in_columns')::text[] IS NULL
+        AND sqlc.narg('like_columns')::text[] IS NULL
+        AND sqlc.narg('exclude_columns')::text[] IS NULL)
+       OR audit_entry_hints_hold(audit_log,
+            sqlc.narg('in_columns')::text[], sqlc.narg('in_values')::text[],
+            sqlc.narg('like_columns')::text[], sqlc.narg('like_patterns')::text[],
+            sqlc.narg('exclude_columns')::text[], sqlc.narg('exclude_patterns')::text[]))
 GROUP BY actor_audience;
 
 -- name: CountAuditByOutcome :many
@@ -98,6 +113,15 @@ WHERE (sqlc.narg('actor_subject')::text IS NULL OR actor_subject = sqlc.narg('ac
   AND (sqlc.narg('audiences')::text[] IS NULL OR actor_audience = ANY(sqlc.narg('audiences')::text[]))
   AND (sqlc.narg('is_error')::boolean IS NULL OR (COALESCE(error_message, '') <> '') = sqlc.narg('is_error')::boolean)
   AND (sqlc.narg('services')::text[] IS NULL OR audit_service(action) = ANY(sqlc.narg('services')::text[]))
+  -- Called only with hints to apply: it reads the whole row, so a count
+  -- with no filter must not pay for it on every entry.
+  AND ((sqlc.narg('in_columns')::text[] IS NULL
+        AND sqlc.narg('like_columns')::text[] IS NULL
+        AND sqlc.narg('exclude_columns')::text[] IS NULL)
+       OR audit_entry_hints_hold(audit_log,
+            sqlc.narg('in_columns')::text[], sqlc.narg('in_values')::text[],
+            sqlc.narg('like_columns')::text[], sqlc.narg('like_patterns')::text[],
+            sqlc.narg('exclude_columns')::text[], sqlc.narg('exclude_patterns')::text[]))
 GROUP BY 1;
 
 -- name: CountAuditByService :many
@@ -116,4 +140,13 @@ WHERE (sqlc.narg('actor_subject')::text IS NULL OR actor_subject = sqlc.narg('ac
   AND (sqlc.narg('audiences')::text[] IS NULL OR actor_audience = ANY(sqlc.narg('audiences')::text[]))
   AND (sqlc.narg('is_error')::boolean IS NULL OR (COALESCE(error_message, '') <> '') = sqlc.narg('is_error')::boolean)
   AND (sqlc.narg('services')::text[] IS NULL OR audit_service(action) = ANY(sqlc.narg('services')::text[]))
+  -- Called only with hints to apply: it reads the whole row, so a count
+  -- with no filter must not pay for it on every entry.
+  AND ((sqlc.narg('in_columns')::text[] IS NULL
+        AND sqlc.narg('like_columns')::text[] IS NULL
+        AND sqlc.narg('exclude_columns')::text[] IS NULL)
+       OR audit_entry_hints_hold(audit_log,
+            sqlc.narg('in_columns')::text[], sqlc.narg('in_values')::text[],
+            sqlc.narg('like_columns')::text[], sqlc.narg('like_patterns')::text[],
+            sqlc.narg('exclude_columns')::text[], sqlc.narg('exclude_patterns')::text[]))
 GROUP BY 1;
