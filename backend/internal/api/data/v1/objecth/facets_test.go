@@ -92,19 +92,19 @@ func TestWithFacets_PushesDown(t *testing.T) {
 		States:     []statemachine.State{statemachine.StateAvailable},
 		Categories: []ContentCategory{CategoryImage, CategoryPDF},
 	})
-	branches, err := cel.ExtractObjectBranches(expr)
+	branches, err := cel.ExtractPushdownBranches(cel.ObjectSchema, expr)
 	if err != nil {
-		t.Fatalf("ExtractObjectBranches: %v", err)
+		t.Fatalf("ExtractPushdownBranches: %v", err)
 	}
 	const wantBranches = 2 // image/ prefix, application/pdf exact
 	if len(branches) != wantBranches {
 		t.Fatalf("%d branches, want %d: %+v", len(branches), wantBranches, branches)
 	}
 	for _, b := range branches {
-		if b.StateEq != string(statemachine.StateAvailable) {
+		if got := b.In["state"]; len(got) != 1 || got[0] != string(statemachine.StateAvailable) {
 			t.Errorf("branch %+v does not push the state", b)
 		}
-		if b.ContentTypePrefix == "" && b.ContentTypeEq == "" {
+		if prefix, _, _ := b.PatternLiterals("content_type"); prefix == "" && b.In["content_type"] == nil {
 			t.Errorf("branch %+v does not push the content type", b)
 		}
 	}

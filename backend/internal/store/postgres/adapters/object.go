@@ -357,16 +357,16 @@ func (r *ObjectRepo) ListCommonPrefixes(ctx context.Context, args objecth.ListPr
 }
 
 // filterState is the one state every branch of filter names, or nil when
-// the branches name none or differ.
+// a branch names none or several, or the branches differ.
 func filterState(filter string) *string {
 	var state *string
 	for i, h := range objectBranchHints(filter) {
 		switch {
-		case h.state == nil:
+		case len(h.states) != 1:
 			return nil
 		case i == 0:
-			state = h.state
-		case *h.state != *state:
+			state = &h.states[0]
+		case h.states[0] != *state:
 			return nil
 		}
 	}
@@ -504,13 +504,21 @@ func (r *ObjectRepo) candidates(
 		rows, next, more = nil, keyset.Cursor{}, false
 		pages := make([][]sqlc.ListObjectsRow, 0, len(branches))
 		for _, h := range branches {
-			page, err := q.ListObjects(ctx, collection, pgUUID(tenantID),
-				h.state, h.prefix, h.substr,
-				h.contentType, h.contentTypePrefix,
-				h.tags, h.metadata,
-				afterID, pageSize, liveOnly,
-				order.Field, order.Desc, afterValue,
-				h.level, h.delimiter)
+			page, err := q.ListObjects(ctx, sqlc.ListObjectsParams{
+				Collection: collection, TenantID: pgUUID(tenantID),
+				States: h.states, StateExclude: h.stateExclude,
+				Paths: h.paths, Prefix: h.prefix, Substr: h.substr, Suffix: h.suffix,
+				PathExclude:  h.pathExclude,
+				ContentTypes: h.contentTypes, ContentTypeLike: h.contentTypeLike,
+				ContentTypeExclude: h.contentTypeExclude,
+				ExternalRefs:       h.externalRefs, ExternalRefLike: h.externalRefLike,
+				ExternalRefExclude: h.externalRefExclude,
+				TagsContains:       h.tags, MetadataContains: h.metadata,
+				CreatedGte: h.createdGTE, CreatedLte: h.createdLTE,
+				AfterID: afterID, PageSize: pageSize, LiveOnly: liveOnly,
+				OrderBy: order.Field, SortDesc: order.Desc, AfterValue: afterValue,
+				Level: h.level, Delimiter: h.delimiter,
+			})
 			if err != nil {
 				return err
 			}
@@ -1006,12 +1014,12 @@ func likeEscape(s string) (string, bool) {
 }
 
 // objectBranchHints extracts the pushdown from a raw CEL filter: one
-// objectHints per disjunct of cel.ExtractObjectBranches, at least one. The
+// objectHints per disjunct of cel.ExtractPushdownBranches, at least one. The
 // compiled program stays authoritative over every fetched row, so a hint may
 // only narrow; a parse error (reported by the handler's own compile) yields a
 // single branch that narrows nothing.
 func objectBranchHints(filter string) []objectHints {
-	branches, err := cel.ExtractObjectBranches(filter)
+	branches, err := cel.ExtractPushdownBranches(cel.ObjectSchema, filter)
 	if err != nil || len(branches) == 0 {
 		return []objectHints{{}}
 	}
@@ -1022,45 +1030,106 @@ func objectBranchHints(filter string) []objectHints {
 	return out
 }
 
-func hintsFrom(pd cel.ObjectPushdown) objectHints {
-	var h objectHints
-	if pd.StateEq != "" {
-		v := pd.StateEq
-		h.state = &v
+// The ObjectSchema fields search_object_ids (147) narrows on. updated_at and
+// committed_at are left out on purpose: a mutable column pushed into the
+// query can exclude a row the CEL pass, a moment later, would accept.
+const (
+	objectKeyField         = "key"
+	objectContentTypeField = "content_type"
+	objectExternalRefField = "external_ref"
+	objectTagsField        = "tags"
+	objectMetadataField    = "metadata"
+	objectCreatedAtField   = "created_at"
+)
+
+func hintsFrom(pd cel.Pushdown) objectHints {
+	h := objectHints{
+		states:             pd.In[objectStateField],
+		stateExclude:       pd.ExcludeHint(objectStateField),
+		paths:              pd.In[objectKeyField],
+		pathExclude:        pd.ExcludeHint(objectKeyField),
+		contentTypes:       pd.In[objectContentTypeField],
+		contentTypeLike:    likeHint(pd, objectContentTypeField),
+		contentTypeExclude: pd.ExcludeHint(objectContentTypeField),
+		externalRefs:       pd.In[objectExternalRefField],
+		externalRefLike:    likeHint(pd, objectExternalRefField),
+		externalRefExclude: pd.ExcludeHint(objectExternalRefField),
+		tags:               pd.MapContainsHint(objectTagsField),
+		metadata:           pd.MapContainsHint(objectMetadataField),
 	}
-	if p, ok := likeEscape(pd.KeyPrefix); ok {
+	prefix, contains, suffix := pd.PatternLiterals(objectKeyField)
+	if p, ok := likeEscape(prefix); ok {
 		h.prefix = &p
-		h.rawPrefix = pd.KeyPrefix
+		h.rawPrefix = prefix
 	}
-	if p, ok := likeEscape(pd.KeyContains); ok {
+	if p, ok := likeEscape(contains); ok {
 		h.substr = &p
 	}
-	if pd.ContentTypeEq != "" {
-		v := pd.ContentTypeEq
-		h.contentType = &v
+	if p, ok := likeEscape(suffix); ok {
+		h.suffix = &p
 	}
-	if p, ok := likeEscape(pd.ContentTypePrefix); ok {
-		h.contentTypePrefix = &p
-	}
-	if len(pd.TagsEq) > 0 {
-		h.tags = encodeMap(pd.TagsEq)
-	}
-	if len(pd.MetadataEq) > 0 {
-		h.metadata = encodeMap(pd.MetadataEq)
-	}
+	gte, lte := pd.TimeHint(objectCreatedAtField)
+	h.createdGTE, h.createdLTE = pgTimestamptz(gte), pgTimestamptz(lte)
 	return h
 }
 
+// likeHint is the one LIKE pattern a column without its own prefix, substring
+// and suffix parameters takes: the first of the three pushed, escaped. One
+// pattern, since "p%s" for a prefix and a suffix together would reject a value
+// where the two overlap.
+func likeHint(pd cel.Pushdown, field string) *string {
+	prefix, contains, suffix := pd.PatternLiterals(field)
+	if p, ok := likeEscape(prefix); ok {
+		pat := p + "%"
+		return &pat
+	}
+	if p, ok := likeEscape(contains); ok {
+		pat := "%" + p + "%"
+		return &pat
+	}
+	if p, ok := likeEscape(suffix); ok {
+		pat := "%" + p
+		return &pat
+	}
+	return nil
+}
+
+func pgTimestamptz(t *time.Time) pgtype.Timestamptz {
+	if t == nil {
+		return pgtype.Timestamptz{}
+	}
+	return pgtype.Timestamptz{Time: *t, Valid: true}
+}
+
 // objectHints is the SQL-expressible subset of an object filter, in the shape
-// the ListObjects query takes. The zero value narrows nothing.
+// search_object_ids (147) takes. The zero value narrows nothing. Patterns are
+// LIKE-escaped; a prefix, substring or suffix is the bare literal.
 type objectHints struct {
-	state             *string // text: search_object_ids (078) answers an unknown state itself
-	prefix            *string
-	substr            *string
-	contentType       *string
-	contentTypePrefix *string
-	tags              []byte // jsonb object for `tags @>`; nil = no predicate
-	metadata          []byte // jsonb object for `metadata @>`
+	// states reach the function as text: it (147) drops the ones the enum
+	// does not hold, so the adapter must neither drop nor normalise them.
+	states       []string
+	stateExclude []string
+
+	paths       []string
+	prefix      *string
+	substr      *string
+	suffix      *string
+	pathExclude []string
+
+	contentTypes       []string
+	contentTypeLike    *string
+	contentTypeExclude []string
+
+	externalRefs       []string
+	externalRefLike    *string
+	externalRefExclude []string
+
+	tags     []byte // jsonb object for `tags @>`; nil = no predicate
+	metadata []byte // jsonb object for `metadata @>`
+
+	createdGTE pgtype.Timestamptz
+	createdLTE pgtype.Timestamptz
+
 	// rawPrefix is prefix before escaping, kept to narrow it further.
 	rawPrefix string
 	// level and delimiter cut a folder listing to one level (089); raw, not

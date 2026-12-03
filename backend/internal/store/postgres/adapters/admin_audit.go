@@ -161,22 +161,32 @@ func (r *AuditRepoV2) List(ctx context.Context, args admindomain.ListAuditArgs) 
 
 	// Optional predicates are NULL to opt out; list_audit_entry_ids (086)
 	// adds only those set. CEL pushdown (audith.applyAuditPushdown)
-	// populates ActionEq / ActionPrefix / AtGTE / AtLTE; the in-memory CEL
-	// pass after the fetch is still authoritative for correctness.
-	rows, err := r.q.ListAuditEntries(ctx,
-		strPtrNonEmpty(args.ActorSubject),
-		pgUUIDOptional(args.ActorTenantID),
-		pgUUIDOptional(args.TrailTenantID),
-		strPtrNonEmpty(args.ActionEq),
-		likePrefixOrNil(args.ActionPrefix),
-		tsOptional(args.AtGTE),
-		tsOptional(args.AtLTE),
-		nilIfNone(args.Facets.Planes),
-		isErrorOf(args.Facets.Outcomes),
-		nilIfNone(args.Facets.Services),
-		order.Field, order.Desc, afterValue, afterID,
-		pageSize,
-	)
+	// populates ActionEq / ActionPrefix / AtGTE / AtLTE and the column hints
+	// (148); the in-memory CEL pass after the fetch is still authoritative.
+	h := args.Hints
+	rows, err := r.q.ListAuditEntries(ctx, sqlc.ListAuditEntriesParams{
+		ActorSubject:    strPtrNonEmpty(args.ActorSubject),
+		ActorTenantID:   pgUUIDOptional(args.ActorTenantID),
+		TrailTenantID:   pgUUIDOptional(args.TrailTenantID),
+		ActionEq:        strPtrNonEmpty(args.ActionEq),
+		ActionPrefix:    likePrefixOrNil(args.ActionPrefix),
+		AtGte:           tsOptional(args.AtGTE),
+		AtLte:           tsOptional(args.AtLTE),
+		Audiences:       nilIfNone(args.Facets.Planes),
+		IsError:         isErrorOf(args.Facets.Outcomes),
+		Services:        nilIfNone(args.Facets.Services),
+		OrderBy:         order.Field,
+		SortDesc:        order.Desc,
+		AfterValue:      afterValue,
+		AfterID:         afterID,
+		PageSize:        pageSize,
+		InColumns:       nilIfNone(h.InColumns),
+		InValues:        nilIfNone(h.InValues),
+		LikeColumns:     nilIfNone(h.LikeColumns),
+		LikePatterns:    nilIfNone(h.LikePatterns),
+		ExcludeColumns:  nilIfNone(h.ExcludeColumns),
+		ExcludePatterns: nilIfNone(h.ExcludePatterns),
+	})
 	if err != nil {
 		return nil, "", fmt.Errorf("list audit entries: %w", err)
 	}
@@ -209,12 +219,14 @@ func (r *AuditRepoV2) CountFacets(ctx context.Context, args admindomain.ListAudi
 	subject, actor, trail := strPtrNonEmpty(args.ActorSubject), pgUUIDOptional(args.ActorTenantID), pgUUIDOptional(args.TrailTenantID)
 	actionEq, actionPrefix := strPtrNonEmpty(args.ActionEq), likePrefixOrNil(args.ActionPrefix)
 	gte, lte := tsOptional(args.AtGTE), tsOptional(args.AtLTE)
+	hints := args.Hints
 
 	var out []admindomain.AuditFacetCount
 	byPlane := args.Facets
 	byPlane.Planes = nil
 	p := of(byPlane)
-	planes, err := r.q.CountAuditByAudience(ctx, subject, actor, trail, actionEq, actionPrefix, gte, lte, p.planes, p.isError, p.services)
+	planes, err := r.q.CountAuditByAudience(ctx, subject, actor, trail, actionEq, actionPrefix, gte, lte, p.planes, p.isError, p.services,
+		hints.InColumns, hints.LikeColumns, hints.ExcludeColumns, hints.InValues, hints.LikePatterns, hints.ExcludePatterns)
 	if err != nil {
 		return nil, fmt.Errorf("count audit entries by plane: %w", err)
 	}
@@ -224,7 +236,8 @@ func (r *AuditRepoV2) CountFacets(ctx context.Context, args admindomain.ListAudi
 	byOutcome := args.Facets
 	byOutcome.Outcomes = nil
 	p = of(byOutcome)
-	outcomes, err := r.q.CountAuditByOutcome(ctx, subject, actor, trail, actionEq, actionPrefix, gte, lte, p.planes, p.isError, p.services)
+	outcomes, err := r.q.CountAuditByOutcome(ctx, subject, actor, trail, actionEq, actionPrefix, gte, lte, p.planes, p.isError, p.services,
+		hints.InColumns, hints.LikeColumns, hints.ExcludeColumns, hints.InValues, hints.LikePatterns, hints.ExcludePatterns)
 	if err != nil {
 		return nil, fmt.Errorf("count audit entries by outcome: %w", err)
 	}
@@ -238,7 +251,8 @@ func (r *AuditRepoV2) CountFacets(ctx context.Context, args admindomain.ListAudi
 	byService := args.Facets
 	byService.Services = nil
 	p = of(byService)
-	services, err := r.q.CountAuditByService(ctx, subject, actor, trail, actionEq, actionPrefix, gte, lte, p.planes, p.isError, p.services)
+	services, err := r.q.CountAuditByService(ctx, subject, actor, trail, actionEq, actionPrefix, gte, lte, p.planes, p.isError, p.services,
+		hints.InColumns, hints.LikeColumns, hints.ExcludeColumns, hints.InValues, hints.LikePatterns, hints.ExcludePatterns)
 	if err != nil {
 		return nil, fmt.Errorf("count audit entries by service: %w", err)
 	}

@@ -336,12 +336,12 @@ FROM list_object_prefixes(
 -- name: ListObjects :many
 -- The full CEL filter is still applied by the caller post-load; the
 -- nargs below are PUSHDOWN narrowing hints extracted from that CEL
--- (cel.ExtractObjectBranches; one call per branch) so the DB drops non-matching rows before
+-- (cel.ExtractPushdownBranches; one call per branch) so the DB drops non-matching rows before
 -- they cross the wire instead of fetching the whole namespace and
 -- filtering in Go. The post-load CEL pass stays authoritative, so
 -- over-fetching (a hint that's absent) only costs throughput, never
--- correctness. `prefix`, `substr` and `content_type_prefix` arrive
--- LIKE-escaped by the adapter (backslash, Postgres' default escape).
+-- correctness. Patterns arrive LIKE-escaped by the adapter (backslash,
+-- Postgres' default escape); search_object_ids (147) documents each.
 --
 -- Two steps in one statement. search_object_ids (029) picks the page's ids
 -- with the trigram and GIN indexes (026–028), which RLS would otherwise keep
@@ -366,23 +366,33 @@ LEFT JOIN buckets pb           ON pb.id = o.placement_bucket_id
 LEFT JOIN storage_backends psb ON psb.id = pb.backend_id
 WHERE o.id = ANY (ARRAY(
         SELECT search_object_ids(
-            sqlc.arg('tenant_id')::uuid,
-            sqlc.arg('collection')::text,
-            sqlc.narg('state')::text,
-            sqlc.narg('prefix')::text,
-            sqlc.narg('substr')::text,
-            sqlc.narg('content_type')::text,
-            sqlc.narg('content_type_prefix')::text,
-            sqlc.narg('tags_contains')::jsonb,
-            sqlc.narg('metadata_contains')::jsonb,
-            sqlc.narg('after_id')::uuid,
-            sqlc.arg('page_size')::integer,
-            sqlc.arg('live_only')::boolean,
-            sqlc.arg('order_by')::text,
-            sqlc.arg('sort_desc')::boolean,
-            sqlc.narg('after_value')::text,
-            sqlc.narg('level')::text,
-            sqlc.narg('delimiter')::text)))
+            p_tenant_id            => sqlc.arg('tenant_id')::uuid,
+            p_collection           => sqlc.arg('collection')::text,
+            p_states               => sqlc.narg('states')::text[],
+            p_state_exclude        => sqlc.narg('state_exclude')::text[],
+            p_paths                => sqlc.narg('paths')::text[],
+            p_prefix               => sqlc.narg('prefix')::text,
+            p_substr               => sqlc.narg('substr')::text,
+            p_suffix               => sqlc.narg('suffix')::text,
+            p_path_exclude         => sqlc.narg('path_exclude')::text[],
+            p_content_types        => sqlc.narg('content_types')::text[],
+            p_content_type_like    => sqlc.narg('content_type_like')::text,
+            p_content_type_exclude => sqlc.narg('content_type_exclude')::text[],
+            p_external_refs        => sqlc.narg('external_refs')::text[],
+            p_external_ref_like    => sqlc.narg('external_ref_like')::text,
+            p_external_ref_exclude => sqlc.narg('external_ref_exclude')::text[],
+            p_tags                 => sqlc.narg('tags_contains')::jsonb,
+            p_metadata             => sqlc.narg('metadata_contains')::jsonb,
+            p_created_gte          => sqlc.narg('created_gte')::timestamptz,
+            p_created_lte          => sqlc.narg('created_lte')::timestamptz,
+            p_after_id             => sqlc.narg('after_id')::uuid,
+            p_limit                => sqlc.arg('page_size')::integer,
+            p_live_only            => sqlc.arg('live_only')::boolean,
+            p_order                => sqlc.arg('order_by')::text,
+            p_desc                 => sqlc.arg('sort_desc')::boolean,
+            p_after_value          => sqlc.narg('after_value')::text,
+            p_level                => sqlc.narg('level')::text,
+            p_delimiter            => sqlc.narg('delimiter')::text)))
   AND o.tenant_id = sqlc.arg('tenant_id')::uuid
   AND o.collection_id = (
         SELECT c.id FROM collections c

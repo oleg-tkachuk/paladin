@@ -74,14 +74,14 @@ type Querier interface {
 	// moved can live.
 	CompleteStorageMigration(ctx context.Context, toState string, getWindow pgtype.Interval, tenantID pgtype.UUID, fromState string, attempts int32) (int64, error)
 	// How many entries of a listing came in on each plane: list_audit_entry_ids'
-	// predicates (100), without its order or cursor, grouped. The caller leaves
+	// predicates (100, 148), without its order or cursor, grouped. The caller leaves
 	// out the plane facet's own choices, so each count says what choosing that
 	// plane gives.
-	CountAuditByAudience(ctx context.Context, actorSubject *string, actorTenantID pgtype.UUID, trailTenantID pgtype.UUID, actionEq *string, actionPrefix *string, atGte pgtype.Timestamptz, atLte pgtype.Timestamptz, audiences []string, isError *bool, services []string) ([]CountAuditByAudienceRow, error)
+	CountAuditByAudience(ctx context.Context, actorSubject *string, actorTenantID pgtype.UUID, trailTenantID pgtype.UUID, actionEq *string, actionPrefix *string, atGte pgtype.Timestamptz, atLte pgtype.Timestamptz, audiences []string, isError *bool, services []string, inColumns []string, likeColumns []string, excludeColumns []string, inValues []string, likePatterns []string, excludePatterns []string) ([]CountAuditByAudienceRow, error)
 	// As CountAuditByAudience, by whether the call failed.
-	CountAuditByOutcome(ctx context.Context, actorSubject *string, actorTenantID pgtype.UUID, trailTenantID pgtype.UUID, actionEq *string, actionPrefix *string, atGte pgtype.Timestamptz, atLte pgtype.Timestamptz, audiences []string, isError *bool, services []string) ([]CountAuditByOutcomeRow, error)
+	CountAuditByOutcome(ctx context.Context, actorSubject *string, actorTenantID pgtype.UUID, trailTenantID pgtype.UUID, actionEq *string, actionPrefix *string, atGte pgtype.Timestamptz, atLte pgtype.Timestamptz, audiences []string, isError *bool, services []string, inColumns []string, likeColumns []string, excludeColumns []string, inValues []string, likePatterns []string, excludePatterns []string) ([]CountAuditByOutcomeRow, error)
 	// As CountAuditByAudience, by the service called (audit_service).
-	CountAuditByService(ctx context.Context, actorSubject *string, actorTenantID pgtype.UUID, trailTenantID pgtype.UUID, actionEq *string, actionPrefix *string, atGte pgtype.Timestamptz, atLte pgtype.Timestamptz, audiences []string, isError *bool, services []string) ([]CountAuditByServiceRow, error)
+	CountAuditByService(ctx context.Context, actorSubject *string, actorTenantID pgtype.UUID, trailTenantID pgtype.UUID, actionEq *string, actionPrefix *string, atGte pgtype.Timestamptz, atLte pgtype.Timestamptz, audiences []string, isError *bool, services []string, inColumns []string, likeColumns []string, excludeColumns []string, inValues []string, likePatterns []string, excludePatterns []string) ([]CountAuditByServiceRow, error)
 	//
 	// Every relation that holds a bucket under ON DELETE RESTRICT, counted in one
 	// round trip. The list is not a guess: it is the RESTRICT set as the schema
@@ -485,12 +485,12 @@ type Querier interface {
 	// reads those rows. ANY() keeps no order, so the caller sorts them by the
 	// same key.
 	//
-	// The action_eq / action_prefix / at_gte / at_lte predicates are populated
-	// by audith.applyAuditPushdown when the caller supplies a CEL filter whose
-	// top-level conjuncts the extractor recognises. The full CEL program ALWAYS
+	// The action_eq / action_prefix / at_gte / at_lte predicates and the column
+	// hints (148) are populated by audith.applyAuditPushdown from the conjuncts
+	// of the caller's CEL filter the shared pushdown recognises. The full CEL program ALWAYS
 	// still runs in-memory after this fetch, so pushdown only narrows the
 	// candidate set; correctness lives in the handler, not in this WHERE clause.
-	ListAuditEntries(ctx context.Context, actorSubject *string, actorTenantID pgtype.UUID, trailTenantID pgtype.UUID, actionEq *string, actionPrefix *string, atGte pgtype.Timestamptz, atLte pgtype.Timestamptz, audiences []string, isError *bool, services []string, orderBy string, sortDesc bool, afterValue *string, afterID pgtype.UUID, pageSize int32) ([]ListAuditEntriesRow, error)
+	ListAuditEntries(ctx context.Context, arg ListAuditEntriesParams) ([]ListAuditEntriesRow, error)
 	// A bucket's grants, oldest first.
 	ListBucketGrants(ctx context.Context, backendName string, bucketName string) ([]ListBucketGrantsRow, error)
 	ListBuckets(ctx context.Context, backendID *string, afterName *string, afterBackendID *string, pageSize int32) ([]ListBucketsRow, error)
@@ -623,12 +623,12 @@ type Querier interface {
 	ListObjectVersions(ctx context.Context, objectID pgtype.UUID, afterCreatedAt pgtype.Timestamptz, afterID pgtype.UUID, pageSize int32) ([]ListObjectVersionsRow, error)
 	// The full CEL filter is still applied by the caller post-load; the
 	// nargs below are PUSHDOWN narrowing hints extracted from that CEL
-	// (cel.ExtractObjectBranches; one call per branch) so the DB drops non-matching rows before
+	// (cel.ExtractPushdownBranches; one call per branch) so the DB drops non-matching rows before
 	// they cross the wire instead of fetching the whole namespace and
 	// filtering in Go. The post-load CEL pass stays authoritative, so
 	// over-fetching (a hint that's absent) only costs throughput, never
-	// correctness. `prefix`, `substr` and `content_type_prefix` arrive
-	// LIKE-escaped by the adapter (backslash, Postgres' default escape).
+	// correctness. Patterns arrive LIKE-escaped by the adapter (backslash,
+	// Postgres' default escape); search_object_ids (147) documents each.
 	//
 	// Two steps in one statement. search_object_ids (029) picks the page's ids
 	// with the trigram and GIN indexes (026–028), which RLS would otherwise keep
@@ -644,7 +644,7 @@ type Querier interface {
 	//
 	// The placement_* columns are the bucket each object's bytes are in (123,
 	// ADR-0051), by primary key; NULL on a PENDING row, and only there (132).
-	ListObjects(ctx context.Context, collection string, tenantID pgtype.UUID, state *string, prefix *string, substr *string, contentType *string, contentTypePrefix *string, tagsContains []byte, metadataContains []byte, afterID pgtype.UUID, pageSize int32, liveOnly bool, orderBy string, sortDesc bool, afterValue *string, level *string, delimiter *string) ([]ListObjectsRow, error)
+	ListObjects(ctx context.Context, arg ListObjectsParams) ([]ListObjectsRow, error)
 	// Oldest first. The cursor compares `>`, so paging walks forward in time.
 	ListOperations(ctx context.Context, tenantID pgtype.UUID, state *OperationState, afterID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, stateExclude []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]ListOperationsRow, error)
 	// Newest first, for a caller showing current activity. A separate query

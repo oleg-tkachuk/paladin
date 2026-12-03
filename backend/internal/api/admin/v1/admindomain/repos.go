@@ -336,9 +336,22 @@ type ListAuditArgs struct {
 	ActionPrefix string    // LIKE '<prefix>%'
 	AtGTE        time.Time // at >= AtGTE
 	AtLTE        time.Time // at <= AtLTE
+	// Hints are the rest of the filter's text predicates, which the list and
+	// its facet counts apply alike (audit_entry_hints_hold, 148).
+	Hints AuditColumnHints
 
 	// Facets narrows the listing apart from the filter.
 	Facets AuditFacets
+}
+
+// AuditColumnHints holds a filter's text predicates as parallel arrays: a
+// field (one audit_hint_value knows) with a value it must take, a LIKE
+// pattern it must match, or one it must match none of. Patterns are escaped.
+// A field with several values takes one of them; every pattern holds.
+type AuditColumnHints struct {
+	InColumns, InValues             []string
+	LikeColumns, LikePatterns       []string
+	ExcludeColumns, ExcludePatterns []string
 }
 
 // ─── Quota repository ───────────────────────────────────────────────────────

@@ -26,6 +26,15 @@ WHERE ($1::text IS NULL OR actor_subject = $1::text)
   AND ($8::text[] IS NULL OR actor_audience = ANY($8::text[]))
   AND ($9::boolean IS NULL OR (COALESCE(error_message, '') <> '') = $9::boolean)
   AND ($10::text[] IS NULL OR audit_service(action) = ANY($10::text[]))
+  -- Called only with hints to apply: it reads the whole row, so a count
+  -- with no filter must not pay for it on every entry.
+  AND (($11::text[] IS NULL
+        AND $12::text[] IS NULL
+        AND $13::text[] IS NULL)
+       OR audit_entry_hints_hold(audit_log,
+            $11::text[], $14::text[],
+            $12::text[], $15::text[],
+            $13::text[], $16::text[]))
 GROUP BY actor_audience
 `
 
@@ -35,10 +44,10 @@ type CountAuditByAudienceRow struct {
 }
 
 // How many entries of a listing came in on each plane: list_audit_entry_ids'
-// predicates (100), without its order or cursor, grouped. The caller leaves
+// predicates (100, 148), without its order or cursor, grouped. The caller leaves
 // out the plane facet's own choices, so each count says what choosing that
 // plane gives.
-func (q *Queries) CountAuditByAudience(ctx context.Context, actorSubject *string, actorTenantID pgtype.UUID, trailTenantID pgtype.UUID, actionEq *string, actionPrefix *string, atGte pgtype.Timestamptz, atLte pgtype.Timestamptz, audiences []string, isError *bool, services []string) ([]CountAuditByAudienceRow, error) {
+func (q *Queries) CountAuditByAudience(ctx context.Context, actorSubject *string, actorTenantID pgtype.UUID, trailTenantID pgtype.UUID, actionEq *string, actionPrefix *string, atGte pgtype.Timestamptz, atLte pgtype.Timestamptz, audiences []string, isError *bool, services []string, inColumns []string, likeColumns []string, excludeColumns []string, inValues []string, likePatterns []string, excludePatterns []string) ([]CountAuditByAudienceRow, error) {
 	rows, err := q.db.Query(ctx, countAuditByAudience,
 		actorSubject,
 		actorTenantID,
@@ -50,6 +59,12 @@ func (q *Queries) CountAuditByAudience(ctx context.Context, actorSubject *string
 		audiences,
 		isError,
 		services,
+		inColumns,
+		likeColumns,
+		excludeColumns,
+		inValues,
+		likePatterns,
+		excludePatterns,
 	)
 	if err != nil {
 		return nil, err
@@ -84,6 +99,15 @@ WHERE ($1::text IS NULL OR actor_subject = $1::text)
   AND ($8::text[] IS NULL OR actor_audience = ANY($8::text[]))
   AND ($9::boolean IS NULL OR (COALESCE(error_message, '') <> '') = $9::boolean)
   AND ($10::text[] IS NULL OR audit_service(action) = ANY($10::text[]))
+  -- Called only with hints to apply: it reads the whole row, so a count
+  -- with no filter must not pay for it on every entry.
+  AND (($11::text[] IS NULL
+        AND $12::text[] IS NULL
+        AND $13::text[] IS NULL)
+       OR audit_entry_hints_hold(audit_log,
+            $11::text[], $14::text[],
+            $12::text[], $15::text[],
+            $13::text[], $16::text[]))
 GROUP BY 1
 `
 
@@ -93,7 +117,7 @@ type CountAuditByOutcomeRow struct {
 }
 
 // As CountAuditByAudience, by whether the call failed.
-func (q *Queries) CountAuditByOutcome(ctx context.Context, actorSubject *string, actorTenantID pgtype.UUID, trailTenantID pgtype.UUID, actionEq *string, actionPrefix *string, atGte pgtype.Timestamptz, atLte pgtype.Timestamptz, audiences []string, isError *bool, services []string) ([]CountAuditByOutcomeRow, error) {
+func (q *Queries) CountAuditByOutcome(ctx context.Context, actorSubject *string, actorTenantID pgtype.UUID, trailTenantID pgtype.UUID, actionEq *string, actionPrefix *string, atGte pgtype.Timestamptz, atLte pgtype.Timestamptz, audiences []string, isError *bool, services []string, inColumns []string, likeColumns []string, excludeColumns []string, inValues []string, likePatterns []string, excludePatterns []string) ([]CountAuditByOutcomeRow, error) {
 	rows, err := q.db.Query(ctx, countAuditByOutcome,
 		actorSubject,
 		actorTenantID,
@@ -105,6 +129,12 @@ func (q *Queries) CountAuditByOutcome(ctx context.Context, actorSubject *string,
 		audiences,
 		isError,
 		services,
+		inColumns,
+		likeColumns,
+		excludeColumns,
+		inValues,
+		likePatterns,
+		excludePatterns,
 	)
 	if err != nil {
 		return nil, err
@@ -139,6 +169,15 @@ WHERE ($1::text IS NULL OR actor_subject = $1::text)
   AND ($8::text[] IS NULL OR actor_audience = ANY($8::text[]))
   AND ($9::boolean IS NULL OR (COALESCE(error_message, '') <> '') = $9::boolean)
   AND ($10::text[] IS NULL OR audit_service(action) = ANY($10::text[]))
+  -- Called only with hints to apply: it reads the whole row, so a count
+  -- with no filter must not pay for it on every entry.
+  AND (($11::text[] IS NULL
+        AND $12::text[] IS NULL
+        AND $13::text[] IS NULL)
+       OR audit_entry_hints_hold(audit_log,
+            $11::text[], $14::text[],
+            $12::text[], $15::text[],
+            $13::text[], $16::text[]))
 GROUP BY 1
 `
 
@@ -148,7 +187,7 @@ type CountAuditByServiceRow struct {
 }
 
 // As CountAuditByAudience, by the service called (audit_service).
-func (q *Queries) CountAuditByService(ctx context.Context, actorSubject *string, actorTenantID pgtype.UUID, trailTenantID pgtype.UUID, actionEq *string, actionPrefix *string, atGte pgtype.Timestamptz, atLte pgtype.Timestamptz, audiences []string, isError *bool, services []string) ([]CountAuditByServiceRow, error) {
+func (q *Queries) CountAuditByService(ctx context.Context, actorSubject *string, actorTenantID pgtype.UUID, trailTenantID pgtype.UUID, actionEq *string, actionPrefix *string, atGte pgtype.Timestamptz, atLte pgtype.Timestamptz, audiences []string, isError *bool, services []string, inColumns []string, likeColumns []string, excludeColumns []string, inValues []string, likePatterns []string, excludePatterns []string) ([]CountAuditByServiceRow, error) {
 	rows, err := q.db.Query(ctx, countAuditByService,
 		actorSubject,
 		actorTenantID,
@@ -160,6 +199,12 @@ func (q *Queries) CountAuditByService(ctx context.Context, actorSubject *string,
 		audiences,
 		isError,
 		services,
+		inColumns,
+		likeColumns,
+		excludeColumns,
+		inValues,
+		likePatterns,
+		excludePatterns,
 	)
 	if err != nil {
 		return nil, err
@@ -266,8 +311,38 @@ WHERE id = ANY (ARRAY(
             $12::boolean,
             $13::text,
             $14::uuid,
-            $15::integer)))
+            $15::integer,
+            $16::text[],
+            $17::text[],
+            $18::text[],
+            $19::text[],
+            $20::text[],
+            $21::text[])))
 `
+
+type ListAuditEntriesParams struct {
+	ActorSubject    *string            `json:"actor_subject"`
+	ActorTenantID   pgtype.UUID        `json:"actor_tenant_id"`
+	TrailTenantID   pgtype.UUID        `json:"trail_tenant_id"`
+	ActionEq        *string            `json:"action_eq"`
+	ActionPrefix    *string            `json:"action_prefix"`
+	AtGte           pgtype.Timestamptz `json:"at_gte"`
+	AtLte           pgtype.Timestamptz `json:"at_lte"`
+	Audiences       []string           `json:"audiences"`
+	IsError         *bool              `json:"is_error"`
+	Services        []string           `json:"services"`
+	OrderBy         string             `json:"order_by"`
+	SortDesc        bool               `json:"sort_desc"`
+	AfterValue      *string            `json:"after_value"`
+	AfterID         pgtype.UUID        `json:"after_id"`
+	PageSize        int32              `json:"page_size"`
+	InColumns       []string           `json:"in_columns"`
+	InValues        []string           `json:"in_values"`
+	LikeColumns     []string           `json:"like_columns"`
+	LikePatterns    []string           `json:"like_patterns"`
+	ExcludeColumns  []string           `json:"exclude_columns"`
+	ExcludePatterns []string           `json:"exclude_patterns"`
+}
 
 type ListAuditEntriesRow struct {
 	AuditLog AuditLog `json:"audit_log"`
@@ -278,28 +353,34 @@ type ListAuditEntriesRow struct {
 // reads those rows. ANY() keeps no order, so the caller sorts them by the
 // same key.
 //
-// The action_eq / action_prefix / at_gte / at_lte predicates are populated
-// by audith.applyAuditPushdown when the caller supplies a CEL filter whose
-// top-level conjuncts the extractor recognises. The full CEL program ALWAYS
+// The action_eq / action_prefix / at_gte / at_lte predicates and the column
+// hints (148) are populated by audith.applyAuditPushdown from the conjuncts
+// of the caller's CEL filter the shared pushdown recognises. The full CEL program ALWAYS
 // still runs in-memory after this fetch, so pushdown only narrows the
 // candidate set; correctness lives in the handler, not in this WHERE clause.
-func (q *Queries) ListAuditEntries(ctx context.Context, actorSubject *string, actorTenantID pgtype.UUID, trailTenantID pgtype.UUID, actionEq *string, actionPrefix *string, atGte pgtype.Timestamptz, atLte pgtype.Timestamptz, audiences []string, isError *bool, services []string, orderBy string, sortDesc bool, afterValue *string, afterID pgtype.UUID, pageSize int32) ([]ListAuditEntriesRow, error) {
+func (q *Queries) ListAuditEntries(ctx context.Context, arg ListAuditEntriesParams) ([]ListAuditEntriesRow, error) {
 	rows, err := q.db.Query(ctx, listAuditEntries,
-		actorSubject,
-		actorTenantID,
-		trailTenantID,
-		actionEq,
-		actionPrefix,
-		atGte,
-		atLte,
-		audiences,
-		isError,
-		services,
-		orderBy,
-		sortDesc,
-		afterValue,
-		afterID,
-		pageSize,
+		arg.ActorSubject,
+		arg.ActorTenantID,
+		arg.TrailTenantID,
+		arg.ActionEq,
+		arg.ActionPrefix,
+		arg.AtGte,
+		arg.AtLte,
+		arg.Audiences,
+		arg.IsError,
+		arg.Services,
+		arg.OrderBy,
+		arg.SortDesc,
+		arg.AfterValue,
+		arg.AfterID,
+		arg.PageSize,
+		arg.InColumns,
+		arg.InValues,
+		arg.LikeColumns,
+		arg.LikePatterns,
+		arg.ExcludeColumns,
+		arg.ExcludePatterns,
 	)
 	if err != nil {
 		return nil, err

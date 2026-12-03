@@ -679,23 +679,33 @@ LEFT JOIN buckets pb           ON pb.id = o.placement_bucket_id
 LEFT JOIN storage_backends psb ON psb.id = pb.backend_id
 WHERE o.id = ANY (ARRAY(
         SELECT search_object_ids(
-            $2::uuid,
-            $1::text,
-            $3::text,
-            $4::text,
-            $5::text,
-            $6::text,
-            $7::text,
-            $8::jsonb,
-            $9::jsonb,
-            $10::uuid,
-            $11::integer,
-            $12::boolean,
-            $13::text,
-            $14::boolean,
-            $15::text,
-            $16::text,
-            $17::text)))
+            p_tenant_id            => $2::uuid,
+            p_collection           => $1::text,
+            p_states               => $3::text[],
+            p_state_exclude        => $4::text[],
+            p_paths                => $5::text[],
+            p_prefix               => $6::text,
+            p_substr               => $7::text,
+            p_suffix               => $8::text,
+            p_path_exclude         => $9::text[],
+            p_content_types        => $10::text[],
+            p_content_type_like    => $11::text,
+            p_content_type_exclude => $12::text[],
+            p_external_refs        => $13::text[],
+            p_external_ref_like    => $14::text,
+            p_external_ref_exclude => $15::text[],
+            p_tags                 => $16::jsonb,
+            p_metadata             => $17::jsonb,
+            p_created_gte          => $18::timestamptz,
+            p_created_lte          => $19::timestamptz,
+            p_after_id             => $20::uuid,
+            p_limit                => $21::integer,
+            p_live_only            => $22::boolean,
+            p_order                => $23::text,
+            p_desc                 => $24::boolean,
+            p_after_value          => $25::text,
+            p_level                => $26::text,
+            p_delimiter            => $27::text)))
   AND o.tenant_id = $2::uuid
   AND o.collection_id = (
         SELECT c.id FROM collections c
@@ -703,6 +713,36 @@ WHERE o.id = ANY (ARRAY(
            AND c.name = $1::text)
 ORDER BY o.id
 `
+
+type ListObjectsParams struct {
+	Collection         string             `json:"collection"`
+	TenantID           pgtype.UUID        `json:"tenant_id"`
+	States             []string           `json:"states"`
+	StateExclude       []string           `json:"state_exclude"`
+	Paths              []string           `json:"paths"`
+	Prefix             *string            `json:"prefix"`
+	Substr             *string            `json:"substr"`
+	Suffix             *string            `json:"suffix"`
+	PathExclude        []string           `json:"path_exclude"`
+	ContentTypes       []string           `json:"content_types"`
+	ContentTypeLike    *string            `json:"content_type_like"`
+	ContentTypeExclude []string           `json:"content_type_exclude"`
+	ExternalRefs       []string           `json:"external_refs"`
+	ExternalRefLike    *string            `json:"external_ref_like"`
+	ExternalRefExclude []string           `json:"external_ref_exclude"`
+	TagsContains       []byte             `json:"tags_contains"`
+	MetadataContains   []byte             `json:"metadata_contains"`
+	CreatedGte         pgtype.Timestamptz `json:"created_gte"`
+	CreatedLte         pgtype.Timestamptz `json:"created_lte"`
+	AfterID            pgtype.UUID        `json:"after_id"`
+	PageSize           int32              `json:"page_size"`
+	LiveOnly           bool               `json:"live_only"`
+	OrderBy            string             `json:"order_by"`
+	SortDesc           bool               `json:"sort_desc"`
+	AfterValue         *string            `json:"after_value"`
+	Level              *string            `json:"level"`
+	Delimiter          *string            `json:"delimiter"`
+}
 
 type ListObjectsRow struct {
 	Object                  Object  `json:"object"`
@@ -716,12 +756,12 @@ type ListObjectsRow struct {
 
 // The full CEL filter is still applied by the caller post-load; the
 // nargs below are PUSHDOWN narrowing hints extracted from that CEL
-// (cel.ExtractObjectBranches; one call per branch) so the DB drops non-matching rows before
+// (cel.ExtractPushdownBranches; one call per branch) so the DB drops non-matching rows before
 // they cross the wire instead of fetching the whole namespace and
 // filtering in Go. The post-load CEL pass stays authoritative, so
 // over-fetching (a hint that's absent) only costs throughput, never
-// correctness. `prefix`, `substr` and `content_type_prefix` arrive
-// LIKE-escaped by the adapter (backslash, Postgres' default escape).
+// correctness. Patterns arrive LIKE-escaped by the adapter (backslash,
+// Postgres' default escape); search_object_ids (147) documents each.
 //
 // Two steps in one statement. search_object_ids (029) picks the page's ids
 // with the trigram and GIN indexes (026–028), which RLS would otherwise keep
@@ -737,25 +777,35 @@ type ListObjectsRow struct {
 //
 // The placement_* columns are the bucket each object's bytes are in (123,
 // ADR-0051), by primary key; NULL on a PENDING row, and only there (132).
-func (q *Queries) ListObjects(ctx context.Context, collection string, tenantID pgtype.UUID, state *string, prefix *string, substr *string, contentType *string, contentTypePrefix *string, tagsContains []byte, metadataContains []byte, afterID pgtype.UUID, pageSize int32, liveOnly bool, orderBy string, sortDesc bool, afterValue *string, level *string, delimiter *string) ([]ListObjectsRow, error) {
+func (q *Queries) ListObjects(ctx context.Context, arg ListObjectsParams) ([]ListObjectsRow, error) {
 	rows, err := q.db.Query(ctx, listObjects,
-		collection,
-		tenantID,
-		state,
-		prefix,
-		substr,
-		contentType,
-		contentTypePrefix,
-		tagsContains,
-		metadataContains,
-		afterID,
-		pageSize,
-		liveOnly,
-		orderBy,
-		sortDesc,
-		afterValue,
-		level,
-		delimiter,
+		arg.Collection,
+		arg.TenantID,
+		arg.States,
+		arg.StateExclude,
+		arg.Paths,
+		arg.Prefix,
+		arg.Substr,
+		arg.Suffix,
+		arg.PathExclude,
+		arg.ContentTypes,
+		arg.ContentTypeLike,
+		arg.ContentTypeExclude,
+		arg.ExternalRefs,
+		arg.ExternalRefLike,
+		arg.ExternalRefExclude,
+		arg.TagsContains,
+		arg.MetadataContains,
+		arg.CreatedGte,
+		arg.CreatedLte,
+		arg.AfterID,
+		arg.PageSize,
+		arg.LiveOnly,
+		arg.OrderBy,
+		arg.SortDesc,
+		arg.AfterValue,
+		arg.Level,
+		arg.Delimiter,
 	)
 	if err != nil {
 		return nil, err

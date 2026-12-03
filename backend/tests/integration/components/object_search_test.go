@@ -29,12 +29,15 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 )
 
+// searchIDsLimit is more ids than any test here seeds.
+const searchIDsLimit = 1000
+
 // searchIDs calls search_object_ids with only a tags predicate.
 func searchIDs(t *testing.T, ctx context.Context, pool *pgxpool.Pool, tenant uuid.UUID, collection, tags string) ([]uuid.UUID, error) {
 	t.Helper()
 	rows, err := pool.Query(ctx,
-		`SELECT search_object_ids($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, 1000, false, 'id', false, $11, $12, $13)`,
-		tenant, collection, nil, nil, nil, nil, nil, tags, nil, nil, nil, nil, nil)
+		`SELECT search_object_ids(p_tenant_id => $1, p_collection => $2, p_tags => $3::jsonb, p_limit => $4)`,
+		tenant, collection, tags, searchIDsLimit)
 	if err != nil {
 		return nil, err
 	}

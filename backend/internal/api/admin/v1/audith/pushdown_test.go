@@ -1,8 +1,12 @@
 package audith
 
 import (
+	"reflect"
+	"slices"
 	"testing"
 	"time"
+
+	celpkg "github.com/oleg-tkachuk/paladin/backend/internal/filter/cel"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/admindomain"
 )
@@ -40,5 +44,48 @@ func TestApplyAuditPushdown(t *testing.T) {
 				t.Errorf("args = %+v, want %+v", got, tc.want)
 			}
 		})
+	}
+}
+
+// The rest of a filter's text predicates reach SQL as column hints, laid out
+// as audit_entry_hints_hold reads them.
+func TestApplyAuditPushdownColumnHints(t *testing.T) {
+	for _, tc := range []struct {
+		filter string
+		want   admindomain.AuditColumnHints
+	}{
+		{`resource_name == "x"`, admindomain.AuditColumnHints{
+			InColumns: []string{"resource_name"}, InValues: []string{"x"}}},
+		{`actor_audience in ["admin", "data"]`, admindomain.AuditColumnHints{
+			InColumns: []string{"actor_audience", "actor_audience"}, InValues: []string{"admin", "data"}}},
+		{`!action.startsWith("/admin.") && source_ip != ""`, admindomain.AuditColumnHints{
+			ExcludeColumns: []string{"action", "source_ip"}, ExcludePatterns: []string{"/admin.%", ""}}},
+		{`user_agent.endsWith("curl") && search.contains("bucket_x")`, admindomain.AuditColumnHints{
+			LikeColumns: []string{"user_agent", "search"}, LikePatterns: []string{"%curl", `%bucket\_x%`}}},
+		{`size(request_id) <= 2`, admindomain.AuditColumnHints{
+			ExcludeColumns: []string{"request_id"}, ExcludePatterns: []string{"___%"}}},
+		// actor_tenant_id is not a hint field: the filter's nil UUID for a
+		// NULL tenant is not what the column holds.
+		{`actor_tenant_id != "x"`, admindomain.AuditColumnHints{}},
+		{`is_error`, admindomain.AuditColumnHints{}},
+	} {
+		t.Run(tc.filter, func(t *testing.T) {
+			var got admindomain.ListAuditArgs
+			applyAuditPushdown(&got, tc.filter)
+			if !reflect.DeepEqual(got.Hints, tc.want) {
+				t.Errorf("hints = %+v, want %+v", got.Hints, tc.want)
+			}
+		})
+	}
+}
+
+// Every hint field is a string field of the schema the filter compiles
+// against, so a misspelled one is caught here rather than narrowing nothing.
+func TestHintFieldsAreAuditLogStringFields(t *testing.T) {
+	fields := celpkg.AuditLogSchema.Fields()
+	for _, f := range HintFields() {
+		if !slices.Contains(fields, f) {
+			t.Errorf("hint field %q is not an AuditLogSchema field", f)
+		}
 	}
 }

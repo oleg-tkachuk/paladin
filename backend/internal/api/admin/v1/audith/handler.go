@@ -252,25 +252,78 @@ func resumeAfter(order keyset.Order, page []admindomain.AuditEntry, i int, next 
 	return ""
 }
 
+// AuditLogSchema fields the pushdown fills a predicate of its own for.
+const (
+	auditFieldActorSubject = "actor_subject"
+	auditFieldAction       = "action"
+	auditFieldAt           = "at"
+)
+
+// auditHintFields are the AuditLogSchema text fields audit_hint_value (148)
+// answers, spelled as both name them; a field it does not know narrows
+// nothing. actor_tenant_id is left out: the filter sees a NULL tenant as the
+// nil UUID, which the column does not hold.
+var auditHintFields = []string{
+	auditFieldAction, auditFieldActorSubject, "actor_audience", "resource_name",
+	"request_id", "source_ip", "relayed_by", "user_agent", "search",
+}
+
+// HintFields are the fields the audit filter narrows on through
+// audit_hint_value (148), which must answer every one of them.
+func HintFields() []string { return slices.Clone(auditHintFields) }
+
 // applyAuditPushdown extracts the SQL-expressible subset of the CEL
 // filter and stamps the recognised predicates onto args. A parse
 // failure is silently swallowed: the in-memory CEL eval will hit the
 // same expression next and surface the error there. The full CEL
 // program ALWAYS still runs after the SQL fetch — pushdown only
 // narrows the candidate set, never replaces evaluation.
+//
+// One conjunction, not branches: the facet counts are one query per facet
+// over these predicates, and overlapping branches cannot be summed.
 func applyAuditPushdown(args *admindomain.ListAuditArgs, filter string) {
 	if filter == "" {
 		return
 	}
-	pd, err := celpkg.ExtractAuditPushdown(filter)
+	pd, err := celpkg.ExtractPushdown(celpkg.AuditLogSchema, filter)
 	if err != nil {
 		return
 	}
-	fillOpen(&args.ActorSubject, pd.ActorSubjectEq)
-	fillOpen(&args.ActionEq, pd.ActionEq)
-	fillOpen(&args.ActionPrefix, pd.ActionPrefix)
-	fillOpenTime(&args.AtGTE, pd.AtGTE)
-	fillOpenTime(&args.AtLTE, pd.AtLTE)
+	if values := pd.In[auditFieldActorSubject]; len(values) == 1 {
+		fillOpen(&args.ActorSubject, values[0])
+	}
+	if values := pd.In[auditFieldAction]; len(values) == 1 {
+		fillOpen(&args.ActionEq, values[0])
+	}
+	if prefix, _, _ := pd.PatternLiterals(auditFieldAction); prefix != "" {
+		fillOpen(&args.ActionPrefix, prefix)
+	}
+	gte, lte := pd.TimeHint(auditFieldAt)
+	if gte != nil {
+		fillOpenTime(&args.AtGTE, *gte)
+	}
+	if lte != nil {
+		fillOpenTime(&args.AtLTE, *lte)
+	}
+	args.Hints = auditColumnHints(pd)
+}
+
+// auditColumnHints lays pd's text predicates out as audit_entry_hints_hold
+// takes them.
+func auditColumnHints(pd celpkg.Pushdown) admindomain.AuditColumnHints {
+	var h admindomain.AuditColumnHints
+	for _, field := range auditHintFields {
+		for _, v := range pd.In[field] {
+			h.InColumns, h.InValues = append(h.InColumns, field), append(h.InValues, v)
+		}
+		for _, pat := range pd.LikePatterns(field) {
+			h.LikeColumns, h.LikePatterns = append(h.LikeColumns, field), append(h.LikePatterns, pat)
+		}
+		for _, pat := range pd.ExcludeHint(field) {
+			h.ExcludeColumns, h.ExcludePatterns = append(h.ExcludeColumns, field), append(h.ExcludePatterns, pat)
+		}
+	}
+	return h
 }
 
 // fillOpen sets *dst to v when the request left it open.
