@@ -183,6 +183,9 @@ func (p *Pushdown) recognise(c celast.CallExpr, schema *Schema) {
 			p.recogniseBound(c, schema, false)
 		}
 
+	case fnMatches:
+		p.recogniseMatches(c, schema)
+
 	case fnStartsWith, fnContains, fnEndsWith:
 		field, lit, ok := patternOperand(c, schema)
 		if !ok {

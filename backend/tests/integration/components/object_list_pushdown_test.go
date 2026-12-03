@@ -19,7 +19,8 @@ import (
 )
 
 // What the object walker never pushed — exclusions, endsWith, a set of keys,
-// size(), external_ref, a created_at range — reaches search_object_ids (147).
+// size(), the literals a `matches` demands, external_ref, a created_at range
+// — reaches search_object_ids (147).
 // Hidden rows sort ahead of the kept one and the page holds one row, so only a
 // SQL predicate puts the kept row on it: the CEL pass alone would return an
 // empty first page.
@@ -68,6 +69,8 @@ func TestListObjects_PushesTheSharedWalkersPredicates(t *testing.T) {
 		fmt.Sprintf(`key == %q || key == "nowhere"`, pushdownKeptKey),
 		`key.startsWith("z/kept_")`,
 		`size(key) > 7`,
+		`key.matches("kept_1%")`,
+		`key.matches("^z/.*\\.bin$")`,
 		`content_type != "text/plain"`,
 		`content_type.endsWith("/octet-stream")`,
 		`!content_type.startsWith("text/")`,
