@@ -402,43 +402,28 @@ the same commit. Treat this file like a runtime invariant.
 
 ### Event dispatcher: charge and audit events — adoption check
 
-- **Status:** Deferred (producer wiring and its tests SHIPPED; only adoption
-  remains — `tests/integration/{lifecycle,tenant}_events_test.go`,
-  `event_fanout_test.go` and each handler's own tests cover the producers)
-- **State as of 2026-05-10:** Producer wiring complete across
-  every handler class that today's customer surface needs:
-    - **Lifecycle classes** (always-on): tenant / bucket /
-      collection / quota / object / backend. Pattern in
-      `internal/api/admin/v1/tenanth/handler.go::EventProducer`,
-      reused across the sibling handlers; admin pod
-      wiring in `build_listeners_admin.go`, api pod wiring
-      in `build_listeners_api.go::apiEvents`. Event
-      classes: `paladin.{tenant,bucket,collection,quota,object}.*`
-      and `paladin.backend.credentials_rotated`.
-    - **Cross-cutting classes** (opt-in): capability charge
-      + audit-log mirror, both gated on cfg.Dispatcher
-      toggles (`charge_events_enabled` /
-      `audit_mirror_enabled`, default OFF). Adapters in
-      `internal/app/{charge_emitter,audit_mirror}.go`
-      bridge `*worker.EventRecorder` to
-      `auth.ChargeEventEmitter` and
-      `middleware.AuditMirrorEmitter`. Event classes:
-      `paladin.capability.{charged,refunded}` and
-      `paladin.audit.<action>`.
-    - **Not applicable:** `policy` event class — the data-
-      plane policy handler is read-only; Cedar policy
-      mutations go through parent `*.updated` events.
+- **Status:** Deferred, narrowed 2026-12-03. Producers, their cost and their
+  chart keys are done: `charge_event_cardinality_test.go` and
+  `audit_mirror_cardinality_test.go` pin one `event_outbox` row per charge,
+  refund or audited admin call with a tenant (subscribed or not), and one
+  delivery per subscription whose filter takes it;
+  `config.dispatcher.{charge_events_enabled,audit_mirror_enabled}` are in the
+  chart's values. The audit mirror is the admin plane's only: the data plane
+  emits `paladin.object.*` itself and the IAM plane mirrors nothing.
+- **Reason:** Nobody consumes these classes yet. The dev cluster records
+  charge events with no subscription to receive them, so the volume a real
+  subscriber sees, and what it does to the outbox loop, is unmeasured.
 - **What's left:**
-  - **Adoption check** — once a real subscriber needs charge
-    or audit events, flip `cfg.Dispatcher.ChargeEventsEnabled`
-    / `audit_mirror_enabled` per overlay and verify the
-    expected fan-out volume against operator expectations.
-    Both default OFF; subscribers MUST add a CEL filter on
-    their EventSubscription so a noisy tenant doesn't drown
-    the dispatcher's outbox loop.
-- **Trigger to do:** the first customer that flips charge /
-  audit events on — validate the cardinality assumption holds
-  for their tenant.
+  - Measure fan-out volume against the first real subscriber's tenant.
+  - The outbox loop claims globally in `created_at` order with no per-tenant
+    share, so one tenant's charge burst delays every tenant's events. Decide
+    whether that needs fairness once the volume is known.
+  - A subscription with an empty filter takes every class, these included;
+    nothing refuses or warns about it. Decide whether an empty filter should
+    exclude the opt-in classes.
+- **Definition of Done:** a subscriber runs against these classes on a real
+  tenant with its volume measured, and the two decisions above are made.
+- **Blockers:** the first subscriber.
 
 ### Event dispatcher: per-tenant Kafka topic prefix
 

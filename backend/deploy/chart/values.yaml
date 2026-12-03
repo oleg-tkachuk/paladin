@@ -1178,6 +1178,15 @@ config:
     base_backoff: 5s
     max_backoff: 1h
     default_max_attempts: 5
+    # Opt-in event classes. Each charge, and each audited admin call with a
+    # tenant, records one outbox row whether or not anyone subscribes, and
+    # reaches every subscription whose filter takes it — so a subscription
+    # to these classes should filter on `type` (or tenant) rather than take
+    # everything.
+    #   charge_events_enabled: paladin.capability.charged / .refunded
+    #   audit_mirror_enabled:  paladin.audit.<action>, admin plane only
+    charge_events_enabled: false
+    audit_mirror_enabled: false
     # One switch per sink kind. Off: the admin API refuses an enabled
     # subscription of the kind, its deliveries fail, none of its brokers is
     # dialed, and the health page shows it off by configuration.

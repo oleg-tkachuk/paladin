@@ -407,7 +407,7 @@ var unsetKnobAllowlist = map[string]string{
 	"worker.jobs.housekeeping.hard_delete_after":      "0 disables the hard-deleter; opt-in per deploy",
 	"worker.jobs.housekeeping.hard_delete_batch_size": "unused while hard_delete_after is 0",
 	"dispatcher.charge_events_enabled":                "opt-in billing signal",
-	"dispatcher.audit_mirror_enabled":                 "set per deploy; the chart's overlay turns it on",
+	"dispatcher.audit_mirror_enabled":                 "opt-in per deploy; no overlay in this repository turns it on",
 	"admin.tenants.slug_reservation_period":           "absent (nil) keeps a retired slug until an operator releases it",
 
 	// Whole blocks already recorded as schema gaps by schemaGapAllowlist.

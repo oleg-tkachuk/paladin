@@ -20,15 +20,19 @@ import (
 //
 // Cardinality warning lives at the wiring site (only constructed
 // when cfg.Dispatcher.AuditMirrorEnabled is true). Subscribers MUST
-// CEL-filter — every successful mutation across api / admin / iam
-// fires through here, so an unfiltered NATS / HTTP sink will get
-// the full mutation rate of the cluster.
+// CEL-filter — every audited admin-plane call with a tenant fires
+// through here, failed ones included, so an unfiltered NATS / HTTP sink
+// gets the admin plane's full call rate. Only the admin plane mirrors:
+// the data plane's writes emit their own paladin.object.* events, and the
+// IAM plane mirrors nothing.
 type auditMirror struct {
 	dispatcher eventDispatcher
 	log        *zap.Logger
 }
 
-func newAuditMirror(d *worker.EventRecorder, l *zap.Logger) middleware.AuditMirrorEmitter {
+// NewAuditMirror wires the mirror onto d, or returns nil when d is nil.
+// Exported so the integration suite drives the adapter the app wires.
+func NewAuditMirror(d *worker.EventRecorder, l *zap.Logger) middleware.AuditMirrorEmitter {
 	if d == nil {
 		return nil
 	}
@@ -36,14 +40,13 @@ func newAuditMirror(d *worker.EventRecorder, l *zap.Logger) middleware.AuditMirr
 }
 
 // optionalAuditMirror returns a wired emitter when the toggle is on
-// AND the dispatcher is non-nil, else nil. Single helper so admin /
-// api / iam wiring sites read the same way: pass cfg + dispatcher,
-// get either an emitter or nil. AuditWithMirror handles nil natively.
+// AND the dispatcher is non-nil, else nil: pass cfg + dispatcher, get
+// either an emitter or nil. AuditWithMirror handles nil natively.
 func optionalAuditMirror(enabled bool, d *worker.EventRecorder, l *zap.Logger) middleware.AuditMirrorEmitter {
 	if !enabled {
 		return nil
 	}
-	return newAuditMirror(d, l)
+	return NewAuditMirror(d, l)
 }
 
 // EmitAuditedTx fans out one paladin.audit.<action> event per AuditEntry
