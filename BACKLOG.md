@@ -581,7 +581,7 @@ the same commit. Treat this file like a runtime invariant.
   (the bucket browser's collection list, tenant `labels` entries),
   2026-11-07 (disjunctions across fields), 2026-12-02 (negation, `endsWith`)
   and 2026-12-03 (exclusions; derived and mapped fields; string `size()`;
-  objects and audit on the shared walk).
+  objects and audit on the shared walk; literals a `matches` demands).
 - **Reason:** The filterable list RPCs extract the SQL-expressible subset of
   the caller's CEL (`cel.ExtractPushdown`) and hand it to the query, so
   `filter` selects from the table rather than from whichever page the cursor
@@ -619,9 +619,14 @@ the same commit. Treat this file like a runtime invariant.
   column hints audit_entry_hints_hold applies to the list and its facet counts
   alike (148). Audit takes one conjunction, not branches, since the counts
   cannot sum overlapping ones.
+  As of 2026-12-03 a `matches` pushes the literals every match of its pattern
+  carries — the longest run of its top-level sequence, and a prefix or suffix
+  where it anchors at the start or end of the text — into the startsWith,
+  contains and endsWith slots; the pattern itself never reaches SQL, since RE2
+  and Postgres regular expressions differ.
   What still reaches only the in-memory pass:
-  `matches` (RE2 and Postgres regex differ), a map's `size` and other
-  functions, int ranges (an object's `size_bytes`), audit's `is_error` and
+  the rest of a `matches` (alternations, classes, case-insensitive runs), a
+  map's `size` and other functions, int ranges (an object's `size_bytes`), audit's `is_error` and
   `actor_tenant_id`, an object's `committed_at`, and
   `updated_at` — which is left out
   on purpose rather than forgotten, since a mutable column pushed into the query can exclude a row
