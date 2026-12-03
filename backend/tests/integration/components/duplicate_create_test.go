@@ -141,3 +141,42 @@ func TestCreateBucketOnUnknownBackendStaysAConflict(t *testing.T) {
 		t.Error("an unregistered backend must not read as AlreadyExists")
 	}
 }
+
+// A duplicate is answered without raising the unique violation: raised, it
+// aborts the caller's transaction (25P02) and logs an ERROR in Postgres for
+// what is an ordinary answer — the e2e suite registers its shared bucket once
+// per spec and filled the database log with them.
+func TestCreateBucketTwiceInATxLeavesItUsable(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := startPostgres(t)
+	repo := adapters.NewBucketRepoV2(sqlc.New(pool), pool)
+
+	tenant, _ := mkTenant(t, ctx, pool, "shared")
+	backendID := "be-" + uuid.New().String()[:8]
+	mustExec(t, ctx, pool,
+		`INSERT INTO storage_backends (name, kind, provider, endpoint, region)
+		 VALUES ($1, 's3-compatible', 'garage', 'http://x.invalid:3900', 'us-east-1')`,
+		backendID)
+	b := admindomain.Bucket{
+		BackendID:     backendID,
+		BucketName:    "bk-" + uuid.New().String()[:8],
+		OwnerTenantID: tenant,
+		Region:        "us-east-1",
+	}
+	if err := repo.Create(ctx, b); err != nil {
+		t.Fatalf("first create: %v", err)
+	}
+
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := repo.CreateTx(ctx, tx, b); !errors.Is(err, admindomain.ErrAlreadyExists) {
+		t.Fatalf("second create = %v, want ErrAlreadyExists", err)
+	}
+	if _, err := tx.Exec(ctx, `SELECT 1`); err != nil {
+		t.Fatalf("the transaction is unusable after a duplicate: %v", err)
+	}
+}
