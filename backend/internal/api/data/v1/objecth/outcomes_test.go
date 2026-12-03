@@ -7,10 +7,12 @@ import (
 	"time"
 	"uuid"
 
+	"connectrpc.com/connect/v2"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 	"go.uber.org/zap/zaptest/observer"
 
+	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
 )
 
@@ -206,5 +208,22 @@ func TestObjectLookupOutcomeLevels(t *testing.T) {
 				t.Errorf("object_id = %q, want %q", got, tc.objectID)
 			}
 		})
+	}
+}
+
+// A lookup's miss reaches the caller as NotFound with the sentinel kept, and
+// is marked as an answer so the RPC failure log does not count it as one.
+func TestLookupMissIsAnAnswer(t *testing.T) {
+	h := &Handler{repo: &findRepo{err: ErrObjectNotFound}, policy: allowAll{}}
+	_, err := h.LookupObject(purgeCtx(uuid.New()), "docs", "reports/a.txt")
+	if connect.CodeOf(err) != connect.CodeNotFound || !errors.Is(err, ErrObjectNotFound) {
+		t.Fatalf("err = %v, want NotFound wrapping ErrObjectNotFound", err)
+	}
+	if !rpcerr.Answered(err) {
+		t.Error("a lookup miss is not marked as an answer")
+	}
+	h = &Handler{repo: &findRepo{err: errors.New("connection refused")}, policy: allowAll{}}
+	if _, err := h.LookupObject(purgeCtx(uuid.New()), "docs", "k"); rpcerr.Answered(err) {
+		t.Error("a store failure is marked as an answer")
 	}
 }

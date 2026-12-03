@@ -210,6 +210,7 @@ const (
 	msgRPCFailed   = "rpc failed"
 	msgRPCRefused  = "rpc refused"
 	msgRPCRejected = "rpc rejected"
+	msgRPCAnswered = "rpc answered"
 )
 
 // outcomeOf is how a failed call is logged: its message and its level, by
@@ -240,9 +241,16 @@ func outcomeOf(code connect.Code, err error) (string, zapcore.Level) {
 	// browser that probes an endpoint without a token. A refusal the server
 	// decided on as a rule of the whole API — a request string holding NUL —
 	// is logged as a refusal all the same.
+	//
+	// A handler may mark such an error as the answer to what was asked
+	// (rpcerr.Answer) — a lookup's "nothing at that key" — which is routine
+	// enough for debug. Only here: the mark cannot quiet the codes above.
 	default:
 		if rpcerr.Refused(err) {
 			return msgRPCRefused, zapcore.WarnLevel
+		}
+		if rpcerr.Answered(err) {
+			return msgRPCAnswered, zapcore.DebugLevel
 		}
 		return msgRPCRejected, zapcore.InfoLevel
 	}

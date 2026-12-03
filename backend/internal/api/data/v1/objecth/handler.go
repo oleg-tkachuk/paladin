@@ -1653,6 +1653,9 @@ func (h *Handler) LookupObject(ctx context.Context, collection, key string) (out
 			"collection and key are both required")
 	}
 	obj, err := h.repo.FindByPath(ctx, tenantID, collection, key)
+	if errors.Is(err, ErrObjectNotFound) {
+		return nil, rpcerr.New(connect.CodeNotFound, lookupMiss{err})
+	}
 	if err != nil {
 		return nil, objectLookupError(err)
 	}
