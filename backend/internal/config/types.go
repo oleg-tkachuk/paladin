@@ -742,11 +742,10 @@ type Dispatcher struct {
 	// paladin.capability.refunded per refund that returns spend, naming
 	// the charge it returns from. Default OFF —
 	// every chargeable RPC fires, so the cardinality multiplies the
-	// outbox volume by the per-tenant request rate. Subscribers MUST
-	// set a CEL filter pinning `type == "paladin.capability.charged"`
-	// (filter variables are bare; `kind` is only "capability") or drop
-	// the events at the broker before flipping this on for a noisy
-	// tenant. Each delivery is a CloudEvents 1.0 envelope whose data
+	// outbox volume by the per-tenant request rate. Only a subscription
+	// whose CEL filter matches them receives them — an empty filter does
+	// not (eventtype.OptIn); `type == "paladin.capability.charged"` or
+	// `kind == "capability"` does (filter variables are bare). Each delivery is a CloudEvents 1.0 envelope whose data
 	// carries the amount as a google.type.Money object.
 	ChargeEventsEnabled bool `yaml:"charge_events_enabled" json:"charge_events_enabled"`
 
@@ -755,7 +754,8 @@ type Dispatcher struct {
 	// compliance pipelines that already accept high-volume event
 	// streams. Even noisier than ChargeEventsEnabled because every
 	// mutation is logged; only flip on with a downstream consumer
-	// already in place.
+	// already in place. Like charges, an opt-in class: an empty
+	// subscription filter does not receive it.
 	AuditMirrorEnabled bool `yaml:"audit_mirror_enabled" json:"audit_mirror_enabled"`
 
 	// Sinks switches each kind of sink an event subscription delivers to;

@@ -142,7 +142,9 @@ var defaultEventEvaluator = cel.NewEvaluator()
 
 // subscriptionMatches reports whether evt satisfies sub's CEL filter,
 // evaluated against cel.EventEnvelopeSchema. An empty filter matches every
-// event (the EventSubscription contract: "empty → all events"). A filter that
+// event except the opt-in classes (eventtype.OptIn: charges, refunds, the
+// audit mirror), which a subscription receives only through a filter that
+// matches them — the EventSubscription contract. A filter that
 // fails to compile or evaluate is treated as NON-matching (fail-closed) and
 // logged loudly: the write path validates filters (see eventsubh.Create/
 // Update), so this only fires on a filter stored before that validation
@@ -150,6 +152,12 @@ var defaultEventEvaluator = cel.NewEvaluator()
 // fanning out events the operator meant to exclude.
 func (d *Dispatcher) subscriptionMatches(sub admindomain.EventSubscription, evt Event) bool {
 	if sub.CELFilter == "" {
+		if eventtype.OptIn(evt.Type) {
+			d.log().Debug("opt-in event skipped for a subscription with no filter",
+				zap.String("subscription_id", sub.SubscriptionID.String()),
+				zap.String("event_type", evt.Type))
+			return false
+		}
 		return true
 	}
 	eval := d.Filter

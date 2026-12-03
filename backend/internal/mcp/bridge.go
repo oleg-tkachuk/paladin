@@ -869,10 +869,11 @@ type validateCELArgs struct {
 // EventSubscription mutating args. Sink is a discriminated union: only
 // one of {http_url, kafka_brokers+kafka_topic, sqs_queue_url+sqs_region}
 // should be populated per call. The CEL filter is validated server-side
-// against EventEnvelope; empty = receive all events for the tenant.
+// against EventEnvelope; empty = receive all events for the tenant but the
+// opt-in classes (charges, refunds, the audit mirror).
 type createSubscriptionArgs struct {
 	TenantID string `json:"tenant_id" jsonschema:"tenant UUID or slug"`
-	Filter   string `json:"filter,omitempty" jsonschema:"CEL filter against EventEnvelope; empty = all events"`
+	Filter   string `json:"filter,omitempty" jsonschema:"CEL filter against EventEnvelope; empty = all events except charges, refunds and paladin.audit.*"`
 	Disabled bool   `json:"disabled,omitempty" jsonschema:"true to create in disabled state"`
 
 	// HTTP sink
@@ -1012,7 +1013,7 @@ func registerWriteTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 	// could redirect production webhooks if uncaught.
 	addTool(s, filter, &mcpsdk.Tool{
 		Name:        "paladin_create_subscription",
-		Description: "Create an event subscription for a tenant. Sink is one of HTTP / Kafka / SQS. CEL filter is validated against EventEnvelope; empty = all events.",
+		Description: "Create an event subscription for a tenant. Sink is one of HTTP / Kafka / SQS. CEL filter is validated against EventEnvelope; empty = all events except charges, refunds and paladin.audit.*.",
 	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in createSubscriptionArgs) (*mcpsdk.CallToolResult, any, error) {
 		sub, err := buildEventSubscription(in)
 		if err != nil {

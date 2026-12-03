@@ -45,6 +45,11 @@ refunded by the server, so it emits both. Both carry the same `data`:
 A subscriber summing spend adds each `charged` amount and subtracts each
 `refunded` one; a charge may be refunded in parts, each its own event.
 
+Both are opt-in classes, as is the audit mirror's `paladin.audit.*`: a
+subscription with an empty filter does not receive them, so turning them on
+floods no sink that did not ask. Name them in the filter —
+`kind == "capability"` — to receive them.
+
 A subscription's CEL filter sees `type`, `tenant_id`, `resource_name`,
 `actor_subject`, `kind` (the class alone: `object`, `capability`),
 `severity_level` and the other envelope fields as bare names —

@@ -18,6 +18,7 @@ import (
 	"github.com/nats-io/nkeys"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/admindomain"
+	"github.com/oleg-tkachuk/paladin/backend/internal/eventtype"
 )
 
 func TestKindFromType(t *testing.T) {
@@ -131,6 +132,11 @@ func TestSubscribersFilterMatch(t *testing.T) {
 		{"non-matching type drops", `type == "paladin.object.deleted"`, Event{Type: "paladin.object.uploaded"}, 0},
 		{"matching type queues", `type == "paladin.object.uploaded"`, Event{Type: "paladin.object.uploaded"}, 1},
 		{"empty filter matches all", "", Event{Type: "paladin.tenant.created"}, 1},
+		// Opt-in classes reach only a subscription whose filter names them.
+		{"empty filter skips a charge", "", Event{Type: eventtype.CapabilityCharged}, 0},
+		{"empty filter skips a refund", "", Event{Type: eventtype.CapabilityRefunded}, 0},
+		{"empty filter skips the audit mirror", "", Event{Type: eventtype.AuditPrefix + "update_tenant"}, 0},
+		{"audit mirror by kind queues", `kind == "audit"`, Event{Type: eventtype.AuditPrefix + "update_tenant"}, 1},
 		{"kind derived from type matches", `kind == "object"`, Event{Type: "paladin.object.uploaded"}, 1},
 		{"kind derived (collection) matches", `kind == "collection"`, Event{Type: "paladin.collection.created"}, 1},
 		{"kind mismatch drops", `kind == "bucket"`, Event{Type: "paladin.object.uploaded"}, 0},

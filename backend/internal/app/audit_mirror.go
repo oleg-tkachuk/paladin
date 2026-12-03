@@ -9,6 +9,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/admindomain"
+	"github.com/oleg-tkachuk/paladin/backend/internal/eventtype"
 	"github.com/oleg-tkachuk/paladin/backend/internal/middleware"
 	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
 )
@@ -19,10 +20,10 @@ import (
 // auth / middleware packages can't import directly without cycles.
 //
 // Cardinality warning lives at the wiring site (only constructed
-// when cfg.Dispatcher.AuditMirrorEnabled is true). Subscribers MUST
-// CEL-filter — every audited admin-plane call with a tenant fires
-// through here, failed ones included, so an unfiltered NATS / HTTP sink
-// gets the admin plane's full call rate. Only the admin plane mirrors:
+// when cfg.Dispatcher.AuditMirrorEnabled is true): every audited
+// admin-plane call with a tenant fires through here, failed ones
+// included. Only a subscription whose filter matches paladin.audit.*
+// receives them; an empty filter does not (eventtype.OptIn). Only the admin plane mirrors:
 // the data plane's writes emit their own paladin.object.* events, and the
 // IAM plane mirrors nothing.
 type auditMirror struct {
@@ -130,7 +131,7 @@ func auditEventType(action string) string {
 	if i := strings.LastIndexByte(action, '/'); i >= 0 {
 		method = action[i+1:]
 	}
-	return "paladin.audit." + snakeCase(method)
+	return eventtype.AuditPrefix + snakeCase(method)
 }
 
 // snakeCase lowers + inserts underscores at uppercase boundaries.

@@ -47,3 +47,16 @@ const CapabilityCharged = "paladin.capability.charged"
 // that returns spend, naming the charge it returns from, so a subscriber
 // summing CapabilityCharged events can take it back out.
 const CapabilityRefunded = "paladin.capability.refunded"
+
+// AuditPrefix begins the type of every event the audit mirror emits:
+// "paladin.audit." followed by the audited action, snake_cased.
+const AuditPrefix = "paladin.audit."
+
+// OptIn reports whether typ is of a class a subscription receives only by
+// naming it in its filter: charges, refunds and the audit mirror, each one
+// event per call. A subscription with an empty filter takes every other
+// event, so turning these classes on never floods a sink that did not ask.
+func OptIn(typ string) bool {
+	return typ == CapabilityCharged || typ == CapabilityRefunded ||
+		(len(typ) > len(AuditPrefix) && typ[:len(AuditPrefix)] == AuditPrefix)
+}

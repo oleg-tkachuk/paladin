@@ -728,13 +728,20 @@ func TestDispatcher_ConcurrentRunnersUseSkipLocked(t *testing.T) {
 // helper stays narrow (its sink_config is HTTP-shaped).
 func (f *dispatcherFixture) seedNATSSubscription(t *testing.T, tenant uuid.UUID, url, subject string) uuid.UUID {
 	t.Helper()
+	return f.seedFilteredNATSSubscription(t, tenant, url, subject, "")
+}
+
+// seedFilteredNATSSubscription is seedNATSSubscription with a CEL filter: an
+// opt-in event class reaches only a subscription whose filter names it.
+func (f *dispatcherFixture) seedFilteredNATSSubscription(t *testing.T, tenant uuid.UUID, url, subject, filter string) uuid.UUID {
+	t.Helper()
 	cfg, _ := json.Marshal(map[string]any{"url": url, "subject": subject})
 	subID := uuid.New()
 	if _, err := f.h.PoolMigrate.Exec(context.Background(),
 		`INSERT INTO event_subscriptions
 		   (id, tenant_id, cel_filter, sink_kind, sink_config, disabled)
-		 VALUES ($1, $2, '', 'nats', $3, false)`,
-		subID, tenant, cfg,
+		 VALUES ($1, $2, $3, 'nats', $4, false)`,
+		subID, tenant, filter, cfg,
 	); err != nil {
 		t.Fatalf("seed nats sub: %v", err)
 	}

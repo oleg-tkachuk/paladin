@@ -632,7 +632,7 @@ export function SubscriptionEditorDialog({
             // kind is the class alone ("object"), and severity is one of
             // info / warning / critical — examples that compare either
             // to anything else validate and then match no event.
-            "Empty = all events. Examples: type == 'paladin.object.uploaded', kind == 'object' && severity_level >= 30. CEL evaluates against the EventEnvelope; every delivery is a CloudEvents 1.0 envelope."
+            "Empty = all events except charges, refunds and the audit mirror, which only a filter naming them receives. Examples: type == 'paladin.object.uploaded', kind == 'object' && severity_level >= 30. CEL evaluates against the EventEnvelope; every delivery is a CloudEvents 1.0 envelope."
           }
         >
           <Textarea
