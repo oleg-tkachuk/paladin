@@ -169,8 +169,8 @@ func TestAuditEventType(t *testing.T) {
 func TestAuditMirrorWiring(t *testing.T) {
 	d := worker.NewEventRecorder(nil) // non-nil; never recorded on here
 
-	if got := newAuditMirror(nil, zap.NewNop()); got != nil {
-		t.Errorf("newAuditMirror(nil) = %v, want nil", got)
+	if got := NewAuditMirror(nil, zap.NewNop()); got != nil {
+		t.Errorf("NewAuditMirror(nil) = %v, want nil", got)
 	}
 	if got := optionalAuditMirror(false, d, zap.NewNop()); got != nil {
 		t.Errorf("optionalAuditMirror(disabled) = %v, want nil", got)
