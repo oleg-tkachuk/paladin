@@ -143,8 +143,8 @@ func TestSearchObjectIDs_RefusesAnUnknownOrder(t *testing.T) {
 	seedBucketRow(t, ctx, admin)
 	seedCollectionFor(t, ctx, admin, tenant, "docs")
 	// Every hint unset; only the order is under test.
-	_, err := admin.Exec(ctx, `SELECT search_object_ids($1, 'docs', $2, $3, $4, $5, $6, $7, $8, $9, 10, false, $10, false, $11, NULL, NULL)`,
-		tenant, nil, nil, nil, nil, nil, nil, nil, nil, "path; DROP TABLE objects", nil)
+	_, err := admin.Exec(ctx, `SELECT search_object_ids(p_tenant_id => $1, p_collection => 'docs', p_limit => 10, p_order => $2)`,
+		tenant, "path; DROP TABLE objects")
 	if err == nil {
 		t.Fatal("an unknown order listed objects")
 	}

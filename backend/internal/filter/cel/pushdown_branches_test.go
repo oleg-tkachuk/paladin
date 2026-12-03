@@ -183,3 +183,30 @@ func likeMatches(pattern, v string) bool {
 	re.WriteString(`$`)
 	return regexp.MustCompile(re.String()).MatchString(v)
 }
+
+func TestPushdownBranchesSplitAMapEntryInList(t *testing.T) {
+	for expr, want := range map[string]int{
+		`tags['team'] in ['a', 'b']`:               1 + 1,
+		`tags['team'] in ['a', ''] `:               1,
+		`tags['team'] in []`:                       1,
+		`tags['team'] in [key]`:                    1,
+		`tags['team'] in ['a', 'b'] && key == "x"`: 1 + 1,
+	} {
+		branches, err := ExtractPushdownBranches(ObjectSchema, expr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(branches) != want {
+			t.Errorf("%s: %d branches %+v, want %d", expr, len(branches), branches, want)
+		}
+	}
+	branches, err := ExtractPushdownBranches(ObjectSchema, `tags['team'] in ['a', 'b']`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, value := range []string{"a", "b"} {
+		if got := branches[i].MapEq["tags"]["team"]; got != value {
+			t.Errorf("branch %d holds team=%q, want %q", i, got, value)
+		}
+	}
+}

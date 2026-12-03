@@ -623,12 +623,12 @@ type Querier interface {
 	ListObjectVersions(ctx context.Context, objectID pgtype.UUID, afterCreatedAt pgtype.Timestamptz, afterID pgtype.UUID, pageSize int32) ([]ListObjectVersionsRow, error)
 	// The full CEL filter is still applied by the caller post-load; the
 	// nargs below are PUSHDOWN narrowing hints extracted from that CEL
-	// (cel.ExtractObjectBranches; one call per branch) so the DB drops non-matching rows before
+	// (cel.ExtractPushdownBranches; one call per branch) so the DB drops non-matching rows before
 	// they cross the wire instead of fetching the whole namespace and
 	// filtering in Go. The post-load CEL pass stays authoritative, so
 	// over-fetching (a hint that's absent) only costs throughput, never
-	// correctness. `prefix`, `substr` and `content_type_prefix` arrive
-	// LIKE-escaped by the adapter (backslash, Postgres' default escape).
+	// correctness. Patterns arrive LIKE-escaped by the adapter (backslash,
+	// Postgres' default escape); search_object_ids (147) documents each.
 	//
 	// Two steps in one statement. search_object_ids (029) picks the page's ids
 	// with the trigram and GIN indexes (026–028), which RLS would otherwise keep
@@ -644,7 +644,7 @@ type Querier interface {
 	//
 	// The placement_* columns are the bucket each object's bytes are in (123,
 	// ADR-0051), by primary key; NULL on a PENDING row, and only there (132).
-	ListObjects(ctx context.Context, collection string, tenantID pgtype.UUID, state *string, prefix *string, substr *string, contentType *string, contentTypePrefix *string, tagsContains []byte, metadataContains []byte, afterID pgtype.UUID, pageSize int32, liveOnly bool, orderBy string, sortDesc bool, afterValue *string, level *string, delimiter *string) ([]ListObjectsRow, error)
+	ListObjects(ctx context.Context, arg ListObjectsParams) ([]ListObjectsRow, error)
 	// Oldest first. The cursor compares `>`, so paging walks forward in time.
 	ListOperations(ctx context.Context, tenantID pgtype.UUID, state *OperationState, afterID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, stateExclude []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]ListOperationsRow, error)
 	// Newest first, for a caller showing current activity. A separate query

@@ -13,12 +13,10 @@ import (
 
 // Pushdown is the SQL-expressible subset of a CEL filter over any Schema.
 //
-// ObjectPushdown and AuditPushdown came first and stayed: their schemas have
-// shapes worth special-casing (object state is an enum column, audit has
-// timestamp ranges). Everything else — buckets, backends, collections,
-// tenants, users, operations — wants the same three predicates over plain text
-// and boolean columns, and writing six near-identical walkers is how the two
-// that exist came to disagree about `_==_` argument order.
+// Every filterable list but audit reads it, objects included: objects once
+// had a walker of its own, which fell behind this one — no negation, no
+// exclusions, no endsWith — until it was retired. Writing near-identical
+// walkers is how two of them came to disagree about `_==_` argument order.
 //
 // The contract matches the other two: this only NARROWS the candidate set.
 // The full CEL program still runs over the fetched page, so a predicate that
@@ -528,6 +526,14 @@ func (p Pushdown) StringHint(field string) (in []string, like *string) {
 		like = &pat
 	}
 	return in, like
+}
+
+// PatternLiterals returns the raw startsWith, contains and endsWith literals
+// pushed for one text column, any of which may be "". Unlike StringHint it
+// keeps them apart and unescaped, for a query that takes each on its own and
+// escapes them itself.
+func (p Pushdown) PatternLiterals(field string) (prefix, contains, suffix string) {
+	return p.Prefix[field], p.Contains[field], p.Suffix[field]
 }
 
 // ExcludeHint returns the LIKE patterns one text column must match none of,

@@ -71,37 +71,30 @@ func TestObjectPushdown_PredicatesAreBoundToTheirOwnField(t *testing.T) {
 		"equality on another field":   `content_type == "text/plain"`,
 		"startsWith on another field": `content_type.startsWith("text/")`,
 		"contains on another field":   `content_type.contains("plain")`,
-		"startsWith on state":         `state.startsWith("AVAIL")`, // state takes equality only
 	} {
 		t.Run(name, func(t *testing.T) {
-			pd, err := ExtractObjectPushdown(expr)
+			pd, err := ExtractPushdown(ObjectSchema, expr)
 			if err != nil {
-				return
+				t.Fatal(err)
 			}
-			if pd.StateEq != "" {
-				t.Errorf("%s produced StateEq = %q", expr, pd.StateEq)
+			if pd.In["state"] != nil || pd.In["key"] != nil {
+				t.Errorf("%s produced a value set on state or key: %v", expr, pd.In)
 			}
-			if pd.KeyPrefix != "" {
-				t.Errorf("%s produced KeyPrefix = %q", expr, pd.KeyPrefix)
-			}
-			if pd.KeyContains != "" {
-				t.Errorf("%s produced KeyContains = %q", expr, pd.KeyContains)
+			if prefix, contains, _ := pd.PatternLiterals("key"); prefix != "" || contains != "" {
+				t.Errorf("%s produced key patterns %q, %q", expr, prefix, contains)
 			}
 		})
 	}
 
-	pd, err := ExtractObjectPushdown(`state == "AVAILABLE" && key.startsWith("a/") && key.contains("b")`)
+	pd, err := ExtractPushdown(ObjectSchema, `state == "AVAILABLE" && key.startsWith("a/") && key.contains("b")`)
 	if err != nil {
-		t.Fatalf("ExtractObjectPushdown: %v", err)
+		t.Fatalf("ExtractPushdown: %v", err)
 	}
-	if pd.StateEq != "AVAILABLE" {
-		t.Errorf("StateEq = %q, want AVAILABLE", pd.StateEq)
+	if got := pd.In["state"]; len(got) != 1 || got[0] != "AVAILABLE" {
+		t.Errorf("state values = %v, want [AVAILABLE]", got)
 	}
-	if pd.KeyPrefix != "a/" {
-		t.Errorf("KeyPrefix = %q, want a/", pd.KeyPrefix)
-	}
-	if pd.KeyContains != "b" {
-		t.Errorf("KeyContains = %q, want b", pd.KeyContains)
+	if prefix, contains, _ := pd.PatternLiterals("key"); prefix != "a/" || contains != "b" {
+		t.Errorf("key patterns = %q, %q, want a/, b", prefix, contains)
 	}
 }
 
@@ -119,15 +112,15 @@ func TestPushdown_RepeatedPredicatesKeepTheFirst(t *testing.T) {
 		t.Errorf("ActionPrefix = %q, want first", ap.ActionPrefix)
 	}
 
-	op, err := ExtractObjectPushdown(
-		`state == "FIRST" && state == "SECOND" && key.startsWith("a/") && key.startsWith("b/")`)
+	op, err := ExtractPushdown(ObjectSchema,
+		`state == "AVAILABLE" && state == "DELETED" && key.startsWith("a/") && key.startsWith("b/")`)
 	if err != nil {
-		t.Fatalf("ExtractObjectPushdown: %v", err)
+		t.Fatalf("ExtractPushdown: %v", err)
 	}
-	if op.StateEq != "FIRST" {
-		t.Errorf("StateEq = %q, want FIRST", op.StateEq)
+	if got := op.In["state"]; len(got) != 1 || got[0] != "AVAILABLE" {
+		t.Errorf("state values = %v, want [AVAILABLE]", got)
 	}
-	if op.KeyPrefix != "a/" {
-		t.Errorf("KeyPrefix = %q, want a/", op.KeyPrefix)
+	if prefix, _, _ := op.PatternLiterals("key"); prefix != "a/" {
+		t.Errorf("key prefix = %q, want a/", prefix)
 	}
 }

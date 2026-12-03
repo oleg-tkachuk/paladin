@@ -57,11 +57,44 @@ func pushdownDNF(e celast.Expr, schema *Schema) []Pushdown {
 			if args := e.AsCall().Args(); len(args) == 1 {
 				return negatedDNF(args[0], schema)
 			}
+		case "@in":
+			if branches, ok := mapEntryInDNF(e.AsCall(), schema); ok {
+				return branches
+			}
 		}
 	}
 	var p Pushdown
 	p.walk(e, schema)
 	return []Pushdown{p}
+}
+
+// mapEntryInDNF reads `m["k"] in ["a", "b"]` over a string map as the
+// disjunction of its equalities, one branch apiece: a containment holds one
+// pair, so a set of values for one key is several queries, not one. ok is
+// false for anything else, which the walk then reads as it would.
+func mapEntryInDNF(c celast.CallExpr, schema *Schema) ([]Pushdown, bool) {
+	args := c.Args()
+	if len(args) != 2 || args[1] == nil || args[1].Kind() != celast.ListKind {
+		return nil, false
+	}
+	if field, _, ok := mapEntry(args[0]); !ok || fieldType(schema, field) != typeStringMap {
+		return nil, false
+	}
+	elems := args[1].AsList().Elements()
+	if len(elems) == 0 || len(elems) > maxPushdownBranches {
+		return unconstrainedBranches(), true
+	}
+	out := make([]Pushdown, 0, len(elems))
+	for _, el := range elems {
+		var p Pushdown
+		if !p.recogniseMapEntry(args[0], el, schema) || p.empty() {
+			// A non-literal or an empty value: that arm narrows nothing, so
+			// neither does the disjunction.
+			return unconstrainedBranches(), true
+		}
+		out = append(out, p)
+	}
+	return out, true
 }
 
 // negatedDNF is the DNF of `!e`, by De Morgan's laws: a negated conjunction

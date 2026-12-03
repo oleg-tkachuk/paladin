@@ -14,14 +14,15 @@ import (
 // object_state; 078 takes the state as text.
 const beforeStateAsText = 77
 
-// The state parameter's type, as the catalogue has it.
+// The state parameter's type, as the catalogue has it: an enum before 078,
+// text from 078, and a set of text since 147.
 const (
-	stateParamEnum = "object_state"
-	stateParamText = "text"
+	stateParamEnum    = "object_state"
+	stateParamTextSet = "text[]"
 )
 
-// 078 changes the function's signature, so Up drops the old one rather than
-// leaving an overload beside it, and Down restores it the same way.
+// 078 and 147 change the function's signature, so Up drops the old one rather
+// than leaving an overload beside it, and Down restores it the same way.
 func TestSearchObjectIDsStateAsText(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -56,7 +57,7 @@ func TestSearchObjectIDsStateAsText(t *testing.T) {
 		}
 	}
 
-	want("up", stateParamText)
+	want("up", stateParamTextSet)
 	if err := goose.DownTo(db, ".", beforeStateAsText); err != nil {
 		t.Fatalf("migrate down to %d: %v", beforeStateAsText, err)
 	}
@@ -64,5 +65,5 @@ func TestSearchObjectIDsStateAsText(t *testing.T) {
 	if err := goose.Up(db, "."); err != nil {
 		t.Fatalf("migrate up: %v", err)
 	}
-	want("up again", stateParamText)
+	want("up again", stateParamTextSet)
 }
