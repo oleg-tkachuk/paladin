@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"uuid"
@@ -252,20 +253,23 @@ func resumeAfter(order keyset.Order, page []admindomain.AuditEntry, i int, next 
 	return ""
 }
 
-// AuditLogSchema fields the pushdown fills a predicate of its own for.
+// AuditLogSchema fields the pushdown names.
 const (
 	auditFieldActorSubject = "actor_subject"
 	auditFieldAction       = "action"
 	auditFieldAt           = "at"
+	auditFieldIsError      = "is_error"
+	auditFieldActorTenant  = "actor_tenant_id"
 )
 
-// auditHintFields are the AuditLogSchema text fields audit_hint_value (148)
+// auditHintFields are the AuditLogSchema fields audit_hint_value (150)
 // answers, spelled as both name them; a field it does not know narrows
-// nothing. actor_tenant_id is left out: the filter sees a NULL tenant as the
-// nil UUID, which the column does not hold.
+// nothing. It reads a NULL actor_tenant_id as the nil UUID and is_error as
+// "true" or "false", as the filter sees them.
 var auditHintFields = []string{
 	auditFieldAction, auditFieldActorSubject, "actor_audience", "resource_name",
 	"request_id", "source_ip", "relayed_by", "user_agent", "search",
+	auditFieldActorTenant, auditFieldIsError,
 }
 
 // HintFields are the fields the audit filter narrows on through
@@ -308,11 +312,14 @@ func applyAuditPushdown(args *admindomain.ListAuditArgs, filter string) {
 	args.Hints = auditColumnHints(pd)
 }
 
-// auditColumnHints lays pd's text predicates out as audit_entry_hints_hold
-// takes them.
+// auditColumnHints lays pd's predicates out as audit_entry_hints_hold takes
+// them: a bool as the text audit_hint_value spells it.
 func auditColumnHints(pd celpkg.Pushdown) admindomain.AuditColumnHints {
 	var h admindomain.AuditColumnHints
 	for _, field := range auditHintFields {
+		if b, ok := pd.BoolEq[field]; ok {
+			h.InColumns, h.InValues = append(h.InColumns, field), append(h.InValues, strconv.FormatBool(b))
+		}
 		for _, v := range pd.In[field] {
 			h.InColumns, h.InValues = append(h.InColumns, field), append(h.InValues, v)
 		}
@@ -344,17 +351,17 @@ func fillOpenTime(dst *time.Time, v time.Time) {
 // Kept private because the field names must match AuditLogSchema verbatim.
 func auditEntryRow(e admindomain.AuditEntry) map[string]any {
 	return map[string]any{
-		"actor_subject":   e.ActorSubject,
-		"actor_tenant_id": e.ActorTenantID.String(),
-		"actor_audience":  e.ActorAudience,
-		"action":          e.Action,
-		"resource_name":   e.ResourceName,
-		"request_id":      e.RequestID,
-		"source_ip":       e.SourceIP,
-		"relayed_by":      e.RelayedBy,
-		"user_agent":      e.UserAgent,
-		"at":              e.At,
-		"is_error":        e.ErrorMessage != "",
+		"actor_subject":       e.ActorSubject,
+		auditFieldActorTenant: e.ActorTenantID.String(),
+		"actor_audience":      e.ActorAudience,
+		"action":              e.Action,
+		"resource_name":       e.ResourceName,
+		"request_id":          e.RequestID,
+		"source_ip":           e.SourceIP,
+		"relayed_by":          e.RelayedBy,
+		"user_agent":          e.UserAgent,
+		"at":                  e.At,
+		auditFieldIsError:     e.ErrorMessage != "",
 		"search": celpkg.SearchText(e.Action, e.ActorSubject, e.ActorAudience,
 			e.ResourceName, e.RequestID, e.SourceIP, e.ErrorMessage, e.RelayedBy, e.UserAgent),
 	}

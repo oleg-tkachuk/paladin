@@ -64,10 +64,19 @@ func TestApplyAuditPushdownColumnHints(t *testing.T) {
 			LikeColumns: []string{"user_agent", "search"}, LikePatterns: []string{"%curl", `%bucket\_x%`}}},
 		{`size(request_id) <= 2`, admindomain.AuditColumnHints{
 			ExcludeColumns: []string{"request_id"}, ExcludePatterns: []string{"___%"}}},
-		// actor_tenant_id is not a hint field: the filter's nil UUID for a
-		// NULL tenant is not what the column holds.
-		{`actor_tenant_id != "x"`, admindomain.AuditColumnHints{}},
-		{`is_error`, admindomain.AuditColumnHints{}},
+		{`actor_tenant_id != "x"`, admindomain.AuditColumnHints{
+			ExcludeColumns: []string{"actor_tenant_id"}, ExcludePatterns: []string{"x"}}},
+		{`actor_tenant_id == "00000000-0000-0000-0000-000000000000"`, admindomain.AuditColumnHints{
+			InColumns: []string{"actor_tenant_id"}, InValues: []string{"00000000-0000-0000-0000-000000000000"}}},
+		// A bool is the text audit_hint_value spells it as.
+		{`is_error`, admindomain.AuditColumnHints{
+			InColumns: []string{"is_error"}, InValues: []string{"true"}}},
+		{`!is_error && resource_name == "x"`, admindomain.AuditColumnHints{
+			InColumns: []string{"resource_name", "is_error"}, InValues: []string{"x", "false"}}},
+		{`is_error == false`, admindomain.AuditColumnHints{
+			InColumns: []string{"is_error"}, InValues: []string{"false"}}},
+		// Not a predicate SQL can state: left to the CEL pass.
+		{`is_error || resource_name == "x"`, admindomain.AuditColumnHints{}},
 	} {
 		t.Run(tc.filter, func(t *testing.T) {
 			var got admindomain.ListAuditArgs
@@ -79,9 +88,9 @@ func TestApplyAuditPushdownColumnHints(t *testing.T) {
 	}
 }
 
-// Every hint field is a string field of the schema the filter compiles
-// against, so a misspelled one is caught here rather than narrowing nothing.
-func TestHintFieldsAreAuditLogStringFields(t *testing.T) {
+// Every hint field is a field of the schema the filter compiles against, so
+// a misspelled one is caught here rather than narrowing nothing.
+func TestHintFieldsAreAuditLogFields(t *testing.T) {
 	fields := celpkg.AuditLogSchema.Fields()
 	for _, f := range HintFields() {
 		if !slices.Contains(fields, f) {

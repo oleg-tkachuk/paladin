@@ -582,7 +582,8 @@ the same commit. Treat this file like a runtime invariant.
   2026-11-07 (disjunctions across fields), 2026-12-02 (negation, `endsWith`)
   and 2026-12-03 (exclusions; derived and mapped fields; string `size()`;
   objects and audit on the shared walk; literals a `matches` demands; an
-  object's `size_bytes`, `committed_at` and `updated_at`).
+  object's `size_bytes`, `committed_at` and `updated_at`; audit's
+  `actor_tenant_id` and `is_error`).
 - **Reason:** The filterable list RPCs extract the SQL-expressible subset of
   the caller's CEL (`cel.ExtractPushdown`) and hand it to the query, so
   `filter` selects from the table rather than from whichever page the cursor
@@ -629,15 +630,16 @@ the same commit. Treat this file like a runtime invariant.
   range (`f > n` is `f >= n + 1`), and objects narrow on it for `size_bytes`
   through search_object_ids (149), with `committed_at` and `updated_at`
   ranges. A mutable column is safe there: ListObjects reads the rows the CEL
-  pass checks in the statement that picked them.
+  pass checks in the statement that picked them. Audit's `actor_tenant_id`
+  (a NULL tenant read as the nil UUID) and `is_error` are column hints too
+  (150), so the outcome facet follows an `is_error` filter.
   What still reaches only the in-memory pass:
   the rest of a `matches` (alternations, classes, case-insensitive runs), a
   map's `size` and other functions, arithmetic in a bound
   (`size_bytes > 10 * 1024`), int ranges and `updated_at` on the other lists
-  (an operation's `failed_count`, a failed replica's `attempts`), and audit's
-  `is_error` and `actor_tenant_id`. A filter made entirely of those reads the
-  whole table one page at a time: correct (paging continues, no row is
-  dropped) and slow.
+  (an operation's `failed_count`, a failed replica's `attempts`). A filter
+  made entirely of those reads the whole table one page at a time: correct
+  (paging continues, no row is dropped) and slow.
 - **Definition of Done:** Either the walk covers the rest of the CEL surface
   each schema exposes, or the schemas stop exposing what no query can answer.
   Whatever is added must hold the invariant
