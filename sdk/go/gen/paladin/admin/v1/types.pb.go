@@ -2566,7 +2566,9 @@ type EventSubscription struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Name     string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	TenantId string                 `protobuf:"bytes,2,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
-	// CEL filter against EventEnvelope; empty → all events for the tenant.
+	// CEL filter against EventEnvelope; empty → all events for the tenant
+	// except the opt-in classes (paladin.capability.charged / .refunded and
+	// paladin.audit.*), which only a filter that matches them receives.
 	Filter          string                 `protobuf:"bytes,3,opt,name=filter,proto3" json:"filter,omitempty"`
 	Sink            *EventSink             `protobuf:"bytes,4,opt,name=sink,proto3" json:"sink,omitempty"`
 	Disabled        bool                   `protobuf:"varint,5,opt,name=disabled,proto3" json:"disabled,omitempty"`

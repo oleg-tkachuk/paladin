@@ -1342,7 +1342,9 @@ export type EventSubscription =
     tenantId: string;
 
     /**
-     * CEL filter against EventEnvelope; empty → all events for the tenant.
+     * CEL filter against EventEnvelope; empty → all events for the tenant
+     * except the opt-in classes (paladin.capability.charged / .refunded and
+     * paladin.audit.*), which only a filter that matches them receives.
      *
      * @generated from field: string filter = 3;
      */
