@@ -96,6 +96,11 @@ func TestAuditFilterHints_NarrowTheListAndItsCounts(t *testing.T) {
 				if c.Facet == admindomain.AuditFacetPlane && (c.Value != auth.AudienceAdmin || c.Count != 1) {
 					t.Errorf("plane count %s=%d, want only %s=1: the predicate did not reach SQL", c.Value, c.Count, auth.AudienceAdmin)
 				}
+				// Only the kept entry succeeded, so the outcome facet, which
+				// drops its own choice but not the filter, counts it alone.
+				if c.Facet == admindomain.AuditFacetOutcome && (c.Value != string(admindomain.AuditOutcomeOK) || c.Count != 1) {
+					t.Errorf("outcome count %s=%d, want only %s=1", c.Value, c.Count, admindomain.AuditOutcomeOK)
+				}
 			}
 			entries, _, err := h.ListAuditLog(asTenant, args, filter)
 			if err != nil {
