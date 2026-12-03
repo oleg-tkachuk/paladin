@@ -8,6 +8,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
 	"github.com/oleg-tkachuk/paladin/backend/tests/objectrow"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -349,4 +350,65 @@ func seedCollections(t *testing.T, ctx context.Context, pool *pgxpool.Pool, f fi
 func analyze(t *testing.T, ctx context.Context, pool *pgxpool.Pool, table string) {
 	t.Helper()
 	mustExec(t, ctx, pool, "ANALYZE "+table)
+}
+
+// The dispatcher's claims take work in turns across tenants: a walk over the
+// tenants with a backlog, one index probe per tenant, and each tenant's
+// oldest rows read from the same index. Without a tenant-leading index both
+// steps read the whole queue on every pass. The backlog is burst-sized: with
+// a few rows per tenant a bitmap scan and a sort cost as little, and the
+// planner rightly picks them.
+const (
+	claimTenants         = 20
+	claimRowsPerTenant   = 2000
+	claimBatch           = 50
+	claimLeaseSeconds    = 30
+	claimTrashedEventTyp = "paladin.tenant.trashed"
+)
+
+func seedClaimQueues(t *testing.T, ctx context.Context, pool *pgxpool.Pool) {
+	t.Helper()
+	for range claimTenants {
+		tenant := uuid.New()
+		hex := tenant.String()[:8]
+		mustExec(t, ctx, pool,
+			`INSERT INTO tenants (id, slug, display_name, storage_layout) VALUES ($1, $2, $3, 'shared')`,
+			tenant, "claim-"+hex, "claim "+hex)
+		sub := uuid.New()
+		mustExec(t, ctx, pool,
+			`INSERT INTO event_subscriptions (id, tenant_id, sink_kind, sink_config)
+			 VALUES ($1, $2, 'http', '{"url": "https://example.invalid/hook"}'::jsonb)`,
+			sub, tenant)
+		mustExec(t, ctx, pool,
+			`INSERT INTO event_outbox (id, tenant_id, event_type, event_at, event_payload, created_at)
+			 SELECT gen_random_uuid(), $1, 'paladin.object.uploaded', now(), '{}'::jsonb,
+			        now() - make_interval(secs => g)
+			   FROM generate_series(1, $2) g`,
+			tenant, claimRowsPerTenant)
+		mustExec(t, ctx, pool,
+			`INSERT INTO event_deliveries
+			   (id, tenant_id, subscription_id, event_type, event_at, event_payload, status, next_attempt_at)
+			 SELECT gen_random_uuid(), $1, $2, 'paladin.object.uploaded', now(), '{}'::jsonb,
+			        CASE WHEN g % 4 = 0 THEN 'pending' ELSE 'delivered' END,
+			        now() - make_interval(secs => g)
+			   FROM generate_series(1, $3) g`,
+			tenant, sub, claimRowsPerTenant)
+	}
+	analyze(t, ctx, pool, "event_outbox")
+	analyze(t, ctx, pool, "event_deliveries")
+}
+
+func TestIndexUsage_DispatcherClaimsTakeTenantsInTurns(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := startPostgres(t)
+	seedClaimQueues(t, ctx, pool)
+
+	plan := explain(t, ctx, pool, worker.ClaimEventsSQL, claimBatch)
+	assertPlanUses(t, plan, "event_outbox_tenant_created_idx", "fan-out claim")
+	assertPlanAvoidsSeqScan(t, plan, "event_outbox", "fan-out claim")
+
+	plan = explain(t, ctx, pool, worker.ClaimDeliveriesSQL, claimBatch, claimLeaseSeconds, claimTrashedEventTyp)
+	assertPlanUses(t, plan, "event_deliveries_pending_tenant_due_idx", "delivery claim")
+	assertPlanAvoidsSeqScan(t, plan, "event_deliveries", "delivery claim")
 }

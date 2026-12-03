@@ -417,7 +417,7 @@ export default function EventsPage() {
                         </span>
                       ) : (
                         <span className={cn(T.helper, "italic")}>
-                          all events
+                          all but charges and audit
                         </span>
                       )}
                     </TableCell>

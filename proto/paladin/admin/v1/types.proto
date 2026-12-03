@@ -502,7 +502,9 @@ message AuditLogEntry {
 message EventSubscription {
   string name = 1 [(google.api.field_behavior) = IDENTIFIER];
   string tenant_id = 2;
-  // CEL filter against EventEnvelope; empty → all events for the tenant.
+  // CEL filter against EventEnvelope; empty → all events for the tenant
+  // except the opt-in classes (paladin.capability.charged / .refunded and
+  // paladin.audit.*), which only a filter that matches them receives.
   string filter = 3;
   EventSink sink = 4;
   bool disabled = 5;

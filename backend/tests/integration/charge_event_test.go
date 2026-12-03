@@ -32,6 +32,10 @@ import (
 	"github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/iam/v1/paladiniamv1connect"
 )
 
+// capabilityEventsFilter subscribes to charges and refunds, which a
+// subscription with no filter does not receive (eventtype.OptIn).
+const capabilityEventsFilter = `kind == "capability"`
+
 // errAfterCharge is the failure of a handler's step after its charge.
 var errAfterCharge = errors.New("the step after the charge failed")
 
@@ -125,7 +129,7 @@ func TestChargeCapability_ChargedEventReachesSubscriber(t *testing.T) {
 	f := setupDispatcher(t)
 	url := runEmbeddedNATSForIntegration(t)
 	tenant := mustCreateTenant(t, f.h.PoolMigrate, "capability-charged-events")
-	_ = f.seedNATSSubscription(t, tenant, url, "paladin.events")
+	_ = f.seedFilteredNATSSubscription(t, tenant, url, "paladin.events", capabilityEventsFilter)
 	_, verified, _ := mintOnRecord(t, f, tenant)
 
 	probe := newLifecycleEventProbe(t, f, tenant.String(), url)
@@ -151,7 +155,7 @@ func TestFailedCall_RefundedEventReachesSubscriber(t *testing.T) {
 	f := setupDispatcher(t)
 	url := runEmbeddedNATSForIntegration(t)
 	tenant := mustCreateTenant(t, f.h.PoolMigrate, "capability-refunded-events")
-	_ = f.seedNATSSubscription(t, tenant, url, "paladin.events")
+	_ = f.seedFilteredNATSSubscription(t, tenant, url, "paladin.events", capabilityEventsFilter)
 	minter, verified, token := mintOnRecord(t, f, tenant)
 
 	probe := newLifecycleEventProbe(t, f, tenant.String(), url)

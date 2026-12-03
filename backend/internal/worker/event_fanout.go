@@ -52,12 +52,39 @@ func (d *Dispatcher) subscribers(subs []fanoutSubscription, evt Event, recordedA
 }
 
 const (
-	claimEventsSQL = `
+	// ClaimEventsSQL takes the batch in turns across tenants: every tenant
+	// with recorded events gives its oldest, then its second oldest, and so
+	// on until the batch is full, so one tenant's burst cannot hold back
+	// another tenant's events. The tenants are walked one index probe at a
+	// time (backlog), each giving at most a batch of its own oldest rows.
+	// Exported so the index-usage tests pin its plan.
+	ClaimEventsSQL = `
+		WITH RECURSIVE backlog(tenant_id) AS (
+		        (SELECT tenant_id FROM event_outbox ORDER BY tenant_id LIMIT 1)
+		    UNION ALL
+		        SELECT (SELECT o.tenant_id FROM event_outbox o
+		                 WHERE o.tenant_id > b.tenant_id
+		                 ORDER BY o.tenant_id LIMIT 1)
+		          FROM backlog b
+		         WHERE b.tenant_id IS NOT NULL
+		), turns AS (
+		    SELECT e.id
+		      FROM backlog b
+		     CROSS JOIN LATERAL (
+		            SELECT o.id, o.created_at,
+		                   row_number() OVER (ORDER BY o.created_at, o.id) AS turn
+		              FROM event_outbox o
+		             WHERE o.tenant_id = b.tenant_id
+		             ORDER BY o.created_at, o.id
+		             LIMIT $1) e
+		     WHERE b.tenant_id IS NOT NULL
+		     ORDER BY e.turn, e.created_at
+		     LIMIT $1
+		)
 		SELECT id, tenant_id, event_type, event_at, event_payload, created_at
 		  FROM event_outbox
-		 ORDER BY created_at
-		 FOR UPDATE SKIP LOCKED
-		 LIMIT $1`
+		 WHERE id = ANY(ARRAY(SELECT id FROM turns))
+		   FOR UPDATE SKIP LOCKED`
 	tenantSubscriptionsSQL = `
 		SELECT id, tenant_id, cel_filter, created_at
 		  FROM event_subscriptions
@@ -132,7 +159,7 @@ func (r *OutboxRunner) FanOut(ctx context.Context) (int, error) {
 }
 
 func claimEvents(ctx context.Context, tx pgx.Tx, limit int) ([]recordedEvent, error) {
-	rows, err := tx.Query(ctx, claimEventsSQL, limit)
+	rows, err := tx.Query(ctx, ClaimEventsSQL, limit)
 	if err != nil {
 		return nil, fmt.Errorf("fan-out: claim events: %w", err)
 	}

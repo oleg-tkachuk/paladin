@@ -183,7 +183,7 @@ test.describe("Event subscriptions", () => {
     // identifiers, so anyone copying it got "undeclared reference to 'event'"
     // — the same defect the lifecycle editor's placeholder had.
     const hint = await page
-      .getByText(/Empty = all events\. Examples:/)
+      .getByText(/Empty = all events except charges/)
       .first()
       .textContent();
     expect(hint, "the filter field must suggest something").toBeTruthy();

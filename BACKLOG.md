@@ -413,16 +413,12 @@ the same commit. Treat this file like a runtime invariant.
 - **Reason:** Nobody consumes these classes yet. The dev cluster records
   charge events with no subscription to receive them, so the volume a real
   subscriber sees, and what it does to the outbox loop, is unmeasured.
-- **What's left:**
-  - Measure fan-out volume against the first real subscriber's tenant.
-  - The outbox loop claims globally in `created_at` order with no per-tenant
-    share, so one tenant's charge burst delays every tenant's events. Decide
-    whether that needs fairness once the volume is known.
-  - A subscription with an empty filter takes every class, these included;
-    nothing refuses or warns about it. Decide whether an empty filter should
-    exclude the opt-in classes.
+- **What's left:** measure fan-out volume against the first real
+  subscriber's tenant. The dispatcher takes tenants in turns at fan-out and
+  at delivery, and a subscription with an empty filter does not receive these
+  classes (`eventtype.OptIn`), both as of 2026-12-03.
 - **Definition of Done:** a subscriber runs against these classes on a real
-  tenant with its volume measured, and the two decisions above are made.
+  tenant with its volume measured.
 - **Blockers:** the first subscriber.
 
 ### Event dispatcher: per-tenant Kafka topic prefix
