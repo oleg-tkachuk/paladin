@@ -3,6 +3,7 @@ package cel
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -55,11 +56,12 @@ type Pushdown struct {
 	TimeGTE map[string]time.Time
 	TimeLTE map[string]time.Time
 
-	// IntGTE and IntLTE hold the bounds of `field >= n` and `field <= n` over
-	// int-typed fields, and both for `field == n`. Strict bounds are widened
-	// to inclusive ones as timestamps are: an extra boundary row costs nothing,
-	// and `n + 1` would overflow at the type's edge. Only an int literal is
-	// read; arithmetic such as `10 * 1024` is left to the CEL pass.
+	// IntGTE and IntLTE hold the inclusive bounds of a comparison of an
+	// int-typed field with an int literal, and both for `field == n`. Ints
+	// compare exactly, so unlike a timestamp a strict bound is made inclusive
+	// exactly: `f > n` is `f >= n + 1`. At the type's edge, where that would
+	// overflow, the bound stays `n` — one row too many, never one too few.
+	// Arithmetic such as `10 * 1024` is left to the CEL pass.
 	IntGTE map[string]int64
 	IntLTE map[string]int64
 
@@ -321,9 +323,17 @@ func (p *Pushdown) recogniseBound(c celast.CallExpr, schema *Schema, negated boo
 		return
 	}
 	if field, n, flipped, ok := identAndInt(args[0], args[1]); ok && fieldType(schema, field) == typeInt {
+		// A strict comparison, after any negation: `!(f >= n)` is `f < n`.
+		strict := !strings.HasSuffix(c.FunctionName(), "=_") != negated
 		if lowerFor(flipped) {
+			if strict && n < math.MaxInt64 {
+				n++
+			}
 			setFirstValue(&p.IntGTE, field, n)
 			return
+		}
+		if strict && n > math.MinInt64 {
+			n--
 		}
 		setFirstValue(&p.IntLTE, field, n)
 	}

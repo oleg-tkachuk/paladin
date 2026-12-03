@@ -24,17 +24,23 @@ func TestIntBoundsReadComparisonsOverIntFields(t *testing.T) {
 	none := intBounds{}
 	for expr, want := range map[string]intBounds{
 		`size_bytes >= 10`:    {gte: 10, hasGTE: true},
-		`size_bytes > 10`:     {gte: 10, hasGTE: true},
+		`size_bytes > 10`:     {gte: 11, hasGTE: true},
 		`size_bytes <= 10`:    {lte: 10, hasLTE: true},
-		`size_bytes < 10`:     {lte: 10, hasLTE: true},
+		`size_bytes < 10`:     {lte: 9, hasLTE: true},
 		`10 <= size_bytes`:    {gte: 10, hasGTE: true},
-		`10 > size_bytes`:     {lte: 10, hasLTE: true},
+		`10 > size_bytes`:     {lte: 9, hasLTE: true},
+		`10 < size_bytes`:     {gte: 11, hasGTE: true},
 		`size_bytes == 5`:     {gte: 5, lte: 5, hasGTE: true, hasLTE: true},
 		`5 == size_bytes`:     {gte: 5, lte: 5, hasGTE: true, hasLTE: true},
 		`size_bytes >= -1`:    {gte: -1, hasGTE: true},
-		`!(size_bytes >= 10)`: {lte: 10, hasLTE: true},
+		`size_bytes > -1`:     {gte: 0, hasGTE: true},
+		`!(size_bytes >= 10)`: {lte: 9, hasLTE: true},
+		`!(size_bytes > 10)`:  {lte: 10, hasLTE: true},
 		`!(size_bytes < 10)`:  {gte: 10, hasGTE: true},
+		`!(size_bytes <= 10)`: {gte: 11, hasGTE: true},
 		`!(size_bytes != 5)`:  {gte: 5, lte: 5, hasGTE: true, hasLTE: true},
+		// At the type's edge a strict bound stays where it is.
+		`size_bytes > 9223372036854775807`: {gte: math.MaxInt64, hasGTE: true},
 		// The first bound on a side wins, as for timestamps.
 		`size_bytes >= 10 && size_bytes >= 20`: {gte: 10, hasGTE: true},
 		`size_bytes >= 10 && size_bytes <= 20`: {gte: 10, lte: 20, hasGTE: true, hasLTE: true},
