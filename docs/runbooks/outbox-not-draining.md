@@ -99,7 +99,8 @@ rises with a healthy loop and an unhealthy sink.
   tick found nothing, so a backlog it can reach drains at batch size per
   round trip. `dispatcher.charge_events_enabled` and
   `dispatcher.audit_mirror_enabled` add rows of their own; turn them off if
-  they are the volume.
+  they are the volume. Both the fan-out and the delivery claim take tenants
+  in turns, so one tenant's backlog delays its own events, not everyone's.
 - **The dispatcher not ticking.** Restore its database access. Restarting it
   is safe: rows are claimed with `FOR UPDATE SKIP LOCKED`, and a claim a dead
   pod held expires after 5m.

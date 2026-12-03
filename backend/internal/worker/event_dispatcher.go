@@ -729,10 +729,64 @@ func (r *OutboxRunner) sampleDepth(ctx context.Context) {
 	}
 }
 
+// ClaimDeliveriesSQL claims up to $1 due delivery rows, taken in turns across
+// tenants, leasing each for $2 seconds; $3 is the one event type a trashed
+// tenant still sends (eventtype.TenantTrashed). See deliverBatch. Exported so
+// the index-usage tests pin its plan.
+const ClaimDeliveriesSQL = `
+	UPDATE event_deliveries
+	   SET next_attempt_at = now() + make_interval(secs => $2)
+	 WHERE id IN (
+	        WITH RECURSIVE backlog(tenant_id) AS (
+	                (SELECT tenant_id FROM event_deliveries
+	                  WHERE status = 'pending'
+	                  ORDER BY tenant_id LIMIT 1)
+	            UNION ALL
+	                SELECT (SELECT d.tenant_id FROM event_deliveries d
+	                         WHERE d.status = 'pending' AND d.tenant_id > b.tenant_id
+	                         ORDER BY d.tenant_id LIMIT 1)
+	                  FROM backlog b
+	                 WHERE b.tenant_id IS NOT NULL
+	        ), turns AS (
+	            SELECT e.id
+	              FROM backlog b
+	             CROSS JOIN LATERAL (
+	                    SELECT d.id, d.next_attempt_at,
+	                           row_number() OVER (ORDER BY d.next_attempt_at, d.id) AS turn
+	                      FROM event_deliveries d
+	                     WHERE d.tenant_id = b.tenant_id
+	                       AND d.status = 'pending'
+	                       AND d.next_attempt_at <= now()
+	                       -- A tenant in the trash is frozen: its events wait
+	                       -- for a restore, and go with it on a purge. All but
+	                       -- the one that says it was trashed, which would
+	                       -- otherwise reach its subscribers only once the
+	                       -- trash no longer held it.
+	                       AND (d.event_type = $3
+	                            OR NOT EXISTS (SELECT 1 FROM tenants t
+	                                            WHERE t.id = b.tenant_id AND t.deleted_at IS NOT NULL))
+	                     ORDER BY d.next_attempt_at, d.id
+	                     LIMIT $1) e
+	             WHERE b.tenant_id IS NOT NULL
+	             ORDER BY e.turn, e.next_attempt_at
+	             LIMIT $1
+	        )
+	        SELECT id
+	          FROM event_deliveries
+	         WHERE id = ANY(ARRAY(SELECT id FROM turns))
+	           FOR UPDATE SKIP LOCKED)
+	RETURNING id, tenant_id, subscription_id, event_type, event_at, event_payload, attempts
+`
+
 // deliverBatch claims and processes one batch of delivery rows. Returns the
 // number of rows processed (delivered or marked-failed).
 func (r *OutboxRunner) deliverBatch(ctx context.Context) (int, error) {
 	batch := r.batchSize()
+	// The claim takes due rows in turns across tenants — every tenant with
+	// due rows gives its earliest, then its second earliest, until the batch
+	// is full — so one tenant's backlog cannot hold back another tenant's
+	// deliveries. The tenants are walked one index probe at a time.
+	//
 	// Claim, then deliver, then record — not one transaction around all
 	// three. Holding the row locks across sink I/O stretched a transaction
 	// over every HTTP retry and its sleeps, and a failed status write rolled
@@ -741,27 +795,7 @@ func (r *OutboxRunner) deliverBatch(ctx context.Context) (int, error) {
 	// commits at once: other ticks skip the rows while they are in flight,
 	// and a dispatcher that dies mid-batch leaves them due again when the
 	// lease runs out, so delivery stays at-least-once.
-	const q = `
-		UPDATE event_deliveries
-		   SET next_attempt_at = now() + make_interval(secs => $2)
-		 WHERE id IN (
-		        SELECT id
-		          FROM event_deliveries
-		         WHERE status = 'pending'
-		           AND next_attempt_at <= now()
-		           -- A tenant in the trash is frozen: its events wait for a
-		           -- restore, and go with it on a purge. All but the one that
-		           -- says it was trashed, which would otherwise reach its
-		           -- subscribers only once the trash no longer held it.
-		           AND (event_deliveries.event_type = $3
-		                OR NOT EXISTS (SELECT 1 FROM tenants t
-		                                WHERE t.id = event_deliveries.tenant_id AND t.deleted_at IS NOT NULL))
-		         ORDER BY next_attempt_at
-		         FOR UPDATE SKIP LOCKED
-		         LIMIT $1)
-		RETURNING id, tenant_id, subscription_id, event_type, event_at, event_payload, attempts
-	`
-	rows, err := r.Pool.Query(ctx, q, batch, claimLease.Seconds(), eventtype.TenantTrashed)
+	rows, err := r.Pool.Query(ctx, ClaimDeliveriesSQL, batch, claimLease.Seconds(), eventtype.TenantTrashed)
 	if err != nil {
 		return 0, fmt.Errorf("claim ready: %w", err)
 	}
