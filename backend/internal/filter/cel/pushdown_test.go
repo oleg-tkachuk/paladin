@@ -96,9 +96,9 @@ func TestExtractPushdown(t *testing.T) {
 				// The domain projects a NULL column to "" before CEL sees it,
 				// so the SQL has to be over coalesce(col, ''), not over col —
 				// which is why this is its own hint and not Eq inverted.
-				got := p.NeqHint("error_message")
-				if got == nil || *got != "" {
-					t.Errorf("error_message neq = %v, want the empty literal", got)
+				got := p.ExcludeHint("error_message")
+				if !slices.Equal(got, []string{""}) {
+					t.Errorf("error_message exclusions = %q, want the empty literal", got)
 				}
 				wantValues(t, p, "error_message", nil)
 			},
@@ -428,7 +428,7 @@ func TestPushdownNeverExcludesARowTheFilterAccepts(t *testing.T) {
 // predicates counts what a pushdown would put into SQL: every field it holds a
 // predicate or a bound for.
 func predicates(p Pushdown) int {
-	return len(p.In) + len(p.Neq) + len(p.BoolEq) + len(p.Prefix) +
+	return len(p.In) + len(p.Exclude) + len(p.BoolEq) + len(p.Prefix) +
 		len(p.Contains) + len(p.Suffix) + len(p.TimeGTE) + len(p.TimeLTE) + len(p.MapEq)
 }
 

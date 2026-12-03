@@ -290,15 +290,20 @@ func (r *BackendRepoV2) List(ctx context.Context, pageSize int32, afterID, filte
 	rows, err := fanOut(branchHints(cel.StorageBackendSchema, filter), pageSize,
 		func(pd cel.Pushdown) ([]sqlc.ListStorageBackendsRow, error) {
 			nameIn, nameLike := pd.StringHint("backend_id")
+			nameExclude := pd.ExcludeHint("backend_id")
 			displayIn, displayLike := pd.StringHint("display_name")
+			displayExclude := pd.ExcludeHint("display_name")
 			providerIn, _ := pd.StringHint("provider")
+			providerExclude := pd.ExcludeHint("provider")
 			regionIn, _ := pd.StringHint("region")
+			regionExclude := pd.ExcludeHint("region")
 			createdGTE, createdLTE := createdBounds(pd)
 			// Only the `like` half — the derived field exists for a search
 			// box, which emits `contains`. See admin_bucket.go.
 			_, searchLike := pd.StringHint("search")
 			return r.q.ListStorageBackends(ctx, afterPtr,
-				nameIn, nameLike, displayIn, displayLike, searchLike, providerIn, regionIn,
+				nameIn, nameLike, nameExclude, displayIn, displayLike, displayExclude, searchLike,
+				providerIn, providerExclude, regionIn, regionExclude,
 				pd.BoolHint("enabled"), pd.BoolHint("read_only"), pd.BoolHint("maintenance"),
 				createdGTE, createdLTE,
 				pageSize)

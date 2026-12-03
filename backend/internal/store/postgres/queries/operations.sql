@@ -51,7 +51,9 @@ WHERE tenant_id = $1
   AND (NOT sqlc.arg('hide_dismissed')::boolean OR dismissed_at IS NULL)
   AND (sqlc.narg('type_in')::text[] IS NULL OR type = ANY(sqlc.narg('type_in')::text[]))
   AND (sqlc.narg('type_like')::text IS NULL OR type LIKE sqlc.narg('type_like')::text)
+  AND (sqlc.narg('type_exclude')::text[] IS NULL OR coalesce(type, '') NOT LIKE ALL(sqlc.narg('type_exclude')::text[]))
   AND (sqlc.narg('error_code_in')::text[] IS NULL OR error_code = ANY(sqlc.narg('error_code_in')::text[]))
+  AND (sqlc.narg('error_code_exclude')::text[] IS NULL OR coalesce(error_code, '') NOT LIKE ALL(sqlc.narg('error_code_exclude')::text[]))
   -- The filter's `state == "…"` compares as text, not as a cast to the enum:
   -- a literal the enum does not hold then matches no row, as the CEL pass
   -- would decide, instead of failing the whole query.
@@ -62,8 +64,8 @@ WHERE tenant_id = $1
   -- objects behind (096).
   AND (sqlc.narg('has_failures')::bool IS NULL
        OR (state = 'FAILED' OR failed_count > 0) = sqlc.narg('has_failures')::bool)
-  AND (sqlc.narg('error_message_neq')::text IS NULL
-       OR coalesce(error_message, '') <> sqlc.narg('error_message_neq')::text)
+  AND (sqlc.narg('error_message_exclude')::text[] IS NULL
+       OR coalesce(error_message, '') NOT LIKE ALL(sqlc.narg('error_message_exclude')::text[]))
   -- Timestamp bounds. Strict `>` / `<` in the filter arrive here widened to
   -- their inclusive forms: the pushdown may only narrow, so an extra boundary
   -- row is free and a missing one is not.
@@ -90,7 +92,9 @@ WHERE tenant_id = $1
   AND (NOT sqlc.arg('hide_dismissed')::boolean OR dismissed_at IS NULL)
   AND (sqlc.narg('type_in')::text[] IS NULL OR type = ANY(sqlc.narg('type_in')::text[]))
   AND (sqlc.narg('type_like')::text IS NULL OR type LIKE sqlc.narg('type_like')::text)
+  AND (sqlc.narg('type_exclude')::text[] IS NULL OR coalesce(type, '') NOT LIKE ALL(sqlc.narg('type_exclude')::text[]))
   AND (sqlc.narg('error_code_in')::text[] IS NULL OR error_code = ANY(sqlc.narg('error_code_in')::text[]))
+  AND (sqlc.narg('error_code_exclude')::text[] IS NULL OR coalesce(error_code, '') NOT LIKE ALL(sqlc.narg('error_code_exclude')::text[]))
   -- The filter's `state == "…"` compares as text, not as a cast to the enum:
   -- a literal the enum does not hold then matches no row, as the CEL pass
   -- would decide, instead of failing the whole query.
@@ -101,8 +105,8 @@ WHERE tenant_id = $1
   -- objects behind (096).
   AND (sqlc.narg('has_failures')::bool IS NULL
        OR (state = 'FAILED' OR failed_count > 0) = sqlc.narg('has_failures')::bool)
-  AND (sqlc.narg('error_message_neq')::text IS NULL
-       OR coalesce(error_message, '') <> sqlc.narg('error_message_neq')::text)
+  AND (sqlc.narg('error_message_exclude')::text[] IS NULL
+       OR coalesce(error_message, '') NOT LIKE ALL(sqlc.narg('error_message_exclude')::text[]))
   -- Timestamp bounds. Strict `>` / `<` in the filter arrive here widened to
   -- their inclusive forms: the pushdown may only narrow, so an extra boundary
   -- row is free and a missing one is not.
@@ -235,13 +239,15 @@ WHERE tenant_id = $1
   AND (NOT sqlc.arg('hide_dismissed')::boolean OR dismissed_at IS NULL)
   AND (sqlc.narg('type_in')::text[] IS NULL OR type = ANY(sqlc.narg('type_in')::text[]))
   AND (sqlc.narg('type_like')::text IS NULL OR type LIKE sqlc.narg('type_like')::text)
+  AND (sqlc.narg('type_exclude')::text[] IS NULL OR coalesce(type, '') NOT LIKE ALL(sqlc.narg('type_exclude')::text[]))
   AND (sqlc.narg('error_code_in')::text[] IS NULL OR error_code = ANY(sqlc.narg('error_code_in')::text[]))
+  AND (sqlc.narg('error_code_exclude')::text[] IS NULL OR coalesce(error_code, '') NOT LIKE ALL(sqlc.narg('error_code_exclude')::text[]))
   AND (sqlc.narg('state_in')::text[] IS NULL OR state::text = ANY(sqlc.narg('state_in')::text[]))
   AND (sqlc.narg('done')::bool IS NULL OR (done_at IS NOT NULL) = sqlc.narg('done')::bool)
   AND (sqlc.narg('has_failures')::bool IS NULL
        OR (state = 'FAILED' OR failed_count > 0) = sqlc.narg('has_failures')::bool)
-  AND (sqlc.narg('error_message_neq')::text IS NULL
-       OR coalesce(error_message, '') <> sqlc.narg('error_message_neq')::text)
+  AND (sqlc.narg('error_message_exclude')::text[] IS NULL
+       OR coalesce(error_message, '') NOT LIKE ALL(sqlc.narg('error_message_exclude')::text[]))
   AND (sqlc.narg('created_at_gte')::timestamptz IS NULL
        OR created_at >= sqlc.narg('created_at_gte')::timestamptz)
   AND (sqlc.narg('created_at_lte')::timestamptz IS NULL
@@ -257,13 +263,15 @@ WHERE tenant_id = $1
   AND (NOT sqlc.arg('hide_dismissed')::boolean OR dismissed_at IS NULL)
   AND (sqlc.narg('type_in')::text[] IS NULL OR type = ANY(sqlc.narg('type_in')::text[]))
   AND (sqlc.narg('type_like')::text IS NULL OR type LIKE sqlc.narg('type_like')::text)
+  AND (sqlc.narg('type_exclude')::text[] IS NULL OR coalesce(type, '') NOT LIKE ALL(sqlc.narg('type_exclude')::text[]))
   AND (sqlc.narg('error_code_in')::text[] IS NULL OR error_code = ANY(sqlc.narg('error_code_in')::text[]))
+  AND (sqlc.narg('error_code_exclude')::text[] IS NULL OR coalesce(error_code, '') NOT LIKE ALL(sqlc.narg('error_code_exclude')::text[]))
   AND (sqlc.narg('state_in')::text[] IS NULL OR state::text = ANY(sqlc.narg('state_in')::text[]))
   AND (sqlc.narg('done')::bool IS NULL OR (done_at IS NOT NULL) = sqlc.narg('done')::bool)
   AND (sqlc.narg('has_failures')::bool IS NULL
        OR (state = 'FAILED' OR failed_count > 0) = sqlc.narg('has_failures')::bool)
-  AND (sqlc.narg('error_message_neq')::text IS NULL
-       OR coalesce(error_message, '') <> sqlc.narg('error_message_neq')::text)
+  AND (sqlc.narg('error_message_exclude')::text[] IS NULL
+       OR coalesce(error_message, '') NOT LIKE ALL(sqlc.narg('error_message_exclude')::text[]))
   AND (sqlc.narg('created_at_gte')::timestamptz IS NULL
        OR created_at >= sqlc.narg('created_at_gte')::timestamptz)
   AND (sqlc.narg('created_at_lte')::timestamptz IS NULL

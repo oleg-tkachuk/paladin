@@ -16,8 +16,8 @@ func describe(p Pushdown) string {
 	for f, v := range p.In {
 		parts = append(parts, fmt.Sprintf("%s in %s", f, strings.Join(v, ",")))
 	}
-	for f, v := range p.Neq {
-		parts = append(parts, fmt.Sprintf("%s != %s", f, v))
+	for f, v := range p.Exclude {
+		parts = append(parts, fmt.Sprintf("%s !like %s", f, strings.Join(v, ",")))
 	}
 	for f, v := range p.BoolEq {
 		parts = append(parts, fmt.Sprintf("%s == %t", f, v))
@@ -59,13 +59,13 @@ func TestPushdownBranchesThroughNegation(t *testing.T) {
 		want   []string
 	}{
 		"negated equality": {TenantSchema,
-			`!(slug == "a")`, []string{"slug != a"}},
+			`!(slug == "a")`, []string{"slug !like a"}},
 		"negated inequality": {TenantSchema,
 			`!(slug != "a")`, []string{"slug in a"}},
 		"double negation": {TenantSchema,
 			`!!(slug == "a")`, []string{"slug in a"}},
 		"negated disjunction is a conjunction": {TenantSchema,
-			`!(slug == "a" || display_name == "B")`, []string{"display_name != B & slug != a"}},
+			`!(slug == "a" || display_name == "B")`, []string{"display_name !like B & slug !like a"}},
 		"negated conjunction is a disjunction": {TenantSchema,
 			`!(slug != "a" && display_name != "B")`, []string{"slug in a", "display_name in B"}},
 		"negation beside a conjunct": {TenantSchema,
@@ -87,18 +87,27 @@ func TestPushdownBranchesThroughNegation(t *testing.T) {
 			`!(enabled)`, []string{"enabled == false"}},
 		"double negated bool": {StorageBackendSchema,
 			`!!enabled`, []string{"enabled == true"}},
-		"negated prefix pushes nothing": {TenantSchema,
-			`!slug.startsWith("a")`, []string{""}},
-		"negated value set pushes nothing": {TenantSchema,
-			`!(slug in ["a", "b"])`, []string{""}},
+		"negated prefix excludes it": {TenantSchema,
+			`!slug.startsWith("a")`, []string{"slug !like a%"}},
+		"negated substring excludes it": {TenantSchema,
+			`!slug.contains("a")`, []string{"slug !like %a%"}},
+		"negated value set excludes each": {TenantSchema,
+			`!(slug in ["a", "b"])`, []string{"slug !like a,b"}},
+		"exclusions on one field accumulate": {TenantSchema,
+			`slug != "a" && !slug.startsWith("b") && !(slug == "a")`, []string{"slug !like a,b%"}},
+		"negated conjunction of exclusions fans out": {TenantSchema,
+			`!(slug.startsWith("a") && display_name.endsWith("b"))`,
+			[]string{"slug !like a%", "display_name !like %b"}},
+		"an exclusion literal is escaped": {TenantSchema,
+			`!slug.startsWith("5%_\\")`, []string{`slug !like 5\%\_\\%`}},
 		"negated map entry pushes nothing": {TenantSchema,
 			`!(labels["env"] == "prod")`, []string{""}},
 		"negated conjunction with a silent arm": {TenantSchema,
-			`!(slug != "a" && slug.startsWith("b"))`, []string{""}},
+			`!(slug != "a" && size(slug) > 2)`, []string{""}},
 		"ends with": {TenantSchema,
 			`slug.endsWith("z")`, []string{"slug suffix z"}},
-		"negated ends with pushes nothing": {TenantSchema,
-			`!slug.endsWith("z")`, []string{""}},
+		"negated ends with excludes it": {TenantSchema,
+			`!slug.endsWith("z")`, []string{"slug !like %z"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			branches, err := ExtractPushdownBranches(tc.schema, tc.expr)
@@ -125,12 +134,12 @@ func TestExtractPushdownThroughNegation(t *testing.T) {
 		want string
 	}{
 		"negated disjunction": {`!(state == "FAILED" || error_message == "boom")`,
-			"error_message != boom & state != FAILED"},
+			"error_message !like boom & state !like FAILED"},
 		"negated conjunction": {`!(state != "FAILED" && type != "x")`, ""},
 		"double negation":     {`!!(state == "FAILED")`, "state in FAILED"},
 		"negated bool":        {`!(done == false)`, "done == true"},
 		"conjunct and negation": {`type.endsWith("move") && !(error_message == "")`,
-			"error_message !=  & type suffix move"},
+			"error_message !like  & type suffix move"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			pd, err := ExtractPushdown(OperationSchema, tc.expr)
@@ -181,7 +190,8 @@ func TestNegatedPushdownNeverExcludesARowTheFilterAccepts(t *testing.T) {
 	base := mustTime(t, negationInstant)
 	instants := []time.Time{base.Add(-time.Hour), base, base.Add(time.Hour)}
 	type row struct{ slug, display string }
-	values := []row{{"a", "A"}, {"ab", "B"}, {"zb", "B"}, {"z", "Z"}, {"", ""}}
+	values := []row{{"a", "A"}, {"ab", "B"}, {"zb", "B"}, {"z", "Z"}, {"", ""},
+		{"5%", "a_b"}, {"5x", "axb"}, {`a\b`, "A"}}
 	filters := []string{
 		`!(slug == "a")`,
 		`!(slug != "a")`,
@@ -198,6 +208,15 @@ func TestNegatedPushdownNeverExcludesARowTheFilterAccepts(t *testing.T) {
 		`slug.endsWith("b") && slug.startsWith("ab")`,
 		`!slug.endsWith("b") || display_name == "Z"`,
 		`!(slug in ["a", "z"]) && display_name != "B"`,
+		`!slug.startsWith("a")`,
+		`!slug.contains("b") && !display_name.endsWith("B")`,
+		`!(slug.startsWith("a") && display_name.endsWith("B"))`,
+		`!slug.startsWith("5%")`,
+		`!display_name.contains("_")`,
+		`!(slug in ["5%", "a\\b"])`,
+		`slug != ""`,
+		`!slug.startsWith("")`,
+		`!(slug.contains("") || display_name == "A")`,
 	}
 	ev := NewEvaluator()
 	for _, expr := range filters {

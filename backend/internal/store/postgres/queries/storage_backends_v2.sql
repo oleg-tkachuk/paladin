@@ -106,8 +106,10 @@ WHERE (sqlc.narg('after_id')::text IS NULL
   -- absent only widens the scan; see ListObjects for the contract.
   AND (sqlc.narg('name_in')::text[] IS NULL OR storage_backends.name = ANY(sqlc.narg('name_in')::text[]))
   AND (sqlc.narg('name_like')::text IS NULL OR storage_backends.name LIKE sqlc.narg('name_like')::text)
+  AND (sqlc.narg('name_exclude')::text[] IS NULL OR coalesce(storage_backends.name, '') NOT LIKE ALL(sqlc.narg('name_exclude')::text[]))
   AND (sqlc.narg('display_name_in')::text[] IS NULL OR display_name = ANY(sqlc.narg('display_name_in')::text[]))
   AND (sqlc.narg('display_name_like')::text IS NULL OR display_name LIKE sqlc.narg('display_name_like')::text)
+  AND (sqlc.narg('display_name_exclude')::text[] IS NULL OR coalesce(display_name, '') NOT LIKE ALL(sqlc.narg('display_name_exclude')::text[]))
   -- The derived `search` field, spelled to match cel.SearchText EXACTLY.
   -- ASCII-only folding via COLLATE "C" on both columns: Go's strings.ToLower
   -- and Postgres lower() are two Unicode implementations and may disagree, and
@@ -119,7 +121,9 @@ WHERE (sqlc.narg('after_id')::text IS NULL
           || chr(10) || lower(coalesce(endpoint, '') COLLATE "C")
           LIKE sqlc.narg('search_like')::text)
   AND (sqlc.narg('provider_in')::text[] IS NULL OR provider = ANY(sqlc.narg('provider_in')::text[]))
+  AND (sqlc.narg('provider_exclude')::text[] IS NULL OR coalesce(provider, '') NOT LIKE ALL(sqlc.narg('provider_exclude')::text[]))
   AND (sqlc.narg('region_in')::text[] IS NULL OR region = ANY(sqlc.narg('region_in')::text[]))
+  AND (sqlc.narg('region_exclude')::text[] IS NULL OR coalesce(region, '') NOT LIKE ALL(sqlc.narg('region_exclude')::text[]))
   AND (sqlc.narg('enabled')::bool IS NULL OR enabled = sqlc.narg('enabled')::bool)
   AND (sqlc.narg('read_only')::bool IS NULL OR read_only = sqlc.narg('read_only')::bool)
   AND (sqlc.narg('maintenance')::bool IS NULL OR maintenance = sqlc.narg('maintenance')::bool)

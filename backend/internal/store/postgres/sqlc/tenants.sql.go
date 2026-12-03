@@ -398,43 +398,45 @@ WHERE ($1::uuid IS NULL OR tenants.id > $1::uuid)
   -- absent only widens the scan; see ListObjects for the contract.
   AND ($4::text[] IS NULL OR tenants.slug = ANY($4::text[]))
   AND ($5::text IS NULL OR tenants.slug LIKE $5::text)
-  AND ($6::text[] IS NULL OR tenants.display_name = ANY($6::text[]))
-  AND ($7::text IS NULL OR tenants.display_name LIKE $7::text)
+  AND ($6::text[] IS NULL OR coalesce(tenants.slug, '') NOT LIKE ALL($6::text[]))
+  AND ($7::text[] IS NULL OR tenants.display_name = ANY($7::text[]))
+  AND ($8::text IS NULL OR tenants.display_name LIKE $8::text)
+  AND ($9::text[] IS NULL OR coalesce(tenants.display_name, '') NOT LIKE ALL($9::text[]))
   -- The derived ` + "`" + `search` + "`" + ` field, spelled to match cel.SearchText EXACTLY.
   -- ASCII-only folding via COLLATE "C": Go's strings.ToLower and Postgres
   -- lower() are two Unicode implementations and may disagree, and a
   -- disagreement here drops a row the authoritative CEL pass accepts. See
   -- internal/filter/cel/searchtext.go.
-  AND ($8::text IS NULL
+  AND ($10::text IS NULL
        OR lower(tenants.id::text COLLATE "C") || chr(10)
           || lower(tenants.slug COLLATE "C") || chr(10)
           || lower(coalesce(tenants.display_name, '') COLLATE "C")
-          LIKE $8::text)
+          LIKE $10::text)
   -- Compared as text on purpose: the literal comes from a caller's filter, and
   -- casting an arbitrary string to the enum makes Postgres reject the whole
   -- query ("invalid input value for enum") instead of returning no rows.
-  AND ($9::text[] IS NULL
-       OR tenants.storage_layout::text = ANY($9::text[]))
+  AND ($11::text[] IS NULL
+       OR tenants.storage_layout::text = ANY($11::text[]))
   -- ` + "`" + `labels["k"] == "v"` + "`" + ` conjuncts, as one object the labels must contain.
-  AND ($10::jsonb IS NULL
-       OR tenants.labels @> $10::jsonb)
+  AND ($12::jsonb IS NULL
+       OR tenants.labels @> $12::jsonb)
   -- Timestamp bounds. Strict ` + "`" + `>` + "`" + ` / ` + "`" + `<` + "`" + ` in the filter arrive here widened to
   -- their inclusive forms: the pushdown may only narrow, so an extra boundary
   -- row is free and a missing one is not.
-  AND ($11::timestamptz IS NULL
-       OR tenants.created_at >= $11::timestamptz)
-  AND ($12::timestamptz IS NULL
-       OR tenants.created_at <= $12::timestamptz)
+  AND ($13::timestamptz IS NULL
+       OR tenants.created_at >= $13::timestamptz)
+  AND ($14::timestamptz IS NULL
+       OR tenants.created_at <= $14::timestamptz)
   -- The derived ` + "`" + `purge_eligible` + "`" + ` field: trashed, and its trash retention
   -- lapsed as of the request's own clock. The handler projects it from the
   -- same retention and the same instant (tenanth.tenantRow), so the two
   -- agree on every row, the boundary one included.
-  AND ($13::bool IS NULL
+  AND ($15::bool IS NULL
        OR (tenants.deleted_at IS NOT NULL
-           AND tenants.deleted_at + make_interval(secs => $14::float8)
-               <= $15::timestamptz) = $13::bool)
+           AND tenants.deleted_at + make_interval(secs => $16::float8)
+               <= $17::timestamptz) = $15::bool)
 ORDER BY tenants.id
-LIMIT $16
+LIMIT $18
 `
 
 type ListTenantsRow struct {
@@ -448,15 +450,17 @@ type ListTenantsRow struct {
 // The boolean gating is inline-CASE so sqlc emits a single prepared
 // statement; planner uses the partial idx_tenants_active index on
 // the common path.
-func (q *Queries) ListTenants(ctx context.Context, afterID pgtype.UUID, onlyTrashed bool, includeTrashed bool, slugIn []string, slugLike *string, displayNameIn []string, displayNameLike *string, searchLike *string, storageLayoutIn []string, labelsContain []byte, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, purgeEligible *bool, trashRetentionSeconds *float64, asOf pgtype.Timestamptz, pageSize int32) ([]ListTenantsRow, error) {
+func (q *Queries) ListTenants(ctx context.Context, afterID pgtype.UUID, onlyTrashed bool, includeTrashed bool, slugIn []string, slugLike *string, slugExclude []string, displayNameIn []string, displayNameLike *string, displayNameExclude []string, searchLike *string, storageLayoutIn []string, labelsContain []byte, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, purgeEligible *bool, trashRetentionSeconds *float64, asOf pgtype.Timestamptz, pageSize int32) ([]ListTenantsRow, error) {
 	rows, err := q.db.Query(ctx, listTenants,
 		afterID,
 		onlyTrashed,
 		includeTrashed,
 		slugIn,
 		slugLike,
+		slugExclude,
 		displayNameIn,
 		displayNameLike,
+		displayNameExclude,
 		searchLike,
 		storageLayoutIn,
 		labelsContain,

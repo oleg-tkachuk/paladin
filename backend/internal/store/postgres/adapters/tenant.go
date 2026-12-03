@@ -674,7 +674,9 @@ func (r *TenantRepo) ReleaseSlug(ctx context.Context, slug string) (uuid.UUID, e
 // listBranch is one page of ListTenants narrowed by one pushdown branch.
 func (r *TenantRepo) listBranch(ctx context.Context, args tenanth.ListTenantsArgs, pd cel.Pushdown, pageSize int32) ([]sqlc.ListTenantsRow, error) {
 	slugIn, slugLike := pd.StringHint("slug")
+	slugExclude := pd.ExcludeHint("slug")
 	displayIn, displayLike := pd.StringHint("display_name")
+	displayExclude := pd.ExcludeHint("display_name")
 	layoutIn, _ := pd.StringHint("storage_layout")
 	labelsContain := pd.MapContainsHint(tenantLabelsField)
 	// Only the `like` half — the derived field exists for a search box, which
@@ -695,7 +697,7 @@ func (r *TenantRepo) listBranch(ctx context.Context, args tenanth.ListTenantsArg
 		pgUUID(args.AfterID),
 		args.OnlyTrashed,
 		args.IncludeTrashed,
-		slugIn, slugLike, displayIn, displayLike, searchLike, layoutIn, labelsContain,
+		slugIn, slugLike, slugExclude, displayIn, displayLike, displayExclude, searchLike, layoutIn, labelsContain,
 		createdGTE, createdLTE,
 		purgeEligible, retentionSeconds, asOf,
 		pageSize,

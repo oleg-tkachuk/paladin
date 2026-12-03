@@ -277,13 +277,15 @@ func (r *CollectionRepo) List(ctx context.Context, args objectkey.ListCollection
 	rows, err := fanOut(branchHints(cel.CollectionSchema, args.Filter), pageSize,
 		func(pd cel.Pushdown) ([]sqlc.ListCollectionsRow, error) {
 			nameIn, nameLike := pd.StringHint("collection")
+			nameExclude := pd.ExcludeHint("collection")
 			displayIn, displayLike := pd.StringHint("display_name")
+			displayExclude := pd.ExcludeHint("display_name")
 			backendIn, _ := pd.StringHint("storage_backend")
 			createdGTE, createdLTE := createdBounds(pd)
 			// Only the `like` half — see admin_bucket.go.
 			_, searchLike := pd.StringHint("search")
 			return r.q.ListCollections(ctx, pgUUIDOptional(args.TenantID), onBackend, onBucket, after, afterTenant,
-				nameIn, nameLike, displayIn, displayLike, searchLike, backendIn,
+				nameIn, nameLike, nameExclude, displayIn, displayLike, displayExclude, searchLike, backendIn,
 				createdGTE, createdLTE, pageSize)
 		},
 		func(a, b sqlc.ListCollectionsRow) bool {

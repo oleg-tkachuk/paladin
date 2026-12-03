@@ -1,6 +1,7 @@
 package cel
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -61,8 +62,8 @@ func assertNoPredicates(t *testing.T, pd Pushdown, expr string) {
 	for field, v := range pd.In {
 		t.Errorf("%s produced In[%q] = %q", expr, field, v)
 	}
-	for field, v := range pd.Neq {
-		t.Errorf("%s produced Neq[%q] = %q", expr, field, v)
+	for field, v := range pd.Exclude {
+		t.Errorf("%s produced Exclude[%q] = %q", expr, field, v)
 	}
 	for field, v := range pd.BoolEq {
 		t.Errorf("%s produced BoolEq[%q] = %v", expr, field, v)
@@ -96,8 +97,8 @@ func TestPushdown_WellTypedConjunctsStillPush(t *testing.T) {
 	if got := pd.In["backend_id"]; len(got) != 1 || got[0] != "primary" {
 		t.Errorf("In[backend_id] = %q, want [primary]", got)
 	}
-	if got := pd.Neq["provider"]; got != "aws" {
-		t.Errorf("Neq[provider] = %q, want aws", got)
+	if got := pd.Exclude["provider"]; !slices.Equal(got, []string{"aws"}) {
+		t.Errorf("Exclude[provider] = %q, want [aws]", got)
 	}
 	if got, ok := pd.BoolEq["enabled"]; !ok || !got {
 		t.Errorf("BoolEq[enabled] = (%v, %v), want (true, true)", got, ok)
