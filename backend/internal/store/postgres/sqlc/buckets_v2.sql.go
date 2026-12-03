@@ -307,20 +307,54 @@ WHERE ($1::text IS NULL OR sb.name = $1::text)
           || lower(coalesce(b.display_name, '') COLLATE "C") || chr(10)
           || lower(sb.name COLLATE "C")
           LIKE $10::text)
-  AND ($11::bool IS NULL OR b.versioning_enabled = $11::bool)
-  AND ($12::bool IS NULL OR b.object_lock_enabled = $12::bool)
-  AND ($13::bool IS NULL OR b.replication_enabled = $13::bool)
+  -- The same expression, which none of the exclusions may match.
+  AND ($11::text[] IS NULL
+       OR lower(b.name COLLATE "C") || chr(10)
+          || lower(coalesce(b.display_name, '') COLLATE "C") || chr(10)
+          || lower(sb.name COLLATE "C")
+          NOT LIKE ALL($11::text[]))
+  -- ` + "`" + `backend_id` + "`" + ` is the backend's name. The typed backend_name above is one
+  -- backend; a set of them, or exclusions, come from the filter.
+  AND ($12::text[] IS NULL OR sb.name = ANY($12::text[]))
+  AND ($13::text[] IS NULL OR sb.name NOT LIKE ALL($13::text[]))
+  AND ($14::bool IS NULL OR b.versioning_enabled = $14::bool)
+  AND ($15::bool IS NULL OR b.object_lock_enabled = $15::bool)
+  AND ($16::bool IS NULL OR b.replication_enabled = $16::bool)
   -- Timestamp bounds. Strict ` + "`" + `>` + "`" + ` / ` + "`" + `<` + "`" + ` in the filter arrive here widened to
   -- their inclusive forms: the pushdown may only narrow, so an extra boundary
   -- row is free and a missing one is not.
-  AND ($14::timestamptz IS NULL
-       OR b.created_at >= $14::timestamptz)
-  AND ($15::timestamptz IS NULL
-       OR b.created_at <= $15::timestamptz)
-  AND (sb.name, b.name) > ($16::text, $17::text)
+  AND ($17::timestamptz IS NULL
+       OR b.created_at >= $17::timestamptz)
+  AND ($18::timestamptz IS NULL
+       OR b.created_at <= $18::timestamptz)
+  AND (sb.name, b.name) > ($19::text, $20::text)
 ORDER BY sb.name, b.name
-LIMIT $18
+LIMIT $21
 `
+
+type ListBucketsV2Params struct {
+	BackendName        *string            `json:"backend_name"`
+	OwnerTenantID      pgtype.UUID        `json:"owner_tenant_id"`
+	UsedByTenantID     pgtype.UUID        `json:"used_by_tenant_id"`
+	NameIn             []string           `json:"name_in"`
+	NameLike           *string            `json:"name_like"`
+	NameExclude        []string           `json:"name_exclude"`
+	DisplayNameIn      []string           `json:"display_name_in"`
+	DisplayNameLike    *string            `json:"display_name_like"`
+	DisplayNameExclude []string           `json:"display_name_exclude"`
+	SearchLike         *string            `json:"search_like"`
+	SearchExclude      []string           `json:"search_exclude"`
+	BackendIn          []string           `json:"backend_in"`
+	BackendExclude     []string           `json:"backend_exclude"`
+	VersioningEnabled  *bool              `json:"versioning_enabled"`
+	ObjectLockEnabled  *bool              `json:"object_lock_enabled"`
+	ReplicationEnabled *bool              `json:"replication_enabled"`
+	CreatedAtGte       pgtype.Timestamptz `json:"created_at_gte"`
+	CreatedAtLte       pgtype.Timestamptz `json:"created_at_lte"`
+	AfterBackendID     string             `json:"after_backend_id"`
+	AfterName          string             `json:"after_name"`
+	PageSize           int32              `json:"page_size"`
+}
 
 type ListBucketsV2Row struct {
 	BackendName                       string             `json:"backend_name"`
@@ -353,26 +387,29 @@ type ListBucketsV2Row struct {
 
 // owner_tenant_id is an optional filter (nullable arg → skipped). The index on
 // buckets(owner_tenant_id) (001_initial_schema.sql) makes it cheap.
-func (q *Queries) ListBucketsV2(ctx context.Context, backendName *string, ownerTenantID pgtype.UUID, usedByTenantID pgtype.UUID, nameIn []string, nameLike *string, nameExclude []string, displayNameIn []string, displayNameLike *string, displayNameExclude []string, searchLike *string, versioningEnabled *bool, objectLockEnabled *bool, replicationEnabled *bool, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, afterBackendID string, afterName string, pageSize int32) ([]ListBucketsV2Row, error) {
+func (q *Queries) ListBucketsV2(ctx context.Context, arg ListBucketsV2Params) ([]ListBucketsV2Row, error) {
 	rows, err := q.db.Query(ctx, listBucketsV2,
-		backendName,
-		ownerTenantID,
-		usedByTenantID,
-		nameIn,
-		nameLike,
-		nameExclude,
-		displayNameIn,
-		displayNameLike,
-		displayNameExclude,
-		searchLike,
-		versioningEnabled,
-		objectLockEnabled,
-		replicationEnabled,
-		createdAtGte,
-		createdAtLte,
-		afterBackendID,
-		afterName,
-		pageSize,
+		arg.BackendName,
+		arg.OwnerTenantID,
+		arg.UsedByTenantID,
+		arg.NameIn,
+		arg.NameLike,
+		arg.NameExclude,
+		arg.DisplayNameIn,
+		arg.DisplayNameLike,
+		arg.DisplayNameExclude,
+		arg.SearchLike,
+		arg.SearchExclude,
+		arg.BackendIn,
+		arg.BackendExclude,
+		arg.VersioningEnabled,
+		arg.ObjectLockEnabled,
+		arg.ReplicationEnabled,
+		arg.CreatedAtGte,
+		arg.CreatedAtLte,
+		arg.AfterBackendID,
+		arg.AfterName,
+		arg.PageSize,
 	)
 	if err != nil {
 		return nil, err

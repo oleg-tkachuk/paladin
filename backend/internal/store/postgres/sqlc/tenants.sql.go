@@ -412,31 +412,39 @@ WHERE ($1::uuid IS NULL OR tenants.id > $1::uuid)
           || lower(tenants.slug COLLATE "C") || chr(10)
           || lower(coalesce(tenants.display_name, '') COLLATE "C")
           LIKE $10::text)
+  -- The same expression, which none of the exclusions may match.
+  AND ($11::text[] IS NULL
+       OR lower(tenants.id::text COLLATE "C") || chr(10)
+          || lower(tenants.slug COLLATE "C") || chr(10)
+          || lower(coalesce(tenants.display_name, '') COLLATE "C")
+          NOT LIKE ALL($11::text[]))
   -- Compared as text on purpose: the literal comes from a caller's filter, and
   -- casting an arbitrary string to the enum makes Postgres reject the whole
   -- query ("invalid input value for enum") instead of returning no rows.
-  AND ($11::text[] IS NULL
-       OR tenants.storage_layout::text = ANY($11::text[]))
+  AND ($12::text[] IS NULL
+       OR tenants.storage_layout::text = ANY($12::text[]))
+  AND ($13::text[] IS NULL
+       OR tenants.storage_layout::text NOT LIKE ALL($13::text[]))
   -- ` + "`" + `labels["k"] == "v"` + "`" + ` conjuncts, as one object the labels must contain.
-  AND ($12::jsonb IS NULL
-       OR tenants.labels @> $12::jsonb)
+  AND ($14::jsonb IS NULL
+       OR tenants.labels @> $14::jsonb)
   -- Timestamp bounds. Strict ` + "`" + `>` + "`" + ` / ` + "`" + `<` + "`" + ` in the filter arrive here widened to
   -- their inclusive forms: the pushdown may only narrow, so an extra boundary
   -- row is free and a missing one is not.
-  AND ($13::timestamptz IS NULL
-       OR tenants.created_at >= $13::timestamptz)
-  AND ($14::timestamptz IS NULL
-       OR tenants.created_at <= $14::timestamptz)
+  AND ($15::timestamptz IS NULL
+       OR tenants.created_at >= $15::timestamptz)
+  AND ($16::timestamptz IS NULL
+       OR tenants.created_at <= $16::timestamptz)
   -- The derived ` + "`" + `purge_eligible` + "`" + ` field: trashed, and its trash retention
   -- lapsed as of the request's own clock. The handler projects it from the
   -- same retention and the same instant (tenanth.tenantRow), so the two
   -- agree on every row, the boundary one included.
-  AND ($15::bool IS NULL
+  AND ($17::bool IS NULL
        OR (tenants.deleted_at IS NOT NULL
-           AND tenants.deleted_at + make_interval(secs => $16::float8)
-               <= $17::timestamptz) = $15::bool)
+           AND tenants.deleted_at + make_interval(secs => $18::float8)
+               <= $19::timestamptz) = $17::bool)
 ORDER BY tenants.id
-LIMIT $18
+LIMIT $20
 `
 
 type ListTenantsRow struct {
@@ -450,7 +458,7 @@ type ListTenantsRow struct {
 // The boolean gating is inline-CASE so sqlc emits a single prepared
 // statement; planner uses the partial idx_tenants_active index on
 // the common path.
-func (q *Queries) ListTenants(ctx context.Context, afterID pgtype.UUID, onlyTrashed bool, includeTrashed bool, slugIn []string, slugLike *string, slugExclude []string, displayNameIn []string, displayNameLike *string, displayNameExclude []string, searchLike *string, storageLayoutIn []string, labelsContain []byte, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, purgeEligible *bool, trashRetentionSeconds *float64, asOf pgtype.Timestamptz, pageSize int32) ([]ListTenantsRow, error) {
+func (q *Queries) ListTenants(ctx context.Context, afterID pgtype.UUID, onlyTrashed bool, includeTrashed bool, slugIn []string, slugLike *string, slugExclude []string, displayNameIn []string, displayNameLike *string, displayNameExclude []string, searchLike *string, searchExclude []string, storageLayoutIn []string, storageLayoutExclude []string, labelsContain []byte, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, purgeEligible *bool, trashRetentionSeconds *float64, asOf pgtype.Timestamptz, pageSize int32) ([]ListTenantsRow, error) {
 	rows, err := q.db.Query(ctx, listTenants,
 		afterID,
 		onlyTrashed,
@@ -462,7 +470,9 @@ func (q *Queries) ListTenants(ctx context.Context, afterID pgtype.UUID, onlyTras
 		displayNameLike,
 		displayNameExclude,
 		searchLike,
+		searchExclude,
 		storageLayoutIn,
+		storageLayoutExclude,
 		labelsContain,
 		createdAtGte,
 		createdAtLte,

@@ -281,11 +281,13 @@ func (r *CollectionRepo) List(ctx context.Context, args objectkey.ListCollection
 			displayIn, displayLike := pd.StringHint("display_name")
 			displayExclude := pd.ExcludeHint("display_name")
 			backendIn, _ := pd.StringHint("storage_backend")
+			backendExclude := pd.ExcludeHint("storage_backend")
 			createdGTE, createdLTE := createdBounds(pd)
 			// Only the `like` half — see admin_bucket.go.
 			_, searchLike := pd.StringHint("search")
+			searchExclude := pd.ExcludeHint("search")
 			return r.q.ListCollections(ctx, pgUUIDOptional(args.TenantID), onBackend, onBucket, after, afterTenant,
-				nameIn, nameLike, nameExclude, displayIn, displayLike, displayExclude, searchLike, backendIn,
+				nameIn, nameLike, nameExclude, displayIn, displayLike, displayExclude, searchLike, searchExclude, backendIn, backendExclude,
 				createdGTE, createdLTE, pageSize)
 		},
 		func(a, b sqlc.ListCollectionsRow) bool {

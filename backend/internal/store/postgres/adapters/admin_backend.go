@@ -301,8 +301,9 @@ func (r *BackendRepoV2) List(ctx context.Context, pageSize int32, afterID, filte
 			// Only the `like` half — the derived field exists for a search
 			// box, which emits `contains`. See admin_bucket.go.
 			_, searchLike := pd.StringHint("search")
+			searchExclude := pd.ExcludeHint("search")
 			return r.q.ListStorageBackends(ctx, afterPtr,
-				nameIn, nameLike, nameExclude, displayIn, displayLike, displayExclude, searchLike,
+				nameIn, nameLike, nameExclude, displayIn, displayLike, displayExclude, searchLike, searchExclude,
 				providerIn, providerExclude, regionIn, regionExclude,
 				pd.BoolHint("enabled"), pd.BoolHint("read_only"), pd.BoolHint("maintenance"),
 				createdGTE, createdLTE,

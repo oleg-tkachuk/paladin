@@ -370,6 +370,9 @@ func TestPushdown_OperationsStateAndDone(t *testing.T) {
 		{`state in ["FAILED", "CANCELLED"]`, 2, func(o operationRow) bool { return o.state == "FAILED" }},
 		{`state == "CANCELLED" || state == "FAILED"`, 2, func(o operationRow) bool { return o.state == "FAILED" }},
 		{`state in ["NOT_A_STATE", "FAILED"]`, 2, func(o operationRow) bool { return o.state == "FAILED" }},
+		// Exclusions on the enum, read as text like the equality above.
+		{`state != "RUNNING"`, 2, func(o operationRow) bool { return o.state == "FAILED" }},
+		{`!(state in ["RUNNING", "PENDING"])`, 2, func(o operationRow) bool { return o.state == "FAILED" }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.filter, func(t *testing.T) {

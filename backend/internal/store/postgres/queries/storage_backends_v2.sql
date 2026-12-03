@@ -120,6 +120,12 @@ WHERE (sqlc.narg('after_id')::text IS NULL
           || chr(10) || lower(coalesce(region, '') COLLATE "C")
           || chr(10) || lower(coalesce(endpoint, '') COLLATE "C")
           LIKE sqlc.narg('search_like')::text)
+  -- The same expression, which none of the exclusions may match.
+  AND (sqlc.narg('search_exclude')::text[] IS NULL
+       OR lower(storage_backends.name COLLATE "C") || chr(10) || lower(coalesce(display_name, '') COLLATE "C")
+          || chr(10) || lower(coalesce(region, '') COLLATE "C")
+          || chr(10) || lower(coalesce(endpoint, '') COLLATE "C")
+          NOT LIKE ALL(sqlc.narg('search_exclude')::text[]))
   AND (sqlc.narg('provider_in')::text[] IS NULL OR provider = ANY(sqlc.narg('provider_in')::text[]))
   AND (sqlc.narg('provider_exclude')::text[] IS NULL OR coalesce(provider, '') NOT LIKE ALL(sqlc.narg('provider_exclude')::text[]))
   AND (sqlc.narg('region_in')::text[] IS NULL OR region = ANY(sqlc.narg('region_in')::text[]))

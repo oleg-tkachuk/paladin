@@ -58,6 +58,7 @@ WHERE tenant_id = $1
   -- a literal the enum does not hold then matches no row, as the CEL pass
   -- would decide, instead of failing the whole query.
   AND (sqlc.narg('state_in')::text[] IS NULL OR state::text = ANY(sqlc.narg('state_in')::text[]))
+  AND (sqlc.narg('state_exclude')::text[] IS NULL OR state::text NOT LIKE ALL(sqlc.narg('state_exclude')::text[]))
   -- `done` is what the domain derives from done_at (operationh.handler).
   AND (sqlc.narg('done')::bool IS NULL OR (done_at IS NOT NULL) = sqlc.narg('done')::bool)
   -- `has_failures`, as operationh derives it: failed, or a batch that left
@@ -99,6 +100,7 @@ WHERE tenant_id = $1
   -- a literal the enum does not hold then matches no row, as the CEL pass
   -- would decide, instead of failing the whole query.
   AND (sqlc.narg('state_in')::text[] IS NULL OR state::text = ANY(sqlc.narg('state_in')::text[]))
+  AND (sqlc.narg('state_exclude')::text[] IS NULL OR state::text NOT LIKE ALL(sqlc.narg('state_exclude')::text[]))
   -- `done` is what the domain derives from done_at (operationh.handler).
   AND (sqlc.narg('done')::bool IS NULL OR (done_at IS NOT NULL) = sqlc.narg('done')::bool)
   -- `has_failures`, as operationh derives it: failed, or a batch that left
@@ -243,6 +245,7 @@ WHERE tenant_id = $1
   AND (sqlc.narg('error_code_in')::text[] IS NULL OR error_code = ANY(sqlc.narg('error_code_in')::text[]))
   AND (sqlc.narg('error_code_exclude')::text[] IS NULL OR coalesce(error_code, '') NOT LIKE ALL(sqlc.narg('error_code_exclude')::text[]))
   AND (sqlc.narg('state_in')::text[] IS NULL OR state::text = ANY(sqlc.narg('state_in')::text[]))
+  AND (sqlc.narg('state_exclude')::text[] IS NULL OR state::text NOT LIKE ALL(sqlc.narg('state_exclude')::text[]))
   AND (sqlc.narg('done')::bool IS NULL OR (done_at IS NOT NULL) = sqlc.narg('done')::bool)
   AND (sqlc.narg('has_failures')::bool IS NULL
        OR (state = 'FAILED' OR failed_count > 0) = sqlc.narg('has_failures')::bool)
@@ -267,6 +270,7 @@ WHERE tenant_id = $1
   AND (sqlc.narg('error_code_in')::text[] IS NULL OR error_code = ANY(sqlc.narg('error_code_in')::text[]))
   AND (sqlc.narg('error_code_exclude')::text[] IS NULL OR coalesce(error_code, '') NOT LIKE ALL(sqlc.narg('error_code_exclude')::text[]))
   AND (sqlc.narg('state_in')::text[] IS NULL OR state::text = ANY(sqlc.narg('state_in')::text[]))
+  AND (sqlc.narg('state_exclude')::text[] IS NULL OR state::text NOT LIKE ALL(sqlc.narg('state_exclude')::text[]))
   AND (sqlc.narg('done')::bool IS NULL OR (done_at IS NOT NULL) = sqlc.narg('done')::bool)
   AND (sqlc.narg('has_failures')::bool IS NULL
        OR (state = 'FAILED' OR failed_count > 0) = sqlc.narg('has_failures')::bool)

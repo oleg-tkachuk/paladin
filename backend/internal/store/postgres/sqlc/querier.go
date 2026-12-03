@@ -109,9 +109,9 @@ type Querier interface {
 	// How many operations of a listing are in each state: ListOperations' own
 	// predicates, without its cursor, grouped. The caller leaves out the state
 	// facet's own choices, so each count says what choosing that state gives.
-	CountOperationsByState(ctx context.Context, tenantID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz) ([]CountOperationsByStateRow, error)
+	CountOperationsByState(ctx context.Context, tenantID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, stateExclude []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz) ([]CountOperationsByStateRow, error)
 	// As CountOperationsByState, by type.
-	CountOperationsByType(ctx context.Context, tenantID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz) ([]CountOperationsByTypeRow, error)
+	CountOperationsByType(ctx context.Context, tenantID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, stateExclude []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz) ([]CountOperationsByTypeRow, error)
 	CountPendingMultipartAborts(ctx context.Context) (int64, error)
 	CountPurgeAPITokens(ctx context.Context, tenantID pgtype.UUID) (int64, error)
 	// The ON DELETE RESTRICT children of the tenant, which refuse its purge
@@ -496,7 +496,7 @@ type Querier interface {
 	ListBuckets(ctx context.Context, backendID *string, afterName *string, afterBackendID *string, pageSize int32) ([]ListBucketsRow, error)
 	// owner_tenant_id is an optional filter (nullable arg → skipped). The index on
 	// buckets(owner_tenant_id) (001_initial_schema.sql) makes it cheap.
-	ListBucketsV2(ctx context.Context, backendName *string, ownerTenantID pgtype.UUID, usedByTenantID pgtype.UUID, nameIn []string, nameLike *string, nameExclude []string, displayNameIn []string, displayNameLike *string, displayNameExclude []string, searchLike *string, versioningEnabled *bool, objectLockEnabled *bool, replicationEnabled *bool, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, afterBackendID string, afterName string, pageSize int32) ([]ListBucketsV2Row, error)
+	ListBucketsV2(ctx context.Context, arg ListBucketsV2Params) ([]ListBucketsV2Row, error)
 	// Returns only buckets with a non-empty lifecycle_rules array. The worker
 	// ticks against this set; sweeping all buckets on every tick would be
 	// wasteful when most carry no rules.
@@ -529,7 +529,7 @@ type Querier interface {
 	// handler allows only a platform admin reading across tenants. Rows and the
 	// cursor run in (tenant_id, name) order, so a page boundary between two
 	// tenants loses nothing; within one tenant that is the name order.
-	ListCollections(ctx context.Context, tenantID pgtype.UUID, onBackend *string, onBucket *string, afterID *string, afterTenant pgtype.UUID, nameIn []string, nameLike *string, nameExclude []string, displayNameIn []string, displayNameLike *string, displayNameExclude []string, searchLike *string, backendIn []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]ListCollectionsRow, error)
+	ListCollections(ctx context.Context, tenantID pgtype.UUID, onBackend *string, onBucket *string, afterID *string, afterTenant pgtype.UUID, nameIn []string, nameLike *string, nameExclude []string, displayNameIn []string, displayNameLike *string, displayNameExclude []string, searchLike *string, searchExclude []string, backendIn []string, backendExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]ListCollectionsRow, error)
 	// ListDuePurges claims work for one drainer tick. FOR UPDATE SKIP LOCKED so
 	// concurrent worker replicas divide the backlog instead of colliding on it —
 	// the same claim discipline the event-delivery outbox uses.
@@ -646,12 +646,12 @@ type Querier interface {
 	// ADR-0051), by primary key; NULL on a PENDING row, and only there (132).
 	ListObjects(ctx context.Context, collection string, tenantID pgtype.UUID, state *string, prefix *string, substr *string, contentType *string, contentTypePrefix *string, tagsContains []byte, metadataContains []byte, afterID pgtype.UUID, pageSize int32, liveOnly bool, orderBy string, sortDesc bool, afterValue *string, level *string, delimiter *string) ([]ListObjectsRow, error)
 	// Oldest first. The cursor compares `>`, so paging walks forward in time.
-	ListOperations(ctx context.Context, tenantID pgtype.UUID, state *OperationState, afterID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]ListOperationsRow, error)
+	ListOperations(ctx context.Context, tenantID pgtype.UUID, state *OperationState, afterID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, stateExclude []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]ListOperationsRow, error)
 	// Newest first, for a caller showing current activity. A separate query
 	// rather than a CASE in the ORDER BY: the cursor comparison has to flip with
 	// the sort (`<` here, `>` above) or the second page walks away from the rows
 	// the caller asked for, and sqlc cannot parameterise either.
-	ListOperationsDesc(ctx context.Context, tenantID pgtype.UUID, state *OperationState, afterID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]ListOperationsDescRow, error)
+	ListOperationsDesc(ctx context.Context, tenantID pgtype.UUID, state *OperationState, afterID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, stateExclude []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]ListOperationsDescRow, error)
 	// Worker query for the delete path. Picks 'deleting' rows plus
 	// 'deletion_failed' rows whose retry budget hasn't run out.
 	ListPendingBucketDeletions(ctx context.Context, maxAttempts int32, limitCount int32) ([]ListPendingBucketDeletionsRow, error)
@@ -700,13 +700,13 @@ type Querier interface {
 	// the first page, and a bare `name > NULL` evaluates to NULL → zero rows
 	// (the same trap that bit ListUsersByTenant). Keep the
 	// `sqlc.narg(after_id) IS NULL OR …` shape on every cursor query here.
-	ListStorageBackends(ctx context.Context, afterID *string, nameIn []string, nameLike *string, nameExclude []string, displayNameIn []string, displayNameLike *string, displayNameExclude []string, searchLike *string, providerIn []string, providerExclude []string, regionIn []string, regionExclude []string, enabled *bool, readOnly *bool, maintenance *bool, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]ListStorageBackendsRow, error)
+	ListStorageBackends(ctx context.Context, afterID *string, nameIn []string, nameLike *string, nameExclude []string, displayNameIn []string, displayNameLike *string, displayNameExclude []string, searchLike *string, searchExclude []string, providerIn []string, providerExclude []string, regionIn []string, regionExclude []string, enabled *bool, readOnly *bool, maintenance *bool, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]ListStorageBackendsRow, error)
 	// include_trashed = false → active rows only; true → both;
 	// only_trashed = true → trashed only (overrides include_trashed).
 	// The boolean gating is inline-CASE so sqlc emits a single prepared
 	// statement; planner uses the partial idx_tenants_active index on
 	// the common path.
-	ListTenants(ctx context.Context, afterID pgtype.UUID, onlyTrashed bool, includeTrashed bool, slugIn []string, slugLike *string, slugExclude []string, displayNameIn []string, displayNameLike *string, displayNameExclude []string, searchLike *string, storageLayoutIn []string, labelsContain []byte, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, purgeEligible *bool, trashRetentionSeconds *float64, asOf pgtype.Timestamptz, pageSize int32) ([]ListTenantsRow, error)
+	ListTenants(ctx context.Context, afterID pgtype.UUID, onlyTrashed bool, includeTrashed bool, slugIn []string, slugLike *string, slugExclude []string, displayNameIn []string, displayNameLike *string, displayNameExclude []string, searchLike *string, searchExclude []string, storageLayoutIn []string, storageLayoutExclude []string, labelsContain []byte, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, purgeEligible *bool, trashRetentionSeconds *float64, asOf pgtype.Timestamptz, pageSize int32) ([]ListTenantsRow, error)
 	// Admin-side: surface configured settings across a tenant for support and
 	// compliance flows ("which users opted into the dark theme?").
 	ListUserSettingsByTenant(ctx context.Context, tenantID pgtype.UUID, limit int32) ([]ListUserSettingsByTenantRow, error)

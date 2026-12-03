@@ -279,22 +279,28 @@ WHERE ($1::text IS NULL
           || chr(10) || lower(coalesce(region, '') COLLATE "C")
           || chr(10) || lower(coalesce(endpoint, '') COLLATE "C")
           LIKE $8::text)
-  AND ($9::text[] IS NULL OR provider = ANY($9::text[]))
-  AND ($10::text[] IS NULL OR coalesce(provider, '') NOT LIKE ALL($10::text[]))
-  AND ($11::text[] IS NULL OR region = ANY($11::text[]))
-  AND ($12::text[] IS NULL OR coalesce(region, '') NOT LIKE ALL($12::text[]))
-  AND ($13::bool IS NULL OR enabled = $13::bool)
-  AND ($14::bool IS NULL OR read_only = $14::bool)
-  AND ($15::bool IS NULL OR maintenance = $15::bool)
+  -- The same expression, which none of the exclusions may match.
+  AND ($9::text[] IS NULL
+       OR lower(storage_backends.name COLLATE "C") || chr(10) || lower(coalesce(display_name, '') COLLATE "C")
+          || chr(10) || lower(coalesce(region, '') COLLATE "C")
+          || chr(10) || lower(coalesce(endpoint, '') COLLATE "C")
+          NOT LIKE ALL($9::text[]))
+  AND ($10::text[] IS NULL OR provider = ANY($10::text[]))
+  AND ($11::text[] IS NULL OR coalesce(provider, '') NOT LIKE ALL($11::text[]))
+  AND ($12::text[] IS NULL OR region = ANY($12::text[]))
+  AND ($13::text[] IS NULL OR coalesce(region, '') NOT LIKE ALL($13::text[]))
+  AND ($14::bool IS NULL OR enabled = $14::bool)
+  AND ($15::bool IS NULL OR read_only = $15::bool)
+  AND ($16::bool IS NULL OR maintenance = $16::bool)
   -- Timestamp bounds. Strict ` + "`" + `>` + "`" + ` / ` + "`" + `<` + "`" + ` in the filter arrive here widened to
   -- their inclusive forms: the pushdown may only narrow, so an extra boundary
   -- row is free and a missing one is not.
-  AND ($16::timestamptz IS NULL
-       OR storage_backends.created_at >= $16::timestamptz)
   AND ($17::timestamptz IS NULL
-       OR storage_backends.created_at <= $17::timestamptz)
+       OR storage_backends.created_at >= $17::timestamptz)
+  AND ($18::timestamptz IS NULL
+       OR storage_backends.created_at <= $18::timestamptz)
 ORDER BY storage_backends.name ASC
-LIMIT $18::int
+LIMIT $19::int
 `
 
 type ListStorageBackendsRow struct {
@@ -340,7 +346,7 @@ type ListStorageBackendsRow struct {
 // the first page, and a bare `name > NULL` evaluates to NULL → zero rows
 // (the same trap that bit ListUsersByTenant). Keep the
 // `sqlc.narg(after_id) IS NULL OR …` shape on every cursor query here.
-func (q *Queries) ListStorageBackends(ctx context.Context, afterID *string, nameIn []string, nameLike *string, nameExclude []string, displayNameIn []string, displayNameLike *string, displayNameExclude []string, searchLike *string, providerIn []string, providerExclude []string, regionIn []string, regionExclude []string, enabled *bool, readOnly *bool, maintenance *bool, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]ListStorageBackendsRow, error) {
+func (q *Queries) ListStorageBackends(ctx context.Context, afterID *string, nameIn []string, nameLike *string, nameExclude []string, displayNameIn []string, displayNameLike *string, displayNameExclude []string, searchLike *string, searchExclude []string, providerIn []string, providerExclude []string, regionIn []string, regionExclude []string, enabled *bool, readOnly *bool, maintenance *bool, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]ListStorageBackendsRow, error) {
 	rows, err := q.db.Query(ctx, listStorageBackends,
 		afterID,
 		nameIn,
@@ -350,6 +356,7 @@ func (q *Queries) ListStorageBackends(ctx context.Context, afterID *string, name
 		displayNameLike,
 		displayNameExclude,
 		searchLike,
+		searchExclude,
 		providerIn,
 		providerExclude,
 		regionIn,

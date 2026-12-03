@@ -40,15 +40,16 @@ WHERE tenant_id = $1
   AND ($7::text[] IS NULL OR error_code = ANY($7::text[]))
   AND ($8::text[] IS NULL OR coalesce(error_code, '') NOT LIKE ALL($8::text[]))
   AND ($9::text[] IS NULL OR state::text = ANY($9::text[]))
-  AND ($10::bool IS NULL OR (done_at IS NOT NULL) = $10::bool)
-  AND ($11::bool IS NULL
-       OR (state = 'FAILED' OR failed_count > 0) = $11::bool)
-  AND ($12::text[] IS NULL
-       OR coalesce(error_message, '') NOT LIKE ALL($12::text[]))
-  AND ($13::timestamptz IS NULL
-       OR created_at >= $13::timestamptz)
+  AND ($10::text[] IS NULL OR state::text NOT LIKE ALL($10::text[]))
+  AND ($11::bool IS NULL OR (done_at IS NOT NULL) = $11::bool)
+  AND ($12::bool IS NULL
+       OR (state = 'FAILED' OR failed_count > 0) = $12::bool)
+  AND ($13::text[] IS NULL
+       OR coalesce(error_message, '') NOT LIKE ALL($13::text[]))
   AND ($14::timestamptz IS NULL
-       OR created_at <= $14::timestamptz)
+       OR created_at >= $14::timestamptz)
+  AND ($15::timestamptz IS NULL
+       OR created_at <= $15::timestamptz)
 GROUP BY state
 `
 
@@ -60,7 +61,7 @@ type CountOperationsByStateRow struct {
 // How many operations of a listing are in each state: ListOperations' own
 // predicates, without its cursor, grouped. The caller leaves out the state
 // facet's own choices, so each count says what choosing that state gives.
-func (q *Queries) CountOperationsByState(ctx context.Context, tenantID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz) ([]CountOperationsByStateRow, error) {
+func (q *Queries) CountOperationsByState(ctx context.Context, tenantID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, stateExclude []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz) ([]CountOperationsByStateRow, error) {
 	rows, err := q.db.Query(ctx, countOperationsByState,
 		tenantID,
 		initiatorSubject,
@@ -71,6 +72,7 @@ func (q *Queries) CountOperationsByState(ctx context.Context, tenantID pgtype.UU
 		errorCodeIn,
 		errorCodeExclude,
 		stateIn,
+		stateExclude,
 		done,
 		hasFailures,
 		errorMessageExclude,
@@ -107,15 +109,16 @@ WHERE tenant_id = $1
   AND ($7::text[] IS NULL OR error_code = ANY($7::text[]))
   AND ($8::text[] IS NULL OR coalesce(error_code, '') NOT LIKE ALL($8::text[]))
   AND ($9::text[] IS NULL OR state::text = ANY($9::text[]))
-  AND ($10::bool IS NULL OR (done_at IS NOT NULL) = $10::bool)
-  AND ($11::bool IS NULL
-       OR (state = 'FAILED' OR failed_count > 0) = $11::bool)
-  AND ($12::text[] IS NULL
-       OR coalesce(error_message, '') NOT LIKE ALL($12::text[]))
-  AND ($13::timestamptz IS NULL
-       OR created_at >= $13::timestamptz)
+  AND ($10::text[] IS NULL OR state::text NOT LIKE ALL($10::text[]))
+  AND ($11::bool IS NULL OR (done_at IS NOT NULL) = $11::bool)
+  AND ($12::bool IS NULL
+       OR (state = 'FAILED' OR failed_count > 0) = $12::bool)
+  AND ($13::text[] IS NULL
+       OR coalesce(error_message, '') NOT LIKE ALL($13::text[]))
   AND ($14::timestamptz IS NULL
-       OR created_at <= $14::timestamptz)
+       OR created_at >= $14::timestamptz)
+  AND ($15::timestamptz IS NULL
+       OR created_at <= $15::timestamptz)
 GROUP BY type
 `
 
@@ -125,7 +128,7 @@ type CountOperationsByTypeRow struct {
 }
 
 // As CountOperationsByState, by type.
-func (q *Queries) CountOperationsByType(ctx context.Context, tenantID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz) ([]CountOperationsByTypeRow, error) {
+func (q *Queries) CountOperationsByType(ctx context.Context, tenantID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, stateExclude []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz) ([]CountOperationsByTypeRow, error) {
 	rows, err := q.db.Query(ctx, countOperationsByType,
 		tenantID,
 		initiatorSubject,
@@ -136,6 +139,7 @@ func (q *Queries) CountOperationsByType(ctx context.Context, tenantID pgtype.UUI
 		errorCodeIn,
 		errorCodeExclude,
 		stateIn,
+		stateExclude,
 		done,
 		hasFailures,
 		errorMessageExclude,
@@ -255,23 +259,24 @@ WHERE tenant_id = $1
   -- a literal the enum does not hold then matches no row, as the CEL pass
   -- would decide, instead of failing the whole query.
   AND ($11::text[] IS NULL OR state::text = ANY($11::text[]))
+  AND ($12::text[] IS NULL OR state::text NOT LIKE ALL($12::text[]))
   -- ` + "`" + `done` + "`" + ` is what the domain derives from done_at (operationh.handler).
-  AND ($12::bool IS NULL OR (done_at IS NOT NULL) = $12::bool)
+  AND ($13::bool IS NULL OR (done_at IS NOT NULL) = $13::bool)
   -- ` + "`" + `has_failures` + "`" + `, as operationh derives it: failed, or a batch that left
   -- objects behind (096).
-  AND ($13::bool IS NULL
-       OR (state = 'FAILED' OR failed_count > 0) = $13::bool)
-  AND ($14::text[] IS NULL
-       OR coalesce(error_message, '') NOT LIKE ALL($14::text[]))
+  AND ($14::bool IS NULL
+       OR (state = 'FAILED' OR failed_count > 0) = $14::bool)
+  AND ($15::text[] IS NULL
+       OR coalesce(error_message, '') NOT LIKE ALL($15::text[]))
   -- Timestamp bounds. Strict ` + "`" + `>` + "`" + ` / ` + "`" + `<` + "`" + ` in the filter arrive here widened to
   -- their inclusive forms: the pushdown may only narrow, so an extra boundary
   -- row is free and a missing one is not.
-  AND ($15::timestamptz IS NULL
-       OR created_at >= $15::timestamptz)
   AND ($16::timestamptz IS NULL
-       OR created_at <= $16::timestamptz)
+       OR created_at >= $16::timestamptz)
+  AND ($17::timestamptz IS NULL
+       OR created_at <= $17::timestamptz)
 ORDER BY id
-LIMIT $17
+LIMIT $18
 `
 
 type ListOperationsRow struct {
@@ -279,7 +284,7 @@ type ListOperationsRow struct {
 }
 
 // Oldest first. The cursor compares `>`, so paging walks forward in time.
-func (q *Queries) ListOperations(ctx context.Context, tenantID pgtype.UUID, state *OperationState, afterID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]ListOperationsRow, error) {
+func (q *Queries) ListOperations(ctx context.Context, tenantID pgtype.UUID, state *OperationState, afterID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, stateExclude []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]ListOperationsRow, error) {
 	rows, err := q.db.Query(ctx, listOperations,
 		tenantID,
 		state,
@@ -292,6 +297,7 @@ func (q *Queries) ListOperations(ctx context.Context, tenantID pgtype.UUID, stat
 		errorCodeIn,
 		errorCodeExclude,
 		stateIn,
+		stateExclude,
 		done,
 		hasFailures,
 		errorMessageExclude,
@@ -352,23 +358,24 @@ WHERE tenant_id = $1
   -- a literal the enum does not hold then matches no row, as the CEL pass
   -- would decide, instead of failing the whole query.
   AND ($11::text[] IS NULL OR state::text = ANY($11::text[]))
+  AND ($12::text[] IS NULL OR state::text NOT LIKE ALL($12::text[]))
   -- ` + "`" + `done` + "`" + ` is what the domain derives from done_at (operationh.handler).
-  AND ($12::bool IS NULL OR (done_at IS NOT NULL) = $12::bool)
+  AND ($13::bool IS NULL OR (done_at IS NOT NULL) = $13::bool)
   -- ` + "`" + `has_failures` + "`" + `, as operationh derives it: failed, or a batch that left
   -- objects behind (096).
-  AND ($13::bool IS NULL
-       OR (state = 'FAILED' OR failed_count > 0) = $13::bool)
-  AND ($14::text[] IS NULL
-       OR coalesce(error_message, '') NOT LIKE ALL($14::text[]))
+  AND ($14::bool IS NULL
+       OR (state = 'FAILED' OR failed_count > 0) = $14::bool)
+  AND ($15::text[] IS NULL
+       OR coalesce(error_message, '') NOT LIKE ALL($15::text[]))
   -- Timestamp bounds. Strict ` + "`" + `>` + "`" + ` / ` + "`" + `<` + "`" + ` in the filter arrive here widened to
   -- their inclusive forms: the pushdown may only narrow, so an extra boundary
   -- row is free and a missing one is not.
-  AND ($15::timestamptz IS NULL
-       OR created_at >= $15::timestamptz)
   AND ($16::timestamptz IS NULL
-       OR created_at <= $16::timestamptz)
+       OR created_at >= $16::timestamptz)
+  AND ($17::timestamptz IS NULL
+       OR created_at <= $17::timestamptz)
 ORDER BY id DESC
-LIMIT $17
+LIMIT $18
 `
 
 type ListOperationsDescRow struct {
@@ -379,7 +386,7 @@ type ListOperationsDescRow struct {
 // rather than a CASE in the ORDER BY: the cursor comparison has to flip with
 // the sort (`<` here, `>` above) or the second page walks away from the rows
 // the caller asked for, and sqlc cannot parameterise either.
-func (q *Queries) ListOperationsDesc(ctx context.Context, tenantID pgtype.UUID, state *OperationState, afterID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]ListOperationsDescRow, error) {
+func (q *Queries) ListOperationsDesc(ctx context.Context, tenantID pgtype.UUID, state *OperationState, afterID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, stateExclude []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]ListOperationsDescRow, error) {
 	rows, err := q.db.Query(ctx, listOperationsDesc,
 		tenantID,
 		state,
@@ -392,6 +399,7 @@ func (q *Queries) ListOperationsDesc(ctx context.Context, tenantID pgtype.UUID, 
 		errorCodeIn,
 		errorCodeExclude,
 		stateIn,
+		stateExclude,
 		done,
 		hasFailures,
 		errorMessageExclude,
