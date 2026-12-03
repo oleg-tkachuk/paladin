@@ -37,3 +37,20 @@ func Refused(err error) bool {
 	_, ok := errors.AsType[Refusal](err)
 	return ok
 }
+
+// Answer is an error that answers the question the request asked rather than
+// refusing it: a lookup by key asks whether an object is there, and NotFound
+// is the reply. The failure log takes it as routine traffic. Like Refusal, the
+// package that decides implements it and the log reads it.
+type Answer interface {
+	error
+	// Answers marks the error as an answer. It does nothing.
+	Answers()
+}
+
+// Answered reports whether err, however wrapped — a *connect.Error's cause
+// included — is an Answer.
+func Answered(err error) bool {
+	_, ok := errors.AsType[Answer](err)
+	return ok
+}

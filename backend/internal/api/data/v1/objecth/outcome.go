@@ -9,6 +9,7 @@ import (
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
+	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 )
 
 // The RPCs as the outcome log names them.
@@ -51,8 +52,8 @@ func objectFields(collection, objectID string) []zap.Field {
 }
 
 // logOutcome records how op ended on l: done at success (info for a change,
-// debug for a read), refused at warn, failed at error. A lookup that finds
-// nothing has answered rather than refused (see answeredNotFound), and is
+// debug for a read), refused at warn, failed at error. An error that
+// answers what was asked (rpcerr.Answer: a lookup that finds nothing) is
 // logged at debug. fields name what it
 // acted on; never a URL, a signed header or an object's contents. A nil l
 // logs nowhere.
@@ -67,7 +68,7 @@ func logOutcome(ctx context.Context, l *zap.Logger, op string, success zapcore.L
 	switch code := connect.CodeOf(err); {
 	case err == nil:
 		l.Log(success, "object "+op, fields...)
-	case answeredNotFound(op, err):
+	case rpcerr.Answered(err):
 		l.Debug("object "+op+" found nothing", fields...)
 	case serverFault(err):
 		l.Error("object rpc failed", append(fields, zap.Error(err))...)
@@ -76,13 +77,14 @@ func logOutcome(ctx context.Context, l *zap.Logger, op string, success zapcore.L
 	}
 }
 
-// answeredNotFound reports whether err is op's answer rather than a refusal:
-// a lookup by key asks whether an object is there, and callers ask it before
-// writing, so its NotFound is routine. At warn it was half of every api pod's
-// log.
-func answeredNotFound(op string, err error) bool {
-	return op == opLookup && connect.CodeOf(err) == connect.CodeNotFound
-}
+// lookupMiss is a lookup's NotFound as an rpcerr.Answer: a lookup by key asks
+// whether an object is there, and callers ask it before writing, so the miss is
+// routine. Logged as a refusal it was half of every api pod's log.
+type lookupMiss struct{ error }
+
+func (lookupMiss) Answers() {}
+
+func (m lookupMiss) Unwrap() error { return m.error }
 
 // serverFault reports whether err is the server's failure rather than a
 // refusal of the request. The bucket gate's refusals are refusals whatever

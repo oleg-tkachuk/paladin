@@ -49,3 +49,30 @@ func TestRefusedFindsTheMarkerThroughTheCause(t *testing.T) {
 		}
 	}
 }
+
+// answer is an Answer, as a deciding package defines one.
+type answer struct{}
+
+func (answer) Error() string { return "nothing there" }
+func (answer) Answers()      {}
+
+// An answer is found through the Connect error that carries it and through any
+// wrap; a refusal or a plain error is not one.
+func TestAnsweredFindsTheMarkerThroughTheCause(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"the answer", answer{}, true},
+		{"wrapped", fmt.Errorf("lookup: %w", answer{}), true},
+		{"a connect error's cause", rpcerr.New(connect.CodeNotFound, answer{}), true},
+		{"a refusal", refusal{}, false},
+		{"a connect error without a cause", connect.NewError(connect.CodeNotFound, "nothing there"), false},
+		{"nil", nil, false},
+	} {
+		if got := rpcerr.Answered(tc.err); got != tc.want {
+			t.Errorf("%s: Answered = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
