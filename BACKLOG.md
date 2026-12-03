@@ -581,7 +581,9 @@ the same commit. Treat this file like a runtime invariant.
   (the bucket browser's collection list, tenant `labels` entries),
   2026-11-07 (disjunctions across fields), 2026-12-02 (negation, `endsWith`)
   and 2026-12-03 (exclusions; derived and mapped fields; string `size()`;
-  objects and audit on the shared walk; literals a `matches` demands).
+  objects and audit on the shared walk; literals a `matches` demands; an
+  object's `size_bytes`, `committed_at` and `updated_at`; audit's
+  `actor_tenant_id` and `is_error`).
 - **Reason:** The filterable list RPCs extract the SQL-expressible subset of
   the caller's CEL (`cel.ExtractPushdown`) and hand it to the query, so
   `filter` selects from the table rather than from whichever page the cursor
@@ -624,16 +626,24 @@ the same commit. Treat this file like a runtime invariant.
   where it anchors at the start or end of the text — into the startsWith,
   contains and endsWith slots; the pattern itself never reaches SQL, since RE2
   and Postgres regular expressions differ.
+  As of 2026-12-03 an int field compared with an int literal is an inclusive
+  range (`f > n` is `f >= n + 1`), and objects narrow on it for `size_bytes`
+  through search_object_ids (149), with `committed_at` and `updated_at`
+  ranges. A mutable column is safe there: ListObjects reads the rows the CEL
+  pass checks in the statement that picked them. Audit's `actor_tenant_id`
+  (a NULL tenant read as the nil UUID) and `is_error` are column hints too
+  (150), so the outcome facet follows an `is_error` filter. A hint is checked
+  row by row: a platform admin's `actor_tenant_id == "…"` does not reach the
+  indexed tenant parameter (`idx_audit_log_tenant_at`).
   What still reaches only the in-memory pass:
   the rest of a `matches` (alternations, classes, case-insensitive runs), a
-  map's `size` and other functions, int ranges (an object's `size_bytes`), audit's `is_error` and
-  `actor_tenant_id`, an object's `committed_at`, and
-  `updated_at` — which is left out
-  on purpose rather than forgotten, since a mutable column pushed into the query can exclude a row
-  that the CEL pass, running microseconds later against a row someone just
-  touched, would have accepted. A filter made entirely of those reads the
-  whole table one page at a time: correct (paging continues, no row is
-  dropped) and slow.
+  map's `size` and other functions, arithmetic in a bound
+  (`size_bytes > 10 * 1024`), int ranges and `updated_at` on the other lists
+  (an operation's `failed_count`, a failed replica's `attempts` — a
+  disjunction arm holding only such a bound still costs its own query there,
+  one that narrows nothing). A filter
+  made entirely of those reads the whole table one page at a time: correct
+  (paging continues, no row is dropped) and slow.
 - **Definition of Done:** Either the walk covers the rest of the CEL surface
   each schema exposes, or the schemas stop exposing what no query can answer.
   Whatever is added must hold the invariant

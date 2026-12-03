@@ -80,6 +80,12 @@ func assertNoPredicates(t *testing.T, pd Pushdown, expr string) {
 	for field, v := range pd.TimeLTE {
 		t.Errorf("%s produced TimeLTE[%q] = %v", expr, field, v)
 	}
+	for field, v := range pd.IntGTE {
+		t.Errorf("%s produced IntGTE[%q] = %v", expr, field, v)
+	}
+	for field, v := range pd.IntLTE {
+		t.Errorf("%s produced IntLTE[%q] = %v", expr, field, v)
+	}
 }
 
 // The positive control: each shape the guards admit must still be pushed, so

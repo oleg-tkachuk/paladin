@@ -628,7 +628,7 @@ type Querier interface {
 	// filtering in Go. The post-load CEL pass stays authoritative, so
 	// over-fetching (a hint that's absent) only costs throughput, never
 	// correctness. Patterns arrive LIKE-escaped by the adapter (backslash,
-	// Postgres' default escape); search_object_ids (147) documents each.
+	// Postgres' default escape); search_object_ids (149) documents each.
 	//
 	// Two steps in one statement. search_object_ids (029) picks the page's ids
 	// with the trigram and GIN indexes (026–028), which RLS would otherwise keep

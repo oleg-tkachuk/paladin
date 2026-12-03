@@ -178,7 +178,8 @@ func unite(args []celast.Expr, branch func(celast.Expr) []Pushdown) []Pushdown {
 func (p Pushdown) empty() bool {
 	return len(p.In) == 0 && len(p.Exclude) == 0 && len(p.BoolEq) == 0 &&
 		len(p.Prefix) == 0 && len(p.Contains) == 0 && len(p.Suffix) == 0 &&
-		len(p.TimeGTE) == 0 && len(p.TimeLTE) == 0 && len(p.MapEq) == 0
+		len(p.TimeGTE) == 0 && len(p.TimeLTE) == 0 &&
+		len(p.IntGTE) == 0 && len(p.IntLTE) == 0 && len(p.MapEq) == 0
 }
 
 // and is the conjunction of two branches, in new maps so that branches
@@ -194,6 +195,8 @@ func (p Pushdown) and(q Pushdown) Pushdown {
 		Suffix:   cloneMerged(p.Suffix, q.Suffix, same[string]),
 		TimeGTE:  cloneMerged(p.TimeGTE, q.TimeGTE, same),
 		TimeLTE:  cloneMerged(p.TimeLTE, q.TimeLTE, same),
+		IntGTE:   cloneMerged(p.IntGTE, q.IntGTE, same),
+		IntLTE:   cloneMerged(p.IntLTE, q.IntLTE, same),
 	}
 	out.MapEq = cloneMerged(p.MapEq, nil, maps.Clone[map[string]string])
 	for field, entries := range q.MapEq {

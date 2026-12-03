@@ -698,14 +698,20 @@ WHERE o.id = ANY (ARRAY(
             p_metadata             => $17::jsonb,
             p_created_gte          => $18::timestamptz,
             p_created_lte          => $19::timestamptz,
-            p_after_id             => $20::uuid,
-            p_limit                => $21::integer,
-            p_live_only            => $22::boolean,
-            p_order                => $23::text,
-            p_desc                 => $24::boolean,
-            p_after_value          => $25::text,
-            p_level                => $26::text,
-            p_delimiter            => $27::text)))
+            p_size_gte             => $20::bigint,
+            p_size_lte             => $21::bigint,
+            p_committed_gte        => $22::timestamptz,
+            p_committed_lte        => $23::timestamptz,
+            p_updated_gte          => $24::timestamptz,
+            p_updated_lte          => $25::timestamptz,
+            p_after_id             => $26::uuid,
+            p_limit                => $27::integer,
+            p_live_only            => $28::boolean,
+            p_order                => $29::text,
+            p_desc                 => $30::boolean,
+            p_after_value          => $31::text,
+            p_level                => $32::text,
+            p_delimiter            => $33::text)))
   AND o.tenant_id = $2::uuid
   AND o.collection_id = (
         SELECT c.id FROM collections c
@@ -734,6 +740,12 @@ type ListObjectsParams struct {
 	MetadataContains   []byte             `json:"metadata_contains"`
 	CreatedGte         pgtype.Timestamptz `json:"created_gte"`
 	CreatedLte         pgtype.Timestamptz `json:"created_lte"`
+	SizeGte            *int64             `json:"size_gte"`
+	SizeLte            *int64             `json:"size_lte"`
+	CommittedGte       pgtype.Timestamptz `json:"committed_gte"`
+	CommittedLte       pgtype.Timestamptz `json:"committed_lte"`
+	UpdatedGte         pgtype.Timestamptz `json:"updated_gte"`
+	UpdatedLte         pgtype.Timestamptz `json:"updated_lte"`
 	AfterID            pgtype.UUID        `json:"after_id"`
 	PageSize           int32              `json:"page_size"`
 	LiveOnly           bool               `json:"live_only"`
@@ -761,7 +773,7 @@ type ListObjectsRow struct {
 // filtering in Go. The post-load CEL pass stays authoritative, so
 // over-fetching (a hint that's absent) only costs throughput, never
 // correctness. Patterns arrive LIKE-escaped by the adapter (backslash,
-// Postgres' default escape); search_object_ids (147) documents each.
+// Postgres' default escape); search_object_ids (149) documents each.
 //
 // Two steps in one statement. search_object_ids (029) picks the page's ids
 // with the trigram and GIN indexes (026–028), which RLS would otherwise keep
@@ -798,6 +810,12 @@ func (q *Queries) ListObjects(ctx context.Context, arg ListObjectsParams) ([]Lis
 		arg.MetadataContains,
 		arg.CreatedGte,
 		arg.CreatedLte,
+		arg.SizeGte,
+		arg.SizeLte,
+		arg.CommittedGte,
+		arg.CommittedLte,
+		arg.UpdatedGte,
+		arg.UpdatedLte,
 		arg.AfterID,
 		arg.PageSize,
 		arg.LiveOnly,

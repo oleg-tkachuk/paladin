@@ -515,6 +515,9 @@ func (r *ObjectRepo) candidates(
 				ExternalRefExclude: h.externalRefExclude,
 				TagsContains:       h.tags, MetadataContains: h.metadata,
 				CreatedGte: h.createdGTE, CreatedLte: h.createdLTE,
+				SizeGte: h.sizeGTE, SizeLte: h.sizeLTE,
+				CommittedGte: h.committedGTE, CommittedLte: h.committedLTE,
+				UpdatedGte: h.updatedGTE, UpdatedLte: h.updatedLTE,
 				AfterID: afterID, PageSize: pageSize, LiveOnly: liveOnly,
 				OrderBy: order.Field, SortDesc: order.Desc, AfterValue: afterValue,
 				Level: h.level, Delimiter: h.delimiter,
@@ -1030,9 +1033,10 @@ func objectBranchHints(filter string) []objectHints {
 	return out
 }
 
-// The ObjectSchema fields search_object_ids (147) narrows on. updated_at and
-// committed_at are left out on purpose: a mutable column pushed into the
-// query can exclude a row the CEL pass, a moment later, would accept.
+// The ObjectSchema fields search_object_ids (149) narrows on. Mutable ones
+// (size_bytes, updated_at) are safe to narrow on because the ids and the rows
+// the CEL pass reads come from one statement (ListObjects): both see the same
+// version of each row.
 const (
 	objectKeyField         = "key"
 	objectContentTypeField = "content_type"
@@ -1040,6 +1044,9 @@ const (
 	objectTagsField        = "tags"
 	objectMetadataField    = "metadata"
 	objectCreatedAtField   = "created_at"
+	objectCommittedAtField = "committed_at"
+	objectUpdatedAtField   = "updated_at"
+	objectSizeBytesField   = "size_bytes"
 )
 
 func hintsFrom(pd cel.Pushdown) objectHints {
@@ -1070,6 +1077,11 @@ func hintsFrom(pd cel.Pushdown) objectHints {
 	}
 	gte, lte := pd.TimeHint(objectCreatedAtField)
 	h.createdGTE, h.createdLTE = pgTimestamptz(gte), pgTimestamptz(lte)
+	gte, lte = pd.TimeHint(objectCommittedAtField)
+	h.committedGTE, h.committedLTE = pgTimestamptz(gte), pgTimestamptz(lte)
+	gte, lte = pd.TimeHint(objectUpdatedAtField)
+	h.updatedGTE, h.updatedLTE = pgTimestamptz(gte), pgTimestamptz(lte)
+	h.sizeGTE, h.sizeLTE = pd.IntHint(objectSizeBytesField)
 	return h
 }
 
@@ -1102,7 +1114,7 @@ func pgTimestamptz(t *time.Time) pgtype.Timestamptz {
 }
 
 // objectHints is the SQL-expressible subset of an object filter, in the shape
-// search_object_ids (147) takes. The zero value narrows nothing. Patterns are
+// search_object_ids (149) takes. The zero value narrows nothing. Patterns are
 // LIKE-escaped; a prefix, substring or suffix is the bare literal.
 type objectHints struct {
 	// states reach the function as text: it (147) drops the ones the enum
@@ -1129,6 +1141,14 @@ type objectHints struct {
 
 	createdGTE pgtype.Timestamptz
 	createdLTE pgtype.Timestamptz
+
+	committedGTE pgtype.Timestamptz
+	committedLTE pgtype.Timestamptz
+	updatedGTE   pgtype.Timestamptz
+	updatedLTE   pgtype.Timestamptz
+
+	sizeGTE *int64
+	sizeLTE *int64
 
 	// rawPrefix is prefix before escaping, kept to narrow it further.
 	rawPrefix string

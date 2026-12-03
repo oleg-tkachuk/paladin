@@ -23,6 +23,16 @@ func stringLiteral(e celast.Expr) (string, bool) {
 	return v, ok
 }
 
+// intLiteral reads an int literal: `5`, and `-5`, which CEL parses as a
+// literal too. A uint (`5u`) or a double is another type and is not read.
+func intLiteral(e celast.Expr) (int64, bool) {
+	if e == nil || e.Kind() != celast.LiteralKind {
+		return 0, false
+	}
+	v, ok := e.AsLiteral().Value().(int64)
+	return v, ok
+}
+
 // timestampLiteral handles the canonical `timestamp("RFC3339")` call, the
 // only stable shape: no schema enables an extension with another.
 func timestampLiteral(e celast.Expr) (time.Time, bool) {
