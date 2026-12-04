@@ -678,6 +678,10 @@ func (r *TenantRepo) ReleaseSlug(ctx context.Context, slug string) (uuid.UUID, e
 	return uuidFrom(former), nil
 }
 
+// tenantUpdatedAtField is the TenantSchema field ListTenants bounds besides
+// created_at.
+const tenantUpdatedAtField = "updated_at"
+
 // listBranch is one page of ListTenants narrowed by one pushdown branch.
 func (r *TenantRepo) listBranch(ctx context.Context, args tenanth.ListTenantsArgs, pd cel.Pushdown, pageSize int32) ([]sqlc.ListTenantsRow, error) {
 	slugIn, slugLike := pd.StringHint("slug")
@@ -702,15 +706,20 @@ func (r *TenantRepo) listBranch(ctx context.Context, args tenanth.ListTenantsArg
 		purgeEligible, retentionSeconds = &want, &secs
 		asOf = pgtype.Timestamptz{Time: args.AsOf, Valid: true}
 	}
-	return r.q.ListTenants(ctx,
-		pgUUID(args.AfterID),
-		args.OnlyTrashed,
-		args.IncludeTrashed,
-		slugIn, slugLike, slugExclude, displayIn, displayLike, displayExclude, searchLike, searchExclude, layoutIn, layoutExclude, labelsContain,
-		createdGTE, createdLTE,
-		purgeEligible, retentionSeconds, asOf,
-		pageSize,
-	)
+	updatedGTE, updatedLTE := timeBounds(pd, tenantUpdatedAtField)
+	return r.q.ListTenants(ctx, sqlc.ListTenantsParams{
+		AfterID:     pgUUID(args.AfterID),
+		OnlyTrashed: args.OnlyTrashed, IncludeTrashed: args.IncludeTrashed,
+		SlugIn: slugIn, SlugLike: slugLike, SlugExclude: slugExclude,
+		DisplayNameIn: displayIn, DisplayNameLike: displayLike, DisplayNameExclude: displayExclude,
+		SearchLike: searchLike, SearchExclude: searchExclude,
+		StorageLayoutIn: layoutIn, StorageLayoutExclude: layoutExclude,
+		LabelsContain: labelsContain,
+		CreatedAtGte:  createdGTE, CreatedAtLte: createdLTE,
+		UpdatedAtGte: updatedGTE, UpdatedAtLte: updatedLTE,
+		PurgeEligible: purgeEligible, TrashRetentionSeconds: retentionSeconds, AsOf: asOf,
+		PageSize: pageSize,
+	})
 }
 
 // defaultBucketName composes the tenant's default-binding resource name from

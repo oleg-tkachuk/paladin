@@ -435,17 +435,46 @@ WHERE ($1::uuid IS NULL OR tenants.id > $1::uuid)
        OR tenants.created_at >= $15::timestamptz)
   AND ($16::timestamptz IS NULL
        OR tenants.created_at <= $16::timestamptz)
+  AND ($17::timestamptz IS NULL
+       OR tenants.updated_at >= $17::timestamptz)
+  AND ($18::timestamptz IS NULL
+       OR tenants.updated_at <= $18::timestamptz)
   -- The derived ` + "`" + `purge_eligible` + "`" + ` field: trashed, and its trash retention
   -- lapsed as of the request's own clock. The handler projects it from the
   -- same retention and the same instant (tenanth.tenantRow), so the two
   -- agree on every row, the boundary one included.
-  AND ($17::bool IS NULL
+  AND ($19::bool IS NULL
        OR (tenants.deleted_at IS NOT NULL
-           AND tenants.deleted_at + make_interval(secs => $18::float8)
-               <= $19::timestamptz) = $17::bool)
+           AND tenants.deleted_at + make_interval(secs => $20::float8)
+               <= $21::timestamptz) = $19::bool)
 ORDER BY tenants.id
-LIMIT $20
+LIMIT $22
 `
+
+type ListTenantsParams struct {
+	AfterID               pgtype.UUID        `json:"after_id"`
+	OnlyTrashed           bool               `json:"only_trashed"`
+	IncludeTrashed        bool               `json:"include_trashed"`
+	SlugIn                []string           `json:"slug_in"`
+	SlugLike              *string            `json:"slug_like"`
+	SlugExclude           []string           `json:"slug_exclude"`
+	DisplayNameIn         []string           `json:"display_name_in"`
+	DisplayNameLike       *string            `json:"display_name_like"`
+	DisplayNameExclude    []string           `json:"display_name_exclude"`
+	SearchLike            *string            `json:"search_like"`
+	SearchExclude         []string           `json:"search_exclude"`
+	StorageLayoutIn       []string           `json:"storage_layout_in"`
+	StorageLayoutExclude  []string           `json:"storage_layout_exclude"`
+	LabelsContain         []byte             `json:"labels_contain"`
+	CreatedAtGte          pgtype.Timestamptz `json:"created_at_gte"`
+	CreatedAtLte          pgtype.Timestamptz `json:"created_at_lte"`
+	UpdatedAtGte          pgtype.Timestamptz `json:"updated_at_gte"`
+	UpdatedAtLte          pgtype.Timestamptz `json:"updated_at_lte"`
+	PurgeEligible         *bool              `json:"purge_eligible"`
+	TrashRetentionSeconds *float64           `json:"trash_retention_seconds"`
+	AsOf                  pgtype.Timestamptz `json:"as_of"`
+	PageSize              int32              `json:"page_size"`
+}
 
 type ListTenantsRow struct {
 	Tenant      Tenant `json:"tenant"`
@@ -458,28 +487,30 @@ type ListTenantsRow struct {
 // The boolean gating is inline-CASE so sqlc emits a single prepared
 // statement; planner uses the partial idx_tenants_active index on
 // the common path.
-func (q *Queries) ListTenants(ctx context.Context, afterID pgtype.UUID, onlyTrashed bool, includeTrashed bool, slugIn []string, slugLike *string, slugExclude []string, displayNameIn []string, displayNameLike *string, displayNameExclude []string, searchLike *string, searchExclude []string, storageLayoutIn []string, storageLayoutExclude []string, labelsContain []byte, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, purgeEligible *bool, trashRetentionSeconds *float64, asOf pgtype.Timestamptz, pageSize int32) ([]ListTenantsRow, error) {
+func (q *Queries) ListTenants(ctx context.Context, arg ListTenantsParams) ([]ListTenantsRow, error) {
 	rows, err := q.db.Query(ctx, listTenants,
-		afterID,
-		onlyTrashed,
-		includeTrashed,
-		slugIn,
-		slugLike,
-		slugExclude,
-		displayNameIn,
-		displayNameLike,
-		displayNameExclude,
-		searchLike,
-		searchExclude,
-		storageLayoutIn,
-		storageLayoutExclude,
-		labelsContain,
-		createdAtGte,
-		createdAtLte,
-		purgeEligible,
-		trashRetentionSeconds,
-		asOf,
-		pageSize,
+		arg.AfterID,
+		arg.OnlyTrashed,
+		arg.IncludeTrashed,
+		arg.SlugIn,
+		arg.SlugLike,
+		arg.SlugExclude,
+		arg.DisplayNameIn,
+		arg.DisplayNameLike,
+		arg.DisplayNameExclude,
+		arg.SearchLike,
+		arg.SearchExclude,
+		arg.StorageLayoutIn,
+		arg.StorageLayoutExclude,
+		arg.LabelsContain,
+		arg.CreatedAtGte,
+		arg.CreatedAtLte,
+		arg.UpdatedAtGte,
+		arg.UpdatedAtLte,
+		arg.PurgeEligible,
+		arg.TrashRetentionSeconds,
+		arg.AsOf,
+		arg.PageSize,
 	)
 	if err != nil {
 		return nil, err

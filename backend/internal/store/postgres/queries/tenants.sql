@@ -110,6 +110,10 @@ WHERE (sqlc.narg('after_id')::uuid IS NULL OR tenants.id > sqlc.narg('after_id')
        OR tenants.created_at >= sqlc.narg('created_at_gte')::timestamptz)
   AND (sqlc.narg('created_at_lte')::timestamptz IS NULL
        OR tenants.created_at <= sqlc.narg('created_at_lte')::timestamptz)
+  AND (sqlc.narg('updated_at_gte')::timestamptz IS NULL
+       OR tenants.updated_at >= sqlc.narg('updated_at_gte')::timestamptz)
+  AND (sqlc.narg('updated_at_lte')::timestamptz IS NULL
+       OR tenants.updated_at <= sqlc.narg('updated_at_lte')::timestamptz)
   -- The derived `purge_eligible` field: trashed, and its trash retention
   -- lapsed as of the request's own clock. The handler projects it from the
   -- same retention and the same instant (tenanth.tenantRow), so the two
