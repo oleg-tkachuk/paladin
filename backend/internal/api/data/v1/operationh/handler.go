@@ -320,7 +320,11 @@ func operationRow(o Operation) map[string]any {
 // Submit records a new operation row. Called by Batch handlers before they
 // enqueue the actual work. Not exposed as an RPC directly.
 func (h *Handler) Submit(ctx context.Context, opType string, metadata []byte) (uuid.UUID, error) {
-	tenantID, err := auth.TenantFromContext(ctx)
+	// The tenant the request acts as, not the principal's own: a platform
+	// principal batching another tenant's collection writes under that
+	// tenant's row-level security scope, and the batch handler has already
+	// authorized exactly that tenant.
+	tenantID, err := auth.EffectiveTenant(ctx)
 	if err != nil {
 		return uuid.Nil(), connect.NewError(connect.CodeUnauthenticated, err.Error()).WithCause(err)
 	}
