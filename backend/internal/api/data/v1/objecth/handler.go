@@ -416,6 +416,9 @@ type Object struct {
 	CommittedAt           *time.Time
 	TerminatedAt          *time.Time
 	PresignExpiresAt      *time.Time
+	// CurrentVersionID is the version the object reads as; uuid.Nil() when
+	// no version is recorded (a bucket without versioning).
+	CurrentVersionID uuid.UUID
 
 	// Lock is the object-lock state of the current version (ADR-0013).
 	// Populated on the single-object reads — GetObject, LookupObject — and

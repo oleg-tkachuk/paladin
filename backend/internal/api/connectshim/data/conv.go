@@ -235,6 +235,11 @@ func objectToProto(o *objecth.Object) *pb.Object {
 			LegalHold:   o.Lock.LegalHold,
 		}
 	}
+	if o.CurrentVersionID != uuid.Nil() {
+		out.CurrentVersion = paladin.ObjectVersionName{
+			ObjectName: objectName(o), Version: o.CurrentVersionID.String(),
+		}.String()
+	}
 	out.Taint = taintToProto(o.Taint)
 	// Placement is set only where the handler attached it: a read whose caller
 	// Cedar allows ReadObjectPlacement (objecth/placement.go). Built from
