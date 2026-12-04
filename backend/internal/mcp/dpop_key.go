@@ -85,6 +85,6 @@ func registerBridgeKeyTool(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 			return nil, nil, errNoBridgeKey
 		}
 		res := bridgeKeyResult{ConfirmationJKT: c.BridgeKey.JKT}
-		return jsonResult(&res, nil)
+		return localResult(res)
 	})
 }

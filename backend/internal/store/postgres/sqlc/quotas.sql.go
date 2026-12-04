@@ -233,10 +233,21 @@ func (q *Queries) ResetQuotaDaily(ctx context.Context, iD pgtype.UUID, lastReset
 }
 
 const upsertBucketQuota = `-- name: UpsertBucketQuota :one
-INSERT INTO bucket_quotas (id, bucket_id, max_total_bytes, max_object_count, max_bytes_per_day, max_objects_per_day)
-VALUES ($1, (SELECT b.id FROM buckets b
-                  JOIN storage_backends sb ON sb.id = b.backend_id
-                 WHERE sb.name = $2 AND b.name = $3), $4, $5, $6, $7)
+WITH target AS (
+    SELECT b.id
+      FROM buckets b
+      JOIN storage_backends sb ON sb.id = b.backend_id
+     WHERE sb.name = $2 AND b.name = $3
+), stored AS (
+    SELECT COALESCE(sum(o.size_bytes), 0)::bigint AS bytes, count(o.id)::bigint AS cnt
+      FROM objects o
+      JOIN collections c ON c.id = o.collection_id
+     WHERE c.bucket_id = (SELECT id FROM target) AND o.state = 'AVAILABLE'
+)
+INSERT INTO bucket_quotas (id, bucket_id, max_total_bytes, max_object_count, max_bytes_per_day, max_objects_per_day,
+                           usage_total_bytes, usage_object_count)
+SELECT $1, (SELECT id FROM target), $4, $5, $6, $7, stored.bytes, stored.cnt
+  FROM stored
 ON CONFLICT (bucket_id) DO UPDATE SET
     max_total_bytes     = EXCLUDED.max_total_bytes,
     max_object_count    = EXCLUDED.max_object_count,
@@ -250,6 +261,10 @@ RETURNING resource_version
 
 // Same OCC contract as UpsertTenantQuota. bucket_quotas has no RLS
 // (044_bucket_quotas.sql): the handler's role and Cedar checks gate the write.
+//
+// A new row starts at the usage the bucket already stores, as in
+// UpsertTenantQuota; objects reach the bucket through their collection. A
+// bucket that is not there leaves bucket_id NULL, a NOT NULL violation.
 func (q *Queries) UpsertBucketQuota(ctx context.Context, iD pgtype.UUID, name string, name_2 string, maxTotalBytes *int64, maxObjectCount *int64, maxBytesPerDay *int64, maxObjectsPerDay *int64, expectedVersion int64) (int64, error) {
 	row := q.db.QueryRow(ctx, upsertBucketQuota,
 		iD,
@@ -267,8 +282,11 @@ func (q *Queries) UpsertBucketQuota(ctx context.Context, iD pgtype.UUID, name st
 }
 
 const upsertTenantQuota = `-- name: UpsertTenantQuota :one
-INSERT INTO quotas (id, tenant_id, max_total_bytes, max_object_count, max_bytes_per_day, max_objects_per_day)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO quotas (id, tenant_id, max_total_bytes, max_object_count, max_bytes_per_day, max_objects_per_day,
+                    usage_total_bytes, usage_object_count)
+SELECT $1, $2, $3, $4, $5, $6, COALESCE(sum(o.size_bytes), 0)::bigint, count(o.id)::bigint
+  FROM objects o
+ WHERE o.tenant_id = $2 AND o.state = 'AVAILABLE'
 ON CONFLICT (tenant_id) DO UPDATE SET
     max_total_bytes     = EXCLUDED.max_total_bytes,
     max_object_count    = EXCLUDED.max_object_count,
@@ -287,6 +305,11 @@ RETURNING resource_version
 // a caller that passed 0 believing the row did not exist — updates nothing and
 // returns no row, which the adapter maps to Aborted. Without it this was a
 // blind last-writer-wins overwrite of another operator's limits.
+//
+// A new row starts at the usage the tenant already stores, counted as the
+// reconciler counts it (quota_reconcile.go: AVAILABLE objects); an update
+// keeps the stored usage. Without the seed a new quota read 0 and enforced
+// against 0 until the reconciler's next tick.
 func (q *Queries) UpsertTenantQuota(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, maxTotalBytes *int64, maxObjectCount *int64, maxBytesPerDay *int64, maxObjectsPerDay *int64, expectedVersion int64) (int64, error) {
 	row := q.db.QueryRow(ctx, upsertTenantQuota,
 		iD,

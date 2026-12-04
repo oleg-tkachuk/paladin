@@ -11,7 +11,7 @@ import (
 
 // unreadableArm is the key the summary's budget_unreadable arm is written
 // under in a tool's result.
-const unreadableArm = `"BudgetUnreadable"`
+const unreadableArm = `"budget_unreadable"`
 
 // A summary whose budget could not be read says so in the tool's result, so
 // an agent does not read it as a tenant with no budget; one with no budget

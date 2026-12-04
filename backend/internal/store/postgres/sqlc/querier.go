@@ -1248,6 +1248,10 @@ type Querier interface {
 	UploadWritesCloseAt(ctx context.Context, tenantID pgtype.UUID, backendName string, bucketName string) (pgtype.Timestamptz, error)
 	// Same OCC contract as UpsertTenantQuota. bucket_quotas has no RLS
 	// (044_bucket_quotas.sql): the handler's role and Cedar checks gate the write.
+	//
+	// A new row starts at the usage the bucket already stores, as in
+	// UpsertTenantQuota; objects reach the bucket through their collection. A
+	// bucket that is not there leaves bucket_id NULL, a NOT NULL violation.
 	UpsertBucketQuota(ctx context.Context, iD pgtype.UUID, name string, name_2 string, maxTotalBytes *int64, maxObjectCount *int64, maxBytesPerDay *int64, maxObjectsPerDay *int64, expectedVersion int64) (int64, error)
 	// Keyed by backend NAME: callers are health probes that know the config key.
 	// Record the outcome of a TestBackend probe (the schema baseline (001_initial_schema.sql)). DERIVED, advisory
@@ -1277,6 +1281,11 @@ type Querier interface {
 	// a caller that passed 0 believing the row did not exist — updates nothing and
 	// returns no row, which the adapter maps to Aborted. Without it this was a
 	// blind last-writer-wins overwrite of another operator's limits.
+	//
+	// A new row starts at the usage the tenant already stores, counted as the
+	// reconciler counts it (quota_reconcile.go: AVAILABLE objects); an update
+	// keeps the stored usage. Without the seed a new quota read 0 and enforced
+	// against 0 until the reconciler's next tick.
 	UpsertTenantQuota(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, maxTotalBytes *int64, maxObjectCount *int64, maxBytesPerDay *int64, maxObjectsPerDay *int64, expectedVersion int64) (int64, error)
 	// Insert-or-update with a single round trip. Returns the post-write row so
 	// the handler can echo the bumped resource_version back to the caller.

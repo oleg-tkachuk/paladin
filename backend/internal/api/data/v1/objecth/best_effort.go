@@ -2,10 +2,12 @@ package objecth
 
 import (
 	"context"
+	"errors"
 	"uuid"
 
 	"go.uber.org/zap"
 
+	"github.com/oleg-tkachuk/paladin/backend/internal/api/apiutil"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
 	"github.com/oleg-tkachuk/paladin/backend/internal/logger"
 )
@@ -52,4 +54,21 @@ func scopeBucket(ctx context.Context, l *zap.Logger, repo Repository, op string,
 		return "", ""
 	}
 	return backendID, bucket
+}
+
+// scopeCollection is scopeBucket for a read over a whole collection, which
+// has no object to prove the collection exists. A lookup that finds no
+// collection comes back as missing, for the caller to return once its
+// authorization has passed, so a denied caller learns nothing of which
+// collections exist. Any other failure stays best-effort, as in scopeBucket.
+func scopeCollection(ctx context.Context, l *zap.Logger, repo Repository, op string, tenantID uuid.UUID, collection string) (backendID, bucket string, missing error) {
+	backendID, bucket, err := repo.LookupBucket(ctx, tenantID, collection, bucketgate.Read)
+	switch {
+	case errors.Is(err, apiutil.ErrNotFound):
+		return "", "", apiutil.MapError(err)
+	case err != nil:
+		warnBestEffort(ctx, l, op, readScopeBucket, tenantID, collection, err)
+		return "", "", nil
+	}
+	return backendID, bucket, nil
 }
