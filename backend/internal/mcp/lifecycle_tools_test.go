@@ -198,7 +198,7 @@ func TestRedriveReportsTheRequeuedCount(t *testing.T) {
 	plane := &lifecyclePlane{}
 	res := callLifecycleTool(t, plane, "paladin_redrive_failed_deliveries",
 		map[string]any{"name": "tenants/acme/eventSubscriptions/s1"})
-	if res.IsError || !strings.Contains(toolText(res), `"requeued": 3`) {
+	if res.IsError || !strings.Contains(toolText(res), `"requeued": "3"`) {
 		t.Fatalf("result = %s", toolText(res))
 	}
 }

@@ -10,6 +10,7 @@
 package mcp
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -30,6 +31,8 @@ import (
 
 	"connectrpc.com/connect/v2"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -355,18 +358,52 @@ func presignTTL(seconds int64) (*durationpb.Duration, error) {
 // An error from the Connect call becomes a tool result with isError set, its
 // text from toolError; a successful payload lands as a single text-content
 // block of indented JSON so the LLM can read fields by name.
-func jsonResult[T any](resp *T, err error) (*mcpsdk.CallToolResult, any, error) {
+//
+// The JSON is protojson, the API's own JSON mapping, not encoding/json over
+// the generated structs: that wrote a oneof as its Go wrapper, an enum as its
+// number and an Any as base64 bytes, none of which a caller of the API ever
+// sees.
+func jsonResult[T any, PT interface {
+	*T
+	proto.Message
+}](resp PT, err error) (*mcpsdk.CallToolResult, any, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	b, mErr := json.MarshalIndent(resp, "", "  ")
+	b, mErr := toolJSON.Marshal(resp)
 	if mErr != nil {
 		return nil, nil, fmt.Errorf("marshal response: %w", mErr)
+	}
+	// protojson's own multiline output varies its whitespace on purpose, so
+	// the indentation is encoding/json's, over protojson's compact bytes.
+	var out bytes.Buffer
+	if iErr := json.Indent(&out, b, "", toolJSONIndent); iErr != nil {
+		return nil, nil, fmt.Errorf("indent response: %w", iErr)
+	}
+	return &mcpsdk.CallToolResult{
+		Content: []mcpsdk.Content{&mcpsdk.TextContent{Text: out.String()}},
+	}, nil, nil
+}
+
+// localResult is jsonResult for a result the bridge builds itself rather than
+// one an API call returned: a Go type whose json tags are its contract.
+func localResult(v any) (*mcpsdk.CallToolResult, any, error) {
+	b, err := json.MarshalIndent(v, "", toolJSONIndent)
+	if err != nil {
+		return nil, nil, fmt.Errorf("marshal result: %w", err)
 	}
 	return &mcpsdk.CallToolResult{
 		Content: []mcpsdk.Content{&mcpsdk.TextContent{Text: string(b)}},
 	}, nil, nil
 }
+
+// toolJSON is how a tool result is marshalled: field names as the .proto
+// spells them, which is what the tools' own arguments use, and a zero scalar
+// written rather than left out, so a usage of 0 reads as 0 and not as absent.
+var toolJSON = protojson.MarshalOptions{UseProtoNames: true, EmitDefaultValues: true}
+
+// toolJSONIndent is one level of a tool result's indentation.
+const toolJSONIndent = "  "
 
 // ─── Read-only tool argument types ──────────────────────────────────────────
 
