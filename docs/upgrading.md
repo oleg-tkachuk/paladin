@@ -89,6 +89,182 @@ here.
 
 <!-- sections: written by the release from docs/upgrading/, newest first; add a file there instead -->
 
+## sdk/python/v0.156.0, sdk/go/v0.156.0 — the Go test fake lists only collections that exist
+
+`paladintest.Server` listed any collection, the same empty page for one that
+existed and one that did not. As the server now does, listing a collection
+that does not exist is `not_found`. In the fake a collection exists once the
+test names it with `Collection` or `PublicCollection`, bootstraps it with
+`EnsureTenantStorage`, or puts an object in it; a `paladin.CollectionName`
+built by hand and never used is not found. A malformed `parent` is
+`invalid_argument`.
+
+## sdk/python/v0.156.0, sdk/go/v0.156.0 — the Python test fake lists only collections that exist
+
+`paladin.testing.FakePaladin` listed any collection, the same empty page for
+one that existed and one that did not. As the server now does, listing a
+collection that does not exist raises `NotFoundError`. In the fake a
+collection exists once the test names it with `fake.collection()` or
+`fake.public_collection()`, bootstraps it with `EnsureTenantStorage`, or puts
+an object in it; a `CollectionName` built by hand and never used is not
+found. A malformed `parent` is refused as `InvalidArgumentError`.
+
+## sdk/python/v0.156.0, sdk/go/v0.156.0 — an object names its current version
+
+`Object` has a new output-only field, `current_version`: the resource name of
+the version the object reads as (`{object name}/versions/{version_id}`, as
+`ListObjectVersions` names it). `GetObject`, `LookupObject` and `ListObjects`
+fill it; it is empty for an object with no versions recorded. Before, only
+`ListObjectVersions`' `is_current` said which version was current. The
+console shows it as "Current version" on the object's Specs.
+
+## Unreleased — CreateBucket refuses configuration it does not write
+
+`CreateBucket` ignored a bucket's `versioning`, `object_lock`,
+`lifecycle_rules` and `replication` without a word: a bucket asked for with
+versioning was created without it. A create that sets any of them to a
+non-empty value is now refused with `invalid_argument`, naming the RPC that
+sets it (`SetVersioning`, `SetObjectLock`, `SetLifecycleRules`,
+`SetReplication`). Each has its own authorization and preconditions, so a
+client creates the bucket first and then calls it. Empty values — an empty
+message or list — are still accepted.
+
+## Unreleased — MCP tool results are the API's JSON
+
+The MCP bridge wrote a tool's result as `encoding/json` over the generated
+Go structs: a oneof under its Go wrapper name (`"Result"`, a
+`"BudgetUnreadable"` key), an enum as its number and a
+`google.protobuf.Any` as `type_url` plus base64 bytes. Results are now
+protojson with the `.proto` field names — oneof arms by their field name,
+enums by name, an `Any` unpacked under `@type`, timestamps as RFC 3339
+strings, 64-bit integers as strings (`"requeued": "3"`), and a zero
+scalar written rather than left out. A script that
+read a tool's result by the old keys or numeric values reads the new ones.
+
+## Unreleased — a new quota starts at the scope's stored usage
+
+`SetQuota` on a tenant or a bucket that had no quota created the row with
+`usage_total_bytes` and `usage_object_count` at 0, and both the response
+and the upload check read that 0 until the usage reconciler's next tick. The
+new row now starts at what the scope already stores — its `AVAILABLE`
+objects, counted as the reconciler counts them. Updating an existing quota
+keeps its stored usage, and the daily counters still start at 0.
+
+A bucket's usage spans every tenant with a collection on it. A platform
+admin's `SetQuota` counts all of them; a bucket admin's counts its own
+tenant's objects, and the reconciler brings the row to the whole bucket on
+its next tick.
+
+## Unreleased — reads over a missing collection answer not_found
+
+`ListObjects` (its folders and facet counts included), `CountObjects` and
+`ListDistinctTags` answered an empty success for a collection that does not
+exist, the same answer an empty collection gets. They now answer
+`not_found`, once the caller's authorization has passed; a caller the
+policy denies is still denied, and learns nothing of which collections
+exist. A client that listed a collection it had not created yet and read
+the empty page as "nothing there" now has to handle `not_found`.
+
+## Unreleased — restoring a version of a trashed object restores the object
+
+`RestoreObjectVersion` on a soft-deleted object made the version current and
+left the object `DELETED`. It now takes the object out of the trash first,
+with `RestoreObject`'s own checks (its authorization, retention and a live
+object under the same key), then makes the version current. A restore that
+`RestoreObject` would refuse is refused the same way, and the version stays
+where it was.
+
+## Unreleased — a path that is not a procedure is a 404 on every plane
+
+A request to a path no procedure could have — `GET /`, a probe, a browser —
+was answered `501 Not Implemented` and logged at error. It is now a plain
+`404`. A call to a procedure the release does not serve is still
+`unimplemented` (HTTP 501), and is logged at warn rather than error.
+
+## Unreleased — a refused multipart part list is `failed_precondition`
+
+`CompleteMultipartUpload` with a part list the object store refuses (an ETag
+it never issued, parts out of order, a part below the minimum size, parts
+that never landed) answered `internal`. It now answers `failed_precondition`:
+list the parts that landed and complete with their ETags. Any other store
+failure is still `internal`.
+
+## Unreleased — `paladin_update_object` advertises only the fields it changes
+
+The MCP tool no longer offers `content_type`, which `UpdateObject` has always
+refused, and `update_mask` is now required in its schema, as the RPC already
+required it; an empty mask is refused before the call. A client that sent
+any of these got an error before and gets one now; nothing that worked
+changes.
+
+## Unreleased — SimulateAuthz honours the principal's tenant
+
+- `principal_tenant_id` is read. A simulated principal of another tenant than
+  the resource's is denied unless `principal_roles` includes `platform.admin`,
+  and a platform admin is evaluated as of its own tenant. It used to be
+  answered as a member of the resource's tenant, so an invented tenant was
+  allowed. Leaving the field empty asks as before.
+
+## Unreleased — batches select by filter, and run as the tenant they act on
+
+- `ObjectSelector.filter` now selects. It was accepted and ignored, so a batch
+  sent with a filter alone was refused as empty. The filter is expanded when
+  the batch is accepted into the collection's matching objects in the state
+  the batch acts on: live ones for a delete, copy or tag update, trashed ones
+  for a restore. A selection larger than one batch takes is refused with
+  `INVALID_ARGUMENT`; narrow the filter or split the batch.
+- `names` and `filter` together are refused with `INVALID_ARGUMENT`, as is a
+  selection of no objects (`selector selects no objects`, which replaces
+  `object_ids must be non-empty`).
+- A platform admin's batch on another tenant's collection is recorded as that
+  tenant's operation. It used to fail as `INTERNAL`. The admin cannot yet read
+  or cancel it by name (see BACKLOG).
+
+## Unreleased — audit filters on actor tenant and errors narrow in SQL
+
+- **Audit list filters on `actor_tenant_id` and `is_error` push down**, to
+  the list and to its facet counts alike. The outcome facet now counts only
+  the outcome an `is_error` filter keeps. No API change.
+- **Migration `150`** teaches `audit_hint_value` the two fields; nothing to
+  do.
+
+## Unreleased — object filters on size and commit time narrow in SQL
+
+- **Object list filters on `size_bytes`, `committed_at` and `updated_at`
+  push down.** A filter such as `size_bytes > 0` or a `committed_at` range
+  used to read the collection a page at a time. No API change.
+- **Migration `149`** replaces `search_object_ids` with a version taking these
+  bounds; nothing to do. The new parameters have defaults, so pods of the
+  previous release keep listing objects until they are replaced.
+
+## Unreleased — object and audit filters narrow in SQL like every other list
+
+- **Object and audit list filters push down what every other list does**:
+  negations, `!=`, `endsWith`, `size()` of a string, a set of values, and
+  for objects `external_ref` and a `created_at` range. A filter made of those
+  used to read the collection or the log a page at a time. No API change.
+- **Audit facet counts follow the filter more closely.** They are counted
+  over what the filter pushes down, which is now more of it, so a count can
+  drop to what the pages then hold.
+- **Migrations `147` and `148`** replace `search_object_ids` and
+  `list_audit_entry_ids` with versions taking these predicates, and add
+  `audit_hint_value` and `audit_entry_hints_hold`; nothing to do. Pods of the
+  previous release fail object and audit lists between the migration and
+  their replacement.
+
+## Unreleased — the dispatcher takes tenants in turns; an empty filter skips charges and audit events
+
+- A subscription with no filter no longer receives `paladin.capability.charged`,
+  `paladin.capability.refunded` or `paladin.audit.*`. A subscriber that relied
+  on an empty filter for them sets one that names them, such as
+  `kind == "capability"` or `kind == "audit"`; every other event still reaches
+  an empty filter.
+- The dispatcher fans out recorded events and claims due deliveries in turns
+  across tenants, so one tenant's burst no longer delays every other tenant's
+  events. Within a tenant, order is unchanged.
+- Migrations 145 and 146 add the tenant-leading indexes the turns read
+  (`CREATE INDEX CONCURRENTLY`).
+
 ## release/v0.5.0 — purges no longer referee a shared storage key
 
 - A purge deletes its debt's key at once: the key was the deleted row's own
