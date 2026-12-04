@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/admindomain"
+	"github.com/oleg-tkachuk/paladin/backend/internal/filter/cel"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 )
 
@@ -27,6 +28,30 @@ func NewBucketReplicaRepoV2(q *sqlc.Queries) *BucketReplicaRepoV2 {
 
 var _ admindomain.BucketReplicaRepository = (*BucketReplicaRepoV2)(nil)
 
+// The FailedReplicaSchema fields ListFailedReplicas bounds.
+const (
+	failedReplicaAttemptsField    = "attempts"
+	failedReplicaUpdatedAtField   = "updated_at"
+	failedReplicaNextAttemptField = "next_attempt_at"
+)
+
+// failedReplicaHints are the bounds a filter puts on ListFailedReplicas,
+// as its query takes them. A disjunction narrows nothing: the listing is one
+// query, not one per branch.
+type failedReplicaHints struct {
+	attemptsGTE, attemptsLTE       *int64
+	updatedGTE, updatedLTE         pgtype.Timestamptz
+	nextAttemptGTE, nextAttemptLTE pgtype.Timestamptz
+}
+
+func failedReplicaHintsOf(pd cel.Pushdown) failedReplicaHints {
+	var h failedReplicaHints
+	h.attemptsGTE, h.attemptsLTE = pd.IntHint(failedReplicaAttemptsField)
+	h.updatedGTE, h.updatedLTE = timeBounds(pd, failedReplicaUpdatedAtField)
+	h.nextAttemptGTE, h.nextAttemptLTE = timeBounds(pd, failedReplicaNextAttemptField)
+	return h
+}
+
 // ListFailedReplicas returns one page of the bucket's failed replicas, and
 // the last location when the page is full.
 func (r *BucketReplicaRepoV2) ListFailedReplicas(
@@ -42,8 +67,11 @@ func (r *BucketReplicaRepoV2) ListFailedReplicas(
 		afterTenant = pgUUID(args.After.TenantID)
 		afterCollection, afterKey = args.After.Collection, args.After.Key
 	}
+	h := failedReplicaHintsOf(hints(cel.FailedReplicaSchema, args.Filter))
 	rows, err := r.q.ListFailedReplicas(ctx, args.BackendID, args.BucketName, tenant,
-		afterTenant, afterCollection, afterKey, pageSize)
+		afterTenant, afterCollection, afterKey,
+		h.attemptsGTE, h.attemptsLTE, h.updatedGTE, h.updatedLTE, h.nextAttemptGTE, h.nextAttemptLTE,
+		pageSize)
 	if err != nil {
 		return nil, nil, fmt.Errorf("list failed replicas: %w", err)
 	}

@@ -25,6 +25,18 @@ SELECT r.tenant_id, r.collection_name, r.path, r.attempts, r.last_error,
    AND (sqlc.narg('after_tenant_id')::uuid IS NULL
         OR (r.tenant_id, r.collection_name, r.path)
            > (sqlc.narg('after_tenant_id')::uuid, sqlc.arg('after_collection')::text, sqlc.arg('after_path')::text))
+   -- The filter's int and timestamp bounds (FailedReplicaSchema), read from
+   -- the row this statement returns and the handler's CEL pass then judges.
+   -- Int bounds arrive exact, timestamp ones widened to inclusive; bigint, so
+   -- a bound past int32 compares rather than failing the cast.
+   AND (sqlc.narg('attempts_gte')::bigint IS NULL OR r.attempts >= sqlc.narg('attempts_gte')::bigint)
+   AND (sqlc.narg('attempts_lte')::bigint IS NULL OR r.attempts <= sqlc.narg('attempts_lte')::bigint)
+   AND (sqlc.narg('updated_at_gte')::timestamptz IS NULL OR r.updated_at >= sqlc.narg('updated_at_gte')::timestamptz)
+   AND (sqlc.narg('updated_at_lte')::timestamptz IS NULL OR r.updated_at <= sqlc.narg('updated_at_lte')::timestamptz)
+   AND (sqlc.narg('next_attempt_at_gte')::timestamptz IS NULL
+        OR r.next_attempt_at >= sqlc.narg('next_attempt_at_gte')::timestamptz)
+   AND (sqlc.narg('next_attempt_at_lte')::timestamptz IS NULL
+        OR r.next_attempt_at <= sqlc.narg('next_attempt_at_lte')::timestamptz)
  ORDER BY r.tenant_id, r.collection_name, r.path
  LIMIT sqlc.arg('page_limit');
 

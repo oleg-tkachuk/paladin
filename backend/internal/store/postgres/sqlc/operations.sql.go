@@ -50,6 +50,18 @@ WHERE tenant_id = $1
        OR created_at >= $14::timestamptz)
   AND ($15::timestamptz IS NULL
        OR created_at <= $15::timestamptz)
+  -- updated_at and failed_count are read from the row this statement
+  -- returns, the one the CEL pass then judges, so a mutable column narrows
+  -- as safely as created_at. Int bounds arrive exact; bigint, so a bound past
+  -- int32 compares rather than failing the cast.
+  AND ($16::timestamptz IS NULL
+       OR updated_at >= $16::timestamptz)
+  AND ($17::timestamptz IS NULL
+       OR updated_at <= $17::timestamptz)
+  AND ($18::bigint IS NULL
+       OR failed_count >= $18::bigint)
+  AND ($19::bigint IS NULL
+       OR failed_count <= $19::bigint)
 GROUP BY state
 `
 
@@ -61,7 +73,7 @@ type CountOperationsByStateRow struct {
 // How many operations of a listing are in each state: ListOperations' own
 // predicates, without its cursor, grouped. The caller leaves out the state
 // facet's own choices, so each count says what choosing that state gives.
-func (q *Queries) CountOperationsByState(ctx context.Context, tenantID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, stateExclude []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz) ([]CountOperationsByStateRow, error) {
+func (q *Queries) CountOperationsByState(ctx context.Context, tenantID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, stateExclude []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, updatedAtGte pgtype.Timestamptz, updatedAtLte pgtype.Timestamptz, failedCountGte *int64, failedCountLte *int64) ([]CountOperationsByStateRow, error) {
 	rows, err := q.db.Query(ctx, countOperationsByState,
 		tenantID,
 		initiatorSubject,
@@ -78,6 +90,10 @@ func (q *Queries) CountOperationsByState(ctx context.Context, tenantID pgtype.UU
 		errorMessageExclude,
 		createdAtGte,
 		createdAtLte,
+		updatedAtGte,
+		updatedAtLte,
+		failedCountGte,
+		failedCountLte,
 	)
 	if err != nil {
 		return nil, err
@@ -119,6 +135,18 @@ WHERE tenant_id = $1
        OR created_at >= $14::timestamptz)
   AND ($15::timestamptz IS NULL
        OR created_at <= $15::timestamptz)
+  -- updated_at and failed_count are read from the row this statement
+  -- returns, the one the CEL pass then judges, so a mutable column narrows
+  -- as safely as created_at. Int bounds arrive exact; bigint, so a bound past
+  -- int32 compares rather than failing the cast.
+  AND ($16::timestamptz IS NULL
+       OR updated_at >= $16::timestamptz)
+  AND ($17::timestamptz IS NULL
+       OR updated_at <= $17::timestamptz)
+  AND ($18::bigint IS NULL
+       OR failed_count >= $18::bigint)
+  AND ($19::bigint IS NULL
+       OR failed_count <= $19::bigint)
 GROUP BY type
 `
 
@@ -128,7 +156,7 @@ type CountOperationsByTypeRow struct {
 }
 
 // As CountOperationsByState, by type.
-func (q *Queries) CountOperationsByType(ctx context.Context, tenantID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, stateExclude []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz) ([]CountOperationsByTypeRow, error) {
+func (q *Queries) CountOperationsByType(ctx context.Context, tenantID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, stateExclude []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, updatedAtGte pgtype.Timestamptz, updatedAtLte pgtype.Timestamptz, failedCountGte *int64, failedCountLte *int64) ([]CountOperationsByTypeRow, error) {
 	rows, err := q.db.Query(ctx, countOperationsByType,
 		tenantID,
 		initiatorSubject,
@@ -145,6 +173,10 @@ func (q *Queries) CountOperationsByType(ctx context.Context, tenantID pgtype.UUI
 		errorMessageExclude,
 		createdAtGte,
 		createdAtLte,
+		updatedAtGte,
+		updatedAtLte,
+		failedCountGte,
+		failedCountLte,
 	)
 	if err != nil {
 		return nil, err
@@ -275,35 +307,76 @@ WHERE tenant_id = $1
        OR created_at >= $16::timestamptz)
   AND ($17::timestamptz IS NULL
        OR created_at <= $17::timestamptz)
+  -- updated_at and failed_count are read from the row this statement
+  -- returns, the one the CEL pass then judges, so a mutable column narrows
+  -- as safely as created_at. Int bounds arrive exact; bigint, so a bound past
+  -- int32 compares rather than failing the cast.
+  AND ($18::timestamptz IS NULL
+       OR updated_at >= $18::timestamptz)
+  AND ($19::timestamptz IS NULL
+       OR updated_at <= $19::timestamptz)
+  AND ($20::bigint IS NULL
+       OR failed_count >= $20::bigint)
+  AND ($21::bigint IS NULL
+       OR failed_count <= $21::bigint)
 ORDER BY id
-LIMIT $18
+LIMIT $22
 `
+
+type ListOperationsParams struct {
+	TenantID            pgtype.UUID        `json:"tenant_id"`
+	State               *OperationState    `json:"state"`
+	AfterID             pgtype.UUID        `json:"after_id"`
+	InitiatorSubject    *string            `json:"initiator_subject"`
+	HideDismissed       bool               `json:"hide_dismissed"`
+	TypeIn              []string           `json:"type_in"`
+	TypeLike            *string            `json:"type_like"`
+	TypeExclude         []string           `json:"type_exclude"`
+	ErrorCodeIn         []string           `json:"error_code_in"`
+	ErrorCodeExclude    []string           `json:"error_code_exclude"`
+	StateIn             []string           `json:"state_in"`
+	StateExclude        []string           `json:"state_exclude"`
+	Done                *bool              `json:"done"`
+	HasFailures         *bool              `json:"has_failures"`
+	ErrorMessageExclude []string           `json:"error_message_exclude"`
+	CreatedAtGte        pgtype.Timestamptz `json:"created_at_gte"`
+	CreatedAtLte        pgtype.Timestamptz `json:"created_at_lte"`
+	UpdatedAtGte        pgtype.Timestamptz `json:"updated_at_gte"`
+	UpdatedAtLte        pgtype.Timestamptz `json:"updated_at_lte"`
+	FailedCountGte      *int64             `json:"failed_count_gte"`
+	FailedCountLte      *int64             `json:"failed_count_lte"`
+	PageSize            int32              `json:"page_size"`
+}
 
 type ListOperationsRow struct {
 	Operation Operation `json:"operation"`
 }
 
 // Oldest first. The cursor compares `>`, so paging walks forward in time.
-func (q *Queries) ListOperations(ctx context.Context, tenantID pgtype.UUID, state *OperationState, afterID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, stateExclude []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]ListOperationsRow, error) {
+func (q *Queries) ListOperations(ctx context.Context, arg ListOperationsParams) ([]ListOperationsRow, error) {
 	rows, err := q.db.Query(ctx, listOperations,
-		tenantID,
-		state,
-		afterID,
-		initiatorSubject,
-		hideDismissed,
-		typeIn,
-		typeLike,
-		typeExclude,
-		errorCodeIn,
-		errorCodeExclude,
-		stateIn,
-		stateExclude,
-		done,
-		hasFailures,
-		errorMessageExclude,
-		createdAtGte,
-		createdAtLte,
-		pageSize,
+		arg.TenantID,
+		arg.State,
+		arg.AfterID,
+		arg.InitiatorSubject,
+		arg.HideDismissed,
+		arg.TypeIn,
+		arg.TypeLike,
+		arg.TypeExclude,
+		arg.ErrorCodeIn,
+		arg.ErrorCodeExclude,
+		arg.StateIn,
+		arg.StateExclude,
+		arg.Done,
+		arg.HasFailures,
+		arg.ErrorMessageExclude,
+		arg.CreatedAtGte,
+		arg.CreatedAtLte,
+		arg.UpdatedAtGte,
+		arg.UpdatedAtLte,
+		arg.FailedCountGte,
+		arg.FailedCountLte,
+		arg.PageSize,
 	)
 	if err != nil {
 		return nil, err
@@ -374,9 +447,46 @@ WHERE tenant_id = $1
        OR created_at >= $16::timestamptz)
   AND ($17::timestamptz IS NULL
        OR created_at <= $17::timestamptz)
+  -- updated_at and failed_count are read from the row this statement
+  -- returns, the one the CEL pass then judges, so a mutable column narrows
+  -- as safely as created_at. Int bounds arrive exact; bigint, so a bound past
+  -- int32 compares rather than failing the cast.
+  AND ($18::timestamptz IS NULL
+       OR updated_at >= $18::timestamptz)
+  AND ($19::timestamptz IS NULL
+       OR updated_at <= $19::timestamptz)
+  AND ($20::bigint IS NULL
+       OR failed_count >= $20::bigint)
+  AND ($21::bigint IS NULL
+       OR failed_count <= $21::bigint)
 ORDER BY id DESC
-LIMIT $18
+LIMIT $22
 `
+
+type ListOperationsDescParams struct {
+	TenantID            pgtype.UUID        `json:"tenant_id"`
+	State               *OperationState    `json:"state"`
+	AfterID             pgtype.UUID        `json:"after_id"`
+	InitiatorSubject    *string            `json:"initiator_subject"`
+	HideDismissed       bool               `json:"hide_dismissed"`
+	TypeIn              []string           `json:"type_in"`
+	TypeLike            *string            `json:"type_like"`
+	TypeExclude         []string           `json:"type_exclude"`
+	ErrorCodeIn         []string           `json:"error_code_in"`
+	ErrorCodeExclude    []string           `json:"error_code_exclude"`
+	StateIn             []string           `json:"state_in"`
+	StateExclude        []string           `json:"state_exclude"`
+	Done                *bool              `json:"done"`
+	HasFailures         *bool              `json:"has_failures"`
+	ErrorMessageExclude []string           `json:"error_message_exclude"`
+	CreatedAtGte        pgtype.Timestamptz `json:"created_at_gte"`
+	CreatedAtLte        pgtype.Timestamptz `json:"created_at_lte"`
+	UpdatedAtGte        pgtype.Timestamptz `json:"updated_at_gte"`
+	UpdatedAtLte        pgtype.Timestamptz `json:"updated_at_lte"`
+	FailedCountGte      *int64             `json:"failed_count_gte"`
+	FailedCountLte      *int64             `json:"failed_count_lte"`
+	PageSize            int32              `json:"page_size"`
+}
 
 type ListOperationsDescRow struct {
 	Operation Operation `json:"operation"`
@@ -386,26 +496,30 @@ type ListOperationsDescRow struct {
 // rather than a CASE in the ORDER BY: the cursor comparison has to flip with
 // the sort (`<` here, `>` above) or the second page walks away from the rows
 // the caller asked for, and sqlc cannot parameterise either.
-func (q *Queries) ListOperationsDesc(ctx context.Context, tenantID pgtype.UUID, state *OperationState, afterID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, stateExclude []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]ListOperationsDescRow, error) {
+func (q *Queries) ListOperationsDesc(ctx context.Context, arg ListOperationsDescParams) ([]ListOperationsDescRow, error) {
 	rows, err := q.db.Query(ctx, listOperationsDesc,
-		tenantID,
-		state,
-		afterID,
-		initiatorSubject,
-		hideDismissed,
-		typeIn,
-		typeLike,
-		typeExclude,
-		errorCodeIn,
-		errorCodeExclude,
-		stateIn,
-		stateExclude,
-		done,
-		hasFailures,
-		errorMessageExclude,
-		createdAtGte,
-		createdAtLte,
-		pageSize,
+		arg.TenantID,
+		arg.State,
+		arg.AfterID,
+		arg.InitiatorSubject,
+		arg.HideDismissed,
+		arg.TypeIn,
+		arg.TypeLike,
+		arg.TypeExclude,
+		arg.ErrorCodeIn,
+		arg.ErrorCodeExclude,
+		arg.StateIn,
+		arg.StateExclude,
+		arg.Done,
+		arg.HasFailures,
+		arg.ErrorMessageExclude,
+		arg.CreatedAtGte,
+		arg.CreatedAtLte,
+		arg.UpdatedAtGte,
+		arg.UpdatedAtLte,
+		arg.FailedCountGte,
+		arg.FailedCountLte,
+		arg.PageSize,
 	)
 	if err != nil {
 		return nil, err

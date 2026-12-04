@@ -1,7 +1,6 @@
 package cel
 
 import (
-	"fmt"
 	"maps"
 	"slices"
 
@@ -32,15 +31,11 @@ func ExtractPushdownBranches(schema *Schema, expr string) ([]Pushdown, error) {
 	if expr == "" || schema == nil {
 		return unconstrainedBranches(), nil
 	}
-	env, err := buildEnv(schema)
+	e, err := foldedExpr(schema, expr)
 	if err != nil {
-		return nil, fmt.Errorf("cel: build env: %w", err)
+		return nil, err
 	}
-	ast, iss := env.Parse(expr)
-	if iss != nil && iss.Err() != nil {
-		return nil, fmt.Errorf("cel: parse %q: %w", expr, iss.Err())
-	}
-	return pushdownDNF(ast.NativeRep().Expr(), schema), nil
+	return pushdownDNF(e, schema), nil
 }
 
 // unconstrainedBranches is the DNF of "true": one branch narrowing nothing.

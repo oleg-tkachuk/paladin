@@ -57,8 +57,20 @@ SELECT r.tenant_id, r.collection_name, r.path, r.attempts, r.last_error,
    AND ($4::uuid IS NULL
         OR (r.tenant_id, r.collection_name, r.path)
            > ($4::uuid, $5::text, $6::text))
+   -- The filter's int and timestamp bounds (FailedReplicaSchema), read from
+   -- the row this statement returns and the handler's CEL pass then judges.
+   -- Int bounds arrive exact, timestamp ones widened to inclusive; bigint, so
+   -- a bound past int32 compares rather than failing the cast.
+   AND ($7::bigint IS NULL OR r.attempts >= $7::bigint)
+   AND ($8::bigint IS NULL OR r.attempts <= $8::bigint)
+   AND ($9::timestamptz IS NULL OR r.updated_at >= $9::timestamptz)
+   AND ($10::timestamptz IS NULL OR r.updated_at <= $10::timestamptz)
+   AND ($11::timestamptz IS NULL
+        OR r.next_attempt_at >= $11::timestamptz)
+   AND ($12::timestamptz IS NULL
+        OR r.next_attempt_at <= $12::timestamptz)
  ORDER BY r.tenant_id, r.collection_name, r.path
- LIMIT $7
+ LIMIT $13
 `
 
 type ListFailedReplicasRow struct {
@@ -85,7 +97,7 @@ type ListFailedReplicasRow struct {
 // One page of the bucket's failed replicas, by tenant, collection and key,
 // after the cursor's location (none: from the first). in_flight is a row a
 // worker holds the claim on now.
-func (q *Queries) ListFailedReplicas(ctx context.Context, backendName string, bucketName string, tenantID pgtype.UUID, afterTenantID pgtype.UUID, afterCollection string, afterPath string, pageLimit int32) ([]ListFailedReplicasRow, error) {
+func (q *Queries) ListFailedReplicas(ctx context.Context, backendName string, bucketName string, tenantID pgtype.UUID, afterTenantID pgtype.UUID, afterCollection string, afterPath string, attemptsGte *int64, attemptsLte *int64, updatedAtGte pgtype.Timestamptz, updatedAtLte pgtype.Timestamptz, nextAttemptAtGte pgtype.Timestamptz, nextAttemptAtLte pgtype.Timestamptz, pageLimit int32) ([]ListFailedReplicasRow, error) {
 	rows, err := q.db.Query(ctx, listFailedReplicas,
 		backendName,
 		bucketName,
@@ -93,6 +105,12 @@ func (q *Queries) ListFailedReplicas(ctx context.Context, backendName string, bu
 		afterTenantID,
 		afterCollection,
 		afterPath,
+		attemptsGte,
+		attemptsLte,
+		updatedAtGte,
+		updatedAtLte,
+		nextAttemptAtGte,
+		nextAttemptAtLte,
 		pageLimit,
 	)
 	if err != nil {

@@ -109,9 +109,9 @@ type Querier interface {
 	// How many operations of a listing are in each state: ListOperations' own
 	// predicates, without its cursor, grouped. The caller leaves out the state
 	// facet's own choices, so each count says what choosing that state gives.
-	CountOperationsByState(ctx context.Context, tenantID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, stateExclude []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz) ([]CountOperationsByStateRow, error)
+	CountOperationsByState(ctx context.Context, tenantID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, stateExclude []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, updatedAtGte pgtype.Timestamptz, updatedAtLte pgtype.Timestamptz, failedCountGte *int64, failedCountLte *int64) ([]CountOperationsByStateRow, error)
 	// As CountOperationsByState, by type.
-	CountOperationsByType(ctx context.Context, tenantID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, stateExclude []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz) ([]CountOperationsByTypeRow, error)
+	CountOperationsByType(ctx context.Context, tenantID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, stateExclude []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, updatedAtGte pgtype.Timestamptz, updatedAtLte pgtype.Timestamptz, failedCountGte *int64, failedCountLte *int64) ([]CountOperationsByTypeRow, error)
 	CountPendingMultipartAborts(ctx context.Context) (int64, error)
 	CountPurgeAPITokens(ctx context.Context, tenantID pgtype.UUID) (int64, error)
 	// The ON DELETE RESTRICT children of the tenant, which refuse its purge
@@ -568,7 +568,7 @@ type Querier interface {
 	// One page of the bucket's failed replicas, by tenant, collection and key,
 	// after the cursor's location (none: from the first). in_flight is a row a
 	// worker holds the claim on now.
-	ListFailedReplicas(ctx context.Context, backendName string, bucketName string, tenantID pgtype.UUID, afterTenantID pgtype.UUID, afterCollection string, afterPath string, pageLimit int32) ([]ListFailedReplicasRow, error)
+	ListFailedReplicas(ctx context.Context, backendName string, bucketName string, tenantID pgtype.UUID, afterTenantID pgtype.UUID, afterCollection string, afterPath string, attemptsGte *int64, attemptsLte *int64, updatedAtGte pgtype.Timestamptz, updatedAtLte pgtype.Timestamptz, nextAttemptAtGte pgtype.Timestamptz, nextAttemptAtLte pgtype.Timestamptz, pageLimit int32) ([]ListFailedReplicasRow, error)
 	// Picks DELETED objects past the cooling-off window for the
 	// LifecycleHardDeleter worker.
 	//
@@ -646,12 +646,12 @@ type Querier interface {
 	// ADR-0051), by primary key; NULL on a PENDING row, and only there (132).
 	ListObjects(ctx context.Context, arg ListObjectsParams) ([]ListObjectsRow, error)
 	// Oldest first. The cursor compares `>`, so paging walks forward in time.
-	ListOperations(ctx context.Context, tenantID pgtype.UUID, state *OperationState, afterID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, stateExclude []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]ListOperationsRow, error)
+	ListOperations(ctx context.Context, arg ListOperationsParams) ([]ListOperationsRow, error)
 	// Newest first, for a caller showing current activity. A separate query
 	// rather than a CASE in the ORDER BY: the cursor comparison has to flip with
 	// the sort (`<` here, `>` above) or the second page walks away from the rows
 	// the caller asked for, and sqlc cannot parameterise either.
-	ListOperationsDesc(ctx context.Context, tenantID pgtype.UUID, state *OperationState, afterID pgtype.UUID, initiatorSubject *string, hideDismissed bool, typeIn []string, typeLike *string, typeExclude []string, errorCodeIn []string, errorCodeExclude []string, stateIn []string, stateExclude []string, done *bool, hasFailures *bool, errorMessageExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]ListOperationsDescRow, error)
+	ListOperationsDesc(ctx context.Context, arg ListOperationsDescParams) ([]ListOperationsDescRow, error)
 	// Worker query for the delete path. Picks 'deleting' rows plus
 	// 'deletion_failed' rows whose retry budget hasn't run out.
 	ListPendingBucketDeletions(ctx context.Context, maxAttempts int32, limitCount int32) ([]ListPendingBucketDeletionsRow, error)
@@ -706,7 +706,7 @@ type Querier interface {
 	// The boolean gating is inline-CASE so sqlc emits a single prepared
 	// statement; planner uses the partial idx_tenants_active index on
 	// the common path.
-	ListTenants(ctx context.Context, afterID pgtype.UUID, onlyTrashed bool, includeTrashed bool, slugIn []string, slugLike *string, slugExclude []string, displayNameIn []string, displayNameLike *string, displayNameExclude []string, searchLike *string, searchExclude []string, storageLayoutIn []string, storageLayoutExclude []string, labelsContain []byte, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, purgeEligible *bool, trashRetentionSeconds *float64, asOf pgtype.Timestamptz, pageSize int32) ([]ListTenantsRow, error)
+	ListTenants(ctx context.Context, arg ListTenantsParams) ([]ListTenantsRow, error)
 	// Admin-side: surface configured settings across a tenant for support and
 	// compliance flows ("which users opted into the dark theme?").
 	ListUserSettingsByTenant(ctx context.Context, tenantID pgtype.UUID, limit int32) ([]ListUserSettingsByTenantRow, error)

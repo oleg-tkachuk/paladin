@@ -44,10 +44,11 @@ func TestIntBoundsReadComparisonsOverIntFields(t *testing.T) {
 		// The first bound on a side wins, as for timestamps.
 		`size_bytes >= 10 && size_bytes >= 20`: {gte: 10, hasGTE: true},
 		`size_bytes >= 10 && size_bytes <= 20`: {gte: 10, lte: 20, hasGTE: true, hasLTE: true},
-		// No range: an inequality, arithmetic, another numeric type.
+		// Constant arithmetic is folded before the walk.
+		`size_bytes > 10 * 1024`: {gte: 10241, hasGTE: true},
+		// No range: an inequality, another numeric type.
 		`size_bytes != 5`:               none,
 		`!(size_bytes == 5)`:            none,
-		`size_bytes > 10 * 1024`:        none,
 		`size_bytes > 5u`:               none,
 		`size_bytes > 1.5`:              none,
 		`size_bytes >= 1 || key == "a"`: none,

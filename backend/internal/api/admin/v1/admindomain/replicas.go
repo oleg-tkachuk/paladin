@@ -38,6 +38,9 @@ type ListFailedReplicasArgs struct {
 	// After is the last location of the previous page; nil is the first.
 	After    *ReplicaLocation
 	PageSize int32
+	// Filter is the caller's CEL over FailedReplicaSchema. The store narrows
+	// by the part SQL can express; the handler still judges every row.
+	Filter string
 }
 
 // BucketReplicaRepository reads and redrives a bucket's failed replicas.
