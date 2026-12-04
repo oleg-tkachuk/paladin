@@ -12,13 +12,9 @@ import (
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
-	"go.uber.org/zap"
-	"go.uber.org/zap/zapcore"
-	"go.uber.org/zap/zaptest/observer"
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/apiutil"
-	"github.com/oleg-tkachuk/paladin/backend/internal/logger"
 	datav1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1"
 	datav1connect "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1/paladindatav1connect"
 )
@@ -135,29 +131,23 @@ func TestPresignToolsSendTheTTLAsked(t *testing.T) {
 	}
 }
 
-// No plane sees a ttl_seconds the bridge refuses, so the bridge logs the
-// refusal itself, at Warn, naming the tool; a TTL it accepts logs nothing.
-func TestPresignTTLLogsTheRefusal(t *testing.T) {
+// A ttl_seconds the bridge refuses is refused as invalid_argument, so the
+// call is logged as a refusal; a TTL it accepts passes.
+func TestPresignTTLRefusesWhatADurationCannotHold(t *testing.T) {
 	for _, tc := range []struct {
 		seconds int64
-		logged  bool
+		refused bool
 	}{
 		{apiutil.MaxTTLSeconds + 1, true},
 		{apiutil.MaxTTLSeconds, false},
 		{0, false},
 	} {
-		core, logs := observer.New(zap.DebugLevel)
-		ctx := logger.WithContext(context.Background(), zap.New(core))
-		_, err := presignTTL(ctx, toolPresignPart, tc.seconds)
-		if (err != nil) != tc.logged {
-			t.Errorf("ttl %d: err = %v, want refused=%v", tc.seconds, err, tc.logged)
+		_, err := presignTTL(tc.seconds)
+		if (err != nil) != tc.refused {
+			t.Fatalf("ttl %d: err = %v, want refused=%v", tc.seconds, err, tc.refused)
 		}
-		got := logs.FilterMessage(ttlRefusedMessage).All()
-		if logged := len(got) == 1; logged != tc.logged {
-			t.Fatalf("ttl %d: logged = %v, want %v", tc.seconds, logged, tc.logged)
-		}
-		if tc.logged && (got[0].Level != zapcore.WarnLevel || got[0].ContextMap()["tool"] != toolPresignPart) {
-			t.Errorf("ttl %d: entry = %v %v", tc.seconds, got[0].Level, got[0].ContextMap())
+		if tc.refused && connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("ttl %d: code = %v, want invalid_argument", tc.seconds, connect.CodeOf(err))
 		}
 	}
 }

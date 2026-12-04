@@ -18,9 +18,11 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/apiutil"
 	"github.com/oleg-tkachuk/paladin/backend/internal/logger"
+	"github.com/oleg-tkachuk/paladin/backend/internal/reqctx"
 	"go.uber.org/zap"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/checksum"
@@ -130,7 +132,7 @@ func NewClientsWithCapability(
 	defaults := Credentials{Bearer: bearer, Capability: capabilityToken}
 	var tokens paladin.TokenSource = requestTokens{defaults: defaults}
 	sdkOpts := []paladin.Option{
-		paladin.WithHTTPClient(httpc),
+		paladin.WithHTTPClient(forwardingRequestID(httpc)),
 		paladin.WithTokens(tokens),
 		paladin.WithCapabilitySource(func(ctx context.Context) string {
 			return credentialsFrom(ctx, defaults).Capability
@@ -251,9 +253,13 @@ func addTool[Args any](
 	}
 	annotate(tool)
 	mcpsdk.AddTool(srv, tool, func(ctx context.Context, req *mcpsdk.CallToolRequest, args Args) (*mcpsdk.CallToolResult, any, error) {
+		// Each call is its own request: the session's context carries one id
+		// for every call made on it, which joins nothing to anything.
+		ctx = reqctx.WithRequestID(ctx, uuid.New().String())
+		start := time.Now()
 		res, out, err := handler(withRequestCredentials(ctx, req.Extra), req, args)
+		logToolOutcome(ctx, tool.Name, res, err, time.Since(start))
 		if err != nil {
-			logToolFailure(ctx, tool.Name, err)
 			return res, out, toolError(tool.Name, err)
 		}
 		return res, out, nil
@@ -269,25 +275,54 @@ func SDKLogger(l *zap.Logger) *slog.Logger {
 	return logger.Slog(l, "mcp-sdk")
 }
 
-// logToolFailure logs a tool call the server failed before toolError
-// rewrites it for the model: an unreachable plane, an internal error. The model is told to try again; the cause is only here,
-// since a call that never reached its plane is in no plane's log. A failure
-// that describes the request — a denial, a missing object — is the model's
-// answer, and is not logged.
-func logToolFailure(ctx context.Context, tool string, err error) {
-	var ce *connect.Error
-	if errors.As(err, &ce) && !serverFailure[ce.Code()] {
-		return
+// logToolOutcome writes the one line every tool call leaves, at the level its
+// outcome deserves: a success at Info, a refusal that describes the request —
+// a denial, a missing object, an argument the bridge refused — at Warn, and
+// the platform failing the call at Error. The model is told only to try again
+// on a failure, so its cause is only here; a call that never reached its
+// plane is in no plane's log. Neither arguments nor results are logged: they
+// carry capabilities and presigned URLs.
+func logToolOutcome(ctx context.Context, tool string, res *mcpsdk.CallToolResult, err error, took time.Duration) {
+	fields := []zap.Field{
+		zap.String(fieldTool, tool),
+		zap.String(fieldPlane, catalogAudience[tool]),
+		zap.Int64(fieldTookMS, took.Milliseconds()),
 	}
-	logger.FromContext(ctx).Error(toolFailedMessage,
-		zap.String("tool", tool),
-		zap.String("plane", catalogAudience[tool]),
-		zap.String("code", connect.CodeOf(err).String()),
-		zap.Error(err))
+	log := logger.FromContext(ctx)
+	switch {
+	case err == nil && (res == nil || !res.IsError):
+		log.Info(toolCalledMessage, fields...)
+	case err == nil:
+		log.Warn(toolRefusedMessage, fields...)
+	case isServerFailure(err):
+		log.Error(toolFailedMessage, append(fields, zap.String(fieldCode, connect.CodeOf(err).String()), zap.Error(err))...)
+	default:
+		log.Warn(toolRefusedMessage, append(fields, zap.String(fieldCode, connect.CodeOf(err).String()), zap.Error(err))...)
+	}
 }
 
-// toolFailedMessage is the log line of a tool call the server failed.
-const toolFailedMessage = "mcp tool call failed"
+// isServerFailure reports whether err is the platform failing a call rather
+// than refusing it. An error that is not a Connect error is the bridge's own
+// failure — a refusal the bridge makes carries a code (refused).
+func isServerFailure(err error) bool {
+	var ce *connect.Error
+	return !errors.As(err, &ce) || serverFailure[ce.Code()]
+}
+
+// The lines a tool call leaves, by outcome.
+const (
+	toolCalledMessage  = "mcp tool call succeeded"
+	toolRefusedMessage = "mcp tool call refused"
+	toolFailedMessage  = "mcp tool call failed"
+)
+
+// The fields a tool call's line names it and its outcome by.
+const (
+	fieldTool   = "tool"
+	fieldPlane  = "plane"
+	fieldCode   = "code"
+	fieldTookMS = "took_ms"
+)
 
 // serverFailure are the codes that report the platform failing a call rather
 // than refusing it.
@@ -299,26 +334,18 @@ var serverFailure = map[connect.Code]bool{
 const (
 	// ttlSecondsArg names the presign tools' lifetime argument in a refusal.
 	ttlSecondsArg = "ttl_seconds"
-	// ttlRefusedMessage is the log line of a ttl_seconds the bridge refuses
-	// before any plane is called.
-	ttlRefusedMessage = "mcp tool ttl_seconds refused"
 )
 
 // presignTTL is the URL lifetime tool's ttl_seconds asks for: nil when it
 // names none, so the plane applies its default. A value a duration cannot
 // hold is refused as an invalid argument naming the limit, rather than
-// wrapping into a lifetime the agent did not send; no plane sees the call, so
-// the refusal is logged here, at Warn.
-func presignTTL(ctx context.Context, tool string, seconds int64) (*durationpb.Duration, error) {
+// wrapping into a lifetime the agent did not send.
+func presignTTL(seconds int64) (*durationpb.Duration, error) {
 	if seconds <= 0 {
 		return nil, nil
 	}
 	ttl, err := apiutil.TTLOf(ttlSecondsArg, seconds)
 	if err != nil {
-		logger.FromContext(ctx).Warn(ttlRefusedMessage,
-			zap.String("tool", tool),
-			zap.Int64(ttlSecondsArg, seconds),
-			zap.Int64("limit", apiutil.MaxTTLSeconds))
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
 	}
 	return durationpb.New(ttl), nil
@@ -1147,7 +1174,7 @@ func registerWriteTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 			ContentDisposition: in.ContentDisposition,
 			RequireEtagMatch:   in.RequireETagMatch,
 		}
-		ttl, err := presignTTL(ctx, call.Params.Name, in.TtlSeconds)
+		ttl, err := presignTTL(in.TtlSeconds)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1282,7 +1309,7 @@ func registerWriteTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 		Name:        "paladin_regenerate_upload_url",
 		Description: "Re-mint a presigned PUT URL for an object whose upload was initiated but not completed (e.g. the first URL expired). Does not create a new object.",
 	}, func(ctx context.Context, call *mcpsdk.CallToolRequest, in regenerateUploadURLArgs) (*mcpsdk.CallToolResult, any, error) {
-		ttl, err := presignTTL(ctx, call.Params.Name, in.TtlSeconds)
+		ttl, err := presignTTL(in.TtlSeconds)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1315,7 +1342,7 @@ func registerWriteTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 			PartNumber:    in.PartNumber,
 			ChecksumValue: in.ChecksumValue,
 		}
-		ttl, err := presignTTL(ctx, call.Params.Name, in.TtlSeconds)
+		ttl, err := presignTTL(in.TtlSeconds)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1795,4 +1822,32 @@ func quotaChange(in setQuotaArgs) (*adminv1.Quota, []string, error) {
 		return nil, nil, refused("name at least one cap to set or lift")
 	}
 	return q, paths, nil
+}
+
+// forwardingRequestID is httpc sending each call's request id to the plane,
+// so the plane's line for a call and the bridge's carry the same id.
+func forwardingRequestID(httpc *http.Client) *http.Client {
+	out := *httpc
+	next := out.Transport
+	if next == nil {
+		next = http.DefaultTransport
+	}
+	out.Transport = requestIDTransport{next: next}
+	return &out
+}
+
+// requestIDTransport sets the request id of a request's context as its
+// X-Request-Id, unless the request already names one.
+type requestIDTransport struct {
+	next http.RoundTripper
+}
+
+func (t requestIDTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	id := reqctx.RequestID(r.Context(), "")
+	if id == "" || r.Header.Get(reqctx.HeaderRequestID) != "" {
+		return t.next.RoundTrip(r)
+	}
+	r = r.Clone(r.Context())
+	r.Header.Set(reqctx.HeaderRequestID, id)
+	return t.next.RoundTrip(r)
 }
