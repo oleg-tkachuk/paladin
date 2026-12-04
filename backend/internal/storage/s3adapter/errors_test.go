@@ -237,7 +237,7 @@ func (e fakeAPIError) ErrorMessage() string { return "" }
 func (e fakeAPIError) HTTPStatusCode() int  { return e.status }
 
 // Only the codes that mean "this part list does not match the upload" are the
-// caller's fault; a missing upload or a store failure is not.
+// caller's fault; a store failure is not.
 func TestCompleteErrClassifiesRejectedParts(t *testing.T) {
 	cases := []struct {
 		name string
@@ -248,7 +248,7 @@ func TestCompleteErrClassifiesRejectedParts(t *testing.T) {
 		{"InvalidPartOrder", codeErr(codeInvalidPartOrder), true},
 		{"EntityTooSmall", codeErr(codeEntityTooSmall), true},
 		{"wrapped InvalidPart", fmt.Errorf("op: %w", codeErr(codeInvalidPart)), true},
-		{"NoSuchUpload", codeErr("NoSuchUpload"), false},
+		{"NoSuchUpload", codeErr(codeNoSuchUpload), true},
 		{"InternalError", codeErr("InternalError"), false},
 		{"plain", errors.New("connection reset"), false},
 	}

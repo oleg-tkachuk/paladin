@@ -40,8 +40,8 @@ import (
 )
 
 // ErrPartsRejected is the store refusing a completion's part list: an ETag
-// it never issued for that part, parts out of order, or a part below its
-// minimum size. The caller's list is wrong, not the store, so a Storage
+// it never issued for that part, parts out of order, a part below its
+// minimum size, or parts of which none landed. The caller's list is wrong, not the store, so a Storage
 // wraps this sentinel and the handler answers failed_precondition.
 var ErrPartsRejected = errors.New("multiparth: the store rejected the listed parts")
 

@@ -203,10 +203,14 @@ func notFound(err error) bool {
 
 // Codes a CompleteMultipartUpload answers for a part list that does not match
 // the upload: the caller's list is wrong, so retrying it cannot succeed.
+// SeaweedFS answers NoSuchUpload for an upload none of whose parts landed,
+// which is the same mistake: Paladin found the session, so the upload is
+// there and the parts named are not.
 const (
 	codeInvalidPart      = "InvalidPart"
 	codeInvalidPartOrder = "InvalidPartOrder"
 	codeEntityTooSmall   = "EntityTooSmall"
+	codeNoSuchUpload     = "NoSuchUpload"
 )
 
 // rejectedPartCodes are the codes completeErr reports as
@@ -215,6 +219,7 @@ var rejectedPartCodes = map[string]struct{}{
 	codeInvalidPart:      {},
 	codeInvalidPartOrder: {},
 	codeEntityTooSmall:   {},
+	codeNoSuchUpload:     {},
 }
 
 // completeErr wraps a CompleteMultipartUpload failure, marking a refused part
