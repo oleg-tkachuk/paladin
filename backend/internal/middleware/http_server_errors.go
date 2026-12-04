@@ -40,13 +40,21 @@ func LogHTTPServerErrors(next http.Handler) http.Handler {
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		start := time.Now()
 		next.ServeHTTP(rec, r.WithContext(ctx))
-		if rec.status >= firstServerErrorStatus {
-			logger.FromContext(ctx).Error(httpFailedMessage,
-				zap.String("method", r.Method),
-				zap.String("path", r.URL.Path),
-				zap.Int("status", rec.status),
-				zap.Int64("took_ms", time.Since(start).Milliseconds()))
+		if rec.status < firstServerErrorStatus {
+			return
 		}
+		fields := []zap.Field{
+			zap.String("method", r.Method),
+			zap.String("path", r.URL.Path),
+			zap.Int("status", rec.status),
+			zap.Int64("took_ms", time.Since(start).Milliseconds()),
+		}
+		if rec.status == http.StatusNotImplemented {
+			// A procedure this server does not serve: the caller's to fix.
+			logger.FromContext(ctx).Warn(httpFailedMessage, fields...)
+			return
+		}
+		logger.FromContext(ctx).Error(httpFailedMessage, fields...)
 	})
 }
 

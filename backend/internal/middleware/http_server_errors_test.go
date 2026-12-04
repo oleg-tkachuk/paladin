@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
 	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/logger"
@@ -41,9 +42,12 @@ func TestLogHTTPServerErrors(t *testing.T) {
 		path   string
 		status int
 		logged bool
+		level  zapcore.Level
 	}{
-		{name: "a server error", path: plainPath, status: http.StatusInternalServerError, logged: true},
-		{name: "an unavailable upstream", path: plainPath, status: http.StatusServiceUnavailable, logged: true},
+		{name: "a server error", path: plainPath, status: http.StatusInternalServerError, logged: true, level: zapcore.ErrorLevel},
+		{name: "an unavailable upstream", path: plainPath, status: http.StatusServiceUnavailable, logged: true, level: zapcore.ErrorLevel},
+		// A procedure the server does not serve is the caller's to fix.
+		{name: "a missing procedure", path: plainPath, status: http.StatusNotImplemented, logged: true, level: zapcore.WarnLevel},
 		{name: "a client error", path: plainPath, status: http.StatusBadRequest},
 		{name: "a success", path: plainPath, status: http.StatusOK},
 		// LogOutcome logs these, with the RPC's own cause.
@@ -58,6 +62,9 @@ func TestLogHTTPServerErrors(t *testing.T) {
 			}
 			if !c.logged {
 				return
+			}
+			if got[0].Level != c.level {
+				t.Errorf("level = %v, want %v", got[0].Level, c.level)
 			}
 			f := got[0].ContextMap()
 			if f["path"] != c.path || f["status"] != int64(c.status) || f["request_id"] != clientID || f["method"] != http.MethodPost {
