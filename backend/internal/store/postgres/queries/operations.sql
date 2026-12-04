@@ -74,6 +74,18 @@ WHERE tenant_id = $1
        OR created_at >= sqlc.narg('created_at_gte')::timestamptz)
   AND (sqlc.narg('created_at_lte')::timestamptz IS NULL
        OR created_at <= sqlc.narg('created_at_lte')::timestamptz)
+  -- updated_at and failed_count are read from the row this statement
+  -- returns, the one the CEL pass then judges, so a mutable column narrows
+  -- as safely as created_at. Int bounds arrive exact; bigint, so a bound past
+  -- int32 compares rather than failing the cast.
+  AND (sqlc.narg('updated_at_gte')::timestamptz IS NULL
+       OR updated_at >= sqlc.narg('updated_at_gte')::timestamptz)
+  AND (sqlc.narg('updated_at_lte')::timestamptz IS NULL
+       OR updated_at <= sqlc.narg('updated_at_lte')::timestamptz)
+  AND (sqlc.narg('failed_count_gte')::bigint IS NULL
+       OR failed_count >= sqlc.narg('failed_count_gte')::bigint)
+  AND (sqlc.narg('failed_count_lte')::bigint IS NULL
+       OR failed_count <= sqlc.narg('failed_count_lte')::bigint)
 ORDER BY id
 LIMIT sqlc.arg('page_size');
 
@@ -116,6 +128,18 @@ WHERE tenant_id = $1
        OR created_at >= sqlc.narg('created_at_gte')::timestamptz)
   AND (sqlc.narg('created_at_lte')::timestamptz IS NULL
        OR created_at <= sqlc.narg('created_at_lte')::timestamptz)
+  -- updated_at and failed_count are read from the row this statement
+  -- returns, the one the CEL pass then judges, so a mutable column narrows
+  -- as safely as created_at. Int bounds arrive exact; bigint, so a bound past
+  -- int32 compares rather than failing the cast.
+  AND (sqlc.narg('updated_at_gte')::timestamptz IS NULL
+       OR updated_at >= sqlc.narg('updated_at_gte')::timestamptz)
+  AND (sqlc.narg('updated_at_lte')::timestamptz IS NULL
+       OR updated_at <= sqlc.narg('updated_at_lte')::timestamptz)
+  AND (sqlc.narg('failed_count_gte')::bigint IS NULL
+       OR failed_count >= sqlc.narg('failed_count_gte')::bigint)
+  AND (sqlc.narg('failed_count_lte')::bigint IS NULL
+       OR failed_count <= sqlc.narg('failed_count_lte')::bigint)
 ORDER BY id DESC
 LIMIT sqlc.arg('page_size');
 
@@ -255,6 +279,18 @@ WHERE tenant_id = $1
        OR created_at >= sqlc.narg('created_at_gte')::timestamptz)
   AND (sqlc.narg('created_at_lte')::timestamptz IS NULL
        OR created_at <= sqlc.narg('created_at_lte')::timestamptz)
+  -- updated_at and failed_count are read from the row this statement
+  -- returns, the one the CEL pass then judges, so a mutable column narrows
+  -- as safely as created_at. Int bounds arrive exact; bigint, so a bound past
+  -- int32 compares rather than failing the cast.
+  AND (sqlc.narg('updated_at_gte')::timestamptz IS NULL
+       OR updated_at >= sqlc.narg('updated_at_gte')::timestamptz)
+  AND (sqlc.narg('updated_at_lte')::timestamptz IS NULL
+       OR updated_at <= sqlc.narg('updated_at_lte')::timestamptz)
+  AND (sqlc.narg('failed_count_gte')::bigint IS NULL
+       OR failed_count >= sqlc.narg('failed_count_gte')::bigint)
+  AND (sqlc.narg('failed_count_lte')::bigint IS NULL
+       OR failed_count <= sqlc.narg('failed_count_lte')::bigint)
 GROUP BY state;
 
 -- name: CountOperationsByType :many
@@ -280,4 +316,16 @@ WHERE tenant_id = $1
        OR created_at >= sqlc.narg('created_at_gte')::timestamptz)
   AND (sqlc.narg('created_at_lte')::timestamptz IS NULL
        OR created_at <= sqlc.narg('created_at_lte')::timestamptz)
+  -- updated_at and failed_count are read from the row this statement
+  -- returns, the one the CEL pass then judges, so a mutable column narrows
+  -- as safely as created_at. Int bounds arrive exact; bigint, so a bound past
+  -- int32 compares rather than failing the cast.
+  AND (sqlc.narg('updated_at_gte')::timestamptz IS NULL
+       OR updated_at >= sqlc.narg('updated_at_gte')::timestamptz)
+  AND (sqlc.narg('updated_at_lte')::timestamptz IS NULL
+       OR updated_at <= sqlc.narg('updated_at_lte')::timestamptz)
+  AND (sqlc.narg('failed_count_gte')::bigint IS NULL
+       OR failed_count >= sqlc.narg('failed_count_gte')::bigint)
+  AND (sqlc.narg('failed_count_lte')::bigint IS NULL
+       OR failed_count <= sqlc.narg('failed_count_lte')::bigint)
 GROUP BY type;

@@ -583,7 +583,8 @@ the same commit. Treat this file like a runtime invariant.
   and 2026-12-03 (exclusions; derived and mapped fields; string `size()`;
   objects and audit on the shared walk; literals a `matches` demands; an
   object's `size_bytes`, `committed_at` and `updated_at`; audit's
-  `actor_tenant_id` and `is_error`) and 2026-12-04 (constant arithmetic).
+  `actor_tenant_id` and `is_error`) and 2026-12-04 (constant arithmetic; an operation's `failed_count` and
+  `updated_at`).
 - **Reason:** The filterable list RPCs extract the SQL-expressible subset of
   the caller's CEL (`cel.ExtractPushdown`) and hand it to the query, so
   `filter` selects from the table rather than from whichever page the cursor
@@ -639,11 +640,14 @@ the same commit. Treat this file like a runtime invariant.
   folded by cel-go's optimizer before the walk, so `size_bytes > 10 * 1024`
   and `created_at >= timestamp(…) + duration(…)` push as their values. One
   holding a comprehension is not folded: the optimizer has no cost limit.
+  As of 2026-12-04 operations narrow on `failed_count` and `updated_at` too,
+  in the list and its facet counts alike. A mutable column is safe in any
+  list query: the handler's CEL pass judges the rows the query returned.
   What still reaches only the in-memory pass:
   the rest of a `matches` (alternations, classes, case-insensitive runs), a
   map's `size` and other functions, a bound computed from a comprehension or
-  from a field (`f + 1 > 10`), int ranges and `updated_at` on the other lists
-  (an operation's `failed_count`, a failed replica's `attempts` — a
+  from a field (`f + 1 > 10`), a tenant's `updated_at`, and every predicate
+  of a failed replicas listing (`attempts` among them — a
   disjunction arm holding only such a bound still costs its own query there,
   one that narrows nothing). A filter
   made entirely of those reads the whole table one page at a time: correct

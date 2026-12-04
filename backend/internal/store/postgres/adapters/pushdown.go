@@ -32,17 +32,25 @@ func hints(schema *cel.Schema, filter string) cel.Pushdown {
 	return pd
 }
 
-// createdBounds converts a pushdown's created_at range into the pgtype pair
-// every List query now takes. A nil bound becomes the zero Timestamptz, which
-// the query reads as SQL NULL and therefore as "unbounded on that side".
-//
-// Only created_at is threaded. Every filterable schema exposes it, it is the
-// bound callers actually write ("everything since the incident"), and it is
-// immutable — an updated_at range pushed into the query could exclude a row
-// that the authoritative CEL pass, running microseconds later against a row
-// someone just touched, would have accepted.
+// createdBounds is timeBounds for created_at, the bound every List query
+// takes.
 func createdBounds(pd cel.Pushdown) (gte pgtype.Timestamptz, lte pgtype.Timestamptz) {
-	lo, hi := pd.TimeHint("created_at")
+	return timeBounds(pd, createdAtField)
+}
+
+// createdAtField is the timestamp field every filterable schema exposes.
+const createdAtField = "created_at"
+
+// timeBounds converts a pushdown's range on one timestamp field into the
+// pgtype pair a List query takes. A nil bound becomes the zero Timestamptz,
+// which the query reads as SQL NULL and therefore as "unbounded on that
+// side".
+//
+// A mutable column such as updated_at is as safe to bound as created_at: a
+// List query returns the rows it selected, and the handler's CEL pass judges
+// those same rows, so the two read one version of every row.
+func timeBounds(pd cel.Pushdown, field string) (gte pgtype.Timestamptz, lte pgtype.Timestamptz) {
+	lo, hi := pd.TimeHint(field)
 	if lo != nil {
 		gte = pgTS(*lo)
 	}
