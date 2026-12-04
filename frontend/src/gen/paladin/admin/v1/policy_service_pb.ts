@@ -122,6 +122,10 @@ export type SimulateAuthzRequest =
     principalSubject: string;
 
     /**
+     * Tenant UUID of the simulated principal. Empty is a member of the
+     * resource's tenant. A principal of another tenant is denied unless its
+     * roles include platform.admin, as the data plane refuses it.
+     *
      * @generated from field: string principal_tenant_id = 2;
      */
     principalTenantId: string;

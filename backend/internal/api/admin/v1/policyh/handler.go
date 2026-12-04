@@ -7,6 +7,7 @@ package policyh
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"uuid"
@@ -141,21 +142,36 @@ func (h *Handler) SimulateAuthz(ctx context.Context, in SimulateAuthzInput) (*Si
 		TenantID:   tenantID,
 		Collection: collection,
 	}
-	// A hypothetical principal, built from the request rather than from a
-	// credential — the one place a literal is right, because there IS no
-	// auth.Principal to lift.
-	princ := &cedar.Principal{
-		Subject:  in.PrincipalSubject,
-		TenantID: tenantID,
-		Kind:     in.PrincipalKind,
-		Roles:    in.PrincipalRoles,
-	}
 	// The action comes from the request, so it is resolved against the declared
 	// set: an unknown name is a malformed question, not a "no" — answering Deny
 	// would tell the caller its policy refuses something no policy can name.
 	action, ok := cedar.LookupAction(in.Action)
 	if !ok {
 		return nil, connect.Errorf(connect.CodeInvalidArgument, "action %q is not declared in the schema", in.Action)
+	}
+	// The simulated principal is of the tenant the request names, as a real
+	// caller is of its own; none named is a member of the resource's tenant.
+	principalTenant := in.PrincipalTenantID
+	if principalTenant == uuid.Nil() {
+		principalTenant = tenantID
+	}
+	// A principal of another tenant reaches the resource only as a platform
+	// admin: the data plane refuses any other before a policy is asked
+	// (scopeToTenant), so the simulation does too.
+	if principalTenant != tenantID && !slices.Contains(in.PrincipalRoles, apiutil.RolePlatformAdmin) {
+		return &SimulateAuthzOutput{
+			Explanation: explanation(action, in.ResourceName, false) + ": " + reasonOtherTenant,
+		}, nil
+	}
+	// A hypothetical principal, built from the request rather than from a
+	// credential — the one place a literal is right, because there IS no
+	// auth.Principal to lift. Its tenant is its own, as Cedar sees a real
+	// one's (apiutil.CedarPrincipal).
+	princ := &cedar.Principal{
+		Subject:  in.PrincipalSubject,
+		TenantID: principalTenant,
+		Kind:     in.PrincipalKind,
+		Roles:    in.PrincipalRoles,
 	}
 	decision, err := h.engine.IsAuthorized(ctx, princ, action, res, cedar.RequestContext{Now: time.Now()})
 	if err != nil {
@@ -174,6 +190,10 @@ const (
 	verdictAllow = "allow"
 	verdictDeny  = "deny"
 )
+
+// reasonOtherTenant is why a principal of another tenant is denied without a
+// policy being asked.
+const reasonOtherTenant = "a principal of another tenant reaches it only as a platform admin"
 
 // explanation is the one line SimulateAuthz answers with. The resource name is
 // the caller's text, so it is quoted: the console shows the line as it is.
