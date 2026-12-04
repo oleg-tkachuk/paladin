@@ -79,3 +79,11 @@ func limesCodeOf(ce *connect.Error) string {
 	}
 	return ""
 }
+
+// refused is an argument the bridge refuses before any plane is called. It is
+// an invalid_argument, so the model reads a code with the reason and the call
+// is logged as a refusal rather than as the server failing.
+func refused(format string, args ...any) error {
+	err := fmt.Errorf(format, args...)
+	return connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+}

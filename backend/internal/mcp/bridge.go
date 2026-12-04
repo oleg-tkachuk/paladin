@@ -457,7 +457,7 @@ func optionalTimestamp(field, v string) (*timestamppb.Timestamp, error) {
 	}
 	t, err := time.Parse(time.RFC3339, v)
 	if err != nil {
-		return nil, fmt.Errorf("%s: want an RFC 3339 timestamp: %w", field, err)
+		return nil, refused("%s: want an RFC 3339 timestamp: %w", field, err)
 	}
 	return timestamppb.New(t), nil
 }
@@ -985,11 +985,11 @@ func registerWriteTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 		pbRules := make([]*adminv1.LifecycleRule, 0, len(in.Rules))
 		for _, r := range in.Rules {
 			if r.ExpirationAfter == "" {
-				return nil, nil, fmt.Errorf("rule %q: expiration_after required", r.ID)
+				return nil, nil, refused("rule %q: expiration_after required", r.ID)
 			}
 			dur, err := time.ParseDuration(r.ExpirationAfter)
 			if err != nil {
-				return nil, nil, fmt.Errorf("rule %q: invalid expiration_after %q: %w", r.ID, r.ExpirationAfter, err)
+				return nil, nil, refused("rule %q: invalid expiration_after %q: %w", r.ID, r.ExpirationAfter, err)
 			}
 			pbRules = append(pbRules, &adminv1.LifecycleRule{
 				Id:      r.ID,
@@ -1590,7 +1590,7 @@ func registerPrompts(s *mcpsdk.Server, filter *ToolFilter) {
 		}, func(_ context.Context, req *mcpsdk.GetPromptRequest) (*mcpsdk.GetPromptResult, error) {
 			t := req.Params.Arguments["tenant_id"]
 			if t == "" {
-				return nil, fmt.Errorf("tenant_id required")
+				return nil, refused("tenant_id required")
 			}
 			return &mcpsdk.GetPromptResult{
 				Messages: []*mcpsdk.PromptMessage{{
@@ -1618,7 +1618,7 @@ func registerPrompts(s *mcpsdk.Server, filter *ToolFilter) {
 		}, func(_ context.Context, req *mcpsdk.GetPromptRequest) (*mcpsdk.GetPromptResult, error) {
 			b := req.Params.Arguments["backend_id"]
 			if b == "" {
-				return nil, fmt.Errorf("backend_id required")
+				return nil, refused("backend_id required")
 			}
 			return &mcpsdk.GetPromptResult{
 				Messages: []*mcpsdk.PromptMessage{{
@@ -1662,7 +1662,7 @@ func stringScopesToProto(in []string) ([]*commonv1.Scope, error) {
 			}
 		}
 		if idx < 0 {
-			return nil, fmt.Errorf("scope %q must be type:value", s)
+			return nil, refused("scope %q must be type:value", s)
 		}
 		switch s[:idx] {
 		case "tenant":
@@ -1674,7 +1674,7 @@ func stringScopesToProto(in []string) ([]*commonv1.Scope, error) {
 		case "collection":
 			sc.Type = commonv1.ScopeType_SCOPE_TYPE_OBJECT_KEY
 		default:
-			return nil, fmt.Errorf("unknown scope type %q", s[:idx])
+			return nil, refused("unknown scope type %q", s[:idx])
 		}
 		sc.Value = s[idx+1:]
 		out = append(out, &sc)
@@ -1702,7 +1702,7 @@ func buildEventSubscription(in createSubscriptionArgs) (*adminv1.EventSubscripti
 		count++
 	}
 	if count != 1 {
-		return nil, fmt.Errorf("exactly one sink required (http_url | kafka_* | sqs_*); got %d configured", count)
+		return nil, refused("exactly one sink required (http_url | kafka_* | sqs_*); got %d configured", count)
 	}
 	sink := &adminv1.EventSink{}
 	switch {
@@ -1714,7 +1714,7 @@ func buildEventSubscription(in createSubscriptionArgs) (*adminv1.EventSubscripti
 		}}
 	case hasKafka:
 		if in.KafkaBrokers == "" || in.KafkaTopic == "" {
-			return nil, fmt.Errorf("kafka sink requires both kafka_brokers and kafka_topic")
+			return nil, refused("kafka sink requires both kafka_brokers and kafka_topic")
 		}
 		sink.Target = &adminv1.EventSink_Kafka{Kafka: &adminv1.KafkaSink{
 			Brokers: in.KafkaBrokers,
@@ -1722,7 +1722,7 @@ func buildEventSubscription(in createSubscriptionArgs) (*adminv1.EventSubscripti
 		}}
 	case hasSQS:
 		if in.SQSQueueURL == "" || in.SQSRegion == "" {
-			return nil, fmt.Errorf("sqs sink requires both sqs_queue_url and sqs_region")
+			return nil, refused("sqs sink requires both sqs_queue_url and sqs_region")
 		}
 		sink.Target = &adminv1.EventSink_Sqs{Sqs: &adminv1.SqsSink{
 			QueueUrl: in.SQSQueueURL,
@@ -1785,14 +1785,14 @@ func quotaChange(in setQuotaArgs) (*adminv1.Quota, []string, error) {
 		isSet, isCap := set[path]
 		switch {
 		case !isCap:
-			return nil, nil, fmt.Errorf("lift: %q is not a quota cap", path)
+			return nil, nil, refused("lift: %q is not a quota cap", path)
 		case isSet:
-			return nil, nil, fmt.Errorf("lift: %q is also given a value", path)
+			return nil, nil, refused("lift: %q is also given a value", path)
 		}
 		paths = append(paths, path)
 	}
 	if len(paths) == 0 {
-		return nil, nil, errors.New("name at least one cap to set or lift")
+		return nil, nil, refused("name at least one cap to set or lift")
 	}
 	return q, paths, nil
 }
