@@ -59,6 +59,9 @@ message PolicyDiagnostic {
 message SimulateAuthzRequest {
   // Subject of the simulated principal (does not need to match a real user).
   string principal_subject = 1 [(buf.validate.field).string.min_len = 1];
+  // Tenant UUID of the simulated principal. Empty is a member of the
+  // resource's tenant. A principal of another tenant is denied unless its
+  // roles include platform.admin, as the data plane refuses it.
   string principal_tenant_id = 2;
   repeated string principal_roles = 3;
   string action = 4 [(buf.validate.field).string.min_len = 1];

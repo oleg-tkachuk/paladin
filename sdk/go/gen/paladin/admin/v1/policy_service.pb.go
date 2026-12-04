@@ -192,7 +192,10 @@ func (x *PolicyDiagnostic) GetColumn() int32 {
 type SimulateAuthzRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Subject of the simulated principal (does not need to match a real user).
-	PrincipalSubject  string   `protobuf:"bytes,1,opt,name=principal_subject,json=principalSubject,proto3" json:"principal_subject,omitempty"`
+	PrincipalSubject string `protobuf:"bytes,1,opt,name=principal_subject,json=principalSubject,proto3" json:"principal_subject,omitempty"`
+	// Tenant UUID of the simulated principal. Empty is a member of the
+	// resource's tenant. A principal of another tenant is denied unless its
+	// roles include platform.admin, as the data plane refuses it.
 	PrincipalTenantId string   `protobuf:"bytes,2,opt,name=principal_tenant_id,json=principalTenantId,proto3" json:"principal_tenant_id,omitempty"`
 	PrincipalRoles    []string `protobuf:"bytes,3,rep,name=principal_roles,json=principalRoles,proto3" json:"principal_roles,omitempty"`
 	Action            string   `protobuf:"bytes,4,opt,name=action,proto3" json:"action,omitempty"`
