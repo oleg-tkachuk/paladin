@@ -9,6 +9,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 
+	"github.com/oleg-tkachuk/paladin/backend/internal/api/apiutil"
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
 )
@@ -603,5 +604,55 @@ func TestSimulateAuthz_CarriesThePrincipalKind(t *testing.T) {
 	last := fe.calls[len(fe.calls)-1]
 	if last.princ.Kind != "capability" {
 		t.Fatalf("simulated principal kind = %q, want %q", last.princ.Kind, "capability")
+	}
+}
+
+// The simulated principal is of the tenant the request names, as a real
+// caller is of its own. One of another tenant reaches the resource only as a
+// platform admin, so any other is refused before a policy is asked, and a
+// platform admin is evaluated as of its own tenant, as Cedar sees it. With no
+// tenant named it is the resource's, a member's question.
+func TestSimulateAuthz_PrincipalTenant(t *testing.T) {
+	resourceTenant, otherTenant := uuid.New(), uuid.New()
+	for _, tc := range []struct {
+		name        string
+		tenant      uuid.UUID
+		roles       []string
+		wantAsked   bool
+		wantTenant  uuid.UUID
+		wantAllowed bool
+	}{
+		{name: "no tenant named is a member", wantAsked: true, wantTenant: resourceTenant, wantAllowed: true},
+		{name: "the resource's tenant", tenant: resourceTenant, wantAsked: true, wantTenant: resourceTenant, wantAllowed: true},
+		{name: "another tenant is refused before policy", tenant: otherTenant, roles: []string{"tenant.admin"}},
+		{name: "a platform admin of another tenant is asked as itself", tenant: otherTenant,
+			roles: []string{apiutil.RolePlatformAdmin}, wantAsked: true, wantTenant: otherTenant, wantAllowed: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fe := allowEngine()
+			h := NewHandler(fe, &fakeStore{})
+			out, err := h.SimulateAuthz(authedCtx(resourceTenant), SimulateAuthzInput{
+				PrincipalSubject: "someone", PrincipalTenantID: tc.tenant, PrincipalRoles: tc.roles,
+				Action: "GetObject", ResourceName: "tenants/" + resourceTenant.String() + "/collections/k",
+			})
+			if err != nil {
+				t.Fatalf("SimulateAuthz: %v", err)
+			}
+			var simulated []engineCall
+			for _, c := range fe.calls {
+				if c.action != cedar.ActionInspectPolicy {
+					simulated = append(simulated, c)
+				}
+			}
+			if asked := len(simulated) > 0; asked != tc.wantAsked {
+				t.Fatalf("policy asked %v, want %v", asked, tc.wantAsked)
+			}
+			if tc.wantAsked && simulated[0].princ.TenantID != tc.wantTenant {
+				t.Fatalf("principal tenant %v, want %v", simulated[0].princ.TenantID, tc.wantTenant)
+			}
+			if out.Allowed != tc.wantAllowed {
+				t.Fatalf("allowed = %v, want %v (%s)", out.Allowed, tc.wantAllowed, out.Explanation)
+			}
+		})
 	}
 }

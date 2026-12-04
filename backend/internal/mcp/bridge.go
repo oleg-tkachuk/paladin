@@ -392,7 +392,7 @@ type listPolicyVersionsArgs struct {
 }
 type simulateAuthzArgs struct {
 	PrincipalSubject  string   `json:"principal_subject" jsonschema:"subject (user_id or service-account ref)"`
-	PrincipalTenantID string   `json:"principal_tenant_id,omitempty" jsonschema:"optional tenant UUID or slug for the simulated principal"`
+	PrincipalTenantID string   `json:"principal_tenant_id,omitempty" jsonschema:"optional tenant UUID of the simulated principal; empty is a member of the resource's tenant, and another tenant's is allowed only with the platform.admin role"`
 	PrincipalRoles    []string `json:"principal_roles,omitempty" jsonschema:"roles the simulated principal carries"`
 	Action            string   `json:"action" jsonschema:"Cedar action name (e.g. PutObject, ManageBucket)"`
 	ResourceName      string   `json:"resource_name" jsonschema:"Resource name to authorize against"`
