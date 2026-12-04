@@ -50,6 +50,7 @@ func (h *Handler) ListFailedReplicas(
 		return nil, nil, err
 	}
 	// The rows are every tenant's; the gate above is what licenses the read.
+	args.Filter = filter
 	page, next, err := h.replicas.ListFailedReplicas(auth.WithCrossTenantRead(ctx), args)
 	if err != nil {
 		return nil, nil, h.answer(opListFailedReplicas, args.BackendID, args.BucketName, err)

@@ -568,7 +568,7 @@ type Querier interface {
 	// One page of the bucket's failed replicas, by tenant, collection and key,
 	// after the cursor's location (none: from the first). in_flight is a row a
 	// worker holds the claim on now.
-	ListFailedReplicas(ctx context.Context, backendName string, bucketName string, tenantID pgtype.UUID, afterTenantID pgtype.UUID, afterCollection string, afterPath string, pageLimit int32) ([]ListFailedReplicasRow, error)
+	ListFailedReplicas(ctx context.Context, backendName string, bucketName string, tenantID pgtype.UUID, afterTenantID pgtype.UUID, afterCollection string, afterPath string, attemptsGte *int64, attemptsLte *int64, updatedAtGte pgtype.Timestamptz, updatedAtLte pgtype.Timestamptz, nextAttemptAtGte pgtype.Timestamptz, nextAttemptAtLte pgtype.Timestamptz, pageLimit int32) ([]ListFailedReplicasRow, error)
 	// Picks DELETED objects past the cooling-off window for the
 	// LifecycleHardDeleter worker.
 	//

@@ -169,8 +169,8 @@ func TestListFailedReplicasAuthorization(t *testing.T) {
 	}
 }
 
-// The filter narrows each page and leaves the cursor as the store returned
-// it; one that does not compile is the caller's error; the error text is one
+// The filter reaches the store, narrows each page, and leaves the cursor as
+// the store returned it; one that does not compile is the caller's error; the error text is one
 // printable line.
 func TestListFailedReplicasFilterAndText(t *testing.T) {
 	stored := replicatedBucket()
@@ -192,6 +192,9 @@ func TestListFailedReplicasFilterAndText(t *testing.T) {
 	}
 	if gotNext != next {
 		t.Fatalf("next = %v, want the store's cursor unchanged", gotNext)
+	}
+	if replicas.args.Filter != `attempts > 3` {
+		t.Fatalf("store asked with filter %q, want the caller's, to narrow in SQL", replicas.args.Filter)
 	}
 	if want := `503\x1b[31m\nretry`; got[0].LastError != want {
 		t.Fatalf("last_error = %q, want %q", got[0].LastError, want)
