@@ -340,6 +340,13 @@ func (h *Handler) setTenantQuota(ctx context.Context, q admindomain.Quota) (admi
 // read-back and the event all run on one tx (ADR-0003), and the read-back is
 // the response.
 func (h *Handler) setBucketQuota(ctx context.Context, q admindomain.Quota) (admindomain.Quota, error) {
+	// A new row starts at the usage the bucket stores, which spans every
+	// tenant with a collection on it. A platform admin reads all of them; a
+	// bucket admin's session sees its own tenant's objects only, and the
+	// reconciler brings the row to the whole bucket on its next tick.
+	if apiutil.HasRole(ctx, apiutil.RolePlatformAdmin) {
+		ctx = auth.WithCrossTenantRead(ctx)
+	}
 	var got admindomain.Quota
 	err := h.repo.RunInTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		if e := h.repo.UpsertBucketTx(ctx, tx, q); e != nil {

@@ -43,6 +43,9 @@ type fakeQuotaRepo struct {
 	upsertBucket int
 	// upserted is the quota the last Tx upsert wrote.
 	upserted admindomain.Quota
+	// bucketCrossTenant is whether the bucket upsert ran with a
+	// cross-tenant read, which the new row's usage seed spans.
+	bucketCrossTenant bool
 	// firstTenantErr fails the first GetTenant only: no row before the
 	// write, the written one after it.
 	firstTenantErr error
@@ -100,8 +103,9 @@ func (f *fakeQuotaRepo) UpsertTenantTx(_ context.Context, _ pgx.Tx, q admindomai
 	f.upserted = q
 	return f.upsertErr
 }
-func (f *fakeQuotaRepo) UpsertBucketTx(_ context.Context, _ pgx.Tx, q admindomain.Quota) error {
+func (f *fakeQuotaRepo) UpsertBucketTx(ctx context.Context, _ pgx.Tx, q admindomain.Quota) error {
 	f.upsertBucket++
+	f.bucketCrossTenant = auth.CrossTenantRead(ctx)
 	f.upserted = q
 	return f.upsertErr
 }
@@ -268,6 +272,27 @@ func TestSetQuota_BucketScopeUpsertsInTx(t *testing.T) {
 	if repo.upsertBucket != 1 || repo.upsertTenant != 0 {
 		t.Errorf("bucket scope: upsertBucket=%d upsertTenant=%d, want 1/0",
 			repo.upsertBucket, repo.upsertTenant)
+	}
+}
+
+// A bucket quota's usage seed spans every tenant on the bucket, which only a
+// platform admin may read; a bucket admin's write stays in its own tenant.
+func TestSetQuota_BucketSeedReadsAcrossTenantsOnlyForPlatformAdmin(t *testing.T) {
+	for role, want := range map[string]bool{
+		apiutil.RolePlatformAdmin: true,
+		apiutil.RoleBucketAdmin:   false,
+	} {
+		t.Run(role, func(t *testing.T) {
+			repo := &fakeQuotaRepo{bucketQuota: admindomain.Quota{BackendID: "be", BucketName: "bk"}}
+			h := NewHandler(repo, allowAuthorizer{})
+			if _, err := h.SetQuota(ctxAs(uuid.New(), role),
+				admindomain.Quota{BackendID: "be", BucketName: "bk"}, []string{CapMaxTotalBytes}); err != nil {
+				t.Fatalf("SetQuota: %v", err)
+			}
+			if repo.bucketCrossTenant != want {
+				t.Errorf("cross-tenant read = %v, want %v", repo.bucketCrossTenant, want)
+			}
+		})
 	}
 }
 
