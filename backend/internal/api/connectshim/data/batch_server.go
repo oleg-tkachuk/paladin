@@ -32,6 +32,7 @@ func (s *BatchServer) BatchDeleteObjects(ctx context.Context, req *pb.BatchDelet
 	opID, err := s.H.BatchDelete(ctx, batchh.BatchDeleteArgs{
 		Collection: collection,
 		ObjectIDs:  ids,
+		Filter:     m.GetSelector().GetFilter(),
 		Permanent:  m.GetPermanent(),
 	})
 	if err != nil {
@@ -62,6 +63,7 @@ func (s *BatchServer) BatchCopyObjects(ctx context.Context, req *pb.BatchCopyObj
 		SrcCollection: srcOK,
 		DstCollection: dstOK,
 		ObjectIDs:     ids,
+		Filter:        m.GetSelector().GetFilter(),
 		KeyPrefix:     m.GetDestinationKeyPrefix(),
 	})
 	if err != nil {
@@ -87,6 +89,7 @@ func (s *BatchServer) BatchRestoreObjects(ctx context.Context, req *pb.BatchRest
 	opID, err := s.H.BatchRestoreObjects(ctx, batchh.BatchRestoreObjectsArgs{
 		Collection: collection,
 		ObjectIDs:  ids,
+		Filter:     m.GetSelector().GetFilter(),
 	})
 	if err != nil {
 		return nil, err
@@ -111,6 +114,7 @@ func (s *BatchServer) BatchUpdateTags(ctx context.Context, req *pb.BatchUpdateTa
 	opID, err := s.H.BatchUpdateTags(ctx, batchh.BatchUpdateTagsArgs{
 		Collection: collection,
 		ObjectIDs:  ids,
+		Filter:     m.GetSelector().GetFilter(),
 		Tags:       m.GetTags(),
 		Replace:    m.GetReplace(),
 	})
@@ -127,7 +131,8 @@ func (s *BatchServer) BatchUpdateTags(ctx context.Context, req *pb.BatchUpdateTa
 var _ paladindatav1connect.BatchServiceHandler = (*BatchServer)(nil)
 
 // resolveObjectIDs decodes the explicit `names` part of an ObjectSelector
-// into UUIDs. The CEL `filter` form is expanded inside the worker.
+// into UUIDs. The CEL `filter` form is passed on as it is; the batch handler
+// expands it when it accepts the batch.
 func resolveObjectIDs(ctx context.Context, sel *pb.ObjectSelector) ([]uuid.UUID, error) {
 	out := make([]uuid.UUID, 0, len(sel.GetNames()))
 	for _, n := range sel.GetNames() {

@@ -375,6 +375,25 @@ the same commit. Treat this file like a runtime invariant.
 
 ## Features
 
+### A platform admin cannot poll an operation it started in another tenant
+
+- **Status:** Deferred 2026-12-04.
+- **Reason:** A batch a platform principal runs on another tenant's
+  collection is recorded as that tenant's operation, as it must be: the row
+  is written under the acting tenant's row-level security scope and the
+  worker runs it as that tenant. Its name, `operations/{id}`, carries no
+  tenant, and GetOperation, CancelOperation and ListOperations on both planes
+  read the caller's own tenant, so the submitter gets back a handle it can
+  neither read nor cancel — a 10k-object permanent delete included. The MCP
+  bridge's batch tools are the main caller this strands.
+- **Definition of Done:** The submitter of a cross-tenant operation can read
+  and cancel it. Likely shape: operation names qualified by tenant
+  (`tenants/{t}/operations/{id}`) and admitted through the same gate as a
+  collection name (scopeToTenant), with the bare form kept for a caller's own
+  tenant; or a platform-plane read of any tenant's operation.
+- **Blockers:** A contract decision — every SDK, the console and the MCP
+  bridge parse operation names.
+
 ### Public collections on a store without bucket policies
 
 - **Status:** Aspirational

@@ -1411,20 +1411,20 @@ type copyObjectArgs struct {
 type batchDeleteArgs struct {
 	Parent    string   `json:"parent" jsonschema:"tenants/{tenant_id_or_slug}/collections/{ok}"`
 	Names     []string `json:"names,omitempty" jsonschema:"explicit object resource names; ≤100. Use filter for larger sets."`
-	Filter    string   `json:"filter,omitempty" jsonschema:"CEL filter over Object, evaluated lazily in the worker"`
+	Filter    string   `json:"filter,omitempty" jsonschema:"CEL filter over Object instead of names: the collection's live objects it matches when the batch is accepted, up to one batch's limit"`
 	Permanent bool     `json:"permanent,omitempty" jsonschema:"true = irrecoverable purge; default false = soft delete"`
 }
 type batchCopyArgs struct {
 	SourceParent          string   `json:"source_parent" jsonschema:"source Collection: tenants/{tenant_id_or_slug}/collections/{ok}"`
 	Names                 []string `json:"names,omitempty" jsonschema:"explicit source object resource names; ≤100. Use filter for larger sets."`
-	Filter                string   `json:"filter,omitempty" jsonschema:"CEL filter over the source Object"`
+	Filter                string   `json:"filter,omitempty" jsonschema:"CEL filter over Object instead of names: the source collection's live objects it matches when the batch is accepted, up to one batch's limit"`
 	DestinationCollection string   `json:"destination_collection" jsonschema:"destination Collection resource name"`
 	DestinationKeyPrefix  string   `json:"destination_key_prefix,omitempty" jsonschema:"prefix put before each source key to name its copy, e.g. backup/2026/; empty keeps the key"`
 }
 type batchRestoreArgs struct {
 	Parent string   `json:"parent" jsonschema:"tenants/{tenant_id_or_slug}/collections/{ok}"`
 	Names  []string `json:"names,omitempty" jsonschema:"explicit object resource names; ≤100. Use filter for larger sets."`
-	Filter string   `json:"filter,omitempty" jsonschema:"CEL filter over Object, evaluated lazily in the worker"`
+	Filter string   `json:"filter,omitempty" jsonschema:"CEL filter over Object instead of names: the collection's trashed objects it matches when the batch is accepted, up to one batch's limit"`
 }
 type lookupObjectArgs struct {
 	Parent string `json:"parent" jsonschema:"collection the key lives under: tenants/{tenant_id_or_slug}/collections/{ok}"`
@@ -1454,7 +1454,7 @@ type deleteObjectTagsArgs struct {
 type batchUpdateTagsArgs struct {
 	Parent  string            `json:"parent" jsonschema:"tenants/{tenant_id_or_slug}/collections/{ok}"`
 	Names   []string          `json:"names,omitempty" jsonschema:"explicit object resource names; ≤100. Use filter for larger sets."`
-	Filter  string            `json:"filter,omitempty" jsonschema:"CEL filter over Object, evaluated lazily in the worker"`
+	Filter  string            `json:"filter,omitempty" jsonschema:"CEL filter over Object instead of names: the collection's live objects it matches when the batch is accepted, up to one batch's limit"`
 	Tags    map[string]string `json:"tags" jsonschema:"tag map to apply to each selected object"`
 	Replace bool              `json:"replace,omitempty" jsonschema:"true = overwrite the whole tag map; default false = merge"`
 }

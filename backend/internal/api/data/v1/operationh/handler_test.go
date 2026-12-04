@@ -347,6 +347,22 @@ func TestSubmit(t *testing.T) {
 		}
 	})
 
+	// A platform principal acting on another tenant's collection submits
+	// that tenant's operation: the row is written under the acting tenant's
+	// row-level security scope, and the worker runs it as that tenant. The
+	// principal's own tenant used to be stamped, and the insert was refused.
+	t.Run("acting tenant owns the operation", func(t *testing.T) {
+		acting := uuid.New()
+		fr := &fakeRepo{}
+		if _, err := NewHandler(fr, allowAuthorizer()).Submit(
+			auth.WithActingTenant(authedCtx(tid), acting), "BatchRestoreObjects", nil); err != nil {
+			t.Fatalf("unexpected err: %v", err)
+		}
+		if fr.lastCreate.TenantID != acting {
+			t.Fatalf("tenant %v, want the acting tenant %v", fr.lastCreate.TenantID, acting)
+		}
+	})
+
 	t.Run("ok stamps tenant, pending state, type, metadata and returns generated id", func(t *testing.T) {
 		meta := []byte(`{"targets":3}`)
 		fr := &fakeRepo{}

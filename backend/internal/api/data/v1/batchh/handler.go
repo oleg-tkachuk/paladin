@@ -20,8 +20,10 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/operationh"
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
+	"github.com/oleg-tkachuk/paladin/backend/internal/filter/cel"
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
+	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
 )
 
 type BatchDeleteArgs struct {
@@ -36,6 +38,10 @@ type BatchDeleteArgs struct {
 	// overrides a single object's, and a locked object simply lands in the
 	// per-object failure list instead.
 	Permanent bool
+	// Filter selects the objects instead of ObjectIDs: a CEL expression over
+	// ObjectSchema, expanded into ObjectIDs when the batch is accepted and
+	// kept in the operation's metadata as the caller wrote it.
+	Filter string
 }
 
 type BatchCopyArgs struct {
@@ -44,6 +50,10 @@ type BatchCopyArgs struct {
 	DstCollection string
 	ObjectIDs     []uuid.UUID
 	KeyPrefix     string // optional destination prefix
+	// Filter selects the objects instead of ObjectIDs: a CEL expression over
+	// ObjectSchema, expanded into ObjectIDs when the batch is accepted and
+	// kept in the operation's metadata as the caller wrote it.
+	Filter string
 }
 
 type BatchUpdateTagsArgs struct {
@@ -56,12 +66,20 @@ type BatchUpdateTagsArgs struct {
 	// always replaced, so the DEFAULT call — replace=false, meaning merge —
 	// silently dropped every tag the caller did not restate.
 	Replace bool
+	// Filter selects the objects instead of ObjectIDs: a CEL expression over
+	// ObjectSchema, expanded into ObjectIDs when the batch is accepted and
+	// kept in the operation's metadata as the caller wrote it.
+	Filter string
 }
 
 type BatchRestoreObjectsArgs struct {
 	TenantID   uuid.UUID
 	Collection string
 	ObjectIDs  []uuid.UUID
+	// Filter selects the objects instead of ObjectIDs: a CEL expression over
+	// ObjectSchema, expanded into ObjectIDs when the batch is accepted and
+	// kept in the operation's metadata as the caller wrote it.
+	Filter string
 }
 
 // Submitter records LROs. Provided by the operation package.
@@ -85,6 +103,9 @@ type BucketResolver interface {
 // ObjectFinder reads the objects a batch names by id, as the worker does.
 type ObjectFinder interface {
 	FindByIDs(ctx context.Context, tenantID uuid.UUID, ids []uuid.UUID) ([]objecth.Object, error)
+	// ListObjects reads a collection's objects a page at a time, narrowed by
+	// a filter as a listing is: how a filter selection is expanded.
+	ListObjects(ctx context.Context, args objecth.ListObjectsArgs) ([]objecth.Object, string, error)
 }
 
 type Handler struct {
@@ -92,14 +113,16 @@ type Handler struct {
 	policy    cedar.Authorizer
 	buckets   BucketResolver
 	objects   ObjectFinder
-	log       *zap.Logger
+	// cel compiles a filter selection.
+	cel *cel.Evaluator
+	log *zap.Logger
 }
 
 // SetLogger sets where each submitted batch is recorded. Unset, nothing is.
 func (h *Handler) SetLogger(l *zap.Logger) { h.log = l }
 
 func NewHandler(submitter Submitter, policy cedar.Authorizer, buckets BucketResolver, objects ObjectFinder) *Handler {
-	return &Handler{submitter: submitter, policy: policy, buckets: buckets, objects: objects, log: zap.NewNop()}
+	return &Handler{submitter: submitter, policy: policy, buckets: buckets, objects: objects, cel: cel.NewEvaluator(), log: zap.NewNop()}
 }
 
 // BatchDelete validates and enqueues an async delete across up to 10k objects.
@@ -110,17 +133,6 @@ func (h *Handler) BatchDelete(ctx context.Context, args BatchDeleteArgs) (uuid.U
 		return uuid.Nil(), err
 	}
 	args.TenantID = tenantID
-	if len(args.ObjectIDs) == 0 {
-		return uuid.Nil(), connect.NewError(connect.CodeInvalidArgument,
-			"object_ids must be non-empty")
-	}
-	if len(args.ObjectIDs) > maxBatchSize {
-		return uuid.Nil(), connect.Errorf(connect.CodeInvalidArgument,
-			"batch too large: %d > %d", len(args.ObjectIDs), maxBatchSize)
-	}
-	if err := h.assertOnObjects(ctx, tenantID, args.Collection, args.ObjectIDs, limes.OpDelete); err != nil {
-		return uuid.Nil(), err
-	}
 	// Collection-level authorization, and the ONLY authorization this batch
 	// gets. The comment here used to promise a per-object Cedar check inside
 	// the worker; the worker has never done one, and batch_copy.go documents
@@ -129,6 +141,12 @@ func (h *Handler) BatchDelete(ctx context.Context, args BatchDeleteArgs) (uuid.U
 	// to 10k objects. Saying it happens when it does not is worse than either
 	// choice, because a reader counts on a second line of defence.
 	if err := h.authorize(ctx, p, tenantID, args.Collection, cedar.ActionDeleteObject, bucketgate.DeleteAccess(args.Permanent)); err != nil {
+		return uuid.Nil(), err
+	}
+	if args.ObjectIDs, err = h.selected(ctx, OpBatchDelete, tenantID, args.Collection, args.ObjectIDs, args.Filter, statemachine.StateAvailable); err != nil {
+		return uuid.Nil(), err
+	}
+	if err := h.assertOnObjects(ctx, tenantID, args.Collection, args.ObjectIDs, limes.OpDelete); err != nil {
 		return uuid.Nil(), err
 	}
 	md, err := json.Marshal(args)
@@ -144,14 +162,6 @@ func (h *Handler) BatchCopy(ctx context.Context, args BatchCopyArgs) (uuid.UUID,
 		return uuid.Nil(), err
 	}
 	args.TenantID = tenantID
-	if len(args.ObjectIDs) == 0 {
-		return uuid.Nil(), connect.NewError(connect.CodeInvalidArgument,
-			"object_ids must be non-empty")
-	}
-	if len(args.ObjectIDs) > maxBatchSize {
-		return uuid.Nil(), connect.Errorf(connect.CodeInvalidArgument,
-			"batch too large: %d > %d", len(args.ObjectIDs), maxBatchSize)
-	}
 	// Each copy's key is checked by the worker; a prefix no key can follow
 	// is refused here, before anything is charged.
 	if err := objecth.AdmitKeyPrefix(objecth.FieldDestinationKeyPrefix, args.KeyPrefix); err != nil {
@@ -159,14 +169,17 @@ func (h *Handler) BatchCopy(ctx context.Context, args BatchCopyArgs) (uuid.UUID,
 			zap.String(fieldTenantID, tenantID.String()), zap.Error(err))
 		return uuid.Nil(), err
 	}
-	if err := h.assertCopy(ctx, tenantID, args); err != nil {
-		return uuid.Nil(), err
-	}
 	// Require copy on source and put on destination — collection-level check.
 	if err := h.authorize(ctx, p, tenantID, args.SrcCollection, cedar.ActionCopyObject, bucketgate.Read); err != nil {
 		return uuid.Nil(), err
 	}
 	if err := h.authorize(ctx, p, tenantID, args.DstCollection, cedar.ActionPutObject, bucketgate.BytesWrite); err != nil {
+		return uuid.Nil(), err
+	}
+	if args.ObjectIDs, err = h.selected(ctx, OpBatchCopy, tenantID, args.SrcCollection, args.ObjectIDs, args.Filter, statemachine.StateAvailable); err != nil {
+		return uuid.Nil(), err
+	}
+	if err := h.assertCopy(ctx, tenantID, args); err != nil {
 		return uuid.Nil(), err
 	}
 	md, err := json.Marshal(args)
@@ -182,18 +195,13 @@ func (h *Handler) BatchUpdateTags(ctx context.Context, args BatchUpdateTagsArgs)
 		return uuid.Nil(), err
 	}
 	args.TenantID = tenantID
-	if len(args.ObjectIDs) == 0 {
-		return uuid.Nil(), connect.NewError(connect.CodeInvalidArgument,
-			"object_ids must be non-empty")
-	}
-	if len(args.ObjectIDs) > maxBatchSize {
-		return uuid.Nil(), connect.Errorf(connect.CodeInvalidArgument,
-			"batch too large: %d > %d", len(args.ObjectIDs), maxBatchSize)
-	}
-	if err := h.assertOnObjects(ctx, tenantID, args.Collection, args.ObjectIDs, auth.OpTag); err != nil {
+	if err := h.authorize(ctx, p, tenantID, args.Collection, cedar.ActionUpdateObject, bucketgate.MetadataWrite); err != nil {
 		return uuid.Nil(), err
 	}
-	if err := h.authorize(ctx, p, tenantID, args.Collection, cedar.ActionUpdateObject, bucketgate.MetadataWrite); err != nil {
+	if args.ObjectIDs, err = h.selected(ctx, OpBatchUpdateTags, tenantID, args.Collection, args.ObjectIDs, args.Filter, statemachine.StateAvailable); err != nil {
+		return uuid.Nil(), err
+	}
+	if err := h.assertOnObjects(ctx, tenantID, args.Collection, args.ObjectIDs, auth.OpTag); err != nil {
 		return uuid.Nil(), err
 	}
 	md, err := json.Marshal(args)
@@ -209,20 +217,15 @@ func (h *Handler) BatchRestoreObjects(ctx context.Context, args BatchRestoreObje
 		return uuid.Nil(), err
 	}
 	args.TenantID = tenantID
-	if len(args.ObjectIDs) == 0 {
-		return uuid.Nil(), connect.NewError(connect.CodeInvalidArgument,
-			"object_ids must be non-empty")
+	if err := h.authorize(ctx, p, tenantID, args.Collection, cedar.ActionRestoreObject, bucketgate.MetadataWrite); err != nil {
+		return uuid.Nil(), err
 	}
-	if len(args.ObjectIDs) > maxBatchSize {
-		return uuid.Nil(), connect.Errorf(connect.CodeInvalidArgument,
-			"batch too large: %d > %d", len(args.ObjectIDs), maxBatchSize)
+	if args.ObjectIDs, err = h.selected(ctx, OpBatchRestoreObjects, tenantID, args.Collection, args.ObjectIDs, args.Filter, statemachine.StateDeleted); err != nil {
+		return uuid.Nil(), err
 	}
 	// Restoring a soft-deleted object is a write to the lifecycle —
 	// the operator authority required mirrors the put path.
 	if err := h.assertOnObjects(ctx, tenantID, args.Collection, args.ObjectIDs, limes.OpPut); err != nil {
-		return uuid.Nil(), err
-	}
-	if err := h.authorize(ctx, p, tenantID, args.Collection, cedar.ActionRestoreObject, bucketgate.MetadataWrite); err != nil {
 		return uuid.Nil(), err
 	}
 	md, _ := json.Marshal(args)
