@@ -2,11 +2,13 @@ package s3adapter
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 
 	awshttp "github.com/aws/aws-sdk-go-v2/aws/transport/http"
 	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
 
+	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/multiparth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
 )
 
@@ -197,4 +199,30 @@ func notFound(err error) bool {
 	// Transport-level failure — dial error, timeout, context cancellation.
 	// Never not-found.
 	return false
+}
+
+// Codes a CompleteMultipartUpload answers for a part list that does not match
+// the upload: the caller's list is wrong, so retrying it cannot succeed.
+const (
+	codeInvalidPart      = "InvalidPart"
+	codeInvalidPartOrder = "InvalidPartOrder"
+	codeEntityTooSmall   = "EntityTooSmall"
+)
+
+// rejectedPartCodes are the codes completeErr reports as
+// multiparth.ErrPartsRejected.
+var rejectedPartCodes = map[string]struct{}{
+	codeInvalidPart:      {},
+	codeInvalidPartOrder: {},
+	codeEntityTooSmall:   {},
+}
+
+// completeErr wraps a CompleteMultipartUpload failure, marking a refused part
+// list with multiparth.ErrPartsRejected and keeping the store's error as the
+// cause either way.
+func completeErr(err error) error {
+	if _, rejected := rejectedPartCodes[errorCode(err)]; rejected {
+		return fmt.Errorf("complete multipart: %w: %w", multiparth.ErrPartsRejected, err)
+	}
+	return fmt.Errorf("complete multipart: %w", err)
 }
