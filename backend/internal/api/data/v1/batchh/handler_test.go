@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 	"uuid"
@@ -62,6 +63,31 @@ type fakeObjects struct {
 	objs  []objecth.Object
 	err   error
 	calls int
+
+	// pages are what ListObjects returns, one per call, each page token
+	// naming the next; listed records every call's args.
+	pages   [][]objecth.Object
+	listErr error
+	listed  []objecth.ListObjectsArgs
+}
+
+func (f *fakeObjects) ListObjects(_ context.Context, args objecth.ListObjectsArgs) ([]objecth.Object, string, error) {
+	f.listed = append(f.listed, args)
+	if f.listErr != nil {
+		return nil, "", f.listErr
+	}
+	i := 0
+	if args.PageToken != "" {
+		i, _ = strconv.Atoi(args.PageToken)
+	}
+	if i >= len(f.pages) {
+		return nil, "", nil
+	}
+	next := ""
+	if i+1 < len(f.pages) {
+		next = strconv.Itoa(i + 1)
+	}
+	return f.pages[i], next, nil
 }
 
 func (f *fakeObjects) FindByIDs(_ context.Context, _ uuid.UUID, ids []uuid.UUID) ([]objecth.Object, error) {
