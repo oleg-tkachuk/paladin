@@ -61,7 +61,7 @@ type Pushdown struct {
 	// compare exactly, so unlike a timestamp a strict bound is made inclusive
 	// exactly: `f > n` is `f >= n + 1`. At the type's edge, where that would
 	// overflow, the bound stays `n` — one row too many, never one too few.
-	// Arithmetic such as `10 * 1024` is left to the CEL pass.
+	// Constant arithmetic such as `10 * 1024` is folded first (foldedExpr).
 	IntGTE map[string]int64
 	IntLTE map[string]int64
 
@@ -84,16 +84,69 @@ func ExtractPushdown(schema *Schema, expr string) (Pushdown, error) {
 	if expr == "" || schema == nil {
 		return out, nil
 	}
+	e, err := foldedExpr(schema, expr)
+	if err != nil {
+		return out, err
+	}
+	out.walk(e, schema)
+	return out, nil
+}
+
+// foldedExpr is expr parsed against schema with its constant
+// subexpressions folded by cel-go's own optimizer, so `size_bytes > 10 *
+// 1024` reaches the walk as `size_bytes > 10240` and a timestamp plus a
+// duration as one timestamp. The optimizer evaluates what it folds exactly as
+// the authoritative pass would, and leaves unfolded what CEL cannot evaluate
+// — an overflow, a division by zero — which then pushes nothing.
+//
+// Folding needs a type-checked tree. An expression that parses but does not
+// check is walked as parsed, unfolded, as it always was: the walk's own type
+// guards keep its mismatched conjuncts out, and the authoritative pass
+// reports the error. A fold the optimizer reports a problem with falls back
+// to the checked tree unfolded: it narrows less, never wrongly.
+func foldedExpr(schema *Schema, expr string) (celast.Expr, error) {
 	env, err := buildEnv(schema)
 	if err != nil {
-		return out, fmt.Errorf("cel: build env: %w", err)
+		return nil, fmt.Errorf("cel: build env: %w", err)
 	}
-	ast, iss := env.Parse(expr)
+	parsed, iss := env.Parse(expr)
 	if iss != nil && iss.Err() != nil {
-		return out, fmt.Errorf("cel: parse %q: %w", expr, iss.Err())
+		return nil, fmt.Errorf("cel: parse %q: %w", expr, iss.Err())
 	}
-	out.walk(ast.NativeRep().Expr(), schema)
-	return out, nil
+	checked, iss := env.Check(parsed)
+	if iss != nil && iss.Err() != nil {
+		return parsed.NativeRep().Expr(), nil
+	}
+	return fold(env, checked), nil
+}
+
+// fold is checked with its constant subexpressions folded, or checked as it
+// is when it holds a comprehension or the optimizer cannot be built or
+// reports a problem.
+//
+// A comprehension is never folded: the optimizer evaluates what it folds
+// with no cost limit, and nested macros over constant lists cost
+// exponentially — a filter of a few hundred bytes held a request for over a
+// minute. Without one, evaluation is linear in the expression, which the
+// parser already bounds.
+func fold(env *cel.Env, checked *cel.Ast) celast.Expr {
+	root := celast.NavigateAST(checked.NativeRep())
+	if len(celast.MatchDescendants(root, celast.KindMatcher(celast.ComprehensionKind))) > 0 {
+		return checked.NativeRep().Expr()
+	}
+	folder, err := cel.NewConstantFoldingOptimizer()
+	if err != nil {
+		return checked.NativeRep().Expr()
+	}
+	optimizer, err := cel.NewStaticOptimizer(folder)
+	if err != nil {
+		return checked.NativeRep().Expr()
+	}
+	folded, iss := optimizer.Optimize(env, checked)
+	if iss != nil && iss.Err() != nil {
+		return checked.NativeRep().Expr()
+	}
+	return folded.NativeRep().Expr()
 }
 
 func (p *Pushdown) walk(e celast.Expr, schema *Schema) {
