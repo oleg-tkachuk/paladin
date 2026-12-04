@@ -1440,6 +1440,10 @@ class FakePaladin(
         self._uploads: dict[str, _Multipart] = {}
         self._buckets: set[tuple[str, str]] = set()
         self._bound: set[str] = set()
+        # The collections a test named through collection(), by name. With
+        # those bootstrapped and those holding an object, they are the
+        # collections that exist; listing another is not_found, as on the server.
+        self._named: set[str] = set()
         self._public: set[str] = set()
         self._requests: list[Request] = []
         self._fault: StorageFault | None = None
@@ -1510,7 +1514,11 @@ class FakePaladin(
         return connect(Endpoints(data=self.url, admin=self.url, iam=self.url), **client_options)
 
     def collection(self, name: str = DEFAULT_COLLECTION) -> CollectionName:
-        """A collection in the fake's tenant; every collection exists."""
+        """A collection in the fake's tenant, which from now on exists: listing
+        it answers, empty or not. Listing a collection no test named, none
+        bootstrapped and none holds an object in is not_found, as on the server."""
+        with self._lock:
+            self._named.add(name)
         return CollectionName(self.tenant, name)
 
     def public_collection(self, name: str = DEFAULT_PUBLIC_COLLECTION) -> CollectionName:
@@ -2256,6 +2264,16 @@ class FakePaladin(
         except InvalidNameError as err:
             raise ConnectError(Code.INVALID_ARGUMENT, str(err)) from err
 
+    def _collection_exists_locked(self, parent: str) -> bool:
+        """Whether parent was named, bootstrapped, or holds an object."""
+        name = CollectionName.parse(parent).collection
+        prefix = parent + _OBJECTS_SEP
+        return (
+            name in self._named
+            or name in self._bound
+            or any(o.msg.name.startswith(prefix) for o in self._objects.values())
+        )
+
     def _by_id(self, object_id: str) -> _Object | None:
         return next((o for o in self._objects.values() if o.msg.object_id == object_id), None)
 
@@ -2341,9 +2359,14 @@ class FakePaladin(
                 f"paladin.testing: ListObjects does not apply {unhonoured}; the server does, "
                 "so a test would pass on what it would not",
             )
+        self._parent(request.parent)
         prefix = request.parent + _OBJECTS_SEP
         with self._lock:
             self._allow_locked(ctx, request, self._child_uri(request.parent, ""), str(Op.LIST))
+            # After the authorization, as the server: a denied caller learns
+            # nothing of which collections exist.
+            if not self._collection_exists_locked(request.parent):
+                raise _with_reason(Code.NOT_FOUND, f"collection {request.parent!r} not found")
             found = sorted(
                 (
                     o.msg
@@ -2567,8 +2590,8 @@ class FakePaladin(
         self, request: storage_bootstrap_service_pb2.EnsureTenantStorageRequest, ctx: Context
     ) -> storage_bootstrap_service_pb2.EnsureTenantStorageResponse:
         """Records the bucket and the collections, and reports which this call
-        created. Any backend id is taken to exist; every collection already
-        works for objects, bootstrapped or not."""
+        created. Any backend id is taken to exist; a collection takes objects
+        whether bootstrapped or not."""
         if not request.backend_id or not (
             _MIN_BUCKET_LEN <= len(request.bucket) <= _MAX_BUCKET_LEN
         ):

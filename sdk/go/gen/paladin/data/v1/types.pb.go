@@ -177,9 +177,14 @@ type Object struct {
 	// For an object in a PUBLIC_READ collection, the URL anyone can read it
 	// at, unsigned (ADR-0027) — stable for the object's life, so store it
 	// rather than build it. Empty for every other object.
-	PublicUrl     string `protobuf:"bytes,24,opt,name=public_url,json=publicUrl,proto3" json:"public_url,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	PublicUrl string `protobuf:"bytes,24,opt,name=public_url,json=publicUrl,proto3" json:"public_url,omitempty"`
+	// The resource name of the version the object reads as:
+	// "{object name}/versions/{version_id}", one of ListObjectVersions'
+	// names. Empty for an object with no versions recorded — one in a bucket
+	// without versioning, or written before it was enabled.
+	CurrentVersion string `protobuf:"bytes,25,opt,name=current_version,json=currentVersion,proto3" json:"current_version,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Object) Reset() {
@@ -376,6 +381,13 @@ func (x *Object) GetTaint() []TaintSignal {
 func (x *Object) GetPublicUrl() string {
 	if x != nil {
 		return x.PublicUrl
+	}
+	return ""
+}
+
+func (x *Object) GetCurrentVersion() string {
+	if x != nil {
+		return x.CurrentVersion
 	}
 	return ""
 }
@@ -705,7 +717,7 @@ var File_paladin_data_v1_types_proto protoreflect.FileDescriptor
 
 const file_paladin_data_v1_types_proto_rawDesc = "" +
 	"\n" +
-	"\x1bpaladin/data/v1/types.proto\x12\x0fpaladin.data.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1fgoogle/api/field_behavior.proto\"\x95\n" +
+	"\x1bpaladin/data/v1/types.proto\x12\x0fpaladin.data.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1fgoogle/api/field_behavior.proto\"\xc3\n" +
 	"\n" +
 	"\x06Object\x12\x17\n" +
 	"\x04name\x18\x01 \x01(\tB\x03\xe0A\bR\x04name\x12 \n" +
@@ -738,7 +750,8 @@ const file_paladin_data_v1_types_proto_rawDesc = "" +
 	"\tplacement\x18\x16 \x01(\v2\".paladin.data.v1.PhysicalPlacementR\tplacement\x127\n" +
 	"\x05taint\x18\x17 \x03(\x0e2\x1c.paladin.data.v1.TaintSignalB\x03\xe0A\x03R\x05taint\x12\"\n" +
 	"\n" +
-	"public_url\x18\x18 \x01(\tB\x03\xe0A\x03R\tpublicUrl\x1a;\n" +
+	"public_url\x18\x18 \x01(\tB\x03\xe0A\x03R\tpublicUrl\x12,\n" +
+	"\x0fcurrent_version\x18\x19 \x01(\tB\x03\xe0A\x03R\x0ecurrentVersion\x1a;\n" +
 	"\rMetadataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a7\n" +

@@ -229,3 +229,30 @@ func hasViolations(err error) bool {
 	}
 	return false
 }
+
+// As the server, a listing of a collection that does not exist is not_found,
+// not an empty page; one the test named through Collection exists, empty or
+// not. A malformed parent is invalid.
+func TestListObjectsAnswersNotFoundForAMissingCollection(t *testing.T) {
+	srv := paladintest.New(t)
+	p := srv.Connect()
+	for name, tc := range map[string]struct {
+		parent string
+		want   connect.Code
+	}{
+		"never named": {paladin.CollectionName{Tenant: srv.Tenant(), Collection: "never-named"}.String(), connect.CodeNotFound},
+		"malformed":   {"not-a-collection", connect.CodeInvalidArgument},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := p.Data.Object.ListObjects(context.Background(), &datav1.ListObjectsRequest{Parent: tc.parent})
+			if connect.CodeOf(err) != tc.want {
+				t.Errorf("err = %v, want %v", err, tc.want)
+			}
+		})
+	}
+	resp, err := p.Data.Object.ListObjects(context.Background(),
+		&datav1.ListObjectsRequest{Parent: srv.Collection("named-but-empty").String()})
+	if err != nil || len(resp.GetObjects()) != 0 {
+		t.Errorf("named collection: %v, %d objects; want an empty page", err, len(resp.GetObjects()))
+	}
+}

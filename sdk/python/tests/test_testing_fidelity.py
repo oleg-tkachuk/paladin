@@ -211,3 +211,30 @@ def test_a_multipart_download_is_verified(fake: FakePaladin) -> None:
     with pytest.raises(IntegrityError) as caught:
         download(data, obj.name)
     assert caught.value.what == paladin.CHECKSUM_SHA256
+
+
+# As the server, a listing of a collection that does not exist answers
+# not_found rather than an empty page. A collection exists once a test names
+# it through fake.collection, bootstraps it, or puts an object in it.
+def test_listing_a_collection_that_does_not_exist_is_not_found(fake: FakePaladin) -> None:
+    data = fake.connect().data
+    with pytest.raises(paladin.NotFoundError):
+        data.object.list_objects(  # type: ignore[union-attr]
+            object_service_pb2.ListObjectsRequest(
+                parent=str(paladin.CollectionName(fake.tenant, "never-named"))
+            )
+        )
+
+
+def test_a_collection_the_test_named_lists_empty(fake: FakePaladin) -> None:
+    listed = fake.connect().data.object.list_objects(  # type: ignore[union-attr]
+        object_service_pb2.ListObjectsRequest(parent=str(fake.collection("named-but-empty")))
+    )
+    assert list(listed.objects) == []
+
+
+def test_listing_a_malformed_parent_is_invalid(fake: FakePaladin) -> None:
+    with pytest.raises(InvalidArgumentError):
+        fake.connect().data.object.list_objects(  # type: ignore[union-attr]
+            object_service_pb2.ListObjectsRequest(parent="not-a-collection")
+        )

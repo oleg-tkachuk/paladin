@@ -3,12 +3,14 @@ package admin
 import (
 	"context"
 	"fmt"
+	"strings"
 	"uuid"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/connectshim/convx"
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 
 	"connectrpc.com/connect/v2"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/admindomain"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/bucketh"
@@ -29,6 +31,9 @@ func NewBucketServer(h *bucketh.Handler, tenants TenantResolver) *BucketServer {
 
 func (s *BucketServer) CreateBucket(ctx context.Context, req *pb.CreateBucketRequest) (*pb.Bucket, error) {
 	if err := requireCompilablePolicy(req.GetBucket().GetCedarPolicy()); err != nil {
+		return nil, err
+	}
+	if err := refuseConfigOnCreate(req.GetBucket()); err != nil {
 		return nil, err
 	}
 	m := req
@@ -361,4 +366,43 @@ func (s *BucketServer) ListBucketGrants(ctx context.Context, req *pb.ListBucketG
 		out.Grants = append(out.Grants, bucketGrantToProto(backend, name, g))
 	}
 	return out, nil
+}
+
+// configByOwnRPC is a part of a bucket CreateBucket does not write, and the
+// RPC that does: each has its own authorization and preconditions (object
+// lock needs versioning), which a create would go around.
+type configByOwnRPC struct {
+	set func(*pb.Bucket) bool
+	rpc string
+}
+
+// configByOwnRPCs are the parts of a bucket only their own RPCs set. An empty
+// message or list asks for nothing.
+var configByOwnRPCs = []configByOwnRPC{
+	{func(b *pb.Bucket) bool { return proto.Size(b.GetVersioning()) > 0 },
+		paladinadminv1connect.BucketServiceSetVersioningProcedure},
+	{func(b *pb.Bucket) bool { return proto.Size(b.GetObjectLock()) > 0 },
+		paladinadminv1connect.BucketServiceSetObjectLockProcedure},
+	{func(b *pb.Bucket) bool { return len(b.GetLifecycleRules()) > 0 },
+		paladinadminv1connect.BucketServiceSetLifecycleRulesProcedure},
+	{func(b *pb.Bucket) bool { return proto.Size(b.GetReplication()) > 0 },
+		paladinadminv1connect.BucketServiceSetReplicationProcedure},
+}
+
+// refuseConfigOnCreate refuses a new bucket that sets a part only its own
+// RPC writes. CreateBucket used to drop it without a word, so a bucket asked
+// for with versioning was created without it.
+func refuseConfigOnCreate(b *pb.Bucket) error {
+	var rpcs []string
+	for _, c := range configByOwnRPCs {
+		if c.set(b) {
+			rpcs = append(rpcs, c.rpc)
+		}
+	}
+	if len(rpcs) == 0 {
+		return nil
+	}
+	return connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf(
+		"CreateBucket does not set this configuration; create the bucket, then call %s",
+		strings.Join(rpcs, ", ")))
 }
