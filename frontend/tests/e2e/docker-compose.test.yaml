@@ -132,7 +132,7 @@ services:
   # PALADIN_E2E_PORT_S3 is what scripts/stack-ports.sh declares and what the
   # presigned PUT is signed for, so the host side of the mapping stays put.
   seaweedfs:
-    image: chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9
+    image: chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
     # Credentials come from -s3.config; SeaweedFS has no env-var equivalent of
     # MINIO_ROOT_USER. A NAMED identity, not SeaweedFS' "anonymous" one, which
     # would grant these actions to unsigned requests — an unsigned GET must
@@ -169,7 +169,7 @@ services:
   # SeaweedFS image has both a shell and the weed binary, so the bucket is
   # created with the tool that already ships.
   seaweedfs-setup:
-    image: chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9
+    image: chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
     restart: "no"
     environment:
       S3_BUCKET: ${PALADIN_E2E_S3_BUCKET:-paladin-e2e}
