@@ -207,11 +207,15 @@ type Server struct {
 	URL    string
 	tenant string
 
-	mu       sync.Mutex
-	objects  map[string]*object // by name
-	uploads  map[string]*multipart
-	buckets  map[string]bool // "backend/bucket"
-	bound    map[string]bool // collections EnsureTenantStorage created
+	mu      sync.Mutex
+	objects map[string]*object // by name
+	uploads map[string]*multipart
+	buckets map[string]bool // "backend/bucket"
+	bound   map[string]bool // collections EnsureTenantStorage created
+	// named is the collections a test named through Collection. With those
+	// bound and those holding an object, they are the collections that
+	// exist; listing another is not_found, as on the server.
+	named    map[string]bool
 	public   map[string]bool // public collections, by name
 	requests []Request
 	// fault, when set, answers a storage request before the fake does;
@@ -489,6 +493,7 @@ func Start(opts ...Option) (*Server, func()) {
 		uploads: map[string]*multipart{},
 		buckets: map[string]bool{},
 		bound:   map[string]bool{},
+		named:   map[string]bool{},
 		public:  map[string]bool{},
 
 		rpcFaults: map[string][]*rpcFault{},
@@ -564,13 +569,33 @@ func Start(opts ...Option) (*Server, func()) {
 func (s *Server) Tenant() string { return s.tenant }
 
 // Collection is the name of a collection in that tenant, DefaultCollection
-// unless another is given; every collection exists.
+// unless another is given, which from now on exists: listing it answers,
+// empty or not. Listing a collection no test named, none bootstrapped and
+// none holds an object in is not_found, as on the server.
 func (s *Server) Collection(collection ...string) paladin.CollectionName {
 	name := DefaultCollection
 	if len(collection) > 0 {
 		name = collection[0]
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.named[name] = true
 	return paladin.CollectionName{Tenant: s.tenant, Collection: name}
+}
+
+// collectionExistsLocked reports whether parent was named, bootstrapped, or
+// holds an object.
+func (s *Server) collectionExistsLocked(parent paladin.CollectionName) bool {
+	if s.named[parent.Collection] || s.bound[parent.Collection] {
+		return true
+	}
+	prefix := parent.String() + "/objects/"
+	for _, o := range s.objects {
+		if strings.HasPrefix(o.msg.GetName(), prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 // Connect returns clients for every plane, all served by the fake.
@@ -876,10 +901,19 @@ func (s *Server) ListObjects(ctx context.Context, req *datav1.ListObjectsRequest
 		return nil, connect.Errorf(connect.CodeUnimplemented,
 			"paladintest: ListObjects does not apply %s; the server does, so a test would pass on what it would not", field)
 	}
+	parent, err := paladin.ParseCollectionName(req.GetParent())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.allowLocked(requestHeader(ctx), req, childURI(req.GetParent(), ""), paladin.OpList); err != nil {
 		return nil, err
+	}
+	// After the authorization, as the server: a denied caller learns nothing
+	// of which collections exist.
+	if !s.collectionExistsLocked(parent) {
+		return nil, withReason(connect.Errorf(connect.CodeNotFound, "collection %q not found", req.GetParent()))
 	}
 	var all []*datav1.Object
 	for _, o := range s.objects {
@@ -1181,8 +1215,8 @@ const (
 )
 
 // EnsureTenantStorage records the bucket and the collections, and reports
-// which this call created. Any backend id is taken to exist. Every collection
-// already works for objects, bootstrapped or not.
+// which this call created. Any backend id is taken to exist. A collection
+// takes objects whether bootstrapped or not.
 func (s *Server) EnsureTenantStorage(ctx context.Context, req *datav1.EnsureTenantStorageRequest) (*datav1.EnsureTenantStorageResponse, error) {
 	backend, bucket := req.GetBackendId(), req.GetBucket()
 	if backend == "" || len(bucket) < minBucketLen || len(bucket) > maxBucketLen {
