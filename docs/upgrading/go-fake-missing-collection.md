@@ -1,4 +1,4 @@
-## Unreleased — the Go test fake lists only collections that exist
+## sdk/python/v0.156.0, sdk/go/v0.156.0 — the Go test fake lists only collections that exist
 
 `paladintest.Server` listed any collection, the same empty page for one that
 existed and one that did not. As the server now does, listing a collection
