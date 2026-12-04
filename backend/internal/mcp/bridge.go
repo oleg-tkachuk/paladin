@@ -1236,6 +1236,9 @@ func registerWriteTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 		Name:        "paladin_update_object",
 		Description: "Patch an object's mutable metadata. Only the fields named in `update_mask` are changed: metadata, tags and external_ref. The content type is fixed at upload. Does not touch the object body.",
 	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in updateObjectArgs) (*mcpsdk.CallToolResult, any, error) {
+		if len(in.UpdateMask) == 0 {
+			return nil, nil, errNothingToUpdate
+		}
 		req := &datav1.UpdateObjectRequest{
 			Name:            in.Name,
 			ResourceVersion: in.ResourceVersion,
