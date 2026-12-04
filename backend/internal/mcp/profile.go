@@ -134,7 +134,7 @@ var DefaultCatalog = []ToolMeta{
 	{Name: "paladin_list_operations", Audience: "data", Description: "List async batch operations."},
 	{Name: "paladin_get_operation", Audience: "data", Description: "Read one operation's status + progress."},
 	{Name: "paladin_cancel_operation", Audience: "data", Description: "Request cancellation of a running operation.", Mutates: true, Destructive: true},
-	{Name: "paladin_update_object", Audience: "data", Description: "Patch object metadata/tags/content-type via field mask (not the body).", CapabilityOp: "put", Mutates: true, Destructive: true},
+	{Name: "paladin_update_object", Audience: "data", Description: "Patch object metadata/tags/external_ref via field mask (not the body).", CapabilityOp: "put", Mutates: true, Destructive: true},
 	{Name: "paladin_delete_object_tags", Audience: "data", Description: "Remove specific tag keys from an object.", CapabilityOp: string(auth.OpTag), Mutates: true, Destructive: true},
 	{Name: "paladin_list_distinct_tags", Audience: "data", Description: "List distinct tag keys/values in use under a collection.", CapabilityOp: "list"},
 	{Name: "paladin_batch_update_tags", Audience: "data", Description: "Async bulk tag merge/replace across a collection; returns an Operation.", CapabilityOp: string(auth.OpTag), Mutates: true, Destructive: true},

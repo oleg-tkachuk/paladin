@@ -1234,18 +1234,15 @@ func registerWriteTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 
 	addTool(s, filter, &mcpsdk.Tool{
 		Name:        "paladin_update_object",
-		Description: "Patch an object's mutable metadata. Only the fields named in `update_mask` are changed (e.g. \"metadata,tags,content_type\"); omit the mask to replace all of them. Does not touch the object body.",
+		Description: "Patch an object's mutable metadata. Only the fields named in `update_mask` are changed: metadata, tags and external_ref. The content type is fixed at upload. Does not touch the object body.",
 	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in updateObjectArgs) (*mcpsdk.CallToolResult, any, error) {
 		req := &datav1.UpdateObjectRequest{
 			Name:            in.Name,
 			ResourceVersion: in.ResourceVersion,
 			Metadata:        in.Metadata,
 			Tags:            in.Tags,
-			ContentType:     in.ContentType,
 			ExternalRef:     in.ExternalRef,
-		}
-		if len(in.UpdateMask) > 0 {
-			req.UpdateMask = &fieldmaskpb.FieldMask{Paths: in.UpdateMask}
+			UpdateMask:      &fieldmaskpb.FieldMask{Paths: in.UpdateMask},
 		}
 		return jsonResult(c.Object.UpdateObject(ctx, req))
 	})
@@ -1440,10 +1437,9 @@ type countObjectsArgs struct {
 type updateObjectArgs struct {
 	Name            string            `json:"name" jsonschema:"object resource name"`
 	ResourceVersion string            `json:"resource_version" jsonschema:"OCC guard; required — take it from a prior list/get"`
-	UpdateMask      []string          `json:"update_mask,omitempty" jsonschema:"field paths to change (metadata, tags, content_type, external_ref); empty = replace all of them"`
+	UpdateMask      []string          `json:"update_mask" jsonschema:"field paths to change, one or more of metadata, tags, external_ref"`
 	Metadata        map[string]string `json:"metadata,omitempty" jsonschema:"replacement user metadata"`
 	Tags            map[string]string `json:"tags,omitempty" jsonschema:"replacement tag map"`
-	ContentType     string            `json:"content_type,omitempty" jsonschema:"replacement MIME type"`
 	ExternalRef     string            `json:"external_ref,omitempty" jsonschema:"replacement external reference"`
 }
 type deleteObjectTagsArgs struct {
