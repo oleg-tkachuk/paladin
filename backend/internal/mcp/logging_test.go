@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect/v2"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -16,34 +17,45 @@ import (
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/logger"
+	"github.com/oleg-tkachuk/paladin/backend/internal/reqctx"
 )
 
 const readTool = "paladin_list_backends"
 
-// A tool call the platform failed is logged with its cause before the model
-// is told to try again; one that describes the request is the model's answer.
-func TestLogToolFailure(t *testing.T) {
+// Every tool call leaves one line, at the level its outcome deserves: the
+// platform failing it at Error, a refusal that describes the request at Warn,
+// a success at Info.
+func TestLogToolOutcome(t *testing.T) {
 	cases := []struct {
-		name   string
-		err    error
-		logged bool
+		name  string
+		res   *mcpsdk.CallToolResult
+		err   error
+		msg   string
+		level zapcore.Level
 	}{
-		{"an unreachable plane", connect.NewError(connect.CodeUnavailable, "dial tcp 10.0.0.1:8080: connection refused"), true},
-		{"an internal error", connect.NewError(connect.CodeInternal, "pool closed"), true},
-		{"a transport error", errors.New("context deadline exceeded"), true},
-		{"a denial", connect.NewError(connect.CodePermissionDenied, "denied by policy"), false},
-		{"a missing object", connect.NewError(connect.CodeNotFound, "no backend"), false},
+		{"an unreachable plane", nil, connect.NewError(connect.CodeUnavailable, "dial tcp 10.0.0.1:8080: connection refused"), toolFailedMessage, zapcore.ErrorLevel},
+		{"an internal error", nil, connect.NewError(connect.CodeInternal, "pool closed"), toolFailedMessage, zapcore.ErrorLevel},
+		{"a transport error", nil, errors.New("context deadline exceeded"), toolFailedMessage, zapcore.ErrorLevel},
+		{"a denial", nil, connect.NewError(connect.CodePermissionDenied, "denied by policy"), toolRefusedMessage, zapcore.WarnLevel},
+		{"a missing object", nil, connect.NewError(connect.CodeNotFound, "no backend"), toolRefusedMessage, zapcore.WarnLevel},
+		{"an argument the bridge refused", nil, refused("period_end: want an RFC 3339 timestamp"), toolRefusedMessage, zapcore.WarnLevel},
+		{"an error result", &mcpsdk.CallToolResult{IsError: true}, nil, toolRefusedMessage, zapcore.WarnLevel},
+		{"a success", &mcpsdk.CallToolResult{}, nil, toolCalledMessage, zapcore.InfoLevel},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			core, logs := observer.New(zap.DebugLevel)
-			logToolFailure(logger.WithContext(context.Background(), zap.New(core)), readTool, c.err)
-			got := logs.FilterMessage(toolFailedMessage).All()
-			if logged := len(got) == 1; logged != c.logged {
-				t.Fatalf("logged = %v, want %v", logged, c.logged)
+			logToolOutcome(logger.WithContext(context.Background(), zap.New(core)), readTool, c.res, c.err, time.Millisecond)
+			all := logs.All()
+			if len(all) != 1 {
+				t.Fatalf("logged %d lines, want 1: %v", len(all), all)
 			}
-			if c.logged && got[0].ContextMap()["tool"] != readTool {
-				t.Errorf("fields = %v", got[0].ContextMap())
+			got := all[0]
+			if got.Message != c.msg || got.Level != c.level {
+				t.Fatalf("logged %q at %v, want %q at %v", got.Message, got.Level, c.msg, c.level)
+			}
+			if f := got.ContextMap(); f[fieldTool] != readTool || f[fieldPlane] != catalogAudience[readTool] {
+				t.Errorf("fields = %v", f)
 			}
 		})
 	}
@@ -149,5 +161,38 @@ func TestToolCallToADownPlaneIsLogged(t *testing.T) {
 	got := logs.FilterMessage(toolFailedMessage).All()
 	if len(got) != 1 || got[0].ContextMap()["tool"] != readTool {
 		t.Errorf("logged %v, want one line naming %s", got, readTool)
+	}
+}
+
+// Each tool call is its own request: its line carries an id of its own, and
+// the plane is sent the same id, so the two lines join.
+func TestEachToolCallHasItsOwnRequestID(t *testing.T) {
+	var sent []string
+	plane := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sent = append(sent, r.Header.Get(reqctx.HeaderRequestID))
+		w.Header().Set("Content-Type", "application/proto")
+	})
+	core, logs := observer.New(zap.DebugLevel)
+	t.Cleanup(zap.ReplaceGlobals(zap.New(core)))
+
+	cs := dialInProcess(t, mustClients(t)(NewInlineClients(InlineHandlers{Admin: plane}, "tok")))
+	const calls = 2
+	for range calls {
+		res, err := cs.CallTool(t.Context(), &mcpsdk.CallToolParams{Name: readTool, Arguments: map[string]any{}})
+		if err != nil || res.IsError {
+			t.Fatalf("call: %v %+v", err, res)
+		}
+	}
+	lines := logs.FilterMessage(toolCalledMessage).All()
+	if len(lines) != calls || len(sent) != calls {
+		t.Fatalf("logged %d calls, plane saw %d; want %d each", len(lines), len(sent), calls)
+	}
+	for i, l := range lines {
+		if id := l.ContextMap()["request_id"]; id == "" || id != sent[i] {
+			t.Errorf("call %d: logged request_id %v, plane got %q", i, id, sent[i])
+		}
+	}
+	if sent[0] == sent[1] {
+		t.Errorf("both calls carried request_id %q", sent[0])
 	}
 }

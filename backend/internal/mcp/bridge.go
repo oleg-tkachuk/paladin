@@ -18,9 +18,11 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/apiutil"
 	"github.com/oleg-tkachuk/paladin/backend/internal/logger"
+	"github.com/oleg-tkachuk/paladin/backend/internal/reqctx"
 	"go.uber.org/zap"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/checksum"
@@ -130,7 +132,7 @@ func NewClientsWithCapability(
 	defaults := Credentials{Bearer: bearer, Capability: capabilityToken}
 	var tokens paladin.TokenSource = requestTokens{defaults: defaults}
 	sdkOpts := []paladin.Option{
-		paladin.WithHTTPClient(httpc),
+		paladin.WithHTTPClient(forwardingRequestID(httpc)),
 		paladin.WithTokens(tokens),
 		paladin.WithCapabilitySource(func(ctx context.Context) string {
 			return credentialsFrom(ctx, defaults).Capability
@@ -251,9 +253,13 @@ func addTool[Args any](
 	}
 	annotate(tool)
 	mcpsdk.AddTool(srv, tool, func(ctx context.Context, req *mcpsdk.CallToolRequest, args Args) (*mcpsdk.CallToolResult, any, error) {
+		// Each call is its own request: the session's context carries one id
+		// for every call made on it, which joins nothing to anything.
+		ctx = reqctx.WithRequestID(ctx, uuid.New().String())
+		start := time.Now()
 		res, out, err := handler(withRequestCredentials(ctx, req.Extra), req, args)
+		logToolOutcome(ctx, tool.Name, res, err, time.Since(start))
 		if err != nil {
-			logToolFailure(ctx, tool.Name, err)
 			return res, out, toolError(tool.Name, err)
 		}
 		return res, out, nil
@@ -269,25 +275,54 @@ func SDKLogger(l *zap.Logger) *slog.Logger {
 	return logger.Slog(l, "mcp-sdk")
 }
 
-// logToolFailure logs a tool call the server failed before toolError
-// rewrites it for the model: an unreachable plane, an internal error. The model is told to try again; the cause is only here,
-// since a call that never reached its plane is in no plane's log. A failure
-// that describes the request — a denial, a missing object — is the model's
-// answer, and is not logged.
-func logToolFailure(ctx context.Context, tool string, err error) {
-	var ce *connect.Error
-	if errors.As(err, &ce) && !serverFailure[ce.Code()] {
-		return
+// logToolOutcome writes the one line every tool call leaves, at the level its
+// outcome deserves: a success at Info, a refusal that describes the request —
+// a denial, a missing object, an argument the bridge refused — at Warn, and
+// the platform failing the call at Error. The model is told only to try again
+// on a failure, so its cause is only here; a call that never reached its
+// plane is in no plane's log. Neither arguments nor results are logged: they
+// carry capabilities and presigned URLs.
+func logToolOutcome(ctx context.Context, tool string, res *mcpsdk.CallToolResult, err error, took time.Duration) {
+	fields := []zap.Field{
+		zap.String(fieldTool, tool),
+		zap.String(fieldPlane, catalogAudience[tool]),
+		zap.Int64(fieldTookMS, took.Milliseconds()),
 	}
-	logger.FromContext(ctx).Error(toolFailedMessage,
-		zap.String("tool", tool),
-		zap.String("plane", catalogAudience[tool]),
-		zap.String("code", connect.CodeOf(err).String()),
-		zap.Error(err))
+	log := logger.FromContext(ctx)
+	switch {
+	case err == nil && (res == nil || !res.IsError):
+		log.Info(toolCalledMessage, fields...)
+	case err == nil:
+		log.Warn(toolRefusedMessage, fields...)
+	case isServerFailure(err):
+		log.Error(toolFailedMessage, append(fields, zap.String(fieldCode, connect.CodeOf(err).String()), zap.Error(err))...)
+	default:
+		log.Warn(toolRefusedMessage, append(fields, zap.String(fieldCode, connect.CodeOf(err).String()), zap.Error(err))...)
+	}
 }
 
-// toolFailedMessage is the log line of a tool call the server failed.
-const toolFailedMessage = "mcp tool call failed"
+// isServerFailure reports whether err is the platform failing a call rather
+// than refusing it. An error that is not a Connect error is the bridge's own
+// failure — a refusal the bridge makes carries a code (refused).
+func isServerFailure(err error) bool {
+	var ce *connect.Error
+	return !errors.As(err, &ce) || serverFailure[ce.Code()]
+}
+
+// The lines a tool call leaves, by outcome.
+const (
+	toolCalledMessage  = "mcp tool call succeeded"
+	toolRefusedMessage = "mcp tool call refused"
+	toolFailedMessage  = "mcp tool call failed"
+)
+
+// The fields a tool call's line names it and its outcome by.
+const (
+	fieldTool   = "tool"
+	fieldPlane  = "plane"
+	fieldCode   = "code"
+	fieldTookMS = "took_ms"
+)
 
 // serverFailure are the codes that report the platform failing a call rather
 // than refusing it.
@@ -299,26 +334,18 @@ var serverFailure = map[connect.Code]bool{
 const (
 	// ttlSecondsArg names the presign tools' lifetime argument in a refusal.
 	ttlSecondsArg = "ttl_seconds"
-	// ttlRefusedMessage is the log line of a ttl_seconds the bridge refuses
-	// before any plane is called.
-	ttlRefusedMessage = "mcp tool ttl_seconds refused"
 )
 
 // presignTTL is the URL lifetime tool's ttl_seconds asks for: nil when it
 // names none, so the plane applies its default. A value a duration cannot
 // hold is refused as an invalid argument naming the limit, rather than
-// wrapping into a lifetime the agent did not send; no plane sees the call, so
-// the refusal is logged here, at Warn.
-func presignTTL(ctx context.Context, tool string, seconds int64) (*durationpb.Duration, error) {
+// wrapping into a lifetime the agent did not send.
+func presignTTL(seconds int64) (*durationpb.Duration, error) {
 	if seconds <= 0 {
 		return nil, nil
 	}
 	ttl, err := apiutil.TTLOf(ttlSecondsArg, seconds)
 	if err != nil {
-		logger.FromContext(ctx).Warn(ttlRefusedMessage,
-			zap.String("tool", tool),
-			zap.Int64(ttlSecondsArg, seconds),
-			zap.Int64("limit", apiutil.MaxTTLSeconds))
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
 	}
 	return durationpb.New(ttl), nil
@@ -457,7 +484,7 @@ func optionalTimestamp(field, v string) (*timestamppb.Timestamp, error) {
 	}
 	t, err := time.Parse(time.RFC3339, v)
 	if err != nil {
-		return nil, fmt.Errorf("%s: want an RFC 3339 timestamp: %w", field, err)
+		return nil, refused("%s: want an RFC 3339 timestamp: %w", field, err)
 	}
 	return timestamppb.New(t), nil
 }
@@ -985,11 +1012,11 @@ func registerWriteTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 		pbRules := make([]*adminv1.LifecycleRule, 0, len(in.Rules))
 		for _, r := range in.Rules {
 			if r.ExpirationAfter == "" {
-				return nil, nil, fmt.Errorf("rule %q: expiration_after required", r.ID)
+				return nil, nil, refused("rule %q: expiration_after required", r.ID)
 			}
 			dur, err := time.ParseDuration(r.ExpirationAfter)
 			if err != nil {
-				return nil, nil, fmt.Errorf("rule %q: invalid expiration_after %q: %w", r.ID, r.ExpirationAfter, err)
+				return nil, nil, refused("rule %q: invalid expiration_after %q: %w", r.ID, r.ExpirationAfter, err)
 			}
 			pbRules = append(pbRules, &adminv1.LifecycleRule{
 				Id:      r.ID,
@@ -1147,7 +1174,7 @@ func registerWriteTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 			ContentDisposition: in.ContentDisposition,
 			RequireEtagMatch:   in.RequireETagMatch,
 		}
-		ttl, err := presignTTL(ctx, call.Params.Name, in.TtlSeconds)
+		ttl, err := presignTTL(in.TtlSeconds)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1234,18 +1261,18 @@ func registerWriteTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 
 	addTool(s, filter, &mcpsdk.Tool{
 		Name:        "paladin_update_object",
-		Description: "Patch an object's mutable metadata. Only the fields named in `update_mask` are changed (e.g. \"metadata,tags,content_type\"); omit the mask to replace all of them. Does not touch the object body.",
+		Description: "Patch an object's mutable metadata. Only the fields named in `update_mask` are changed: metadata, tags and external_ref. The content type is fixed at upload. Does not touch the object body.",
 	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in updateObjectArgs) (*mcpsdk.CallToolResult, any, error) {
+		if len(in.UpdateMask) == 0 {
+			return nil, nil, errNothingToUpdate
+		}
 		req := &datav1.UpdateObjectRequest{
 			Name:            in.Name,
 			ResourceVersion: in.ResourceVersion,
 			Metadata:        in.Metadata,
 			Tags:            in.Tags,
-			ContentType:     in.ContentType,
 			ExternalRef:     in.ExternalRef,
-		}
-		if len(in.UpdateMask) > 0 {
-			req.UpdateMask = &fieldmaskpb.FieldMask{Paths: in.UpdateMask}
+			UpdateMask:      &fieldmaskpb.FieldMask{Paths: in.UpdateMask},
 		}
 		return jsonResult(c.Object.UpdateObject(ctx, req))
 	})
@@ -1282,7 +1309,7 @@ func registerWriteTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 		Name:        "paladin_regenerate_upload_url",
 		Description: "Re-mint a presigned PUT URL for an object whose upload was initiated but not completed (e.g. the first URL expired). Does not create a new object.",
 	}, func(ctx context.Context, call *mcpsdk.CallToolRequest, in regenerateUploadURLArgs) (*mcpsdk.CallToolResult, any, error) {
-		ttl, err := presignTTL(ctx, call.Params.Name, in.TtlSeconds)
+		ttl, err := presignTTL(in.TtlSeconds)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1315,7 +1342,7 @@ func registerWriteTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 			PartNumber:    in.PartNumber,
 			ChecksumValue: in.ChecksumValue,
 		}
-		ttl, err := presignTTL(ctx, call.Params.Name, in.TtlSeconds)
+		ttl, err := presignTTL(in.TtlSeconds)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1440,10 +1467,9 @@ type countObjectsArgs struct {
 type updateObjectArgs struct {
 	Name            string            `json:"name" jsonschema:"object resource name"`
 	ResourceVersion string            `json:"resource_version" jsonschema:"OCC guard; required — take it from a prior list/get"`
-	UpdateMask      []string          `json:"update_mask,omitempty" jsonschema:"field paths to change (metadata, tags, content_type, external_ref); empty = replace all of them"`
+	UpdateMask      []string          `json:"update_mask" jsonschema:"field paths to change, one or more of metadata, tags, external_ref"`
 	Metadata        map[string]string `json:"metadata,omitempty" jsonschema:"replacement user metadata"`
 	Tags            map[string]string `json:"tags,omitempty" jsonschema:"replacement tag map"`
-	ContentType     string            `json:"content_type,omitempty" jsonschema:"replacement MIME type"`
 	ExternalRef     string            `json:"external_ref,omitempty" jsonschema:"replacement external reference"`
 }
 type deleteObjectTagsArgs struct {
@@ -1591,7 +1617,7 @@ func registerPrompts(s *mcpsdk.Server, filter *ToolFilter) {
 		}, func(_ context.Context, req *mcpsdk.GetPromptRequest) (*mcpsdk.GetPromptResult, error) {
 			t := req.Params.Arguments["tenant_id"]
 			if t == "" {
-				return nil, fmt.Errorf("tenant_id required")
+				return nil, refused("tenant_id required")
 			}
 			return &mcpsdk.GetPromptResult{
 				Messages: []*mcpsdk.PromptMessage{{
@@ -1619,7 +1645,7 @@ func registerPrompts(s *mcpsdk.Server, filter *ToolFilter) {
 		}, func(_ context.Context, req *mcpsdk.GetPromptRequest) (*mcpsdk.GetPromptResult, error) {
 			b := req.Params.Arguments["backend_id"]
 			if b == "" {
-				return nil, fmt.Errorf("backend_id required")
+				return nil, refused("backend_id required")
 			}
 			return &mcpsdk.GetPromptResult{
 				Messages: []*mcpsdk.PromptMessage{{
@@ -1663,7 +1689,7 @@ func stringScopesToProto(in []string) ([]*commonv1.Scope, error) {
 			}
 		}
 		if idx < 0 {
-			return nil, fmt.Errorf("scope %q must be type:value", s)
+			return nil, refused("scope %q must be type:value", s)
 		}
 		switch s[:idx] {
 		case "tenant":
@@ -1675,7 +1701,7 @@ func stringScopesToProto(in []string) ([]*commonv1.Scope, error) {
 		case "collection":
 			sc.Type = commonv1.ScopeType_SCOPE_TYPE_OBJECT_KEY
 		default:
-			return nil, fmt.Errorf("unknown scope type %q", s[:idx])
+			return nil, refused("unknown scope type %q", s[:idx])
 		}
 		sc.Value = s[idx+1:]
 		out = append(out, &sc)
@@ -1703,7 +1729,7 @@ func buildEventSubscription(in createSubscriptionArgs) (*adminv1.EventSubscripti
 		count++
 	}
 	if count != 1 {
-		return nil, fmt.Errorf("exactly one sink required (http_url | kafka_* | sqs_*); got %d configured", count)
+		return nil, refused("exactly one sink required (http_url | kafka_* | sqs_*); got %d configured", count)
 	}
 	sink := &adminv1.EventSink{}
 	switch {
@@ -1715,7 +1741,7 @@ func buildEventSubscription(in createSubscriptionArgs) (*adminv1.EventSubscripti
 		}}
 	case hasKafka:
 		if in.KafkaBrokers == "" || in.KafkaTopic == "" {
-			return nil, fmt.Errorf("kafka sink requires both kafka_brokers and kafka_topic")
+			return nil, refused("kafka sink requires both kafka_brokers and kafka_topic")
 		}
 		sink.Target = &adminv1.EventSink_Kafka{Kafka: &adminv1.KafkaSink{
 			Brokers: in.KafkaBrokers,
@@ -1723,7 +1749,7 @@ func buildEventSubscription(in createSubscriptionArgs) (*adminv1.EventSubscripti
 		}}
 	case hasSQS:
 		if in.SQSQueueURL == "" || in.SQSRegion == "" {
-			return nil, fmt.Errorf("sqs sink requires both sqs_queue_url and sqs_region")
+			return nil, refused("sqs sink requires both sqs_queue_url and sqs_region")
 		}
 		sink.Target = &adminv1.EventSink_Sqs{Sqs: &adminv1.SqsSink{
 			QueueUrl: in.SQSQueueURL,
@@ -1786,14 +1812,42 @@ func quotaChange(in setQuotaArgs) (*adminv1.Quota, []string, error) {
 		isSet, isCap := set[path]
 		switch {
 		case !isCap:
-			return nil, nil, fmt.Errorf("lift: %q is not a quota cap", path)
+			return nil, nil, refused("lift: %q is not a quota cap", path)
 		case isSet:
-			return nil, nil, fmt.Errorf("lift: %q is also given a value", path)
+			return nil, nil, refused("lift: %q is also given a value", path)
 		}
 		paths = append(paths, path)
 	}
 	if len(paths) == 0 {
-		return nil, nil, errors.New("name at least one cap to set or lift")
+		return nil, nil, refused("name at least one cap to set or lift")
 	}
 	return q, paths, nil
+}
+
+// forwardingRequestID is httpc sending each call's request id to the plane,
+// so the plane's line for a call and the bridge's carry the same id.
+func forwardingRequestID(httpc *http.Client) *http.Client {
+	out := *httpc
+	next := out.Transport
+	if next == nil {
+		next = http.DefaultTransport
+	}
+	out.Transport = requestIDTransport{next: next}
+	return &out
+}
+
+// requestIDTransport sets the request id of a request's context as its
+// X-Request-Id, unless the request already names one.
+type requestIDTransport struct {
+	next http.RoundTripper
+}
+
+func (t requestIDTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	id := reqctx.RequestID(r.Context(), "")
+	if id == "" || r.Header.Get(reqctx.HeaderRequestID) != "" {
+		return t.next.RoundTrip(r)
+	}
+	r = r.Clone(r.Context())
+	r.Header.Set(reqctx.HeaderRequestID, id)
+	return t.next.RoundTrip(r)
 }

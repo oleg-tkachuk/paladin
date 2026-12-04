@@ -2,10 +2,9 @@ package mcp
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"uuid"
 
+	"connectrpc.com/connect/v2"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
@@ -36,7 +35,7 @@ const (
 	maskLabels      = "labels"
 )
 
-var errNothingToUpdate = errors.New("name at least one field to change")
+var errNothingToUpdate = connect.NewError(connect.CodeInvalidArgument, "name at least one field to change")
 
 type backendNameArgs struct {
 	Name string `json:"name" jsonschema:"backend resource name (storageBackends/{backend_id})"`
@@ -185,7 +184,7 @@ func registerBucketTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 		// Every bucket has an owner (ADR-0032); say what is wrong before the
 		// plane does.
 		if _, err := uuid.Parse(in.OwnerTenantID); err != nil {
-			return nil, nil, fmt.Errorf("owner_tenant_id %q is not a tenant UUID: %w", in.OwnerTenantID, err)
+			return nil, nil, refused("owner_tenant_id %q is not a tenant UUID: %w", in.OwnerTenantID, err)
 		}
 		return jsonResult(c.Bucket.CreateBucket(ctx, &adminv1.CreateBucketRequest{
 			Parent:   backendNamePrefix + in.BackendID,

@@ -738,7 +738,7 @@ func (c *Client) CompleteMultipart(ctx context.Context, bucket string, path stor
 		MultipartUpload: &s3types.CompletedMultipartUpload{Parts: completed},
 	})
 	if err != nil {
-		return "", 0, fmt.Errorf("complete multipart: %w", err)
+		return "", 0, completeErr(err)
 	}
 	etag := strings.Trim(aws.ToString(out.ETag), `"`)
 

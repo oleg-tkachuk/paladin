@@ -4,6 +4,11 @@ package reqctx
 
 import "context"
 
+// HeaderRequestID is the header a request's id travels in between services:
+// the planes read it inbound, and the MCP bridge sends it with each call it
+// makes for a tool.
+const HeaderRequestID = "X-Request-Id"
+
 type ctxKey string
 
 const (

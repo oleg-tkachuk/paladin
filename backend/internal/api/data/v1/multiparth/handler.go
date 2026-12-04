@@ -39,6 +39,12 @@ import (
 	"go.uber.org/zap/zapcore"
 )
 
+// ErrPartsRejected is the store refusing a completion's part list: an ETag
+// it never issued for that part, parts out of order, a part below its
+// minimum size, or parts of which none landed. The caller's list is wrong, not the store, so a Storage
+// wraps this sentinel and the handler answers failed_precondition.
+var ErrPartsRejected = errors.New("multiparth: the store rejected the listed parts")
+
 type Storage interface {
 	// InitiateMultipart opens the storage upload with the checksum algorithm
 	// its parts are bound by.
@@ -531,6 +537,10 @@ type assembled struct {
 // anchored to, and promotes the object there (settle).
 func (h *Handler) assemble(ctx context.Context, sess Session, backendID, bucket string, args CompleteArgs) (assembled, error) {
 	etag, size, err := h.storage.CompleteMultipart(ctx, backendID, bucket, sess.Path, sess.StorageUploadID, sess.ChecksumAlgo, args.Parts)
+	if errors.Is(err, ErrPartsRejected) {
+		return assembled{}, rpcerr.New(connect.CodeFailedPrecondition,
+			fmt.Errorf("upload %s: %w; list the parts that landed and complete with their ETags", args.UploadID, err))
+	}
 	if err != nil {
 		return assembled{}, rpcerr.New(connect.CodeInternal, fmt.Errorf("storage complete: %w", err))
 	}

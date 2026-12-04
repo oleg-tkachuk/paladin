@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"net/http"
+	"strings"
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
@@ -33,15 +34,24 @@ const UnknownProcedurePattern = "/"
 // net/http's plain 404. A client then gets the error with its response
 // headers — the server's release among them — where a bare 404 leaves it
 // only a status. Mount it at UnknownProcedurePattern on a plane's mux; anything that is not an
-// RPC still gets a 404.
+// RPC still gets a 404, and so does a path no procedure could have: Connect
+// accepts a GET, so a probe or a browser asking for "/" would otherwise be
+// told 501, which reads as the server failing.
 func UnknownProcedure() http.Handler {
 	writer := connecthttp.NewErrorWriter()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !writer.IsSupported(r) {
+		if !isProcedurePath(r.URL.Path) || !writer.IsSupported(r) {
 			http.NotFound(w, r)
 			return
 		}
 		_ = writer.Write(w, r, connect.Errorf(connect.CodeUnimplemented,
 			"%s is not served by this release", r.URL.Path))
 	})
+}
+
+// isProcedurePath reports whether path has a procedure's shape,
+// "/<package>.<Service>/<Method>".
+func isProcedurePath(path string) bool {
+	service, method, ok := strings.Cut(strings.TrimPrefix(path, "/"), "/")
+	return ok && strings.Contains(service, ".") && method != "" && !strings.Contains(method, "/")
 }

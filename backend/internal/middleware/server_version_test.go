@@ -71,21 +71,36 @@ func TestServerVersionStampsEveryResponse(t *testing.T) {
 	}
 }
 
-// A request in no RPC protocol still gets a plain 404.
+// A request in no RPC protocol, or for a path no procedure could have —
+// a probe or a browser asking for "/" — still gets a plain 404.
 func TestUnknownProcedureLeavesOtherRequestsA404(t *testing.T) {
 	srv := httptest.NewServer(UnknownProcedure())
 	defer srv.Close()
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, srv.URL+"/upload", strings.NewReader("x"))
-	if err != nil {
-		t.Fatal(err)
+	cases := []struct {
+		name, method, path, contentType string
+	}{
+		{"a plain upload", http.MethodPost, "/upload", "text/plain"},
+		{"the root", http.MethodGet, "/", ""},
+		{"a file", http.MethodGet, "/favicon.ico", ""},
+		{"a Connect post to the root", http.MethodPost, "/", "application/json"},
 	}
-	req.Header.Set("Content-Type", "text/plain")
-	resp, err := srv.Client().Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = resp.Body.Close()
-	if resp.StatusCode != http.StatusNotFound {
-		t.Errorf("status = %d, want 404", resp.StatusCode)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			req, err := http.NewRequestWithContext(t.Context(), c.method, srv.URL+c.path, strings.NewReader("x"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c.contentType != "" {
+				req.Header.Set("Content-Type", c.contentType)
+			}
+			resp, err := srv.Client().Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = resp.Body.Close()
+			if resp.StatusCode != http.StatusNotFound {
+				t.Errorf("status = %d, want 404", resp.StatusCode)
+			}
+		})
 	}
 }

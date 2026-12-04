@@ -12,6 +12,8 @@ import (
 	"uuid"
 
 	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
+
+	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/multiparth"
 )
 
 // The asymmetry these tests defend: a false negative costs a retry, a false
@@ -233,3 +235,32 @@ func (e fakeAPIError) Error() string        { return e.code }
 func (e fakeAPIError) ErrorCode() string    { return e.code }
 func (e fakeAPIError) ErrorMessage() string { return "" }
 func (e fakeAPIError) HTTPStatusCode() int  { return e.status }
+
+// Only the codes that mean "this part list does not match the upload" are the
+// caller's fault; a store failure is not.
+func TestCompleteErrClassifiesRejectedParts(t *testing.T) {
+	cases := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"InvalidPart", codeErr(codeInvalidPart), true},
+		{"InvalidPartOrder", codeErr(codeInvalidPartOrder), true},
+		{"EntityTooSmall", codeErr(codeEntityTooSmall), true},
+		{"wrapped InvalidPart", fmt.Errorf("op: %w", codeErr(codeInvalidPart)), true},
+		{"NoSuchUpload", codeErr(codeNoSuchUpload), true},
+		{"InternalError", codeErr("InternalError"), false},
+		{"plain", errors.New("connection reset"), false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := completeErr(tc.err)
+			if errors.Is(got, multiparth.ErrPartsRejected) != tc.want {
+				t.Fatalf("completeErr(%v) = %v; rejected want %v", tc.err, got, tc.want)
+			}
+			if !errors.Is(got, tc.err) {
+				t.Fatalf("completeErr dropped the cause: %v", got)
+			}
+		})
+	}
+}
