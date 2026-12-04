@@ -31,14 +31,14 @@ concurrency:
 # with no commit of ours in between.
 env:
   # renovate: datasource=github-releases depName=go-task/task
-  TASK_VERSION: "3.54.0"
+  TASK_VERSION: "3.55.0"
   # Must be BUILT with a Go no older than the `go` directive in backend/go.mod
   # and sdk/go/go.mod, or it refuses to load the config. Bumping go.mod
   # means checking this.
   # renovate: datasource=github-releases depName=golangci/golangci-lint
   GOLANGCI_LINT_VERSION: "v2.15.0"
   # renovate: datasource=github-releases depName=bufbuild/buf
-  BUF_VERSION: "1.75.0"
+  BUF_VERSION: "1.76.0"
   # The codegen gates normalise generated imports with goimports when it is on
   # PATH, and the committed stubs are normalised. Without it the check
   # regenerates with the plugin's own grouping and reports every file stale.
@@ -47,7 +47,7 @@ env:
   # renovate: datasource=github-releases depName=helm/helm
   HELM_VERSION: "v4.3.2"
   # renovate: datasource=github-releases depName=aquasecurity/trivy
-  TRIVY_VERSION: "v0.76.2"
+  TRIVY_VERSION: "v0.77.0"
   # renovate: datasource=github-releases depName=hadolint/hadolint
   HADOLINT_VERSION: "v2.15.1"
   # renovate: datasource=github-releases depName=prometheus/prometheus
@@ -66,7 +66,7 @@ env:
   # renovate: datasource=go depName=github.com/rhysd/actionlint
   ACTIONLINT_VERSION: "v1.7.12"
   # renovate: datasource=github-releases depName=astral-sh/uv
-  UV_VERSION: "0.13.10"
+  UV_VERSION: "0.13.13"
   # renovate: datasource=pypi depName=zizmor
   ZIZMOR_VERSION: "1.33.1"
   # The stack gate mints its dev token with `step` (task backend:auth:mint-token).
