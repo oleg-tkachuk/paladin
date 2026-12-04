@@ -60,7 +60,7 @@ biscuit = ["biscuit-python>=0.4.0,<0.5; python_version < '3.14'"]
 
 [dependency-groups]
 dev = [
-    "opentelemetry-sdk==1.45.2",
+    "opentelemetry-sdk==1.46.0",
     # RPC spans through Client(interceptors=...), which the README documents.
     "connectrpc-otel==0.3.0",
     "cryptography==50.0.2",
@@ -68,7 +68,7 @@ dev = [
     "protovalidate==2.1.0",
     # The tls extra, which the TLS tests exercise.
     "httpcore[http2,asyncio]==1.0.9",
-    "google-crc32c==1.9.0",
+    "google-crc32c==1.9.1",
     # No wheel for CPython 3.14 yet, and its source build needs Rust; there the
     # attenuation tests skip.
     "biscuit-python==0.4.0; python_version < '3.14'",
