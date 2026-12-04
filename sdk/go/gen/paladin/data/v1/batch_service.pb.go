@@ -236,7 +236,10 @@ type ObjectSelector struct {
 	// Explicit object resource names. Capped at 100 for synchronous validation;
 	// larger sets must use `filter`.
 	Names []string `protobuf:"bytes,1,rep,name=names,proto3" json:"names,omitempty"`
-	// CEL filter evaluated lazily inside the worker.
+	// CEL filter over the collection's objects, instead of `names`. It is
+	// expanded when the batch is accepted into the objects it matches in the
+	// state the batch acts on — live ones, or trashed ones for a restore — and
+	// a selection larger than one batch takes is refused.
 	Filter        string `protobuf:"bytes,2,opt,name=filter,proto3" json:"filter,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

@@ -181,7 +181,10 @@ export type ObjectSelector = Message<"paladin.data.v1.ObjectSelector"> & {
   names: string[];
 
   /**
-   * CEL filter evaluated lazily inside the worker.
+   * CEL filter over the collection's objects, instead of `names`. It is
+   * expanded when the batch is accepted into the objects it matches in the
+   * state the batch acts on — live ones, or trashed ones for a restore — and
+   * a selection larger than one batch takes is refused.
    *
    * @generated from field: string filter = 2;
    */
