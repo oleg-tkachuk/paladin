@@ -391,6 +391,21 @@ the same commit. Treat this file like a runtime invariant.
   collection action across tenants and gets the same answer.
 - **Blockers:** none; needs a decision on which tenant is right.
 
+### Restoring an object version does not restore its bytes
+
+- **Status:** Deferred.
+- **Reason:** a version row keeps no bytes of its own (`ObjectVersion`
+  reserves `storage_path`), and `RestoreObjectVersion` only moves
+  `objects.current_version_id`. The object keeps serving its latest bytes,
+  size and ETag, so "restore version N" changes the history view and not
+  what a GET returns.
+- **Definition of Done:** either a version keeps the location of its bytes
+  (a per-version storage key, or the backend's version id) and a restore
+  repoints the object at them, or `RestoreObjectVersion` is removed and its
+  proto comment no longer promises a restore. A test downloads the object
+  after restoring an older version and gets that version's bytes.
+- **Blockers:** a decision on whether Paladin keeps per-version bytes.
+
 ### A platform admin cannot poll an operation it started in another tenant
 
 - **Status:** Deferred 2026-12-04.
