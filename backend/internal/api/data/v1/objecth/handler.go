@@ -1276,12 +1276,15 @@ func (h *Handler) ListCommonPrefixes(ctx context.Context, in ListObjectsInput) (
 	if err := auth.AssertCapabilityOp(ctx, limes.OpList, capabilityCollectionURI(tenantID, in.Collection)); err != nil {
 		return nil, false, err
 	}
-	backendID, bucket := scopeBucket(ctx, h.log, h.repo, opListFolders, tenantID, in.Collection)
+	backendID, bucket, missing := scopeCollection(ctx, h.log, h.repo, opListFolders, tenantID, in.Collection)
 	if err := h.authorize(ctx, principal, tenantID, &cedar.Resource{
 		TenantID: tenantID, Collection: in.Collection,
 		BackendID: backendID, BucketName: bucket,
 	}, cedar.ActionGetObject, 0, ""); err != nil {
 		return nil, false, err
+	}
+	if missing != nil {
+		return nil, false, missing
 	}
 	if _, err := h.filter.Compile(cel.ObjectSchema, in.Filter); err != nil {
 		return nil, false, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("filter: %w", err))
@@ -1329,12 +1332,13 @@ func (h *Handler) ListObjects(ctx context.Context, in ListObjectsInput) (_ []Obj
 	}
 	// Resolve the collection→bucket binding so a bucket:/collection:-scoped PAT
 	// can list within its scope (and is denied off-scope). Best-effort +
-	// read-only: an unbound/unknown collection (bucket="" or a lookup error)
-	// emits no bucket scope key — unscoped principals are unaffected (the
-	// scope-enforcement forbid never fires for them) and scoped principals
-	// stay fail-closed. Resolved ONCE here and reused by the per-row loop
-	// below (the collection→bucket binding is constant across the page).
-	listBackendID, listBucket := scopeBucket(ctx, h.log, h.repo, opList, tenantID, in.Collection)
+	// read-only: a lookup error emits no bucket scope key — unscoped
+	// principals are unaffected (the scope-enforcement forbid never fires for
+	// them) and scoped principals stay fail-closed. A collection that does not
+	// exist answers not_found, after the Cedar check. Resolved ONCE here and
+	// reused by the per-row loop below (the collection→bucket binding is
+	// constant across the page).
+	listBackendID, listBucket, missing := scopeCollection(ctx, h.log, h.repo, opList, tenantID, in.Collection)
 	// One tenant+collection-scoped Cedar check up front; per-row Cedar would
 	// dominate pagination cost.
 	if err := h.authorize(ctx, principal, tenantID, &cedar.Resource{
@@ -1342,6 +1346,9 @@ func (h *Handler) ListObjects(ctx context.Context, in ListObjectsInput) (_ []Obj
 		BackendID: listBackendID, BucketName: listBucket,
 	}, cedar.ActionGetObject, 0, ""); err != nil {
 		return nil, "", err
+	}
+	if missing != nil {
+		return nil, "", missing
 	}
 	prog, err := h.filter.Compile(cel.ObjectSchema, in.Filter)
 	if err != nil {
@@ -1487,12 +1494,15 @@ func (h *Handler) CountObjects(ctx context.Context, in CountObjectsInput) (_ *Co
 	}
 	// Resolve the collection→bucket binding so bucket:/collection: PAT scopes
 	// enforce on count; best-effort + read-only (see ListObjects).
-	countBackendID, countBucket := scopeBucket(ctx, h.log, h.repo, opCount, tenantID, in.Collection)
+	countBackendID, countBucket, missing := scopeCollection(ctx, h.log, h.repo, opCount, tenantID, in.Collection)
 	if err := h.authorize(ctx, principal, tenantID, &cedar.Resource{
 		TenantID: tenantID, Collection: in.Collection,
 		BackendID: countBackendID, BucketName: countBucket,
 	}, cedar.ActionGetObject, 0, ""); err != nil {
 		return nil, err
+	}
+	if missing != nil {
+		return nil, missing
 	}
 	prog, err := h.filter.Compile(cel.ObjectSchema, in.Filter)
 	if err != nil {
@@ -1553,12 +1563,15 @@ func (h *Handler) ListDistinctTags(
 	}
 	// Resolve the collection→bucket binding so bucket:/collection: PAT scopes
 	// enforce on the tag facet; best-effort + read-only (see ListObjects).
-	tagsBackendID, tagsBucket := scopeBucket(ctx, h.log, h.repo, opListTags, tenantID, collection)
+	tagsBackendID, tagsBucket, missing := scopeCollection(ctx, h.log, h.repo, opListTags, tenantID, collection)
 	if err := h.authorize(ctx, principal, tenantID, &cedar.Resource{
 		TenantID: tenantID, Collection: collection,
 		BackendID: tagsBackendID, BucketName: tagsBucket,
 	}, cedar.ActionGetObject, 0, ""); err != nil {
 		return DistinctTagPage{}, err
+	}
+	if missing != nil {
+		return DistinctTagPage{}, missing
 	}
 	page, err := h.repo.ListDistinctTags(ctx, tenantID, collection, pageToken, pageSize, distinctTagValueLimit)
 	if err != nil {
