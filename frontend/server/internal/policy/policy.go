@@ -51,6 +51,11 @@ var securityHeaders = [][2]string{
 	{"Referrer-Policy", "strict-origin-when-cross-origin"},
 	{"X-DNS-Prefetch-Control", "off"},
 	{"Permissions-Policy", "camera=(), microphone=(), geolocation=()"},
+	// A window the console opens elsewhere, such as a presigned download,
+	// gets no handle back to the console, and no other origin may load the
+	// console's responses as a subresource.
+	{"Cross-Origin-Opener-Policy", "same-origin"},
+	{"Cross-Origin-Resource-Policy", "same-origin"},
 }
 
 // StorageOrigins reads the comma-separated list of storage origins. An entry

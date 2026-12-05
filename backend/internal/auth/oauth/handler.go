@@ -1163,8 +1163,15 @@ func (h *Handler) redirectToConsentUI(w http.ResponseWriter, r *http.Request, p 
 	http.Redirect(w, r, u.String(), http.StatusFound)
 }
 
+// consentPagePolicy is the built-in consent page's Content-Security-Policy.
+// It replaces the API's document-denying default: the page styles itself
+// inline and posts its form back to this origin, and nothing else may load,
+// run or frame it — a password form in a frame is a clickjacking target.
+const consentPagePolicy = "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+
 func (h *Handler) renderConsent(w http.ResponseWriter, client Client, p authorizeParams, errMsg string, skip bool) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Security-Policy", consentPagePolicy)
 	w.Header().Set("Cache-Control", "no-store")
 	_ = consentTmpl.Execute(w, consentView{
 		authorizeParams: p,

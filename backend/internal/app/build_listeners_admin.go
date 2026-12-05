@@ -463,7 +463,7 @@ func BuildAdminListener(ctx context.Context, deps *SharedDeps, meta BuildMeta) (
 	}
 	cfg := deps.Cfg
 	// See BuildAPIListeners: every response names the release.
-	srv, err := BuildHTTPServer(cfg.Admin.Server, middleware.ServerVersion(meta.Version, mux), deps.Logger)
+	srv, err := BuildHTTPServer(cfg.Admin.Server, middleware.SecurityHeaders(middleware.ServerVersion(meta.Version, mux)), deps.Logger)
 	if err != nil {
 		return HTTPListener{}, nil, err
 	}
