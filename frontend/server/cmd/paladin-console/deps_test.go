@@ -10,13 +10,16 @@ import (
 )
 
 // allowedModules are the modules the console's binary may link beside the
-// standard library: its own, and the logger. The console serves files and
-// relays one form; anything more is weight and attack surface on every start,
-// and above all nothing of the backend's (ADR-0049).
+// standard library: its own, the logger, and the HTML tokenizer that finds
+// each page's inline scripts for its CSP hashes (html and html/atom only,
+// which import nothing outside the standard library). The console serves
+// files and relays one form; anything more is weight and attack surface on
+// every start, and above all nothing of the backend's (ADR-0049).
 var allowedModules = []string{
 	"github.com/oleg-tkachuk/paladin/frontend/server",
 	"go.uber.org/zap",
 	"go.uber.org/multierr",
+	"golang.org/x/net",
 }
 
 func TestTheBinaryLinksOnlyWhatItNeeds(t *testing.T) {

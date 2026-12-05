@@ -110,7 +110,7 @@ func TestServe(t *testing.T) {
 
 	t.Run("a page, revalidated, with an ETag", func(t *testing.T) {
 		rec := httptest.NewRecorder()
-		s.Serve(rec, httptest.NewRequest(http.MethodGet, "/tenants/acme", nil))
+		s.Serve(rec, httptest.NewRequest(http.MethodGet, "/tenants/acme", nil), nil)
 		assert.Equal(t, http.StatusOK, rec.Code)
 		assert.Equal(t, "tenant", rec.Body.String())
 		assert.Equal(t, "text/html; charset=utf-8", rec.Header().Get("Content-Type"))
@@ -120,7 +120,7 @@ func TestServe(t *testing.T) {
 
 	t.Run("a hashed chunk is immutable", func(t *testing.T) {
 		rec := httptest.NewRecorder()
-		s.Serve(rec, httptest.NewRequest(http.MethodGet, "/_next/static/chunks/a1.js", nil))
+		s.Serve(rec, httptest.NewRequest(http.MethodGet, "/_next/static/chunks/a1.js", nil), nil)
 		assert.Equal(t, "public, max-age=31536000, immutable", rec.Header().Get("Cache-Control"))
 		assert.Equal(t, "text/javascript; charset=utf-8", rec.Header().Get("Content-Type"))
 	})
@@ -129,23 +129,23 @@ func TestServe(t *testing.T) {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/tenants/acme/billing.txt", nil)
 		req.Header.Set(site.RSCHeader, "1")
-		s.Serve(rec, req)
+		s.Serve(rec, req, nil)
 		assert.Equal(t, "billing rsc", rec.Body.String())
 	})
 
 	t.Run("an unchanged file is not sent again", func(t *testing.T) {
 		first := httptest.NewRecorder()
-		s.Serve(first, httptest.NewRequest(http.MethodGet, "/login", nil))
+		s.Serve(first, httptest.NewRequest(http.MethodGet, "/login", nil), nil)
 		req := httptest.NewRequest(http.MethodGet, "/login", nil)
 		req.Header.Set("If-None-Match", first.Header().Get("ETag"))
 		rec := httptest.NewRecorder()
-		s.Serve(rec, req)
+		s.Serve(rec, req, nil)
 		assert.Equal(t, http.StatusNotModified, rec.Code)
 	})
 
 	t.Run("an unknown path gets the export's 404 page", func(t *testing.T) {
 		rec := httptest.NewRecorder()
-		_, found := s.Serve(rec, httptest.NewRequest(http.MethodGet, "/nowhere", nil))
+		_, found := s.Serve(rec, httptest.NewRequest(http.MethodGet, "/nowhere", nil), nil)
 		assert.False(t, found)
 		assert.Equal(t, http.StatusNotFound, rec.Code)
 		assert.Equal(t, "not found", rec.Body.String())
@@ -153,7 +153,7 @@ func TestServe(t *testing.T) {
 
 	t.Run("HEAD answers without a body", func(t *testing.T) {
 		rec := httptest.NewRecorder()
-		s.Serve(rec, httptest.NewRequest(http.MethodHead, "/tenants/acme", nil))
+		s.Serve(rec, httptest.NewRequest(http.MethodHead, "/tenants/acme", nil), nil)
 		assert.Equal(t, http.StatusOK, rec.Code)
 		assert.Empty(t, rec.Body.String())
 	})
@@ -200,7 +200,7 @@ func TestServe_Gzip(t *testing.T) {
 			req.Header.Set("Accept-Encoding", accept)
 		}
 		rec := httptest.NewRecorder()
-		s.Serve(rec, req)
+		s.Serve(rec, req, nil)
 		return rec
 	}
 
@@ -232,8 +232,54 @@ func TestServe_Gzip(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/_next/static/chunks/a1.js", nil)
 		req.Header.Set("Accept-Encoding", "gzip")
 		rec := httptest.NewRecorder()
-		s.Serve(rec, req)
+		s.Serve(rec, req, nil)
 		assert.Empty(t, rec.Header().Get("Content-Encoding"))
 		assert.Equal(t, "js", rec.Body.String())
 	})
+}
+
+func TestInlineScriptSources(t *testing.T) {
+	// Each hash is SHA-256 of the script text, base64, computed apart from
+	// the code under test.
+	const (
+		log  = "'sha256-CihokcEcBW4atb/CW/XWsvWwbTjqwQlE9nj9ii5ww5M='" // console.log(1)
+		push = "'sha256-VXfQxoId3eHgS78yBQY2mYYWuOAzZGdxULBMV816UdU='" // self.__next_f.push([0])
+		ab   = "'sha256-fhj3NzEbLcOy8mndeDlrA1HxT7Zu+oefdoyyMYGIPHg='" // "a\nb"
+	)
+	for _, tc := range []struct {
+		name string
+		page string
+		want []string
+	}{
+		{"none", "<html><body>hi</body></html>", nil},
+		{"inline scripts in document order", "<script>console.log(1)</script><p>x</p><script>self.__next_f.push([0])</script>", []string{log, push}},
+		{"a script with src runs under 'self'", `<script src="/_next/a.js"></script><script async src="/b.js">ignored</script>`, nil},
+		{"a repeat is listed once", "<script>console.log(1)</script><script>console.log(1)</script>", []string{log}},
+		{"CRLF hashes as the browser reads it", "<script>a\r\nb</script>", []string{ab}},
+		{"markup in a script is its text", "<script id=\"_R_\">console.log(1)</script><style>p{}</style>", []string{log}},
+		{"text outside a script is not a script", "<script>console.log(1)</script>self.__next_f.push([0])", []string{log}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, site.InlineScriptSources([]byte(tc.page)))
+		})
+	}
+}
+
+func TestScriptsPerPage(t *testing.T) {
+	files := export()
+	files["login.html"] = &fstest.MapFile{Data: []byte("<script>console.log(1)</script>")}
+	s, err := site.New(files, placeholder)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"'sha256-CihokcEcBW4atb/CW/XWsvWwbTjqwQlE9nj9ii5ww5M='"}, s.Scripts("login.html"))
+	assert.Empty(t, s.Scripts("index.html"), "a page without inline scripts")
+	assert.Empty(t, s.Scripts("_next/static/chunks/a1.js"), "not a page")
+
+	var served []string
+	rec := httptest.NewRecorder()
+	s.Serve(rec, httptest.NewRequest(http.MethodGet, "/login", nil), func(name string) { served = append(served, name) })
+	assert.Equal(t, []string{"login.html"}, served, "the hook names the file before it is written")
+	rec = httptest.NewRecorder()
+	served = nil
+	s.Serve(rec, httptest.NewRequest(http.MethodGet, "/nowhere", nil), func(name string) { served = append(served, name) })
+	assert.Equal(t, []string{"404.html"}, served, "the 404 page is a page too")
 }

@@ -167,7 +167,10 @@ func (s *server) static(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	s.cfg.Site.Serve(w, r)
+	consent := r.URL.Path == s.cfg.Names.ConsentPath
+	s.cfg.Site.Serve(w, r, func(name string) {
+		s.cfg.Policy.AllowScripts(w.Header(), consent, s.cfg.Site.Scripts(name))
+	})
 }
 
 // gate sends a request without the session cookie to sign in, unless its

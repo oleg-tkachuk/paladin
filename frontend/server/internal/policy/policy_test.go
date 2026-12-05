@@ -62,26 +62,47 @@ func directives(csp string) map[string]string {
 func TestCSP(t *testing.T) {
 	p := policy.New([]string{"https://s3.example.com", "http://localhost:9000"})
 
-	d := directives(p.CSP(false))
+	d := directives(p.CSP(false, nil))
 	assert.Equal(t, "'self'", d["default-src"])
 	assert.Equal(t, "'none'", d["frame-ancestors"])
-	assert.Equal(t, "'self' 'unsafe-inline'", d["script-src"], "no 'unsafe-eval' in a built console")
+	assert.Equal(t, "'self'", d["script-src"], "no inline script without its hash, and no 'unsafe-eval'")
 	assert.Equal(t, "'self' https://s3.example.com http://localhost:9000", d["connect-src"])
 	assert.Equal(t, "'self' data: blob: https://s3.example.com http://localhost:9000", d["img-src"])
 	assert.Equal(t, "'self' https://s3.example.com http://localhost:9000", d["frame-src"])
 	assert.Equal(t, "'self'", d["form-action"])
 	assert.Contains(t, d, "upgrade-insecure-requests")
 
-	consent := directives(p.CSP(true))
+	consent := directives(p.CSP(true, nil))
 	assert.NotContains(t, consent, "form-action",
 		"the consent form is answered with a redirect to the client's own scheme")
 	assert.Equal(t, d["default-src"], consent["default-src"])
 }
 
 func TestCSP_WithoutStorage(t *testing.T) {
-	d := directives(policy.New(nil).CSP(false))
+	d := directives(policy.New(nil).CSP(false, nil))
 	assert.Equal(t, "'self'", d["connect-src"])
 	assert.Equal(t, "'self' data: blob:", d["img-src"])
+}
+
+func TestCSP_PageScripts(t *testing.T) {
+	const a, b = "'sha256-AAAA'", "'sha256-BBBB'"
+	p := policy.New(nil)
+	for _, consent := range []bool{false, true} {
+		d := directives(p.CSP(consent, []string{a, b}))
+		assert.Equal(t, "'self' "+a+" "+b, d["script-src"])
+		assert.NotContains(t, d["script-src"], "unsafe-inline")
+	}
+}
+
+func TestAllowScripts(t *testing.T) {
+	const a = "'sha256-AAAA'"
+	h := http.Header{}
+	p := policy.New(nil)
+	p.Apply(h, false)
+	assert.Equal(t, "'self'", directives(h.Get(policy.CSPHeader))["script-src"])
+	p.AllowScripts(h, false, []string{a})
+	assert.Equal(t, "'self' "+a, directives(h.Get(policy.CSPHeader))["script-src"])
+	assert.Len(t, h.Values(policy.CSPHeader), 1, "one policy, replaced rather than added")
 }
 
 func TestApply(t *testing.T) {

@@ -40,7 +40,7 @@ func newFixture(t *testing.T, iam http.Handler, banner web.Banner) fixture {
 	files := fstest.MapFS{
 		"index.html":         {Data: []byte("home")},
 		"404.html":           {Data: []byte("not found")},
-		"login.html":         {Data: []byte("login")},
+		"login.html":         {Data: []byte("<html><script>console.log(1)</script></html>")},
 		"login.txt":          {Data: []byte("login rsc")},
 		"health.html":        {Data: []byte("health")},
 		"oauth/consent.html": {Data: []byte("consent")},
@@ -136,8 +136,15 @@ func TestHeaders(t *testing.T) {
 	assert.Contains(t, rec.Header().Get(policy.CSPHeader), "form-action 'self'")
 	assert.Contains(t, rec.Header().Get(policy.CSPHeader), "https://s3.example.com")
 
+	assert.Contains(t, rec.Header().Get(policy.CSPHeader),
+		"script-src 'self' 'sha256-CihokcEcBW4atb/CW/XWsvWwbTjqwQlE9nj9ii5ww5M='",
+		"the page runs its own inline script, by hash")
+	assert.NotContains(t, rec.Header().Get(policy.CSPHeader), "script-src 'self' 'unsafe-inline'")
+	assert.Len(t, rec.Header().Values(policy.CSPHeader), 1)
+
 	consent := f.do(httptest.NewRequest(http.MethodGet, f.names.ConsentPath, nil))
 	assert.NotContains(t, consent.Header().Get(policy.CSPHeader), "form-action")
+	assert.Contains(t, consent.Header().Get(policy.CSPHeader), "script-src 'self'")
 
 	redirect := f.do(httptest.NewRequest(http.MethodGet, "/health", nil))
 	assert.Equal(t, http.StatusTemporaryRedirect, redirect.Code)

@@ -2,8 +2,10 @@
 // Content-Security-Policy and the fixed security headers.
 //
 // The CSP starts at default-src 'self' and opens only what the console needs.
-// Next.js injects inline styles and inline bootstrap scripts, so both allow
-// 'unsafe-inline'. The one other place the browser goes is a storage backend,
+// Next.js injects inline styles, so style-src allows 'unsafe-inline'. Its
+// inline bootstrap scripts differ per page, so script-src allows 'self' and the
+// hashes of the scripts in the page being served, never 'unsafe-inline'. The
+// one other place the browser goes is a storage backend,
 // on a presigned URL: the deployment names those origins, and they are added
 // to connect-src for uploads and text previews, img-src for images and
 // frame-src for PDFs.
@@ -35,8 +37,11 @@ var baseDirectives = []string{
 	"object-src 'none'",
 	"font-src 'self' data:",
 	"style-src 'self' 'unsafe-inline'",
-	"script-src 'self' 'unsafe-inline'",
 }
+
+// scriptSrcSelf opens script-src to this origin; a page adds the hashes of
+// its own inline scripts.
+const scriptSrcSelf = "script-src 'self'"
 
 // formActionSelf ends every form on this origin, on every page but consent.
 const formActionSelf = "form-action 'self'"
@@ -131,18 +136,30 @@ func New(storageOrigins []string) Policy {
 	}
 }
 
-// CSP is the policy for a page; consent is the OAuth consent page.
-func (p Policy) CSP(consent bool) string {
-	if consent {
-		return p.withoutForms
+// CSP is the policy for a response; consent is the OAuth consent page, and
+// scripts are the CSP sources of the inline scripts the response may run.
+func (p Policy) CSP(consent bool, scripts []string) string {
+	script := scriptSrcSelf
+	for _, s := range scripts {
+		script += sourceSep + s
 	}
-	return p.withForms
+	if consent {
+		return script + directiveSep + p.withoutForms
+	}
+	return script + directiveSep + p.withForms
 }
 
-// Apply sets the security headers and the page's CSP.
+// Apply sets the security headers and a CSP that runs no inline script;
+// a page then widens it to its own scripts with AllowScripts.
 func (p Policy) Apply(h http.Header, consent bool) {
 	for _, kv := range securityHeaders {
 		h.Set(kv[0], kv[1])
 	}
-	h.Set(CSPHeader, p.CSP(consent))
+	h.Set(CSPHeader, p.CSP(consent, nil))
+}
+
+// AllowScripts replaces the CSP with one that also runs the given inline
+// scripts.
+func (p Policy) AllowScripts(h http.Header, consent bool, scripts []string) {
+	h.Set(CSPHeader, p.CSP(consent, scripts))
 }
