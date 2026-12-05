@@ -48,8 +48,8 @@ version: "3"
 #                        Deployment it matches, not K8S_DEPLOYMENT_NAME alone
 #   HELM_UPGRADE_FLAGS   extra flags for k8s:upgrade
 #   LOG_TAIL             line count for k8s:logs          (default 100)
-#   PORT                 local port for k8s:port-forward  (default 8080)
-#   TARGET_PORT          pod-side port, when it differs   (default PORT)
+#   K8S_PORT             local port for k8s:port-forward  (default 8080)
+#   K8S_TARGET_PORT      pod-side port, when it differs   (default K8S_PORT)
 #   IMAGES_SCOPE         what k8s:images lists: "namespace", K8S_NAMESPACE,
 #                        or "cluster", every namespace (default namespace)
 #
@@ -522,17 +522,17 @@ tasks:
           {{._K8S_KUBECTL}} -n "$ns" get pods -l "$sel" -o wide
 
   port-forward:
-    desc: "Port-forward the deployment (PORT local, TARGET_PORT in the pod)"
+    desc: "Port-forward the deployment (K8S_PORT local, K8S_TARGET_PORT in the pod)"
     interactive: true
     vars:
       _K8S_SVC: '{{or .PROJECT_NAME ._K8S_SVC}}'
       _K8S_NS: '{{or .K8S_NAMESPACE ._K8S_NS}}'
       _K8S_DEPLOY: '{{or .K8S_DEPLOYMENT_NAME ._K8S_DEPLOY_NAME .PROJECT_NAME ._K8S_DEPLOY}}'
-      PORT: '{{.PORT | default "8080"}}'
-      # Defaults to PORT (already resolved above, never empty by the time
+      K8S_PORT: '{{.K8S_PORT | default "8080"}}'
+      # Defaults to K8S_PORT (already resolved above, never empty by the time
       # this reads it), so a service listening on the same number needs no
-      # second knob; TEI-style containers on :80 set TARGET_PORT.
-      _K8S_TARGET: '{{.TARGET_PORT | default .PORT}}'
+      # second knob; TEI-style containers on :80 set K8S_TARGET_PORT.
+      _K8S_TARGET: '{{.K8S_TARGET_PORT | default .K8S_PORT}}'
     cmds:
-      - printf '%s %s · k8s · localhost:%s → deploy/%s:%s\n' "{{._K8S_RUN}}" {{._K8S_SVC | q}} {{.PORT | q}} {{._K8S_DEPLOY | q}} {{._K8S_TARGET | q}}
-      - "{{._K8S_KUBECTL}} -n {{._K8S_NS | q}} port-forward deploy/{{._K8S_DEPLOY | q}} {{.PORT | q}}:{{._K8S_TARGET | q}}"
+      - printf '%s %s · k8s · localhost:%s → deploy/%s:%s\n' "{{._K8S_RUN}}" {{._K8S_SVC | q}} {{.K8S_PORT | q}} {{._K8S_DEPLOY | q}} {{._K8S_TARGET | q}}
+      - "{{._K8S_KUBECTL}} -n {{._K8S_NS | q}} port-forward deploy/{{._K8S_DEPLOY | q}} {{.K8S_PORT | q}}:{{._K8S_TARGET | q}}"
