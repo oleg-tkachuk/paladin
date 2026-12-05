@@ -1,4 +1,4 @@
-## Unreleased — `paladin_update_object` advertises only the fields it changes
+## release/v0.7.0 — `paladin_update_object` advertises only the fields it changes
 
 The MCP tool no longer offers `content_type`, which `UpdateObject` has always
 refused, and `update_mask` is now required in its schema, as the RPC already

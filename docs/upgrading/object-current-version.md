@@ -1,4 +1,4 @@
-## sdk/python/v0.156.0, sdk/go/v0.156.0 — an object names its current version
+## release/v0.7.0, sdk/python/v0.156.0, sdk/go/v0.156.0 — an object names its current version
 
 `Object` has a new output-only field, `current_version`: the resource name of
 the version the object reads as (`{object name}/versions/{version_id}`, as

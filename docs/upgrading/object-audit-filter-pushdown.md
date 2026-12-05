@@ -1,4 +1,4 @@
-## Unreleased — object and audit filters narrow in SQL like every other list
+## release/v0.7.0 — object and audit filters narrow in SQL like every other list
 
 - **Object and audit list filters push down what every other list does**:
   negations, `!=`, `endsWith`, `size()` of a string, a set of values, and

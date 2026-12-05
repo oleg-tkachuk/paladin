@@ -1,4 +1,4 @@
-## Unreleased — the dispatcher takes tenants in turns; an empty filter skips charges and audit events
+## release/v0.7.0 — the dispatcher takes tenants in turns; an empty filter skips charges and audit events
 
 - A subscription with no filter no longer receives `paladin.capability.charged`,
   `paladin.capability.refunded` or `paladin.audit.*`. A subscriber that relied

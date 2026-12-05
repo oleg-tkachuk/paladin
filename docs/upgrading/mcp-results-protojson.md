@@ -1,4 +1,4 @@
-## Unreleased — MCP tool results are the API's JSON
+## release/v0.7.0 — MCP tool results are the API's JSON
 
 The MCP bridge wrote a tool's result as `encoding/json` over the generated
 Go structs: a oneof under its Go wrapper name (`"Result"`, a

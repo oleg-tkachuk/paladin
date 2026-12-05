@@ -1,4 +1,4 @@
-## sdk/python/v0.157.0, sdk/go/v0.157.0 — RestoreObjectVersion and Object.current_version are removed
+## release/v0.7.0, sdk/python/v0.157.0, sdk/go/v0.157.0 — RestoreObjectVersion and Object.current_version are removed
 
 `RestoreObjectVersion` moved the object's current-version pointer and
 nothing else: a version keeps no bytes of its own, so the object went on

@@ -1,4 +1,4 @@
-## Unreleased — a new quota starts at the scope's stored usage
+## release/v0.7.0 — a new quota starts at the scope's stored usage
 
 `SetQuota` on a tenant or a bucket that had no quota created the row with
 `usage_total_bytes` and `usage_object_count` at 0, and both the response

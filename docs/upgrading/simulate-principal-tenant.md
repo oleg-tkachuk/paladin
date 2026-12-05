@@ -1,4 +1,4 @@
-## Unreleased — SimulateAuthz honours the principal's tenant
+## release/v0.7.0 — SimulateAuthz honours the principal's tenant
 
 - `principal_tenant_id` is read. A simulated principal of another tenant than
   the resource's is denied unless `principal_roles` includes `platform.admin`,

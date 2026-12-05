@@ -1,4 +1,4 @@
-## Unreleased — CreateBucket refuses configuration it does not write
+## release/v0.7.0 — CreateBucket refuses configuration it does not write
 
 `CreateBucket` ignored a bucket's `versioning`, `object_lock`,
 `lifecycle_rules` and `replication` without a word: a bucket asked for with
