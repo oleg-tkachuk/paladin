@@ -112,14 +112,6 @@ class GetObjectVersionRequest(_message.Message):
     name: str
     def __init__(self, name: _Optional[str] = ...) -> None: ...
 
-class RestoreObjectVersionRequest(_message.Message):
-    __slots__ = ("name", "resource_version")
-    NAME_FIELD_NUMBER: _ClassVar[int]
-    RESOURCE_VERSION_FIELD_NUMBER: _ClassVar[int]
-    name: str
-    resource_version: str
-    def __init__(self, name: _Optional[str] = ..., resource_version: _Optional[str] = ...) -> None: ...
-
 class UploadObjectRequest(_message.Message):
     __slots__ = ("parent", "key", "content_type", "size_hint_bytes", "checksum_algorithm", "metadata", "tags", "external_ref", "transport", "idempotency_key", "checksum_value")
     class MetadataEntry(_message.Message):

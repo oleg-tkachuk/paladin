@@ -22,7 +22,7 @@ from connectrpc.server import ConnectASGIApplication, ConnectWSGIApplication, DE
 from paladin.data.v1.types_pb2 import Object, ObjectLockState
 from pyqwest import Client, SyncClient
 
-from .object_service_pb2 import CompleteObjectRequest, CopyObjectRequest, CountObjectsRequest, CountObjectsResponse, DeleteObjectRequest, DeleteObjectResponse, DownloadObjectRequest, DownloadObjectResponse, GetObjectLockRequest, GetObjectRequest, GetObjectVersionRequest, ListObjectVersionsRequest, ListObjectVersionsResponse, ListObjectsRequest, ListObjectsResponse, LookupObjectRequest, ObjectVersion, RestoreObjectRequest, RestoreObjectVersionRequest, SetObjectLegalHoldRequest, SetObjectRetentionRequest, SetObjectTaintRequest, UpdateObjectRequest, UploadObjectRequest, UploadObjectResponse
+from .object_service_pb2 import CompleteObjectRequest, CopyObjectRequest, CountObjectsRequest, CountObjectsResponse, DeleteObjectRequest, DeleteObjectResponse, DownloadObjectRequest, DownloadObjectResponse, GetObjectLockRequest, GetObjectRequest, GetObjectVersionRequest, ListObjectVersionsRequest, ListObjectVersionsResponse, ListObjectsRequest, ListObjectsResponse, LookupObjectRequest, ObjectVersion, RestoreObjectRequest, SetObjectLegalHoldRequest, SetObjectRetentionRequest, SetObjectTaintRequest, UpdateObjectRequest, UploadObjectRequest, UploadObjectResponse
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Iterable, Mapping
@@ -130,20 +130,16 @@ class ObjectService(Protocol):
         """
         ─── Versioning (opt-in per bucket) ──────────────────────────────────────
         ListObjectVersions returns the immutable history of an object. Empty
-        when the parent bucket has versioning disabled.
+        when the parent bucket has versioning disabled. A version records its
+        metadata, not bytes of its own: an object serves only its latest bytes,
+        and no RPC restores an older version's content (BACKLOG.md, "Object
+        versions keep their own bytes").
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
     async def get_object_version(self, request: GetObjectVersionRequest, ctx: RequestContext[GetObjectVersionRequest, ObjectVersion], /) -> ObjectVersion:
         """
         GetObjectVersion fetches metadata for a specific version.
-        """
-        raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
-
-    async def restore_object_version(self, request: RestoreObjectVersionRequest, ctx: RequestContext[RestoreObjectVersionRequest, Object], /) -> Object:
-        """
-        RestoreObjectVersion makes the named version `current` again. The
-        current version becomes a non-current entry preserving lock state.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -347,17 +343,6 @@ class ObjectServiceASGIApplication(ConnectASGIApplication[ObjectService]):
                         stream_type=StreamType.UNARY,
                     ),
                     function=svc.get_object_version,
-                ),
-                "/paladin.data.v1.ObjectService/RestoreObjectVersion": Endpoint.unary(
-                    method=MethodInfo(
-                        name="RestoreObjectVersion",
-                        service_name="paladin.data.v1.ObjectService",
-                        input=RestoreObjectVersionRequest,
-                        output=Object,
-                        idempotency_level=IdempotencyLevel.IDEMPOTENT,
-                        stream_type=StreamType.UNARY,
-                    ),
-                    function=svc.restore_object_version,
                 ),
                 "/paladin.data.v1.ObjectService/SetObjectRetention": Endpoint.unary(
                     method=MethodInfo(
@@ -734,7 +719,10 @@ class ObjectServiceClient(ConnectClient):
         """
         ─── Versioning (opt-in per bucket) ──────────────────────────────────────
         ListObjectVersions returns the immutable history of an object. Empty
-        when the parent bucket has versioning disabled.
+        when the parent bucket has versioning disabled. A version records its
+        metadata, not bytes of its own: an object serves only its latest bytes,
+        and no RPC restores an older version's content (BACKLOG.md, "Object
+        versions keep their own bytes").
         """
         return await self.execute_unary(
             request=request,
@@ -774,30 +762,6 @@ class ObjectServiceClient(ConnectClient):
             headers=headers,
             timeout_ms=timeout_ms,
             use_get=use_get,
-        )
-    async def restore_object_version(
-        self,
-        request: RestoreObjectVersionRequest,
-        *,
-        headers: Headers | Mapping[str, str] | None = None, 
-        timeout_ms: int | None = None,
-    ) -> Object:
-        """
-        RestoreObjectVersion makes the named version `current` again. The
-        current version becomes a non-current entry preserving lock state.
-        """
-        return await self.execute_unary(
-            request=request,
-            method=MethodInfo(
-                name="RestoreObjectVersion",
-                service_name="paladin.data.v1.ObjectService",
-                input=RestoreObjectVersionRequest,
-                output=Object,
-                idempotency_level=IdempotencyLevel.IDEMPOTENT,
-                stream_type=StreamType.UNARY,
-            ),
-            headers=headers,
-            timeout_ms=timeout_ms,
         )
     async def set_object_retention(
         self,
@@ -1006,20 +970,16 @@ class ObjectServiceSync(Protocol):
         """
         ─── Versioning (opt-in per bucket) ──────────────────────────────────────
         ListObjectVersions returns the immutable history of an object. Empty
-        when the parent bucket has versioning disabled.
+        when the parent bucket has versioning disabled. A version records its
+        metadata, not bytes of its own: an object serves only its latest bytes,
+        and no RPC restores an older version's content (BACKLOG.md, "Object
+        versions keep their own bytes").
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
     def get_object_version(self, request: GetObjectVersionRequest, ctx: RequestContext[GetObjectVersionRequest, ObjectVersion], /) -> ObjectVersion:
         """
         GetObjectVersion fetches metadata for a specific version.
-        """
-        raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
-
-    def restore_object_version(self, request: RestoreObjectVersionRequest, ctx: RequestContext[RestoreObjectVersionRequest, Object], /) -> Object:
-        """
-        RestoreObjectVersion makes the named version `current` again. The
-        current version becomes a non-current entry preserving lock state.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -1221,17 +1181,6 @@ class ObjectServiceWSGIApplication(ConnectWSGIApplication):
                         stream_type=StreamType.UNARY,
                     ),
                     function=service.get_object_version,
-                ),
-                "/paladin.data.v1.ObjectService/RestoreObjectVersion": EndpointSync.unary(
-                    method=MethodInfo(
-                        name="RestoreObjectVersion",
-                        service_name="paladin.data.v1.ObjectService",
-                        input=RestoreObjectVersionRequest,
-                        output=Object,
-                        idempotency_level=IdempotencyLevel.IDEMPOTENT,
-                        stream_type=StreamType.UNARY,
-                    ),
-                    function=service.restore_object_version,
                 ),
                 "/paladin.data.v1.ObjectService/SetObjectRetention": EndpointSync.unary(
                     method=MethodInfo(
@@ -1608,7 +1557,10 @@ class ObjectServiceClientSync(ConnectClientSync):
         """
         ─── Versioning (opt-in per bucket) ──────────────────────────────────────
         ListObjectVersions returns the immutable history of an object. Empty
-        when the parent bucket has versioning disabled.
+        when the parent bucket has versioning disabled. A version records its
+        metadata, not bytes of its own: an object serves only its latest bytes,
+        and no RPC restores an older version's content (BACKLOG.md, "Object
+        versions keep their own bytes").
         """
         return self.execute_unary(
             request=request,
@@ -1648,30 +1600,6 @@ class ObjectServiceClientSync(ConnectClientSync):
             headers=headers,
             timeout_ms=timeout_ms,
             use_get=use_get,
-        )
-    def restore_object_version(
-        self,
-        request: RestoreObjectVersionRequest,
-        *,
-        headers: Headers | Mapping[str, str] | None = None, 
-        timeout_ms: int | None = None,
-    ) -> Object:
-        """
-        RestoreObjectVersion makes the named version `current` again. The
-        current version becomes a non-current entry preserving lock state.
-        """
-        return self.execute_unary(
-            request=request,
-            method=MethodInfo(
-                name="RestoreObjectVersion",
-                service_name="paladin.data.v1.ObjectService",
-                input=RestoreObjectVersionRequest,
-                output=Object,
-                idempotency_level=IdempotencyLevel.IDEMPOTENT,
-                stream_type=StreamType.UNARY,
-            ),
-            headers=headers,
-            timeout_ms=timeout_ms,
         )
     def set_object_retention(
         self,

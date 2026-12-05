@@ -111,10 +111,6 @@ describe("idempotencyInterceptor", () => {
       BackendService.method.updateBackend,
       BucketService.method.deleteBucket,
       TenantService.method.deleteTenant,
-      // Was stamped until the descriptor replaced the prefix list: `Restore`
-      // swept it in, and it takes resource_version, so a repeat writes the same
-      // value or fails Aborted.
-      ObjectService.method.restoreObjectVersion,
     ]) {
       expect([m.name, wantsIdempotencyKey(m)]).toEqual([m.name, false]);
     }

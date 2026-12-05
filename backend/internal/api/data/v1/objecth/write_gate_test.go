@@ -120,12 +120,6 @@ func writeRPCs() []writeRPC {
 			_, err := handler(repo, authz).RestoreObject(ctx, gateTestCollection, objectID, "1")
 			return err
 		}},
-		{"RestoreVersion", bucketgate.BytesWrite, func(ctx context.Context, repo Repository, authz cedar.Authorizer, tenantID uuid.UUID) error {
-			h := NewVersionHandler(repo, newFakeVersionRepo())
-			h.SetAuthorizer(authz)
-			_, err := h.RestoreVersion(ctx, versionName(tenantID, uuid.NewV7(), uuid.NewV7()), "1")
-			return err
-		}},
 		{"SetRetention", bucketgate.MetadataWrite, func(ctx context.Context, repo Repository, authz cedar.Authorizer, _ uuid.UUID) error {
 			_, err := NewLockHandler(repo, nil, nil, authz).SetRetention(ctx, SetRetentionInput{
 				Collection: gateTestCollection, ObjectID: objectID, Mode: LockModeGovernance, RetainUntil: time.Now().Add(gateTestRetention),

@@ -242,7 +242,6 @@ func assembleDataMux(ctx context.Context, deps *SharedDeps, shared planeShared) 
 	taintH.SetLogger(l.Named("object-taint"))
 	quotaUpdater := adapters.NewQuotaRepoV2(deps.DB.Queries, deps.Pool)
 	objH.SetVersionHandler(versionH)
-	versionH.SetTrash(objH)
 	objH.SetQuotaUpdater(quotaUpdater)
 
 	// Object lifecycle producer wiring — CompleteObject / DeleteObject /

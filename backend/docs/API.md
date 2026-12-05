@@ -144,7 +144,7 @@ Every service and RPC in `proto/`, by plane.
 | --- | --- | --- |
 | `BatchService` | 4 | `BatchDeleteObjects`, `BatchCopyObjects`, `BatchRestoreObjects`, `BatchUpdateTags` |
 | `MultipartUploadService` | 5 | `InitiateMultipartUpload`, `PresignPart`, `CompleteMultipartUpload`, `AbortMultipartUpload`, `ListParts` |
-| `ObjectService` | 18 | `UploadObject`, `DownloadObject`, `GetObject`, `LookupObject`, `UpdateObject`, `CompleteObject`, `DeleteObject`, `RestoreObject`, `CopyObject`, `ListObjects`, `CountObjects`, `ListObjectVersions`, `GetObjectVersion`, `RestoreObjectVersion`, `SetObjectRetention`, `SetObjectLegalHold`, `GetObjectLock`, `SetObjectTaint` |
+| `ObjectService` | 17 | `UploadObject`, `DownloadObject`, `GetObject`, `LookupObject`, `UpdateObject`, `CompleteObject`, `DeleteObject`, `RestoreObject`, `CopyObject`, `ListObjects`, `CountObjects`, `ListObjectVersions`, `GetObjectVersion`, `SetObjectRetention`, `SetObjectLegalHold`, `GetObjectLock`, `SetObjectTaint` |
 | `ObjectTagService` | 4 | `GetObjectTags`, `PutObjectTags`, `DeleteObjectTags`, `ListDistinctTags` |
 | `OperationService` | 4 | `GetOperation`, `ListOperations`, `CancelOperation`, `DismissOperations` |
 | `PresignService` | 2 | `RegenerateUploadUrl`, `PresignDownload` |
@@ -162,6 +162,15 @@ Every service and RPC in `proto/`, by plane.
 Paladin never proxies object bytes. Uploads and downloads are presigned URLs
 the client uses directly against the storage backend; the data plane issues
 them and records the result.
+
+### Object versions are history, not content
+
+With versioning on, `ListObjectVersions` and `GetObjectVersion` report each
+upload and delete marker of an object, but a version keeps no bytes of its
+own: the object serves its latest content, and no RPC restores an older
+version's. Versions that keep their bytes, and a restore that brings them
+back, are planned work — see
+[BACKLOG.md, "Object versions keep their own bytes"](../../BACKLOG.md#object-versions-keep-their-own-bytes).
 
 ## Resource names
 

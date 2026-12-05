@@ -26,9 +26,9 @@ import (
 // for: a request field that exists in the schema, that clients dutifully
 // populate, and that no handler ever reads.
 //
-// RestoreObjectVersionRequest.resource_version was exactly that. The field was
+// A restore request's resource_version was exactly that. The field was
 // declared, the console sent it on every call, generated clients typed it, and
-// the shim called RestoreVersion(ctx, name) — dropping it on the floor. Nothing
+// the shim never passed it on — dropping it on the floor. Nothing
 // failed. The API simply promised a concurrency guard it did not apply, and
 // the only way to notice was to read that one line.
 //

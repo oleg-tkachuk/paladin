@@ -34,12 +34,6 @@ func TestReadsAndGuardedWritesCarryNoKey(t *testing.T) {
 		"/paladin.data.v1.ObjectService/UpdateObject",
 		"/paladin.data.v1.ObjectService/DeleteObject",
 		"/paladin.admin.v1.BucketService/SetLifecycleRules",
-		// RestoreObjectVersion was in the list ABOVE until the descriptor
-		// replaced the prefix list, and moving it is the change, not a
-		// regression: the old rule swept it in on the `Restore` prefix, and it
-		// takes resource_version. A repeat writes the same value or fails
-		// Aborted, so a key bought a row in idempotency_keys and no safety.
-		"/paladin.data.v1.ObjectService/RestoreObjectVersion",
 	} {
 		if NeedsIdempotencyKey(proc) {
 			t.Errorf("%s should not carry an Idempotency-Key", proc)

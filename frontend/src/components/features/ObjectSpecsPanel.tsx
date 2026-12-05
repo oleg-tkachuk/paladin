@@ -13,7 +13,6 @@ import { IdentifierCopy } from "@/components/ui/IdentifierCopy";
 import { T } from "@/lib/ui/typography";
 import { formatDateTime } from "@/lib/format/locale";
 import { Bytes } from "@/components/ui/Bytes";
-import { versionIdOf } from "./_versions";
 
 // SpecRow renders one fact in the Specs sidebar — label above value, value
 // gets full sidebar width to wrap into. The row's flex layout keeps the value
@@ -157,21 +156,6 @@ export function ObjectSpecsPanel({
                 {ObjectState[object.state]}
               </span>
             </SpecRow>
-
-            {/* The version the object reads as; absent where no version is
-              recorded (a bucket without versioning). */}
-            {versionIdOf(object.currentVersion) && (
-              <SpecRow label="Current version">
-                <span className="break-all font-mono text-xs">
-                  {versionIdOf(object.currentVersion)}
-                </span>
-                <IdentifierCopy
-                  value={versionIdOf(object.currentVersion)}
-                  label="Current version"
-                  iconOnly
-                />
-              </SpecRow>
-            )}
 
             {/* Classification = the reserved `object_tag` key inside the same
               `tags` map the Tags card edits. One-of, not bag-of, so it lives

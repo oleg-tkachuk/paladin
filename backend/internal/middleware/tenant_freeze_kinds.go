@@ -55,7 +55,6 @@ var procedureKinds = map[string]Kind{
 	data.ObjectServiceCountObjectsProcedure:                  Reads,
 	data.ObjectServiceListObjectVersionsProcedure:            Reads,
 	data.ObjectServiceGetObjectVersionProcedure:              Reads,
-	data.ObjectServiceRestoreObjectVersionProcedure:          Changes,
 	data.ObjectServiceSetObjectRetentionProcedure:            Changes,
 	data.ObjectServiceSetObjectLegalHoldProcedure:            Changes,
 	data.ObjectServiceGetObjectLockProcedure:                 Reads,

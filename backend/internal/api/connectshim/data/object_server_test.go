@@ -64,9 +64,6 @@ func (f failingVersions) ListVersions(context.Context, objecth.ListVersionsInput
 func (f failingVersions) GetVersion(context.Context, string) (*objecth.ObjectVersion, error) {
 	return nil, f.err
 }
-func (f failingVersions) RestoreVersion(context.Context, string, string) (*objecth.Object, error) {
-	return nil, f.err
-}
 
 type failingLocks struct{ err error }
 
@@ -195,13 +192,6 @@ func TestHandlerErrorsReachTheCaller(t *testing.T) {
 		{"RestoreObject", func() error {
 			_, err := s.RestoreObject(ctx, &pb.RestoreObjectRequest{
 				Name: objName, ResourceVersion: "1",
-			})
-			return err
-		}},
-		{"RestoreObjectVersion", func() error {
-			_, err := s.RestoreObjectVersion(ctx, &pb.RestoreObjectVersionRequest{
-				Name:            objName + "/versions/44444444-4444-4444-4444-444444444444",
-				ResourceVersion: "1",
 			})
 			return err
 		}},

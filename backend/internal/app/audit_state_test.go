@@ -149,15 +149,3 @@ func TestNoStateReaderNamesAuditedActions(t *testing.T) {
 		}
 	}
 }
-
-func TestObjectOfVersion(t *testing.T) {
-	const object = "tenants/t/collections/c/objects/o"
-	for in, want := range map[string]string{
-		object + versionSegment + "v": object,
-		object:                        object,
-	} {
-		if got := objectOfVersion(in); got != want {
-			t.Errorf("objectOfVersion(%q) = %q, want %q", in, got, want)
-		}
-	}
-}

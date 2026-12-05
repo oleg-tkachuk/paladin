@@ -83,7 +83,10 @@ service ObjectService {
 
   // ─── Versioning (opt-in per bucket) ──────────────────────────────────────
   // ListObjectVersions returns the immutable history of an object. Empty
-  // when the parent bucket has versioning disabled.
+  // when the parent bucket has versioning disabled. A version records its
+  // metadata, not bytes of its own: an object serves only its latest bytes,
+  // and no RPC restores an older version's content (BACKLOG.md, "Object
+  // versions keep their own bytes").
   rpc ListObjectVersions(ListObjectVersionsRequest) returns (ListObjectVersionsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -91,12 +94,6 @@ service ObjectService {
   // GetObjectVersion fetches metadata for a specific version.
   rpc GetObjectVersion(GetObjectVersionRequest) returns (ObjectVersion) {
     option idempotency_level = NO_SIDE_EFFECTS;
-  }
-
-  // RestoreObjectVersion makes the named version `current` again. The
-  // current version becomes a non-current entry preserving lock state.
-  rpc RestoreObjectVersion(RestoreObjectVersionRequest) returns (Object) {
-    option idempotency_level = IDEMPOTENT;
   }
 
   // ─── Object Lock (ADR-0013) ──────────────────────────────────────────────
@@ -175,16 +172,6 @@ message ListObjectVersionsResponse {
 message GetObjectVersionRequest {
   // Resource name: "tenants/{tenant_id}/collections/{ok}/objects/{id}/versions/{ver}".
   string name = 1 [(buf.validate.field).string.min_len = 1];
-}
-
-message RestoreObjectVersionRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
-  // OCC, required: expected_version=0 disables the check in SQL, so an
-  //   absent guard would restore over a concurrent change instead of
-  //   failing. This is the CURRENT object's version, not the version being
-  //   restored — the console takes it from the object the versions tab is
-  //   showing.
-  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
 }
 
 // ─── Upload ─────────────────────────────────────────────────────────────────

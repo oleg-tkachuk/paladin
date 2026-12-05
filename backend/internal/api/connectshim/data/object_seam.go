@@ -54,7 +54,6 @@ var _ objectHandler = (*objecth.Handler)(nil)
 type versionHandler interface {
 	ListVersions(ctx context.Context, in objecth.ListVersionsInput) ([]objecth.ObjectVersion, string, error)
 	GetVersion(ctx context.Context, name string) (*objecth.ObjectVersion, error)
-	RestoreVersion(ctx context.Context, name, resourceVersion string) (*objecth.Object, error)
 }
 
 type lockHandler interface {

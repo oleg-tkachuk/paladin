@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"strings"
 
 	"google.golang.org/protobuf/proto"
 
@@ -135,16 +134,6 @@ func (s adminStateServers) fill(readers middleware.StateReaders) {
 	}
 }
 
-// versionSegment separates an object's name from one of its versions'.
-const versionSegment = "/versions/"
-
-// objectOfVersion is the name of the object a version's name names: the
-// name itself when it names no version.
-func objectOfVersion(name string) string {
-	object, _, _ := strings.Cut(name, versionSegment)
-	return object
-}
-
 // dataStateServers are the data plane's servers the audit log reads an
 // object through, as its caller would.
 type dataStateServers struct {
@@ -164,10 +153,6 @@ func (s dataStateServers) fill(readers middleware.StateReaders) {
 	} {
 		readers[p] = object
 	}
-	// Restoring a version changes the object it is a version of.
-	readers[dataconnect.ObjectServiceRestoreObjectVersionProcedure] = byName(s.object.GetObject, func(n string) *datav1.GetObjectRequest {
-		return &datav1.GetObjectRequest{Name: objectOfVersion(n)}
-	})
 	lock := byName(s.object.GetObjectLock, func(n string) *datav1.GetObjectLockRequest { return &datav1.GetObjectLockRequest{Name: n} })
 	readers[dataconnect.ObjectServiceSetObjectRetentionProcedure] = lock
 	readers[dataconnect.ObjectServiceSetObjectLegalHoldProcedure] = lock

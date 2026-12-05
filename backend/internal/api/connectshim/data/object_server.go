@@ -374,21 +374,6 @@ func (s *ObjectServer) GetObjectVersion(ctx context.Context, req *pb.GetObjectVe
 	return versionToProto(parent, out), nil
 }
 
-func (s *ObjectServer) RestoreObjectVersion(ctx context.Context, req *pb.RestoreObjectVersionRequest) (*pb.Object, error) {
-	if s.Versions == nil {
-		return nil, connect.Errorf(connect.CodeUnimplemented, "versioning not wired")
-	}
-	ctx, _, err := versionParent(ctx, req.GetName())
-	if err != nil {
-		return nil, badName(err)
-	}
-	out, err := s.Versions.RestoreVersion(ctx, req.GetName(), req.GetResourceVersion())
-	if err != nil {
-		return nil, err
-	}
-	return objectToProto(out), nil
-}
-
 // ─── Object Lock (ADR-0013) ─────────────────────────────────────────────────
 
 func (s *ObjectServer) SetObjectRetention(ctx context.Context, req *pb.SetObjectRetentionRequest) (*pb.ObjectLockState, error) {

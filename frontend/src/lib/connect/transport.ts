@@ -43,9 +43,8 @@ import { signalSessionEnded } from "@/lib/session/ended";
  *   - IDEMPOTENCY_UNKNOWN is every call whose repeat nobody has promised
  *     anything about, which is exactly where the key does its work.
  *
- * Two behaviours change, and both are the descriptor being right where the
- * prefixes were not. `RestoreObjectVersion` no longer gets a key: the `Restore`
- * prefix swept it in, and it is OCC-guarded. Credential minting — Login,
+ * One behaviour changed, and it is the descriptor being right where the
+ * prefixes were not. Credential minting — Login,
  * RefreshToken, ExchangeAudience, SwitchTenant — now DOES get one: the console
  * used to withhold it because replaying a rotated refresh token is wrong, which
  * is true and is enforced where it belongs, on the server
