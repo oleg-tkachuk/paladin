@@ -1,4 +1,4 @@
-## Unreleased — batches select by filter, and run as the tenant they act on
+## release/v0.7.0 — batches select by filter, and run as the tenant they act on
 
 - `ObjectSelector.filter` now selects. It was accepted and ignored, so a batch
   sent with a filter alone was refused as empty. The filter is expanded when

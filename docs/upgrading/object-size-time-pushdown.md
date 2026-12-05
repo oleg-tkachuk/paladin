@@ -1,4 +1,4 @@
-## Unreleased — object filters on size and commit time narrow in SQL
+## release/v0.7.0 — object filters on size and commit time narrow in SQL
 
 - **Object list filters on `size_bytes`, `committed_at` and `updated_at`
   push down.** A filter such as `size_bytes > 0` or a `committed_at` range

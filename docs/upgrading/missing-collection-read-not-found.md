@@ -1,4 +1,4 @@
-## Unreleased — reads over a missing collection answer not_found
+## release/v0.7.0 — reads over a missing collection answer not_found
 
 `ListObjects` (its folders and facet counts included), `CountObjects` and
 `ListDistinctTags` answered an empty success for a collection that does not
