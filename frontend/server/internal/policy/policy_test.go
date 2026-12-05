@@ -93,5 +93,7 @@ func TestApply(t *testing.T) {
 	assert.Equal(t, "off", h.Get("X-DNS-Prefetch-Control"))
 	assert.Equal(t, "camera=(), microphone=(), geolocation=()", h.Get("Permissions-Policy"))
 	assert.Contains(t, h.Get("Strict-Transport-Security"), "max-age=63072000")
+	assert.Equal(t, "same-origin", h.Get("Cross-Origin-Opener-Policy"))
+	assert.Equal(t, "same-origin", h.Get("Cross-Origin-Resource-Policy"))
 	assert.NotEmpty(t, h.Get(policy.CSPHeader))
 }
