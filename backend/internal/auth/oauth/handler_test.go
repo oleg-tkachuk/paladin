@@ -265,6 +265,15 @@ func TestAuthorize_GetRendersConsent(t *testing.T) {
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Authorize access") {
 		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
 	}
+	csp := rec.Header().Get("Content-Security-Policy")
+	for _, d := range []string{"default-src 'none'", "style-src 'unsafe-inline'", "form-action 'self'", "frame-ancestors 'none'"} {
+		if !strings.Contains(csp, d) {
+			t.Errorf("consent CSP %q lacks %q", csp, d)
+		}
+	}
+	if strings.Contains(csp, "script-src") {
+		t.Errorf("consent CSP %q allows scripts", csp)
+	}
 }
 
 func TestAuthorize_PostAllowIssuesCode(t *testing.T) {

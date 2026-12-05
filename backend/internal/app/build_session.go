@@ -17,6 +17,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/config"
 	"github.com/oleg-tkachuk/paladin/backend/internal/health"
+	"github.com/oleg-tkachuk/paladin/backend/internal/middleware"
 	"github.com/oleg-tkachuk/paladin/backend/internal/observability"
 	"github.com/oleg-tkachuk/paladin/backend/internal/session"
 	"github.com/oleg-tkachuk/paladin/backend/internal/tlsconfig"
@@ -149,7 +150,7 @@ func BuildSessionListeners(ctx context.Context, cfg config.Config, meta BuildMet
 	mux := http.NewServeMux()
 	hh.Register(mux)
 	mux.Handle(session.PathPrefix+"/", h)
-	srv, err := BuildHTTPServer(cfg.Session.Server, mux, l)
+	srv, err := BuildHTTPServer(cfg.Session.Server, middleware.SecurityHeaders(mux), l)
 	if err != nil {
 		return ListenerSet{}, err
 	}

@@ -659,7 +659,7 @@ func BuildAPIListeners(ctx context.Context, deps *SharedDeps, meta BuildMeta) ([
 	cfg := deps.Cfg
 	// Every response names the release, a 404 for a procedure this release
 	// lacks included: that is how a client tells a contract skew.
-	dataSrv, err := BuildHTTPServer(cfg.API.Server.Data, middleware.ServerVersion(meta.Version, dataMux), deps.Logger)
+	dataSrv, err := BuildHTTPServer(cfg.API.Server.Data, middleware.SecurityHeaders(middleware.ServerVersion(meta.Version, dataMux)), deps.Logger)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -674,7 +674,7 @@ func BuildIAMListeners(ctx context.Context, deps *SharedDeps, meta BuildMeta) ([
 		return nil, nil, err
 	}
 	cfg := deps.Cfg
-	iamSrv, err := BuildHTTPServer(cfg.API.Server.IAM, middleware.ServerVersion(meta.Version, iamMux), deps.Logger)
+	iamSrv, err := BuildHTTPServer(cfg.API.Server.IAM, middleware.SecurityHeaders(middleware.ServerVersion(meta.Version, iamMux)), deps.Logger)
 	if err != nil {
 		return nil, nil, err
 	}
