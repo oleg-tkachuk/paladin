@@ -18,11 +18,11 @@ version: "3"
 # `vars:`. In a repository with more than one component the top level is
 # shared with every other component — see README.md#variable-scoping.
 #
-#   COMPOSE_FILE   default docker-compose.yaml
-#   PROJECT_NAME   the label in every log line
-#   SERVICE        narrow `logs` to one service
-#   LOG_TAIL       backlog for `logs`                     (default 200)
-#   COMPOSE_ENGINE    default "docker compose"; e.g. "podman compose"
+#   COMPOSE_FILE     default docker-compose.yaml
+#   PROJECT_NAME     the label in every log line
+#   COMPOSE_SERVICE  narrow `logs` to one service
+#   LOG_TAIL         backlog for `logs`                   (default 200)
+#   COMPOSE_ENGINE   default "docker compose"; e.g. "podman compose"
 # ─────────────────────────────────────────────────────────────────────────────
 # shell-verbatim: _CMP_CMD COMPOSE_ENGINE
 
@@ -92,7 +92,7 @@ tasks:
       - "{{._CMP_CMD}} ps"
 
   logs:
-    desc: "Tail the stack's logs (SERVICE=... for one of them)"
+    desc: "Tail the stack's logs (COMPOSE_SERVICE=... for one of them)"
     interactive: true
     preconditions:
       # Renamed from TAIL to match argocd's server:logs; refused rather than
@@ -102,4 +102,4 @@ tasks:
       - sh: test -f {{._CMP_FILE | q}}
         msg: "{{._CMP_FILE}} not found (set COMPOSE_FILE)"
     cmds:
-      - "{{._CMP_CMD}} logs -f --tail={{.LOG_TAIL | default \"200\" | q}} {{if .SERVICE}}{{.SERVICE | q}}{{end}}"
+      - "{{._CMP_CMD}} logs -f --tail={{.LOG_TAIL | default \"200\" | q}} {{if .COMPOSE_SERVICE}}{{.COMPOSE_SERVICE | q}}{{end}}"
