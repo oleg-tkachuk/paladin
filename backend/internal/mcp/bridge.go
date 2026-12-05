@@ -1216,12 +1216,22 @@ func registerWriteTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 
 	addTool(s, filter, &mcpsdk.Tool{
 		Name:        "paladin_delete_object",
-		Description: "Delete an object. Default is a soft delete, recoverable with the data plane's RestoreObject; set `permanent` to purge it irrecoverably. Locked objects refuse deletion unless the caller holds GOVERNANCE bypass.",
+		Description: "Delete an object. Default is a soft delete, recoverable with paladin_restore_object; set `permanent` to purge it irrecoverably. Locked objects refuse deletion unless the caller holds GOVERNANCE bypass.",
 	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in deleteObjectArgs) (*mcpsdk.CallToolResult, any, error) {
 		return jsonResult(c.Object.DeleteObject(ctx, &datav1.DeleteObjectRequest{
 			Name:            in.Name,
 			ResourceVersion: in.ResourceVersion,
 			Permanent:       in.Permanent,
+		}))
+	})
+
+	addTool(s, filter, &mcpsdk.Tool{
+		Name:        "paladin_restore_object",
+		Description: "Restore a soft-deleted object from the trash to available. Takes the object's current resource_version; paladin_batch_restore restores many at once.",
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in restoreObjectArgs) (*mcpsdk.CallToolResult, any, error) {
+		return jsonResult(c.Object.RestoreObject(ctx, &datav1.RestoreObjectRequest{
+			Name:            in.Name,
+			ResourceVersion: in.ResourceVersion,
 		}))
 	})
 
@@ -1450,6 +1460,10 @@ type deleteObjectArgs struct {
 	Name            string `json:"name" jsonschema:"object resource name"`
 	ResourceVersion string `json:"resource_version" jsonschema:"optimistic-concurrency token; required — take it from a prior list/get"`
 	Permanent       bool   `json:"permanent,omitempty" jsonschema:"true = irrecoverable purge; default false = soft delete"`
+}
+type restoreObjectArgs struct {
+	Name            string `json:"name" jsonschema:"resource name of the soft-deleted object"`
+	ResourceVersion string `json:"resource_version" jsonschema:"optimistic-concurrency token; required — take it from a prior get or trash listing"`
 }
 type copyObjectArgs struct {
 	SourceName            string `json:"source_name" jsonschema:"source object resource name"`

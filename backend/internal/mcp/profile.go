@@ -129,6 +129,7 @@ var DefaultCatalog = []ToolMeta{
 	{Name: "paladin_copy_object", Audience: "data", Description: "Server-side copy of an object to a new collection + key.", CapabilityOp: "put", Mutates: true, Destructive: true},
 	{Name: "paladin_batch_delete", Audience: "data", Description: "Async bulk delete by names or CEL filter; returns an Operation.", CapabilityOp: "delete", Mutates: true, Destructive: true},
 	{Name: "paladin_batch_copy", Audience: "data", Description: "Async bulk server-side copy into a destination collection; returns an Operation.", CapabilityOp: "put", Mutates: true, Destructive: true},
+	{Name: "paladin_restore_object", Audience: "data", Description: "Restore one soft-deleted object from the trash.", CapabilityOp: "put", Mutates: true},
 	{Name: "paladin_batch_restore", Audience: "data", Description: "Async bulk restore of soft-deleted objects; returns an Operation.", CapabilityOp: "put", Mutates: true},
 	{Name: "paladin_list_operations", Audience: "data", Description: "List async batch operations."},
 	{Name: "paladin_get_operation", Audience: "data", Description: "Read one operation's status + progress."},

@@ -69,6 +69,7 @@ func TestHintsThatDecideAConfirmation(t *testing.T) {
 		{"paladin_abort_multipart_upload", false, true, false},
 		{"paladin_set_backend_read_only", false, true, false},
 		{"paladin_delete_object", false, true, false},
+		{"paladin_restore_object", false, false, false},
 		{"paladin_test_subscription", false, false, true},
 		{"paladin_test_backend", false, false, false},
 		{"paladin_upload_object", false, false, false},

@@ -21,6 +21,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"fmt"
 	"io/fs"
@@ -30,6 +31,9 @@ import (
 	"path"
 	"strings"
 	"time"
+
+	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
 )
 
 const (
@@ -94,13 +98,16 @@ type Site struct {
 	// gzipped holds each compressible file compressed once, at start, where
 	// that is smaller.
 	gzipped map[string][]byte
+	// scripts holds, for each page, the CSP sources of its inline scripts.
+	scripts map[string][]string
 }
 
 // New indexes the export: every file's ETag is its content hash, computed
 // once here. It fails when the export has no index page, which means the
 // build did not reach the image.
 func New(files fs.FS, placeholder string) (*Site, error) {
-	s := &Site{files: files, placeholder: placeholder, etags: map[string]string{}, gzipped: map[string][]byte{}}
+	s := &Site{files: files, placeholder: placeholder, etags: map[string]string{},
+		gzipped: map[string][]byte{}, scripts: map[string][]string{}}
 	err := fs.WalkDir(files, ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
@@ -111,6 +118,9 @@ func New(files fs.FS, placeholder string) (*Site, error) {
 		}
 		sum := sha256.Sum256(body)
 		s.etags[name] = `"` + hex.EncodeToString(sum[:etagHashBytes]) + `"`
+		if path.Ext(name) == htmlExt {
+			s.scripts[name] = InlineScriptSources(body)
+		}
 		if compressible[path.Ext(name)] {
 			gz, err := compress(body)
 			if err != nil {
@@ -129,6 +139,60 @@ func New(files fs.FS, placeholder string) (*Site, error) {
 		return nil, fmt.Errorf("the export has no %s%s", indexDoc, htmlExt)
 	}
 	return s, nil
+}
+
+// Scripts is the CSP sources of the inline scripts in the file a request
+// was served, for its script-src: none for a file that is not a page.
+func (s *Site) Scripts(name string) []string { return s.scripts[name] }
+
+// cspHashPrefix and cspHashSuffix wrap a script's base64 SHA-256 as a CSP
+// source.
+const (
+	cspHashPrefix = "'sha256-"
+	cspHashSuffix = "'"
+)
+
+// InlineScriptSources is the CSP hash source of every inline script in page,
+// in document order and without repeats. The export's pages each carry their
+// own bootstrap scripts, so a page's policy allows exactly what it holds and
+// no 'unsafe-inline'. A script with a src is covered by 'self'. The text is
+// taken as the browser hashes it: the element's raw content, newlines
+// normalised, which the tokenizer does for raw-text elements.
+func InlineScriptSources(page []byte) []string {
+	var sources []string
+	seen := map[string]bool{}
+	z := html.NewTokenizer(bytes.NewReader(page))
+	inScript := false
+	for {
+		switch z.Next() {
+		case html.ErrorToken:
+			return sources
+		case html.StartTagToken:
+			tok := z.Token()
+			inScript = tok.DataAtom == atom.Script && !hasAttr(tok, "src")
+		case html.TextToken:
+			if !inScript {
+				continue
+			}
+			sum := sha256.Sum256(z.Text())
+			src := cspHashPrefix + base64.StdEncoding.EncodeToString(sum[:]) + cspHashSuffix
+			if !seen[src] {
+				seen[src] = true
+				sources = append(sources, src)
+			}
+		default:
+			inScript = false
+		}
+	}
+}
+
+func hasAttr(tok html.Token, key string) bool {
+	for _, a := range tok.Attr {
+		if a.Key == key {
+			return true
+		}
+	}
+	return false
 }
 
 // Files is how many files the export holds.
@@ -249,7 +313,9 @@ func (s *Site) candidates(seg string) []string {
 }
 
 // Serve writes the file a request resolves to, or the export's 404 page.
-func (s *Site) Serve(w http.ResponseWriter, r *http.Request) (name string, found bool) {
+// page, when not nil, is called with the file's name before anything is
+// written, so the caller can set headers that depend on it.
+func (s *Site) Serve(w http.ResponseWriter, r *http.Request, page func(name string)) (name string, found bool) {
 	name, found = s.Resolve(r.URL.EscapedPath(), r.Header.Get(RSCHeader) != "")
 	status := http.StatusOK
 	if !found {
@@ -265,6 +331,9 @@ func (s *Site) Serve(w http.ResponseWriter, r *http.Request) (name string, found
 		// tree changed under the process.
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		return name, false
+	}
+	if page != nil {
+		page(name)
 	}
 	h := w.Header()
 	h.Set(headerContentType, mediaType(name))
