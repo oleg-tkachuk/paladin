@@ -202,6 +202,7 @@ func TestCoverageToolsDispatch(t *testing.T) {
 	}{
 		{"paladin_update_object", "data", map[string]any{"name": "objects/o1", "resource_version": "7", "update_mask": []string{"tags"}, "tags": map[string]any{"k": "v"}}, "/paladin.data.v1.ObjectService/UpdateObject"},
 		{"paladin_delete_object_tags", "data", map[string]any{"name": "objects/o1", "resource_version": "7", "keys": []string{"k"}}, "/paladin.data.v1.ObjectTagService/DeleteObjectTags"},
+		{"paladin_restore_object", "data", map[string]any{"name": "objects/o1", "resource_version": "7"}, "/paladin.data.v1.ObjectService/RestoreObject"},
 		{"paladin_list_distinct_tags", "data", map[string]any{"parent": "tenants/t1/collections/ok1"}, "/paladin.data.v1.ObjectTagService/ListDistinctTags"},
 		{"paladin_batch_update_tags", "data", map[string]any{"parent": "tenants/t1/collections/ok1", "names": []string{"objects/o1"}, "tags": map[string]any{"k": "v"}}, "/paladin.data.v1.BatchService/BatchUpdateTags"},
 		{"paladin_regenerate_upload_url", "data", map[string]any{"name": "objects/o1"}, "/paladin.data.v1.PresignService/RegenerateUploadUrl"},
