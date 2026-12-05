@@ -5,7 +5,7 @@ go 1.27.3
 toolchain go1.27.4
 
 require (
-	buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go v1.36.12-20260825204119-511051f7f437.2
+	buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go v1.36.12-20261204210525-474a40234d2e.2
 	buf.build/go/protovalidate v1.4.1
 	cel.dev/cel-go v0.33.4
 	connectrpc.com/connect/v2 v2.0.2
@@ -46,7 +46,7 @@ require (
 	github.com/oleg-tkachuk/limes/exchange v0.28.3
 	github.com/oleg-tkachuk/limes/otelmetric v0.23.1
 	github.com/oleg-tkachuk/limes/pgstore v0.85.15
-	github.com/oleg-tkachuk/paladin/sdk/go v0.155.2
+	github.com/oleg-tkachuk/paladin/sdk/go v0.156.0
 	github.com/pressly/goose/v3 v3.30.2
 	github.com/prometheus/client_golang v1.25.0
 	github.com/rabbitmq/amqp091-go v1.17.0
@@ -74,7 +74,7 @@ require (
 	go.uber.org/fx v1.24.0
 	go.uber.org/zap v1.28.0
 	go.uber.org/zap/exp v0.3.0
-	golang.org/x/crypto v0.59.0
+	golang.org/x/crypto v0.60.0
 	golang.org/x/mod v0.43.0
 	golang.org/x/sync v0.25.0
 	google.golang.org/genproto v0.0.0-20261202194610-22e8acf14972
