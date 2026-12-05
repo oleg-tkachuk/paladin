@@ -391,20 +391,33 @@ the same commit. Treat this file like a runtime invariant.
   collection action across tenants and gets the same answer.
 - **Blockers:** none; needs a decision on which tenant is right.
 
-### Restoring an object version does not restore its bytes
+### Object versions keep their own bytes
 
-- **Status:** Deferred.
-- **Reason:** a version row keeps no bytes of its own (`ObjectVersion`
-  reserves `storage_path`), and `RestoreObjectVersion` only moves
-  `objects.current_version_id`. The object keeps serving its latest bytes,
-  size and ETag, so "restore version N" changes the history view and not
-  what a GET returns.
-- **Definition of Done:** either a version keeps the location of its bytes
-  (a per-version storage key, or the backend's version id) and a restore
-  repoints the object at them, or `RestoreObjectVersion` is removed and its
-  proto comment no longer promises a restore. A test downloads the object
-  after restoring an older version and gets that version's bytes.
-- **Blockers:** a decision on whether Paladin keeps per-version bytes.
+- **Status:** Aspirational. Chosen direction, not started.
+- **Reason:** versioning records history, not content. A version row keeps
+  no bytes of its own (`ObjectVersion` reserves `storage_path`); every
+  version of an object shares its one `storage_key`. Uploading an existing
+  key again is refused `already_exists`, so a second version never gets
+  bytes, and `SetVersioning` only sets a flag in Postgres: the backend
+  bucket's own versioning is never turned on. `RestoreObjectVersion` and
+  `Object.current_version` were removed rather than kept promising a
+  restore that changed nothing a GET returns.
+- **Definition of Done:**
+  - Each version records where its bytes are: its own storage key
+    (`<key>/<version id>`, preferred: it works on any S3 backend) or the
+    backend's version id.
+  - Uploading an existing key into a bucket with versioning on creates a new
+    version instead of `already_exists`.
+  - A restore RPC repoints the object at the chosen version's bytes; a test
+    restores an older version, downloads the object and gets that version's
+    content.
+  - Quotas and billing count every version's bytes; a lifecycle rule expires
+    noncurrent versions; a permanent delete, a tenant purge and a storage
+    migration cover every version's key.
+  - The console offers the restore again, and `backend/docs/API.md` drops
+    its "not yet" note.
+  - No data migration: the dev cluster's data may be wiped.
+- **Blockers:** none.
 
 ### A platform admin cannot poll an operation it started in another tenant
 

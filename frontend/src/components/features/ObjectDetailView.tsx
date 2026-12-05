@@ -58,7 +58,6 @@ export function ObjectDetailView({
     object,
     downloadUrl,
     loading,
-    refresh,
     patchObjectMeta,
     setTaint,
     softDeleteObject,
@@ -251,7 +250,6 @@ export function ObjectDetailView({
               <ObjectVersionsTab
                 active={activeTab === "versions"}
                 object={object}
-                onObjectChanged={refresh}
               />
             </TabsContent>
           </Tabs>

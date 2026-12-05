@@ -331,11 +331,6 @@ object_rv=$(printf %s "$r" | jq -r '.resourceVersion // empty')
 expect "object uploaded" "$r" test -n "$object_rv"
 r=$(cap_rpc "$reader" ObjectService/ListObjectVersions "{\"parent\":\"$object\"}")
 expect "read-only capability lists versions" "$r" test "$(code_of "$r")" = ok
-version=$(printf %s "$r" | jq -r '.versions[0].name // empty')
-# An unversioned bucket lists none; the refusal comes before the lookup.
-[[ -n "$version" ]] || version="$object/versions/$(uuidgen | tr '[:upper:]' '[:lower:]')"
-r=$(cap_rpc "$reader" ObjectService/RestoreObjectVersion "{\"name\":\"$version\",\"resourceVersion\":\"$object_rv\"}")
-expect "read-only capability may not restore a version" "$r" test "$(code_of "$r")" = "$CODE_PERMISSION_DENIED"
 
 # ── the upload's event reaches the dispatcher; a redrive sends it again ─────
 failed=0

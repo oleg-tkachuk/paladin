@@ -897,12 +897,6 @@ type grantUserScopesArgs struct {
 	UserName string   `json:"user_name" jsonschema:"tenants/{tenant_id_or_slug}/users/{u}"`
 	Scopes   []string `json:"scopes,omitempty" jsonschema:"scope strings of form type:value (tenant:.., backend:.., bucket:.., collection:..) or '*'"`
 }
-type restoreVersionArgs struct {
-	VersionName string `json:"version_name" jsonschema:".../objects/{id}/versions/{ver}"`
-	// OCC guard on the PARENT object, not on the version being restored —
-	// restoring repoints the parent's current-version pointer.
-	ResourceVersion string `json:"resource_version" jsonschema:"OCC guard; required — the PARENT object's resource_version, from a prior get/list"`
-}
 type createUserArgs struct {
 	TenantID        string   `json:"tenant_id" jsonschema:"tenant UUID or slug"`
 	Subject         string   `json:"subject" jsonschema:"login subject (email-style)"`
@@ -1016,16 +1010,6 @@ func registerWriteTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 		return jsonResult(c.Users.GrantScopes(ctx, &iamv1.GrantScopesRequest{
 			Name:   in.UserName,
 			Scopes: scopes,
-		}))
-	})
-
-	addTool(s, filter, &mcpsdk.Tool{
-		Name:        "paladin_restore_version",
-		Description: "Make the named version `current` again (versioning must be enabled on the parent bucket).",
-	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in restoreVersionArgs) (*mcpsdk.CallToolResult, any, error) {
-		return jsonResult(c.Object.RestoreObjectVersion(ctx, &datav1.RestoreObjectVersionRequest{
-			Name:            in.VersionName,
-			ResourceVersion: in.ResourceVersion,
 		}))
 	})
 
@@ -1232,7 +1216,7 @@ func registerWriteTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 
 	addTool(s, filter, &mcpsdk.Tool{
 		Name:        "paladin_delete_object",
-		Description: "Delete an object. Default is a soft delete (recoverable via paladin_restore_version); set `permanent` to purge it irrecoverably. Locked objects refuse deletion unless the caller holds GOVERNANCE bypass.",
+		Description: "Delete an object. Default is a soft delete, recoverable with the data plane's RestoreObject; set `permanent` to purge it irrecoverably. Locked objects refuse deletion unless the caller holds GOVERNANCE bypass.",
 	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in deleteObjectArgs) (*mcpsdk.CallToolResult, any, error) {
 		return jsonResult(c.Object.DeleteObject(ctx, &datav1.DeleteObjectRequest{
 			Name:            in.Name,

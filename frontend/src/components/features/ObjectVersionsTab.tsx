@@ -9,42 +9,38 @@ import type { Object$ } from "@/gen/paladin/data/v1/types_pb";
 import type { ObjectVersion } from "@/gen/paladin/data/v1/object_service_pb";
 import { Card } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { useNotification } from "@/components/ui/Notification";
 import { T } from "@/lib/ui/typography";
 import { cn } from "@/lib/utils";
 
-import { shortId } from "./_versions";
 import { VersionRow } from "./VersionRow";
 import { VersionDetailsDialog } from "./VersionDetailsDialog";
 import { ListLoadError } from "@/components/ui/ListLoadError";
 import { errorMessage } from "@/hooks/errorContract";
 
+/**
+ * A version records an upload's metadata, not bytes of its own: the object
+ * serves its latest content, and no older version's content can be restored
+ * (BACKLOG.md, "Object versions keep their own bytes").
+ */
+export const VERSIONS_HISTORY_ONLY =
+  "Versions are a history of uploads. The object serves its latest content; restoring an older version is not supported yet.";
+
 interface ObjectVersionsTabProps {
   /** Active when the parent tab is "versions" — drives lazy fetch. */
   active: boolean;
-  /** The current Object — used for the parent name + OCC token. */
+  /** The current Object — its name is the versions' parent. */
   object: Object$;
-  /** Callback to refresh the Object after a successful restore. */
-  onObjectChanged: () => void | Promise<unknown>;
 }
 
-export function ObjectVersionsTab({
-  active,
-  object,
-  onObjectChanged,
-}: ObjectVersionsTabProps) {
+export function ObjectVersionsTab({ active, object }: ObjectVersionsTabProps) {
   const { showNotification } = useNotification();
 
   const [detailsVersion, setDetailsVersion] =
     React.useState<ObjectVersion | null>(null);
-  const [restoreVersion, setRestoreVersion] =
-    React.useState<ObjectVersion | null>(null);
-  const [isRestoring, setIsRestoring] = React.useState(false);
 
   // Lazy: enabled:active fetches on first activation; staleTime:Infinity keeps
-  // it from refetching on tab swap (the old `hasFetched` guard). refetch()
-  // after a restore still forces a reload regardless of staleTime.
+  // it from refetching on tab swap (the old `hasFetched` guard).
   const versionsQuery = useQuery({
     queryKey: ["objectVersions", object.name],
     enabled: active && !!object.name,
@@ -75,37 +71,6 @@ export function ObjectVersionsTab({
   // null until the first fetch resolves — preserves the `!versions` skeleton gate.
   const versions = versionsQuery.data ?? null;
   const loading = versionsQuery.isFetching;
-  const fetchVersions = () => versionsQuery.refetch();
-
-  const handleConfirmRestore = async () => {
-    if (!restoreVersion) return;
-    setIsRestoring(true);
-    try {
-      await objectClient.restoreObjectVersion({
-        name: restoreVersion.name,
-        resourceVersion: object.resourceVersion,
-      });
-      showNotification({
-        type: "success",
-        title: "Version restored",
-        message: `Restored version ${shortId(restoreVersion.versionId, 10)}.`,
-      });
-      setRestoreVersion(null);
-      // Refresh both the parent object (current pointer + resourceVersion)
-      // and the version list (is_current flags shift).
-      await onObjectChanged();
-      await fetchVersions();
-    } catch (err: unknown) {
-      const e = err as Error;
-      showNotification({
-        type: "error",
-        title: "Restore failed",
-        message: e.message || "Could not restore this version.",
-      });
-    } finally {
-      setIsRestoring(false);
-    }
-  };
 
   // ─── Loading ─────────────────────────────────────────────────────
   if (loading && !versions) {
@@ -141,8 +106,8 @@ export function ObjectVersionsTab({
         <ClockIcon className="size-10 text-muted-foreground" />
         <div className="text-sm font-medium">No historical versions yet</div>
         <p className={cn(T.helper, "max-w-md")}>
-          Versioning records every successful upload when the parent Collection
-          has versioning enabled.
+          Versioning records every successful upload when the object&apos;s
+          bucket has versioning enabled.
         </p>
       </Card>
     );
@@ -152,12 +117,12 @@ export function ObjectVersionsTab({
   return (
     <>
       <div className="space-y-3">
+        <p className={T.helper}>{VERSIONS_HISTORY_ONLY}</p>
         {list.map((v) => (
           <VersionRow
             key={v.name || v.versionId}
             version={v}
             onView={() => setDetailsVersion(v)}
-            onRestore={() => setRestoreVersion(v)}
           />
         ))}
       </div>
@@ -168,23 +133,6 @@ export function ObjectVersionsTab({
         onOpenChange={(next) => {
           if (!next) setDetailsVersion(null);
         }}
-      />
-
-      <ConfirmModal
-        isOpen={restoreVersion !== null}
-        onClose={() => {
-          if (!isRestoring) setRestoreVersion(null);
-        }}
-        onConfirm={handleConfirmRestore}
-        title="Restore version?"
-        message={
-          restoreVersion
-            ? `This version (${shortId(restoreVersion.versionId, 12)}) will become the new current. The current version will be kept as a non-current version. Object lock state is preserved.`
-            : ""
-        }
-        type="warning"
-        confirmText="Restore"
-        loading={isRestoring}
       />
     </>
   );

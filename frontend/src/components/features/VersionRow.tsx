@@ -1,9 +1,8 @@
-import { EyeIcon, ArrowPathIcon } from "@heroicons/react/24/outline";
+import { EyeIcon } from "@heroicons/react/24/outline";
 
 import type { ObjectVersion } from "@/gen/paladin/data/v1/object_service_pb";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
-import { useTenantChangesBlocked } from "@/app/tenants/[id]/tenant-context";
 import { Badge } from "@/components/ui/badge";
 import { T } from "@/lib/ui/typography";
 import { cn } from "@/lib/utils";
@@ -13,19 +12,15 @@ import { Bytes } from "@/components/ui/Bytes";
 
 /**
  * One timeline row in the object version history, extracted from
- * ObjectVersionsTab. Presentational: the parent supplies onView / onRestore;
- * Restore is offered only for non-current, non-delete-marker versions.
+ * ObjectVersionsTab. Presentational: the parent supplies onView.
  */
 export function VersionRow({
   version,
   onView,
-  onRestore,
 }: {
   version: ObjectVersion;
   onView: () => void;
-  onRestore: () => void;
 }) {
-  const changesBlocked = useTenantChangesBlocked();
   const dotClass = version.isCurrent ? "bg-success" : "bg-muted-foreground/40";
   return (
     <Card className="p-4">
@@ -71,18 +66,6 @@ export function VersionRow({
             <EyeIcon className="size-4" />
             View
           </Button>
-          {!version.isCurrent && !version.isDeleteMarker ? (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={Boolean(changesBlocked)}
-              title={changesBlocked ?? undefined}
-              onClick={onRestore}
-            >
-              <ArrowPathIcon className="size-4" />
-              Restore
-            </Button>
-          ) : null}
         </div>
       </div>
     </Card>

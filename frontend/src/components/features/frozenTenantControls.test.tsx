@@ -5,7 +5,6 @@ import userEvent from "@testing-library/user-event";
 
 import { ObjectState } from "@/gen/paladin/data/v1/types_pb";
 import type { Object$ } from "@/gen/paladin/data/v1/types_pb";
-import type { ObjectVersion } from "@/gen/paladin/data/v1/object_service_pb";
 import {
   TenantProvider,
   TRASHED_TENANT_BLOCK,
@@ -29,7 +28,6 @@ vi.mock("@/hooks/useObjectLock", () => ({
 
 import { ObjectDetailActions } from "./ObjectDetailActions";
 import { ObjectTagsCard } from "./ObjectTagsCard";
-import { VersionRow } from "./VersionRow";
 import { ObjectLockCard } from "./ObjectLockCard";
 import { BulkActionsToolbar } from "./objects/BulkActionsToolbar";
 import { ObjectTableRow } from "./objects/ObjectTableRow";
@@ -103,26 +101,6 @@ describe("object controls on a trashed tenant", () => {
       />,
     );
     expectHeld(screen.getByRole("button", { name: "Edit" }));
-  });
-
-  it("hold a version restore, keep viewing it", () => {
-    inTenant(
-      true,
-      <VersionRow
-        version={
-          {
-            versionId: "v1",
-            isCurrent: false,
-            isDeleteMarker: false,
-            sizeBytes: 1n,
-          } as unknown as ObjectVersion
-        }
-        onView={noop}
-        onRestore={noop}
-      />,
-    );
-    expectHeld(screen.getByRole("button", { name: /Restore/ }));
-    expect(screen.getByRole("button", { name: /View/ })).toBeEnabled();
   });
 
   it("hold the legal hold switch", () => {

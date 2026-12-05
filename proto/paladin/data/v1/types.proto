@@ -51,11 +51,10 @@ message Object {
   // at, unsigned (ADR-0027) — stable for the object's life, so store it
   // rather than build it. Empty for every other object.
   string public_url = 24 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // The resource name of the version the object reads as:
-  // "{object name}/versions/{version_id}", one of ListObjectVersions'
-  // names. Empty for an object with no versions recorded — one in a bucket
-  // without versioning, or written before it was enabled.
-  string current_version = 25 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // current_version named a version as the one the object reads as; an
+  // object only ever reads as its latest bytes, so it promised nothing.
+  reserved 25;
+  reserved "current_version";
 }
 
 // TaintSignal is a reason an object's content must not reach an agent that

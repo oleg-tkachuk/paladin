@@ -70,7 +70,6 @@ func objectRPCs() []objectRPC {
 			_, _, _ = vh(l).ListVersions(ctx, ListVersionsInput{Collection: "docs", ObjectID: "o"})
 		}},
 		{opGetVersion, func(ctx context.Context, l *zap.Logger) { _, _ = vh(l).GetVersion(ctx, "v") }},
-		{opRestoreVersion, func(ctx context.Context, l *zap.Logger) { _, _ = vh(l).RestoreVersion(ctx, "v", "1") }},
 	}
 }
 

@@ -56,9 +56,6 @@ const (
 	// ObjectServiceGetObjectVersionProcedure is the procedure name of the ObjectService's
 	// GetObjectVersion RPC.
 	ObjectServiceGetObjectVersionProcedure = "/paladin.data.v1.ObjectService/GetObjectVersion"
-	// ObjectServiceRestoreObjectVersionProcedure is the procedure name of the ObjectService's
-	// RestoreObjectVersion RPC.
-	ObjectServiceRestoreObjectVersionProcedure = "/paladin.data.v1.ObjectService/RestoreObjectVersion"
 	// ObjectServiceSetObjectRetentionProcedure is the procedure name of the ObjectService's
 	// SetObjectRetention RPC.
 	ObjectServiceSetObjectRetentionProcedure = "/paladin.data.v1.ObjectService/SetObjectRetention"
@@ -174,14 +171,6 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
-	objectServiceRestoreObjectVersionSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType:       connect.StreamTypeUnary,
-			Schema:           v1.File_paladin_data_v1_object_service_proto.Services().ByName("ObjectService").Methods().ByName("RestoreObjectVersion"),
-			Procedure:        ObjectServiceRestoreObjectVersionProcedure,
-			IdempotencyLevel: connect.IdempotencyIdempotent,
-		}
-	})
 	objectServiceSetObjectRetentionSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -258,13 +247,13 @@ type ObjectServiceClient interface {
 	CountObjects(context.Context, *v1.CountObjectsRequest) (*v1.CountObjectsResponse, error)
 	// ─── Versioning (opt-in per bucket) ──────────────────────────────────────
 	// ListObjectVersions returns the immutable history of an object. Empty
-	// when the parent bucket has versioning disabled.
+	// when the parent bucket has versioning disabled. A version records its
+	// metadata, not bytes of its own: an object serves only its latest bytes,
+	// and no RPC restores an older version's content (BACKLOG.md, "Object
+	// versions keep their own bytes").
 	ListObjectVersions(context.Context, *v1.ListObjectVersionsRequest) (*v1.ListObjectVersionsResponse, error)
 	// GetObjectVersion fetches metadata for a specific version.
 	GetObjectVersion(context.Context, *v1.GetObjectVersionRequest) (*v1.ObjectVersion, error)
-	// RestoreObjectVersion makes the named version `current` again. The
-	// current version becomes a non-current entry preserving lock state.
-	RestoreObjectVersion(context.Context, *v1.RestoreObjectVersionRequest) (*v1.Object, error)
 	// ─── Object Lock (ADR-0013) ──────────────────────────────────────────────
 	//
 	// Retention and legal hold are separate operations because their rules
@@ -343,13 +332,13 @@ type ObjectServiceHandler interface {
 	CountObjects(context.Context, *v1.CountObjectsRequest) (*v1.CountObjectsResponse, error)
 	// ─── Versioning (opt-in per bucket) ──────────────────────────────────────
 	// ListObjectVersions returns the immutable history of an object. Empty
-	// when the parent bucket has versioning disabled.
+	// when the parent bucket has versioning disabled. A version records its
+	// metadata, not bytes of its own: an object serves only its latest bytes,
+	// and no RPC restores an older version's content (BACKLOG.md, "Object
+	// versions keep their own bytes").
 	ListObjectVersions(context.Context, *v1.ListObjectVersionsRequest) (*v1.ListObjectVersionsResponse, error)
 	// GetObjectVersion fetches metadata for a specific version.
 	GetObjectVersion(context.Context, *v1.GetObjectVersionRequest) (*v1.ObjectVersion, error)
-	// RestoreObjectVersion makes the named version `current` again. The
-	// current version becomes a non-current entry preserving lock state.
-	RestoreObjectVersion(context.Context, *v1.RestoreObjectVersionRequest) (*v1.Object, error)
 	// ─── Object Lock (ADR-0013) ──────────────────────────────────────────────
 	//
 	// Retention and legal hold are separate operations because their rules
@@ -398,7 +387,6 @@ func RegisterObjectServiceHandler(server *connect.Server, svc ObjectServiceHandl
 		connect.Method{Spec: objectServiceCountObjectsSpec(), Handler: adapter.countObjects},
 		connect.Method{Spec: objectServiceListObjectVersionsSpec(), Handler: adapter.listObjectVersions},
 		connect.Method{Spec: objectServiceGetObjectVersionSpec(), Handler: adapter.getObjectVersion},
-		connect.Method{Spec: objectServiceRestoreObjectVersionSpec(), Handler: adapter.restoreObjectVersion},
 		connect.Method{Spec: objectServiceSetObjectRetentionSpec(), Handler: adapter.setObjectRetention},
 		connect.Method{Spec: objectServiceSetObjectLegalHoldSpec(), Handler: adapter.setObjectLegalHold},
 		connect.Method{Spec: objectServiceGetObjectLockSpec(), Handler: adapter.getObjectLock},
@@ -459,10 +447,6 @@ func (UnimplementedObjectServiceHandler) ListObjectVersions(context.Context, *v1
 
 func (UnimplementedObjectServiceHandler) GetObjectVersion(context.Context, *v1.GetObjectVersionRequest) (*v1.ObjectVersion, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.data.v1.ObjectService.GetObjectVersion is not implemented")
-}
-
-func (UnimplementedObjectServiceHandler) RestoreObjectVersion(context.Context, *v1.RestoreObjectVersionRequest) (*v1.Object, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.data.v1.ObjectService.RestoreObjectVersion is not implemented")
 }
 
 func (UnimplementedObjectServiceHandler) SetObjectRetention(context.Context, *v1.SetObjectRetentionRequest) (*v1.ObjectLockState, error) {
@@ -584,14 +568,6 @@ func (c *objectServiceClient) ListObjectVersions(ctx context.Context, req *v1.Li
 func (c *objectServiceClient) GetObjectVersion(ctx context.Context, req *v1.GetObjectVersionRequest) (*v1.ObjectVersion, error) {
 	var res v1.ObjectVersion
 	if err := c.client.CallUnary(ctx, objectServiceGetObjectVersionSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *objectServiceClient) RestoreObjectVersion(ctx context.Context, req *v1.RestoreObjectVersionRequest) (*v1.Object, error) {
-	var res v1.Object
-	if err := c.client.CallUnary(ctx, objectServiceRestoreObjectVersionSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -781,18 +757,6 @@ func (h objectServiceHandler) getObjectVersion(ctx context.Context, _ connect.Sp
 		return err
 	}
 	res, err := h.svc.GetObjectVersion(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h objectServiceHandler) restoreObjectVersion(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.RestoreObjectVersionRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.RestoreObjectVersion(ctx, &req)
 	if err != nil {
 		return err
 	}

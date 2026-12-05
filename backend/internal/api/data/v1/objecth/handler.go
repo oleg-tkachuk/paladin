@@ -416,9 +416,6 @@ type Object struct {
 	CommittedAt           *time.Time
 	TerminatedAt          *time.Time
 	PresignExpiresAt      *time.Time
-	// CurrentVersionID is the version the object reads as; uuid.Nil() when
-	// no version is recorded (a bucket without versioning).
-	CurrentVersionID uuid.UUID
 
 	// Lock is the object-lock state of the current version (ADR-0013).
 	// Populated on the single-object reads — GetObject, LookupObject — and
@@ -2296,9 +2293,8 @@ func (h *Handler) RestoreObject(ctx context.Context, collection, objectIDStr, re
 	defer func() {
 		logOutcome(ctx, h.log, opRestore, zapcore.InfoLevel, err, objectFields(collection, objectIDStr)...)
 	}()
-	// Shape of the request first — no identity, no lookup needed. Same order
-	// as VersionHandler.RestoreVersion, and it means the refusal cannot be
-	// mistaken for an authentication failure.
+	// Shape of the request first — no identity, no lookup needed, and the
+	// refusal cannot be mistaken for an authentication failure.
 	expected, err := requiredResourceVersion(resourceVersion)
 	if err != nil {
 		return nil, err

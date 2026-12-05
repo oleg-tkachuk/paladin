@@ -985,7 +985,6 @@ func objectFromSQLC(o sqlc.Object, collectionName string) objecth.Object {
 		CommittedAt:           timePtr(o.CommittedAt),
 		TerminatedAt:          timePtr(o.TerminatedAt),
 		PresignExpiresAt:      timePtr(o.PresignExpiresAt),
-		CurrentVersionID:      uuidFrom(o.CurrentVersionID),
 		Taint:                 o.Taint,
 		PublicURL:             o.PublicUrl,
 		CreatedByOperation:    uuidFrom(o.CreatedByOperation),

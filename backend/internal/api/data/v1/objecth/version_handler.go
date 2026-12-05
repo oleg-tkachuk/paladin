@@ -18,7 +18,6 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
-	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
 	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/sdk/go/paladin"
 )
@@ -38,26 +37,8 @@ type VersionHandler struct {
 	// policy authorises the versioning RPCs. Without it they refuse rather
 	// than run unchecked — which is how they ran before it existed.
 	policy cedar.Authorizer
-	// trash takes a trashed object out of the trash when one of its versions
-	// is restored. Unset, such a restore is refused.
-	trash Trash
-	log   *zap.Logger
+	log    *zap.Logger
 }
-
-// Trash takes a soft-deleted object out of the trash with RestoreObject's own
-// checks: its authorization, its retention and its live-key collision.
-// *Handler is the production one.
-type Trash interface {
-	RestoreObject(ctx context.Context, collection, objectIDStr, resourceVersion string) (*Object, error)
-}
-
-// SetTrash wires what RestoreVersion takes a trashed object out of the trash
-// with.
-func (h *VersionHandler) SetTrash(t Trash) { h.trash = t }
-
-// msgTrashedNoRestore refuses a version restore on a trashed object when no
-// trash is wired to take the object out first.
-const msgTrashedNoRestore = "the object is in the trash; restore it with RestoreObject first"
 
 // SetLogger sets where each versioning RPC says how it ended. Unset, nothing
 // is logged.
@@ -261,74 +242,6 @@ func (h *VersionHandler) GetVersion(ctx context.Context, name string) (_ *Object
 	return &v, nil
 }
 
-// ─── Restore ────────────────────────────────────────────────────────────────
-
-// RestoreVersion makes the named version the current one. If the named
-// version is a delete marker, the operation fails — clients should use
-// RestoreObject in that case (which clears the most recent delete marker).
-//
-// resourceVersion is the OCC guard on the PARENT object, not on the version
-// being restored: restoring repoints the parent's current-version pointer, so
-// that is the row a concurrent writer would be racing for. It is mandatory.
-// The field existed on the request for a while but was never read here, so a
-// console that dutifully sent it got no protection from it.
-func (h *VersionHandler) RestoreVersion(ctx context.Context, name, resourceVersion string) (_ *Object, err error) {
-	defer func() { logOutcome(ctx, h.log, opRestoreVersion, zapcore.InfoLevel, err, zap.String("version", name)) }()
-	// Shape of the request first: this needs no identity and no lookup, and
-	// checking it here rather than trusting protovalidate means callers that
-	// reach the handler by another route get the same guarantee.
-	expected, err := requiredResourceVersion(resourceVersion)
-	if err != nil {
-		return nil, err
-	}
-	tenantID, principal, err := apiutil.ActingContext(ctx)
-	if err != nil {
-		return nil, err
-	}
-	parsed, err := parseVersionName(name)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
-	}
-	parent, err := h.objects.FindByName(ctx, tenantID, parsed.collection, parsed.objectID.String())
-	if err != nil {
-		return nil, objectLookupError(err)
-	}
-	if err := h.authorizeParent(ctx, opRestoreVersion, tenantID, principal, parent, limes.OpPut, cedar.ActionPutObject); err != nil {
-		return nil, err
-	}
-	if expected != parent.ResourceVersion {
-		return nil, connect.Errorf(connect.CodeAborted,
-			"resource_version mismatch: expected %d, current %d",
-			expected, parent.ResourceVersion)
-	}
-	v, err := h.versionOf(ctx, parsed.versionID, parent)
-	if err != nil {
-		return nil, err
-	}
-	if v.IsDeleteMarker {
-		return nil, connect.NewError(connect.CodeFailedPrecondition,
-			"cannot restore a delete marker; use RestoreObject")
-	}
-	// A version of a trashed object is restored onto a live one: the object
-	// leaves the trash first, or the version became current on an object
-	// that stayed DELETED.
-	if parent.State == statemachine.StateDeleted {
-		if err := h.untrash(ctx, parsed, resourceVersion); err != nil {
-			return nil, err
-		}
-	}
-	return h.makeCurrent(ctx, tenantID, parsed, v)
-}
-
-// untrash takes the parent of parsed out of the trash.
-func (h *VersionHandler) untrash(ctx context.Context, parsed versionNameParts, resourceVersion string) error {
-	if h.trash == nil {
-		return connect.NewError(connect.CodeFailedPrecondition, msgTrashedNoRestore)
-	}
-	_, err := h.trash.RestoreObject(ctx, parsed.collection, parsed.objectID.String(), resourceVersion)
-	return err
-}
-
 // msgVersionNotOfObject refuses a version name whose version belongs to
 // another object than the one it names.
 const msgVersionNotOfObject = "version does not belong to the named object"
@@ -344,19 +257,6 @@ func (h *VersionHandler) versionOf(ctx context.Context, versionID uuid.UUID, par
 		return ObjectVersion{}, connect.NewError(connect.CodeNotFound, msgVersionNotOfObject)
 	}
 	return v, nil
-}
-
-// makeCurrent repoints the object at v and reads it back, so callers see
-// authoritative state.
-func (h *VersionHandler) makeCurrent(ctx context.Context, tenantID uuid.UUID, parsed versionNameParts, v ObjectVersion) (*Object, error) {
-	if err := h.versions.SetCurrentVersionID(ctx, v.ObjectID, v.VersionID); err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
-	}
-	fresh, err := h.objects.FindByName(ctx, tenantID, parsed.collection, parsed.objectID.String())
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
-	}
-	return &fresh, nil
 }
 
 // ─── Insert (used by promotion paths) ───────────────────────────────────────

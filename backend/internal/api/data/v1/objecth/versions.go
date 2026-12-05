@@ -50,7 +50,7 @@ type VersionRepository interface {
 	// (uuid.Nil if unset, e.g. legacy object created before versioning).
 	CurrentVersionID(ctx context.Context, objectID uuid.UUID) (uuid.UUID, error)
 
-	// SetCurrentVersionID flips the pointer atomically. Used by RestoreVersion.
+	// SetCurrentVersionID flips the pointer atomically. Used by RecordPromotion.
 	SetCurrentVersionID(ctx context.Context, objectID, versionID uuid.UUID) error
 }
 
