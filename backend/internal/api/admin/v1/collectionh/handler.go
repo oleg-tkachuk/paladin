@@ -740,7 +740,7 @@ func (h *Handler) authorizeFull(
 	tenantID uuid.UUID,
 	collection, backendID, bucketName string, action cedar.Action,
 ) error {
-	return apiutil.Decide(ctx, h.policy, apiutil.CedarPrincipalFor(p, tenantID), action, &cedar.Resource{
+	return apiutil.Decide(ctx, h.policy, apiutil.CedarPrincipal(p), action, &cedar.Resource{
 		TenantID:   tenantID,
 		Collection: collection,
 		BackendID:  backendID,

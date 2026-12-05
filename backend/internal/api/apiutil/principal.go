@@ -1,8 +1,6 @@
 package apiutil
 
 import (
-	"uuid"
-
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
 )
@@ -29,30 +27,17 @@ func ScopeStrings(scopes []auth.Scope) []string {
 // prefer this function over the literal form.
 //
 // The returned value is the principal-as-actor; the resource side is built
-// separately via cedar.Resource.
+// separately via cedar.Resource. Its tenant is always the principal's own,
+// also when a platform admin acts on another tenant: the engine places a
+// principal in a tenant only when the two UUIDs match (ADR-0016), and
+// SimulateAuthz answers on the same terms.
 func CedarPrincipal(p *auth.Principal) *cedar.Principal {
-	return CedarPrincipalFor(p, uuid.Nil())
-}
-
-// CedarPrincipalFor is CedarPrincipal with the tenant pinned.
-//
-// `tenantOverride` is for handlers that target a cross-tenant resource but still
-// authorize as the calling principal (a platform admin reading another tenant's
-// data): the resource tenant must be the one Cedar compares against, or a
-// tenant-equality policy would silently evaluate against the caller's own.
-// uuid.Nil keeps the principal's own tenant.
-func CedarPrincipalFor(p *auth.Principal, tenantOverride uuid.UUID) *cedar.Principal {
 	if p == nil {
 		return &cedar.Principal{}
 	}
-	tenantID := p.TenantID
-	if tenantOverride != uuid.Nil() {
-		tenantID = tenantOverride
-	}
-
 	return &cedar.Principal{
 		Subject:    p.Subject,
-		TenantID:   tenantID,
+		TenantID:   p.TenantID,
 		TenantSlug: p.TenantSlug,
 		// The credential type, so a policy can tell a machine from a person.
 		// Populated HERE and only here, which is why every authorization site
