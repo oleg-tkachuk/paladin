@@ -28,18 +28,14 @@ func TestCedarPrincipal_CarriesTheCredentialKind(t *testing.T) {
 	}
 }
 
-// The override exists for handlers authorizing against another tenant's
-// resource: Cedar compares principal.tenant_id to resource.tenant_id, so a
-// principal left on its own tenant would evaluate a tenant-equality policy
-// against the wrong side.
-func TestCedarPrincipalFor_PinsTheTenant(t *testing.T) {
-	own, other := uuid.New(), uuid.New()
+// Cedar sees the principal's own tenant: the engine anchors tenant membership
+// on it (ADR-0016), so a principal carrying the resource's tenant would join a
+// tenant it does not belong to.
+func TestCedarPrincipal_KeepsItsOwnTenant(t *testing.T) {
+	own := uuid.New()
 	p := &auth.Principal{Subject: "s", TenantID: own, Kind: auth.PrincipalKindApiKey}
 
-	if got := CedarPrincipalFor(p, other); got.TenantID != other {
-		t.Fatalf("TenantID = %s, want the override %s", got.TenantID, other)
-	}
-	if got := CedarPrincipalFor(p, uuid.Nil()); got.TenantID != own {
+	if got := CedarPrincipal(p); got.TenantID != own {
 		t.Fatalf("TenantID = %s, want the principal's own %s", got.TenantID, own)
 	}
 }

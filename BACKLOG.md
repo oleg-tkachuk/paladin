@@ -375,22 +375,6 @@ the same commit. Treat this file like a runtime invariant.
 
 ## Features
 
-### A cross-tenant platform admin is authorized with different tenants per plane
-
-- **Status:** Deferred.
-- **Reason:** collection administration (`collectionh`) builds the Cedar
-  principal with the resource's tenant (`apiutil.CedarPrincipalFor`), while
-  the data plane and the rest of the admin plane keep the principal's own
-  tenant. `SimulateAuthz` follows the majority, so for the collection
-  actions it can disagree with the real decision when a tenant policy
-  compares `principal.tenant_id` for a platform admin. The built-in and
-  example permits for `platform.admin` do not, so the answers match today.
-- **Definition of Done:** one rule for which tenant a cross-tenant principal
-  carries into Cedar, used by every authorization site and by
-  `SimulateAuthz`, with a test that simulates and performs the same
-  collection action across tenants and gets the same answer.
-- **Blockers:** none; needs a decision on which tenant is right.
-
 ### Object versions keep their own bytes
 
 - **Status:** Aspirational. Chosen direction, not started.
