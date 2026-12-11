@@ -2,7 +2,7 @@ module github.com/oleg-tkachuk/paladin/sdk/go/internal/oteltest
 
 go 1.27.0
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	connectrpc.com/otelconnect v0.12.0
