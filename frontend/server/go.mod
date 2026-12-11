@@ -5,7 +5,7 @@ go 1.27.0
 require (
 	github.com/stretchr/testify v1.12.1
 	go.uber.org/zap v1.28.0
-	golang.org/x/net v0.63.0
+	golang.org/x/net v0.64.0
 )
 
 require (
