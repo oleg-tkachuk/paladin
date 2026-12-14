@@ -60,12 +60,12 @@ biscuit = ["biscuit-python>=0.4.0,<0.5; python_version < '3.14'"]
 
 [dependency-groups]
 dev = [
-    "opentelemetry-sdk==1.46.0",
+    "opentelemetry-sdk==1.46.1",
     # RPC spans through Client(interceptors=...), which the README documents.
     "connectrpc-otel==0.3.0",
     "cryptography==50.0.2",
     # The testing extra, which FakePaladin needs.
-    "protovalidate==2.1.0",
+    "protovalidate==2.2.0",
     # The tls extra, which the TLS tests exercise.
     "httpcore[http2,asyncio]==1.0.9",
     "google-crc32c==1.9.1",
@@ -80,7 +80,7 @@ dev = [
     "protoc-gen-connectrpc==0.13.0",
     "pyright==1.1.414",
     "pytest==9.2.0",
-    "ruff==0.17.6",
+    "ruff==0.17.7",
 ]
 
 [build-system]
