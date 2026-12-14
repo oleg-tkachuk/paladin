@@ -2,11 +2,13 @@ package admin
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"strings"
 	"uuid"
 
+	"github.com/oleg-tkachuk/paladin/backend/internal/api/apiutil"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/connectshim/convx"
+	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/safecast"
 	commonpb "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 
@@ -26,15 +28,17 @@ type OperationServer struct {
 func NewOperationServer(h *operationh.Handler) *OperationServer { return &OperationServer{H: h} }
 
 func (s *OperationServer) GetOperation(ctx context.Context, req *pb.GetOperationRequest) (*pb.Operation, error) {
-	id, err := operationID(req.GetName())
+	ctx, id, err := operationName(ctx, req.GetName())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+		return nil, err
 	}
 	op, err := s.H.GetOperation(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	return operationToProto(op), nil
+	out := operationToProto(op)
+	nameForCaller(ctx, out, op)
+	return out, nil
 }
 
 func (s *OperationServer) ListOperations(ctx context.Context, req *pb.ListOperationsRequest) (*pb.ListOperationsResponse, error) {
@@ -61,7 +65,9 @@ func (s *OperationServer) ListOperations(ctx context.Context, req *pb.ListOperat
 	}
 	out := &pb.ListOperationsResponse{Page: convx.PageResponseProto(next)}
 	for i := range list {
-		out.Operations = append(out.Operations, operationToProto(&list[i]))
+		op := operationToProto(&list[i])
+		nameForCaller(ctx, op, &list[i])
+		out.Operations = append(out.Operations, op)
 	}
 	// Counted with the first page only: a later page is the same listing.
 	if m.GetCountFacets() && in.PageToken == "" {
@@ -75,13 +81,30 @@ func (s *OperationServer) ListOperations(ctx context.Context, req *pb.ListOperat
 }
 
 func (s *OperationServer) DismissOperations(ctx context.Context, req *pb.DismissOperationsRequest) (*pb.DismissOperationsResponse, error) {
+	own, err := auth.TenantFromContext(ctx)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeUnauthenticated, err.Error()).WithCause(err)
+	}
+	var tenant uuid.UUID
 	ids := make([]uuid.UUID, 0, len(req.GetNames()))
-	for _, name := range req.GetNames() {
-		id, err := operationID(name)
+	for i, name := range req.GetNames() {
+		named, id, err := operationID(name)
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 		}
+		if named == uuid.Nil() {
+			named = own
+		}
+		if i == 0 {
+			tenant = named
+		} else if named != tenant {
+			return nil, connect.NewError(connect.CodePermissionDenied, errNamesSpanTenants.Error()).WithCause(errNamesSpanTenants)
+		}
 		ids = append(ids, id)
+	}
+	ctx, err = operationh.ActOnTenant(ctx, tenant)
+	if err != nil {
+		return nil, err
 	}
 	n, err := s.H.DismissOperations(ctx, ids)
 	if err != nil {
@@ -91,9 +114,9 @@ func (s *OperationServer) DismissOperations(ctx context.Context, req *pb.Dismiss
 }
 
 func (s *OperationServer) CancelOperation(ctx context.Context, req *pb.CancelOperationRequest) (*pb.Operation, error) {
-	id, err := operationID(req.GetName())
+	ctx, id, err := operationName(ctx, req.GetName())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+		return nil, err
 	}
 	if err := s.H.CancelOperation(ctx, id); err != nil {
 		return nil, err
@@ -102,18 +125,46 @@ func (s *OperationServer) CancelOperation(ctx context.Context, req *pb.CancelOpe
 	if err != nil {
 		return nil, err
 	}
-	return operationToProto(op), nil
+	out := operationToProto(op)
+	nameForCaller(ctx, out, op)
+	return out, nil
 }
 
 var _ paladinadminv1connect.PlatformOperationServiceHandler = (*OperationServer)(nil)
 
-func operationID(name string) (uuid.UUID, error) {
-	const prefix = "operations/"
-	if !strings.HasPrefix(name, prefix) || len(name) <= len(prefix) {
-		return uuid.Nil(), fmt.Errorf("invalid operation name %q", name)
-	}
-	return uuid.Parse(name[len(prefix):])
+// operationID parses an operation's resource name, bare or qualified by
+// tenant, into its tenant (uuid.Nil when bare) and id.
+func operationID(name string) (uuid.UUID, uuid.UUID, error) {
+	return apiutil.ParseOperationResource(name)
 }
+
+// operationName parses an operation's name and admits the request to the
+// tenant it names (operationh.ActOnTenant).
+func operationName(ctx context.Context, name string) (context.Context, uuid.UUID, error) {
+	tenant, id, err := operationID(name)
+	if err != nil {
+		return ctx, uuid.Nil(), connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+	}
+	ctx, err = operationh.ActOnTenant(ctx, tenant)
+	return ctx, id, err
+}
+
+// nameForCaller names out, the projection of o, as the caller can read it
+// back: qualified by tenant when o is not of the caller's own tenant, as a
+// listing of another tenant's operations (tenant_id) returns them.
+func nameForCaller(ctx context.Context, out *pb.Operation, o *operationh.Operation) {
+	if out == nil {
+		return
+	}
+	own := o.TenantID
+	if p, err := auth.PrincipalFromContext(ctx); err == nil {
+		own = p.TenantID
+	}
+	out.Name = apiutil.OperationName(own, o.TenantID, o.OperationID)
+}
+
+// errNamesSpanTenants refuses a dismissal whose names disagree on the tenant.
+var errNamesSpanTenants = errors.New("operation names in one request must name the same tenant")
 
 func operationToProto(o *operationh.Operation) *pb.Operation {
 	if o == nil {

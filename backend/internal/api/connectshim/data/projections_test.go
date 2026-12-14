@@ -108,8 +108,8 @@ func TestDataOperationID(t *testing.T) {
 		"operations/": false,
 	}
 	for name, ok := range cases {
-		got, err := dataOperationID(name)
-		if ok && (err != nil || got != id) {
+		tenant, got, err := dataOperationID(name)
+		if ok && (err != nil || got != id || tenant != uuid.Nil()) {
 			t.Errorf("%q: got %v, %v", name, got, err)
 		}
 		if !ok && err == nil {

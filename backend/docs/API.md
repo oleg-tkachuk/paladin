@@ -181,6 +181,8 @@ tenants/{tenant_id}
 storageBackends/{backend_id}
 storageBackends/{backend_id}/buckets/{bucket_id}
 tenants/{tenant_id}/collections/{collection}
+operations/{operation_id}
+tenants/{tenant_id}/operations/{operation_id}
 ```
 
 `tenants/{tenant_id}` on `TenantService` accepts a UUID or a slug. Under a
@@ -188,6 +190,16 @@ tenant (`tenants/{tenant_id}/collections/…`, `…/objects/{object}`) the
 `{tenant_id}` is the UUID. Collection names on `CollectionService` also accept
 the canonical and bare shapes; see
 [canonical-resource-names.md](canonical-resource-names.md).
+
+An operation is named `operations/{operation_id}` in the caller's own tenant.
+A batch a platform admin runs on another tenant's collection is that tenant's
+operation, and its name carries the tenant:
+`tenants/{tenant_id}/operations/{operation_id}`. The batch RPCs return that
+form, so do `ListOperations` and `GetOperation` for another tenant's
+operations, and `GetOperation`, `CancelOperation` and `DismissOperations` on
+both planes accept it — from a platform admin for another tenant, from anyone
+for their own. Treat an operation name as opaque: read it back as it was
+given, never rebuild it from the id.
 
 ## List filters
 

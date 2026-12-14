@@ -164,8 +164,33 @@ func (h *Handler) authorize(ctx context.Context, action cedar.Action, tenantID u
 	return err
 }
 
+// ActOnTenant admits a request that names an operation of tenant, and
+// returns the context the handler reads it in. The caller's own tenant, or
+// uuid.Nil, needs nothing. Another tenant is a platform admin's alone: the
+// batch it ran on that tenant's collection is that tenant's operation, and
+// the request then acts on that tenant (auth.WithActingTenant) so RLS, Cedar
+// and the repository all read the one tenant the name carries.
+func ActOnTenant(ctx context.Context, tenant uuid.UUID) (context.Context, error) {
+	if tenant == uuid.Nil() {
+		return ctx, nil
+	}
+	own, err := auth.TenantFromContext(ctx)
+	if err != nil {
+		return ctx, connect.NewError(connect.CodeUnauthenticated, err.Error()).WithCause(err)
+	}
+	if tenant == own {
+		return ctx, nil
+	}
+	if !apiutil.HasRole(ctx, apiutil.RolePlatformAdmin) {
+		return ctx, connect.NewError(connect.CodePermissionDenied, msgCrossTenant)
+	}
+	return auth.WithActingTenant(ctx, tenant), nil
+}
+
+// GetOperation reads opID in the tenant the request acts on: the caller's
+// own, or the one an admitted operation name carried (ActOnTenant).
 func (h *Handler) GetOperation(ctx context.Context, opID uuid.UUID) (*Operation, error) {
-	tenantID, err := auth.TenantFromContext(ctx)
+	tenantID, err := auth.EffectiveTenant(ctx)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnauthenticated, err.Error()).WithCause(err)
 	}
@@ -186,8 +211,10 @@ func (h *Handler) GetOperation(ctx context.Context, opID uuid.UUID) (*Operation,
 	return &op, nil
 }
 
+// CancelOperation cancels opID in the tenant the request acts on, as
+// GetOperation reads it.
 func (h *Handler) CancelOperation(ctx context.Context, opID uuid.UUID) error {
-	tenantID, err := auth.TenantFromContext(ctx)
+	tenantID, err := auth.EffectiveTenant(ctx)
 	if err != nil {
 		return connect.NewError(connect.CodeUnauthenticated, err.Error()).WithCause(err)
 	}
@@ -248,7 +275,7 @@ func (h *Handler) CountOperationFacets(ctx context.Context, in ListInput) ([]Fac
 	if err != nil {
 		return nil, err
 	}
-	return h.repo.CountFacets(ctx, ListArgs{
+	return h.repo.CountFacets(auth.WithActingTenant(ctx, tenantID), ListArgs{
 		TenantID: tenantID, State: in.State, Filter: in.Filter, Facets: in.Facets,
 		Initiator: initiator, HideDismissed: in.Mine && !in.IncludeDismissed,
 	})
@@ -273,7 +300,7 @@ func (h *Handler) ListOperations(ctx context.Context, in ListInput) ([]Operation
 		}
 		afterID = id
 	}
-	page, next, err := h.repo.List(ctx, ListArgs{
+	page, next, err := h.repo.List(auth.WithActingTenant(ctx, tenantID), ListArgs{
 		TenantID: tenantID, State: state, AfterID: afterID, PageSize: pageSize,
 		Filter: filter, NewestFirst: newestFirst, Facets: in.Facets,
 		Initiator: initiator, HideDismissed: mine && !in.IncludeDismissed,
@@ -436,7 +463,7 @@ func callerSubject(ctx context.Context) (string, error) {
 // caller's view — the operations stay, listed to everyone else — so reading
 // operations is the permission it asks for.
 func (h *Handler) DismissOperations(ctx context.Context, ids []uuid.UUID) (int64, error) {
-	tenantID, err := auth.TenantFromContext(ctx)
+	tenantID, err := auth.EffectiveTenant(ctx)
 	if err != nil {
 		return 0, connect.NewError(connect.CodeUnauthenticated, err.Error()).WithCause(err)
 	}

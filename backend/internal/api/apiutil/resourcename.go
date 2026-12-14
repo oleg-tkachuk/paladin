@@ -97,3 +97,45 @@ func ParseOperationName(name string) (uuid.UUID, error) {
 	}
 	return uuid.Parse(name)
 }
+
+// operationsSegment names the operation collection, under a tenant or not.
+const operationsSegment = "operations/"
+
+// ParseOperationResource parses an operation's resource name in either form:
+// "operations/{id}", an operation of the caller's own tenant, or
+// "tenants/{tenant_id}/operations/{id}", one of the tenant it names. tenant is
+// uuid.Nil for the bare form. The tenant is a UUID: an operation's name is a
+// handle a submitter is given back, never typed, so no slug is accepted.
+func ParseOperationResource(name string) (tenant, id uuid.UUID, err error) {
+	rest := name
+	if after, ok := strings.CutPrefix(name, TenantNamePrefix); ok {
+		t, op, found := strings.Cut(after, "/")
+		if !found {
+			return uuid.Nil(), uuid.Nil(), fmt.Errorf("invalid operation name %q", name)
+		}
+		if tenant, err = uuid.Parse(t); err != nil {
+			return uuid.Nil(), uuid.Nil(), fmt.Errorf("invalid operation name %q: tenant: %w", name, err)
+		}
+		rest = op
+	}
+	body, ok := strings.CutPrefix(rest, operationsSegment)
+	if !ok || body == "" {
+		return uuid.Nil(), uuid.Nil(), fmt.Errorf("invalid operation name %q", name)
+	}
+	if id, err = uuid.Parse(body); err != nil {
+		return uuid.Nil(), uuid.Nil(), fmt.Errorf("invalid operation name %q: %w", name, err)
+	}
+	return tenant, id, nil
+}
+
+// OperationName is the resource name of operation id, which belongs to
+// tenant, as a caller of tenant own is given it: "operations/{id}" in its own
+// tenant, "tenants/{tenant}/operations/{id}" in another. The qualified form is
+// what lets a platform admin read and cancel a batch it ran on another
+// tenant's collection: the bare name resolves in the caller's own tenant.
+func OperationName(own, tenant, id uuid.UUID) string {
+	if tenant == uuid.Nil() || tenant == own {
+		return operationsSegment + id.String()
+	}
+	return TenantNamePrefix + tenant.String() + "/" + operationsSegment + id.String()
+}
