@@ -36,24 +36,24 @@ env:
   # and sdk/go/go.mod, or it refuses to load the config. Bumping go.mod
   # means checking this.
   # renovate: datasource=github-releases depName=golangci/golangci-lint
-  GOLANGCI_LINT_VERSION: "v2.15.0"
+  GOLANGCI_LINT_VERSION: "v2.16.0"
   # renovate: datasource=github-releases depName=bufbuild/buf
   BUF_VERSION: "1.76.0"
   # The codegen gates normalise generated imports with goimports when it is on
   # PATH, and the committed stubs are normalised. Without it the check
   # regenerates with the plugin's own grouping and reports every file stale.
   # renovate: datasource=go depName=golang.org/x/tools
-  GOIMPORTS_VERSION: "v0.53.0"
+  GOIMPORTS_VERSION: "v0.54.0"
   # renovate: datasource=github-releases depName=helm/helm
   HELM_VERSION: "v4.3.3"
   # renovate: datasource=github-releases depName=aquasecurity/trivy
   TRIVY_VERSION: "v0.77.0"
   # renovate: datasource=github-releases depName=hadolint/hadolint
-  HADOLINT_VERSION: "v2.15.1"
+  HADOLINT_VERSION: "v2.16.1"
   # renovate: datasource=github-releases depName=prometheus/prometheus
-  PROMETHEUS_VERSION: "v3.16.0"
+  PROMETHEUS_VERSION: "v3.17.0"
   # renovate: datasource=github-releases depName=mikefarah/yq
-  YQ_VERSION: "v4.54.3"
+  YQ_VERSION: "v4.55.1"
   # The Python the sdk group's own tests run on, rather than whatever the
   # runner ships (3.14 on ubuntu-26.04). The newest one biscuit-python has a
   # wheel for, so the attenuation tests run here instead of skipping; the
@@ -66,7 +66,7 @@ env:
   # renovate: datasource=go depName=github.com/rhysd/actionlint
   ACTIONLINT_VERSION: "v1.7.12"
   # renovate: datasource=github-releases depName=astral-sh/uv
-  UV_VERSION: "0.13.13"
+  UV_VERSION: "0.13.15"
   # renovate: datasource=pypi depName=zizmor
   ZIZMOR_VERSION: "1.33.1"
   # The stack gate mints its dev token with `step` (task backend:auth:mint-token).
