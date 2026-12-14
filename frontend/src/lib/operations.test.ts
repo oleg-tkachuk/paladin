@@ -247,6 +247,9 @@ describe("operationId", () => {
   it("is the whole name when it is not in the collection", () => {
     expect(operationId({ name: "0199-ab" })).toBe("0199-ab");
   });
+  it("drops the tenant of another tenant's operation", () => {
+    expect(operationId({ name: "tenants/t-1/operations/0199-ab" })).toBe("0199-ab");
+  });
 });
 
 describe("operationColumns", () => {

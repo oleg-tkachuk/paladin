@@ -148,3 +148,56 @@ func TestTenantInResourceName(t *testing.T) {
 		})
 	}
 }
+
+func TestParseOperationResource(t *testing.T) {
+	tenant, op := uuid.New(), uuid.New()
+	cases := []struct {
+		in         string
+		wantTenant uuid.UUID
+		ok         bool
+	}{
+		{"operations/" + op.String(), uuid.Nil(), true},
+		{"tenants/" + tenant.String() + "/operations/" + op.String(), tenant, true},
+		{op.String(), uuid.Nil(), false},
+		{"operations/", uuid.Nil(), false},
+		{"operations/nope", uuid.Nil(), false},
+		{"tenants/" + tenant.String(), uuid.Nil(), false},
+		{"tenants/" + tenant.String() + "/operations/", uuid.Nil(), false},
+		{"tenants/acme/operations/" + op.String(), uuid.Nil(), false},
+		{"tenants/" + tenant.String() + "/collections/" + op.String(), uuid.Nil(), false},
+	}
+	for _, tc := range cases {
+		gotTenant, gotID, err := ParseOperationResource(tc.in)
+		if !tc.ok {
+			if err == nil {
+				t.Errorf("%q: accepted", tc.in)
+			}
+			continue
+		}
+		if err != nil || gotID != op || gotTenant != tc.wantTenant {
+			t.Errorf("%q = %v, %v, %v; want %v, %v", tc.in, gotTenant, gotID, err, tc.wantTenant, op)
+		}
+	}
+}
+
+// The name a caller is given parses back to the tenant and id it was made
+// from: bare in the caller's own tenant, qualified in another.
+func TestOperationNameRoundTrips(t *testing.T) {
+	own, other, op := uuid.New(), uuid.New(), uuid.New()
+	if got, want := OperationName(own, own, op), "operations/"+op.String(); got != want {
+		t.Errorf("own tenant = %q, want %q", got, want)
+	}
+	name := OperationName(own, other, op)
+	if want := "tenants/" + other.String() + "/operations/" + op.String(); name != want {
+		t.Errorf("another tenant = %q, want %q", name, want)
+	}
+	tenant, id, err := ParseOperationResource(name)
+	if err != nil || tenant != other || id != op {
+		t.Errorf("parsed %q = %v, %v, %v", name, tenant, id, err)
+	}
+	// The data plane's interceptor acts on the tenant a name carries
+	// (middleware.ActOnNamedTenant): it must find this one.
+	if got, ok := TenantInResourceName(name); !ok || got != other {
+		t.Errorf("TenantInResourceName(%q) = %v, %v", name, got, ok)
+	}
+}

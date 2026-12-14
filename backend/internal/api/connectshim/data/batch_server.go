@@ -7,7 +7,9 @@ import (
 
 	commonpb "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 
+	"github.com/oleg-tkachuk/paladin/backend/internal/api/apiutil"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/batchh"
+	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
 	pb "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1"
 	"github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1/paladindatav1connect"
 )
@@ -39,7 +41,7 @@ func (s *BatchServer) BatchDeleteObjects(ctx context.Context, req *pb.BatchDelet
 		return nil, err
 	}
 	return &pb.Operation{
-		Name:  fmt.Sprintf("operations/%s", opID),
+		Name:  submittedOperationName(ctx, opID),
 		Type:  batchh.OpBatchDelete,
 		State: commonpb.OperationState_OPERATION_STATE_PENDING,
 	}, nil
@@ -70,7 +72,7 @@ func (s *BatchServer) BatchCopyObjects(ctx context.Context, req *pb.BatchCopyObj
 		return nil, err
 	}
 	return &pb.Operation{
-		Name:  fmt.Sprintf("operations/%s", opID),
+		Name:  submittedOperationName(ctx, opID),
 		Type:  batchh.OpBatchCopy,
 		State: commonpb.OperationState_OPERATION_STATE_PENDING,
 	}, nil
@@ -95,7 +97,7 @@ func (s *BatchServer) BatchRestoreObjects(ctx context.Context, req *pb.BatchRest
 		return nil, err
 	}
 	return &pb.Operation{
-		Name:  fmt.Sprintf("operations/%s", opID),
+		Name:  submittedOperationName(ctx, opID),
 		Type:  batchh.OpBatchRestoreObjects,
 		State: commonpb.OperationState_OPERATION_STATE_PENDING,
 	}, nil
@@ -122,7 +124,7 @@ func (s *BatchServer) BatchUpdateTags(ctx context.Context, req *pb.BatchUpdateTa
 		return nil, err
 	}
 	return &pb.Operation{
-		Name:  fmt.Sprintf("operations/%s", opID),
+		Name:  submittedOperationName(ctx, opID),
 		Type:  batchh.OpBatchUpdateTags,
 		State: commonpb.OperationState_OPERATION_STATE_PENDING,
 	}, nil
@@ -146,4 +148,17 @@ func resolveObjectIDs(ctx context.Context, sel *pb.ObjectSelector) ([]uuid.UUID,
 		out = append(out, uuid.MustParse(idStr))
 	}
 	return out, nil
+}
+
+// submittedOperationName is the name a batch's submitter reads its operation
+// back by. The operation belongs to the tenant the request acted on, which for
+// a platform admin running a batch on another tenant's collection is that
+// tenant: the name then carries it, so GetOperation and CancelOperation find
+// the row instead of looking in the admin's own tenant.
+func submittedOperationName(ctx context.Context, opID uuid.UUID) string {
+	tenant, err := auth.EffectiveTenant(ctx)
+	if err != nil {
+		return apiutil.OperationName(uuid.Nil(), uuid.Nil(), opID)
+	}
+	return operationNameFor(ctx, tenant, opID)
 }

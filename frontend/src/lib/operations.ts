@@ -88,7 +88,10 @@ export const OP_BATCH_UPDATE_TAGS = "BatchUpdateTags";
 export const OP_BATCH_RESTORE = "BatchRestoreObjects";
 
 /** What op does, in words: the type, sharpened by what its request asked. */
-/** The collection an operation's resource name sits in: operations/{id}. */
+/**
+ * The collection an operation's resource name sits in: operations/{id}, or
+ * tenants/{t}/operations/{id} for another tenant's.
+ */
 export const OPERATIONS_COLLECTION = "operations/";
 
 /**
@@ -96,8 +99,10 @@ export const OPERATIONS_COLLECTION = "operations/";
  * row has room for, the full name being on its record.
  */
 export function operationId(op: Pick<Operation, "name">): string {
-  return op.name.startsWith(OPERATIONS_COLLECTION)
-    ? op.name.slice(OPERATIONS_COLLECTION.length)
+  // Another tenant's operation is named tenants/{t}/operations/{id}.
+  const at = op.name.lastIndexOf(OPERATIONS_COLLECTION);
+  return at === 0 || (at > 0 && op.name[at - 1] === "/")
+    ? op.name.slice(at + OPERATIONS_COLLECTION.length)
     : op.name;
 }
 
