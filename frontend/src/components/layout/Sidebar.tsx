@@ -286,11 +286,12 @@ const navigationGroups: Array<{
 // same 14px the name looked the smaller of the two.
 export const BRAND_NAME_CLASS = "block text-base font-semibold tracking-tight";
 
-// A group's label (CORE, MANAGEMENT, …). text-sm is a size cn() keeps:
-// text-tiny here was dropped as a colour clash with text-muted-foreground,
-// and the label rendered at the inherited 16px, above its own items.
+// A group's label (CORE, MANAGEMENT, …): a quiet eyebrow a size below its
+// items, so the items lead. text-xs is a size cn() keeps: text-tiny here was
+// dropped as a colour clash with text-muted-foreground, and the label
+// rendered at the inherited 16px, above its own items.
 export const GROUP_LABEL_CLASS =
-  "px-2 pb-1.5 text-sm font-semibold uppercase tracking-wider text-muted-foreground";
+  "px-2 pb-2 text-xs font-medium uppercase tracking-widest text-muted-foreground/80";
 
 export function visibleNavigationGroups(roles: readonly string[] | null) {
   if (roles === null || canUseAdminPlane(roles)) return navigationGroups;
@@ -439,7 +440,7 @@ function SidebarBody({
               <Link href="/" className={BRAND_NAME_CLASS}>
                 Paladin
               </Link>
-              <div className="text-sm font-medium uppercase tracking-wider text-muted-foreground">
+              <div className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
                 Control Plane
               </div>
             </div>
@@ -594,15 +595,15 @@ function SidebarBody({
               collapsed && "justify-center w-full",
             )}
           >
-            <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground group-hover/me:bg-primary group-hover/me:text-primary-foreground">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground group-hover/me:bg-primary group-hover/me:text-primary-foreground">
               {initials}
             </div>
             {!collapsed && (
               <div className="min-w-0">
-                <div className="truncate text-xs font-medium">
+                <div className="truncate text-sm font-medium">
                   {displayName}
                 </div>
-                <div className="truncate text-sm text-muted-foreground">
+                <div className="truncate text-xs text-muted-foreground">
                   {user?.roles?.[0] || (user ? "no role" : "not signed in")}
                 </div>
               </div>

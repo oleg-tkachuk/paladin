@@ -295,9 +295,8 @@ export default function BucketCollectionsPage() {
                         <TableCell className="text-right">
                           <Button
                             variant="ghost"
-                            size="sm"
+                            size="xs"
                             asChild
-                            className="h-7 text-xs"
                           >
                             <Link href={`${page}/objects`}>
                               <TagIcon className="size-3" />

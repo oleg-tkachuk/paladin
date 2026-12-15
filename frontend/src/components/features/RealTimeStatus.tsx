@@ -116,7 +116,7 @@ export function RealTimeStatus() {
     <Tooltip content={detail}>
       <div
         className={cn(
-          "hidden items-center gap-2 rounded-full border border-border/70 bg-muted/30 px-2.5 py-1 sm:inline-flex",
+          "hidden h-8 items-center gap-2 rounded-full border border-border/70 bg-muted/30 px-3 sm:inline-flex",
         )}
       >
         <span className="relative flex size-2">
@@ -132,7 +132,7 @@ export function RealTimeStatus() {
             className={cn("relative inline-flex size-2 rounded-full", meta.dot)}
           />
         </span>
-        <span className={cn("text-sm font-medium", meta.text)}>
+        <span className={cn("text-xs font-medium", meta.text)}>
           {meta.label}
         </span>
       </div>

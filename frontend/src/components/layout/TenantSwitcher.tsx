@@ -133,7 +133,7 @@ export const TenantSwitcher: React.FC = () => {
           type="button"
           aria-label={`${TENANT_SWITCHER_LABEL} — ${SIGNED_IN_TO.toLowerCase()} ${tenantLabel}`}
           className={cn(
-            "group inline-flex h-9 max-w-64 items-center gap-2 rounded-md border border-input bg-muted/40 px-3 text-left transition-colors",
+            "group inline-flex h-9 max-w-64 items-center gap-2 rounded-lg border border-input bg-muted/40 px-3 text-left transition-colors",
             "hover:bg-muted/60",
             FOCUS_RING,
             open && "ring-2 ring-ring",

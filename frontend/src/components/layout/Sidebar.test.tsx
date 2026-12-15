@@ -102,7 +102,7 @@ describe("visibleNavigationGroups", () => {
 // label came out larger than the items under it.
 describe("group label", () => {
   it("keeps a font size through cn()", () => {
-    expect(cn(GROUP_LABEL_CLASS).split(" ")).toContain("text-sm");
+    expect(cn(GROUP_LABEL_CLASS).split(" ")).toContain("text-xs");
   });
 });
 

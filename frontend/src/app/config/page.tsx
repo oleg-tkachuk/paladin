@@ -398,8 +398,7 @@ function SectionRows({
         </h2>
         <Button
           variant="ghost"
-          size="sm"
-          className="h-7 px-2 text-xs"
+          size="xs"
           onClick={onCopy}
           aria-label={`Copy section ${section.key}`}
         >

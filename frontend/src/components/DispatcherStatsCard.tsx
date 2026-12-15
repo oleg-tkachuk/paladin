@@ -45,8 +45,8 @@ export function DispatcherStatsCard() {
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
-        <CardTitle className="text-base" icon={SignalIcon} tone={IconTone.Info}>
+      <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+        <CardTitle className="text-sm" icon={SignalIcon} tone={IconTone.Info}>
           Event dispatcher
         </CardTitle>
         {data && (
@@ -66,7 +66,7 @@ export function DispatcherStatsCard() {
         ) : isLoading && !data ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : data && !data.available ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="py-4 text-center text-sm text-muted-foreground">
             Dispatcher stats are unavailable in this deployment.
           </p>
         ) : data ? (

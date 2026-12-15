@@ -56,13 +56,13 @@ export function QuotaAlertsWidget() {
         {isPending ? (
           <Skeleton className="h-12 w-full" />
         ) : error || !quotas ? (
-          <p className="py-4 text-center text-xs text-muted-foreground">
+          <p className="py-4 text-center text-sm text-muted-foreground">
             The quota census is unavailable.
           </p>
         ) : (
           <div className="space-y-2 py-2">
             {atLimit === 0 && near === 0 ? (
-              <p className="text-center text-xs text-muted-foreground">
+              <p className="text-center text-sm text-muted-foreground">
                 No quota is near its limit.
               </p>
             ) : (

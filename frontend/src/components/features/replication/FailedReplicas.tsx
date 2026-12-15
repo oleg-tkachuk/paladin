@@ -181,8 +181,7 @@ export function FailedReplicas({
                         <TableCell className="text-right">
                           <Button
                             variant="ghost"
-                            size="sm"
-                            className="h-7 text-xs"
+                            size="xs"
                             onClick={() => askOne(r)}
                             disabled={redriveBlocked !== null}
                             title={redriveBlocked ?? undefined}

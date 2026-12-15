@@ -51,12 +51,12 @@ export function MyOperationsWidget() {
         {operations.status === "loading" ? (
           <Skeleton className="h-12 w-full" />
         ) : operations.status === "unavailable" ? (
-          <p className="py-4 text-center text-xs text-muted-foreground">
+          <p className="py-4 text-center text-sm text-muted-foreground">
             Operations unavailable
             {operations.reason ? `: ${operations.reason}` : "."}
           </p>
         ) : ops.length === 0 ? (
-          <p className="py-4 text-center text-xs text-muted-foreground">
+          <p className="py-4 text-center text-sm text-muted-foreground">
             Nothing you started is running or recent.
           </p>
         ) : (

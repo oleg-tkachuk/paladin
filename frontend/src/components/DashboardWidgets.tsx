@@ -192,11 +192,11 @@ function RecentActivityWidget() {
             ))}
           </div>
         ) : error ? (
-          <p className="py-4 text-center text-xs text-muted-foreground">
+          <p className="py-4 text-center text-sm text-muted-foreground">
             Activity unavailable.
           </p>
         ) : rows.length === 0 ? (
-          <p className="py-4 text-center text-xs text-muted-foreground">
+          <p className="py-4 text-center text-sm text-muted-foreground">
             No recent activity.
           </p>
         ) : (
@@ -292,11 +292,11 @@ function FailedOpsWidget() {
         {loading ? (
           <Skeleton className="h-12 w-full" />
         ) : error ? (
-          <p className="py-4 text-center text-xs text-muted-foreground">
+          <p className="py-4 text-center text-sm text-muted-foreground">
             Operations unavailable.
           </p>
         ) : ops.length === 0 ? (
-          <p className="py-4 text-center text-xs text-muted-foreground">
+          <p className="py-4 text-center text-sm text-muted-foreground">
             No failures in the recent window.
           </p>
         ) : (
@@ -406,7 +406,7 @@ function BudgetAlertsWidget() {
           // The server says why — usually that capabilities are off in this
           // deployment. Saying it "may be disabled" was a guess shown even
           // when the cause was something else.
-          <div className="space-y-1 py-2 text-center text-xs text-muted-foreground">
+          <div className="space-y-1 py-2 text-center text-sm text-muted-foreground">
             <p>Summary unavailable: {errorMessage(error)}</p>
             <a
               href={CAPABILITIES_DOCS_URL}
@@ -418,7 +418,7 @@ function BudgetAlertsWidget() {
             </a>
           </div>
         ) : rows.length === 0 ? (
-          <p className="py-4 text-center text-xs text-muted-foreground">
+          <p className="py-4 text-center text-sm text-muted-foreground">
             No tenants are approaching their cap.
           </p>
         ) : (
