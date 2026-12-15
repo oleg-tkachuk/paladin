@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -35,7 +36,16 @@ func TestSingleCredentials(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			call := callProbe(t.Context(), []connect.ServerInterceptor{SingleCredentials()}, tc.pairs...)
+			// The client sees the code and message only: a transport drops the
+			// cause, so the refusal is read where the server returns it.
+			var refused error
+			record := func(next connect.ServerFunc) connect.ServerFunc {
+				return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) error {
+					refused = next(ctx, spec, stream)
+					return refused
+				}
+			}
+			call := callProbe(t.Context(), []connect.ServerInterceptor{record, SingleCredentials()}, tc.pairs...)
 			if tc.refused == nil {
 				if !call.reached() || call.err != nil {
 					t.Fatalf("refused: %v", call.err)
@@ -45,8 +55,8 @@ func TestSingleCredentials(t *testing.T) {
 			if call.reached() {
 				t.Fatal("reached the handler")
 			}
-			if connect.CodeOf(call.err) != connect.CodeInvalidArgument || !errors.Is(call.err, tc.refused) {
-				t.Errorf("err = %v (%s), want InvalidArgument wrapping %v", call.err, connect.CodeOf(call.err), tc.refused)
+			if connect.CodeOf(call.err) != connect.CodeInvalidArgument || !errors.Is(refused, tc.refused) {
+				t.Errorf("err = %v (%s), server = %v; want InvalidArgument wrapping %v", call.err, connect.CodeOf(call.err), refused, tc.refused)
 			}
 		})
 	}
