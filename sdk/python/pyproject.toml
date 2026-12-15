@@ -13,7 +13,7 @@ dependencies = [
     # range stops at the next one. CI tests the floor. connect-python's
     # successor (connect-py); its stubs target google.protobuf through the
     # generator's protobuf=google option, so consumers keep those messages.
-    "connectrpc>=0.13,<0.14",
+    "connectrpc>=0.14,<0.15",
     # connectrpc's own Protobuf runtime, which errors.py imports as well.
     # connectrpc 0.13 is the first to import under 0.7, which moved the
     # well-known types (connectrpc/connect-py#423). Pre-1.0: the range stops
@@ -62,7 +62,7 @@ biscuit = ["biscuit-python>=0.4.0,<0.5; python_version < '3.14'"]
 dev = [
     "opentelemetry-sdk==1.46.1",
     # RPC spans through Client(interceptors=...), which the README documents.
-    "connectrpc-otel==0.3.0",
+    "connectrpc-otel==0.4.0",
     "cryptography==50.0.2",
     # The testing extra, which FakePaladin needs.
     "protovalidate==2.2.0",
@@ -77,7 +77,7 @@ dev = [
     # newest release still generating for protobuf 6. A newer one would lock
     # out every protobuf-6 environment.
     "grpcio-tools==1.81.1",
-    "protoc-gen-connectrpc==0.13.0",
+    "protoc-gen-connectrpc==0.14.0",
     "pyright==1.1.414",
     "pytest==9.2.0",
     "ruff==0.17.7",

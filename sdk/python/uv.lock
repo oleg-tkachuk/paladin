@@ -138,29 +138,30 @@ wheels = [
 
 [[package]]
 name = "connectrpc"
-version = "0.13.0"
+version = "0.14.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "protobuf-py" },
     { name = "pyqwest" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/2f/7e/7ce9258389404c503f55b0c9434775c8a527e6fae62c48cb70b7e1ad486f/connectrpc-0.13.0.tar.gz", hash = "sha256:999d39d016a5bfaceefdbe943b9cfd669dfdf54efb8ccb0c6ed9ae9edee35fad", size = 61241, upload-time = "2026-10-25T01:32:49.126Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f8/96/b2b366c0971f5c60dc8d684653b2f102f6b3bdf8b9e4d0f5ba0eb3d78e95/connectrpc-0.14.0.tar.gz", hash = "sha256:e5f106faddf874206f13deb3fd78d11190c4518eff3640c5e1756a001ba35b38", size = 75988, upload-time = "2026-12-10T16:18:51.822Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/02/68/b66df1d7e47db4ef60c5aa968bd45470898513363df6e3e87ea7bc7033c8/connectrpc-0.13.0-py3-none-any.whl", hash = "sha256:21e3839e6745606c72098a2e50b4d52c82dd2c4e21c0e75fbd7b9413548572fd", size = 76066, upload-time = "2026-10-25T01:32:45.827Z" },
+    { url = "https://files.pythonhosted.org/packages/10/82/95f3096a717791d05a38ec703ce7ec2fd5d272fd7d9d9396018cf8397459/connectrpc-0.14.0-py3-none-any.whl", hash = "sha256:ee253ff430f3b46192caf18fe4ef8379dbc41175e52871aba1f5e6a50b31b5f4", size = 93512, upload-time = "2026-12-10T16:18:49.419Z" },
 ]
 
 [[package]]
 name = "connectrpc-otel"
-version = "0.3.0"
+version = "0.4.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "opentelemetry-api" },
     { name = "opentelemetry-instrumentation" },
+    { name = "wrapt" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/0c/22/224091f2cbae7cef1e0d0661bb67a43e8450584584bbfe97061c19b48c7c/connectrpc_otel-0.3.0.tar.gz", hash = "sha256:721c87666c4022557800e401aa262638530b50152683a47477f2436986bd8647", size = 10325, upload-time = "2026-10-25T01:36:30.155Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/29/d2/1a59feeb0df2568e4483ea3c342684d04fb7ff6ea465619848cd15b923e6/connectrpc_otel-0.4.0.tar.gz", hash = "sha256:0333fb813e1395147d54320fc658ff17765aeda5a8102e8c3987bf44ee94b29e", size = 10961, upload-time = "2026-12-14T06:18:13.178Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/fe/40/f1dff3ddbbef30e121bb20158216f0a3e420f82e4f69042032bba1c87780/connectrpc_otel-0.3.0-py3-none-any.whl", hash = "sha256:4cced497ceaab4c75486d778743bdebdb99dab7c5ba56b5320ea83f37293b1e1", size = 11625, upload-time = "2026-10-25T01:36:28.965Z" },
+    { url = "https://files.pythonhosted.org/packages/69/64/86c644f8eb4fa9a9f593ebfcb758158f2ae22969803b4adc86f7f33d9203/connectrpc_otel-0.4.0-py3-none-any.whl", hash = "sha256:4d63096fc2a0541cd5295437fbc447f9dd7cc3a5ae4a9dfb9c8d533dd2b0e3ab", size = 12247, upload-time = "2026-12-14T06:18:12.139Z" },
 ]
 
 [[package]]
@@ -534,7 +535,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "biscuit-python", marker = "python_full_version < '3.14' and extra == 'biscuit'", specifier = ">=0.4.0,<0.5" },
-    { name = "connectrpc", specifier = ">=0.13,<0.14" },
+    { name = "connectrpc", specifier = ">=0.14,<0.15" },
     { name = "cryptography", marker = "extra == 'dpop'", specifier = ">=41" },
     { name = "cryptography", marker = "extra == 'tls'", specifier = ">=41" },
     { name = "google-crc32c", marker = "extra == 'crc32c'", specifier = ">=1.9.0,<2" },
@@ -550,13 +551,13 @@ provides-extras = ["biscuit", "crc32c", "dpop", "testing", "tls"]
 [package.metadata.requires-dev]
 dev = [
     { name = "biscuit-python", marker = "python_full_version < '3.14'", specifier = "==0.4.0" },
-    { name = "connectrpc-otel", specifier = "==0.3.0" },
+    { name = "connectrpc-otel", specifier = "==0.4.0" },
     { name = "cryptography", specifier = "==50.0.2" },
     { name = "google-crc32c", specifier = "==1.9.1" },
     { name = "grpcio-tools", specifier = "==1.81.1" },
     { name = "httpcore", extras = ["http2", "asyncio"], specifier = "==1.0.9" },
     { name = "opentelemetry-sdk", specifier = "==1.46.1" },
-    { name = "protoc-gen-connectrpc", specifier = "==0.13.0" },
+    { name = "protoc-gen-connectrpc", specifier = "==0.14.0" },
     { name = "protovalidate", specifier = "==2.2.0" },
     { name = "pyright", specifier = "==1.1.414" },
     { name = "pytest", specifier = "==9.2.0" },
@@ -671,14 +672,15 @@ wheels = [
 
 [[package]]
 name = "protoc-gen-connectrpc"
-version = "0.13.0"
+version = "0.14.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
+    { name = "connectrpc" },
     { name = "protobuf-py" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f9/50/b13220a49a32536618cbf57b898e71aa215bee908a6fa6b593ca417dbb50/protoc_gen_connectrpc-0.13.0.tar.gz", hash = "sha256:f281e62e94c50770aa7dd3b60495773b7660059a902411ad3366b39c87ec58b7", size = 10300, upload-time = "2026-10-25T01:32:50.305Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/fd/f3/6e8235ef07f9725736528c59e2d9c02cc2195aeea8b8dee773f7a71f6b15/protoc_gen_connectrpc-0.14.0.tar.gz", hash = "sha256:59f01898dbe0d4b1e540242d6bc84fdfeb6cdd8e07a4fe286e45dff1b2f3db5c", size = 10509, upload-time = "2026-12-10T16:18:52.727Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d5/79/75c1ece6faa474fc6c9bf916952900f994e811ae084d9a9fe1a52ddaf7f1/protoc_gen_connectrpc-0.13.0-py3-none-any.whl", hash = "sha256:a1224a25fc4d73e7910cb29b9d76c8acf42b922b45e7f74bfd069f1a15f55558", size = 11154, upload-time = "2026-10-25T01:32:47.798Z" },
+    { url = "https://files.pythonhosted.org/packages/45/10/c21e29086f447ea55e35925e8580369a42d2ab775a8f3d68c101a7716b66/protoc_gen_connectrpc-0.14.0-py3-none-any.whl", hash = "sha256:7c727f15f69040e54b30c03dc59d3a46c44ed37bcc48fe3197faf9333bc975f2", size = 11320, upload-time = "2026-12-10T16:18:50.762Z" },
 ]
 
 [[package]]
