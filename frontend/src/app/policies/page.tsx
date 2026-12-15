@@ -552,14 +552,12 @@ export default function PoliciesPage() {
                 <Confirmation shown={saved}>Saved</Confirmation>
                 <Button
                   variant="outline"
-                  size="sm"
                   onClick={handleValidate}
                   disabled={validating || !policyText}
                 >
                   {validating ? "Validating…" : "Validate"}
                 </Button>
                 <Button
-                  size="sm"
                   onClick={handleSave}
                   disabled={saving || !target || hasErrors || policyFailed}
                 >

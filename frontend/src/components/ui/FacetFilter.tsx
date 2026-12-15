@@ -56,7 +56,6 @@ export function FacetFilter({
       <DropdownMenuTrigger asChild>
         <Button
           variant={active ? "secondary" : "outline"}
-          size="sm"
           aria-label={
             active
               ? `Filter by ${label.toLowerCase()}, ${selected.length} chosen`

@@ -92,7 +92,7 @@ export function TopBar({ onMenuToggle }: TopBarProps) {
         type="button"
         onClick={openCommand}
         className={cn(
-          "group inline-flex h-9 min-w-0 flex-1 max-w-md items-center gap-2 rounded-md border border-input bg-muted/40 px-3 text-left text-sm text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground",
+          "group inline-flex h-9 min-w-0 flex-1 max-w-md items-center gap-2 rounded-lg border border-input bg-muted/40 px-3 text-left text-sm text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground",
           FOCUS_RING,
         )}
       >
@@ -100,7 +100,7 @@ export function TopBar({ onMenuToggle }: TopBarProps) {
         {/* Below sm the trigger shrinks to its icon; the label stays as its
             accessible name. */}
         <span className="truncate max-sm:sr-only">Search anything…</span>
-        <kbd className="ml-auto hidden items-center gap-0.5 rounded border bg-background px-1.5 font-mono text-sm font-medium text-muted-foreground sm:inline-flex">
+        <kbd className="ml-auto hidden items-center gap-0.5 rounded border bg-background px-1.5 font-mono text-xs font-medium text-muted-foreground sm:inline-flex">
           ⌘K
         </kbd>
       </button>

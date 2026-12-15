@@ -220,8 +220,7 @@ export function BackgroundOpsDrawer() {
             <div className="flex items-center gap-1">
               <Button
                 variant="ghost"
-                size="sm"
-                className="h-8 px-2 text-xs"
+                size="xs"
                 disabled={finished === 0}
                 onClick={() => void dismiss([])}
               >
@@ -253,11 +252,11 @@ export function BackgroundOpsDrawer() {
               <Button
                 key={f.value}
                 type="button"
-                size="sm"
+                size="xs"
                 variant={f.value === filter ? "secondary" : "ghost"}
                 aria-pressed={f.value === filter}
                 onClick={() => setFilter(f.value)}
-                className="h-7 gap-1.5 px-2 text-xs"
+                className="gap-1.5"
               >
                 {f.label}{" "}
                 <span className="tabular-nums text-muted-foreground">

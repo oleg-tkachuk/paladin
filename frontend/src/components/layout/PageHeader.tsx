@@ -48,7 +48,10 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
       {showBreadcrumbs && (
         <div className="flex items-center justify-between gap-3">
           <Breadcrumbs />
-          <ScopeBadge />
+          {/* ml-auto keeps the badge right where there are no crumbs (/). */}
+          <div className="ml-auto">
+            <ScopeBadge />
+          </div>
         </div>
       )}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
