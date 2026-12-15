@@ -32,8 +32,12 @@ const (
 // plane is self-contained for client codegen.
 type Operation struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Type  string                 `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`
+	// Resource name: "operations/{operation_id}" for an operation of the
+	// caller's own tenant, "tenants/{tenant_id}/operations/{operation_id}" for
+	// one a platform admin ran on another tenant's collection. Read it back as
+	// given; never rebuild it from the id.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Type string `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`
 	// Progress of the operation: a google.protobuf.Struct of the latest
 	// {processed, total} the worker reported, absent until its first report.
 	// processed is a lower bound — reports are throttled to about one a second.

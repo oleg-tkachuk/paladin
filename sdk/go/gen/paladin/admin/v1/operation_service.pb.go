@@ -30,7 +30,10 @@ const (
 
 type Operation struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Resource name: "operations/{operation_id}".
+	// Resource name: "operations/{operation_id}" for an operation of the
+	// caller's own tenant, "tenants/{tenant_id}/operations/{operation_id}" for
+	// one of another tenant's. Read it back as given; never rebuild it from the
+	// id.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Type string `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`
 	// Progress of the operation: a google.protobuf.Struct of the latest

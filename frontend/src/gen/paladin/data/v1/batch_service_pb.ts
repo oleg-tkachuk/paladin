@@ -53,6 +53,11 @@ export const file_paladin_data_v1_batch_service: GenFile =
  */
 export type Operation = Message<"paladin.data.v1.Operation"> & {
   /**
+   * Resource name: "operations/{operation_id}" for an operation of the
+   * caller's own tenant, "tenants/{tenant_id}/operations/{operation_id}" for
+   * one a platform admin ran on another tenant's collection. Read it back as
+   * given; never rebuild it from the id.
+   *
    * @generated from field: string name = 1;
    */
   name: string;
