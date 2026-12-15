@@ -61,7 +61,10 @@ export const file_paladin_admin_v1_operation_service: GenFile =
  */
 export type Operation = Message<"paladin.admin.v1.Operation"> & {
   /**
-   * Resource name: "operations/{operation_id}".
+   * Resource name: "operations/{operation_id}" for an operation of the
+   * caller's own tenant, "tenants/{tenant_id}/operations/{operation_id}" for
+   * one of another tenant's. Read it back as given; never rebuild it from the
+   * id.
    *
    * @generated from field: string name = 1;
    */
