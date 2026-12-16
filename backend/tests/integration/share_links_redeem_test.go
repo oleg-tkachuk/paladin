@@ -216,7 +216,8 @@ func (p *sharePlane) call(ctx context.Context) context.Context {
 // the path it is redeemed at.
 func (p *sharePlane) create(t *testing.T, downloads int64) (*pbdata.ShareLink, string) {
 	t.Helper()
-	resp, err := p.links.CreateShareLink(p.call(context.Background()), &pbdata.CreateShareLinkRequest{
+	ctx := withIdempotencyKey(p.call(context.Background()), uuid.NewV7().String())
+	resp, err := p.links.CreateShareLink(ctx, &pbdata.CreateShareLinkRequest{
 		Object: p.object, Ttl: durationpb.New(time.Hour),
 		DownloadCeiling: &pbdata.CreateShareLinkRequest_MaxDownloads{MaxDownloads: downloads},
 	})
@@ -242,23 +243,31 @@ func (p *sharePlane) get(t *testing.T, name string) *pbdata.ShareLink {
 // noRedirect answers a redirect with the redirect itself.
 var noRedirect = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
-// redeem POSTs the link on the share host, as its interstitial does.
-func (p *sharePlane) redeem(t *testing.T, path string) *http.Response {
+// redeemed is what a redemption answered: its status and, for a redirect,
+// where to.
+type redeemed struct {
+	status   int
+	location string
+}
+
+// redeem POSTs the link on the share host, as its interstitial does. A
+// request that fails reports status 0.
+func (p *sharePlane) redeem(t *testing.T, path string) redeemed {
 	t.Helper()
 	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, p.srv.URL+path, nil)
 	if err != nil {
 		t.Error(err)
-		return nil
+		return redeemed{}
 	}
 	req.Host = shareHost
 	resp, err := noRedirect.Do(req)
 	if err != nil {
 		t.Error(err)
-		return nil
+		return redeemed{}
 	}
+	defer resp.Body.Close()
 	_, _ = io.Copy(io.Discard, resp.Body)
-	_ = resp.Body.Close()
-	return resp
+	return redeemed{status: resp.StatusCode, location: resp.Header.Get("Location")}
 }
 
 func TestShareLinkRedeemsTheObjectsBytes(t *testing.T) {
@@ -266,10 +275,10 @@ func TestShareLinkRedeemsTheObjectsBytes(t *testing.T) {
 	link, path := p.create(t, 1)
 
 	resp := p.redeem(t, path)
-	if resp == nil || resp.StatusCode != http.StatusFound {
-		t.Fatalf("redeem: %v, want 302", resp)
+	if resp.status != http.StatusFound {
+		t.Fatalf("redeem: %d, want 302", resp.status)
 	}
-	get, err := http.NewRequestWithContext(context.Background(), http.MethodGet, resp.Header.Get("Location"), nil)
+	get, err := http.NewRequestWithContext(context.Background(), http.MethodGet, resp.location, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,8 +291,8 @@ func TestShareLinkRedeemsTheObjectsBytes(t *testing.T) {
 	if got.StatusCode != http.StatusOK || !bytes.Equal(body, p.body) {
 		t.Fatalf("presigned GET: %d, %d bytes; want 200 and the %d stored", got.StatusCode, len(body), len(p.body))
 	}
-	if again := p.redeem(t, path); again == nil || again.StatusCode != http.StatusGone {
-		t.Fatalf("second redemption of a one-download link: %v, want 410", again)
+	if again := p.redeem(t, path); again.status != http.StatusGone {
+		t.Fatalf("second redemption of a one-download link: %d, want 410", again.status)
 	}
 	if l := p.get(t, link.GetName()); l.GetDownloads() != 1 || l.GetState() != pbdata.ShareLinkState_SHARE_LINK_STATE_EXHAUSTED {
 		t.Fatalf("after its download: %d downloads, %s", l.GetDownloads(), l.GetState())
@@ -304,11 +313,10 @@ func TestConcurrentRedemptionsServeTheCeilingExactly(t *testing.T) {
 	for range racers {
 		wg.Go(func() {
 			<-start
-			if resp := p.redeem(t, path); resp != nil {
-				mu.Lock()
-				codes[resp.StatusCode]++
-				mu.Unlock()
-			}
+			resp := p.redeem(t, path)
+			mu.Lock()
+			codes[resp.status]++
+			mu.Unlock()
 		})
 	}
 	close(start)
@@ -342,12 +350,12 @@ func TestTenantBudgetStopsDownloads(t *testing.T) {
 	link, path := p.create(t, 5)
 
 	for i := range 2 {
-		if resp := p.redeem(t, path); resp == nil || resp.StatusCode != http.StatusFound {
-			t.Fatalf("download %d within the budget: %v, want 302", i+1, resp)
+		if resp := p.redeem(t, path); resp.status != http.StatusFound {
+			t.Fatalf("download %d within the budget: %d, want 302", i+1, resp.status)
 		}
 	}
-	if resp := p.redeem(t, path); resp == nil || resp.StatusCode != http.StatusServiceUnavailable {
-		t.Fatalf("download past the budget: %v, want 503", resp)
+	if resp := p.redeem(t, path); resp.status != http.StatusServiceUnavailable {
+		t.Fatalf("download past the budget: %d, want 503", resp.status)
 	}
 	if l := p.get(t, link.GetName()); l.GetDownloads() != 2 || l.GetState() != pbdata.ShareLinkState_SHARE_LINK_STATE_ACTIVE {
 		t.Fatalf("over budget: %d downloads, %s; want 2 and still active", l.GetDownloads(), l.GetState())
