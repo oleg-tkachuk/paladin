@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"go.uber.org/zap"
 
+	"github.com/oleg-tkachuk/limes"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/admindomain"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
@@ -63,6 +64,15 @@ func shareLimits(l config.ShareLimits) sharelink.Limits {
 	}
 }
 
+// sharePrice is limits.share.charge_per_download, or the per-request charge
+// when it is unset.
+func sharePrice(l config.ShareLimits, perRequest limes.Nanos) limes.Nanos {
+	if l.ChargePerDownload != nil {
+		return *l.ChargePerDownload
+	}
+	return perRequest
+}
+
 // buildShareLinks wires share links when features.share_links is on; nil
 // when it is off. It needs the capability subsystem: every link is a
 // capability.
@@ -87,6 +97,8 @@ func buildShareLinks(deps *SharedDeps, storage presignh.Storage, events worker.E
 		Store:       deps.Capability.Store,
 		Usage:       deps.Capability.Usage,
 		UsageReader: deps.Capability.Usage,
+		Spend:       deps.Capability.Usage,
+		Price:       sharePrice(cfg.Limits.Share, cfg.Capability.ChargePerRequestAmount),
 		Audience:    auth.AudienceData,
 		Unit:        cfg.Capability.Currency,
 		ActAs:       auth.WithActingTenant,

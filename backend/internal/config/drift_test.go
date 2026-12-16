@@ -359,6 +359,8 @@ var unsetKnobAllowlist = map[string]string{
 	"datastores.valkey.password_secret":           "secret ref; per-deploy, only with the valkey rate-limit backend",
 	"datastores.valkey.username":                  "per-deploy; empty is Valkey's default user",
 	"runtime.health_snapshot_token":               "secret; opt-in debug endpoint",
+	// Unset is a setting: a download costs what a request does.
+	"limits.share.charge_per_download": "unset falls back to capability.charge_per_request_amount",
 
 	// Built by the chart's ConfigMap template from the top-level `postgres`
 	// block, so they never appear under `config:` in values.yaml.

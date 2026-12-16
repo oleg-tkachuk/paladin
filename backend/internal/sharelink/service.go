@@ -187,9 +187,11 @@ type Capabilities interface {
 	IsRevoked(ctx context.Context, capabilityID uuid.UUID) (bool, error)
 	Downloads(ctx context.Context, capabilityID uuid.UUID) (int64, error)
 	// Admit charges one download against the link capability and every
-	// ancestor, idempotent on ref. limes.ErrRequestLimitExceeded at the
-	// ceiling; limes.ErrExpired and limes.ErrRevoked for a capability that
-	// no longer verifies.
+	// ancestor, idempotent on ref: its price against their budgets and the
+	// tenant's, then its count. limes.ErrRequestLimitExceeded at the
+	// count's ceiling; limes.ErrBudgetExceeded or
+	// limes.ErrTenantBudgetExceeded at a budget's; limes.ErrExpired and
+	// limes.ErrRevoked for a capability that no longer verifies.
 	Admit(ctx context.Context, capabilityID uuid.UUID, ref string) (Admission, error)
 }
 

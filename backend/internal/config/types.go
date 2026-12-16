@@ -336,6 +336,10 @@ type ShareLimits struct {
 	SessionWindow  time.Duration `yaml:"session_window" json:"session_window"`
 	MinThroughput  int64         `yaml:"min_throughput" json:"min_throughput"`
 	MaxActive      int64         `yaml:"max_active" json:"max_active"`
+	// ChargePerDownload is what a redemption charges the link's budget, and
+	// so every ancestor's and the tenant's. Unset: the capability's
+	// charge_per_request_amount.
+	ChargePerDownload *limes.Nanos `yaml:"charge_per_download,omitempty" json:"charge_per_download,omitempty"`
 }
 
 // Features are the opt-in features. Off is the shipped state.

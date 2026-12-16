@@ -204,6 +204,8 @@ type fakeCaps struct {
 	revoked  map[uuid.UUID]bool
 	refs     map[string]bool
 	rootsTTL []time.Duration
+	// broke refuses every charge as a tenant budget at its ceiling does.
+	broke bool
 }
 
 func newFakeCaps() *fakeCaps {
@@ -274,6 +276,9 @@ func (c *fakeCaps) Admit(_ context.Context, id uuid.UUID, ref string) (Admission
 	}
 	if c.refs[ref] {
 		return Admission{Count: c.count[id]}, nil
+	}
+	if c.broke {
+		return Admission{}, limes.ErrTenantBudgetExceeded
 	}
 	if m := c.max[id]; m > 0 && c.count[id] >= m {
 		return Admission{}, limes.ErrRequestLimitExceeded

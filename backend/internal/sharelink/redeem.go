@@ -31,7 +31,10 @@ const (
 	OutcomeNotFound  = "not_found"
 	OutcomeForbidden = "forbidden"
 	OutcomeLimited   = "rate_limited"
-	OutcomeFailed    = "failed"
+	// OutcomeOverBudget: the tenant's budget, or the share root's, cannot
+	// pay for another download.
+	OutcomeOverBudget = "over_budget"
+	OutcomeFailed     = "failed"
 )
 
 // SessionCookie names the download-session cookie.
@@ -345,6 +348,10 @@ func (h *Redeemer) charge(ctx context.Context, w http.ResponseWriter, r *http.Re
 		return gone(w, OutcomeExpired)
 	case errors.Is(err, limes.ErrRevoked):
 		return gone(w, OutcomeRevoked)
+	case errors.Is(err, limes.ErrBudgetExceeded), errors.Is(err, limes.ErrTenantBudgetExceeded):
+		// The link is not spent: it serves again once the budget allows.
+		http.Error(w, "temporarily unavailable", http.StatusServiceUnavailable)
+		return OutcomeOverBudget
 	case err != nil:
 		return h.failed(w, "charge share link download", err)
 	}
