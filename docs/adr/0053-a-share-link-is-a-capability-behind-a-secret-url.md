@@ -1,6 +1,7 @@
 # ADR-0053: A share link is a capability behind a secret URL
 
-- **Status:** Proposed 2026-12-16. Implementation pending; the plan is
+- **Status:** Accepted 2026-12-16. Implemented behind
+  `features.share_links`, per
   [specs/005-share-links](../../specs/005-share-links/spec.md).
 - **Related:** [ADR-0014](0014-canonical-resource-names.md) (object names),
   [ADR-0027](0027-public-collections.md) (published content),

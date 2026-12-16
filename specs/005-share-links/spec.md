@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-16
 
-**Status**: Approved, not started
+**Status**: Implemented behind `features.share_links`; deferred parts are in [BACKLOG.md](../../BACKLOG.md#share-links-what-the-first-cut-leaves-out)
 
 **Decision record**: [ADR-0053](../../docs/adr/0053-a-share-link-is-a-capability-behind-a-secret-url.md)
 
