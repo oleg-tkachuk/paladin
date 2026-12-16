@@ -51,7 +51,7 @@ const (
 // handler and the share host's redemption handler.
 type shareLinks struct {
 	handler  *sharelinkh.Handler
-	redeemer *sharelink.Redeemer
+	redeemer http.Handler
 	host     string
 }
 
@@ -149,12 +149,14 @@ func buildShareLinks(deps *SharedDeps, storage presignh.Storage, events worker.E
 	return &shareLinks{
 		handler:  sharelinkh.NewHandler(svc, repo, deps.PolEngine),
 		redeemer: redeemer,
-		host:     base.Host,
+		host:     base.Hostname(),
 	}, nil
 }
 
 // mount serves the share host: a pattern with a host takes precedence over
-// the API's, so on the share host nothing but a link is served.
+// the API's, and ServeMux matches it against the request's host without its
+// port, so the pattern holds the hostname alone. On the share host nothing
+// but a link is served.
 func (s *shareLinks) mount(mux *http.ServeMux) {
 	mux.Handle(s.host+"/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if len(r.URL.Path) > len(sharelink.PathPrefix) && r.URL.Path[:len(sharelink.PathPrefix)] == sharelink.PathPrefix {
