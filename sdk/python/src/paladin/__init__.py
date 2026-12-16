@@ -65,7 +65,6 @@ from paladin.client import (
 )
 from paladin.connect import AsyncPaladin, Endpoints, Paladin, connect, connect_async
 from paladin.delete import DELETE_ATTEMPTS, adelete, delete
-from paladin.share import ashare, share
 from paladin.dpop import HEADER_DPOP, dpop_thumbprint
 from paladin.ensure import aensure, ensure
 from paladin.errors import (
@@ -115,6 +114,7 @@ from paladin.names import (
 )
 from paladin.observe import LOGGER_NAME, Hooks, RetryEvent, TransferEvent
 from paladin.relay import RelaySyncTransport, RelayTransport
+from paladin.share import ashare, share
 from paladin.tls import (
     DEFAULT_TLS_MIN_VERSION,
     DEFAULT_TLS_RELOAD_INTERVAL,
@@ -302,8 +302,8 @@ __all__ = [
     "already_stored",
     "apages",
     "apresign_part",
-    "attenuate",
     "ashare",
+    "attenuate",
     "aupload",
     "aupload_many",
     "await_operation",
