@@ -62,6 +62,7 @@ Status vocabulary: **Accepted** (decided + implemented), **Proposed**
 | [0050](0050-bucket-replication-copies-between-any-backends.md) | Bucket replication copies between any two backends, keeping state per object | Accepted |
 | [0051](0051-an-object-records-the-bucket-its-bytes-are-in.md) | An object records the bucket its bytes are in, and a storage migration moves objects one by one | Accepted |
 | [0052](0052-an-object-row-owns-its-storage-key.md) | An object row owns its storage key | Accepted |
+| [0053](0053-a-share-link-is-a-capability-behind-a-secret-url.md) | A share link is a capability behind a secret URL | Proposed |
 
 The deferred-work register that feeds these decisions is
 [`../../BACKLOG.md`](../../BACKLOG.md); an item graduates from BACKLOG to
