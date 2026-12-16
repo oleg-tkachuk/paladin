@@ -29,6 +29,7 @@ import (
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
 	"go.uber.org/zap"
+	"go.uber.org/zap/zaptest"
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/oleg-tkachuk/limes"
@@ -151,7 +152,8 @@ func newSharePlane(t *testing.T, mutate func(*config.Config)) *sharePlane {
 		t.Fatalf("open db: %v", err)
 	}
 	t.Cleanup(db.Close)
-	p.deps, err = app.BuildSharedDeps(ctx, cfg, db, zap.NewNop(), config.RoleAPI.Builds())
+	// A logging server: a test that fails on an internal error shows its cause.
+	p.deps, err = app.BuildSharedDeps(ctx, cfg, db, zaptest.NewLogger(t), config.RoleAPI.Builds())
 	if err != nil {
 		t.Fatalf("BuildSharedDeps: %v", err)
 	}

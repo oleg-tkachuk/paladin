@@ -19,7 +19,7 @@ SELECT (SELECT count(*)
            AND l.expires_at > $2)::bigint AS live,
        (SELECT q.max_share_links_active
           FROM quotas q
-         WHERE q.tenant_id = $1 AND q.bucket_id IS NULL) AS ceiling
+         WHERE q.tenant_id = $1) AS ceiling
 `
 
 type CountLiveShareLinksRow struct {

@@ -78,7 +78,7 @@ SELECT (SELECT count(*)
            AND l.expires_at > sqlc.arg('now'))::bigint AS live,
        (SELECT q.max_share_links_active
           FROM quotas q
-         WHERE q.tenant_id = sqlc.arg('tenant_id') AND q.bucket_id IS NULL) AS ceiling;
+         WHERE q.tenant_id = sqlc.arg('tenant_id')) AS ceiling;
 
 -- name: RevokeShareLink :one
 -- Idempotent: a link already revoked keeps its revoked_at and reason.
