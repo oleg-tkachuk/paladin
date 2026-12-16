@@ -167,6 +167,7 @@ func (h *Handler) List(ctx context.Context, args ListArgs) ([]sharelink.View, st
 		resource = &cedar.Resource{TenantID: tenantID, Collection: obj.Collection, Key: obj.Key}
 		scope = paladin.ObjectResource(tenantID.String(), obj.Collection, obj.Key)
 	case args.Collection != "":
+		q.Collection = args.Collection
 		resource = &cedar.Resource{TenantID: tenantID, Collection: args.Collection}
 		scope = paladin.ObjectResource(tenantID.String(), args.Collection, "")
 	}
@@ -186,17 +187,6 @@ func (h *Handler) List(ctx context.Context, args ListArgs) ([]sharelink.View, st
 	views, next, err := h.svc.List(ctx, q)
 	if err != nil {
 		return nil, "", mapError(err)
-	}
-	// A collection filter with no object one is applied here: the rows name
-	// their collection, the query its id, which the handler does not read.
-	if args.Collection != "" && args.ObjectID == "" {
-		kept := views[:0]
-		for _, v := range views {
-			if v.Collection == args.Collection {
-				kept = append(kept, v)
-			}
-		}
-		views = kept
 	}
 	token := ""
 	if next != nil {

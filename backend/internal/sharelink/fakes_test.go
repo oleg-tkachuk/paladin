@@ -76,7 +76,7 @@ func (s *memStore) ListLinks(_ context.Context, q ListQuery) ([]Link, error) {
 	defer s.mu.Unlock()
 	var out []Link
 	for _, l := range s.links {
-		if l.TenantID != q.TenantID || (len(q.States) > 0 && !slices.Contains(q.States, l.StateAt(q.Now))) {
+		if l.TenantID != q.TenantID || (q.Collection != "" && l.Collection != q.Collection) || (len(q.States) > 0 && !slices.Contains(q.States, l.StateAt(q.Now))) {
 			continue
 		}
 		out = append(out, l)

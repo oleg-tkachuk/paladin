@@ -689,7 +689,7 @@ type Querier interface {
 	ListRetiredTenantSlugs(ctx context.Context, afterSlug string, pageLimit int32) ([]RetiredTenantSlug, error)
 	// Newest first, keyset on (created_at, id). Each state filter is optional;
 	// any_state keeps all.
-	ListShareLinks(ctx context.Context, tenantID pgtype.UUID, collectionID pgtype.UUID, objectID pgtype.UUID, afterCreatedAt pgtype.Timestamptz, afterID pgtype.UUID, anyState bool, wantRevoked bool, wantOrphaned bool, wantExhausted bool, wantExpired bool, now pgtype.Timestamptz, wantActive bool, lim int32) ([]ListShareLinksRow, error)
+	ListShareLinks(ctx context.Context, tenantID pgtype.UUID, collection *string, objectID pgtype.UUID, afterCreatedAt pgtype.Timestamptz, afterID pgtype.UUID, anyState bool, wantRevoked bool, wantOrphaned bool, wantExhausted bool, wantExpired bool, now pgtype.Timestamptz, wantActive bool, lim int32) ([]ListShareLinksRow, error)
 	// Sessions whose client never Completed/Aborted, past the cooling-off
 	// window. Joins objects + collections to materialise everything
 	// AbortMultipart needs (backend, bucket, tenant, storage upload id, key) so

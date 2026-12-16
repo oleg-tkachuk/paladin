@@ -72,13 +72,13 @@ type LinkRef struct {
 
 // ListQuery selects a page of a tenant's links, newest first.
 type ListQuery struct {
-	TenantID     uuid.UUID
-	CollectionID uuid.UUID // Nil: any
-	ObjectID     uuid.UUID // Nil: any
-	States       []State   // empty: any
-	After        *Cursor
-	Limit        int
-	Now          time.Time
+	TenantID   uuid.UUID
+	Collection string    // "": any; a collection's name in the tenant
+	ObjectID   uuid.UUID // Nil: any
+	States     []State   // empty: any
+	After      *Cursor
+	Limit      int
+	Now        time.Time
 }
 
 // Cursor is the keyset position after the last link of a page.
