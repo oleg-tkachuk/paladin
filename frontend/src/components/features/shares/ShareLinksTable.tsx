@@ -22,7 +22,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useTenantChangesBlocked } from "@/app/tenants/[id]/tenant-context";
 import { errorMessage } from "@/hooks/errorContract";
 import { useShareLinks, type ShareLinkScope } from "@/hooks/useShareLinks";
 import { formatTimestamp } from "@/lib/format/timestamp";
@@ -66,7 +65,6 @@ export function ShareLinksTable({
   objectHref?: (objectName: string) => string | null;
 }) {
   const { links, loading, error, refetch, revoke } = useShareLinks(scope);
-  const changesBlocked = useTenantChangesBlocked();
   const { showNotification } = useNotification();
   const [target, setTarget] = useState<ShareLink | null>(null);
 
@@ -151,11 +149,11 @@ export function ShareLinksTable({
                   <TableCell className="text-right">
                     {link.state === ShareLinkState.ACTIVE ||
                     link.state === ShareLinkState.EXHAUSTED ? (
+                      // A revoke only takes access away, so a trashed
+                      // tenant takes it too.
                       <Button
                         variant="outline"
                         size="sm"
-                        disabled={Boolean(changesBlocked)}
-                        title={changesBlocked ?? undefined}
                         onClick={() => setTarget(link)}
                       >
                         Revoke
