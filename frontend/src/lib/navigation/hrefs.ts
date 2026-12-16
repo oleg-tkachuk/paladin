@@ -53,6 +53,17 @@ export function parseBucketName(
   return m ? { backendId: m[1], bucketId: m[2] } : null;
 }
 
+/**
+ * An object's page from its resource name,
+ * "tenants/{t}/collections/{c}/objects/{id}", or null for another shape.
+ */
+export function objectHref(name: string): string | null {
+  const m = /^tenants\/([^/]+)\/collections\/([^/]+)\/objects\/([^/]+)$/.exec(
+    name,
+  );
+  return m ? `${collectionHref(m[1], m[2])}/objects/${enc(m[3])}` : null;
+}
+
 /** A collection's trash, its trashed objects to purge or restore. */
 export function collectionTrashHref(
   tenant: string,

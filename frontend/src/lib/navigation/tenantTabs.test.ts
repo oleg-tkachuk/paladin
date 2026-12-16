@@ -47,6 +47,7 @@ describe("TENANT_TAB_GROUPS", () => {
         "m2m-tokens",
         "policies",
         "quotas",
+        "shares",
         "topology",
       ].sort(),
     );

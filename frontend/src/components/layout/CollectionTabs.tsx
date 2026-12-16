@@ -7,7 +7,8 @@
 //   1. Overview   — identity, completion mode, bucket binding.
 //   2. Objects    — live object list (move from /objects).
 //   3. Trash      — soft-deleted objects awaiting purge.
-//   4. Policy     — per-Collection Cedar overlay.
+//   4. Shares     — share links to its objects (ADR-0053).
+//   5. Policy     — per-Collection Cedar overlay.
 //
 // Object detail (`objects/<id>`) hangs off the Objects tab and
 // keeps Objects highlighted while it's open — the tab definition
@@ -28,6 +29,7 @@ const TABS: TabSpec[] = [
   { slug: "", label: "Overview", exact: true },
   { slug: "objects", label: "Objects" },
   { slug: "trash", label: "Trash" },
+  { slug: "shares", label: "Shares" },
   { slug: "policy", label: "Policy" },
 ];
 
