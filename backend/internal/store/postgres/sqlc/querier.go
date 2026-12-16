@@ -105,6 +105,8 @@ type Querier interface {
 	// anchored to (migration 132).
 	CountBucketReferences(ctx context.Context, backendName string, bucketName string, holdingStates []string) ([]CountBucketReferencesRow, error)
 	CountBucketsForBackend(ctx context.Context, name string) (int64, error)
+	// What the share_links_active quota counts.
+	CountLiveShareLinks(ctx context.Context, tenantID pgtype.UUID, now pgtype.Timestamptz) (int64, error)
 	CountObjects(ctx context.Context, tenantID pgtype.UUID, name string, state *ObjectState, liveOnly bool) (int64, error)
 	// How many operations of a listing are in each state: ListOperations' own
 	// predicates, without its cursor, grouped. The caller leaves out the state
@@ -184,6 +186,8 @@ type Querier interface {
 	// Tenant queries.
 	CreateTenant(ctx context.Context, iD pgtype.UUID, slug string, displayName string, labels []byte, inheritedCedarPolicy string, storageLayout TenantStorageLayout) error
 	CreateUser(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, subject string, displayName *string, passwordHash []byte, roles []byte, scopes []byte, disabled bool) error
+	// The tenant's newest root still good for at least min_expires_at.
+	CurrentShareRoot(ctx context.Context, tenantID pgtype.UUID, minExpiresAt pgtype.Timestamptz) (ShareRoot, error)
 	DeleteBucket(ctx context.Context, name string, name_2 string, expectedVersion int64) (int64, error)
 	// Physical row delete. Called by the bucket-reconciler worker AFTER
 	// s3.DeleteBucket confirms. The handler does NOT call this directly —
@@ -192,6 +196,8 @@ type Querier interface {
 	DeleteBucketV2(ctx context.Context, name string, name_2 string, expectedVersion int64) (int64, error)
 	DeleteCollection(ctx context.Context, tenantID pgtype.UUID, name string, expectedVersion int64) (int64, error)
 	DeleteEventSubscription(ctx context.Context, iD pgtype.UUID, expectedVersion int64) (int64, error)
+	// Run before a link starts a session: its own ended sessions go.
+	DeleteExpiredShareLinkSessions(ctx context.Context, shareLinkID pgtype.UUID, now pgtype.Timestamptz) error
 	// The abort landed. S3 DELETE-style operations are idempotent, so a debt
 	// discharged twice costs nothing — which is what makes "keep the row on any
 	// doubt" the right failure policy.
@@ -345,6 +351,7 @@ type Querier interface {
 	// the bucket's filter sees what a ListObjects filter sees. storage_key is
 	// where the source's bytes are (ADR-0052).
 	GetReplicaObjects(ctx context.Context, ids []pgtype.UUID) ([]GetReplicaObjectsRow, error)
+	GetShareLink(ctx context.Context, id pgtype.UUID) (GetShareLinkRow, error)
 	GetStorageBackendV2(ctx context.Context, name string) (GetStorageBackendV2Row, error)
 	// A finished migration may outlive either bucket (migration 135): its names
 	// are then empty.
@@ -461,6 +468,12 @@ type Querier interface {
 	// parent_id is the token this one was rotated from, NULL for a login. The
 	// oauth_* columns record the OAuth grant, NULL for a console login.
 	InsertRefreshToken(ctx context.Context, iD pgtype.UUID, userID pgtype.UUID, tenantID pgtype.UUID, familyID pgtype.UUID, issuedAt pgtype.Timestamptz, expiresAt pgtype.Timestamptz, parentID pgtype.UUID, oauthClientID *string, oauthAudience *string, oauthScopes []string) error
+	InsertShareLink(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, collectionID pgtype.UUID, objectID pgtype.UUID, versionID pgtype.UUID, bytesWrittenAt pgtype.Timestamptz, capabilityID pgtype.UUID, rootCapabilityID pgtype.UUID, parentCapabilityID pgtype.UUID, secretHash []byte, createdBy string, createdAt pgtype.Timestamptz, expiresAt pgtype.Timestamptz, maxDownloads *int64, sourceIpCidr []string, contentDisposition string, note string) error
+	InsertShareLinkSession(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, shareLinkID pgtype.UUID, tokenHash []byte, createdAt pgtype.Timestamptz, expiresAt pgtype.Timestamptz) error
+	// Share links (internal/sharelink, ADR-0053). The secret is never stored:
+	// secret_hash is its SHA-256. A link's state is read from its row:
+	// revoked, then orphaned, then exhausted, then expired, else active.
+	InsertShareRoot(ctx context.Context, capabilityID pgtype.UUID, tenantID pgtype.UUID, createdAt pgtype.Timestamptz, expiresAt pgtype.Timestamptz) error
 	InsertStorageBackendFeature(ctx context.Context, feature string, support string, message string, checkedAt pgtype.Timestamptz, backendName string) error
 	// Streams a window of AVAILABLE-only objects under (tenant, collection)
 	// newest-first. Pagination cursor: id (UUIDv7 → time-ordered).
@@ -674,6 +687,9 @@ type Querier interface {
 	ListPurgeEventSubscriptions(ctx context.Context, tenantID pgtype.UUID, maxRows int32) ([]ListPurgeEventSubscriptionsRow, error)
 	// A page of retired slugs by slug, after the last one of the previous page.
 	ListRetiredTenantSlugs(ctx context.Context, afterSlug string, pageLimit int32) ([]RetiredTenantSlug, error)
+	// Newest first, keyset on (created_at, id). Each state filter is optional;
+	// any_state keeps all.
+	ListShareLinks(ctx context.Context, tenantID pgtype.UUID, collectionID pgtype.UUID, objectID pgtype.UUID, afterCreatedAt pgtype.Timestamptz, afterID pgtype.UUID, anyState bool, wantRevoked bool, wantOrphaned bool, wantExhausted bool, wantExpired bool, now pgtype.Timestamptz, wantActive bool, lim int32) ([]ListShareLinksRow, error)
 	// Sessions whose client never Completed/Aborted, past the cooling-off
 	// window. Joins objects + collections to materialise everything
 	// AbortMultipart needs (backend, bucket, tenant, storage upload id, key) so
@@ -721,6 +737,7 @@ type Querier interface {
 	// Valid:false} → SQL NULL, so the guard is the contract callers
 	// rely on.
 	ListUsersByTenant(ctx context.Context, tenantID pgtype.UUID, afterID pgtype.UUID, subjectIn []string, subjectLike *string, subjectExclude []string, displayNameIn []string, displayNameLike *string, displayNameExclude []string, disabled *bool, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]User, error)
+	LiveShareLinkSession(ctx context.Context, shareLinkID pgtype.UUID, tokenHash []byte, now pgtype.Timestamptz) (pgtype.UUID, error)
 	// The bucket reconciler holds this row lock across the backend delete, so the
 	// state it checks is the state the delete runs under.
 	LockBucketForDeletion(ctx context.Context, name string, name_2 string) (LockBucketForDeletionRow, error)
@@ -728,6 +745,8 @@ type Querier interface {
 	// (CancelTenantStorageMigration): the change is decided on the state read
 	// here, and a worker's transition waits for it, as it waits for a move.
 	LockLatestStorageMigration(ctx context.Context, tenantID pgtype.UUID) (LockLatestStorageMigrationRow, error)
+	// Serialises the creation of a tenant's next root.
+	LockShareRoots(ctx context.Context, tenantID string) error
 	// Every transition below applies only to the migration as the worker read
 	// it: the same state AND the same attempts. Each change of state moves
 	// resource_version, the operator's compare-and-set; a pass's progress does
@@ -790,6 +809,9 @@ type Querier interface {
 	// Record the first presentation. Once set, this token is no longer a lost
 	// successor its parent's holder may recover.
 	MarkRefreshTokenUsed(ctx context.Context, id pgtype.UUID) error
+	// True the first time only, so the exhausted event is sent once.
+	MarkShareLinkExhausted(ctx context.Context, now pgtype.Timestamptz, iD pgtype.UUID) (bool, error)
+	MarkShareLinkOrphaned(ctx context.Context, now pgtype.Timestamptz, iD pgtype.UUID) error
 	MarkStorageMigrationCleaned(ctx context.Context, toState string, tenantID pgtype.UUID, fromState string, attempts int32) (int64, error)
 	// Records the write deadline of the bucket being emptied (writes_close_at,
 	// ADR-0051), once per direction: a regenerated or part URL for a row or
@@ -1046,6 +1068,8 @@ type Querier interface {
 	// rather than sessions ended.
 	RevokeRefreshTokenFamily(ctx context.Context, id pgtype.UUID) (int64, error)
 	RevokeRefreshTokensForUser(ctx context.Context, userID pgtype.UUID) (int64, error)
+	// Idempotent: a link already revoked keeps its revoked_at and reason.
+	RevokeShareLink(ctx context.Context, now pgtype.Timestamptz, reason *string, iD pgtype.UUID) (RevokeShareLinkRow, error)
 	// Dual-write rotation: stash the current ref as the previous one with a
 	// validity horizon of now()+grace, then swap in the new ref. $3 is the grace
 	// window in seconds; 0 clears the previous window (instant rotation).
@@ -1152,6 +1176,16 @@ type Querier interface {
 	// A failed migration's passes stop: nothing of the tenant held the target
 	// past settle_after. Its state stays failed, retryable as before.
 	SettleStorageMigration(ctx context.Context, tenantID pgtype.UUID, fromState string, attempts int32) (int64, error)
+	// What a redemption checks the pinned object against: still there, still
+	// the version and the bytes the link was made for, not tainted.
+	ShareLinkObject(ctx context.Context, objectID pgtype.UUID) (ShareLinkObjectRow, error)
+	// Reached before any tenant is known, by a redemption: the tenant of one
+	// link, through a SECURITY DEFINER function (151). NULL for no such link.
+	ShareLinkTenant(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error)
+	// The live links made under, or from, any of the capabilities named, in
+	// every tenant: what a revocation of them cascades to. Run as a cross-tenant
+	// read; the revoke that follows runs scoped to each link's tenant.
+	ShareLinksUnderCapabilities(ctx context.Context, ids []pgtype.UUID) ([]ShareLinksUnderCapabilitiesRow, error)
 	// Sets deleted_at on an active row. expected_version=0 means
 	// "no OCC guard" (legacy / scripted path); a non-zero value enforces
 	// the match. Updates resource_version + updated_at so audit reflects
