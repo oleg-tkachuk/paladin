@@ -98,6 +98,15 @@ var (
 	// lacks AllowTaintedRead, which write access must not imply.
 	ActionSetObjectTaint = declare("SetObjectTaint")
 
+	// Share links (ADR-0053). Creating a link publishes an object to anyone
+	// holding its URL, so it is its own action, which GetObject does not
+	// imply. The context carries ttl_seconds, max_downloads and unlimited,
+	// so a policy can bound the links it allows. GetShareLink is authorised
+	// as ListShareLinks.
+	ActionCreateShareLink = declare("CreateShareLink")
+	ActionListShareLinks  = declare("ListShareLinks")
+	ActionRevokeShareLink = declare("RevokeShareLink")
+
 	// ReadObjectPlacement reveals where an object physically lives — its
 	// storage backend, bucket and key inside the bucket (Object.placement).
 	// Its own action because that is infrastructure detail, not object
@@ -347,6 +356,12 @@ type RequestContext struct {
 	// Zero values when no OAuth client is involved.
 	OAuthClientID string
 	OAuthScopes   []string
+
+	// Share link context (CreateShareLink): the link's TTL in seconds, its
+	// download limit, and whether it has none. Zero on any other check.
+	ShareTTLSeconds   int64
+	ShareMaxDownloads int64
+	ShareUnlimited    bool
 }
 
 // Engine is a thread-safe Cedar authorizer with a compiled-policy cache.
@@ -864,6 +879,31 @@ when {
   principal has tenant_id &&
   resource has tenant_id &&
   principal.tenant_id == resource.tenant_id
+};
+
+// Built-in: share links (ADR-0053). A member of a tenant may create, list and
+// revoke links to its own tenant's objects; a capability may only when the
+// request admitted share, which the handler asserts with
+// auth.AssertCapabilityShare after the object's get. Built-in so it reaches
+// tenants whose stored policy predates share links. A tenant forbids what it
+// will not allow — every link of a collection, or one longer than a day
+// (context.ttl_seconds) — and first-forbid wins.
+permit (
+  principal,
+  action in [
+    Action::"CreateShareLink",
+    Action::"ListShareLinks",
+    Action::"RevokeShareLink"
+  ],
+  resource
+)
+when {
+  principal has tenant_id &&
+  resource has tenant_id &&
+  principal.tenant_id == resource.tenant_id &&
+  (!(principal has kind) ||
+   principal.kind != "capability" ||
+   context.capability_op == "share")
 };
 
 // Built-in: a user may read and change its OWN settings — self-service like
@@ -1732,6 +1772,9 @@ func buildContext(rc RequestContext, capabilityOp string) cedartypes.Record {
 		"oauth_client_id": cedartypes.String(rc.OAuthClientID),
 		"oauth_scopes":    cedartypes.NewSet(scopes...),
 		"capability_op":   cedartypes.String(capabilityOp),
+		"ttl_seconds":     cedartypes.Long(rc.ShareTTLSeconds),
+		"max_downloads":   cedartypes.Long(rc.ShareMaxDownloads),
+		"unlimited":       cedartypes.Boolean(rc.ShareUnlimited),
 	})
 }
 

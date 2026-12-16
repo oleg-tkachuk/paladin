@@ -65,7 +65,9 @@ var CapabilityOperationGrants = []CapabilityOperationGrant{
 	}},
 	{Op: CapabilityOpList, Basis: GrantBuiltin, Actions: []Action{ActionGetObject, ActionPresignGet}},
 	{Op: CapabilityOpDelete, Basis: GrantBuiltin, Actions: []Action{ActionDeleteObject}},
-	{Op: CapabilityOpShare, Basis: GrantBuiltin, Actions: []Action{ActionDelegateCapability}},
+	{Op: CapabilityOpShare, Basis: GrantBuiltin, Actions: []Action{
+		ActionDelegateCapability, ActionCreateShareLink, ActionListShareLinks, ActionRevokeShareLink,
+	}},
 	{Op: CapabilityOpManage, Basis: GrantTenantPolicy},
 	{Op: CapabilityOpPresign, Basis: GrantPaired, PairedOps: []string{CapabilityOpGet, CapabilityOpPut}},
 	{Op: CapabilityOpTag, Basis: GrantBuiltin, Actions: []Action{ActionUpdateObject}},
