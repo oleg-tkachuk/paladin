@@ -727,6 +727,7 @@ under [`proto/paladin`](../../proto/paladin).
 | `ObjectTagService` | `get_object_tags`, `put_object_tags`, `delete_object_tags`, `list_distinct_tags` |
 | `OperationService` | `get_operation`, `list_operations`, `cancel_operation`, `dismiss_operations` |
 | `PresignService` | `regenerate_upload_url`, `presign_download` |
+| `ShareLinkService` | `create_share_link`, `get_share_link`, `list_share_links`, `revoke_share_link` |
 | `StorageBootstrapService` | `ensure_tenant_storage` |
 
 ### IAM plane — `paladin.iam.v1`

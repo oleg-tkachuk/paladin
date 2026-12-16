@@ -419,7 +419,6 @@ the same commit. Treat this file like a runtime invariant.
     raise, not only the process-wide `limits.share.max_active`.
   - `ListShareLinks` filters by collection in SQL; it filters the page in
     Go now, so a collection filter can return short pages.
-  - The Python SDK gets `share()` beside its generated client.
   - An integration test redeems a link end to end against MinIO, and races
     concurrent redemptions on real Postgres.
 - **Blockers:** the first bullet waits on versioned bytes; none for the rest.

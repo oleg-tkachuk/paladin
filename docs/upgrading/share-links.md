@@ -19,5 +19,6 @@
   is in `admin` only. `paladin_revoke_*` left `DefaultAlwaysDeny`: no other
   tool matches it, and revoking a link only takes access away. An operator
   list in `mcp.always_deny` that keeps it hides the revoke tool.
-- Go SDK: `paladin.Share` creates a link; `DataPlane.ShareLink` is the
+- SDKs: Go `paladin.Share` and Python `paladin.share` / `ashare` create a
+  link; `DataPlane.ShareLink` (Go) and `data.share_link` (Python) are the
   generated client.

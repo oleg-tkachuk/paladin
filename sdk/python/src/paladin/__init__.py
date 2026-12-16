@@ -65,6 +65,7 @@ from paladin.client import (
 )
 from paladin.connect import AsyncPaladin, Endpoints, Paladin, connect, connect_async
 from paladin.delete import DELETE_ATTEMPTS, adelete, delete
+from paladin.share import ashare, share
 from paladin.dpop import HEADER_DPOP, dpop_thumbprint
 from paladin.ensure import aensure, ensure
 from paladin.errors import (
@@ -302,6 +303,7 @@ __all__ = [
     "apages",
     "apresign_part",
     "attenuate",
+    "ashare",
     "aupload",
     "aupload_many",
     "await_operation",
@@ -336,6 +338,7 @@ __all__ = [
     "presign_part",
     "reason",
     "sdk_version",
+    "share",
     "sign_webhook",
     "token_of",
     "unlimited_caveats",
