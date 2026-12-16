@@ -1,6 +1,8 @@
 package data
 
 import (
+	"connectrpc.com/connect/v2"
+
 	"context"
 	"slices"
 	"time"
@@ -31,12 +33,21 @@ func (s *ShareLinkServer) CreateShareLink(ctx context.Context, req *pb.CreateSha
 	if err != nil {
 		return nil, badName(err)
 	}
+	// 0 is unlimited to the service; a ceiling is at least 1.
+	var maxDownloads int64
+	switch {
+	case req.GetUnlimitedDownloads():
+	case req.GetMaxDownloads() >= 1:
+		maxDownloads = req.GetMaxDownloads()
+	default:
+		return nil, connect.NewError(connect.CodeInvalidArgument, "give max_downloads of at least 1, or unlimited_downloads")
+	}
 	v, url, err := s.H.Create(ctx, sharelinkh.CreateArgs{
 		Collection: collection,
 		ObjectID:   objectID,
 		Request: sharelink.Request{
 			TTL:          req.GetTtl().AsDuration(),
-			MaxDownloads: req.GetMaxDownloads(),
+			MaxDownloads: maxDownloads,
 			SourceIPCIDR: req.GetSourceIpCidr(),
 			Disposition:  dispositionFromProto(req.GetContentDisposition()),
 			Note:         req.GetNote(),

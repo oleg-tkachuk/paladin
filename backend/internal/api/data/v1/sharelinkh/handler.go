@@ -72,14 +72,14 @@ func (h *Handler) Create(ctx context.Context, args CreateArgs) (sharelink.View, 
 	}
 	uri := paladin.ObjectResource(tenantID.String(), obj.Collection, obj.Key)
 	// The link grants get on the object, so the caller must hold it; a
-	// capability also needs share, asserted last so the request authorizes
-	// under it.
+	// capability also needs share on it, asserted last so the request
+	// authorizes under it.
 	if err := auth.AssertCapabilityOpOnObject(ctx, limes.OpGet, uri, obj.Tainted); err != nil {
 		return sharelink.View{}, "", err
 	}
 	creator := sharelink.Creator{Subject: p.Subject}
 	if c, ok := auth.CapabilityFromContext(ctx); ok {
-		if err := auth.AssertCapabilityShare(ctx); err != nil {
+		if err := auth.AssertCapabilityOp(ctx, limes.OpShare, uri); err != nil {
 			return sharelink.View{}, "", err
 		}
 		creator.Capability = c
@@ -121,6 +121,9 @@ func (h *Handler) Get(ctx context.Context, id string) (sharelink.View, error) {
 	if err != nil {
 		return sharelink.View{}, mapError(err)
 	}
+	if err := auth.AssertCapabilityOp(ctx, limes.OpList, linkURI(tenantID, v.Link)); err != nil {
+		return sharelink.View{}, err
+	}
 	if err := h.authorizeLink(ctx, p, tenantID, v.Link, cedar.ActionListShareLinks); err != nil {
 		return sharelink.View{}, err
 	}
@@ -144,6 +147,9 @@ func (h *Handler) List(ctx context.Context, args ListArgs) ([]sharelink.View, st
 	}
 	q := sharelink.ListQuery{TenantID: tenantID, States: args.States, Limit: pageSize(args.PageSize)}
 	resource := &cedar.Resource{TenantID: tenantID}
+	// The URI that bounds the listing for a capability; the whole tenant's
+	// is none, which only an unrestricted capability passes.
+	scope := ""
 	switch {
 	case args.ObjectID != "":
 		objectID, err := uuid.Parse(args.ObjectID)
@@ -159,8 +165,13 @@ func (h *Handler) List(ctx context.Context, args ListArgs) ([]sharelink.View, st
 		}
 		q.ObjectID = objectID
 		resource = &cedar.Resource{TenantID: tenantID, Collection: obj.Collection, Key: obj.Key}
+		scope = paladin.ObjectResource(tenantID.String(), obj.Collection, obj.Key)
 	case args.Collection != "":
 		resource = &cedar.Resource{TenantID: tenantID, Collection: args.Collection}
+		scope = paladin.ObjectResource(tenantID.String(), args.Collection, "")
+	}
+	if err := auth.AssertCapabilityOp(ctx, limes.OpList, scope); err != nil {
+		return nil, "", err
 	}
 	if err := apiutil.Decide(ctx, h.policy, apiutil.CedarPrincipal(p), cedar.ActionListShareLinks, resource, cedar.RequestContext{}); err != nil {
 		return nil, "", err
@@ -194,6 +205,11 @@ func (h *Handler) List(ctx context.Context, args ListArgs) ([]sharelink.View, st
 	return views, token, nil
 }
 
+// linkURI is the capability resource URI of the object a link serves.
+func linkURI(tenantID uuid.UUID, l sharelink.Link) string {
+	return paladin.ObjectResource(tenantID.String(), l.Collection, l.ObjectKey)
+}
+
 // Revoke ends a link.
 func (h *Handler) Revoke(ctx context.Context, id string) (sharelink.View, error) {
 	tenantID, p, err := apiutil.ActingContext(ctx)
@@ -208,10 +224,8 @@ func (h *Handler) Revoke(ctx context.Context, id string) (sharelink.View, error)
 	if err != nil {
 		return sharelink.View{}, mapError(err)
 	}
-	if _, ok := auth.CapabilityFromContext(ctx); ok {
-		if err := auth.AssertCapabilityShare(ctx); err != nil {
-			return sharelink.View{}, err
-		}
+	if err := auth.AssertCapabilityOp(ctx, limes.OpShare, linkURI(tenantID, current.Link)); err != nil {
+		return sharelink.View{}, err
 	}
 	if err := h.authorizeLink(ctx, p, tenantID, current.Link, cedar.ActionRevokeShareLink); err != nil {
 		return sharelink.View{}, err

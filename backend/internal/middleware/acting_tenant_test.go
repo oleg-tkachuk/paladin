@@ -81,6 +81,8 @@ var notNameFields = map[protoreflect.Name]bool{
 	"resource_version": true, "upload_id": true,
 	// A tag's value, which ObjectFacets.tags chooses by.
 	"value": true,
+	// A share link's networks and its note.
+	"source_ip_cidr": true, "note": true,
 }
 
 func TestDataPlaneNameFieldsAreKnown(t *testing.T) {
