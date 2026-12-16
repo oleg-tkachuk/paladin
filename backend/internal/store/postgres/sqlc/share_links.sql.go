@@ -205,7 +205,7 @@ FROM   share_links l
 JOIN   collections c ON c.id = l.collection_id
 JOIN   objects o     ON o.id = l.object_id
 WHERE  l.tenant_id = $1
-  AND  ($2::uuid IS NULL OR l.collection_id = $2)
+  AND  ($2::text IS NULL OR c.name = $2)
   AND  ($3::uuid IS NULL OR l.object_id = $3)
   AND  ($4::timestamptz IS NULL
         OR (l.created_at, l.id) < ($4, $5::uuid))
@@ -250,10 +250,10 @@ type ListShareLinksRow struct {
 
 // Newest first, keyset on (created_at, id). Each state filter is optional;
 // any_state keeps all.
-func (q *Queries) ListShareLinks(ctx context.Context, tenantID pgtype.UUID, collectionID pgtype.UUID, objectID pgtype.UUID, afterCreatedAt pgtype.Timestamptz, afterID pgtype.UUID, anyState bool, wantRevoked bool, wantOrphaned bool, wantExhausted bool, wantExpired bool, now pgtype.Timestamptz, wantActive bool, lim int32) ([]ListShareLinksRow, error) {
+func (q *Queries) ListShareLinks(ctx context.Context, tenantID pgtype.UUID, collection *string, objectID pgtype.UUID, afterCreatedAt pgtype.Timestamptz, afterID pgtype.UUID, anyState bool, wantRevoked bool, wantOrphaned bool, wantExhausted bool, wantExpired bool, now pgtype.Timestamptz, wantActive bool, lim int32) ([]ListShareLinksRow, error) {
 	rows, err := q.db.Query(ctx, listShareLinks,
 		tenantID,
-		collectionID,
+		collection,
 		objectID,
 		afterCreatedAt,
 		afterID,

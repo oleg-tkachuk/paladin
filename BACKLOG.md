@@ -417,8 +417,6 @@ the same commit. Treat this file like a runtime invariant.
     a tenant budget caps share egress; today only `max_downloads` does.
   - `max_active` is a quota row (`share_links_active`) a tenant's quota can
     raise, not only the process-wide `limits.share.max_active`.
-  - `ListShareLinks` filters by collection in SQL; it filters the page in
-    Go now, so a collection filter can return short pages.
   - An integration test redeems a link end to end against MinIO, and races
     concurrent redemptions on real Postgres.
 - **Blockers:** the first bullet waits on versioned bytes; none for the rest.

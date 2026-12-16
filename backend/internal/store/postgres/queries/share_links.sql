@@ -52,7 +52,7 @@ FROM   share_links l
 JOIN   collections c ON c.id = l.collection_id
 JOIN   objects o     ON o.id = l.object_id
 WHERE  l.tenant_id = sqlc.arg('tenant_id')
-  AND  (sqlc.narg('collection_id')::uuid IS NULL OR l.collection_id = sqlc.narg('collection_id'))
+  AND  (sqlc.narg('collection')::text IS NULL OR c.name = sqlc.narg('collection'))
   AND  (sqlc.narg('object_id')::uuid IS NULL OR l.object_id = sqlc.narg('object_id'))
   AND  (sqlc.narg('after_created_at')::timestamptz IS NULL
         OR (l.created_at, l.id) < (sqlc.narg('after_created_at'), sqlc.narg('after_id')::uuid))

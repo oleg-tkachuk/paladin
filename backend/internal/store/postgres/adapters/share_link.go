@@ -154,7 +154,11 @@ func (r *ShareLinkRepo) ListLinks(ctx context.Context, lq sharelink.ListQuery) (
 		after, afterID = pgTS(lq.After.CreatedAt), pgUUID(lq.After.ID)
 	}
 	want := func(s sharelink.State) bool { return slices.Contains(lq.States, s) }
-	rows, err := r.q.ListShareLinks(ctx, pgUUID(lq.TenantID), pgUUID(lq.CollectionID), pgUUID(lq.ObjectID),
+	var collection *string
+	if lq.Collection != "" {
+		collection = &lq.Collection
+	}
+	rows, err := r.q.ListShareLinks(ctx, pgUUID(lq.TenantID), collection, pgUUID(lq.ObjectID),
 		after, afterID, len(lq.States) == 0,
 		want(sharelink.StateRevoked), want(sharelink.StateOrphaned), want(sharelink.StateExhausted),
 		want(sharelink.StateExpired), pgTS(lq.Now), want(sharelink.StateActive), int32(lq.Limit))
