@@ -212,7 +212,14 @@ func (h *Redeemer) serve(w http.ResponseWriter, r *http.Request, rec *Redemption
 		http.Error(w, "too many requests", http.StatusTooManyRequests)
 		return OutcomeLimited
 	}
-	if outcome, live := h.live(ctx, l); !live {
+	// A download already charged resumes in its session though the link
+	// has been used up since: the session's download is the one paid for.
+	session := h.inSession(ctx, r, l)
+	if outcome, live := h.live(ctx, l, session); !live {
+		if outcome == OutcomeFailed {
+			http.Error(w, "temporarily unavailable", http.StatusServiceUnavailable)
+			return outcome
+		}
 		return gone(w, outcome)
 	}
 	if len(l.SourceIPCIDR) > 0 && !inRanges(h.deps.ClientIP(r), l.SourceIPCIDR) {
@@ -235,7 +242,7 @@ func (h *Redeemer) serve(w http.ResponseWriter, r *http.Request, rec *Redemption
 		w.WriteHeader(http.StatusOK)
 		return OutcomeHead
 	}
-	if h.inSession(ctx, r, l) {
+	if session {
 		return h.redirect(ctx, w, l, obj, OutcomeResumed)
 	}
 	if l.Limited() && r.Method != http.MethodPost {
@@ -253,7 +260,7 @@ func (h *Redeemer) serve(w http.ResponseWriter, r *http.Request, rec *Redemption
 // A revocation of the capability the link was made under, or of an
 // ancestor, revokes the link here too, so the cascade holds even when the
 // revocation listener missed it.
-func (h *Redeemer) live(ctx context.Context, l Link) (string, bool) {
+func (h *Redeemer) live(ctx context.Context, l Link, inSession bool) (string, bool) {
 	ok, err := h.deps.TenantLive(ctx, l.TenantID)
 	if err != nil || !ok {
 		return OutcomeRevoked, false
@@ -264,19 +271,31 @@ func (h *Redeemer) live(ctx context.Context, l Link) (string, bool) {
 	case StateExpired:
 		return OutcomeExpired, false
 	case StateExhausted:
-		return OutcomeExhausted, false
+		if !inSession {
+			return OutcomeExhausted, false
+		}
 	case StateOrphaned:
 		return OutcomeOrphaned, false
 	}
-	if l.ParentCapabilityID != uuid.Nil() {
-		revoked, err := h.svc.caps.IsRevoked(ctx, l.ParentCapabilityID)
+	// The link's own capability answers for the share root above it, the
+	// tenant-wide kill switch; the parent for the capability it was made
+	// under.
+	checks := []struct {
+		id     uuid.UUID
+		reason string
+	}{{l.CapabilityID, ReasonShareRootRevoked}, {l.ParentCapabilityID, ReasonParentRevoked}}
+	for _, c := range checks {
+		if c.id == uuid.Nil() {
+			continue
+		}
+		revoked, err := h.svc.caps.IsRevoked(ctx, c.id)
 		if err != nil {
-			h.deps.Log.Warn("share link parent revocation not read", zap.Error(err))
+			h.deps.Log.Warn("share link revocation not read", zap.Error(err))
 			return OutcomeFailed, false
 		}
 		if revoked {
-			if _, err := h.svc.revoke(ctx, l.ID, ReasonParentRevoked, "paladin:share-link-cascade"); err != nil {
-				h.deps.Log.Warn("share link not revoked with its parent", zap.Error(err))
+			if _, err := h.svc.revoke(ctx, l.ID, c.reason, "paladin:share-link-cascade"); err != nil {
+				h.deps.Log.Warn("share link not revoked with its chain", zap.Error(err))
 			}
 			return OutcomeRevoked, false
 		}
