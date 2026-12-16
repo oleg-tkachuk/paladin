@@ -21,7 +21,8 @@ func (c *Config) validateShare() error {
 	if c.Share.PublicURL == "" || err != nil || u.Host == "" || (u.Path != "" && u.Path != "/") || u.RawQuery != "" {
 		return fmt.Errorf("share.public_url %q: features.share_links needs the share host's base URL, such as https://share.example.com", c.Share.PublicURL)
 	}
-	if u.Scheme != "https" && !(u.Scheme == "http" && disposableEnvs[strings.ToLower(strings.TrimSpace(c.App.Env))]) {
+	plainAllowed := u.Scheme == "http" && disposableEnvs[strings.ToLower(strings.TrimSpace(c.App.Env))]
+	if u.Scheme != "https" && !plainAllowed {
 		return fmt.Errorf("share.public_url %q: want https", c.Share.PublicURL)
 	}
 	l := c.Limits.Share

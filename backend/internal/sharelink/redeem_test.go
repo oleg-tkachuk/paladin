@@ -69,7 +69,7 @@ func (r *rig) create(req Request, by Creator) (Link, string) {
 
 func (r *rig) do(method, rawURL string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
 	u, _ := url.Parse(rawURL)
-	req := httptest.NewRequest(method, u.Path, nil)
+	req := httptest.NewRequestWithContext(context.Background(), method, u.Path, nil)
 	req.RemoteAddr = "203.0.113.7:4444"
 	for _, c := range cookies {
 		req.AddCookie(c)

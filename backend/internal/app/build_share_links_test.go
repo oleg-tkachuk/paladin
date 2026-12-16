@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -29,7 +30,7 @@ func TestShareHostServesOnlyLinks(t *testing.T) {
 		{"share.example", "/s/", http.StatusNotFound},
 		{"api.example", "/s/abc", http.StatusOK},
 	} {
-		r := httptest.NewRequest(http.MethodGet, "http://"+tc.host+tc.path, nil)
+		r := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "http://"+tc.host+tc.path, nil)
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, r)
 		if w.Code != tc.want {
