@@ -271,7 +271,7 @@ refused for content types a browser runs (`text/html`, `image/svg+xml`,
 | Area | Behaviour |
 | --- | --- |
 | Cedar | New actions `CreateShareLink`, `ListShareLinks`, `RevokeShareLink` on the object and collection. The context carries `ttl_seconds`, `max_downloads` and `unlimited`, so a policy can say "no link longer than 24 h". A capability caller also needs `share` in its `ops`, checked by `AssertCapabilityShare`. |
-| Quotas and billing | A redemption is metered as a download of the object's size, the same as `PresignDownload`. A new quota `share_links_active` caps live links per tenant (default 1000). |
+| Quotas and billing | A redemption charges `limits.share.charge_per_download` (unset: `capability.charge_per_request_amount`) against the link's budget, its ancestors' and the tenant's, once per download session; a tenant budget that cannot pay answers 503 and spends nothing. A tenant quota's `max_share_links_active` caps live links per tenant; absent, `limits.share.max_active` (default 1000). |
 | Rate limits | Redemption is limited per link and per client IP, through the existing limiter (ADR-0046). A wrong secret counts against the IP. |
 | Audit | Create and revoke are audited calls. Each redemption writes an audit row with link id, client IP, user agent and outcome (served, expired, exhausted, revoked, not found). |
 | Events | `paladin.share_link.created`, `.revoked` and `.exhausted`. `paladin.share_link.downloaded` is opt-in (`eventtype.OptIn`), like charge events, because of its volume. |

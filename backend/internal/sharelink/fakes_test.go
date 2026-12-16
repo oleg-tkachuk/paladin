@@ -18,6 +18,8 @@ type memStore struct {
 	links    map[uuid.UUID]Link
 	sessions map[Hash]Session
 	objects  map[uuid.UUID]PinnedObject
+	// ceiling is the tenant quota's max_share_links_active.
+	ceiling *int64
 }
 
 func newMemStore() *memStore {
@@ -92,7 +94,7 @@ func (s *memStore) ListLinks(_ context.Context, q ListQuery) ([]Link, error) {
 	return out, nil
 }
 
-func (s *memStore) CountLive(_ context.Context, tenantID uuid.UUID, now time.Time) (int64, error) {
+func (s *memStore) CountLive(_ context.Context, tenantID uuid.UUID, now time.Time) (int64, *int64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var n int64
@@ -101,7 +103,7 @@ func (s *memStore) CountLive(_ context.Context, tenantID uuid.UUID, now time.Tim
 			n++
 		}
 	}
-	return n, nil
+	return n, s.ceiling, nil
 }
 
 func (s *memStore) RevokeLink(ctx context.Context, id uuid.UUID, reason string, now time.Time, onRevoked func(context.Context, pgx.Tx, Link) error) (Link, error) {

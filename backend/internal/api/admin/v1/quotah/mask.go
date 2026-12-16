@@ -15,6 +15,8 @@ const (
 	CapMaxObjectCount   = "max_object_count"
 	CapMaxBytesPerDay   = "max_bytes_per_day"
 	CapMaxObjectsPerDay = "max_objects_per_day"
+	// CapMaxShareLinksActive is a tenant quota's alone.
+	CapMaxShareLinksActive = "max_share_links_active"
 )
 
 // capField is the field of a quota a mask path names.
@@ -28,6 +30,8 @@ func capField(q *admindomain.Quota, path string) (**int64, bool) {
 		return &q.MaxBytesPerDay, true
 	case CapMaxObjectsPerDay:
 		return &q.MaxObjectsPerDay, true
+	case CapMaxShareLinksActive:
+		return &q.MaxShareLinksActive, true
 	default:
 		return nil, false
 	}

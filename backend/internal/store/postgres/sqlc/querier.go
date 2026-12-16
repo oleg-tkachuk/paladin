@@ -105,8 +105,9 @@ type Querier interface {
 	// anchored to (migration 132).
 	CountBucketReferences(ctx context.Context, backendName string, bucketName string, holdingStates []string) ([]CountBucketReferencesRow, error)
 	CountBucketsForBackend(ctx context.Context, name string) (int64, error)
-	// What the share_links_active quota counts.
-	CountLiveShareLinks(ctx context.Context, tenantID pgtype.UUID, now pgtype.Timestamptz) (int64, error)
+	// What the share_links_active quota counts, and the tenant's own ceiling on
+	// it: NULL when its quota sets none.
+	CountLiveShareLinks(ctx context.Context, tenantID pgtype.UUID, now pgtype.Timestamptz) (CountLiveShareLinksRow, error)
 	CountObjects(ctx context.Context, tenantID pgtype.UUID, name string, state *ObjectState, liveOnly bool) (int64, error)
 	// How many operations of a listing are in each state: ListOperations' own
 	// predicates, without its cursor, grouped. The caller leaves out the state
@@ -1320,7 +1321,7 @@ type Querier interface {
 	// reconciler counts it (quota_reconcile.go: AVAILABLE objects); an update
 	// keeps the stored usage. Without the seed a new quota read 0 and enforced
 	// against 0 until the reconciler's next tick.
-	UpsertTenantQuota(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, maxTotalBytes *int64, maxObjectCount *int64, maxBytesPerDay *int64, maxObjectsPerDay *int64, expectedVersion int64) (int64, error)
+	UpsertTenantQuota(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, maxTotalBytes *int64, maxObjectCount *int64, maxBytesPerDay *int64, maxObjectsPerDay *int64, maxShareLinksActive *int64, expectedVersion int64) (int64, error)
 	// Insert-or-update with a single round trip. Returns the post-write row so
 	// the handler can echo the bumped resource_version back to the caller.
 	UpsertUserSettings(ctx context.Context, userID pgtype.UUID, tenantID pgtype.UUID, timezone string, locale string, theme string, preferences []byte) (UserSetting, error)

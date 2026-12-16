@@ -126,6 +126,26 @@ func TestLimitedLinkServesItsDownloadsThenGoes(t *testing.T) {
 	}
 }
 
+func TestTenantQuotaCeilsLiveLinks(t *testing.T) {
+	r := newRig(t)
+	one := int64(1)
+	r.store.ceiling = &one
+	l, _ := r.create(Request{MaxDownloads: 1}, Creator{Subject: "alice"})
+	if _, _, err := r.svc.Create(context.Background(), r.obj(), Creator{Subject: "alice"}, Request{TTL: time.Hour, MaxDownloads: 1}); !errors.Is(err, ErrQuota) {
+		t.Fatalf("second link under a quota of 1: %v, want ErrQuota", err)
+	}
+	if _, err := r.svc.Revoke(context.Background(), l.ID, "done", "alice"); err != nil {
+		t.Fatal(err)
+	}
+	r.create(Request{MaxDownloads: 1}, Creator{Subject: "alice"})
+
+	zero := int64(0)
+	r.store.ceiling = &zero
+	if _, _, err := r.svc.Create(context.Background(), r.obj(), Creator{Subject: "alice"}, Request{TTL: time.Hour, MaxDownloads: 1}); !errors.Is(err, ErrQuota) {
+		t.Fatalf("a quota of 0: %v, want ErrQuota", err)
+	}
+}
+
 func TestOverBudgetHoldsTheLinkWithoutSpendingIt(t *testing.T) {
 	r := newRig(t)
 	l, u := r.create(Request{MaxDownloads: 1}, Creator{Subject: "alice"})

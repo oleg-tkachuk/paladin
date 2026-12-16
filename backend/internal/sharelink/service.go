@@ -19,7 +19,8 @@ var (
 	ErrNotFound = errors.New("share link not found")
 	// ErrTooWide is a link wider than the capability that asked for it.
 	ErrTooWide = errors.New("share link wider than its creator")
-	// ErrQuota is a tenant at its share_links_active quota.
+	// ErrQuota is a tenant at its share_links_active quota: its quota's
+	// max_share_links_active, else limits.share.max_active.
 	ErrQuota = errors.New("share links quota reached")
 	// ErrObjectUnavailable is an object no link can be made for: not
 	// AVAILABLE, or tainted.
@@ -131,7 +132,9 @@ type Store interface {
 	InsertLink(ctx context.Context, l Link, onTx TxHook) error
 	GetLink(ctx context.Context, id uuid.UUID) (Link, error)
 	ListLinks(ctx context.Context, q ListQuery) ([]Link, error)
-	CountLive(ctx context.Context, tenantID uuid.UUID, now time.Time) (int64, error)
+	// CountLive is the tenant's live links and the ceiling its quota puts
+	// on them (max_share_links_active): nil when it sets none.
+	CountLive(ctx context.Context, tenantID uuid.UUID, now time.Time) (live int64, ceiling *int64, err error)
 	// RevokeLink revokes a link and returns its row. onRevoked runs on the
 	// revoke's transaction, and only when the link was not revoked already.
 	RevokeLink(ctx context.Context, id uuid.UUID, reason string, now time.Time, onRevoked func(ctx context.Context, tx pgx.Tx, l Link) error) (Link, error)
@@ -282,12 +285,16 @@ func (s *Service) Create(ctx context.Context, obj Object, by Creator, req Reques
 		parent = c.ID
 	}
 	now := s.now().UTC()
-	live, err := s.store.CountLive(ctx, obj.TenantID, now)
+	live, ceiling, err := s.store.CountLive(ctx, obj.TenantID, now)
 	if err != nil {
 		return Link{}, "", fmt.Errorf("count live share links: %w", err)
 	}
-	if live >= s.limits.MaxActive {
-		return Link{}, "", fmt.Errorf("%w: %d of %d", ErrQuota, live, s.limits.MaxActive)
+	limit := s.limits.MaxActive
+	if ceiling != nil {
+		limit = *ceiling
+	}
+	if live >= limit {
+		return Link{}, "", fmt.Errorf("%w: %d of %d", ErrQuota, live, limit)
 	}
 	root, err := s.root(ctx, obj.TenantID, now)
 	if err != nil {

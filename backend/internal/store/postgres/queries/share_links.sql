@@ -69,12 +69,16 @@ ORDER  BY l.created_at DESC, l.id DESC
 LIMIT  sqlc.arg('lim');
 
 -- name: CountLiveShareLinks :one
--- What the share_links_active quota counts.
-SELECT count(*)
-FROM   share_links
-WHERE  tenant_id = sqlc.arg('tenant_id')
-  AND  revoked_at IS NULL AND orphaned_at IS NULL AND exhausted_at IS NULL
-  AND  expires_at > sqlc.arg('now');
+-- What the share_links_active quota counts, and the tenant's own ceiling on
+-- it: NULL when its quota sets none.
+SELECT (SELECT count(*)
+          FROM share_links l
+         WHERE l.tenant_id = sqlc.arg('tenant_id')
+           AND l.revoked_at IS NULL AND l.orphaned_at IS NULL AND l.exhausted_at IS NULL
+           AND l.expires_at > sqlc.arg('now'))::bigint AS live,
+       (SELECT q.max_share_links_active
+          FROM quotas q
+         WHERE q.tenant_id = sqlc.arg('tenant_id') AND q.bucket_id IS NULL) AS ceiling;
 
 -- name: RevokeShareLink :one
 -- Idempotent: a link already revoked keeps its revoked_at and reason.

@@ -175,7 +175,8 @@ limits:
     max_redirect_ttl: 1h                # cap once raised by size / min_throughput
     session_window: 30m                 # a download resumes without a new charge
     min_throughput: 1048576             # bytes/s assumed for a large object
-    max_active: 1000                    # live links per tenant
+    max_active: 1000                    # live links per tenant, unless its quota sets max_share_links_active
+    # charge_per_download: 0            # budget a download charges; unset = capability.charge_per_request_amount
 
 # ─── Features (opt-in; off is the shipped state) ────────────────────────────
 features:

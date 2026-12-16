@@ -967,12 +967,13 @@ type deleteSubscriptionArgs struct {
 // Pointers, because 0 is a cap — one that allows nothing — and not "left
 // out". Lifting a cap is its own list, never a number standing for "none".
 type setQuotaArgs struct {
-	Name             string   `json:"name" jsonschema:"Quota resource name"`
-	MaxTotalBytes    *int64   `json:"max_total_bytes,omitempty" jsonschema:"hard cap on bytes stored; 0 allows none; omit to keep"`
-	MaxObjectCount   *int64   `json:"max_object_count,omitempty" jsonschema:"hard cap on number of objects; 0 allows none; omit to keep"`
-	MaxBytesPerDay   *int64   `json:"max_bytes_per_day,omitempty" jsonschema:"daily upload byte budget; 0 allows none; omit to keep"`
-	MaxObjectsPerDay *int64   `json:"max_objects_per_day,omitempty" jsonschema:"daily object-count budget; 0 allows none; omit to keep"`
-	Lift             []string `json:"lift,omitempty" jsonschema:"caps to remove, leaving no limit: max_total_bytes, max_object_count, max_bytes_per_day, max_objects_per_day"`
+	Name                string   `json:"name" jsonschema:"Quota resource name"`
+	MaxTotalBytes       *int64   `json:"max_total_bytes,omitempty" jsonschema:"hard cap on bytes stored; 0 allows none; omit to keep"`
+	MaxObjectCount      *int64   `json:"max_object_count,omitempty" jsonschema:"hard cap on number of objects; 0 allows none; omit to keep"`
+	MaxBytesPerDay      *int64   `json:"max_bytes_per_day,omitempty" jsonschema:"daily upload byte budget; 0 allows none; omit to keep"`
+	MaxObjectsPerDay    *int64   `json:"max_objects_per_day,omitempty" jsonschema:"daily object-count budget; 0 allows none; omit to keep"`
+	MaxShareLinksActive *int64   `json:"max_share_links_active,omitempty" jsonschema:"live share links a tenant may hold; tenant quotas only; 0 allows none; omit to keep"`
+	Lift                []string `json:"lift,omitempty" jsonschema:"caps to remove: max_total_bytes, max_object_count, max_bytes_per_day, max_objects_per_day leave no limit; max_share_links_active returns to the deployment's default"`
 }
 
 // quotaNoRowVersion is SetQuota's resource_version for "no quota exists yet".
@@ -1925,6 +1926,7 @@ const (
 	quotaCapObjectCount   = "max_object_count"
 	quotaCapBytesPerDay   = "max_bytes_per_day"
 	quotaCapObjectsPerDay = "max_objects_per_day"
+	quotaCapShareLinks    = "max_share_links_active"
 )
 
 // quotaChange is the quota and update mask paladin_set_quota sends: each cap
@@ -1933,19 +1935,21 @@ const (
 // cap, or a call that changes nothing is refused.
 func quotaChange(in setQuotaArgs) (*adminv1.Quota, []string, error) {
 	q := &adminv1.Quota{
-		MaxTotalBytes:    in.MaxTotalBytes,
-		MaxObjectCount:   in.MaxObjectCount,
-		MaxBytesPerDay:   in.MaxBytesPerDay,
-		MaxObjectsPerDay: in.MaxObjectsPerDay,
+		MaxTotalBytes:       in.MaxTotalBytes,
+		MaxObjectCount:      in.MaxObjectCount,
+		MaxBytesPerDay:      in.MaxBytesPerDay,
+		MaxObjectsPerDay:    in.MaxObjectsPerDay,
+		MaxShareLinksActive: in.MaxShareLinksActive,
 	}
 	set := map[string]bool{
 		quotaCapTotalBytes:    in.MaxTotalBytes != nil,
 		quotaCapObjectCount:   in.MaxObjectCount != nil,
 		quotaCapBytesPerDay:   in.MaxBytesPerDay != nil,
 		quotaCapObjectsPerDay: in.MaxObjectsPerDay != nil,
+		quotaCapShareLinks:    in.MaxShareLinksActive != nil,
 	}
 	var paths []string
-	for _, path := range []string{quotaCapTotalBytes, quotaCapObjectCount, quotaCapBytesPerDay, quotaCapObjectsPerDay} {
+	for _, path := range []string{quotaCapTotalBytes, quotaCapObjectCount, quotaCapBytesPerDay, quotaCapObjectsPerDay, quotaCapShareLinks} {
 		if set[path] {
 			paths = append(paths, path)
 		}

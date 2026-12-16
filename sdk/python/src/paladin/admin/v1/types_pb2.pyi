@@ -415,7 +415,7 @@ class CollectionUsage(_message.Message):
     def __init__(self, object_count: _Optional[int] = ..., total_bytes: _Optional[int] = ..., last_committed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class Quota(_message.Message):
-    __slots__ = ("name", "max_total_bytes", "max_object_count", "max_bytes_per_day", "max_objects_per_day", "usage", "resource_version", "updated_at")
+    __slots__ = ("name", "max_total_bytes", "max_object_count", "max_bytes_per_day", "max_objects_per_day", "usage", "resource_version", "updated_at", "max_share_links_active")
     NAME_FIELD_NUMBER: _ClassVar[int]
     MAX_TOTAL_BYTES_FIELD_NUMBER: _ClassVar[int]
     MAX_OBJECT_COUNT_FIELD_NUMBER: _ClassVar[int]
@@ -424,6 +424,7 @@ class Quota(_message.Message):
     USAGE_FIELD_NUMBER: _ClassVar[int]
     RESOURCE_VERSION_FIELD_NUMBER: _ClassVar[int]
     UPDATED_AT_FIELD_NUMBER: _ClassVar[int]
+    MAX_SHARE_LINKS_ACTIVE_FIELD_NUMBER: _ClassVar[int]
     name: str
     max_total_bytes: int
     max_object_count: int
@@ -432,7 +433,8 @@ class Quota(_message.Message):
     usage: QuotaUsage
     resource_version: str
     updated_at: _timestamp_pb2.Timestamp
-    def __init__(self, name: _Optional[str] = ..., max_total_bytes: _Optional[int] = ..., max_object_count: _Optional[int] = ..., max_bytes_per_day: _Optional[int] = ..., max_objects_per_day: _Optional[int] = ..., usage: _Optional[_Union[QuotaUsage, _Mapping]] = ..., resource_version: _Optional[str] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+    max_share_links_active: int
+    def __init__(self, name: _Optional[str] = ..., max_total_bytes: _Optional[int] = ..., max_object_count: _Optional[int] = ..., max_bytes_per_day: _Optional[int] = ..., max_objects_per_day: _Optional[int] = ..., usage: _Optional[_Union[QuotaUsage, _Mapping]] = ..., resource_version: _Optional[str] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., max_share_links_active: _Optional[int] = ...) -> None: ...
 
 class QuotaUsage(_message.Message):
     __slots__ = ("total_bytes", "object_count", "bytes_today", "objects_today", "last_reset_at")

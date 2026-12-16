@@ -58,10 +58,11 @@ func (s *QuotaServer) SetQuota(ctx context.Context, req *pb.SetQuotaRequest) (*p
 		BackendID:       scope.backendID,
 		BucketName:      scope.bucketName,
 		// Presence carries the meaning: an absent cap is none.
-		MaxTotalBytes:    src.MaxTotalBytes,
-		MaxObjectCount:   src.MaxObjectCount,
-		MaxBytesPerDay:   src.MaxBytesPerDay,
-		MaxObjectsPerDay: src.MaxObjectsPerDay,
+		MaxTotalBytes:       src.MaxTotalBytes,
+		MaxObjectCount:      src.MaxObjectCount,
+		MaxBytesPerDay:      src.MaxBytesPerDay,
+		MaxObjectsPerDay:    src.MaxObjectsPerDay,
+		MaxShareLinksActive: src.MaxShareLinksActive,
 	}
 	out, err := s.H.SetQuota(ctx, q, m.GetUpdateMask().GetPaths())
 	if err != nil {

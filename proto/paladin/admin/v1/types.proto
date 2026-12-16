@@ -437,6 +437,10 @@ message Quota {
   QuotaUsage usage = 6;
   string resource_version = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp updated_at = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // The live share links a tenant may hold (ADR-0053). Absent: the
+  // deployment's limits.share.max_active, not "no cap". A tenant quota's
+  // alone; SetQuota refuses it on a bucket's.
+  optional int64 max_share_links_active = 9 [(buf.validate.field).int64.gte = 0];
 }
 
 message QuotaUsage {

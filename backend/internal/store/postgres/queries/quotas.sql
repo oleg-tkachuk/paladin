@@ -12,15 +12,17 @@
 -- keeps the stored usage. Without the seed a new quota read 0 and enforced
 -- against 0 until the reconciler's next tick.
 INSERT INTO quotas (id, tenant_id, max_total_bytes, max_object_count, max_bytes_per_day, max_objects_per_day,
-                    usage_total_bytes, usage_object_count)
-SELECT $1, $2, $3, $4, $5, $6, COALESCE(sum(o.size_bytes), 0)::bigint, count(o.id)::bigint
+                    max_share_links_active, usage_total_bytes, usage_object_count)
+SELECT $1, $2, $3, $4, $5, $6, sqlc.narg('max_share_links_active')::bigint,
+       COALESCE(sum(o.size_bytes), 0)::bigint, count(o.id)::bigint
   FROM objects o
  WHERE o.tenant_id = $2 AND o.state = 'AVAILABLE'
 ON CONFLICT (tenant_id) DO UPDATE SET
-    max_total_bytes     = EXCLUDED.max_total_bytes,
-    max_object_count    = EXCLUDED.max_object_count,
-    max_bytes_per_day   = EXCLUDED.max_bytes_per_day,
-    max_objects_per_day = EXCLUDED.max_objects_per_day,
+    max_total_bytes        = EXCLUDED.max_total_bytes,
+    max_object_count       = EXCLUDED.max_object_count,
+    max_bytes_per_day      = EXCLUDED.max_bytes_per_day,
+    max_objects_per_day    = EXCLUDED.max_objects_per_day,
+    max_share_links_active = EXCLUDED.max_share_links_active,
     resource_version    = quotas.resource_version + 1,
     updated_at          = now()
 WHERE quotas.resource_version = sqlc.arg('expected_version')::bigint
