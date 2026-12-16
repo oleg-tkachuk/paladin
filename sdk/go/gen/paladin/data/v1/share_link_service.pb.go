@@ -709,25 +709,25 @@ var File_paladin_data_v1_share_link_service_proto protoreflect.FileDescriptor
 
 const file_paladin_data_v1_share_link_service_proto_rawDesc = "" +
 	"\n" +
-	"(paladin/data/v1/share_link_service.proto\x12\x0fpaladin.data.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"paladin/common/v1/pagination.proto\"\xbd\x05\n" +
-	"\tShareLink\x12\x18\n" +
-	"\x04name\x18\x01 \x01(\tB\x04\xe2A\x01\bR\x04name\x12\x1c\n" +
-	"\x06object\x18\x02 \x01(\tB\x04\xe2A\x01\x03R\x06object\x12#\n" +
+	"(paladin/data/v1/share_link_service.proto\x12\x0fpaladin.data.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"paladin/common/v1/pagination.proto\"\xb2\x05\n" +
+	"\tShareLink\x12\x17\n" +
+	"\x04name\x18\x01 \x01(\tB\x03\xe0A\bR\x04name\x12\x1b\n" +
+	"\x06object\x18\x02 \x01(\tB\x03\xe0A\x03R\x06object\x12\"\n" +
 	"\n" +
-	"version_id\x18\x03 \x01(\tB\x04\xe2A\x01\x03R\tversionId\x12#\n" +
+	"version_id\x18\x03 \x01(\tB\x03\xe0A\x03R\tversionId\x12\"\n" +
 	"\n" +
-	"created_by\x18\x04 \x01(\tB\x04\xe2A\x01\x03R\tcreatedBy\x12A\n" +
-	"\vcreate_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\n" +
-	"createTime\x12A\n" +
-	"\vexpire_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\n" +
-	"expireTime\x12.\n" +
-	"\rmax_downloads\x18\a \x01(\x03B\x04\xe2A\x01\x03H\x00R\fmaxDownloads\x88\x01\x01\x12\"\n" +
-	"\tdownloads\x18\b \x01(\x03B\x04\xe2A\x01\x03R\tdownloads\x12;\n" +
-	"\x05state\x18\t \x01(\x0e2\x1f.paladin.data.v1.ShareLinkStateB\x04\xe2A\x01\x03R\x05state\x12A\n" +
+	"created_by\x18\x04 \x01(\tB\x03\xe0A\x03R\tcreatedBy\x12@\n" +
+	"\vcreate_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
+	"createTime\x12@\n" +
+	"\vexpire_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
+	"expireTime\x12-\n" +
+	"\rmax_downloads\x18\a \x01(\x03B\x03\xe0A\x03H\x00R\fmaxDownloads\x88\x01\x01\x12!\n" +
+	"\tdownloads\x18\b \x01(\x03B\x03\xe0A\x03R\tdownloads\x12:\n" +
+	"\x05state\x18\t \x01(\x0e2\x1f.paladin.data.v1.ShareLinkStateB\x03\xe0A\x03R\x05state\x12@\n" +
 	"\vrevoke_time\x18\n" +
-	" \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\n" +
-	"revokeTime\x12)\n" +
-	"\rrevoke_reason\x18\v \x01(\tB\x04\xe2A\x01\x03R\frevokeReason\x12\x12\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
+	"revokeTime\x12(\n" +
+	"\rrevoke_reason\x18\v \x01(\tB\x03\xe0A\x03R\frevokeReason\x12\x12\n" +
 	"\x04note\x18\f \x01(\tR\x04note\x12]\n" +
 	"\x13content_disposition\x18\r \x01(\x0e2,.paladin.data.v1.ShareLinkContentDispositionR\x12contentDisposition\x12$\n" +
 	"\x0esource_ip_cidr\x18\x0e \x03(\tR\fsourceIpCidrB\x10\n" +
