@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 // LimitInput pairs a numeric input with an "Unlimited" toggle. When on, the
 // input is disabled and the form sends "no limit"; when off, the input holds
 // the limit, where 0 allows nothing, and the form blocks submit until it does.
+// unlimitedLabel renames the toggle where "no limit sent" means something
+// else, such as a default the server applies.
 export function LimitInput({
   id,
   value,
@@ -15,6 +17,7 @@ export function LimitInput({
   placeholder,
   type = "number",
   step,
+  unlimitedLabel = "Unlimited",
   "aria-describedby": describedBy,
   "aria-invalid": invalid,
 }: {
@@ -28,6 +31,7 @@ export function LimitInput({
   placeholder?: string;
   type?: string;
   step?: string;
+  unlimitedLabel?: string;
 }) {
   return (
     // flex-1 + min-w-0 keeps a type=number input from collapsing to a
@@ -44,7 +48,7 @@ export function LimitInput({
         value={unlimited ? "" : value}
         onChange={(e) => onChange(e.target.value)}
         disabled={unlimited}
-        placeholder={unlimited ? "Unlimited" : placeholder}
+        placeholder={unlimited ? unlimitedLabel : placeholder}
         className={cn("min-w-0 flex-1", unlimited && "italic")}
       />
       <button
@@ -58,7 +62,7 @@ export function LimitInput({
             : "border-input bg-background hover:bg-muted",
         )}
       >
-        Unlimited
+        {unlimitedLabel}
       </button>
     </div>
   );

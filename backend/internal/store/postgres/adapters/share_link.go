@@ -180,8 +180,12 @@ func (r *ShareLinkRepo) ListLinks(ctx context.Context, lq sharelink.ListQuery) (
 	return out, nil
 }
 
-func (r *ShareLinkRepo) CountLive(ctx context.Context, tenantID uuid.UUID, now time.Time) (int64, error) {
-	return r.q.CountLiveShareLinks(ctx, pgUUID(tenantID), pgTS(now))
+func (r *ShareLinkRepo) CountLive(ctx context.Context, tenantID uuid.UUID, now time.Time) (int64, *int64, error) {
+	row, err := r.q.CountLiveShareLinks(ctx, pgUUID(tenantID), pgTS(now))
+	if err != nil {
+		return 0, nil, err
+	}
+	return row.Live, row.Ceiling, nil
 }
 
 func (r *ShareLinkRepo) RevokeLink(ctx context.Context, id uuid.UUID, reason string, now time.Time, onRevoked func(ctx context.Context, tx pgx.Tx, l sharelink.Link) error) (sharelink.Link, error) {

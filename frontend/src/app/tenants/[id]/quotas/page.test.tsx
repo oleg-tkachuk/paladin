@@ -145,7 +145,29 @@ describe("TenantQuotasPage caps", () => {
       "max_object_count",
       "max_bytes_per_day",
       "max_objects_per_day",
+      "max_share_links_active",
     ]);
+    expect(req.quota.maxShareLinksActive).toBeUndefined();
+  });
+
+  it("sends a share-link ceiling, and Default as absent", async () => {
+    render(<TenantQuotasPage />);
+    const submit = await screen.findByRole("button", {
+      name: /apply changes/i,
+    });
+    const toggle = toggleOf("max-share-links-active");
+    expect(toggle).toHaveTextContent("Default");
+    await userEvent.click(toggle);
+    await userEvent.type(
+      document.getElementById("max-share-links-active")!,
+      "5000",
+    );
+    await userEvent.click(submit);
+
+    await waitFor(() => expect(h.setQuota).toHaveBeenCalledTimes(1));
+    expect(h.setQuota.mock.calls[0][0].quota.maxShareLinksActive).toBe(
+      BigInt(5000),
+    );
   });
 
   it("holds the submit while a cap is on but not a whole number", async () => {

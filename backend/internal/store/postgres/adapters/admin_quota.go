@@ -64,6 +64,7 @@ func upsertTenantQuota(ctx context.Context, qq *sqlc.Queries, q admindomain.Quot
 		q.MaxObjectCount,
 		q.MaxBytesPerDay,
 		q.MaxObjectsPerDay,
+		q.MaxShareLinksActive,
 		q.ResourceVersion,
 	)
 	return mapQuotaOCCErr(err)
@@ -223,19 +224,20 @@ func (r *QuotaRepoV2) OnObjectPromoted(ctx context.Context, tenantID, objectID u
 
 func quotaFromSQLC(q sqlc.Quota) admindomain.Quota {
 	return admindomain.Quota{
-		QuotaID:           uuidFrom(q.ID),
-		TenantID:          uuidFrom(q.TenantID),
-		MaxTotalBytes:     q.MaxTotalBytes,
-		MaxObjectCount:    q.MaxObjectCount,
-		MaxBytesPerDay:    q.MaxBytesPerDay,
-		MaxObjectsPerDay:  q.MaxObjectsPerDay,
-		UsageTotalBytes:   q.UsageTotalBytes,
-		UsageObjectCount:  q.UsageObjectCount,
-		UsageBytesToday:   q.UsageBytesToday,
-		UsageObjectsToday: q.UsageObjectsToday,
-		LastResetAt:       timePtr(q.LastResetAt),
-		ResourceVersion:   q.ResourceVersion,
-		UpdatedAt:         timeFrom(q.UpdatedAt),
+		QuotaID:             uuidFrom(q.ID),
+		TenantID:            uuidFrom(q.TenantID),
+		MaxTotalBytes:       q.MaxTotalBytes,
+		MaxObjectCount:      q.MaxObjectCount,
+		MaxBytesPerDay:      q.MaxBytesPerDay,
+		MaxObjectsPerDay:    q.MaxObjectsPerDay,
+		MaxShareLinksActive: q.MaxShareLinksActive,
+		UsageTotalBytes:     q.UsageTotalBytes,
+		UsageObjectCount:    q.UsageObjectCount,
+		UsageBytesToday:     q.UsageBytesToday,
+		UsageObjectsToday:   q.UsageObjectsToday,
+		LastResetAt:         timePtr(q.LastResetAt),
+		ResourceVersion:     q.ResourceVersion,
+		UpdatedAt:           timeFrom(q.UpdatedAt),
 	}
 }
 

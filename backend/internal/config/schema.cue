@@ -243,7 +243,9 @@ limits: {
   // lives, raised by size / min_throughput (bytes per second) up to
   // max_redirect_ttl for a large object; session_window how long a download
   // session resumes without a new charge; max_active the live links a tenant
-  // may hold (quota share_links_active).
+  // may hold unless the tenant's quota sets max_share_links_active;
+  // charge_per_download what a redemption charges the tenant budget, the
+  // capability's charge_per_request_amount when unset.
   share: {
     max_ttl:          =~"^[0-9]+(ns|us|ms|s|m|h)$" | *"168h"
     root_ttl:         =~"^[0-9]+(ns|us|ms|s|m|h)$" | *"8760h"
@@ -252,6 +254,7 @@ limits: {
     session_window:   =~"^[0-9]+(ns|us|ms|s|m|h)$" | *"30m"
     min_throughput:   int & >=1 | *1048576
     max_active:       int & >=1 | *1000
+    charge_per_download?: number & >=0
   }
 }
 

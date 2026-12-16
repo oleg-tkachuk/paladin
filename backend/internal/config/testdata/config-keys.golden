@@ -309,6 +309,7 @@ limits.presign.max_ttl
 limits.presign.part_ttl
 limits.presign.put_ttl
 limits.share
+limits.share.charge_per_download
 limits.share.max_active
 limits.share.max_redirect_ttl
 limits.share.max_ttl

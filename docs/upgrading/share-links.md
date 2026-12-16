@@ -11,6 +11,15 @@
   `root_ttl` (365d), `redirect_ttl` (60s), `session_window` (30m),
   `min_throughput` (1048576 bytes per second), `max_redirect_ttl` (1h) and `max_active`
   (1000 live links per tenant).
+- Migration 152 adds `quotas.max_share_links_active`: a tenant's own
+  ceiling on its live links, set through `SetQuota` (mask path
+  `max_share_links_active`, refused on a bucket quota), the console's quota
+  page or `paladin_set_quota`. Absent, `limits.share.max_active` applies.
+- A redemption charges `limits.share.charge_per_download` against the link's
+  budget, every ancestor's and the tenant's, once per download session.
+  Unset, it is `capability.charge_per_request_amount` (0 by default, so
+  nothing is charged until one is set). A tenant budget that cannot pay
+  answers 503 and leaves the link unspent.
 - Three Cedar actions, `CreateShareLink`, `ListShareLinks` and
   `RevokeShareLink`, are permitted by the builtin policy inside the
   caller's own tenant; a capability needs the `share` op.

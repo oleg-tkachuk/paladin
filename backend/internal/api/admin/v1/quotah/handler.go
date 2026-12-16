@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 	"uuid"
 
@@ -283,6 +284,10 @@ func scopeOf(q admindomain.Quota) (tenantScope bool, err error) {
 // taken from the stored row; with none stored they are no cap. A row that
 // changes between this read and the write fails the version guard.
 func (h *Handler) withMaskedCaps(ctx context.Context, q admindomain.Quota, tenantScope bool, mask []string) (admindomain.Quota, error) {
+	if !tenantScope && slices.Contains(mask, CapMaxShareLinksActive) {
+		return q, connect.NewError(connect.CodeInvalidArgument,
+			"update_mask: max_share_links_active is a tenant quota's cap; a bucket quota has none")
+	}
 	var current admindomain.Quota
 	var err error
 	if tenantScope {
@@ -299,6 +304,7 @@ func (h *Handler) withMaskedCaps(ctx context.Context, q admindomain.Quota, tenan
 	}
 	q.MaxTotalBytes, q.MaxObjectCount = caps.MaxTotalBytes, caps.MaxObjectCount
 	q.MaxBytesPerDay, q.MaxObjectsPerDay = caps.MaxBytesPerDay, caps.MaxObjectsPerDay
+	q.MaxShareLinksActive = caps.MaxShareLinksActive
 	return q, nil
 }
 
@@ -308,6 +314,9 @@ func capsPayload(q admindomain.Quota, scope map[string]any) map[string]any {
 	scope[CapMaxObjectCount] = q.MaxObjectCount
 	scope[CapMaxBytesPerDay] = q.MaxBytesPerDay
 	scope[CapMaxObjectsPerDay] = q.MaxObjectsPerDay
+	if q.TenantID != uuid.Nil() {
+		scope[CapMaxShareLinksActive] = q.MaxShareLinksActive
+	}
 	return scope
 }
 

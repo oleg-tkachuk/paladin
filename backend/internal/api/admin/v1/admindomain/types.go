@@ -293,17 +293,20 @@ type Quota struct {
 	// bucket quota's events go, not its scope.
 	OwnerTenantID uuid.UUID
 	// The caps: nil is no cap, and a cap of 0 allows nothing.
-	MaxTotalBytes     *int64
-	MaxObjectCount    *int64
-	MaxBytesPerDay    *int64
-	MaxObjectsPerDay  *int64
-	UsageTotalBytes   int64
-	UsageObjectCount  int64
-	UsageBytesToday   int64
-	UsageObjectsToday int64
-	LastResetAt       *time.Time
-	ResourceVersion   int64
-	UpdatedAt         time.Time
+	MaxTotalBytes    *int64
+	MaxObjectCount   *int64
+	MaxBytesPerDay   *int64
+	MaxObjectsPerDay *int64
+	// MaxShareLinksActive is a tenant's ceiling on its live share links;
+	// nil is limits.share.max_active. A bucket quota has none.
+	MaxShareLinksActive *int64
+	UsageTotalBytes     int64
+	UsageObjectCount    int64
+	UsageBytesToday     int64
+	UsageObjectsToday   int64
+	LastResetAt         *time.Time
+	ResourceVersion     int64
+	UpdatedAt           time.Time
 }
 
 // ─── Event subscription ─────────────────────────────────────────────────────

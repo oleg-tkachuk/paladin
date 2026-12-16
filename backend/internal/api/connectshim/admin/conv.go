@@ -408,11 +408,12 @@ func quotaToProto(q *admindomain.Quota) *pb.Quota {
 		name = fmt.Sprintf("storageBackends/%s/buckets/%s/quota", q.BackendID, q.BucketName)
 	}
 	return &pb.Quota{
-		Name:             name,
-		MaxTotalBytes:    q.MaxTotalBytes,
-		MaxObjectCount:   q.MaxObjectCount,
-		MaxBytesPerDay:   q.MaxBytesPerDay,
-		MaxObjectsPerDay: q.MaxObjectsPerDay,
+		Name:                name,
+		MaxTotalBytes:       q.MaxTotalBytes,
+		MaxObjectCount:      q.MaxObjectCount,
+		MaxBytesPerDay:      q.MaxBytesPerDay,
+		MaxObjectsPerDay:    q.MaxObjectsPerDay,
+		MaxShareLinksActive: q.MaxShareLinksActive,
 		Usage: &pb.QuotaUsage{
 			TotalBytes:   q.UsageTotalBytes,
 			ObjectCount:  q.UsageObjectCount,

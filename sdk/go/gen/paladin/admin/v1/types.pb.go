@@ -2180,8 +2180,12 @@ type Quota struct {
 	Usage           *QuotaUsage            `protobuf:"bytes,6,opt,name=usage,proto3" json:"usage,omitempty"`
 	ResourceVersion string                 `protobuf:"bytes,7,opt,name=resource_version,json=resourceVersion,proto3" json:"resource_version,omitempty"`
 	UpdatedAt       *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The live share links a tenant may hold (ADR-0053). Absent: the
+	// deployment's limits.share.max_active, not "no cap". A tenant quota's
+	// alone; SetQuota refuses it on a bucket's.
+	MaxShareLinksActive *int64 `protobuf:"varint,9,opt,name=max_share_links_active,json=maxShareLinksActive,proto3,oneof" json:"max_share_links_active,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *Quota) Reset() {
@@ -2268,6 +2272,13 @@ func (x *Quota) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *Quota) GetMaxShareLinksActive() int64 {
+	if x != nil && x.MaxShareLinksActive != nil {
+		return *x.MaxShareLinksActive
+	}
+	return 0
 }
 
 type QuotaUsage struct {
@@ -3445,7 +3456,7 @@ const file_paladin_admin_v1_types_proto_rawDesc = "" +
 	"\fobject_count\x18\x01 \x01(\x03R\vobjectCount\x12\x1f\n" +
 	"\vtotal_bytes\x18\x02 \x01(\x03R\n" +
 	"totalBytes\x12F\n" +
-	"\x11last_committed_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x0flastCommittedAt\"\xff\x03\n" +
+	"\x11last_committed_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x0flastCommittedAt\"\xdd\x04\n" +
 	"\x05Quota\x12\x17\n" +
 	"\x04name\x18\x01 \x01(\tB\x03\xe0A\bR\x04name\x124\n" +
 	"\x0fmax_total_bytes\x18\x02 \x01(\x03B\a\xbaH\x04\"\x02(\x00H\x00R\rmaxTotalBytes\x88\x01\x01\x126\n" +
@@ -3455,11 +3466,13 @@ const file_paladin_admin_v1_types_proto_rawDesc = "" +
 	"\x05usage\x18\x06 \x01(\v2\x1c.paladin.admin.v1.QuotaUsageR\x05usage\x12.\n" +
 	"\x10resource_version\x18\a \x01(\tB\x03\xe0A\x03R\x0fresourceVersion\x12>\n" +
 	"\n" +
-	"updated_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\tupdatedAtB\x12\n" +
+	"updated_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\tupdatedAt\x12A\n" +
+	"\x16max_share_links_active\x18\t \x01(\x03B\a\xbaH\x04\"\x02(\x00H\x04R\x13maxShareLinksActive\x88\x01\x01B\x12\n" +
 	"\x10_max_total_bytesB\x13\n" +
 	"\x11_max_object_countB\x14\n" +
 	"\x12_max_bytes_per_dayB\x16\n" +
-	"\x14_max_objects_per_day\"\xdb\x01\n" +
+	"\x14_max_objects_per_dayB\x19\n" +
+	"\x17_max_share_links_active\"\xdb\x01\n" +
 	"\n" +
 	"QuotaUsage\x12\x1f\n" +
 	"\vtotal_bytes\x18\x01 \x01(\x03R\n" +

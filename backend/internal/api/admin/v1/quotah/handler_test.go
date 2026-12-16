@@ -504,3 +504,23 @@ func TestSetQuota_FirstWriteLeavesUnnamedCapsOff(t *testing.T) {
 		t.Errorf("upserted caps = %v / %v, want 0 / none", deref(w.MaxTotalBytes), deref(w.MaxObjectCount))
 	}
 }
+
+func TestSetQuota_ShareLinksCapIsATenantQuotas(t *testing.T) {
+	tid := uuid.New()
+	repo := &fakeQuotaRepo{tenantQuota: admindomain.Quota{TenantID: tid, MaxObjectCount: new(int64(9))}}
+	h := NewHandler(repo, allowAuthorizer{})
+	if _, err := h.SetQuota(ctxAs(uuid.New(), apiutil.RolePlatformAdmin),
+		admindomain.Quota{TenantID: tid, MaxShareLinksActive: new(int64(5000))}, []string{CapMaxShareLinksActive}); err != nil {
+		t.Fatalf("SetQuota: %v", err)
+	}
+	if w := repo.upserted; deref(w.MaxShareLinksActive) != int64(5000) || deref(w.MaxObjectCount) != int64(9) {
+		t.Errorf("upserted share links / objects = %v / %v, want 5000 / 9", deref(w.MaxShareLinksActive), deref(w.MaxObjectCount))
+	}
+
+	bucket := &fakeQuotaRepo{bucketQuota: admindomain.Quota{BackendID: "be", BucketName: "bk"}}
+	_, err := NewHandler(bucket, allowAuthorizer{}).SetQuota(ctxAs(uuid.New(), apiutil.RolePlatformAdmin),
+		admindomain.Quota{BackendID: "be", BucketName: "bk", MaxShareLinksActive: new(int64(1))}, []string{CapMaxShareLinksActive})
+	if connect.CodeOf(err) != connect.CodeInvalidArgument || bucket.upsertBucket != 0 {
+		t.Errorf("bucket quota with max_share_links_active: %v, %d upserts; want InvalidArgument and none", err, bucket.upsertBucket)
+	}
+}

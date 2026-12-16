@@ -5,6 +5,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/oleg-tkachuk/limes"
+	"github.com/oleg-tkachuk/paladin/backend/internal/config"
 )
 
 type markRedeemer struct{}
@@ -36,5 +39,16 @@ func TestShareHostServesOnlyLinks(t *testing.T) {
 		if w.Code != tc.want {
 			t.Errorf("%s%s: %d, want %d", tc.host, tc.path, w.Code, tc.want)
 		}
+	}
+}
+
+func TestSharePriceFallsBackToTheRequestCharge(t *testing.T) {
+	perRequest := limes.MustParseAmount("0.2")
+	if got := sharePrice(config.ShareLimits{}, perRequest); got != perRequest {
+		t.Errorf("unset: %s, want the per-request %s", got, perRequest)
+	}
+	free := limes.Nanos(0)
+	if got := sharePrice(config.ShareLimits{ChargePerDownload: &free}, perRequest); got != 0 {
+		t.Errorf("set to 0: %s, want 0", got)
 	}
 }

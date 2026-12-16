@@ -36,6 +36,15 @@ type LimesCapabilities struct {
 	Revoker  *limes.Revoker
 	Store    LimesStore
 	Usage    meter.RequestCounter
+	// Spend charges a download's price and refunds one that was not
+	// counted. Unused while Price is 0.
+	Spend interface {
+		Charge(ctx context.Context, req meter.ChargeRequest, onCharged func(ctx context.Context, c meter.Charged) error) (meter.ChargeReceipt, error)
+		Refund(ctx context.Context, req meter.RefundRequest, onRefunded func(ctx context.Context, r meter.Refunded) error) (meter.RefundReceipt, error)
+	}
+	// Price is what a download charges the link's budget, every
+	// ancestor's and the tenant's. 0: downloads are only counted.
+	Price limes.Nanos
 	// UsageReader reads a link's request count.
 	UsageReader interface {
 		GetUsage(ctx context.Context, capID uuid.UUID) (meter.Usage, error)
@@ -159,9 +168,40 @@ func (c *LimesCapabilities) Admit(ctx context.Context, capabilityID uuid.UUID, r
 	if err != nil {
 		return Admission{}, err
 	}
-	receipt, err := c.Usage.Bump(ctx, meter.BumpRequest{Subject: subject, ExternalRef: ref}, nil)
+	charge, err := c.charge(ctx, subject, ref)
 	if err != nil {
 		return Admission{}, err
 	}
+	receipt, err := c.Usage.Bump(ctx, meter.BumpRequest{Subject: subject, ExternalRef: ref}, nil)
+	if err != nil {
+		if charge != uuid.Nil() {
+			if _, rerr := c.Spend.Refund(ctx, meter.RefundRequest{ChargeID: charge, Remaining: true}, nil); rerr != nil {
+				return Admission{}, errors.Join(err, fmt.Errorf("refund share download charge: %w", rerr))
+			}
+		}
+		return Admission{}, err
+	}
 	return Admission{Count: receipt.RequestCount}, nil
+}
+
+// charge charges a download's price, idempotent on ref as the count is, and
+// returns the charge's id: uuid.Nil when downloads are free. It runs before
+// the count so a budget at its ceiling refuses the download without spending
+// one of the link's; a count refused after it is refunded.
+func (c *LimesCapabilities) charge(ctx context.Context, subject limes.MeterSubject, ref string) (uuid.UUID, error) {
+	if c.Price <= 0 {
+		return uuid.Nil(), nil
+	}
+	receipt, err := c.Spend.Charge(ctx, meter.ChargeRequest{
+		Subject:     subject,
+		Amount:      c.Price,
+		Op:          limes.OpGet,
+		Actor:       ClientID,
+		ExternalRef: ref,
+		Overrun:     meter.OverrunPolicyReject,
+	}, nil)
+	if err != nil {
+		return uuid.Nil(), err
+	}
+	return receipt.ChargeID, nil
 }

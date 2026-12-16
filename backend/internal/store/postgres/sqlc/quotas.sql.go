@@ -98,7 +98,7 @@ func (q *Queries) GetBucketQuotaByID(ctx context.Context, id pgtype.UUID) (GetBu
 }
 
 const getQuotaByID = `-- name: GetQuotaByID :one
-SELECT id, tenant_id, max_total_bytes, max_object_count, max_bytes_per_day, max_objects_per_day, usage_total_bytes, usage_object_count, usage_bytes_today, usage_objects_today, last_reset_at, resource_version, created_at, updated_at FROM quotas WHERE id = $1
+SELECT id, tenant_id, max_total_bytes, max_object_count, max_bytes_per_day, max_objects_per_day, usage_total_bytes, usage_object_count, usage_bytes_today, usage_objects_today, last_reset_at, resource_version, created_at, updated_at, max_share_links_active FROM quotas WHERE id = $1
 `
 
 // Tenant scope only. Under RLS the caller sees its own tenant's row; a
@@ -121,12 +121,13 @@ func (q *Queries) GetQuotaByID(ctx context.Context, id pgtype.UUID) (Quota, erro
 		&i.ResourceVersion,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.MaxShareLinksActive,
 	)
 	return i, err
 }
 
 const getTenantQuota = `-- name: GetTenantQuota :one
-SELECT id, tenant_id, max_total_bytes, max_object_count, max_bytes_per_day, max_objects_per_day, usage_total_bytes, usage_object_count, usage_bytes_today, usage_objects_today, last_reset_at, resource_version, created_at, updated_at FROM quotas WHERE tenant_id = $1
+SELECT id, tenant_id, max_total_bytes, max_object_count, max_bytes_per_day, max_objects_per_day, usage_total_bytes, usage_object_count, usage_bytes_today, usage_objects_today, last_reset_at, resource_version, created_at, updated_at, max_share_links_active FROM quotas WHERE tenant_id = $1
 `
 
 func (q *Queries) GetTenantQuota(ctx context.Context, tenantID pgtype.UUID) (Quota, error) {
@@ -147,6 +148,7 @@ func (q *Queries) GetTenantQuota(ctx context.Context, tenantID pgtype.UUID) (Quo
 		&i.ResourceVersion,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.MaxShareLinksActive,
 	)
 	return i, err
 }
@@ -283,18 +285,20 @@ func (q *Queries) UpsertBucketQuota(ctx context.Context, iD pgtype.UUID, name st
 
 const upsertTenantQuota = `-- name: UpsertTenantQuota :one
 INSERT INTO quotas (id, tenant_id, max_total_bytes, max_object_count, max_bytes_per_day, max_objects_per_day,
-                    usage_total_bytes, usage_object_count)
-SELECT $1, $2, $3, $4, $5, $6, COALESCE(sum(o.size_bytes), 0)::bigint, count(o.id)::bigint
+                    max_share_links_active, usage_total_bytes, usage_object_count)
+SELECT $1, $2, $3, $4, $5, $6, $7::bigint,
+       COALESCE(sum(o.size_bytes), 0)::bigint, count(o.id)::bigint
   FROM objects o
  WHERE o.tenant_id = $2 AND o.state = 'AVAILABLE'
 ON CONFLICT (tenant_id) DO UPDATE SET
-    max_total_bytes     = EXCLUDED.max_total_bytes,
-    max_object_count    = EXCLUDED.max_object_count,
-    max_bytes_per_day   = EXCLUDED.max_bytes_per_day,
-    max_objects_per_day = EXCLUDED.max_objects_per_day,
+    max_total_bytes        = EXCLUDED.max_total_bytes,
+    max_object_count       = EXCLUDED.max_object_count,
+    max_bytes_per_day      = EXCLUDED.max_bytes_per_day,
+    max_objects_per_day    = EXCLUDED.max_objects_per_day,
+    max_share_links_active = EXCLUDED.max_share_links_active,
     resource_version    = quotas.resource_version + 1,
     updated_at          = now()
-WHERE quotas.resource_version = $7::bigint
+WHERE quotas.resource_version = $8::bigint
 RETURNING resource_version
 `
 
@@ -310,7 +314,7 @@ RETURNING resource_version
 // reconciler counts it (quota_reconcile.go: AVAILABLE objects); an update
 // keeps the stored usage. Without the seed a new quota read 0 and enforced
 // against 0 until the reconciler's next tick.
-func (q *Queries) UpsertTenantQuota(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, maxTotalBytes *int64, maxObjectCount *int64, maxBytesPerDay *int64, maxObjectsPerDay *int64, expectedVersion int64) (int64, error) {
+func (q *Queries) UpsertTenantQuota(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, maxTotalBytes *int64, maxObjectCount *int64, maxBytesPerDay *int64, maxObjectsPerDay *int64, maxShareLinksActive *int64, expectedVersion int64) (int64, error) {
 	row := q.db.QueryRow(ctx, upsertTenantQuota,
 		iD,
 		tenantID,
@@ -318,6 +322,7 @@ func (q *Queries) UpsertTenantQuota(ctx context.Context, iD pgtype.UUID, tenantI
 		maxObjectCount,
 		maxBytesPerDay,
 		maxObjectsPerDay,
+		maxShareLinksActive,
 		expectedVersion,
 	)
 	var resource_version int64

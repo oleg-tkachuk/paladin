@@ -12,19 +12,28 @@ import (
 )
 
 const countLiveShareLinks = `-- name: CountLiveShareLinks :one
-SELECT count(*)
-FROM   share_links
-WHERE  tenant_id = $1
-  AND  revoked_at IS NULL AND orphaned_at IS NULL AND exhausted_at IS NULL
-  AND  expires_at > $2
+SELECT (SELECT count(*)
+          FROM share_links l
+         WHERE l.tenant_id = $1
+           AND l.revoked_at IS NULL AND l.orphaned_at IS NULL AND l.exhausted_at IS NULL
+           AND l.expires_at > $2)::bigint AS live,
+       (SELECT q.max_share_links_active
+          FROM quotas q
+         WHERE q.tenant_id = $1) AS ceiling
 `
 
-// What the share_links_active quota counts.
-func (q *Queries) CountLiveShareLinks(ctx context.Context, tenantID pgtype.UUID, now pgtype.Timestamptz) (int64, error) {
+type CountLiveShareLinksRow struct {
+	Live    int64  `json:"live"`
+	Ceiling *int64 `json:"ceiling"`
+}
+
+// What the share_links_active quota counts, and the tenant's own ceiling on
+// it: NULL when its quota sets none.
+func (q *Queries) CountLiveShareLinks(ctx context.Context, tenantID pgtype.UUID, now pgtype.Timestamptz) (CountLiveShareLinksRow, error) {
 	row := q.db.QueryRow(ctx, countLiveShareLinks, tenantID, now)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
+	var i CountLiveShareLinksRow
+	err := row.Scan(&i.Live, &i.Ceiling)
+	return i, err
 }
 
 const currentShareRoot = `-- name: CurrentShareRoot :one

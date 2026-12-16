@@ -413,13 +413,7 @@ the same commit. Treat this file like a runtime invariant.
     bytes (the entry above), redemption presigns the pinned version instead
     of marking the link `ORPHANED` when `current_version_id` or
     `bytes_written_at` moved.
-  - A redemption charges the link's budget as well as its request count, so
-    a tenant budget caps share egress; today only `max_downloads` does.
-  - `max_active` is a quota row (`share_links_active`) a tenant's quota can
-    raise, not only the process-wide `limits.share.max_active`.
-  - An integration test redeems a link end to end against MinIO, and races
-    concurrent redemptions on real Postgres.
-- **Blockers:** the first bullet waits on versioned bytes; none for the rest.
+- **Blockers:** versioned bytes.
 
 ### Public collections on a store without bucket policies
 
