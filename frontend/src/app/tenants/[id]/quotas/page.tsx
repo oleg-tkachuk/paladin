@@ -80,6 +80,8 @@ export default function TenantQuotasPage() {
   const [maxObjectCount, setMaxObjectCount] = useState(NO_CAP);
   const [maxBytesPerDay, setMaxBytesPerDay] = useState(NO_CAP);
   const [maxObjectsPerDay, setMaxObjectsPerDay] = useState(NO_CAP);
+  // Off is the deployment's default (limits.share.max_active), not no cap.
+  const [maxShareLinks, setMaxShareLinks] = useState(NO_CAP);
   const [submitting, setSubmitting] = useState(false);
   const [resetting, setResetting] = useState(false);
 
@@ -121,11 +123,13 @@ export default function TenantQuotasPage() {
       setMaxObjectCount(capFieldOf(quota.maxObjectCount));
       setMaxBytesPerDay(capFieldOf(quota.maxBytesPerDay));
       setMaxObjectsPerDay(capFieldOf(quota.maxObjectsPerDay));
+      setMaxShareLinks(capFieldOf(quota.maxShareLinksActive));
     } else {
       setMaxTotalBytes(NO_CAP);
       setMaxObjectCount(NO_CAP);
       setMaxBytesPerDay(NO_CAP);
       setMaxObjectsPerDay(NO_CAP);
+      setMaxShareLinks(NO_CAP);
     }
   }
 
@@ -134,6 +138,7 @@ export default function TenantQuotasPage() {
     maxObjectCount: capOf(maxObjectCount),
     maxBytesPerDay: capOf(maxBytesPerDay),
     maxObjectsPerDay: capOf(maxObjectsPerDay),
+    maxShareLinksActive: capOf(maxShareLinks),
   };
   // A cap with Unlimited off and no whole number typed is held, not sent.
   const capsInvalid = Object.values(caps).some((c) => c === null);
@@ -149,8 +154,9 @@ export default function TenantQuotasPage() {
         maxObjectCount: caps.maxObjectCount ?? undefined,
         maxBytesPerDay: caps.maxBytesPerDay ?? undefined,
         maxObjectsPerDay: caps.maxObjectsPerDay ?? undefined,
+        maxShareLinksActive: caps.maxShareLinksActive ?? undefined,
       });
-      // FieldMask covers all four caps — usage stays untouched
+      // FieldMask covers every cap — usage stays untouched
       // (server-managed). A masked cap the quota leaves absent is lifted,
       // which is how Unlimited is sent. resource_version is the OCC guard and is now
       // required: "0" asserts "no quota row exists yet", which is what the
@@ -166,6 +172,7 @@ export default function TenantQuotasPage() {
           "maxObjectCount",
           "maxBytesPerDay",
           "maxObjectsPerDay",
+          "maxShareLinksActive",
         ),
         quota: next,
       });
@@ -324,6 +331,14 @@ export default function TenantQuotasPage() {
                 value={maxObjectsPerDay}
                 onChange={setMaxObjectsPerDay}
               />
+              <CapInput
+                id="max-share-links-active"
+                label="Max live share links"
+                hint="Links that can still be downloaded. Default is the deployment's limit."
+                value={maxShareLinks}
+                onChange={setMaxShareLinks}
+                unlimitedLabel="Default"
+              />
             </div>
 
             <div className="flex items-center justify-between">
@@ -428,12 +443,14 @@ function CapInput({
   hint,
   value,
   onChange,
+  unlimitedLabel,
 }: {
   id: string;
   label: string;
   hint: string;
   value: CapField;
   onChange: (v: CapField) => void;
+  unlimitedLabel?: string;
 }) {
   const invalid = capOf(value) === null && value.value.trim() !== "";
   return (
@@ -445,11 +462,14 @@ function CapInput({
         onChange={(v) => onChange({ ...value, value: v })}
         unlimited={value.unlimited}
         onUnlimitedChange={(next) => onChange({ ...value, unlimited: next })}
+        unlimitedLabel={unlimitedLabel}
         placeholder="0 allows nothing"
         aria-invalid={invalid || undefined}
       />
       <p className={T.hint}>
-        {invalid ? "A whole number, or Unlimited." : hint}
+        {invalid
+          ? `A whole number, or ${unlimitedLabel ?? "Unlimited"}.`
+          : hint}
       </p>
     </div>
   );
