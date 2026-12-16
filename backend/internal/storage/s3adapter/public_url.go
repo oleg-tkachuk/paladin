@@ -28,7 +28,7 @@ func (c *Client) PublicURL(ctx context.Context, bucket, publicBaseURL string, pa
 		if err != nil {
 			return "", fmt.Errorf("public base url %q: %w", publicBaseURL, err)
 		}
-		return base.JoinPath(segments...).String(), nil
+		return base.JoinPath(segments...).String(), nil // #nosec G125 -- segments of a storagepath.Path, which refuses ".", ".." and empty ones; String escapes each
 	}
 	params := s3.EndpointParameters{
 		Bucket:         aws.String(c.resolveBucket(bucket)),
@@ -46,5 +46,5 @@ func (c *Client) PublicURL(ctx context.Context, bucket, publicBaseURL string, pa
 	if err != nil {
 		return "", fmt.Errorf("resolve the public endpoint of bucket %q: %w", bucket, err)
 	}
-	return resolved.URI.JoinPath(segments...).String(), nil
+	return resolved.URI.JoinPath(segments...).String(), nil // #nosec G125 -- as above
 }
