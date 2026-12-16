@@ -1011,6 +1011,26 @@ config:
       get_ttl: 15m
       part_ttl: 15m
       max_ttl: 168h
+    # Share links (ADR-0053); off until features.share_links is on.
+    share:
+      max_ttl: 168h
+      root_ttl: 8760h
+      redirect_ttl: 60s
+      max_redirect_ttl: 1h
+      session_window: 30m
+      min_throughput: 1048576
+      max_active: 1000
+
+  # Opt-in features. Off is the shipped state.
+  features:
+    # Share links (ADR-0053): ShareLinkService and the share host. Needs
+    # share.public_url, a hostname of its own routed to the api role.
+    share_links: false
+
+  share:
+    # The share host's base URL, e.g. https://share.example.com. Its own
+    # origin: never the API's or the console's.
+    public_url: ""
 
   auth:
     # No issuer default — every env overlay MUST set it.

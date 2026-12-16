@@ -11,6 +11,7 @@ from paladin.data.v1.object_service_connect import ObjectServiceClient, ObjectSe
 from paladin.data.v1.object_tag_service_connect import ObjectTagServiceClient, ObjectTagServiceClientSync
 from paladin.data.v1.operation_service_connect import OperationServiceClient, OperationServiceClientSync
 from paladin.data.v1.presign_service_connect import PresignServiceClient, PresignServiceClientSync
+from paladin.data.v1.share_link_service_connect import ShareLinkServiceClient, ShareLinkServiceClientSync
 from paladin.data.v1.storage_bootstrap_service_connect import StorageBootstrapServiceClient, StorageBootstrapServiceClientSync
 from paladin.admin.v1.api_token_service_connect import APITokenServiceClient, APITokenServiceClientSync
 from paladin.admin.v1.audit_service_connect import AuditLogServiceClient, AuditLogServiceClientSync
@@ -49,6 +50,7 @@ class DataPlane:
         self.object_tag = ObjectTagServiceClientSync(address, interceptors=interceptors, **options)
         self.operation = OperationServiceClientSync(address, interceptors=interceptors, **options)
         self.presign = PresignServiceClientSync(address, interceptors=interceptors, **options)
+        self.share_link = ShareLinkServiceClientSync(address, interceptors=interceptors, **options)
         self.storage_bootstrap = StorageBootstrapServiceClientSync(address, interceptors=interceptors, **options)
 
 
@@ -66,6 +68,7 @@ class AsyncDataPlane:
         self.object_tag = ObjectTagServiceClient(address, interceptors=interceptors, **options)
         self.operation = OperationServiceClient(address, interceptors=interceptors, **options)
         self.presign = PresignServiceClient(address, interceptors=interceptors, **options)
+        self.share_link = ShareLinkServiceClient(address, interceptors=interceptors, **options)
         self.storage_bootstrap = StorageBootstrapServiceClient(address, interceptors=interceptors, **options)
 
 
@@ -136,7 +139,7 @@ class AsyncIAMPlane:
 
 
 SERVICES = {
-    "Data": ('BatchService', 'MultipartUploadService', 'ObjectService', 'ObjectTagService', 'OperationService', 'PresignService', 'StorageBootstrapService'),
+    "Data": ('BatchService', 'MultipartUploadService', 'ObjectService', 'ObjectTagService', 'OperationService', 'PresignService', 'ShareLinkService', 'StorageBootstrapService'),
     "Admin": ('APITokenService', 'AuditLogService', 'BackendService', 'BillingService', 'BucketService', 'CELService', 'CapabilityService', 'CollectionService', 'EventSubscriptionService', 'MCPInspectService', 'OAuthClientService', 'PlatformOperationService', 'PolicyService', 'QuotaService', 'SystemService', 'TenantBudgetService', 'TenantService'),
     "IAM": ('AuthService', 'HealthService', 'UserService', 'UserSettingsService'),
 }

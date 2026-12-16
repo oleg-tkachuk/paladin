@@ -148,6 +148,7 @@ Every service and RPC in `proto/`, by plane.
 | `ObjectTagService` | 4 | `GetObjectTags`, `PutObjectTags`, `DeleteObjectTags`, `ListDistinctTags` |
 | `OperationService` | 4 | `GetOperation`, `ListOperations`, `CancelOperation`, `DismissOperations` |
 | `PresignService` | 2 | `RegenerateUploadUrl`, `PresignDownload` |
+| `ShareLinkService` | 4 | `CreateShareLink`, `GetShareLink`, `ListShareLinks`, `RevokeShareLink` |
 | `StorageBootstrapService` | 1 | `EnsureTenantStorage` |
 
 **iam** (`:8085`, `paladin.iam.v1`)
@@ -171,6 +172,25 @@ own: the object serves its latest content, and no RPC restores an older
 version's. Versions that keep their bytes, and a restore that brings them
 back, are planned work — see
 [BACKLOG.md, "Object versions keep their own bytes"](../../BACKLOG.md#object-versions-keep-their-own-bytes).
+
+### Share links are redeemed on their own host
+
+`ShareLinkService` is served only with `features.share_links` on
+([ADR-0053](../../docs/adr/0053-a-share-link-is-a-capability-behind-a-secret-url.md)). `CreateShareLink` pins the
+object's current version and returns the link's URL once, on
+`share.public_url`; the server keeps only a hash of its secret.
+`GetShareLink` and `ListShareLinks` never return it. A link is named
+`tenants/{tenant}/shareLinks/{id}` and is `ACTIVE`, `EXPIRED`, `EXHAUSTED`,
+`REVOKED` or `ORPHANED` (the object changed or went away since the link was
+made). A capability caller needs the `share` op to create or revoke one, and
+a link can do no more than the caller could: its TTL and source networks are
+cut to the caller's.
+
+The URL is redeemed on the share host, which serves `/s/` alone and no RPC:
+a `GET` answers a small download page, its `POST` counts a download and
+answers `302` to a presigned GET, and the cookie it sets lets that browser
+resume for `limits.share.session_window` without a second count. A wrong,
+unknown or malformed link is the same `404`.
 
 ## Resource names
 

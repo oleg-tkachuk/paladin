@@ -69,6 +69,10 @@ var procedureKinds = map[string]Kind{
 	data.OperationServiceDismissOperationsProcedure:          Withdraws,
 	data.PresignServiceRegenerateUploadUrlProcedure:          Changes,
 	data.PresignServicePresignDownloadProcedure:              Reads,
+	data.ShareLinkServiceCreateShareLinkProcedure:            Changes,
+	data.ShareLinkServiceGetShareLinkProcedure:               Reads,
+	data.ShareLinkServiceListShareLinksProcedure:             Reads,
+	data.ShareLinkServiceRevokeShareLinkProcedure:            Withdraws,
 	data.StorageBootstrapServiceEnsureTenantStorageProcedure: Changes,
 
 	// ─── admin plane ───────────────────────────────────────────────────────

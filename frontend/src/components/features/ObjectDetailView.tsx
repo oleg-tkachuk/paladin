@@ -26,6 +26,7 @@ import { taintSignalsOf } from "@/lib/objects/taint";
 import { ObjectLockCard } from "@/components/features/ObjectLockCard";
 import { ObjectSpecsPanel } from "@/components/features/ObjectSpecsPanel";
 import { ObjectPreview } from "@/components/features/objects/ObjectPreview";
+import { ShareLinkDialog } from "@/components/features/shares/ShareLinkDialog";
 
 interface ObjectDetailViewProps {
   collection: string;
@@ -118,11 +119,9 @@ export function ObjectDetailView({
     }
   };
 
-  const handleShare = () => {
-    if (typeof window !== "undefined") {
-      handleCopy(window.location.href, "Page link");
-    }
-  };
+  // Share makes a link that works without signing in (ADR-0053).
+  const [shareOpen, setShareOpen] = React.useState(false);
+  const handleShare = () => setShareOpen(true);
 
   const handleDownload = () => {
     if (downloadUrl) {
@@ -295,6 +294,12 @@ export function ObjectDetailView({
         type="warning"
         confirmText="Restore"
         loading={isConfirming}
+      />
+      <ShareLinkDialog
+        open={shareOpen}
+        objectName={object.name}
+        objectLabel={fileName}
+        onClose={() => setShareOpen(false)}
       />
     </div>
   );

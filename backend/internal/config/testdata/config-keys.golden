@@ -237,6 +237,8 @@ dispatcher.sinks.rabbitmq
 dispatcher.sinks.rabbitmq.enabled
 dispatcher.sinks.sqs
 dispatcher.sinks.sqs.enabled
+features
+features.share_links
 ingest
 ingest.dedup_ttl
 ingest.driver
@@ -306,6 +308,14 @@ limits.presign.get_ttl
 limits.presign.max_ttl
 limits.presign.part_ttl
 limits.presign.put_ttl
+limits.share
+limits.share.max_active
+limits.share.max_redirect_ttl
+limits.share.max_ttl
+limits.share.min_throughput
+limits.share.redirect_ttl
+limits.share.root_ttl
+limits.share.session_window
 logger
 logger.development
 logger.disable_caller
@@ -445,6 +455,8 @@ session.upstreams.tls.cert_path
 session.upstreams.tls.insecure_skip_verify
 session.upstreams.tls.key_path
 session.upstreams.tls.server_name
+share
+share.public_url
 storage
 storage.backends
 storage.backends.*

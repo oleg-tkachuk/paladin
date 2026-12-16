@@ -123,6 +123,10 @@ var DefaultCatalog = []ToolMeta{
 	{Name: "paladin_get_object_tags", Audience: "data", Description: "Read object tags.", CapabilityOp: string(auth.OpTag)},
 	{Name: "paladin_set_object_tags", Audience: "data", Description: "Update object tags.", CapabilityOp: string(auth.OpTag), Mutates: true, Destructive: true},
 	{Name: "paladin_presign_download", Audience: "data", Description: "Mint a signed GET URL.", CapabilityOp: string(auth.OpPresign)},
+	{Name: "paladin_list_share_links", Audience: "data", Description: "List share links of a tenant, collection or object."},
+	{Name: "paladin_get_share_link", Audience: "data", Description: "Read one share link's state and downloads."},
+	{Name: "paladin_revoke_share_link", Audience: "data", Description: "Revoke a share link at once.", CapabilityOp: "share", Mutates: true, Destructive: true},
+	{Name: "paladin_create_share_link", Audience: "data", Description: "Create a share link: publishes an object outside the tenant. Admin profile only.", CapabilityOp: "share", Mutates: true, OpenWorld: true},
 	{Name: "paladin_upload_object", Audience: "data", Description: "Initiate object upload (presigned PUT).", CapabilityOp: "put", Mutates: true},
 	{Name: "paladin_complete_object", Audience: "data", Description: "Finalise upload + commit object metadata.", CapabilityOp: "put", Mutates: true},
 	{Name: "paladin_delete_object", Audience: "data", Description: "Delete an object (soft by default; permanent on request).", CapabilityOp: "delete", Mutates: true, Destructive: true},
@@ -189,6 +193,7 @@ var DefaultProfiles = map[string][]string{
 		"paladin_presign_part",
 		"paladin_complete_multipart_upload",
 		"paladin_abort_multipart_upload",
+		"paladin_revoke_share_link",
 	},
 	"admin": {
 		"*",
@@ -206,7 +211,9 @@ var DefaultProfiles = map[string][]string{
 //   - paladin_apitoken_*    — same logic for M2M hashed-bearer tokens.
 //   - paladin_create_user   — privileged identity creation; human-only.
 //   - paladin_grant_user_*  — role escalation surface.
-//   - paladin_revoke_*      — agent revoking auth primitives is destructive.
+//   - Revoking auth primitives goes through paladin_capability_* and
+//     paladin_apitoken_* above. paladin_revoke_* is not denied: its one
+//     tool, paladin_revoke_share_link, only takes access away.
 //   - paladin_set_policy /
 //     paladin_delete_policy /
 //     paladin_set_*_policy  — agent rewriting Cedar = privilege re-grant,
@@ -219,7 +226,6 @@ var DefaultAlwaysDeny = []string{
 	"paladin_apitoken_*",
 	"paladin_create_user",
 	"paladin_grant_user_*",
-	"paladin_revoke_*",
 	"paladin_set_policy",
 	"paladin_set_bucket_policy",
 	"paladin_set_collection_policy",

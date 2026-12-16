@@ -237,6 +237,35 @@ limits: {
     part_ttl:         =~"^[0-9]+(ns|us|ms|s|m|h)$" | *"15m"
     max_ttl:          =~"^[0-9]+(ns|us|ms|s|m|h)$" | *"168h"
   }
+  // Share links (ADR-0053). max_ttl is the longest link, at most 90 days;
+  // root_ttl the life of a tenant's share root, at least twice max_ttl.
+  // redirect_ttl is how long the presigned GET a redemption answers with
+  // lives, raised by size / min_throughput (bytes per second) up to
+  // max_redirect_ttl for a large object; session_window how long a download
+  // session resumes without a new charge; max_active the live links a tenant
+  // may hold (quota share_links_active).
+  share: {
+    max_ttl:          =~"^[0-9]+(ns|us|ms|s|m|h)$" | *"168h"
+    root_ttl:         =~"^[0-9]+(ns|us|ms|s|m|h)$" | *"8760h"
+    redirect_ttl:     =~"^[0-9]+(ns|us|ms|s|m|h)$" | *"60s"
+    max_redirect_ttl: =~"^[0-9]+(ns|us|ms|s|m|h)$" | *"1h"
+    session_window:   =~"^[0-9]+(ns|us|ms|s|m|h)$" | *"30m"
+    min_throughput:   int & >=1 | *1048576
+    max_active:       int & >=1 | *1000
+  }
+}
+
+// Opt-in features. Off is the shipped state.
+features: {
+  // share_links serves ShareLinkService and the share host (ADR-0053).
+  share_links: bool | *false
+}
+
+// share is the share host links are redeemed on: its own origin, routed to
+// the api role, never the API's or the console's host. Required when
+// features.share_links is on.
+share: {
+  public_url: string | *""
 }
 
 // Auth is the Paladin IAM-plane session issuer + verifier (ADR-0047). The

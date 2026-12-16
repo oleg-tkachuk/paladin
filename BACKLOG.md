@@ -403,6 +403,26 @@ the same commit. Treat this file like a runtime invariant.
   - No data migration: the dev cluster's data may be wiped.
 - **Blockers:** none.
 
+### Share links: what the first cut leaves out
+
+- **Status:** Deferred.
+- **Reason:** ADR-0053 shipped behind `features.share_links` with a few
+  parts narrowed to what the code under it does today.
+- **Definition of Done:**
+  - A link survives an overwrite of its object: once versions keep their own
+    bytes (the entry above), redemption presigns the pinned version instead
+    of marking the link `ORPHANED` when `current_version_id` or
+    `bytes_written_at` moved.
+  - A redemption charges the link's budget as well as its request count, so
+    a tenant budget caps share egress; today only `max_downloads` does.
+  - `max_active` is a quota row (`share_links_active`) a tenant's quota can
+    raise, not only the process-wide `limits.share.max_active`.
+  - `ListShareLinks` filters by collection in SQL; it filters the page in
+    Go now, so a collection filter can return short pages.
+  - An integration test redeems a link end to end against MinIO, and races
+    concurrent redemptions on real Postgres.
+- **Blockers:** the first bullet waits on versioned bytes; none for the rest.
+
 ### Public collections on a store without bucket policies
 
 - **Status:** Aspirational

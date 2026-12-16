@@ -760,6 +760,46 @@ type RetiredTenantSlug struct {
 	RetiredAt      pgtype.Timestamptz `json:"retired_at"`
 }
 
+type ShareLink struct {
+	ID                 pgtype.UUID        `json:"id"`
+	TenantID           pgtype.UUID        `json:"tenant_id"`
+	CollectionID       pgtype.UUID        `json:"collection_id"`
+	ObjectID           pgtype.UUID        `json:"object_id"`
+	VersionID          pgtype.UUID        `json:"version_id"`
+	BytesWrittenAt     pgtype.Timestamptz `json:"bytes_written_at"`
+	CapabilityID       pgtype.UUID        `json:"capability_id"`
+	RootCapabilityID   pgtype.UUID        `json:"root_capability_id"`
+	ParentCapabilityID pgtype.UUID        `json:"parent_capability_id"`
+	SecretHash         []byte             `json:"secret_hash"`
+	CreatedBy          string             `json:"created_by"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt          pgtype.Timestamptz `json:"expires_at"`
+	MaxDownloads       *int64             `json:"max_downloads"`
+	SourceIpCidr       []string           `json:"source_ip_cidr"`
+	ContentDisposition string             `json:"content_disposition"`
+	Note               string             `json:"note"`
+	RevokedAt          pgtype.Timestamptz `json:"revoked_at"`
+	RevokeReason       *string            `json:"revoke_reason"`
+	OrphanedAt         pgtype.Timestamptz `json:"orphaned_at"`
+	ExhaustedAt        pgtype.Timestamptz `json:"exhausted_at"`
+}
+
+type ShareLinkSession struct {
+	ID          pgtype.UUID        `json:"id"`
+	TenantID    pgtype.UUID        `json:"tenant_id"`
+	ShareLinkID pgtype.UUID        `json:"share_link_id"`
+	TokenHash   []byte             `json:"token_hash"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
+}
+
+type ShareRoot struct {
+	CapabilityID pgtype.UUID        `json:"capability_id"`
+	TenantID     pgtype.UUID        `json:"tenant_id"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt    pgtype.Timestamptz `json:"expires_at"`
+}
+
 type StorageBackend struct {
 	ID                            pgtype.UUID        `json:"id"`
 	Name                          string             `json:"name"`

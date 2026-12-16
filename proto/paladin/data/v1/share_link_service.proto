@@ -1,0 +1,143 @@
+syntax = "proto3";
+
+package paladin.data.v1;
+
+option go_package = "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1;paladindatav1";
+
+import "buf/validate/validate.proto";
+import "google/api/field_behavior.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+import "paladin/common/v1/pagination.proto";
+
+// ShareLinkService hands one object to someone without a Paladin credential
+// (ADR-0053). A link is a secret URL on the share host backed by a capability
+// the server holds: it expires, can stop after a set number of downloads, and
+// can be revoked. Redeeming it ends in a short-lived presigned GET, so the
+// bytes still never pass through Paladin. Served only when
+// features.share_links is on.
+service ShareLinkService {
+  // CreateShareLink makes a link for the object's current version. The URL
+  // is in the response only; it cannot be read again. A caller that is a
+  // capability needs share in its ops, and the link may be no wider than the
+  // caller: its TTL and IP range must fit inside the caller's own, else
+  // PermissionDenied. ttl above limits.share.max_ttl is InvalidArgument.
+  rpc CreateShareLink(CreateShareLinkRequest) returns (CreateShareLinkResponse);
+  // GetShareLink returns one link with its downloads used and its state.
+  rpc GetShareLink(GetShareLinkRequest) returns (ShareLink) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // ListShareLinks lists a tenant's links, newest first.
+  rpc ListShareLinks(ListShareLinksRequest) returns (ListShareLinksResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // RevokeShareLink ends a link and its download sessions. A presigned URL
+  // already handed out keeps working until its redirect TTL ends. Revoking a
+  // revoked link returns it unchanged.
+  rpc RevokeShareLink(RevokeShareLinkRequest) returns (ShareLink) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+enum ShareLinkState {
+  SHARE_LINK_STATE_UNSPECIFIED = 0;
+  // Redeemable.
+  SHARE_LINK_STATE_ACTIVE = 1;
+  // Past expire_time.
+  SHARE_LINK_STATE_EXPIRED = 2;
+  // Every download in max_downloads spent.
+  SHARE_LINK_STATE_EXHAUSTED = 3;
+  // Revoked by a caller, by the revocation of the capability it was made
+  // under, or by the revocation of the tenant's share root.
+  SHARE_LINK_STATE_REVOKED = 4;
+  // The pinned version is gone or tainted: deleted, replaced on an
+  // unversioned collection, or marked tainted.
+  SHARE_LINK_STATE_ORPHANED = 5;
+}
+
+// ShareLinkContentDisposition is how the redirect asks the browser to treat
+// the bytes. INLINE is refused for content types a browser runs (HTML, SVG,
+// XHTML, JavaScript, XML).
+enum ShareLinkContentDisposition {
+  // Treated as ATTACHMENT.
+  SHARE_LINK_CONTENT_DISPOSITION_UNSPECIFIED = 0;
+  SHARE_LINK_CONTENT_DISPOSITION_ATTACHMENT = 1;
+  SHARE_LINK_CONTENT_DISPOSITION_INLINE = 2;
+}
+
+message ShareLink {
+  // Resource name: "tenants/{tenant_id}/shareLinks/{id}".
+  string name = 1 [(google.api.field_behavior) = IDENTIFIER];
+  // The object's resource name.
+  string object = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // The version the link serves, pinned at create time.
+  string version_id = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // The principal that made the link.
+  string created_by = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp create_time = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp expire_time = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // Unset for a link with no download limit.
+  optional int64 max_downloads = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // Downloads charged so far. A resume inside a download session is not a
+  // new download.
+  int64 downloads = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  ShareLinkState state = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // Set once revoked.
+  google.protobuf.Timestamp revoke_time = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // Why it was revoked: "caller", "parent_revoked" or "share_root_revoked".
+  string revoke_reason = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string note = 12;
+  ShareLinkContentDisposition content_disposition = 13;
+  repeated string source_ip_cidr = 14;
+}
+
+message CreateShareLinkRequest {
+  // The object's resource name.
+  string object = 1 [(buf.validate.field).string.min_len = 1];
+  // Required. At most limits.share.max_ttl.
+  google.protobuf.Duration ttl = 2 [(buf.validate.field).required = true];
+  // download_ceiling is how many downloads the link serves. Required.
+  oneof download_ceiling {
+    option (buf.validate.oneof).required = true;
+    int64 max_downloads = 3 [(buf.validate.field).int64.gte = 1];
+    // Only true is meaningful.
+    bool unlimited_downloads = 4 [(buf.validate.field).bool.const = true];
+  }
+  // Client IP ranges allowed to redeem; empty allows any.
+  repeated string source_ip_cidr = 5 [(buf.validate.field).repeated.max_items = 16];
+  ShareLinkContentDisposition content_disposition = 6;
+  string note = 7 [(buf.validate.field).string.max_len = 256];
+}
+
+message CreateShareLinkResponse {
+  ShareLink share_link = 1;
+  // The link's URL, returned once and never again.
+  string url = 2 [debug_redact = true];
+}
+
+message GetShareLinkRequest {
+  // Resource name: "tenants/{tenant_id}/shareLinks/{id}".
+  string name = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message ListShareLinksRequest {
+  // Tenant resource name: "tenants/{tenant_id}".
+  string parent = 1 [(buf.validate.field).string.min_len = 1];
+  paladin.common.v1.PageRequest page = 2;
+  // Keeps only the links to objects in this collection, by resource name.
+  string collection = 3;
+  // Keeps only the links to this object, by resource name.
+  string object = 4;
+  // Keeps only links in these states; empty keeps all.
+  repeated ShareLinkState states = 5;
+}
+
+message ListShareLinksResponse {
+  repeated ShareLink share_links = 1;
+  paladin.common.v1.PageResponse page = 2;
+}
+
+message RevokeShareLinkRequest {
+  // Resource name: "tenants/{tenant_id}/shareLinks/{id}".
+  string name = 1 [(buf.validate.field).string.min_len = 1];
+}

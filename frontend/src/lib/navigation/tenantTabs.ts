@@ -43,6 +43,7 @@ export const TENANT_TAB_GROUPS: readonly TenantTabGroup[] = [
       { slug: "policies", label: "Policies" },
       { slug: "capabilities", label: "Capabilities" },
       { slug: "m2m-tokens", label: "M2M tokens" },
+      { slug: "shares", label: "Share links" },
     ],
   },
   {

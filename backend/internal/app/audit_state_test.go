@@ -50,6 +50,8 @@ var noStateReader = map[string]string{
 	dataconnect.OperationServiceDismissOperationsProcedure:          "an operation's own record is its history",
 	dataconnect.PresignServiceRegenerateUploadUrlProcedure:          "issues a URL for an upload already begun; no object is changed",
 	dataconnect.StorageBootstrapServiceEnsureTenantStorageProcedure: "provisions the tenant's bucket on the store, which has no Get of its own here",
+	dataconnect.ShareLinkServiceCreateShareLinkProcedure:            "a new link has no state before it; its creation is the link's own record, which Get shows",
+	dataconnect.ShareLinkServiceRevokeShareLinkProcedure:            "the link's revocation is its own record, which Get shows",
 
 	// The IAM plane.
 	iamconnect.AuthServiceChangePasswordProcedure:   "changes a secret, which no Get shows",

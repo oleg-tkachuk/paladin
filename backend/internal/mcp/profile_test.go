@@ -42,6 +42,17 @@ func TestToolFilter_BuiltinProfiles(t *testing.T) {
 		{"admin", "paladin_budget_summary", true},
 		{"admin", "paladin_billing_timeseries", true},
 
+		// An agent lists and revokes share links; only admin creates one,
+		// since a link publishes data outside the tenant.
+		{"read_only", "paladin_list_share_links", true},
+		{"read_only", "paladin_revoke_share_link", false},
+		{"agent_safe", "paladin_list_share_links", true},
+		{"agent_safe", "paladin_get_share_link", true},
+		{"agent_safe", "paladin_revoke_share_link", true},
+		{"agent_safe", "paladin_create_share_link", false},
+		{"read_only", "paladin_create_share_link", false},
+		{"admin", "paladin_create_share_link", true},
+
 		// admin allows everything except always_deny.
 		{"admin", "paladin_create_collection", true},
 		{"admin", "paladin_set_quota", true},

@@ -114,6 +114,7 @@ from paladin.names import (
 )
 from paladin.observe import LOGGER_NAME, Hooks, RetryEvent, TransferEvent
 from paladin.relay import RelaySyncTransport, RelayTransport
+from paladin.share import ashare, share
 from paladin.tls import (
     DEFAULT_TLS_MIN_VERSION,
     DEFAULT_TLS_RELOAD_INTERVAL,
@@ -301,6 +302,7 @@ __all__ = [
     "already_stored",
     "apages",
     "apresign_part",
+    "ashare",
     "attenuate",
     "aupload",
     "aupload_many",
@@ -336,6 +338,7 @@ __all__ = [
     "presign_part",
     "reason",
     "sdk_version",
+    "share",
     "sign_webhook",
     "token_of",
     "unlimited_caveats",

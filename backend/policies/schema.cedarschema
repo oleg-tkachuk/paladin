@@ -45,6 +45,11 @@ type RequestContext = {
   // The operation the request's capability caveats admitted (get, list,
   // put, delete, manage); "" for a request without a capability.
   capability_op: String,
+  // Share link context (CreateShareLink): the link's TTL in seconds, its
+  // download limit, and whether it has none; zero on any other action.
+  ttl_seconds: Long,
+  max_downloads: Long,
+  unlimited: Bool,
 };
 
 // ─── Entities ───────────────────────────────────────────────────────────────
@@ -295,6 +300,22 @@ action "SetObjectRetention", "SetObjectLegalHold", "ReadObjectLock" appliesTo {
 action "SetObjectTaint" appliesTo {
   principal: [User],
   resource: [Object],
+  context: RequestContext
+};
+
+// Share links (ADR-0053). CreateShareLink publishes one object to whoever
+// holds the link's URL, so read access does not imply it. ListShareLinks is
+// asked on the object, the collection or the tenant a listing names; it also
+// authorises GetShareLink, on the link's object.
+action "CreateShareLink", "RevokeShareLink" appliesTo {
+  principal: [User],
+  resource: [Object],
+  context: RequestContext
+};
+
+action "ListShareLinks" appliesTo {
+  principal: [User],
+  resource: [Object, Collection, Tenant],
   context: RequestContext
 };
 

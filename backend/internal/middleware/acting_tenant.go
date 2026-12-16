@@ -26,6 +26,10 @@ var nameFields = map[protoreflect.Name]bool{
 	"source_parent":          true,
 	"destination_collection": true,
 	"names":                  true,
+	// ShareLinkService: the object a link serves, and the collection or
+	// object a listing narrows to.
+	"object":     true,
+	"collection": true,
 }
 
 // ActOnNamedTenant makes the tenant a platform admin's request names the

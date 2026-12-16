@@ -27,6 +27,7 @@ import { ObjectTagService } from "@/gen/paladin/data/v1/object_tag_service_pb";
 import { BatchService } from "@/gen/paladin/data/v1/batch_service_pb";
 import { MultipartUploadService } from "@/gen/paladin/data/v1/multipart_service_pb";
 import { PresignService } from "@/gen/paladin/data/v1/presign_service_pb";
+import { ShareLinkService } from "@/gen/paladin/data/v1/share_link_service_pb";
 
 // iam plane
 import { AuthService } from "@/gen/paladin/iam/v1/auth_service_pb";
@@ -77,6 +78,7 @@ export const multipartClient = createClient(
   dataTransport,
 );
 export const presignClient = createClient(PresignService, dataTransport);
+export const shareLinkClient = createClient(ShareLinkService, dataTransport);
 
 // iam
 

@@ -48,6 +48,7 @@ const GUARDED: Record<string, string> = {
     "the call is made from the dialog itself",
   "app/tenants/[id]/capabilities/RevokeRunDialog.tsx::revokeRun":
     "the call is made from the dialog itself",
+  "components/features/shares/ShareLinksTable.tsx::revoke": "ConfirmModal",
   "app/tenants/[id]/collections/[name]/objects/page.tsx::purgeObject":
     "confirm state on the page",
   "app/tenants/[id]/collections/[name]/trash/page.tsx::purgeObject":
@@ -113,6 +114,8 @@ const TYPED: Record<string, string> = {
     "app/tenants/[id]/capabilities/RevokeRunDialog.tsx",
   "app/tenants/[id]/m2m-tokens/RevokeTokenDialog.tsx::revoke":
     "app/tenants/[id]/m2m-tokens/RevokeTokenDialog.tsx",
+  "components/features/shares/ShareLinksTable.tsx::revoke":
+    "components/features/shares/ShareLinksTable.tsx",
 };
 
 /** "file::callee" → why nothing is typed before it. */

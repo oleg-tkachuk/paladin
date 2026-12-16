@@ -73,7 +73,8 @@ describe("object controls on a trashed tenant", () => {
     expectHeld(screen.getByRole("button", { name: /Edit Metadata/ }));
     expectHeld(screen.getByRole("button", { name: "Object actions" }));
     expect(screen.getByRole("button", { name: /Download/ })).toBeEnabled();
-    expect(screen.getByRole("button", { name: /Share/ })).toBeEnabled();
+    // Share makes a link, a change the frozen tenant refuses.
+    expectHeld(screen.getByRole("button", { name: /Share/ }));
   });
 
   it("leave the detail page's edits open on a live tenant", () => {

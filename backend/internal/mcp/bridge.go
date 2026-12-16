@@ -74,6 +74,7 @@ type Clients struct {
 	ObjectTag     datav1connect.ObjectTagServiceClient
 	Batch         datav1connect.BatchServiceClient
 	DataOperation datav1connect.OperationServiceClient
+	ShareLink     datav1connect.ShareLinkServiceClient
 
 	Auth  iamv1connect.AuthServiceClient
 	Users iamv1connect.UserServiceClient
@@ -164,6 +165,7 @@ func NewClientsWithCapability(
 	if d := p.Data; d != nil {
 		c.Object, c.Multipart, c.Presign = d.Object, d.MultipartUpload, d.Presign
 		c.ObjectTag, c.Batch, c.DataOperation = d.ObjectTag, d.Batch, d.Operation
+		c.ShareLink = d.ShareLink
 	}
 	if i := p.IAM; i != nil {
 		c.Auth, c.Users = i.Auth, i.User
@@ -1203,6 +1205,54 @@ func registerWriteTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 		return jsonResult(c.Presign.PresignDownload(ctx, req))
 	})
 
+	// ─── Share links ───────────────────────────────────────────────────
+	// An agent lists and revokes links. Creating one publishes the object
+	// outside the tenant, so paladin_create_share_link is in no profile but
+	// admin. The URL, which holds the link's secret, is returned only by
+	// create; the server keeps its hash.
+
+	addTool(s, filter, &mcpsdk.Tool{
+		Name:        "paladin_list_share_links",
+		Description: "List share links of a tenant, collection or object, newest first, optionally by state.",
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in listShareLinksArgs) (*mcpsdk.CallToolResult, any, error) {
+		states, err := shareLinkStates(in.States)
+		if err != nil {
+			return nil, nil, err
+		}
+		return jsonResult(c.ShareLink.ListShareLinks(ctx, &datav1.ListShareLinksRequest{
+			Parent:     in.Parent,
+			Collection: in.Collection,
+			Object:     in.Object,
+			States:     states,
+			Page:       &commonv1.PageRequest{PageSize: in.PageSize, PageToken: in.PageToken},
+		}))
+	})
+
+	addTool(s, filter, &mcpsdk.Tool{
+		Name:        "paladin_get_share_link",
+		Description: "Read one share link: state, downloads so far, expiry. Never its URL.",
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in getNameArgs) (*mcpsdk.CallToolResult, any, error) {
+		return jsonResult(c.ShareLink.GetShareLink(ctx, &datav1.GetShareLinkRequest{Name: in.Name}))
+	})
+
+	addTool(s, filter, &mcpsdk.Tool{
+		Name:        "paladin_revoke_share_link",
+		Description: "Revoke a share link at once: its URL stops working, downloads in progress included. Revoking a revoked link changes nothing.",
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in getNameArgs) (*mcpsdk.CallToolResult, any, error) {
+		return jsonResult(c.ShareLink.RevokeShareLink(ctx, &datav1.RevokeShareLinkRequest{Name: in.Name}))
+	})
+
+	addTool(s, filter, &mcpsdk.Tool{
+		Name:        "paladin_create_share_link",
+		Description: "Create a share link: a URL anyone holding it downloads the object's current version through, without signing in. Needs exactly one of max_downloads and unlimited_downloads. The URL is shown only in this answer.",
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in createShareLinkArgs) (*mcpsdk.CallToolResult, any, error) {
+		req, err := in.request()
+		if err != nil {
+			return nil, nil, err
+		}
+		return jsonResult(c.ShareLink.CreateShareLink(ctx, req))
+	})
+
 	addTool(s, filter, &mcpsdk.Tool{
 		Name:        "paladin_set_object_tags",
 		Description: "Replace the tag map on an existing object. Pass an empty `tags` map to clear all tags. Needs the object's current resource_version: read it with paladin_get_object first.",
@@ -1451,6 +1501,63 @@ type presignDownloadArgs struct {
 	ContentDisposition string `json:"content_disposition,omitempty" jsonschema:"e.g. 'attachment; filename=\"report.pdf\"' to force browser download"`
 	RequireETagMatch   bool   `json:"require_etag_match,omitempty" jsonschema:"bind the URL to the object's current ETag; the caller must send the If-Match header it returns"`
 }
+type listShareLinksArgs struct {
+	Parent     string   `json:"parent" jsonschema:"tenants/{tenant_id}"`
+	Collection string   `json:"collection,omitempty" jsonschema:"optional: only links to objects of this collection (tenants/{t}/collections/{c})"`
+	Object     string   `json:"object,omitempty" jsonschema:"optional: only links to this object"`
+	States     []string `json:"states,omitempty" jsonschema:"optional: ACTIVE, EXPIRED, EXHAUSTED, REVOKED or ORPHANED"`
+	PageSize   int32    `json:"page_size,omitempty"`
+	PageToken  string   `json:"page_token,omitempty"`
+}
+type createShareLinkArgs struct {
+	Object             string   `json:"object" jsonschema:"object resource name"`
+	TtlSeconds         int64    `json:"ttl_seconds" jsonschema:"how long the link works; refused above limits.share.max_ttl"`
+	MaxDownloads       int64    `json:"max_downloads,omitempty" jsonschema:"downloads the link serves; give this or unlimited_downloads"`
+	UnlimitedDownloads bool     `json:"unlimited_downloads,omitempty" jsonschema:"no download ceiling; give this or max_downloads"`
+	Inline             bool     `json:"inline,omitempty" jsonschema:"show in the browser instead of saving; refused for types a browser runs"`
+	SourceIPCIDR       []string `json:"source_ip_cidr,omitempty" jsonschema:"optional: only these client networks may download"`
+	Note               string   `json:"note,omitempty" jsonschema:"optional note for whoever lists the links"`
+}
+
+func (in createShareLinkArgs) request() (*datav1.CreateShareLinkRequest, error) {
+	if in.TtlSeconds <= 0 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "ttl_seconds must be positive")
+	}
+	if (in.MaxDownloads > 0) == in.UnlimitedDownloads {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "give exactly one of max_downloads and unlimited_downloads")
+	}
+	req := &datav1.CreateShareLinkRequest{
+		Object:       in.Object,
+		Ttl:          durationpb.New(time.Duration(in.TtlSeconds) * time.Second),
+		SourceIpCidr: in.SourceIPCIDR,
+		Note:         in.Note,
+	}
+	if in.UnlimitedDownloads {
+		req.DownloadCeiling = &datav1.CreateShareLinkRequest_UnlimitedDownloads{UnlimitedDownloads: true}
+	} else {
+		req.DownloadCeiling = &datav1.CreateShareLinkRequest_MaxDownloads{MaxDownloads: in.MaxDownloads}
+	}
+	if in.Inline {
+		req.ContentDisposition = datav1.ShareLinkContentDisposition_SHARE_LINK_CONTENT_DISPOSITION_INLINE
+	}
+	return req, nil
+}
+
+// shareLinkStates reads state names, with or without the enum's prefix.
+func shareLinkStates(names []string) ([]datav1.ShareLinkState, error) {
+	const prefix = "SHARE_LINK_STATE_"
+	out := make([]datav1.ShareLinkState, 0, len(names))
+	for _, n := range names {
+		n = strings.ToUpper(strings.TrimSpace(n))
+		v, ok := datav1.ShareLinkState_value[prefix+strings.TrimPrefix(n, prefix)]
+		if !ok || v == 0 {
+			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("unknown share link state %q", n))
+		}
+		out = append(out, datav1.ShareLinkState(v))
+	}
+	return out, nil
+}
+
 type setObjectTagsArgs struct {
 	Name            string            `json:"name" jsonschema:"object resource name"`
 	ResourceVersion string            `json:"resource_version" jsonschema:"OCC guard; required — take it from a prior list/get"`

@@ -53,7 +53,13 @@ export function ObjectDetailActions({
         <PencilSquareIcon className="size-4" />
         <span className="hidden sm:inline">Edit Metadata</span>
       </Button>
-      <Button variant="outline" size="sm" onClick={onShare}>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={Boolean(changesBlocked) || state !== ObjectState.AVAILABLE}
+        title={changesBlocked ?? undefined}
+        onClick={onShare}
+      >
         <ShareIcon className="size-4" />
         <span className="hidden sm:inline">Share</span>
       </Button>

@@ -67,7 +67,7 @@ package and token audience. All three run as the `paladin_app` database role
 
 | Plane | Package | Serves |
 |-------|---------|--------|
-| **data** | `paladin.data.v1` | Object lifecycle, multipart, presign, batch, tags, operations, storage bootstrap |
+| **data** | `paladin.data.v1` | Object lifecycle, multipart, presign, batch, tags, operations, share links, storage bootstrap |
 | **admin** | `paladin.admin.v1` | Tenants, buckets, backends, collections, quotas, policy, CEL, capabilities, API tokens, OAuth clients, tenant budgets, event subscriptions, audit, billing, platform operations, MCP inspection, system |
 | **iam** | `paladin.iam.v1` | Auth, users, user settings, health |
 
@@ -204,6 +204,9 @@ See [configuration.md](configuration.md) for the field reference.
 - `internal/worker/` — Background jobs and the outbox dispatcher with its
   sinks; `lease/` holds the per-job lease.
 - `internal/statemachine/` — Legal object-state transitions, in one place.
+- `internal/sharelink/` — Share links (ADR-0053): the link service over a
+  per-tenant share-root capability, and the redeemer the share host serves
+  `/s/` with. Off unless `features.share_links` is on.
 - `internal/app/`, `internal/wire/` — Composition: what each plane builds and
   which dependencies it gets.
 - `internal/config/` — Koanf loader + CUE schema.

@@ -250,6 +250,11 @@ func assembleDataMux(ctx context.Context, deps *SharedDeps, shared planeShared) 
 	apiEvents := worker.NewEventRecorder(l.Named("api-event-dispatcher"))
 	objH.SetEventProducer(apiEvents)
 	objH.SetLogger(l.Named("objects"))
+	// Share links (ADR-0053), when features.share_links is on: nil otherwise.
+	shares, err := buildShareLinks(deps, storage.Object, apiEvents)
+	if err != nil {
+		return nil, err
+	}
 	mpH.SetVersionRecorder(&multipartVersionAdapter{v: versionH})
 	mpH.SetQuotaUpdater(quotaUpdater)
 
@@ -440,6 +445,14 @@ func assembleDataMux(ctx context.Context, deps *SharedDeps, shared planeShared) 
 	// (dataServer) so the api_token principal + RequireAudience(data) apply — an
 	// aud=data PAT can reach EnsureTenantStorage.
 	paladindatav1connect.RegisterStorageBootstrapServiceHandler(dataServer, connectdata.NewStorageBootstrapServer(storageBootstrapH))
+	if shares == nil {
+		// Off: every call answers Unimplemented, which says the feature is
+		// absent, rather than the default mux's 404, which reads as a bad URL.
+		paladindatav1connect.RegisterShareLinkServiceHandler(dataServer, paladindatav1connect.UnimplementedShareLinkServiceHandler{})
+	} else {
+		paladindatav1connect.RegisterShareLinkServiceHandler(dataServer, connectdata.NewShareLinkServer(shares.handler))
+		shares.mount(dataMux)
+	}
 	connecthttp.Mount(dataMux, dataServer, rpcMountOptions()...)
 	return dataMux, nil
 }
