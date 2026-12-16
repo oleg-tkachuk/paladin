@@ -88,52 +88,114 @@ after the redirect goes straight to the store.
 | `source_ip_cidr` | optional, from the request |
 | `allow_tainted_read` | false, always: a tainted object stops serving its links |
 
-The capability is issued by the server on the caller's behalf, never returned
-to the caller, and its parent is the caller's own credential when that is a
-capability. `Issuer.Delegate` then refuses a link wider than its creator,
-which keeps the caveat model whole.
+The capability is issued by the server and never returned to the caller.
+Its parent is the tenant's **share root**, not the caller's credential:
+
+- **Share root.** One capability per tenant, created on the first link, held
+  only by the server and used only to issue link capabilities. A charge
+  debits the capability and each ancestor, so a link delegated from its
+  creator would spend the creator's request budget on every download and
+  could not outlive the creator's capability (15 min by default).
+- **Narrowing is checked at create time.** The caller must be allowed `get`
+  on the object and, when it is a capability, hold `share` in its `ops`; the
+  link's TTL and IP range must fit inside the caller's own. A request wider
+  than the caller is refused with `PERMISSION_DENIED`.
+- **Cascade is explicit.** The row records `parent_capability_id`, the
+  caller's capability when it is one. A revocation of that capability, or of
+  any of its ancestors, revokes the links made under it: the revocation
+  listener (ADR-0037) looks the ids up by that column and calls
+  `RevokeShareLink` with reason `parent_revoked`. A parent that merely
+  expires does not end its links.
 
 ### Data model
 
-A new table `share_links`: `id` (UUIDv7), `tenant_id`, `object_id`, `etag`,
-`capability_id`, `secret_hash`, `created_by`, `created_at`, `expires_at`,
+A new table `share_links`: `id` (UUIDv7), `tenant_id`, `object_id`,
+`version_id`, `capability_id`, `parent_capability_id` (nullable, indexed),
+`secret_hash`, `created_by`, `created_at`, `expires_at`,
 `content_disposition`, `note`, `revoked_at`, `revoke_reason`. Downloads used
 are read from the capability's request counter, not stored twice.
 
+A link pins Paladin's own object version (`objects.current_version_id` at
+create time), not the store's ETag: a store ETag can change when an object
+moves between stores (multipart and store-specific schemes differ), which
+would orphan every link to it.
+
+A second table `share_link_sessions` holds download sessions (see
+Redemption): `id`, `share_link_id`, `token_hash`, `created_at`,
+`expires_at`.
+
 ### The URL
 
-`https://<api host>/s/<id>.<secret>`, where the secret is 32 random bytes in
-base64url. Only its SHA-256 is stored, so a database read does not yield
+`https://<share host>/s/<id>.<secret>`, where the secret is 32 random bytes
+in base64url. The share host (`share.public_url`) is its own origin, separate
+from the API and the console, and never receives or sets a credential
+cookie: it serves HTML (the interstitial below), and an HTML response on the
+API origin would put every session on that origin in reach of a flaw in it.
+It also lets a tenant put links behind its own domain later. Only its SHA-256 is stored, so a database read does not yield
 working links. The URL never carries the capability token itself: a Biscuit
 is too long for a URL and would leak its caveats.
 
 ### Redemption
 
-The `api` role serves `GET /s/{id}.{secret}` outside Connect RPC:
+The `api` role serves `GET`, `HEAD` and `POST /s/{id}.{secret}` on the share
+host, outside Connect RPC:
 
-1. Look up the row by `id` and compare the secret hash in constant time.
-   Unknown or wrong gives 404, the same answer for both.
-2. Revoked, expired or exhausted gives 410 Gone. The object deleted, tainted
-   or with a different `etag` also gives 410.
-3. Charge one request against the capability atomically. A charge refused at
-   the ceiling is 410.
-4. Answer 302 to a presigned GET with a TTL of `limits.share.redirect_ttl`
-   (default 60 s), `Content-Disposition: attachment` with the object's file
-   name, and `Cache-Control: no-store`.
+1. Parse the path strictly (fixed lengths, base64url alphabet) before any
+   database read. Look up the row by `id` and compare the secret hash in
+   constant time, hashing even when no row is found. Unknown or wrong gives
+   404, the same answer for both.
+2. Revoked, expired or exhausted gives 410 Gone. The pinned version deleted
+   or tainted also gives 410.
+3. Find or start a download session (below). A new session charges one
+   request against the capability atomically; a charge refused at the
+   ceiling is 410. A presign or audit failure after the charge refunds it
+   (`RefundLastCharge`).
+4. Answer 302 to a presigned GET of the pinned version with a TTL of
+   `limits.share.redirect_ttl` (default 60 s), `Content-Disposition` from the
+   row, and `Cache-Control: no-store`.
+
+`HEAD` answers from the row and the object (size, type, state) and charges
+nothing.
+
+**Download sessions.** One download is one session, not one redirect. A
+redemption that charges sets a cookie, scoped to the share host and the
+link's path (`HttpOnly`, `Secure`, `SameSite=Strict`), holding a random
+session token stored hashed in `share_link_sessions`. A redemption that
+presents a live session token is redirected again without a charge, so a
+browser or download manager that resumes with `Range` after its presigned URL
+expired, or that splits a file into parallel ranges, comes back for a fresh
+URL and spends nothing. The session lives `limits.share.session_window`
+(default 30 min) and is checked against the row on every use, so revoking the
+link ends its sessions too. A client that keeps no cookies, such as `curl`
+without a jar, gets one download per redemption.
+
+`limits.share.redirect_ttl` stays short because the session, not the URL,
+carries resume; it is still raised to cover one request for large objects
+(`redirect_ttl + size / limits.share.min_throughput`, default 1 MB/s, at most 1 h), so a
+single unbroken transfer of a big file does not need a second redirect.
 
 When the link has a download limit, a GET first returns a small HTML page
 with a Download button that POSTs to the same path. Only the POST charges.
 This keeps chat and mail link previewers from spending downloads. A link with
-no limit redirects on GET.
+no limit redirects on GET. The `Accept` header does not skip the page: a
+previewer can send any header, so API clients POST (`curl -X POST -L`).
+
+The page is a static template: no field of the row, the `note` included, is
+rendered into it beyond the file name and size, escaped. It is served with
+`Content-Security-Policy: default-src 'none'; style-src 'self'; form-action
+'self'; frame-ancestors 'none'`, `X-Content-Type-Options: nosniff` and
+`Referrer-Policy: no-referrer`.
 
 ### Revocation
 
 `RevokeShareLink` sets `revoked_at` and revokes the capability. Redemption
 checks both, so a revoke is visible at once on the row and within the
-ADR-0037 window everywhere else. A presigned URL already handed out keeps
-working until its `redirect_ttl` ends: that is the stated limit of
-revocation. Trashing the tenant, deleting the object or revoking the
-creator's parent capability (cascade) also ends the link.
+ADR-0037 window everywhere else, and it ends the link's download sessions on
+their next use. A presigned URL already handed out keeps working until its
+redirect TTL ends: that is the stated limit of revocation. Trashing the
+tenant, deleting the pinned version or revoking the capability the link was
+made under (explicit cascade, see above) also ends the link. Deleting the
+user who made it does not: the tenant owns the link.
 
 ## API
 
@@ -163,7 +225,7 @@ message CreateShareLinkRequest {
     bool unlimited_downloads = 4;         // only true
   }
   repeated string source_ip_cidr = 5;
-  string content_disposition = 6;         // default: attachment; filename=<key>
+  string content_disposition = 6;         // attachment | inline; default attachment
   string note = 7;                        // free text, <= 256 chars
 }
 
@@ -193,6 +255,12 @@ deleted, replaced or tainted.
 The URL is shown only in the create response, like an API token's secret.
 Lost links are revoked and made again.
 
+`content_disposition` takes only `attachment` or `inline`; the server builds
+the header itself with an RFC 6266 file name from the object key. `inline` is
+refused for content types a browser runs (`text/html`, `image/svg+xml`,
+`application/xhtml+xml`, JavaScript, XML) and those are always served as
+`attachment`.
+
 ## Platform integration
 
 | Area | Behaviour |
@@ -219,9 +287,17 @@ Lost links are revoked and made again.
 - **Redirect window.** The presigned URL a redemption returns can be reused
   or forwarded until `redirect_ttl` ends. The default of 60 s keeps that
   short. Each reuse is not counted.
-- **Replaced content.** The link pins the `etag` it was made for. If the
-  object is overwritten, the link goes `ORPHANED` instead of serving new
-  bytes to an old recipient.
+- **Replaced content.** The link pins the object version it was made for.
+  On a versioned collection an overwrite keeps that version, and the link
+  goes on serving it; on an unversioned one the overwrite removes it, and the
+  link goes `ORPHANED` instead of serving new bytes to an old recipient.
+- **Separate origin.** The share host sets and reads no credential cookie,
+  only the per-link download session, so the interstitial cannot reach a
+  console or API session. Active content types are never served `inline`.
+- **Download sessions.** A session token is a bearer secret for one link
+  only, stored hashed, bound to the link's path and ended by the link's
+  revocation. It lets its holder fetch the same object again for the session
+  window without a charge; the window bounds that.
 - **Previewers.** The POST interstitial for limited links stops chat
   unfurlers from spending downloads. Unlimited links accept that a previewer
   counts as a download.
@@ -241,8 +317,20 @@ Lost links are revoked and made again.
   replica that revoked it.
 - [ ] An expired link answers 410; a wrong secret and an unknown id both
   answer 404 with identical bodies.
-- [ ] Overwriting, deleting or tainting the object makes the link `ORPHANED`
-  and answers 410.
+- [ ] On an unversioned collection, overwriting, deleting or tainting the
+  object makes the link `ORPHANED` and answers 410. On a versioned one, an
+  overwrite keeps the link serving the pinned version's bytes.
+- [ ] Moving the object to another store (storage migration) keeps its links
+  `ACTIVE`.
+- [ ] A 2 GB object downloaded with a forced reconnect after its presigned URL
+  expired, resumed with `Range` through the share URL, charges one download.
+- [ ] Revoking a link ends its live download sessions on their next use.
+- [ ] A link made under a capability keeps working after that capability
+  expires, stops after it (or an ancestor) is revoked, and its downloads do
+  not charge that capability.
+- [ ] The interstitial carries the CSP above; `inline` is refused for
+  `text/html`; the share host sets no cookie other than the download session.
+- [ ] `HEAD` on a link charges nothing.
 - [ ] A Cedar `forbid` on `CreateShareLink` refuses creation with
   `PERMISSION_DENIED`.
 - [ ] A capability without `share` in `ops` cannot create a link; a
@@ -269,20 +357,28 @@ Lost links are revoked and made again.
 
 - [ ] Does limes allow a capability TTL of up to 90 days, or does
   `limits.share.max_ttl` need its own ceiling below the limes maximum?
-- [ ] Should the link survive its creator? Proposed: yes for a deleted user
-  (the tenant owns the link), no for a revoked parent capability (cascade).
-- [ ] Should the redemption host be the `api` host or a separate `share`
-  hostname, so a tenant can put it behind its own domain?
-- [ ] Is the POST interstitial acceptable for API clients, or should
-  `Accept: application/octet-stream` skip it?
-- [ ] Should `paladin_create_share_link` be allowed to agents with a hard cap
-  (for example 1 h and 1 download) instead of admin only?
+  `limits.share.max_ttl` stays its own setting either way; startup refuses a
+  value above what limes accepts.
+
+## Decisions
+
+- **The link survives its creator.** Yes for a deleted user (the tenant owns
+  the link); no for a revoked capability it was made under, through the
+  explicit cascade. An expired one does not end it.
+- **Redemption has its own host** (`share.public_url`), cookie-less apart from
+  the per-link download session. A per-tenant custom domain can follow.
+- **The interstitial applies to every client of a limited link.** API clients
+  POST; `Accept` does not skip it.
+- **Agents cannot create links in v1.** `paladin_create_share_link` stays
+  admin profile only. A capped agent variant can follow behind a tenant
+  setting.
 
 ## Rollout
 
 1. Proto change and SDK regeneration (on the owner's machine, `task gen`).
-2. Backend: table and migration, service, redemption handler, Cedar actions,
-   audit and events. Behind `features.share_links` (default off).
+2. Backend: tables and migration, share root, service, redemption handler on
+   the share host with download sessions, cascade in the revocation
+   listener, Cedar actions, audit and events. Behind `features.share_links` (default off).
 3. Console: Share dialog and Shares tab.
 4. MCP list and revoke tools; SDK helpers.
 5. Turn the flag on in the dev cluster, then by default in the next release

@@ -23,30 +23,47 @@ an IP range caveat, revocation with cascade, and a usage counter.
 ## Decision
 
 1. **A share link is a row that points at a capability.** `share_links`
-   holds the object, its `etag`, the creator, the secret's hash and the
-   capability id. The capability holds the limits: `ops = [get]`, one
+   holds the object, its pinned version, the creator, the secret's hash and
+   the capability id. The capability holds the limits: `ops = [get]`, one
    `resource_uri`, `max_requests` as the download limit, the expiry and an
-   optional `source_ip_cidr`. It is never returned to the caller, and when
-   the caller is a capability it is delegated from it, so a link is never
-   wider than its creator.
-2. **The URL carries an opaque id and a secret, not the token.**
-   `/s/<id>.<secret>`, 32 random bytes, stored as SHA-256 only. Unknown id
-   and wrong secret answer the same 404.
-3. **Redemption is a Paladin call that ends in a presigned GET.** The `api`
+   optional `source_ip_cidr`. It is never returned to the caller.
+2. **Its parent is the tenant's share root, not the caller.** A charge
+   debits every ancestor, so a link delegated from its creator would spend
+   the creator's budget on each download and die with the creator's
+   short-lived capability. The server checks at create time that the link is
+   no wider than the caller, records the caller's capability as
+   `parent_capability_id`, and revokes the link when that capability or an
+   ancestor is revoked (explicit cascade from the revocation listener).
+3. **The URL carries an opaque id and a secret, not the token.**
+   `https://<share host>/s/<id>.<secret>`, 32 random bytes, stored as
+   SHA-256 only. Unknown id and wrong secret answer the same 404. The share
+   host is its own origin and carries no credential cookie, because it
+   serves HTML.
+4. **Redemption is a Paladin call that ends in a presigned GET.** The `api`
    role checks the row and the capability, charges one request atomically,
    and answers 302 to a presigned GET with a 60 s default TTL. Bytes never
    pass through Paladin.
-4. **A limited link charges only on POST.** A GET returns a page with a
+5. **One download is one session.** A charging redemption sets a download
+   session cookie for that link (30 min default). Redemptions inside the
+   session, such as a `Range` resume after the presigned URL expired, are
+   redirected again without a charge.
+6. **A limited link charges only on POST.** A GET returns a page with a
    Download button, so link previewers do not spend downloads.
-5. **A link pins its object.** A deleted, tainted or overwritten object
+7. **A link pins its object version.** It pins Paladin's version id, not the
+   store's ETag, which can change when an object moves between stores. A
+   deleted or tainted version, or an overwrite on an unversioned collection,
    makes the link `ORPHANED` and answers 410.
-6. **Agents cannot mint links by default.** The MCP bridge offers list and
+8. **Agents cannot mint links by default.** The MCP bridge offers list and
    revoke; create stays in the admin profile.
 
 ## Consequences
 
-- Revocation is exact for new redemptions but not for a presigned URL
-  already returned, which lives until its redirect TTL ends.
+- Revocation is exact for new redemptions and ends download sessions on
+  their next use, but not a presigned URL already returned, which lives until
+  its redirect TTL ends.
+- Each tenant gains one server-held share root capability.
+- A deployment that enables share links must route a second hostname to the
+  `api` role.
 - Every download costs a Paladin call, so a link is not CDN-cacheable.
 - The `api` role gains a non-Connect HTTP path, with its own rate limits and
   audit rows per redemption.
@@ -59,5 +76,9 @@ an IP range caveat, revocation with cascade, and a usage counter.
   and is capped at 7 days.
 - **The Biscuit in the URL.** Too long for a URL, exposes its caveats, and
   turns a log line into a working token.
+- **Delegating from the creator's capability.** Narrowing for free, but
+  couples every download to the creator's budget and lifetime.
+- **Redemption on the API host.** One hostname fewer, but puts an HTML page
+  on the origin that carries API and console sessions.
 - **Proxying the bytes through Paladin.** Exact counting and revocation,
   but breaks the rule that Paladin never relays object bytes.
