@@ -711,6 +711,7 @@ what each field means, are documented in the `.proto` files under
 | `ObjectTagService` | `GetObjectTags`, `PutObjectTags`, `DeleteObjectTags`, `ListDistinctTags` |
 | `OperationService` | `GetOperation`, `ListOperations`, `CancelOperation`, `DismissOperations` |
 | `PresignService` | `RegenerateUploadUrl`, `PresignDownload` |
+| `ShareLinkService` | `CreateShareLink`, `GetShareLink`, `ListShareLinks`, `RevokeShareLink` |
 | `StorageBootstrapService` | `EnsureTenantStorage` |
 
 ### IAM plane

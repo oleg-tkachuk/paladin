@@ -16,6 +16,7 @@ type DataPlane struct {
 	ObjectTag        paladindatav1connect.ObjectTagServiceClient
 	Operation        paladindatav1connect.OperationServiceClient
 	Presign          paladindatav1connect.PresignServiceClient
+	ShareLink        paladindatav1connect.ShareLinkServiceClient
 	StorageBootstrap paladindatav1connect.StorageBootstrapServiceClient
 
 	transfer *Transfer
@@ -29,6 +30,7 @@ func newDataPlane(c *Client) *DataPlane {
 		ObjectTag:        paladindatav1connect.NewObjectTagServiceClient(c.rpc),
 		Operation:        paladindatav1connect.NewOperationServiceClient(c.rpc),
 		Presign:          paladindatav1connect.NewPresignServiceClient(c.rpc),
+		ShareLink:        paladindatav1connect.NewShareLinkServiceClient(c.rpc),
 		StorageBootstrap: paladindatav1connect.NewStorageBootstrapServiceClient(c.rpc),
 		transfer:         c.transfer,
 	}
