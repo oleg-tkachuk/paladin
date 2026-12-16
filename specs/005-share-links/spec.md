@@ -92,7 +92,12 @@ The capability is issued by the server and never returned to the caller.
 Its parent is the tenant's **share root**, not the caller's credential:
 
 - **Share root.** One capability per tenant, created on the first link, held
-  only by the server and used only to issue link capabilities. A charge
+  only by the server and used only to issue link capabilities. `Delegate`
+  cuts a child's expiry to its parent's, so the root is issued for
+  `limits.share.root_ttl` (default 1 year, at least twice the configured
+  `max_ttl`) and a new root replaces it once less than `max_ttl` of its life
+  is left. Earlier roots stay until their last link ends; revoking a root
+  ends every link under it, the tenant-wide kill switch. A charge
   debits the capability and each ancestor, so a link delegated from its
   creator would spend the creator's request budget on every download and
   could not outlive the creator's capability (15 min by default).
@@ -353,14 +358,13 @@ refused for content types a browser runs (`text/html`, `image/svg+xml`,
 - Race: the concurrent ceiling test above, against Postgres.
 - E2E: the console share flow in `specs/001-frontend-playwright-e2e`.
 
-## Open questions
-
-- [ ] Does limes allow a capability TTL of up to 90 days, or does
-  `limits.share.max_ttl` need its own ceiling below the limes maximum?
-  `limits.share.max_ttl` stays its own setting either way; startup refuses a
-  value above what limes accepts.
-
 ## Decisions
+
+- **limes puts no ceiling on a capability's TTL.** `Issuer.Issue` (limes
+  v1.0.0-rc.79) takes any positive TTL, defaulting to 15 min, and Paladin's
+  capability API refuses only a TTL a `time.Duration` cannot hold. A 90-day
+  link needs nothing from limes; `limits.share.max_ttl` (default 7 days, at
+  most 90) is Paladin's own bound.
 
 - **The link survives its creator.** Yes for a deleted user (the tenant owns
   the link); no for a revoked capability it was made under, through the
