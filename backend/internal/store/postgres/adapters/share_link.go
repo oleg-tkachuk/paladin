@@ -282,6 +282,7 @@ func (r *ShareLinkRepo) PinnedObject(ctx context.Context, objectID uuid.UUID) (s
 		BytesWrittenAt:   timeFrom(row.BytesWrittenAt),
 		ContentType:      row.ContentType,
 		SizeBytes:        size,
+		CollectionID:     uuidFrom(row.CollectionID),
 		Collection:       row.CollectionName,
 		Key:              row.Path,
 	}, true, nil

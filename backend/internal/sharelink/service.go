@@ -95,6 +95,7 @@ type PinnedObject struct {
 	BytesWrittenAt   time.Time
 	ContentType      string
 	SizeBytes        int64
+	CollectionID     uuid.UUID
 	Collection       string
 	Key              string
 }

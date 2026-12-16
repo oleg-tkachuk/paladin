@@ -312,6 +312,9 @@ func (c *Config) Validate() error {
 	if err := c.Limits.Presign.Validate(); err != nil {
 		return err
 	}
+	if err := c.validateShare(); err != nil {
+		return err
+	}
 	if err := c.Limits.UploadLimits().Validate(); err != nil {
 		return err
 	}

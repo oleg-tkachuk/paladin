@@ -384,7 +384,7 @@ func (q *Queries) RevokeShareLink(ctx context.Context, now pgtype.Timestamptz, r
 }
 
 const shareLinkObject = `-- name: ShareLinkObject :one
-SELECT o.state, o.current_version_id, o.bytes_written_at, o.taint,
+SELECT o.state, o.current_version_id, o.bytes_written_at, o.taint, o.collection_id,
        o.content_type, o.size_bytes, o.path, c.name AS collection_name
 FROM   objects o
 JOIN   collections c ON c.id = o.collection_id
@@ -396,6 +396,7 @@ type ShareLinkObjectRow struct {
 	CurrentVersionID pgtype.UUID        `json:"current_version_id"`
 	BytesWrittenAt   pgtype.Timestamptz `json:"bytes_written_at"`
 	Taint            []string           `json:"taint"`
+	CollectionID     pgtype.UUID        `json:"collection_id"`
 	ContentType      string             `json:"content_type"`
 	SizeBytes        *int64             `json:"size_bytes"`
 	Path             string             `json:"path"`
@@ -412,6 +413,7 @@ func (q *Queries) ShareLinkObject(ctx context.Context, objectID pgtype.UUID) (Sh
 		&i.CurrentVersionID,
 		&i.BytesWrittenAt,
 		&i.Taint,
+		&i.CollectionID,
 		&i.ContentType,
 		&i.SizeBytes,
 		&i.Path,

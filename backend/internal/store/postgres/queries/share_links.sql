@@ -108,7 +108,7 @@ RETURNING true AS marked;
 -- name: ShareLinkObject :one
 -- What a redemption checks the pinned object against: still there, still
 -- the version and the bytes the link was made for, not tainted.
-SELECT o.state, o.current_version_id, o.bytes_written_at, o.taint,
+SELECT o.state, o.current_version_id, o.bytes_written_at, o.taint, o.collection_id,
        o.content_type, o.size_bytes, o.path, c.name AS collection_name
 FROM   objects o
 JOIN   collections c ON c.id = o.collection_id

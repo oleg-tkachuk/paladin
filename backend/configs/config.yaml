@@ -168,6 +168,22 @@ limits:
     get_ttl: 15m                        # PresignGet / DownloadObject
     part_ttl: 15m                       # PresignPart (multipart)
     max_ttl: 168h                       # 7d — upper bound for caller-supplied ttls
+  share:                                # share links (ADR-0053)
+    max_ttl: 168h                       # longest link, at most 2160h (90d)
+    root_ttl: 8760h                     # share root life, at least 2 × max_ttl
+    redirect_ttl: 60s                   # presigned GET a redemption answers with
+    max_redirect_ttl: 1h                # cap once raised by size / min_throughput
+    session_window: 30m                 # a download resumes without a new charge
+    min_throughput: 1048576             # bytes/s assumed for a large object
+    max_active: 1000                    # live links per tenant
+
+# ─── Features (opt-in; off is the shipped state) ────────────────────────────
+features:
+  share_links: false                    # ShareLinkService + the share host (ADR-0053)
+
+# The share host links are redeemed on: its own origin, routed to the api role.
+share:
+  public_url: ""                        # e.g. https://share.example.com
 
 # ─── Auth (session issuance + verification) ─────────────────────────────────
 # Paladin IAM mints sessions via Login / RefreshToken, signed ES256 by the

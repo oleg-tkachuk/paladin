@@ -30,6 +30,8 @@ type Config struct {
 	MCP        MCP        `yaml:"mcp" json:"mcp"`
 	Session    Session    `yaml:"session" json:"session"`
 	Ingest     Ingest     `yaml:"ingest" json:"ingest"`
+	Features   Features   `yaml:"features" json:"features"`
+	Share      Share      `yaml:"share" json:"share"`
 
 	// Per-role blocks — own role-exclusive knobs (per-listener
 	// addresses for now; future per-role middleware / limits hang
@@ -311,17 +313,42 @@ type Storage struct {
 // presign-URL ttls + size cap. Lives under one top-level section so an
 // operator has a single place to look for "what does the service refuse?".
 type Limits struct {
-	MaxObjectSizeRaw      string   `yaml:"max_object_size" json:"max_object_size"`
-	MaxObjectSizeBytes    int64    `yaml:"-" json:"-"`
-	MaxMultipartSizeRaw   string   `yaml:"max_multipart_size" json:"max_multipart_size"`
-	MaxMultipartSizeBytes int64    `yaml:"-" json:"-"`
-	MinPartSizeRaw        string   `yaml:"min_part_size" json:"min_part_size"`
-	MinPartSizeBytes      int64    `yaml:"-" json:"-"`
-	MaxPartSizeRaw        string   `yaml:"max_part_size" json:"max_part_size"`
-	MaxPartSizeBytes      int64    `yaml:"-" json:"-"`
-	MaxParts              int      `yaml:"max_parts" json:"max_parts"`
-	AllowedContentTypes   []string `yaml:"allowed_content_types" json:"allowed_content_types"`
-	Presign               Presign  `yaml:"presign" json:"presign"`
+	MaxObjectSizeRaw      string      `yaml:"max_object_size" json:"max_object_size"`
+	MaxObjectSizeBytes    int64       `yaml:"-" json:"-"`
+	MaxMultipartSizeRaw   string      `yaml:"max_multipart_size" json:"max_multipart_size"`
+	MaxMultipartSizeBytes int64       `yaml:"-" json:"-"`
+	MinPartSizeRaw        string      `yaml:"min_part_size" json:"min_part_size"`
+	MinPartSizeBytes      int64       `yaml:"-" json:"-"`
+	MaxPartSizeRaw        string      `yaml:"max_part_size" json:"max_part_size"`
+	MaxPartSizeBytes      int64       `yaml:"-" json:"-"`
+	MaxParts              int         `yaml:"max_parts" json:"max_parts"`
+	AllowedContentTypes   []string    `yaml:"allowed_content_types" json:"allowed_content_types"`
+	Presign               Presign     `yaml:"presign" json:"presign"`
+	Share                 ShareLimits `yaml:"share" json:"share"`
+}
+
+// ShareLimits bound share links (ADR-0053); sharelink.Limits is their meaning.
+type ShareLimits struct {
+	MaxTTL         time.Duration `yaml:"max_ttl" json:"max_ttl"`
+	RootTTL        time.Duration `yaml:"root_ttl" json:"root_ttl"`
+	RedirectTTL    time.Duration `yaml:"redirect_ttl" json:"redirect_ttl"`
+	MaxRedirectTTL time.Duration `yaml:"max_redirect_ttl" json:"max_redirect_ttl"`
+	SessionWindow  time.Duration `yaml:"session_window" json:"session_window"`
+	MinThroughput  int64         `yaml:"min_throughput" json:"min_throughput"`
+	MaxActive      int64         `yaml:"max_active" json:"max_active"`
+}
+
+// Features are the opt-in features. Off is the shipped state.
+type Features struct {
+	// ShareLinks serves ShareLinkService and the share host (ADR-0053).
+	ShareLinks bool `yaml:"share_links" json:"share_links"`
+}
+
+// Share is the share host links are redeemed on.
+type Share struct {
+	// PublicURL is the share host's base URL, its own origin: links are
+	// PublicURL/s/{id}.{secret}. Required when features.share_links is on.
+	PublicURL string `yaml:"public_url" json:"public_url"`
 }
 
 // Auth configures the sessions Paladin's IAM mints and every plane verifies
