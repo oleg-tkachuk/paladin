@@ -298,6 +298,14 @@ capability:
   signing_key_path: /app/keys/capability.pem
   issuer_name: paladin-e2e
   currency: XXX
+# Share links (ADR-0053), on for the Playwright e2e suite. The share host is
+# its own origin routed to the data plane: a browser resolves *.localhost to
+# loopback, and the data plane matches the host without its port, so the
+# suite reaches it on whichever port it published the data plane.
+features:
+  share_links: true
+share:
+  public_url: "http://share.localhost:8083"
 api_token:
   enabled: false
   # The digest pepper, a secret of its own (ADR-0047); the e2e stack turns
