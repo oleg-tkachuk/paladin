@@ -87,7 +87,7 @@ tasks:
           GO_BENCH_FLAGS: "-benchtime=20x -timeout=600s"
 
   stack:
-    desc: "Boot the compose stack once and run every gate that needs it (RPC surface + Go e2e + dev-bootstrap)"
+    desc: "Boot the compose stack once and run every gate that needs it (RPC surface + Go e2e + dev-bootstrap + nuclei DAST)"
     env: { PALADIN_IMAGE_PREFIX: "{{.STACK_IMAGE_PREFIX}}" }
     cmds:
       # The image, not the working tree, is what the stack runs. `pnpm run

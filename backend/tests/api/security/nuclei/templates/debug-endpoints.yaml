@@ -1,0 +1,41 @@
+id: paladin-debug-endpoints
+
+info:
+  name: Debug, metrics or config endpoint exposed
+  author: paladin
+  severity: high
+  description: A Go profiler, expvar, Prometheus metrics, a VCS directory or an env or config file is served on a plane's public listener.
+  tags: paladin,exposure
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/debug/pprof/"
+      - "{{BaseURL}}/debug/pprof/goroutine?debug=1"
+      - "{{BaseURL}}/debug/vars"
+      - "{{BaseURL}}/metrics"
+      - "{{BaseURL}}/.git/config"
+      - "{{BaseURL}}/.git/HEAD"
+      - "{{BaseURL}}/.env"
+      - "{{BaseURL}}/config.yaml"
+      - "{{BaseURL}}/configs/config.yaml"
+      - "{{BaseURL}}/configs/compose.yaml"
+      - "{{BaseURL}}/keys/capability.pem"
+      - "{{BaseURL}}/session/session-key.pem"
+    stop-at-first-match: false
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+      - type: regex
+        part: body
+        regex:
+          - "(?i)goroutine profile|full goroutine stack"
+          - '"memstats"\s*:'
+          - "(?m)^# (HELP|TYPE) [a-z_]+"
+          - "repositoryformatversion"
+          - "(?m)^ref: refs/heads/"
+          - "(?m)^(PALADIN|POSTGRES|DATABASE|AWS)_[A-Z_]+="
+          - "(?i)postgres(ql)?://[^\\s\"]+:[^\\s\"]+@"
+          - "-----BEGIN [A-Z ]*PRIVATE KEY-----"
+          - "(?m)^\\s*(session_key_path|signing_key_path|dsn):"

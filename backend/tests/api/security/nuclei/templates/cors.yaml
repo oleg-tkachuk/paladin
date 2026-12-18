@@ -1,0 +1,51 @@
+id: paladin-cors-any-origin
+
+info:
+  name: CORS grants another origin access
+  author: paladin
+  severity: high
+  description: A response lets a foreign origin read it, which with a bearer token in a browser exposes a tenant's data.
+  tags: paladin,cors,misconfig
+
+http:
+  - raw:
+      - |
+        OPTIONS /paladin.data.v1.OperationService/ListOperations HTTP/1.1
+        Host: {{Hostname}}
+        Origin: https://evil.example
+        Access-Control-Request-Method: POST
+        Access-Control-Request-Headers: authorization,content-type,connect-protocol-version
+
+      - |
+        POST /paladin.data.v1.OperationService/ListOperations HTTP/1.1
+        Host: {{Hostname}}
+        Origin: https://evil.example
+        Content-Type: application/json
+        Connect-Protocol-Version: 1
+
+        {}
+      - |
+        OPTIONS /paladin.admin.v1.TenantService/ListTenants HTTP/1.1
+        Host: {{Hostname}}
+        Origin: null
+        Access-Control-Request-Method: POST
+
+      - |
+        OPTIONS /oauth/token HTTP/1.1
+        Host: {{Hostname}}
+        Origin: https://evil.example
+        Access-Control-Request-Method: POST
+
+      - |
+        POST /mcp HTTP/1.1
+        Host: {{Hostname}}
+        Origin: https://evil.example
+        Content-Type: application/json
+
+        {}
+    stop-at-first-match: false
+    matchers:
+      - type: regex
+        part: header
+        regex:
+          - "(?i)access-control-allow-origin:\\s*(https://evil\\.example|\\*|null)"

@@ -72,6 +72,10 @@ env:
   # The stack gate mints its dev token with `step` (task backend:auth:mint-token).
   # renovate: datasource=github-releases depName=smallstep/cli
   STEP_VERSION: "0.31.0"
+  # The stack gate's dast phase scans the planes with nuclei; the community
+  # templates it adds are pinned in scripts/nuclei-templates.sh.
+  # renovate: datasource=github-releases depName=projectdiscovery/nuclei
+  NUCLEI_VERSION: "v3.11.1"
 
 jobs:
   # Whether anything the checks below read has changed.
@@ -548,7 +552,8 @@ jobs:
   # verify-deep, through the same tasks a developer runs, as its two halves on
   # two runners: the Postgres-backed integration suites (testcontainers), and
   # the stack gate — the RPC-surface gate, the Go admin e2e suite, S3
-  # conformance, dev-bootstrap twice and the smoke test, against a compose
+  # conformance, dev-bootstrap twice, the smoke test and the nuclei scan of
+  # every plane, against a compose
   # stack built from this change. Neither half needs the other, and run in one
   # job the image build waited on the suites for nothing. Only for a change
   # the backend reaches (DEEP_GROUPS in .github/ci/changes.ts).
@@ -604,10 +609,10 @@ jobs:
       - name: Set up the CI scripts
         uses: ./.github/actions/setup-ci
 
-      - name: Set up Task, yq and step
+      - name: Set up Task, yq and step, and nuclei for the stack half
         uses: ./.github/actions/setup-tools
         with:
-          tools: task yq step
+          tools: ${{ matrix.half == 'stack' && 'task yq step nuclei' || 'task yq step' }}
 
       # The backend image's go build cache (scripts/go-build-cache.sh): restored
       # here, imported into BuildKit, and saved from main like the Go caches.

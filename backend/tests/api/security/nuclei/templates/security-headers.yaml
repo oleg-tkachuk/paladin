@@ -1,0 +1,35 @@
+id: paladin-security-headers
+
+info:
+  name: Answer without browser security headers
+  author: paladin
+  severity: medium
+  description: A plane answers, success or error, without the CSP, framing, sniffing or referrer protection every Paladin listener sets.
+  tags: paladin,headers,misconfig
+
+http:
+  - raw:
+      - |
+        GET / HTTP/1.1
+        Host: {{Hostname}}
+
+      - |
+        GET /readyz HTTP/1.1
+        Host: {{Hostname}}
+
+      - |
+        GET /.well-known/oauth-protected-resource HTTP/1.1
+        Host: {{Hostname}}
+
+      - |
+        POST /paladin.data.v1.OperationService/ListOperations HTTP/1.1
+        Host: {{Hostname}}
+        Content-Type: application/json
+        Connect-Protocol-Version: 1
+
+        {}
+    stop-at-first-match: false
+    matchers:
+      - type: dsl
+        dsl:
+          - '!contains(tolower(header), "content-security-policy:") || !contains(tolower(header), "frame-ancestors ''none''") || !contains(tolower(header), "x-content-type-options: nosniff") || !contains(tolower(header), "x-frame-options: deny") || !contains(tolower(header), "referrer-policy:")'

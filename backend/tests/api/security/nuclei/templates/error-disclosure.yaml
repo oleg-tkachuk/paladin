@@ -1,0 +1,59 @@
+id: paladin-error-disclosure
+
+info:
+  name: Error answer discloses internals
+  author: paladin
+  severity: medium
+  description: A malformed or hostile request is answered with a stack trace, a panic, an SQL error or a source path.
+  tags: paladin,disclosure
+
+http:
+  - raw:
+      - |
+        POST /paladin.iam.v1.AuthService/Login HTTP/1.1
+        Host: {{Hostname}}
+        Content-Type: application/json
+        Connect-Protocol-Version: 1
+
+        {"subject":"' OR 1=1--","password":"\u0000"}
+      - |
+        POST /paladin.iam.v1.AuthService/Login HTTP/1.1
+        Host: {{Hostname}}
+        Content-Type: application/proto
+        Connect-Protocol-Version: 1
+
+        {{hex_decode("ffffffffffffffff0f")}}
+      - |
+        POST /paladin.data.v1.ObjectService/GetObject HTTP/1.1
+        Host: {{Hostname}}
+        Content-Type: application/json
+        Connect-Protocol-Version: 1
+
+        {"name":
+      - |
+        POST /paladin.admin.v1.TenantService/GetTenant HTTP/1.1
+        Host: {{Hostname}}
+        Content-Type: application/json
+        Connect-Protocol-Version: 1
+
+        {"name":"tenants/' OR 1=1--"}
+      - |
+        POST /mcp HTTP/1.1
+        Host: {{Hostname}}
+        Content-Type: application/json
+
+        {"jsonrpc":
+      - |
+        GET /%ff%fe HTTP/1.1
+        Host: {{Hostname}}
+
+    stop-at-first-match: false
+    matchers:
+      - type: regex
+        part: body
+        regex:
+          - "goroutine \\d+ \\["
+          - "(?m)^panic: "
+          - "runtime error:"
+          - "SQLSTATE|pgx?:|syntax error at or near"
+          - "/[a-z0-9_/.-]+\\.go:\\d+"

@@ -73,6 +73,11 @@ go.work.sum
 # through a tracked file that changes on every build.
 **/deploy/info.env
 
+# ── Security scan reports ───────────────────────────────────────────────────
+# backend/tests/api/security/run-*.sh write their reports here, and the stack
+# gate's dast phase runs run-nuclei.sh on every verify-deep.
+backend/reports/
+
 # ── Hypothesis ──────────────────────────────────────────────────────────────
 # Runtime cache for the Python property-based tests.
 .hypothesis/

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # security-scans.test.sh — backend/tests/api/security/run-*.sh fail when their
-# scanner did not run, and pass when it ran and reported findings.
+# scanner did not run, and pass when it ran and reported findings, except
+# run-nuclei.sh, a gate, which fails on them too.
 #
 # Each script used to end its scanner call with `|| true`, so a missing tool,
 # a package gosec could not load or a Docker that would not start all printed
@@ -44,6 +45,9 @@ for tool in go trivy nuclei docker; do
     printf '%s\n' "$stub" >"$work/bin/$tool"
     chmod +x "$work/bin/$tool"
 done
+# run-nuclei.sh asks each plane for /readyz first; CURL_EXIT is curl's answer.
+printf '#!/usr/bin/env bash\nexit "${CURL_EXIT:-0}"\n' >"$work/bin/curl"
+chmod +x "$work/bin/curl"
 
 failures=0
 # name, script, want (pass|fail), stub exit, stub report
@@ -79,8 +83,13 @@ check "trivy, scanned" run-trivy.sh pass 0 "$ANY_REPORT"
 check "trivy, not installed" run-trivy.sh fail "$EXIT_NOT_FOUND" ""
 check "trivy, failed" run-trivy.sh fail 1 ""
 
-check "nuclei, scanned" run-nuclei.sh pass 0 "finding"
+# nuclei is the one gate among them: the stack gate's dast phase runs it, and
+# a finding fails it.
+check "nuclei, nothing found" run-nuclei.sh pass 0 ""
+check "nuclei, findings" run-nuclei.sh fail 0 '{"template-id":"paladin-cors-any-origin"}'
+check "nuclei, failed" run-nuclei.sh fail 1 ""
 check "nuclei, not installed" run-nuclei.sh fail "$EXIT_NOT_FOUND" ""
+CURL_EXIT=7 check "nuclei, a plane that does not answer" run-nuclei.sh fail 0 ""
 
 check "zap, passed" run-zap.sh pass 0 "<html>"
 check "zap, FAILs found" run-zap.sh pass 1 "<html>"
@@ -93,4 +102,4 @@ check "zap, a finding code and no report" run-zap.sh fail 1 ""
 if [ "$failures" -gt 0 ]; then
     exit 1
 fi
-printf '%s\n' "security scans: fail when the scanner did not run, pass on findings"
+printf '%s\n' "security scans: fail when the scanner did not run, pass on findings (nuclei fails on them)"

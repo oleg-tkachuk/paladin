@@ -41,6 +41,7 @@ test("each tool's release names its assets as published", () => {
   assert.deepEqual(at(TOOLS.promtool!, "v3.15.0"), ["v3.15.0", "prometheus-3.15.0.linux-amd64.tar.gz", "sha256sums.txt", "prometheus-3.15.0.linux-amd64/promtool"]);
   assert.deepEqual(at(TOOLS.step!, "0.31.0"), ["v0.31.0", "step_linux_0.31.0_amd64.tar.gz", "checksums.txt", "step_0.31.0/bin/step"]);
   assert.deepEqual(at(TOOLS.task!, "3.54.0"), ["v3.54.0", "task_linux_amd64.tar.gz", "task_checksums.txt", "task"]);
+  assert.deepEqual(at(TOOLS.nuclei!, "v3.11.1"), ["v3.11.1", "nuclei_3.11.1_linux_amd64.zip", "nuclei_3.11.1_checksums.txt", "nuclei"]);
   assert.deepEqual(at(TOOLS.buf!, "1.75.0"), ["v1.75.0", "buf-Linux-x86_64", "sha256.txt", undefined]);
   assert.deepEqual(at(TOOLS["golangci-lint"]!, "v2.15.0"), [
     "v2.15.0",
@@ -103,6 +104,25 @@ describe("install", () => {
       const path = await install(tool, "v1", out, served({ "pkg.tgz": body, "sums.txt": Buffer.from(`${sha(body)}  pkg.tgz\n`) }), BASE);
       assert.equal((await execute(path, [])).trim(), "archived");
       assert.ok(!existsSync(join(out, "README")), "only the tool is installed");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("the one member of a zip archive", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "paladin-ci-"));
+    try {
+      const src = join(dir, "src");
+      mkdirSync(src, { recursive: true });
+      writeFileSync(join(src, "tool"), "#!/bin/sh\necho zipped\n");
+      writeFileSync(join(src, "README.md"), "not the tool");
+      await execute("zip", ["-q", "-j", join(dir, "pkg.zip"), join(src, "tool"), join(src, "README.md")]);
+      const body = readFileSync(join(dir, "pkg.zip"));
+      const tool: Tool = { ...binaryTool, asset: () => "pkg.zip", member: () => "tool" };
+      const out = join(dir, "bin");
+      const path = await install(tool, "v1", out, served({ "pkg.zip": body, "sums.txt": Buffer.from(`${sha(body)}  pkg.zip\n`) }), BASE);
+      assert.equal((await execute(path, [])).trim(), "zipped");
+      assert.ok(!existsSync(join(out, "README.md")), "only the tool is installed");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

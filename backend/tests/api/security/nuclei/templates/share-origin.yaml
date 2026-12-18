@@ -1,0 +1,47 @@
+id: paladin-share-origin
+
+info:
+  name: Share origin serves the API, or a share page that can leak
+  author: paladin
+  severity: high
+  description: The share host (share.public_url) answers a plane RPC, so its origin can reach the API, or a share page lacks no-store, noindex or no-referrer, so a link's token can outlive it in a cache, an index or a Referer.
+  tags: paladin,share
+
+# share_host is share.public_url's host as the stack is reached; the gate sets
+# it. Requests carry it as Host, so the data plane routes them as the share
+# origin. Only the data plane serves the share host, so the first request asks
+# whether this target is the data plane at all.
+variables:
+  share_host: "share.localhost:8083"
+
+http:
+  - raw:
+      - |
+        POST /paladin.data.v1.OperationService/ListOperations HTTP/1.1
+        Host: {{Hostname}}
+        Content-Type: application/json
+        Connect-Protocol-Version: 1
+
+        {}
+      - |
+        POST /paladin.data.v1.OperationService/ListOperations HTTP/1.1
+        Host: {{share_host}}
+        Content-Type: application/json
+        Connect-Protocol-Version: 1
+
+        {}
+      - |
+        GET /s/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA HTTP/1.1
+        Host: {{share_host}}
+
+    req-condition: true
+    matchers-condition: and
+    matchers:
+      - type: dsl
+        name: data-plane
+        internal: true
+        dsl:
+          - "status_code_1 != 404 && status_code_1 != 501"
+      - type: dsl
+        dsl:
+          - 'status_code_2 != 404 || !contains(tolower(header_3), "cache-control: no-store") || !contains(tolower(header_3), "x-robots-tag: noindex") || !contains(tolower(header_3), "referrer-policy: no-referrer")'
