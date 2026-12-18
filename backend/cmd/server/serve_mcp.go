@@ -545,7 +545,7 @@ func runHTTP(ctx context.Context, cfg config.Config, l *zap.Logger, modeLabel st
 	}
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           middleware.LogHTTPServerErrors(mux),
+		Handler:           mcpHTTPHandler(mux),
 		ReadHeaderTimeout: 5 * time.Second,
 		BaseContext:       logger.HTTPBaseContext(l),
 		ErrorLog:          logger.HTTPServerErrorLog(l, addr),
@@ -577,6 +577,12 @@ func runHTTP(ctx context.Context, cfg config.Config, l *zap.Logger, modeLabel st
 // downstream. Returns nil when no key set and no JWKS is configured (a thin
 // bridge), so callers degrade gracefully rather than trusting unverified
 // tokens.
+// mcpHTTPHandler is what the MCP listener serves: mux, with the browser
+// security headers every other plane sets, and server errors logged.
+func mcpHTTPHandler(mux http.Handler) http.Handler {
+	return middleware.LogHTTPServerErrors(middleware.SecurityHeaders(mux))
+}
+
 func buildAgentVerifier(ctx context.Context, a config.Auth, keys *sessionkey.Set, l *zap.Logger) auth.TokenVerifier {
 	switch {
 	case keys != nil:
