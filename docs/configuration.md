@@ -128,9 +128,8 @@ comment. What each top-level block owns:
 | `datastores` | Postgres DSN, the separate migrate / reaper credentials, the opt-in read replica; the optional Valkey the rate limits can count in |
 | `limits` | object and multipart size ceilings, part sizes, content types, presign lifetimes |
 | `auth` | JWT signing, token TTLs, login rate limiting, the OAuth 2.1 authorization server (`auth.oauth`, ADR-0009) |
-| `security` | nothing to set: `log_sensitive` is retired (accepted, ignored, warned about) |
 | `bootstrap` | the platform admin provisioned by `paladin bootstrap` |
-| `middleware` | interceptor defaults shared by every plane; `rate_limit.backend` says where the tenant and token limits count, `postgres` or `valkey` ([ADR-0046](adr/0046-rate-limits-off-the-request-path.md)), and the limit's `burst`, `max_tenants` and `cleanup_*` keys are accepted but no longer read |
+| `middleware` | the per-tenant rate limit shared by every plane; `rate_limit.backend` says where the tenant and token limits count, `postgres` or `valkey` ([ADR-0046](adr/0046-rate-limits-off-the-request-path.md)) |
 | `worker` | job intervals, leases, reaper batch sizes ([ops-housekeeping.md](../backend/docs/ops-housekeeping.md)) |
 | `dispatcher` | outbox drain loop and sink behaviour; every delivery is a CloudEvents 1.0 envelope ([event-delivery-dedup.md](event-delivery-dedup.md)) |
 | `storage` | backends, routing, SSE, per-backend auth mode ([backend-registry.md](../backend/docs/backend-registry.md)) |
@@ -163,10 +162,9 @@ private ranges, or such a client can name its own address.
 ### Cross-origin requests
 
 No listener answers a cross-origin request: the console calls the planes
-through its session role, on its own origin. `cors_allowed_origins` on a
-listener is retired; it was never read, and setting it only earns a warning
-at load. The one CORS knob is the OAuth token endpoint's
-`auth.oauth.token_endpoint_allowed_origins`, for browser public clients.
+through its session role, on its own origin. The one CORS knob is the OAuth
+token endpoint's `auth.oauth.token_endpoint_allowed_origins`, for browser
+public clients.
 
 ### Read replica
 

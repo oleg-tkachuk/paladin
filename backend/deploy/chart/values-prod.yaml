@@ -113,8 +113,6 @@ config:
           allowed_audiences: ["paladin-data"]
           public: true
 
-  security:
-
   storage:
     backends:
       primary:

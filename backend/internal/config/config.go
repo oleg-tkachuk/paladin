@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"sort"
 	"strings"
 	"time"
 
@@ -169,42 +168,9 @@ func Load(paths []string, role Role, log *zap.Logger) (Config, error) {
 		}
 	}
 
-	if cfg.Security.LogSensitive {
-		log.Warn(retiredLogSensitiveWarning)
-	}
-	for _, listener := range cfg.corsOriginListeners() {
-		log.Warn(retiredCORSAllowedOriginsWarning, zap.String("listener", listener))
-	}
 	log.Info("config loaded", zap.Any("config", cfg.Obfuscated()))
 
 	return cfg, nil
-}
-
-// retiredLogSensitiveWarning is logged when security.log_sensitive is true.
-const retiredLogSensitiveWarning = "security.log_sensitive is retired and has no effect: no secret is ever logged; remove it from the config"
-
-// retiredCORSAllowedOriginsWarning is logged for each listener that sets
-// cors_allowed_origins.
-const retiredCORSAllowedOriginsWarning = "cors_allowed_origins is retired and has no effect: nothing reads it; remove it from the config"
-
-// corsOriginListeners names, sorted, the listeners whose cors_allowed_origins
-// is set.
-func (c *Config) corsOriginListeners() []string {
-	var named []string
-	for name, s := range map[string]HTTPServer{
-		"api.server.data": c.API.Server.Data,
-		"api.server.iam":  c.API.Server.IAM,
-		"admin.server":    c.Admin.Server,
-		"session.server":  c.Session.Server,
-		"worker.ops":      c.Worker.Ops,
-		"dispatcher.ops":  c.Dispatcher.Ops,
-	} {
-		if len(s.CORSAllowedOrigins) > 0 {
-			named = append(named, name)
-		}
-	}
-	sort.Strings(named)
-	return named
 }
 
 func (c *Config) Validate() error {

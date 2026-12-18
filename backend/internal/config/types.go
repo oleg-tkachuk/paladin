@@ -20,7 +20,6 @@ type Config struct {
 	Datastores Datastores `yaml:"datastores" json:"datastores"`
 	Limits     Limits     `yaml:"limits" json:"limits"`
 	Auth       Auth       `yaml:"auth" json:"auth"`
-	Security   Security   `yaml:"security" json:"security"`
 	Bootstrap  Bootstrap  `yaml:"bootstrap" json:"bootstrap"`
 	Middleware Middleware `yaml:"middleware" json:"middleware"`
 	Worker     Worker     `yaml:"worker" json:"worker"`
@@ -35,7 +34,7 @@ type Config struct {
 
 	// Per-role blocks — own role-exclusive knobs (per-listener
 	// addresses for now; future per-role middleware / limits hang
-	// here too). Cross-cutting config (auth, security, datastores,
+	// here too). Cross-cutting config (auth, datastores,
 	// middleware defaults) stays at root.
 	API        API        `yaml:"api" json:"api"`
 	Admin      Admin      `yaml:"admin" json:"admin"`
@@ -44,9 +43,6 @@ type Config struct {
 	// RuntimeSecrets is where the Secrets data names live (ADR-0047).
 	RuntimeSecrets RuntimeSecrets `yaml:"runtime_secrets" json:"runtime_secrets"`
 	Dispatcher     Dispatcher     `yaml:"dispatcher" json:"dispatcher"`
-
-	PodName string `yaml:"-"`
-	Env     string `yaml:"-"`
 }
 
 // SecretRef represents a reference to a Kubernetes secret.
@@ -160,17 +156,9 @@ type HTTPServer struct {
 	WriteTimeout      time.Duration `yaml:"write_timeout" json:"write_timeout"`
 	IdleTimeout       time.Duration `yaml:"idle_timeout" json:"idle_timeout"`
 	MaxHeaderBytes    int           `yaml:"max_header_bytes" json:"max_header_bytes"`
-	MaxBodyBytes      int64         `yaml:"max_body_bytes" json:"max_body_bytes"`
-	RequestIDHeader   string        `yaml:"request_id_header" json:"request_id_header"`
 	RealIPHeader      string        `yaml:"real_ip_header" json:"real_ip_header"`
 	TrustedProxies    []string      `yaml:"trusted_proxies" json:"trusted_proxies"`
-	// CORSAllowedOrigins is retired: nothing ever read it, so whatever it
-	// said no listener set a CORS header on its account. The console reaches
-	// the planes through its session role; the OAuth token endpoint has its
-	// own auth.oauth.token_endpoint_allowed_origins. Accepted so existing
-	// configs load; Load warns when it is set.
-	CORSAllowedOrigins []string `yaml:"cors_allowed_origins" json:"cors_allowed_origins"`
-	TLS                TLS      `yaml:"tls" json:"tls"`
+	TLS               TLS           `yaml:"tls" json:"tls"`
 }
 
 type TLS struct {
@@ -484,26 +472,6 @@ type OAuthSeedClient struct {
 	// that acts for its user (ADR-0041). Only a confidential client may hold
 	// it, and the grant needs capability.enabled.
 	TokenExchange bool `yaml:"token_exchange" json:"token_exchange"`
-}
-
-type Security struct {
-	// No tenant switch lives here: the tenant comes from the credential, and
-	// a request naming another tenant is refused (or, for a platform admin,
-	// acted on and audited) unconditionally. trust_tenant_id_from_request and
-	// reject_tenant_mismatch were both such switches, read by nothing, and
-	// were removed rather than left looking like controls.
-	// LogSensitive is retired: it was never read, and no secret is logged
-	// whatever it says. Accepted so existing configs load; Load warns when
-	// it is set to true.
-	LogSensitive bool `yaml:"log_sensitive" json:"log_sensitive"`
-
-	// RLS is intentionally not configurable here. `002_roles_and_rls.sql`
-	// enables per-table policies unconditionally; the runtime always
-	// installs the PrepareConn hook that stamps paladin.tenant_id GUC
-	// (cmd/server/common.go). Operator-visible knob would only
-	// surface a footgun (every "off" position breaks writes since
-	// paladin_app is NOBYPASSRLS by design). See migrations/002_roles_and_rls.sql
-	// for the full role + policy matrix.
 }
 
 // Bootstrap groups one-shot startup steps that prepare the cluster for
@@ -952,15 +920,10 @@ type Housekeeping struct {
 	Interval time.Duration `yaml:"interval" json:"interval"`
 }
 
-// Middleware bundles the four cross-cutting interceptor knobs so an
-// operator has a single section to scan when tuning request-shape
-// behaviour: per-handler timeouts, sliding-window rate limits, the
-// resource-cache TTL, and idempotency-key retention.
+// Middleware holds the cross-cutting interceptor knobs shared by every
+// plane: today, the per-tenant rate limit.
 type Middleware struct {
-	Timeouts    Timeouts    `yaml:"timeouts" json:"timeouts"`
-	RateLimit   RateLimit   `yaml:"rate_limit" json:"rate_limit"`
-	Cache       Cache       `yaml:"cache" json:"cache"`
-	Idempotency Idempotency `yaml:"idempotency" json:"idempotency"`
+	RateLimit RateLimit `yaml:"rate_limit" json:"rate_limit"`
 }
 
 // RateLimit configures the per-tenant request ceiling enforced by
@@ -983,18 +946,6 @@ type RateLimit struct {
 	// each other's requests for up to this long, so a limit can be exceeded
 	// by at most (replicas − 1) × rate × SyncInterval.
 	SyncInterval time.Duration `yaml:"sync_interval" json:"sync_interval"`
-	// Burst is retained for compatibility with existing values files and is
-	// no longer read. A trailing-minute window admits a spike on its own — a
-	// tenant idle for the previous minute may spend the whole budget at once
-	// — so a separate burst knob described the same slack twice.
-	Burst int `yaml:"burst" json:"burst"`
-	// MaxTenants, CleanupTTL and CleanupInterval sized the in-memory bucket
-	// map and are likewise no longer read: the buckets live in Backend, and
-	// worker.RateLimitBucketSweeper reclaims Postgres's on the housekeeping
-	// interval.
-	MaxTenants      int           `yaml:"max_tenants" json:"max_tenants"`
-	CleanupTTL      time.Duration `yaml:"cleanup_ttl" json:"cleanup_ttl"`
-	CleanupInterval time.Duration `yaml:"cleanup_interval" json:"cleanup_interval"`
 }
 
 type OTel struct {
@@ -1038,24 +989,6 @@ type OTel struct {
 type OTelResource struct {
 	ServiceName           string `yaml:"service.name" json:"service.name"`
 	DeploymentEnvironment string `yaml:"deployment.environment" json:"deployment.environment"`
-}
-
-type Cache struct {
-	Enabled bool          `yaml:"enabled" json:"enabled"`
-	MaxSize int           `yaml:"max_size" json:"max_size"`
-	TTL     time.Duration `yaml:"ttl" json:"ttl"`
-}
-
-type Timeouts struct {
-	FastOperation    time.Duration `yaml:"fast_operation" json:"fast_operation"`
-	DefaultOperation time.Duration `yaml:"default_operation" json:"default_operation"`
-	S3Operation      time.Duration `yaml:"s3_operation" json:"s3_operation"`
-	LongOperation    time.Duration `yaml:"long_operation" json:"long_operation"`
-}
-
-type Idempotency struct {
-	Enabled bool          `yaml:"enabled" json:"enabled"`
-	TTL     time.Duration `yaml:"ttl" json:"ttl"`
 }
 
 // StorageBackend describes one physical object-storage backend: connection
@@ -1679,11 +1612,10 @@ type IngestNATS struct {
 	// rabbitmq, or webhook driver depending on where the store delivers.
 	SourceFormat string `yaml:"source_format" json:"source_format"`
 
-	// Auth — token / nkey / TLS. NATS-go has many auth flavours;
-	// expose the common pair for now (token + TLS).
+	// Auth — a token, inline or from a Secret. A tls:// URL connects
+	// over TLS.
 	Token    string    `yaml:"token" json:"token"`
 	TokenRef SecretRef `yaml:"token_ref" json:"token_ref"`
-	TLS      TLS       `yaml:"tls" json:"tls"`
 }
 
 // IngestRabbitMQ is the consumer-side AMQP config.

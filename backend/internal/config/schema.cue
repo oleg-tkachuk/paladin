@@ -125,11 +125,8 @@ admin: {
   write_timeout:        =~"^[0-9]+(ns|us|ms|s|m|h)$" | *"30s"
   idle_timeout:         =~"^[0-9]+(ns|us|ms|s|m|h)$" | *"90s"
   max_header_bytes:     int    | *1048576  // 1 MiB
-  max_body_bytes:       int    | *10485760 // 10 MiB
-  request_id_header:    string | *"X-Request-Id"
   real_ip_header:       string | *"X-Forwarded-For"
   trusted_proxies:      [...string] | *[]
-  cors_allowed_origins: [...string] | *[] // retired: read by nothing, warned about when set
   tls: {
     enabled:              bool   | *false
     cert_path:            string | *""
@@ -315,15 +312,6 @@ auth: {
   }
 }
 
-security: {
-  // No tenant switches: see types.go.Security.
-  // Retired: never read. Accepted so existing configs load; Load warns on true.
-  log_sensitive: bool | *false
-  // RLS is not configurable — see types.go.Security. The runtime
-  // always installs the BeforeAcquire hook because `002_roles_and_rls.sql`
-  // makes RLS unavoidable at the DB layer.
-}
-
 // Bootstrap groups one-shot startup steps. Each step is opt-in (default
 // disabled) and idempotent — restarting the server does not duplicate
 // state. See internal/bootstrap/admin.go for the runtime implementation.
@@ -353,21 +341,10 @@ bootstrap: {
   }
 }
 
-// Middleware bundles cross-cutting interceptor knobs (timeouts, rate
-// limiting, resource cache, idempotency).
+// Middleware holds cross-cutting interceptor knobs (the rate limit).
 middleware: {
-  timeouts: {
-    fast_operation:    =~"^[0-9]+(ns|us|ms|s|m|h)$" | *"5s"
-    default_operation: =~"^[0-9]+(ns|us|ms|s|m|h)$" | *"30s"
-    s3_operation:      =~"^[0-9]+(ns|us|ms|s|m|h)$" | *"60s"
-    long_operation:    =~"^[0-9]+(ns|us|ms|s|m|h)$" | *"2m"
-  }
   // Per-tenant request ceiling. Counters live in Postgres, so the limit is
   // shared across replicas rather than granted afresh to each pod.
-  //
-  // burst / max_tenants / cleanup_* are kept so existing values files keep
-  // loading (the loader rejects unknown fields) but are no longer read — they
-  // configured the in-memory bucket map that Postgres replaced.
   rate_limit: {
     enabled:             bool   | *true
     requests_per_second: number | *300
@@ -377,19 +354,6 @@ middleware: {
     // How often each replica shares its postgres-backend counts. A tenant
     // can exceed its ceiling by at most (replicas - 1) x rate x this.
     sync_interval:       =~"^[0-9]+(ns|us|ms|s|m|h)$" | *"1s"
-    burst:               int    | *500
-    max_tenants:         int    | *10000
-    cleanup_ttl:         =~"^[0-9]+(ns|us|ms|s|m|h)$" | *"10m"
-    cleanup_interval:    =~"^[0-9]+(ns|us|ms|s|m|h)$" | *"5m"
-  }
-  cache: {
-    enabled:  bool | *true
-    max_size: int & >= 1 | *1000
-    ttl:      =~"^[0-9]+(ns|us|ms|s|m|h)$" | *"5m"
-  }
-  idempotency: {
-    enabled: bool | *true
-    ttl:     =~"^[0-9]+(ns|us|ms|s|m|h)$" | *"24h"
   }
 }
 
@@ -660,16 +624,6 @@ ingest: {
     source_format: string | *""
     token:         string | *""
     token_ref?:    #SecretRef
-    // Spelled out rather than shared: schema.cue has no #TLS definition, and
-    // inventing one here would change how every other block validates.
-    tls: {
-      enabled:              bool   | *false
-      cert_path:            string | *""
-      key_path:             string | *""
-      ca_path:              string | *""
-      server_name:          string | *""
-      insecure_skip_verify: bool   | *false
-    }
   }
 
   // Honoured only when driver=="rabbitmq".
