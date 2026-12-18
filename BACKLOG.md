@@ -413,7 +413,16 @@ the same commit. Treat this file like a runtime invariant.
     bytes (the entry above), redemption presigns the pinned version instead
     of marking the link `ORPHANED` when `current_version_id` or
     `bytes_written_at` moved.
-- **Blockers:** versioned bytes.
+  - Tests pin the acceptance criteria left unticked in
+    [specs/005](specs/005-share-links/spec.md#acceptance-criteria): revocation
+    seen with no wait on another replica, the 410 for an expired link,
+    orphaning on overwrite and delete, links kept through a storage migration,
+    a large download resumed with `Range` charging once, a capability expiring
+    without ending its links or being charged, a Cedar `forbid` and a missing
+    `share` op refusing creation, one audit row and one charge per redemption
+    with the secret in no log line, and ARCHITECTURE.md's storage calls naming
+    the share host.
+- **Blockers:** versioned bytes, for the overwrite part only.
 
 ### Public collections on a store without bucket policies
 
