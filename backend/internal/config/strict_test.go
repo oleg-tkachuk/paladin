@@ -132,22 +132,41 @@ func TestValidateNoUnknownKeys_RealConfigPasses(t *testing.T) {
 // middleware that went with the move to Connect; housekeeping.pending_ttl
 // claimed to expire PENDING objects, which expire with their presigned URL;
 // housekeeping.delete_orphaned_parts warned to enable it in prod to reclaim
-// storage the multipart reaper already reclaims. A config still carrying one
+// storage the multipart reaper already reclaims. Later, security.log_sensitive
+// (no secret is ever logged), the middleware timeouts, cache and idempotency
+// blocks (per-RPC deadlines, a resource cache and an idempotency TTL that
+// nothing applied), the rate limit's in-memory bucket sizing, every
+// listener's max_body_bytes and request_id_header, and ingest.nats.tls (the
+// NATS driver dials with its URL and token alone). A config still carrying one
 // must fail to load rather than keep implying the knob exists.
+//
+// The error names the first path the schema does not know: the key itself, or
+// the block it sat in when the whole block is gone.
 func TestValidateNoUnknownKeys_RemovedDeadKeysFail(t *testing.T) {
-	cases := map[string]string{
-		"security.reject_tenant_mismatch":                "security:\n  reject_tenant_mismatch: true\n",
-		"worker.jobs.housekeeping.pending_ttl":           "worker:\n  jobs:\n    housekeeping:\n      pending_ttl: 24h\n",
-		"worker.jobs.housekeeping.delete_orphaned_parts": "worker:\n  jobs:\n    housekeeping:\n      delete_orphaned_parts: true\n",
+	cases := map[string]struct{ body, names string }{
+		"security.reject_tenant_mismatch":                {"security:\n  reject_tenant_mismatch: true\n", "security"},
+		"security.log_sensitive":                         {"security:\n  log_sensitive: false\n", "security"},
+		"worker.jobs.housekeeping.pending_ttl":           {"worker:\n  jobs:\n    housekeeping:\n      pending_ttl: 24h\n", "worker.jobs.housekeeping.pending_ttl"},
+		"worker.jobs.housekeeping.delete_orphaned_parts": {"worker:\n  jobs:\n    housekeeping:\n      delete_orphaned_parts: true\n", "worker.jobs.housekeeping.delete_orphaned_parts"},
+		"middleware.timeouts":                            {"middleware:\n  timeouts:\n    fast_operation: 5s\n", "middleware.timeouts"},
+		"middleware.cache":                               {"middleware:\n  cache:\n    enabled: true\n", "middleware.cache"},
+		"middleware.idempotency":                         {"middleware:\n  idempotency:\n    ttl: 24h\n", "middleware.idempotency"},
+		"middleware.rate_limit.burst":                    {"middleware:\n  rate_limit:\n    burst: 500\n", "middleware.rate_limit.burst"},
+		"middleware.rate_limit.max_tenants":              {"middleware:\n  rate_limit:\n    max_tenants: 10000\n", "middleware.rate_limit.max_tenants"},
+		"middleware.rate_limit.cleanup_ttl":              {"middleware:\n  rate_limit:\n    cleanup_ttl: 10m\n", "middleware.rate_limit.cleanup_ttl"},
+		"middleware.rate_limit.cleanup_interval":         {"middleware:\n  rate_limit:\n    cleanup_interval: 5m\n", "middleware.rate_limit.cleanup_interval"},
+		"api.server.data.max_body_bytes":                 {"api:\n  server:\n    data:\n      max_body_bytes: 10485760\n", "api.server.data.max_body_bytes"},
+		"worker.ops.request_id_header":                   {"worker:\n  ops:\n    request_id_header: X-Request-Id\n", "worker.ops.request_id_header"},
+		"ingest.nats.tls":                                {"ingest:\n  nats:\n    tls:\n      enabled: true\n", "ingest.nats.tls"},
 	}
-	for key, body := range cases {
+	for key, tc := range cases {
 		t.Run(key, func(t *testing.T) {
-			err := validateNoUnknownKeys(writeYAML(t, body))
+			err := validateNoUnknownKeys(writeYAML(t, tc.body))
 			if err == nil {
 				t.Fatalf("expected the removed %s to be refused", key)
 			}
-			if !strings.Contains(err.Error(), key) {
-				t.Errorf("error must name the removed key, got: %v", err)
+			if !strings.Contains(err.Error(), tc.names) {
+				t.Errorf("error must name %s, got: %v", tc.names, err)
 			}
 		})
 	}
