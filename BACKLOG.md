@@ -749,20 +749,3 @@ the same commit. Treat this file like a runtime invariant.
   (or a zone-aware entry is accepted), with a test for a zoned peer.
 - **Blockers:** whether trusting an address regardless of its link is
   acceptable.
-
-## Security testing
-
-### The nuclei scan reaches the planes, not the console or ingest
-
-- **Status:** Deferred.
-- **Reason:** the stack gate's dast phase (`backend/tests/api/security/nuclei`)
-  scans what verify-deep boots: the data, iam, admin and MCP listeners. The
-  console (`front`, `ui`) and its session role come up only in the Playwright
-  stack, and ingest is not scanned, so their headers, CORS and error answers
-  are asserted by their own Go and Playwright tests alone. The compose stack
-  also leaves `/system/health.json` open (`runtime.health_snapshot_token`
-  unset), so no template reads it as an exposure.
-- **Definition of Done:** the e2e job runs `run-nuclei.sh` against `front`,
-  with a template for the console's CSP and the session role's Origin check,
-  and ingest is a target of the dast phase.
-- **Blockers:** the e2e job's run time; a nuclei install in that job.

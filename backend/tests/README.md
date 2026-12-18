@@ -11,7 +11,7 @@ one package, a database, a storage endpoint or a running stack.
 | `integration/components/` | One component at a time against real Postgres, S3 or a broker: store adapters, workers, auth stores, sinks, benchmarks. | Docker (testcontainers) | `task backend:test:integration`, `task backend:test:bench` |
 | `conformance/` | What an S3-compatible backend must do for Paladin to work; see its [README](conformance/README.md). | an S3 endpoint | `go test -tags=conformance ./tests/conformance/`; `task backend:test:stack` runs it against the stack's MinIO |
 | `e2e/` | The admin Connect API walked end to end against a deployed stack, and tenant isolation at the edge: tokens that spoof a tenant, a slug or an audience, or carry a forged signature, are refused. | a running stack | `task backend:test:stack` |
-| `api/security/` | SAST (gosec), DAST (nuclei, ZAP) and SCA (trivy) wrappers. The nuclei scan is a gate: the stack gate's `dast` phase runs Paladin's templates ([nuclei/](api/security/nuclei/README.md)) against every plane and fails on a finding. | the tools, and a running stack for DAST | `task backend:test:security`; the gate: `task backend:test:stack` |
+| `api/security/` | SAST (gosec), DAST (nuclei, ZAP) and SCA (trivy) wrappers. The nuclei scan is a gate: the stack gate's `dast` phase runs Paladin's templates ([nuclei/](api/security/nuclei/README.md)) against every plane and ingest, the e2e gate against the console's origin, and either fails on a finding. | the tools, and a running stack for DAST | `task backend:test:security`; the gates: `task backend:test:stack`, `task -t Taskfile.dev.yaml verify-e2e` |
 
 A few `integration`-tagged tests live inside the package they test instead:
 `internal/worker/` (the SQS sink's batch path against elasticmq) and
