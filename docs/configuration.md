@@ -160,6 +160,14 @@ when the call carries none.
 Narrow it to the ingress and pod networks where clients can sit inside the
 private ranges, or such a client can name its own address.
 
+### Cross-origin requests
+
+No listener answers a cross-origin request: the console calls the planes
+through its session role, on its own origin. `cors_allowed_origins` on a
+listener is retired; it was never read, and setting it only earns a warning
+at load. The one CORS knob is the OAuth token endpoint's
+`auth.oauth.token_endpoint_allowed_origins`, for browser public clients.
+
 ### Read replica
 
 `datastores.postgres.replica` is off by default, and off means no replica pool

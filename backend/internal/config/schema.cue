@@ -129,7 +129,7 @@ admin: {
   request_id_header:    string | *"X-Request-Id"
   real_ip_header:       string | *"X-Forwarded-For"
   trusted_proxies:      [...string] | *[]
-  cors_allowed_origins: [...string] | *[]
+  cors_allowed_origins: [...string] | *[] // retired: read by nothing, warned about when set
   tls: {
     enabled:              bool   | *false
     cert_path:            string | *""
