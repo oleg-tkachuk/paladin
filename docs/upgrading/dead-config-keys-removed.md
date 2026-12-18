@@ -1,4 +1,4 @@
-## Unreleased — config keys that nothing read are removed
+## release/v0.8.0 — config keys that nothing read are removed
 
 These keys were declared, defaulted and shipped in every config, and no code
 read them. The loader rejects unknown keys, so a config or chart override that

@@ -89,7 +89,7 @@ here.
 
 <!-- sections: written by the release from docs/upgrading/, newest first; add a file there instead -->
 
-## Unreleased — config keys that nothing read are removed
+## release/v0.8.0 — config keys that nothing read are removed
 
 These keys were declared, defaulted and shipped in every config, and no code
 read them. The loader rejects unknown keys, so a config or chart override that
@@ -107,12 +107,16 @@ still sets one is refused at load: delete it.
   (`api.server.data`, `api.server.iam`, `admin.server`, `session.server`,
   `worker.ops`, `dispatcher.ops`): no body cap was applied, and the request id
   is always read from `X-Request-Id`. `ingest.webhook.max_body_bytes` is read and stays.
+- `cors_allowed_origins` on every listener: no listener ever sent a CORS
+  header on its account, whatever it named. The console reaches the planes
+  through its session role; the OAuth token endpoint's CORS stays
+  `auth.oauth.token_endpoint_allowed_origins`.
 - `ingest.nats.tls`: the NATS driver dials with `ingest.nats.url` and the
   token alone. Use a `tls://` URL to connect over TLS.
 - `security.log_sensitive`, and with it the `security` block: no secret is ever
   logged. An empty `security:` in a values file is refused too.
 
-## Unreleased — share links
+## release/v0.8.0 — share links
 
 - New `paladin.data.v1.ShareLinkService` (`CreateShareLink`, `GetShareLink`,
   `ListShareLinks`, `RevokeShareLink`), off until `features.share_links` is
@@ -146,7 +150,7 @@ still sets one is refused at load: delete it.
   link; `DataPlane.ShareLink` (Go) and `data.share_link` (Python) are the
   generated client.
 
-## Unreleased — collection administration authorizes a caller with its own tenant
+## release/v0.8.0 — collection administration authorizes a caller with its own tenant
 
 - Collection administration (`CreateCollection`, `GetCollection`,
   `UpdateCollection`, `DeleteCollection`, `ListCollections`,
