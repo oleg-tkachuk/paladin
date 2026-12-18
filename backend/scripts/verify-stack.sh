@@ -220,7 +220,9 @@ phase_sdk() {
 # with Paladin's templates and the pinned community ones. Any finding fails.
 phase_dast() {
     echo ">>> [stack] nuclei DAST (data / iam / admin / mcp)"
-    "${compose[@]}" up --wait mcp
+    # --no-deps: api, the one service mcp depends on, is up, and bringing its
+    # chain up again re-runs the one-shot seaweedfs-setup, which then fails.
+    "${compose[@]}" up --wait --no-deps mcp
     backend/tests/api/security/nuclei/selfcheck.sh
     local claims token share community
     claims=$(jq -nc --arg t 3a823fd4-0b3d-4ce2-a280-93b8d75cc07b \
