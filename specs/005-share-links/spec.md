@@ -314,10 +314,10 @@ refused for content types a browser runs (`text/html`, `image/svg+xml`,
 
 ## Acceptance criteria
 
-- [ ] A link with `max_downloads = 2` serves two POST redemptions and answers
+- [x] A link with `max_downloads = 2` serves two POST redemptions and answers
   410 on the third, and `GetShareLink` reports `downloads = 2`,
   `state = EXHAUSTED`.
-- [ ] A GET on a limited link returns the interstitial and charges nothing.
+- [x] A GET on a limited link returns the interstitial and charges nothing.
 - [ ] A revoked link answers 410 on the next redemption, with no wait on the
   replica that revoked it.
 - [ ] An expired link answers 410; a wrong secret and an unknown id both
@@ -329,25 +329,35 @@ refused for content types a browser runs (`text/html`, `image/svg+xml`,
   `ACTIVE`.
 - [ ] A 2 GB object downloaded with a forced reconnect after its presigned URL
   expired, resumed with `Range` through the share URL, charges one download.
-- [ ] Revoking a link ends its live download sessions on their next use.
+- [x] Revoking a link ends its live download sessions on their next use.
 - [ ] A link made under a capability keeps working after that capability
   expires, stops after it (or an ancestor) is revoked, and its downloads do
   not charge that capability.
-- [ ] The interstitial carries the CSP above; `inline` is refused for
+- [x] The interstitial carries the CSP above; `inline` is refused for
   `text/html`; the share host sets no cookie other than the download session.
-- [ ] `HEAD` on a link charges nothing.
+- [x] `HEAD` on a link charges nothing.
 - [ ] A Cedar `forbid` on `CreateShareLink` refuses creation with
   `PERMISSION_DENIED`.
 - [ ] A capability without `share` in `ops` cannot create a link; a
   capability caller cannot create a link wider than itself.
 - [ ] Every redemption writes one audit row and one usage charge; the secret
   appears in no log line.
-- [ ] Concurrent redemptions never exceed `max_downloads` (a race test with
+- [x] Concurrent redemptions never exceed `max_downloads` (a race test with
   50 parallel POSTs on a limit of 5).
-- [ ] The console can create, copy, list and revoke a link; Playwright covers
+- [x] The console can create, copy, list and revoke a link; Playwright covers
   the flow.
 - [ ] `backend/docs/API.md` and ARCHITECTURE.md (storage calls) describe the
   feature.
+
+Checked against the tests on 2026-12-18. A ticked criterion is pinned by a
+test (`backend/internal/sharelink/redeem_test.go`,
+`backend/tests/integration/share_links_redeem_test.go`,
+`frontend/tests/e2e/share-links.spec.ts`). An unticked one has no test that
+pins it, or pins only part of it: the wrong secret and the unknown id but not
+the expiry answer, revocation through a parent but not expiry or charging, the
+width check but not the `share` op, API.md but not ARCHITECTURE.md. Those are
+tracked in [BACKLOG.md](../../BACKLOG.md#share-links-what-the-first-cut-leaves-out),
+not here.
 
 ## Test plan
 

@@ -503,6 +503,7 @@ Built as planned, in these pull requests; the decisions are in
 | 12. Fakes for consumers | #189 |
 | 13. Cookbook | #192 |
 
-Left in BACKLOG.md under *SDK*: the server's own name parsers on the shared
+Left in BACKLOG.md at the time: the server's own name parsers on the shared
 table, the webhook signature and its verifiers, and RPC spans from
-connect-python's interceptor once it supports the version in use.
+connect-python's interceptor once it supports the version in use. None of
+them is in BACKLOG.md as of 2026-12-18: nothing from this analysis is open.
