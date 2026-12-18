@@ -136,7 +136,8 @@ func TestValidateNoUnknownKeys_RealConfigPasses(t *testing.T) {
 // (no secret is ever logged), the middleware timeouts, cache and idempotency
 // blocks (per-RPC deadlines, a resource cache and an idempotency TTL that
 // nothing applied), the rate limit's in-memory bucket sizing, every
-// listener's max_body_bytes and request_id_header, and ingest.nats.tls (the
+// listener's max_body_bytes, request_id_header and cors_allowed_origins (no
+// listener sends a CORS header on its account), and ingest.nats.tls (the
 // NATS driver dials with its URL and token alone). A config still carrying one
 // must fail to load rather than keep implying the knob exists.
 //
@@ -158,6 +159,7 @@ func TestValidateNoUnknownKeys_RemovedDeadKeysFail(t *testing.T) {
 		"api.server.data.max_body_bytes":                 {"api:\n  server:\n    data:\n      max_body_bytes: 10485760\n", "api.server.data.max_body_bytes"},
 		"worker.ops.request_id_header":                   {"worker:\n  ops:\n    request_id_header: X-Request-Id\n", "worker.ops.request_id_header"},
 		"ingest.nats.tls":                                {"ingest:\n  nats:\n    tls:\n      enabled: true\n", "ingest.nats.tls"},
+		"session.server.cors_allowed_origins":            {"session:\n  server:\n    cors_allowed_origins: [\"*\"]\n", "session.server.cors_allowed_origins"},
 	}
 	for key, tc := range cases {
 		t.Run(key, func(t *testing.T) {

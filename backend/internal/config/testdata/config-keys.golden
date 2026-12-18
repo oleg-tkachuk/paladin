@@ -5,7 +5,6 @@ admin.health.roles
 admin.health.timeout
 admin.server
 admin.server.addr
-admin.server.cors_allowed_origins
 admin.server.idle_timeout
 admin.server.max_header_bytes
 admin.server.read_header_timeout
@@ -29,7 +28,6 @@ api
 api.server
 api.server.data
 api.server.data.addr
-api.server.data.cors_allowed_origins
 api.server.data.idle_timeout
 api.server.data.max_header_bytes
 api.server.data.read_header_timeout
@@ -47,7 +45,6 @@ api.server.data.trusted_proxies
 api.server.data.write_timeout
 api.server.iam
 api.server.iam.addr
-api.server.iam.cors_allowed_origins
 api.server.iam.idle_timeout
 api.server.iam.max_header_bytes
 api.server.iam.read_header_timeout
@@ -200,7 +197,6 @@ dispatcher.default_max_attempts
 dispatcher.max_backoff
 dispatcher.ops
 dispatcher.ops.addr
-dispatcher.ops.cors_allowed_origins
 dispatcher.ops.idle_timeout
 dispatcher.ops.max_header_bytes
 dispatcher.ops.read_header_timeout
@@ -394,7 +390,6 @@ session.console_origins
 session.rotate_after
 session.server
 session.server.addr
-session.server.cors_allowed_origins
 session.server.idle_timeout
 session.server.max_header_bytes
 session.server.read_header_timeout
@@ -511,7 +506,6 @@ worker.jobs.storage_migration
 worker.jobs.storage_migration.source_copy_retention
 worker.ops
 worker.ops.addr
-worker.ops.cors_allowed_origins
 worker.ops.idle_timeout
 worker.ops.max_header_bytes
 worker.ops.read_header_timeout

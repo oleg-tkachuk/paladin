@@ -56,6 +56,7 @@ brew "gitleaks"
 brew "kubernetes-cli"   # bin: kubectl
 brew "kubeconform"      # release:chart:validate
 brew "cosign"           # release signing; skip with COSIGN_SIGN=0
+brew "nuclei"           # verify-deep:stack, its dast phase; CI pins NUCLEI_VERSION
 
 # ─── policy scans: verify:checkov, verify:chart-scan ────────────────────────
 brew "trivy"            # also task sec:trivy

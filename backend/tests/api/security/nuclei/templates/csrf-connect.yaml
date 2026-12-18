@@ -1,0 +1,41 @@
+id: paladin-connect-csrf
+
+info:
+  name: Connect RPC answers a cross-site form
+  author: paladin
+  severity: high
+  description: An RPC runs on a request a cross-site form or link can send (text/plain or form body, or a GET of a method with side effects); login CSRF is the case with no credential to steal.
+  tags: paladin,csrf
+
+http:
+  - raw:
+      - |
+        POST /paladin.iam.v1.AuthService/Login HTTP/1.1
+        Host: {{Hostname}}
+        Origin: https://evil.example
+        Content-Type: text/plain
+
+        {"subject":"nuclei-csrf@probe.invalid","password":"not-a-password"}
+      - |
+        POST /paladin.iam.v1.AuthService/Login HTTP/1.1
+        Host: {{Hostname}}
+        Origin: https://evil.example
+        Content-Type: application/x-www-form-urlencoded
+
+        subject=nuclei-csrf%40probe.invalid&password=not-a-password
+      - |
+        GET /paladin.iam.v1.AuthService/Login?connect=v1&encoding=json&message=%7B%22subject%22%3A%22nuclei-csrf%40probe.invalid%22%2C%22password%22%3A%22not-a-password%22%7D HTTP/1.1
+        Host: {{Hostname}}
+
+      - |
+        GET /paladin.iam.v1.AuthService/Revoke?connect=v1&encoding=json&message=%7B%7D HTTP/1.1
+        Host: {{Hostname}}
+
+    stop-at-first-match: false
+    # The probe's credentials are made up, so a server that ran the call
+    # answers it as Connect would (401, 400); only a refusal of the codec
+    # (415), of the method (405) or of the path (404, 501) is the call not run.
+    matchers:
+      - type: dsl
+        dsl:
+          - "status_code != 415 && status_code != 405 && status_code != 404 && status_code != 501"

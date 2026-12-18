@@ -16,6 +16,10 @@ still sets one is refused at load: delete it.
   (`api.server.data`, `api.server.iam`, `admin.server`, `session.server`,
   `worker.ops`, `dispatcher.ops`): no body cap was applied, and the request id
   is always read from `X-Request-Id`. `ingest.webhook.max_body_bytes` is read and stays.
+- `cors_allowed_origins` on every listener: no listener ever sent a CORS
+  header on its account, whatever it named. The console reaches the planes
+  through its session role; the OAuth token endpoint's CORS stays
+  `auth.oauth.token_endpoint_allowed_origins`.
 - `ingest.nats.tls`: the NATS driver dials with `ingest.nats.url` and the
   token alone. Use a `tls://` URL to connect over TLS.
 - `security.log_sensitive`, and with it the `security` block: no secret is ever

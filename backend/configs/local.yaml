@@ -34,7 +34,6 @@ api:
       idle_timeout: 90s
       max_header_bytes: 1048576
       real_ip_header: "X-Forwarded-For"
-      cors_allowed_origins: ["*"]
       tls: { enabled: false }
     iam:
       <<: *http_defaults

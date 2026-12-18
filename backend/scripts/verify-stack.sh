@@ -2,9 +2,9 @@
 # verify-stack.sh — run every gate that needs a live Paladin stack.
 #
 # Boots frontend/tests/e2e/docker-compose.test.yaml once, asserts the planes
-# are ready, and drives four suites against it: the RPC-surface gate, the Go
-# admin e2e tests, the S3 conformance suite (against the stack's MinIO) and
-# dev-bootstrap.sh. Invoked as `task backend:test:stack` (which builds the
+# are ready, and drives its suites against it: the RPC-surface gate, the Go
+# admin e2e tests, the S3 conformance suite (against the stack's MinIO),
+# dev-bootstrap.sh, the SDK scenarios and the nuclei scan of every plane. Invoked as `task backend:test:stack` (which builds the
 # backend image first) or `verify-deep` (which adds the Postgres-backed
 # integration suites in front).
 #
@@ -19,8 +19,8 @@
 # then skips passes a compiler cleanly.
 #
 # Usage: verify-stack.sh [phase ...]
-#   phases: rpc-surface | e2e-go | conformance | dev-bootstrap
-#   (default: all four, in that order)
+#   phases: rpc-surface | e2e-go | conformance | dev-bootstrap | sdk | dast
+#   (default: all of them, in that order)
 #
 # A subset still boots the stack, runs the preflight and asserts readiness. It
 # exists so `task backend:test:rpc-surface` can be one phase of this script
@@ -28,11 +28,11 @@
 # replaced had neither the collision check nor the image rebuild, so it quietly
 # tested whatever image happened to be lying around.
 #
-# Requires: docker, go, jq, curl. ~5 minutes after the image build.
+# Requires: docker, go, jq, yq, curl, nuclei. ~5 minutes after the image build.
 
 set -euo pipefail
 
-ALL_PHASES=(rpc-surface e2e-go conformance dev-bootstrap sdk)
+ALL_PHASES=(rpc-surface e2e-go conformance dev-bootstrap sdk dast)
 
 requested=("$@")
 [[ ${#requested[@]} -eq 0 ]] && requested=("${ALL_PHASES[@]}")
@@ -213,6 +213,36 @@ phase_sdk() {
 }
 
 # ─── the stack ───────────────────────────────────────────────────────────────
+
+# The nuclei scan of every plane (backend/tests/api/security/nuclei): first
+# the templates against a server with each flaw they look for, since a template
+# that never matches passes too, then the planes, the MCP server among them,
+# with Paladin's templates and the pinned community ones. Any finding fails.
+phase_dast() {
+    echo ">>> [stack] nuclei DAST (data / iam / admin / mcp)"
+    # --no-deps: api, the one service mcp depends on, is up, and bringing its
+    # chain up again re-runs the one-shot seaweedfs-setup, which then fails.
+    "${compose[@]}" up --wait --no-deps mcp
+    backend/tests/api/security/nuclei/selfcheck.sh
+    local claims token share community
+    claims=$(jq -nc --arg t 3a823fd4-0b3d-4ce2-a280-93b8d75cc07b \
+        '{roles: ["platform.admin"], tenant: $t, tenant_slug: "ui-dev"}')
+    token=$(mint_session paladin-admin verify-deep-dast "$claims")
+    # credential-echo reads ListBackends with this token: one the plane
+    # refused would leave the template nothing to read, and pass.
+    curl -fsS -o /dev/null -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+        -H 'Connect-Protocol-Version: 1' -d '{}' \
+        "$stack_admin_url/paladin.admin.v1.BackendService/ListBackends" || {
+        echo "!!! the admin plane refused the dast phase's token" >&2
+        return 1
+    }
+    share=$(yq '.share.public_url' backend/configs/compose.yaml)
+    share=${share#*://}
+    community=$(scripts/nuclei-templates.sh "${PALADIN_NUCLEI_TEMPLATES_DIR:-${TMPDIR:-/tmp}/paladin-nuclei-templates}")
+    NUCLEI_TARGETS="$stack_data_url $stack_iam_url $stack_admin_url ${stack_mcp_url%/mcp}" \
+        NUCLEI_SHARE_HOST="$share" NUCLEI_ADMIN_TOKEN="$token" NUCLEI_COMMUNITY_TEMPLATES="$community" \
+        backend/tests/api/security/run-nuclei.sh
+}
 
 session_dir=$(mktemp -d "${TMPDIR:-/tmp}/verify-stack-session.XXXXXX")
 cleanup() {

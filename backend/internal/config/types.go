@@ -150,16 +150,15 @@ type Runtime struct {
 }
 
 type HTTPServer struct {
-	Addr               string        `yaml:"addr" json:"addr"`
-	ReadHeaderTimeout  time.Duration `yaml:"read_header_timeout" json:"read_header_timeout"`
-	ReadTimeout        time.Duration `yaml:"read_timeout" json:"read_timeout"`
-	WriteTimeout       time.Duration `yaml:"write_timeout" json:"write_timeout"`
-	IdleTimeout        time.Duration `yaml:"idle_timeout" json:"idle_timeout"`
-	MaxHeaderBytes     int           `yaml:"max_header_bytes" json:"max_header_bytes"`
-	RealIPHeader       string        `yaml:"real_ip_header" json:"real_ip_header"`
-	TrustedProxies     []string      `yaml:"trusted_proxies" json:"trusted_proxies"`
-	CORSAllowedOrigins []string      `yaml:"cors_allowed_origins" json:"cors_allowed_origins"`
-	TLS                TLS           `yaml:"tls" json:"tls"`
+	Addr              string        `yaml:"addr" json:"addr"`
+	ReadHeaderTimeout time.Duration `yaml:"read_header_timeout" json:"read_header_timeout"`
+	ReadTimeout       time.Duration `yaml:"read_timeout" json:"read_timeout"`
+	WriteTimeout      time.Duration `yaml:"write_timeout" json:"write_timeout"`
+	IdleTimeout       time.Duration `yaml:"idle_timeout" json:"idle_timeout"`
+	MaxHeaderBytes    int           `yaml:"max_header_bytes" json:"max_header_bytes"`
+	RealIPHeader      string        `yaml:"real_ip_header" json:"real_ip_header"`
+	TrustedProxies    []string      `yaml:"trusted_proxies" json:"trusted_proxies"`
+	TLS               TLS           `yaml:"tls" json:"tls"`
 }
 
 type TLS struct {

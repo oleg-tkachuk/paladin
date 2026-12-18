@@ -61,7 +61,8 @@ export interface Tool {
   format: ChecksumFormat;
   // order names the file listing the hash order, for an ordered list.
   order?: string;
-  // member is the tool's path in an archive asset; none for a bare binary.
+  // member is the tool's path in an archive asset (a .zip, or else a
+  // gzipped tarball); none for a bare binary.
   member?: (v: string) => string;
   // bin is the name it is installed as, and run by.
   bin: string;
@@ -150,6 +151,17 @@ export const TOOLS: Readonly<Record<string, Tool>> = {
     member: (v) => `prometheus-${bare(v)}.linux-amd64/promtool`,
     bin: "promtool",
     versionArgs: ["--version"],
+  },
+  nuclei: {
+    versionEnv: "NUCLEI_VERSION",
+    repo: "projectdiscovery/nuclei",
+    tag: asTag,
+    asset: (v) => `nuclei_${bare(v)}_linux_amd64.zip`,
+    checksums: (v) => `nuclei_${bare(v)}_checksums.txt`,
+    format: ChecksumFormat.Sums,
+    member: () => "nuclei",
+    bin: "nuclei",
+    versionArgs: ["-version"],
   },
   crane: {
     versionEnv: "CRANE_VERSION",
@@ -278,7 +290,11 @@ export async function install(tool: Tool, version: string, dir: string, get: Fet
       const archive = join(work, asset);
       writeFileSync(archive, body);
       const member = tool.member(version);
-      await execute("tar", ["-xzf", archive, "-C", work, member]);
+      if (asset.endsWith(".zip")) {
+        await execute("unzip", ["-q", archive, member, "-d", work]);
+      } else {
+        await execute("tar", ["-xzf", archive, "-C", work, member]);
+      }
       renameSync(join(work, member), target);
     } finally {
       rmSync(work, { recursive: true, force: true });

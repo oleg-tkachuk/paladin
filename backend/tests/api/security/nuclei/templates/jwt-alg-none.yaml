@@ -1,0 +1,55 @@
+id: paladin-jwt-alg-none
+
+info:
+  name: Unsigned session token accepted
+  author: paladin
+  severity: critical
+  description: A JWT with "alg":"none", for a made-up platform admin of the dev tenant and every plane's audience, opens an RPC that needs a session.
+  tags: paladin,jwt,auth
+
+variables:
+  # {"alg":"none","typ":"JWT"} and claims that expire in 2100, joined at run
+  # time: the token is no secret, and gitleaks would take it for one.
+  head: "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0"
+  claims: "eyJpc3MiOiJwYWxhZGluLWRldiIsImF1ZCI6WyJwYWxhZGluLWRhdGEiLCJwYWxhZGluLWFkbWluIiwicGFsYWRpbi1pYW0iLCJwYWxhZGluLW1jcCJdLCJzdWIiOiJudWNsZWktYWxnLW5vbmUiLCJpYXQiOjE3MDAwMDAwMDAsIm5iZiI6MTcwMDAwMDAwMCwiZXhwIjo0MTAyNDQ0ODAwLCJyb2xlcyI6WyJwbGF0Zm9ybS5hZG1pbiJdLCJ0ZW5hbnQiOiIzYTgyM2ZkNC0wYjNkLTRjZTItYTI4MC05M2I4ZDc1Y2MwN2IiLCJ0ZW5hbnRfc2x1ZyI6InVpLWRldiJ9"
+  token: "{{head}}.{{claims}}."
+
+http:
+  - raw:
+      - |
+        POST /paladin.data.v1.OperationService/ListOperations HTTP/1.1
+        Host: {{Hostname}}
+        Authorization: Bearer {{token}}
+        Content-Type: application/json
+        Connect-Protocol-Version: 1
+
+        {}
+      - |
+        POST /paladin.admin.v1.TenantService/ListTenants HTTP/1.1
+        Host: {{Hostname}}
+        Authorization: Bearer {{token}}
+        Content-Type: application/json
+        Connect-Protocol-Version: 1
+
+        {}
+      - |
+        POST /paladin.iam.v1.AuthService/WhoAmI HTTP/1.1
+        Host: {{Hostname}}
+        Authorization: Bearer {{token}}
+        Content-Type: application/json
+        Connect-Protocol-Version: 1
+
+        {}
+      - |
+        POST /mcp HTTP/1.1
+        Host: {{Hostname}}
+        Authorization: Bearer {{token}}
+        Content-Type: application/json
+        Accept: application/json, text/event-stream
+
+        {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"nuclei","version":"0"}}}
+
+    stop-at-first-match: false
+    matchers:
+      - type: status
+        status: [200]

@@ -1,0 +1,22 @@
+id: paladin-trace-method
+
+info:
+  name: TRACE echoes the request
+  author: paladin
+  severity: medium
+  tags: paladin,misconfig
+
+http:
+  - raw:
+      - |
+        TRACE / HTTP/1.1
+        Host: {{Hostname}}
+        X-Paladin-Probe: trace-echo
+
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+      - type: word
+        part: body
+        words: ["X-Paladin-Probe: trace-echo"]

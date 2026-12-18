@@ -127,7 +127,6 @@ admin: {
   max_header_bytes:     int    | *1048576  // 1 MiB
   real_ip_header:       string | *"X-Forwarded-For"
   trusted_proxies:      [...string] | *[]
-  cors_allowed_origins: [...string] | *[]
   tls: {
     enabled:              bool   | *false
     cert_path:            string | *""

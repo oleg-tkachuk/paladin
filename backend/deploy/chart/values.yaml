@@ -879,7 +879,6 @@ config:
           - 172.16.0.0/12
           - 192.168.0.0/16
           - fc00::/7
-        cors_allowed_origins: []
         # Turned on, with the certificate paths, by internalTLS.enabled.
         # permissive verifies a client certificate when one is presented;
         # "strict" requires one from every caller.
