@@ -1,4 +1,4 @@
-## Unreleased — share links
+## release/v0.8.0 — share links
 
 - New `paladin.data.v1.ShareLinkService` (`CreateShareLink`, `GetShareLink`,
   `ListShareLinks`, `RevokeShareLink`), off until `features.share_links` is

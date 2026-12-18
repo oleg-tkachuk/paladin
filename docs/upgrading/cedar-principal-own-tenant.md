@@ -1,4 +1,4 @@
-## Unreleased — collection administration authorizes a caller with its own tenant
+## release/v0.8.0 — collection administration authorizes a caller with its own tenant
 
 - Collection administration (`CreateCollection`, `GetCollection`,
   `UpdateCollection`, `DeleteCollection`, `ListCollections`,
