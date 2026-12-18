@@ -120,3 +120,15 @@ func TestWebhookHandler_MethodNotAllowed(t *testing.T) {
 		t.Errorf("GET got %d, want 405", r.Code)
 	}
 }
+
+// The webhook listener, the one ingest exposes to a storage backend, answered
+// without the security headers every other listener sets.
+func TestWebhookHandlerSetsSecurityHeaders(t *testing.T) {
+	rec := httptest.NewRecorder()
+	webhookHandler(http.NotFoundHandler()).ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
+	for _, h := range []string{"Content-Security-Policy", "X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy"} {
+		if rec.Header().Get(h) == "" {
+			t.Errorf("no %s", h)
+		}
+	}
+}

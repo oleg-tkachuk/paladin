@@ -83,7 +83,7 @@ func (d *WebhookDriver) Run(ctx context.Context, deliver func(context.Context, C
 	}
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           middleware.LogHTTPServerErrors(mux),
+		Handler:           webhookHandler(mux),
 		BaseContext:       logger.HTTPBaseContext(d.log()),
 		ErrorLog:          logger.HTTPServerErrorLog(d.log(), addr),
 		ReadHeaderTimeout: defaultDur(d.ReadHdrTimeout, 5*time.Second),
@@ -228,4 +228,10 @@ func (d *WebhookDriver) log() *zap.Logger {
 		return zap.NewNop()
 	}
 	return d.Logger
+}
+
+// webhookHandler is what the webhook listener serves: mux, with the security
+// headers every other listener sets, and server errors logged.
+func webhookHandler(mux http.Handler) http.Handler {
+	return middleware.LogHTTPServerErrors(middleware.SecurityHeaders(mux))
 }

@@ -20,6 +20,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/app"
 	"github.com/oleg-tkachuk/paladin/backend/internal/config"
 	"github.com/oleg-tkachuk/paladin/backend/internal/eventingest"
+	"github.com/oleg-tkachuk/paladin/backend/internal/middleware"
 	"github.com/oleg-tkachuk/paladin/backend/internal/health"
 	"github.com/oleg-tkachuk/paladin/backend/internal/observability"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
@@ -280,7 +281,8 @@ func runIngestOpsServer(ctx context.Context, addr string, deps *app.SharedDeps, 
 }
 
 // ingestOpsMux is the ops surface runIngestOpsServer serves: the health
-// endpoints and the driver's subscriber check.
+// endpoints and the driver's subscriber check, with the security headers every
+// other listener sets.
 func ingestOpsMux(deps *app.SharedDeps, drv eventingest.Driver, l *zap.Logger) http.Handler {
 	healthH := app.NewHealthHandler(deps.DB, deps.Cfg.Runtime, l).WithRole("ingest")
 
@@ -316,7 +318,7 @@ func ingestOpsMux(deps *app.SharedDeps, drv eventingest.Driver, l *zap.Logger) h
 		r2.URL.Path = "/livez"
 		mux.ServeHTTP(w, r2)
 	})
-	return mux
+	return middleware.SecurityHeaders(mux)
 }
 
 // buildIngestDriver selects the transport based on cfg.Ingest.Driver
