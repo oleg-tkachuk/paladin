@@ -1,0 +1,38 @@
+id: paladin-console-csp
+
+info:
+  name: Console page with a CSP that lets injected script run
+  author: paladin
+  severity: high
+  description: A console HTML page has no script-src, or one that allows inline or eval'd script, any host, a scheme or data URLs; or it lacks object-src 'none' or base-uri, which an injected tag can use to run script anyway.
+  tags: paladin,csp,console,headers
+
+http:
+  - raw:
+      - |
+        GET /login HTTP/1.1
+        Host: {{Hostname}}
+
+      - |
+        GET / HTTP/1.1
+        Host: {{Hostname}}
+
+      - |
+        GET /tenants HTTP/1.1
+        Host: {{Hostname}}
+
+    stop-at-first-match: false
+    redirects: true
+    max-redirects: 2
+    # Only HTML pages: a plane answers text or JSON and is out of scope here
+    # (security-headers covers its CSP).
+    matchers-condition: and
+    matchers:
+      - type: dsl
+        name: html
+        internal: true
+        dsl:
+          - 'contains(tolower(content_type), "text/html")'
+      - type: dsl
+        dsl:
+          - '!regex("(?im)^content-security-policy:.*script-src ", header) || regex("(?im)^content-security-policy:.*script-src [^;]*(''unsafe-inline''|''unsafe-eval''|[ ]\\*|[ ]https?:|[ ]data:)", header) || !regex("(?im)^content-security-policy:.*object-src ''none''", header) || !regex("(?im)^content-security-policy:.*base-uri ", header)'

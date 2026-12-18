@@ -18,8 +18,10 @@
 # are taken — the same discipline `verify-deep` got, sharing the same
 # preflight so the two cannot drift apart.
 #
-# Requires: docker, pnpm, a Chromium Playwright has installed. ~2 minutes after
-# the image builds.
+# After the suite, one slice scans the console's origin with nuclei (below).
+#
+# Requires: docker, pnpm, a Chromium Playwright has installed, nuclei, yq,
+# curl. ~2 minutes after the image builds.
 
 set -euo pipefail
 
@@ -155,5 +157,28 @@ if grep -qE '^ +[0-9]+ flaky' "$log"; then
     } >&2
 fi
 rm -f "$log"
+cd "$root"
+
+# The nuclei scan of the console's origin (backend/tests/api/security/nuclei),
+# on the stack the suite leaves up: front, where the session role and the
+# console answer as a browser reaches them. The planes behind it are the stack
+# gate's scan, which also runs the templates' selfcheck (it needs go, which
+# this gate does not). One slice is enough: each boots the same stack.
+if [ -z "${PALADIN_E2E_SHARD:-}" ] || [ "${PALADIN_E2E_SHARD%%/*}" = 1 ]; then
+    echo ">>> [e2e] nuclei DAST (console origin)"
+    subject=$(yq '."x-paladin-base".environment.PALADIN_BOOTSTRAP_ADMIN_SUBJECT' "$compose_file")
+    password=$(yq '."x-paladin-base".environment.PALADIN_BOOTSTRAP_ADMIN_PASSWORD' "$compose_file")
+    # session-cookie reads the cookie a sign-in sets: one that failed would
+    # leave it nothing to read, and pass.
+    jq -nc --arg s "$subject" --arg p "$password" '{subject: $s, password: $p}' |
+        curl -fsS -o /dev/null -H "Origin: $stack_ui_url" -H 'Content-Type: application/json' \
+            --data-binary @- "$stack_ui_url/session/login" || {
+        echo "!!! the session role refused the bootstrap admin's sign-in" >&2
+        exit 1
+    }
+    community=$(scripts/nuclei-templates.sh "${PALADIN_NUCLEI_TEMPLATES_DIR:-${TMPDIR:-/tmp}/paladin-nuclei-templates}")
+    NUCLEI_TARGETS="$stack_ui_url" NUCLEI_LOGIN_SUBJECT="$subject" NUCLEI_LOGIN_PASSWORD="$password" \
+        NUCLEI_COMMUNITY_TEMPLATES="$community" backend/tests/api/security/run-nuclei.sh
+fi
 
 echo ">>> [e2e] passed"

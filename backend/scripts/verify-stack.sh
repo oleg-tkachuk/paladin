@@ -216,13 +216,16 @@ phase_sdk() {
 
 # The nuclei scan of every plane (backend/tests/api/security/nuclei): first
 # the templates against a server with each flaw they look for, since a template
-# that never matches passes too, then the planes, the MCP server among them,
-# with Paladin's templates and the pinned community ones. Any finding fails.
+# that never matches passes too, then the planes, the MCP server and ingest
+# among them, with Paladin's templates and the pinned community ones. Any
+# finding fails. The console's origin is scanned by the e2e gate, which has
+# the console image.
 phase_dast() {
-    echo ">>> [stack] nuclei DAST (data / iam / admin / mcp)"
-    # --no-deps: api, the one service mcp depends on, is up, and bringing its
-    # chain up again re-runs the one-shot seaweedfs-setup, which then fails.
-    "${compose[@]}" up --wait --no-deps mcp
+    echo ">>> [stack] nuclei DAST (data / iam / admin / mcp / ingest)"
+    # --no-deps: what mcp and ingest depend on (api, the one-shot bootstrap)
+    # has run, and bringing the chain up again re-runs the one-shot
+    # seaweedfs-setup, which then fails.
+    "${compose[@]}" up --wait --no-deps mcp ingest
     backend/tests/api/security/nuclei/selfcheck.sh
     local claims token share community
     claims=$(jq -nc --arg t 3a823fd4-0b3d-4ce2-a280-93b8d75cc07b \
@@ -239,7 +242,7 @@ phase_dast() {
     share=$(yq '.share.public_url' backend/configs/compose.yaml)
     share=${share#*://}
     community=$(scripts/nuclei-templates.sh "${PALADIN_NUCLEI_TEMPLATES_DIR:-${TMPDIR:-/tmp}/paladin-nuclei-templates}")
-    NUCLEI_TARGETS="$stack_data_url $stack_iam_url $stack_admin_url ${stack_mcp_url%/mcp}" \
+    NUCLEI_TARGETS="$stack_data_url $stack_iam_url $stack_admin_url ${stack_mcp_url%/mcp} $stack_ingest_url" \
         NUCLEI_SHARE_HOST="$share" NUCLEI_ADMIN_TOKEN="$token" NUCLEI_COMMUNITY_TEMPLATES="$community" \
         backend/tests/api/security/run-nuclei.sh
 }

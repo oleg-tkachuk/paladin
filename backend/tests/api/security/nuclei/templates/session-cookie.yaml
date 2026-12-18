@@ -1,0 +1,35 @@
+id: paladin-session-cookie
+
+info:
+  name: Console session cookie without its flags
+  author: paladin
+  severity: high
+  description: A sign-in sets a session cookie a script can read (no HttpOnly), that goes over plain HTTP (no Secure), that a cross-site request carries (not SameSite=Strict), or that a sibling subdomain can set (no __Host- prefix).
+  tags: paladin,session,cookie,console
+
+# The gate sets these to an account the stack bootstraps; the defaults are the
+# compose stack's. Without a sign-in that succeeds there is no cookie to look
+# at, so the gate checks the sign-in itself before it trusts a clean scan.
+variables:
+  login_subject: "e2e-admin@local"
+  login_password: "e2e-not-a-secret-2026"
+
+http:
+  - raw:
+      - |
+        POST /session/login HTTP/1.1
+        Host: {{Hostname}}
+        Origin: {{BaseURL}}
+        Content-Type: application/json
+
+        {"subject":"{{login_subject}}","password":"{{login_password}}"}
+    matchers-condition: and
+    matchers:
+      - type: dsl
+        name: signed-in
+        internal: true
+        dsl:
+          - 'status_code == 200 && regex("(?im)^set-cookie:", header)'
+      - type: dsl
+        dsl:
+          - '!regex("(?im)^set-cookie: __Host-", header) || !regex("(?im)^set-cookie:.*; *httponly", header) || !regex("(?im)^set-cookie:.*; *secure", header) || !regex("(?im)^set-cookie:.*; *samesite=strict", header)'

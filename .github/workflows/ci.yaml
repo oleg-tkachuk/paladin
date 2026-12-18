@@ -392,10 +392,12 @@ jobs:
 
       # scripts/stack-ports.sh derives the images to pre-pull from the compose
       # file through yq.
-      - name: Set up Task and yq
+      # nuclei for the first slice, which scans the console's origin after
+      # the suite (verify-e2e.sh).
+      - name: Set up Task, yq and nuclei
         uses: ./.github/actions/setup-tools
         with:
-          tools: task yq
+          tools: ${{ matrix.shard == '1/2' && 'task yq nuclei' || 'task yq' }}
 
       # Version comes from frontend/package.json "packageManager".
       - name: Set up pnpm

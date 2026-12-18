@@ -62,6 +62,13 @@ func handler() http.Handler {
 			_, _ = w.Write([]byte(`{"components":[{"details":[{"name":"secret","value":"` + StorageSecret + `"}]}]}`))
 		case strings.HasPrefix(r.URL.Path, "/paladin.") || r.URL.Path == "/mcp":
 			rpc(w, r)
+		case strings.HasPrefix(r.URL.Path, "/session/"):
+			session(w, r)
+		case r.URL.Path == "/login":
+			// console-csp: inline script runs, and nothing stops <object> or <base>.
+			w.Header().Set("Content-Security-Policy", "script-src 'self' 'unsafe-inline'")
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write([]byte("<!DOCTYPE html><title>login</title>"))
 		default:
 			http.NotFound(w, r)
 		}
@@ -87,6 +94,21 @@ func rpc(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"code":"unauthenticated"}`))
 		return
 	}
+	_, _ = w.Write([]byte(`{}`))
+}
+
+// session runs every call whatever its Origin (session-csrf), and signs in
+// with a cookie any script, plain HTTP and cross-site request can use
+// (session-cookie).
+func session(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	if r.URL.Path == "/session/login" {
+		http.SetCookie(w, &http.Cookie{Name: "paladin_session", Value: "flawed", Path: "/"}) // #nosec G124 -- the missing flags are the flaw session-cookie looks for
+	}
+	w.Header().Set("Content-Type", "application/json")
 	_, _ = w.Write([]byte(`{}`))
 }
 

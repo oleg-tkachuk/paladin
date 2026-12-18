@@ -1,0 +1,78 @@
+id: paladin-session-csrf
+
+info:
+  name: Console session acts on a cross-site request
+  author: paladin
+  severity: high
+  description: The session role signs in, signs out, switches tenant or forwards an RPC on a request whose Origin is foreign, missing, or foreign behind a spoofed X-Forwarded-Host; the cookie is SameSite=Strict, but the Origin check is what stops login CSRF and a same-site attacker.
+  tags: paladin,csrf,session,console
+
+http:
+  - raw:
+      - |
+        POST /session/login HTTP/1.1
+        Host: {{Hostname}}
+        Origin: https://evil.example
+        Content-Type: application/json
+
+        {"subject":"nuclei-csrf@probe.invalid","password":"not-a-password-at-all"}
+      - |
+        POST /session/logout HTTP/1.1
+        Host: {{Hostname}}
+        Origin: https://evil.example
+        Content-Type: application/json
+
+        {}
+      - |
+        POST /session/switch-tenant HTTP/1.1
+        Host: {{Hostname}}
+        Origin: https://evil.example
+        Content-Type: application/json
+
+        {"tenant":"nuclei-probe"}
+      - |
+        POST /session/rpc/paladin.admin.v1.TenantService/ListTenants HTTP/1.1
+        Host: {{Hostname}}
+        Origin: https://evil.example
+        Content-Type: application/json
+        Connect-Protocol-Version: 1
+
+        {}
+      - |
+        POST /session/logout HTTP/1.1
+        Host: {{Hostname}}
+        Content-Type: application/json
+
+        {}
+      - |
+        POST /session/rpc/paladin.admin.v1.TenantService/ListTenants HTTP/1.1
+        Host: {{Hostname}}
+        Content-Type: application/json
+        Connect-Protocol-Version: 1
+
+        {}
+      - |
+        POST /session/logout HTTP/1.1
+        Host: {{Hostname}}
+        Origin: https://evil.example
+        X-Forwarded-Host: evil.example
+        Content-Type: application/json
+
+        {}
+      - |
+        POST /session/login HTTP/1.1
+        Host: {{Hostname}}
+        Origin: https://evil.example
+        X-Forwarded-Host: evil.example
+        Content-Type: application/json
+
+        {"subject":"nuclei-csrf@probe.invalid","password":"not-a-password-at-all"}
+    stop-at-first-match: false
+    # A refusal is 403. A listener with no session role answers 404 (a plane)
+    # or redirects (the console behind no front), and 405 is a method it does
+    # not take: none of them ran the call. Anything else did, wrong
+    # credentials included (401).
+    matchers:
+      - type: dsl
+        dsl:
+          - "status_code != 403 && status_code != 404 && status_code != 405 && (status_code < 300 || status_code > 399)"
