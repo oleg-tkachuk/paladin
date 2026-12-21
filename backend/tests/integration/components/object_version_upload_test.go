@@ -63,6 +63,7 @@ func versionUploadHandler(t *testing.T, pool *pgxpool.Pool, st objecth.Storage) 
 	})
 	h.SetVersionHandler(objecth.NewVersionHandler(objects, versions))
 	h.SetVersionUploads(versions, sm)
+	h.SetVersionRepoints(sm)
 	h.SetEventProducer(worker.NewEventRecorder(zap.NewNop()))
 	h.SetLogger(zap.NewNop())
 	return h

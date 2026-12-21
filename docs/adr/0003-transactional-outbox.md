@@ -74,6 +74,8 @@ Landed:
   - `object.RestoreObject` → `paladin.object.restored`
   - `object.UpdateObject` → `paladin.object.updated`
   - `object.DeleteObject` (permanent) → `paladin.object.deleted`
+  - `object.RestoreObjectVersion` → `paladin.object.version_restored`
+    (ADR-0054)
   via a shared `Handler.dispatchEventTx` helper. A dispatch error rolls
   the transition back (the client's at-least-once retry re-runs both).
   Version-history / quota / capability-charge stay post-commit (separate

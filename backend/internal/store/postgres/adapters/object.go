@@ -808,7 +808,7 @@ func (r *ObjectRepo) RunInTx(ctx context.Context, fn func(ctx context.Context, t
 // trigger permits removal of GOVERNANCE-locked rows). Used by the permanent-
 // delete handler to enqueue paladin.object.deleted atomically (ADR-0003).
 func (r *ObjectRepo) HardDeleteWithBypassTx(ctx context.Context, tx pgx.Tx, tenantID, objectID uuid.UUID, expectedVersion int64) error {
-	if _, err := tx.Exec(ctx, "SET LOCAL paladin.bypass_governance_retention = 'on'"); err != nil {
+	if _, err := tx.Exec(ctx, statemachine.OverrideGovernanceRetention); err != nil {
 		return fmt.Errorf("set bypass GUC: %w", err)
 	}
 	if err := hardDeleteObject(ctx, r.q.WithTx(tx), tenantID, objectID, expectedVersion); err != nil {
@@ -988,6 +988,7 @@ func objectFromSQLC(o sqlc.Object, collectionName string) objecth.Object {
 		Taint:                 o.Taint,
 		PublicURL:             o.PublicUrl,
 		CreatedByOperation:    uuidFrom(o.CreatedByOperation),
+		CurrentVersionID:      uuidFrom(o.CurrentVersionID),
 	}
 }
 

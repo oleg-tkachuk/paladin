@@ -72,6 +72,8 @@ func objectRPCs() []objectRPC {
 			_, _, _ = vh(l).ListVersions(ctx, ListVersionsInput{Collection: "docs", ObjectID: "o"})
 		}},
 		{opGetVersion, func(ctx context.Context, l *zap.Logger) { _, _ = vh(l).GetVersion(ctx, "v") }},
+		{opRestoreVersion, func(ctx context.Context, l *zap.Logger) { _, _ = h(l).RestoreObjectVersion(ctx, "v", "1") }},
+		{opDeleteVersion, func(ctx context.Context, l *zap.Logger) { _, _ = h(l).DeleteObjectVersion(ctx, "v", "1", false) }},
 	}
 }
 

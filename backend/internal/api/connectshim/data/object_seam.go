@@ -35,6 +35,8 @@ type objectHandler interface {
 	DeleteObject(ctx context.Context, collection, objectIDStr, resourceVersion string, permanent, bypassGovernance bool) error
 	RestoreObject(ctx context.Context, collection, objectIDStr, resourceVersion string) (*objecth.Object, error)
 	CopyObject(ctx context.Context, in objecth.CopyObjectInput) (*objecth.Object, error)
+	RestoreObjectVersion(ctx context.Context, name, resourceVersion string) (*objecth.Object, error)
+	DeleteObjectVersion(ctx context.Context, name, resourceVersion string, bypassGovernance bool) (*objecth.Object, error)
 }
 
 // Compile-time proof that the production type still fits. Without it the

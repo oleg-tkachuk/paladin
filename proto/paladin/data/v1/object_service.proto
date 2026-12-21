@@ -90,11 +90,10 @@ service ObjectService {
   }
 
   // ─── Versioning (opt-in per bucket) ──────────────────────────────────────
-  // ListObjectVersions returns the immutable history of an object. Empty
-  // when the parent bucket has versioning disabled. A version records its
-  // metadata, not bytes of its own: an object serves only its latest bytes,
-  // and no RPC restores an older version's content (BACKLOG.md, "Object
-  // versions keep their own bytes").
+  // ListObjectVersions returns the history of an object, newest first. Empty
+  // when the parent bucket has versioning disabled. A version with has_bytes
+  // keeps bytes of its own (ADR-0054): DownloadObject reads them by
+  // version_id, and RestoreObjectVersion makes them the object's again.
   rpc ListObjectVersions(ListObjectVersionsRequest) returns (ListObjectVersionsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -102,6 +101,25 @@ service ObjectService {
   // GetObjectVersion fetches metadata for a specific version.
   rpc GetObjectVersion(GetObjectVersionRequest) returns (ObjectVersion) {
     option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // RestoreObjectVersion makes a version with bytes the object's current one
+  // again (ADR-0054): the object serves that version's bytes and content,
+  // and no bytes are copied. Authorized as a write of the object. A delete
+  // marker, a version without bytes, or an object in the trash is
+  // FAILED_PRECONDITION; Object Lock does not block it.
+  rpc RestoreObjectVersion(RestoreObjectVersionRequest) returns (Object) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // DeleteObjectVersion removes one version and its bytes (ADR-0054).
+  // Deleting the current version makes the newest remaining version with
+  // bytes current. Authorized as a delete of the object, and refused by a
+  // version's Object Lock as DeleteObject is. The object's last version with
+  // bytes is removed with DeleteObject, and a delete marker with
+  // RestoreObject: both are FAILED_PRECONDITION here.
+  rpc DeleteObjectVersion(DeleteObjectVersionRequest) returns (DeleteObjectVersionResponse) {
+    option idempotency_level = IDEMPOTENT;
   }
 
   // ─── Object Lock (ADR-0013) ──────────────────────────────────────────────
@@ -184,6 +202,33 @@ message ListObjectVersionsResponse {
 message GetObjectVersionRequest {
   // Resource name: "tenants/{tenant_id}/collections/{ok}/objects/{id}/versions/{ver}".
   string name = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message RestoreObjectVersionRequest {
+  // Resource name: "tenants/{tenant_id}/collections/{ok}/objects/{id}/versions/{ver}".
+  string name = 1 [(buf.validate.field).string.min_len = 1];
+  // OCC, required: the resource_version of the OBJECT, not of the version
+  //   restored, since the restore rewrites what the object reads as. A
+  //   stale one is ABORTED.
+  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
+}
+
+message DeleteObjectVersionRequest {
+  // Resource name: "tenants/{tenant_id}/collections/{ok}/objects/{id}/versions/{ver}".
+  string name = 1 [(buf.validate.field).string.min_len = 1];
+  // OCC, required: the resource_version of the OBJECT, as for
+  //   RestoreObjectVersionRequest. A stale one is ABORTED.
+  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
+  // As DeleteObjectRequest.bypass_governance_retention: lets the delete
+  // through the version's GOVERNANCE retention for a caller holding the
+  // bypass role; a COMPLIANCE retention and a legal hold refuse it always.
+  bool bypass_governance_retention = 3;
+}
+
+message DeleteObjectVersionResponse {
+  // The object after the delete: when the current version was deleted, it
+  // reads as the version that became current.
+  Object object = 1;
 }
 
 // ─── Upload ─────────────────────────────────────────────────────────────────

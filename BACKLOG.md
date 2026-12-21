@@ -378,25 +378,26 @@ the same commit. Treat this file like a runtime invariant.
 ### Object versions keep their own bytes
 
 - **Status:** In progress, in the stages of
-  [ADR-0054](docs/adr/0054-every-object-version-owns-its-bytes.md): stages 1,
-  2 and 3a are done, 3b (deleting and restoring a version) is next.
+  [ADR-0054](docs/adr/0054-every-object-version-owns-its-bytes.md): stages 1
+  to 3 are done, 4 (accounting and cleanup over every version) is next.
 - **Reason:** versioning records history, not content. Since stage 2 an
   upload to an existing key in a versioned bucket, single-request or
-  multipart, makes a version with bytes of its own, and since 3a a download
-  can read an older one, but no version can yet be deleted on its own or
-  made current again, and `SetVersioning` only sets a flag in Postgres: the backend
-  bucket's own versioning is never turned on. `RestoreObjectVersion` and
-  `Object.current_version` were removed rather than kept promising a
-  restore that changed nothing a GET returns.
+  multipart, makes a version with bytes of its own; since stage 3 a version
+  can be downloaded, deleted on its own and made current again. Quotas and
+  billing still count only the current bytes, a lifecycle rule does not
+  expire noncurrent versions, and a storage migration moves only the
+  current version's bytes. `SetVersioning` only sets a flag in Postgres: the
+  backend bucket's own versioning is never turned on.
 - **Definition of Done:**
   - Each version records where its bytes are: its own storage key
     (`<key>/<version id>`, preferred: it works on any S3 backend) or the
     backend's version id.
   - Uploading an existing key into a bucket with versioning on creates a new
     version instead of `already_exists`.
-  - A restore RPC repoints the object at the chosen version's bytes; a test
-    restores an older version, downloads the object and gets that version's
-    content.
+  - ~~A restore RPC repoints the object at the chosen version's bytes; a
+    test restores an older version, downloads the object and gets that
+    version's content.~~ Done in stage 3b (`RestoreObjectVersion`,
+    `DeleteObjectVersion`).
   - Quotas and billing count every version's bytes; a lifecycle rule expires
     noncurrent versions; a permanent delete, a tenant purge and a storage
     migration cover every version's key.

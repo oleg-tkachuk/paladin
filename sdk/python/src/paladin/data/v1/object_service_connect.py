@@ -24,7 +24,7 @@ from paladin.data.v1.types_pb2 import Object, ObjectLockState
 from protobuf import DescService
 from pyqwest import Client, SyncClient
 
-from .object_service_pb2 import CompleteObjectRequest, CopyObjectRequest, CountObjectsRequest, CountObjectsResponse, DESCRIPTOR, DeleteObjectRequest, DeleteObjectResponse, DownloadObjectRequest, DownloadObjectResponse, GetObjectLockRequest, GetObjectRequest, GetObjectVersionRequest, ListObjectVersionsRequest, ListObjectVersionsResponse, ListObjectsRequest, ListObjectsResponse, LookupObjectRequest, ObjectVersion, RestoreObjectRequest, SetObjectLegalHoldRequest, SetObjectRetentionRequest, SetObjectTaintRequest, UpdateObjectRequest, UploadObjectRequest, UploadObjectResponse
+from .object_service_pb2 import CompleteObjectRequest, CopyObjectRequest, CountObjectsRequest, CountObjectsResponse, DESCRIPTOR, DeleteObjectRequest, DeleteObjectResponse, DeleteObjectVersionRequest, DeleteObjectVersionResponse, DownloadObjectRequest, DownloadObjectResponse, GetObjectLockRequest, GetObjectRequest, GetObjectVersionRequest, ListObjectVersionsRequest, ListObjectVersionsResponse, ListObjectsRequest, ListObjectsResponse, LookupObjectRequest, ObjectVersion, RestoreObjectRequest, RestoreObjectVersionRequest, SetObjectLegalHoldRequest, SetObjectRetentionRequest, SetObjectTaintRequest, UpdateObjectRequest, UploadObjectRequest, UploadObjectResponse
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Iterable, Mapping
@@ -139,17 +139,37 @@ class ObjectService(Protocol):
     async def list_object_versions(self, request: ListObjectVersionsRequest, ctx: RequestContext[ListObjectVersionsRequest, ListObjectVersionsResponse], /) -> ListObjectVersionsResponse:
         """
         ─── Versioning (opt-in per bucket) ──────────────────────────────────────
-        ListObjectVersions returns the immutable history of an object. Empty
-        when the parent bucket has versioning disabled. A version records its
-        metadata, not bytes of its own: an object serves only its latest bytes,
-        and no RPC restores an older version's content (BACKLOG.md, "Object
-        versions keep their own bytes").
+        ListObjectVersions returns the history of an object, newest first. Empty
+        when the parent bucket has versioning disabled. A version with has_bytes
+        keeps bytes of its own (ADR-0054): DownloadObject reads them by
+        version_id, and RestoreObjectVersion makes them the object's again.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
     async def get_object_version(self, request: GetObjectVersionRequest, ctx: RequestContext[GetObjectVersionRequest, ObjectVersion], /) -> ObjectVersion:
         """
         GetObjectVersion fetches metadata for a specific version.
+        """
+        raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
+
+    async def restore_object_version(self, request: RestoreObjectVersionRequest, ctx: RequestContext[RestoreObjectVersionRequest, Object], /) -> Object:
+        """
+        RestoreObjectVersion makes a version with bytes the object's current one
+        again (ADR-0054): the object serves that version's bytes and content,
+        and no bytes are copied. Authorized as a write of the object. A delete
+        marker, a version without bytes, or an object in the trash is
+        FAILED_PRECONDITION; Object Lock does not block it.
+        """
+        raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
+
+    async def delete_object_version(self, request: DeleteObjectVersionRequest, ctx: RequestContext[DeleteObjectVersionRequest, DeleteObjectVersionResponse], /) -> DeleteObjectVersionResponse:
+        """
+        DeleteObjectVersion removes one version and its bytes (ADR-0054).
+        Deleting the current version makes the newest remaining version with
+        bytes current. Authorized as a delete of the object, and refused by a
+        version's Object Lock as DeleteObject is. The object's last version with
+        bytes is removed with DeleteObject, and a delete marker with
+        RestoreObject: both are FAILED_PRECONDITION here.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -373,6 +393,28 @@ class ObjectServiceASGIApplication(ConnectASGIApplication[ObjectService]):
                     stream_type=StreamType.UNARY,
                 ),
                 function=service.get_object_version,
+            ),
+            "/paladin.data.v1.ObjectService/RestoreObjectVersion": Endpoint.unary(
+                method=MethodInfo(
+                    name="RestoreObjectVersion",
+                    service_name="paladin.data.v1.ObjectService",
+                    input=RestoreObjectVersionRequest,
+                    output=Object,
+                    idempotency_level=IdempotencyLevel.IDEMPOTENT,
+                    stream_type=StreamType.UNARY,
+                ),
+                function=service.restore_object_version,
+            ),
+            "/paladin.data.v1.ObjectService/DeleteObjectVersion": Endpoint.unary(
+                method=MethodInfo(
+                    name="DeleteObjectVersion",
+                    service_name="paladin.data.v1.ObjectService",
+                    input=DeleteObjectVersionRequest,
+                    output=DeleteObjectVersionResponse,
+                    idempotency_level=IdempotencyLevel.IDEMPOTENT,
+                    stream_type=StreamType.UNARY,
+                ),
+                function=service.delete_object_version,
             ),
             "/paladin.data.v1.ObjectService/SetObjectRetention": Endpoint.unary(
                 method=MethodInfo(
@@ -746,11 +788,10 @@ class ObjectServiceClient(ConnectClient):
     ) -> ListObjectVersionsResponse:
         """
         ─── Versioning (opt-in per bucket) ──────────────────────────────────────
-        ListObjectVersions returns the immutable history of an object. Empty
-        when the parent bucket has versioning disabled. A version records its
-        metadata, not bytes of its own: an object serves only its latest bytes,
-        and no RPC restores an older version's content (BACKLOG.md, "Object
-        versions keep their own bytes").
+        ListObjectVersions returns the history of an object, newest first. Empty
+        when the parent bucket has versioning disabled. A version with has_bytes
+        keeps bytes of its own (ADR-0054): DownloadObject reads them by
+        version_id, and RestoreObjectVersion makes them the object's again.
         """
         return await self.execute_unary(
             request=request,
@@ -790,6 +831,61 @@ class ObjectServiceClient(ConnectClient):
             headers=headers,
             timeout_ms=timeout_ms,
             use_get=use_get,
+        )
+    async def restore_object_version(
+        self,
+        request: RestoreObjectVersionRequest,
+        *,
+        headers: Headers | Mapping[str, str] | None = None, 
+        timeout_ms: int | None = None,
+    ) -> Object:
+        """
+        RestoreObjectVersion makes a version with bytes the object's current one
+        again (ADR-0054): the object serves that version's bytes and content,
+        and no bytes are copied. Authorized as a write of the object. A delete
+        marker, a version without bytes, or an object in the trash is
+        FAILED_PRECONDITION; Object Lock does not block it.
+        """
+        return await self.execute_unary(
+            request=request,
+            method=MethodInfo(
+                name="RestoreObjectVersion",
+                service_name="paladin.data.v1.ObjectService",
+                input=RestoreObjectVersionRequest,
+                output=Object,
+                idempotency_level=IdempotencyLevel.IDEMPOTENT,
+                stream_type=StreamType.UNARY,
+            ),
+            headers=headers,
+            timeout_ms=timeout_ms,
+        )
+    async def delete_object_version(
+        self,
+        request: DeleteObjectVersionRequest,
+        *,
+        headers: Headers | Mapping[str, str] | None = None, 
+        timeout_ms: int | None = None,
+    ) -> DeleteObjectVersionResponse:
+        """
+        DeleteObjectVersion removes one version and its bytes (ADR-0054).
+        Deleting the current version makes the newest remaining version with
+        bytes current. Authorized as a delete of the object, and refused by a
+        version's Object Lock as DeleteObject is. The object's last version with
+        bytes is removed with DeleteObject, and a delete marker with
+        RestoreObject: both are FAILED_PRECONDITION here.
+        """
+        return await self.execute_unary(
+            request=request,
+            method=MethodInfo(
+                name="DeleteObjectVersion",
+                service_name="paladin.data.v1.ObjectService",
+                input=DeleteObjectVersionRequest,
+                output=DeleteObjectVersionResponse,
+                idempotency_level=IdempotencyLevel.IDEMPOTENT,
+                stream_type=StreamType.UNARY,
+            ),
+            headers=headers,
+            timeout_ms=timeout_ms,
         )
     async def set_object_retention(
         self,
@@ -1005,17 +1101,37 @@ class ObjectServiceSync(Protocol):
     def list_object_versions(self, request: ListObjectVersionsRequest, ctx: RequestContext[ListObjectVersionsRequest, ListObjectVersionsResponse], /) -> ListObjectVersionsResponse:
         """
         ─── Versioning (opt-in per bucket) ──────────────────────────────────────
-        ListObjectVersions returns the immutable history of an object. Empty
-        when the parent bucket has versioning disabled. A version records its
-        metadata, not bytes of its own: an object serves only its latest bytes,
-        and no RPC restores an older version's content (BACKLOG.md, "Object
-        versions keep their own bytes").
+        ListObjectVersions returns the history of an object, newest first. Empty
+        when the parent bucket has versioning disabled. A version with has_bytes
+        keeps bytes of its own (ADR-0054): DownloadObject reads them by
+        version_id, and RestoreObjectVersion makes them the object's again.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
     def get_object_version(self, request: GetObjectVersionRequest, ctx: RequestContext[GetObjectVersionRequest, ObjectVersion], /) -> ObjectVersion:
         """
         GetObjectVersion fetches metadata for a specific version.
+        """
+        raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
+
+    def restore_object_version(self, request: RestoreObjectVersionRequest, ctx: RequestContext[RestoreObjectVersionRequest, Object], /) -> Object:
+        """
+        RestoreObjectVersion makes a version with bytes the object's current one
+        again (ADR-0054): the object serves that version's bytes and content,
+        and no bytes are copied. Authorized as a write of the object. A delete
+        marker, a version without bytes, or an object in the trash is
+        FAILED_PRECONDITION; Object Lock does not block it.
+        """
+        raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
+
+    def delete_object_version(self, request: DeleteObjectVersionRequest, ctx: RequestContext[DeleteObjectVersionRequest, DeleteObjectVersionResponse], /) -> DeleteObjectVersionResponse:
+        """
+        DeleteObjectVersion removes one version and its bytes (ADR-0054).
+        Deleting the current version makes the newest remaining version with
+        bytes current. Authorized as a delete of the object, and refused by a
+        version's Object Lock as DeleteObject is. The object's last version with
+        bytes is removed with DeleteObject, and a delete marker with
+        RestoreObject: both are FAILED_PRECONDITION here.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -1233,6 +1349,28 @@ class ObjectServiceWSGIApplication(ConnectWSGIApplication[ObjectServiceSync]):
                     stream_type=StreamType.UNARY,
                 ),
                 function=service.get_object_version,
+            ),
+            "/paladin.data.v1.ObjectService/RestoreObjectVersion": EndpointSync.unary(
+                method=MethodInfo(
+                    name="RestoreObjectVersion",
+                    service_name="paladin.data.v1.ObjectService",
+                    input=RestoreObjectVersionRequest,
+                    output=Object,
+                    idempotency_level=IdempotencyLevel.IDEMPOTENT,
+                    stream_type=StreamType.UNARY,
+                ),
+                function=service.restore_object_version,
+            ),
+            "/paladin.data.v1.ObjectService/DeleteObjectVersion": EndpointSync.unary(
+                method=MethodInfo(
+                    name="DeleteObjectVersion",
+                    service_name="paladin.data.v1.ObjectService",
+                    input=DeleteObjectVersionRequest,
+                    output=DeleteObjectVersionResponse,
+                    idempotency_level=IdempotencyLevel.IDEMPOTENT,
+                    stream_type=StreamType.UNARY,
+                ),
+                function=service.delete_object_version,
             ),
             "/paladin.data.v1.ObjectService/SetObjectRetention": EndpointSync.unary(
                 method=MethodInfo(
@@ -1606,11 +1744,10 @@ class ObjectServiceClientSync(ConnectClientSync):
     ) -> ListObjectVersionsResponse:
         """
         ─── Versioning (opt-in per bucket) ──────────────────────────────────────
-        ListObjectVersions returns the immutable history of an object. Empty
-        when the parent bucket has versioning disabled. A version records its
-        metadata, not bytes of its own: an object serves only its latest bytes,
-        and no RPC restores an older version's content (BACKLOG.md, "Object
-        versions keep their own bytes").
+        ListObjectVersions returns the history of an object, newest first. Empty
+        when the parent bucket has versioning disabled. A version with has_bytes
+        keeps bytes of its own (ADR-0054): DownloadObject reads them by
+        version_id, and RestoreObjectVersion makes them the object's again.
         """
         return self.execute_unary(
             request=request,
@@ -1650,6 +1787,61 @@ class ObjectServiceClientSync(ConnectClientSync):
             headers=headers,
             timeout_ms=timeout_ms,
             use_get=use_get,
+        )
+    def restore_object_version(
+        self,
+        request: RestoreObjectVersionRequest,
+        *,
+        headers: Headers | Mapping[str, str] | None = None, 
+        timeout_ms: int | None = None,
+    ) -> Object:
+        """
+        RestoreObjectVersion makes a version with bytes the object's current one
+        again (ADR-0054): the object serves that version's bytes and content,
+        and no bytes are copied. Authorized as a write of the object. A delete
+        marker, a version without bytes, or an object in the trash is
+        FAILED_PRECONDITION; Object Lock does not block it.
+        """
+        return self.execute_unary(
+            request=request,
+            method=MethodInfo(
+                name="RestoreObjectVersion",
+                service_name="paladin.data.v1.ObjectService",
+                input=RestoreObjectVersionRequest,
+                output=Object,
+                idempotency_level=IdempotencyLevel.IDEMPOTENT,
+                stream_type=StreamType.UNARY,
+            ),
+            headers=headers,
+            timeout_ms=timeout_ms,
+        )
+    def delete_object_version(
+        self,
+        request: DeleteObjectVersionRequest,
+        *,
+        headers: Headers | Mapping[str, str] | None = None, 
+        timeout_ms: int | None = None,
+    ) -> DeleteObjectVersionResponse:
+        """
+        DeleteObjectVersion removes one version and its bytes (ADR-0054).
+        Deleting the current version makes the newest remaining version with
+        bytes current. Authorized as a delete of the object, and refused by a
+        version's Object Lock as DeleteObject is. The object's last version with
+        bytes is removed with DeleteObject, and a delete marker with
+        RestoreObject: both are FAILED_PRECONDITION here.
+        """
+        return self.execute_unary(
+            request=request,
+            method=MethodInfo(
+                name="DeleteObjectVersion",
+                service_name="paladin.data.v1.ObjectService",
+                input=DeleteObjectVersionRequest,
+                output=DeleteObjectVersionResponse,
+                idempotency_level=IdempotencyLevel.IDEMPOTENT,
+                stream_type=StreamType.UNARY,
+            ),
+            headers=headers,
+            timeout_ms=timeout_ms,
         )
     def set_object_retention(
         self,

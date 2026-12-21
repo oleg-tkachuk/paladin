@@ -899,6 +899,18 @@ type grantUserScopesArgs struct {
 	UserName string   `json:"user_name" jsonschema:"tenants/{tenant_id_or_slug}/users/{u}"`
 	Scopes   []string `json:"scopes,omitempty" jsonschema:"scope strings of form type:value (tenant:.., backend:.., bucket:.., collection:..) or '*'"`
 }
+type restoreVersionArgs struct {
+	VersionName string `json:"version_name" jsonschema:".../objects/{id}/versions/{ver}, from paladin_list_versions"`
+	// OCC guard on the PARENT object, not on the version being restored —
+	// restoring changes what the object reads as.
+	ResourceVersion string `json:"resource_version" jsonschema:"OCC guard; required — the PARENT object's resource_version, from a prior get/list"`
+}
+type deleteVersionArgs struct {
+	VersionName string `json:"version_name" jsonschema:".../objects/{id}/versions/{ver}, from paladin_list_versions"`
+	// OCC guard on the PARENT object, as for restoreVersionArgs.
+	ResourceVersion  string `json:"resource_version" jsonschema:"OCC guard; required — the PARENT object's resource_version, from a prior get/list"`
+	BypassGovernance bool   `json:"bypass_governance_retention,omitempty" jsonschema:"delete through a GOVERNANCE retention; needs the bypass role, and COMPLIANCE or a legal hold refuse it regardless"`
+}
 type createUserArgs struct {
 	TenantID        string   `json:"tenant_id" jsonschema:"tenant UUID or slug"`
 	Subject         string   `json:"subject" jsonschema:"login subject (email-style)"`
@@ -1013,6 +1025,27 @@ func registerWriteTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 		return jsonResult(c.Users.GrantScopes(ctx, &iamv1.GrantScopesRequest{
 			Name:   in.UserName,
 			Scopes: scopes,
+		}))
+	})
+
+	addTool(s, filter, &mcpsdk.Tool{
+		Name:        "paladin_restore_version",
+		Description: "Make an older version of an object, one with has_bytes, its current version again: the object then serves that version's bytes.",
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in restoreVersionArgs) (*mcpsdk.CallToolResult, any, error) {
+		return jsonResult(c.Object.RestoreObjectVersion(ctx, &datav1.RestoreObjectVersionRequest{
+			Name:            in.VersionName,
+			ResourceVersion: in.ResourceVersion,
+		}))
+	})
+
+	addTool(s, filter, &mcpsdk.Tool{
+		Name:        "paladin_delete_version",
+		Description: "Delete one version of an object and its bytes, irrecoverably. Deleting the current version makes the newest remaining one current. The last version with bytes is deleted with paladin_delete_object.",
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in deleteVersionArgs) (*mcpsdk.CallToolResult, any, error) {
+		return jsonResult(c.Object.DeleteObjectVersion(ctx, &datav1.DeleteObjectVersionRequest{
+			Name:                      in.VersionName,
+			ResourceVersion:           in.ResourceVersion,
+			BypassGovernanceRetention: in.BypassGovernance,
 		}))
 	})
 

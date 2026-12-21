@@ -54,7 +54,7 @@ import type { Message } from "@bufbuild/protobuf";
 export const file_paladin_data_v1_object_service: GenFile =
   /*@__PURE__*/
   fileDesc(
-    "CiRwYWxhZGluL2RhdGEvdjEvb2JqZWN0X3NlcnZpY2UucHJvdG8SD3BhbGFkaW4uZGF0YS52MSLJBAoNT2JqZWN0VmVyc2lvbhIRCgRuYW1lGAEgASgJQgPgQQgSEgoKdmVyc2lvbl9pZBgCIAEoCRIRCglvYmplY3RfaWQYAyABKAkSGAoQaXNfZGVsZXRlX21hcmtlchgEIAEoCBISCgpzaXplX2J5dGVzGAYgASgDEgwKBGV0YWcYByABKAkSMQoIY2hlY2tzdW0YCCABKAsyHy5wYWxhZGluLmRhdGEudjEuQ2hlY2tzdW1EaWdlc3QSFAoMY29udGVudF90eXBlGAkgASgJEj4KCG1ldGFkYXRhGAogAygLMiwucGFsYWRpbi5kYXRhLnYxLk9iamVjdFZlcnNpb24uTWV0YWRhdGFFbnRyeRI2CgR0YWdzGAsgAygLMigucGFsYWRpbi5kYXRhLnYxLk9iamVjdFZlcnNpb24uVGFnc0VudHJ5Ei4KBGxvY2sYDCABKAsyIC5wYWxhZGluLmRhdGEudjEuT2JqZWN0TG9ja1N0YXRlEjMKCmNyZWF0ZWRfYXQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSEgoKaXNfY3VycmVudBgOIAEoCBIWCgloYXNfYnl0ZXMYDyABKAhCA+BBAxovCg1NZXRhZGF0YUVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEaKwoJVGFnc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAFKBAgFEAZSDHN0b3JhZ2VfcGF0aCJiChlMaXN0T2JqZWN0VmVyc2lvbnNSZXF1ZXN0EhcKBnBhcmVudBgBIAEoCUIHukgEcgIQARIsCgRwYWdlGAIgASgLMh4ucGFsYWRpbi5jb21tb24udjEuUGFnZVJlcXVlc3QifQoaTGlzdE9iamVjdFZlcnNpb25zUmVzcG9uc2USMAoIdmVyc2lvbnMYASADKAsyHi5wYWxhZGluLmRhdGEudjEuT2JqZWN0VmVyc2lvbhItCgRwYWdlGAIgASgLMh8ucGFsYWRpbi5jb21tb24udjEuUGFnZVJlc3BvbnNlIjAKF0dldE9iamVjdFZlcnNpb25SZXF1ZXN0EhUKBG5hbWUYASABKAlCB7pIBHICEAEisAQKE1VwbG9hZE9iamVjdFJlcXVlc3QSFwoGcGFyZW50GAEgASgJQge6SARyAhABEgsKA2tleRgCIAEoCRIdCgxjb250ZW50X3R5cGUYAyABKAlCB7pIBHICEAESIAoPc2l6ZV9oaW50X2J5dGVzGAQgASgDQge6SAQiAigAEkoKEmNoZWNrc3VtX2FsZ29yaXRobRgFIAEoDjIkLnBhbGFkaW4uY29tbW9uLnYxLkNoZWNrc3VtQWxnb3JpdGhtQgi6SAWCAQIQARJECghtZXRhZGF0YRgGIAMoCzIyLnBhbGFkaW4uZGF0YS52MS5VcGxvYWRPYmplY3RSZXF1ZXN0Lk1ldGFkYXRhRW50cnkSPAoEdGFncxgHIAMoCzIuLnBhbGFkaW4uZGF0YS52MS5VcGxvYWRPYmplY3RSZXF1ZXN0LlRhZ3NFbnRyeRIUCgxleHRlcm5hbF9yZWYYCCABKAkSNAoJdHJhbnNwb3J0GAkgASgOMiEucGFsYWRpbi5kYXRhLnYxLlByZXNpZ25UcmFuc3BvcnQSFwoPaWRlbXBvdGVuY3lfa2V5GAogASgJEh8KDmNoZWNrc3VtX3ZhbHVlGAsgASgJQge6SARyAhABGi8KDU1ldGFkYXRhRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ARorCglUYWdzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASLEAQoUVXBsb2FkT2JqZWN0UmVzcG9uc2USJwoGb2JqZWN0GAEgASgLMhcucGFsYWRpbi5kYXRhLnYxLk9iamVjdBIzCgp1cGxvYWRfdXJsGAIgASgLMh8ucGFsYWRpbi5jb21tb24udjEuUHJlc2lnbmVkVXJsEjoKD2NvbXBsZXRpb25fbW9kZRgDIAEoDjIhLnBhbGFkaW4uY29tbW9uLnYxLkNvbXBsZXRpb25Nb2RlEhIKCnZlcnNpb25faWQYBCABKAkiowEKFURvd25sb2FkT2JqZWN0UmVxdWVzdBIVCgRuYW1lGAEgASgJQge6SARyAhABEiYKA3R0bBgCIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhIbChNjb250ZW50X2Rpc3Bvc2l0aW9uGAMgASgJEhoKEnJlcXVpcmVfZXRhZ19tYXRjaBgEIAEoCBISCgp2ZXJzaW9uX2lkGAUgASgJIngKFkRvd25sb2FkT2JqZWN0UmVzcG9uc2USJwoGb2JqZWN0GAEgASgLMhcucGFsYWRpbi5kYXRhLnYxLk9iamVjdBI1Cgxkb3dubG9hZF91cmwYAiABKAsyHy5wYWxhZGluLmNvbW1vbi52MS5QcmVzaWduZWRVcmwiKQoQR2V0T2JqZWN0UmVxdWVzdBIVCgRuYW1lGAEgASgJQge6SARyAhABIkQKE0xvb2t1cE9iamVjdFJlcXVlc3QSFwoGcGFyZW50GAEgASgJQge6SARyAhABEhQKA2tleRgCIAEoCUIHukgEcgIQASKWAwoTVXBkYXRlT2JqZWN0UmVxdWVzdBIVCgRuYW1lGAEgASgJQge6SARyAhABEiEKEHJlc291cmNlX3ZlcnNpb24YAiABKAlCB7pIBHICEAESNwoLdXBkYXRlX21hc2sYAyABKAsyGi5nb29nbGUucHJvdG9idWYuRmllbGRNYXNrQga6SAPIAQESRAoIbWV0YWRhdGEYBCADKAsyMi5wYWxhZGluLmRhdGEudjEuVXBkYXRlT2JqZWN0UmVxdWVzdC5NZXRhZGF0YUVudHJ5EjwKBHRhZ3MYBSADKAsyLi5wYWxhZGluLmRhdGEudjEuVXBkYXRlT2JqZWN0UmVxdWVzdC5UYWdzRW50cnkSFAoMY29udGVudF90eXBlGAYgASgJEhQKDGV4dGVybmFsX3JlZhgHIAEoCRovCg1NZXRhZGF0YUVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEaKwoJVGFnc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiaAoVQ29tcGxldGVPYmplY3RSZXF1ZXN0EhUKBG5hbWUYASABKAlCB7pIBHICEAESDAoEZXRhZxgCIAEoCRIWCg5jaGVja3N1bV92YWx1ZRgDIAEoCRISCgp2ZXJzaW9uX2lkGAQgASgJIocBChNEZWxldGVPYmplY3RSZXF1ZXN0EhUKBG5hbWUYASABKAlCB7pIBHICEAESIQoQcmVzb3VyY2VfdmVyc2lvbhgCIAEoCUIHukgEcgIQARIRCglwZXJtYW5lbnQYAyABKAgSIwobYnlwYXNzX2dvdmVybmFuY2VfcmV0ZW50aW9uGAQgASgIIj8KFERlbGV0ZU9iamVjdFJlc3BvbnNlEicKBm9iamVjdBgBIAEoCzIXLnBhbGFkaW4uZGF0YS52MS5PYmplY3QivgEKGVNldE9iamVjdFJldGVudGlvblJlcXVlc3QSFQoEbmFtZRgBIAEoCUIHukgEcgIQARIrCgRtb2RlGAIgASgJQh26SBpyGFIKR09WRVJOQU5DRVIKQ09NUExJQU5DRRI4CgxyZXRhaW5fdW50aWwYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQga6SAPIAQESIwobYnlwYXNzX2dvdmVybmFuY2VfcmV0ZW50aW9uGAQgASgIIkYKGVNldE9iamVjdExlZ2FsSG9sZFJlcXVlc3QSFQoEbmFtZRgBIAEoCUIHukgEcgIQARISCgpsZWdhbF9ob2xkGAIgASgIInAKFVNldE9iamVjdFRhaW50UmVxdWVzdBIVCgRuYW1lGAEgASgJQge6SARyAhABEkAKB3NpZ25hbHMYAiADKA4yHC5wYWxhZGluLmRhdGEudjEuVGFpbnRTaWduYWxCEbpIDpIBCxgBIgeCAQQQASAAIi0KFEdldE9iamVjdExvY2tSZXF1ZXN0EhUKBG5hbWUYASABKAlCB7pIBHICEAEiUAoUUmVzdG9yZU9iamVjdFJlcXVlc3QSFQoEbmFtZRgBIAEoCUIHukgEcgIQARIhChByZXNvdXJjZV92ZXJzaW9uGAIgASgJQge6SARyAhABIpkCChFDb3B5T2JqZWN0UmVxdWVzdBIcCgtzb3VyY2VfbmFtZRgBIAEoCUIHukgEcgIQARInChZkZXN0aW5hdGlvbl9jb2xsZWN0aW9uGAIgASgJQge6SARyAhABEhcKD2Rlc3RpbmF0aW9uX2tleRgDIAEoCRJBChFtZXRhZGF0YV9vdmVycmlkZRgEIAEoCzIhLnBhbGFkaW4uZGF0YS52MS5NZXRhZGF0YU92ZXJyaWRlSACIAQESOQoNdGFnc19vdmVycmlkZRgFIAEoCzIdLnBhbGFkaW4uZGF0YS52MS5UYWdzT3ZlcnJpZGVIAYgBAUIUChJfbWV0YWRhdGFfb3ZlcnJpZGVCEAoOX3RhZ3Nfb3ZlcnJpZGUihgEKEE1ldGFkYXRhT3ZlcnJpZGUSQQoIbWV0YWRhdGEYASADKAsyLy5wYWxhZGluLmRhdGEudjEuTWV0YWRhdGFPdmVycmlkZS5NZXRhZGF0YUVudHJ5Gi8KDU1ldGFkYXRhRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJyCgxUYWdzT3ZlcnJpZGUSNQoEdGFncxgBIAMoCzInLnBhbGFkaW4uZGF0YS52MS5UYWdzT3ZlcnJpZGUuVGFnc0VudHJ5GisKCVRhZ3NFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIqoCChJMaXN0T2JqZWN0c1JlcXVlc3QSFwoGcGFyZW50GAEgASgJQge6SARyAhABEiwKBHBhZ2UYAiABKAsyHi5wYWxhZGluLmNvbW1vbi52MS5QYWdlUmVxdWVzdBIOCgZmaWx0ZXIYAyABKAkSEAoIb3JkZXJfYnkYBCABKAkSMAoKc29ydF9vcmRlchgFIAEoDjIcLnBhbGFkaW4uY29tbW9uLnYxLlNvcnRPcmRlchIYCgZwcmVmaXgYBiABKAlCCLpIBXIDKIAIEhoKCWRlbGltaXRlchgHIAEoCUIHukgEcgIYARItCgZmYWNldHMYCCABKAsyHS5wYWxhZGluLmRhdGEudjEuT2JqZWN0RmFjZXRzEhQKDGNvdW50X2ZhY2V0cxgJIAEoCCLOAgoTTGlzdE9iamVjdHNSZXNwb25zZRIoCgdvYmplY3RzGAEgAygLMhcucGFsYWRpbi5kYXRhLnYxLk9iamVjdBItCgRwYWdlGAIgASgLMh8ucGFsYWRpbi5jb21tb24udjEuUGFnZVJlc3BvbnNlEhcKD2NvbW1vbl9wcmVmaXhlcxgDIAMoCRIhChljb21tb25fcHJlZml4ZXNfdHJ1bmNhdGVkGAQgASgIEjMKDGZhY2V0X2NvdW50cxgFIAMoCzIdLnBhbGFkaW4uY29tbW9uLnYxLkZhY2V0Q291bnQSGgoSZmFjZXRfY291bnRzX2V4YWN0GAYgASgIEjMKCnRhZ19jb3VudHMYByADKAsyHy5wYWxhZGluLmRhdGEudjEuT2JqZWN0VGFnQ291bnQSHAoUdGFnX2NvdW50c190cnVuY2F0ZWQYCCABKAgi1gEKDE9iamVjdEZhY2V0cxI9CgZzdGF0ZXMYASADKA4yHC5wYWxhZGluLmRhdGEudjEuT2JqZWN0U3RhdGVCD7pIDJIBCSIHggEEEAEgABJTChJjb250ZW50X2NhdGVnb3JpZXMYAiADKA4yJi5wYWxhZGluLmRhdGEudjEuT2JqZWN0Q29udGVudENhdGVnb3J5Qg+6SAySAQkiB4IBBBABIAASMgoEdGFncxgDIAMoCzIaLnBhbGFkaW4uZGF0YS52MS5PYmplY3RUYWdCCLpIBZIBAhBkIjAKCU9iamVjdFRhZxIUCgNrZXkYASABKAlCB7pIBHICEAESDQoFdmFsdWUYAiABKAkiOwoOT2JqZWN0VGFnQ291bnQSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJEg0KBWNvdW50GAMgASgDIj4KE0NvdW50T2JqZWN0c1JlcXVlc3QSFwoGcGFyZW50GAEgASgJQge6SARyAhABEg4KBmZpbHRlchgCIAEoCSJAChRDb3VudE9iamVjdHNSZXNwb25zZRIZChFhcHByb3hpbWF0ZV9jb3VudBgBIAEoAxINCgVleGFjdBgCIAEoCCpsChBQcmVzaWduVHJhbnNwb3J0EiEKHVBSRVNJR05fVFJBTlNQT1JUX1VOU1BFQ0lGSUVEEAASGQoVUFJFU0lHTl9UUkFOU1BPUlRfUFVUEAESGgoWUFJFU0lHTl9UUkFOU1BPUlRfUE9TVBACKrECChVPYmplY3RDb250ZW50Q2F0ZWdvcnkSJwojT0JKRUNUX0NPTlRFTlRfQ0FURUdPUllfVU5TUEVDSUZJRUQQABIhCh1PQkpFQ1RfQ09OVEVOVF9DQVRFR09SWV9JTUFHRRABEiEKHU9CSkVDVF9DT05URU5UX0NBVEVHT1JZX1ZJREVPEAISIQodT0JKRUNUX0NPTlRFTlRfQ0FURUdPUllfQVVESU8QAxIgChxPQkpFQ1RfQ09OVEVOVF9DQVRFR09SWV9URVhUEAQSHwobT0JKRUNUX0NPTlRFTlRfQ0FURUdPUllfUERGEAUSIAocT0JKRUNUX0NPTlRFTlRfQ0FURUdPUllfSlNPThAGEiEKHU9CSkVDVF9DT05URU5UX0NBVEVHT1JZX09USEVSEAcyvAwKDU9iamVjdFNlcnZpY2USWwoMVXBsb2FkT2JqZWN0EiQucGFsYWRpbi5kYXRhLnYxLlVwbG9hZE9iamVjdFJlcXVlc3QaJS5wYWxhZGluLmRhdGEudjEuVXBsb2FkT2JqZWN0UmVzcG9uc2USYQoORG93bmxvYWRPYmplY3QSJi5wYWxhZGluLmRhdGEudjEuRG93bmxvYWRPYmplY3RSZXF1ZXN0GicucGFsYWRpbi5kYXRhLnYxLkRvd25sb2FkT2JqZWN0UmVzcG9uc2USTAoJR2V0T2JqZWN0EiEucGFsYWRpbi5kYXRhLnYxLkdldE9iamVjdFJlcXVlc3QaFy5wYWxhZGluLmRhdGEudjEuT2JqZWN0IgOQAgESUgoMTG9va3VwT2JqZWN0EiQucGFsYWRpbi5kYXRhLnYxLkxvb2t1cE9iamVjdFJlcXVlc3QaFy5wYWxhZGluLmRhdGEudjEuT2JqZWN0IgOQAgESUgoMVXBkYXRlT2JqZWN0EiQucGFsYWRpbi5kYXRhLnYxLlVwZGF0ZU9iamVjdFJlcXVlc3QaFy5wYWxhZGluLmRhdGEudjEuT2JqZWN0IgOQAgISUQoOQ29tcGxldGVPYmplY3QSJi5wYWxhZGluLmRhdGEudjEuQ29tcGxldGVPYmplY3RSZXF1ZXN0GhcucGFsYWRpbi5kYXRhLnYxLk9iamVjdBJgCgxEZWxldGVPYmplY3QSJC5wYWxhZGluLmRhdGEudjEuRGVsZXRlT2JqZWN0UmVxdWVzdBolLnBhbGFkaW4uZGF0YS52MS5EZWxldGVPYmplY3RSZXNwb25zZSIDkAICElQKDVJlc3RvcmVPYmplY3QSJS5wYWxhZGluLmRhdGEudjEuUmVzdG9yZU9iamVjdFJlcXVlc3QaFy5wYWxhZGluLmRhdGEudjEuT2JqZWN0IgOQAgISSQoKQ29weU9iamVjdBIiLnBhbGFkaW4uZGF0YS52MS5Db3B5T2JqZWN0UmVxdWVzdBoXLnBhbGFkaW4uZGF0YS52MS5PYmplY3QSXQoLTGlzdE9iamVjdHMSIy5wYWxhZGluLmRhdGEudjEuTGlzdE9iamVjdHNSZXF1ZXN0GiQucGFsYWRpbi5kYXRhLnYxLkxpc3RPYmplY3RzUmVzcG9uc2UiA5ACARJgCgxDb3VudE9iamVjdHMSJC5wYWxhZGluLmRhdGEudjEuQ291bnRPYmplY3RzUmVxdWVzdBolLnBhbGFkaW4uZGF0YS52MS5Db3VudE9iamVjdHNSZXNwb25zZSIDkAIBEnIKEkxpc3RPYmplY3RWZXJzaW9ucxIqLnBhbGFkaW4uZGF0YS52MS5MaXN0T2JqZWN0VmVyc2lvbnNSZXF1ZXN0GisucGFsYWRpbi5kYXRhLnYxLkxpc3RPYmplY3RWZXJzaW9uc1Jlc3BvbnNlIgOQAgESYQoQR2V0T2JqZWN0VmVyc2lvbhIoLnBhbGFkaW4uZGF0YS52MS5HZXRPYmplY3RWZXJzaW9uUmVxdWVzdBoeLnBhbGFkaW4uZGF0YS52MS5PYmplY3RWZXJzaW9uIgOQAgESZwoSU2V0T2JqZWN0UmV0ZW50aW9uEioucGFsYWRpbi5kYXRhLnYxLlNldE9iamVjdFJldGVudGlvblJlcXVlc3QaIC5wYWxhZGluLmRhdGEudjEuT2JqZWN0TG9ja1N0YXRlIgOQAgISZwoSU2V0T2JqZWN0TGVnYWxIb2xkEioucGFsYWRpbi5kYXRhLnYxLlNldE9iamVjdExlZ2FsSG9sZFJlcXVlc3QaIC5wYWxhZGluLmRhdGEudjEuT2JqZWN0TG9ja1N0YXRlIgOQAgISXQoNR2V0T2JqZWN0TG9jaxIlLnBhbGFkaW4uZGF0YS52MS5HZXRPYmplY3RMb2NrUmVxdWVzdBogLnBhbGFkaW4uZGF0YS52MS5PYmplY3RMb2NrU3RhdGUiA5ACARJWCg5TZXRPYmplY3RUYWludBImLnBhbGFkaW4uZGF0YS52MS5TZXRPYmplY3RUYWludFJlcXVlc3QaFy5wYWxhZGluLmRhdGEudjEuT2JqZWN0IgOQAgJCSlpIZ2l0aHViLmNvbS9vbGVnLXRrYWNodWsvcGFsYWRpbi9zZGsvZ28vZ2VuL3BhbGFkaW4vZGF0YS92MTtwYWxhZGluZGF0YXYxYgZwcm90bzM",
+    "CiRwYWxhZGluL2RhdGEvdjEvb2JqZWN0X3NlcnZpY2UucHJvdG8SD3BhbGFkaW4uZGF0YS52MSLJBAoNT2JqZWN0VmVyc2lvbhIRCgRuYW1lGAEgASgJQgPgQQgSEgoKdmVyc2lvbl9pZBgCIAEoCRIRCglvYmplY3RfaWQYAyABKAkSGAoQaXNfZGVsZXRlX21hcmtlchgEIAEoCBISCgpzaXplX2J5dGVzGAYgASgDEgwKBGV0YWcYByABKAkSMQoIY2hlY2tzdW0YCCABKAsyHy5wYWxhZGluLmRhdGEudjEuQ2hlY2tzdW1EaWdlc3QSFAoMY29udGVudF90eXBlGAkgASgJEj4KCG1ldGFkYXRhGAogAygLMiwucGFsYWRpbi5kYXRhLnYxLk9iamVjdFZlcnNpb24uTWV0YWRhdGFFbnRyeRI2CgR0YWdzGAsgAygLMigucGFsYWRpbi5kYXRhLnYxLk9iamVjdFZlcnNpb24uVGFnc0VudHJ5Ei4KBGxvY2sYDCABKAsyIC5wYWxhZGluLmRhdGEudjEuT2JqZWN0TG9ja1N0YXRlEjMKCmNyZWF0ZWRfYXQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSEgoKaXNfY3VycmVudBgOIAEoCBIWCgloYXNfYnl0ZXMYDyABKAhCA+BBAxovCg1NZXRhZGF0YUVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEaKwoJVGFnc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAFKBAgFEAZSDHN0b3JhZ2VfcGF0aCJiChlMaXN0T2JqZWN0VmVyc2lvbnNSZXF1ZXN0EhcKBnBhcmVudBgBIAEoCUIHukgEcgIQARIsCgRwYWdlGAIgASgLMh4ucGFsYWRpbi5jb21tb24udjEuUGFnZVJlcXVlc3QifQoaTGlzdE9iamVjdFZlcnNpb25zUmVzcG9uc2USMAoIdmVyc2lvbnMYASADKAsyHi5wYWxhZGluLmRhdGEudjEuT2JqZWN0VmVyc2lvbhItCgRwYWdlGAIgASgLMh8ucGFsYWRpbi5jb21tb24udjEuUGFnZVJlc3BvbnNlIjAKF0dldE9iamVjdFZlcnNpb25SZXF1ZXN0EhUKBG5hbWUYASABKAlCB7pIBHICEAEiVwobUmVzdG9yZU9iamVjdFZlcnNpb25SZXF1ZXN0EhUKBG5hbWUYASABKAlCB7pIBHICEAESIQoQcmVzb3VyY2VfdmVyc2lvbhgCIAEoCUIHukgEcgIQASJ7ChpEZWxldGVPYmplY3RWZXJzaW9uUmVxdWVzdBIVCgRuYW1lGAEgASgJQge6SARyAhABEiEKEHJlc291cmNlX3ZlcnNpb24YAiABKAlCB7pIBHICEAESIwobYnlwYXNzX2dvdmVybmFuY2VfcmV0ZW50aW9uGAMgASgIIkYKG0RlbGV0ZU9iamVjdFZlcnNpb25SZXNwb25zZRInCgZvYmplY3QYASABKAsyFy5wYWxhZGluLmRhdGEudjEuT2JqZWN0IrAEChNVcGxvYWRPYmplY3RSZXF1ZXN0EhcKBnBhcmVudBgBIAEoCUIHukgEcgIQARILCgNrZXkYAiABKAkSHQoMY29udGVudF90eXBlGAMgASgJQge6SARyAhABEiAKD3NpemVfaGludF9ieXRlcxgEIAEoA0IHukgEIgIoABJKChJjaGVja3N1bV9hbGdvcml0aG0YBSABKA4yJC5wYWxhZGluLmNvbW1vbi52MS5DaGVja3N1bUFsZ29yaXRobUIIukgFggECEAESRAoIbWV0YWRhdGEYBiADKAsyMi5wYWxhZGluLmRhdGEudjEuVXBsb2FkT2JqZWN0UmVxdWVzdC5NZXRhZGF0YUVudHJ5EjwKBHRhZ3MYByADKAsyLi5wYWxhZGluLmRhdGEudjEuVXBsb2FkT2JqZWN0UmVxdWVzdC5UYWdzRW50cnkSFAoMZXh0ZXJuYWxfcmVmGAggASgJEjQKCXRyYW5zcG9ydBgJIAEoDjIhLnBhbGFkaW4uZGF0YS52MS5QcmVzaWduVHJhbnNwb3J0EhcKD2lkZW1wb3RlbmN5X2tleRgKIAEoCRIfCg5jaGVja3N1bV92YWx1ZRgLIAEoCUIHukgEcgIQARovCg1NZXRhZGF0YUVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEaKwoJVGFnc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEixAEKFFVwbG9hZE9iamVjdFJlc3BvbnNlEicKBm9iamVjdBgBIAEoCzIXLnBhbGFkaW4uZGF0YS52MS5PYmplY3QSMwoKdXBsb2FkX3VybBgCIAEoCzIfLnBhbGFkaW4uY29tbW9uLnYxLlByZXNpZ25lZFVybBI6Cg9jb21wbGV0aW9uX21vZGUYAyABKA4yIS5wYWxhZGluLmNvbW1vbi52MS5Db21wbGV0aW9uTW9kZRISCgp2ZXJzaW9uX2lkGAQgASgJIqMBChVEb3dubG9hZE9iamVjdFJlcXVlc3QSFQoEbmFtZRgBIAEoCUIHukgEcgIQARImCgN0dGwYAiABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SGwoTY29udGVudF9kaXNwb3NpdGlvbhgDIAEoCRIaChJyZXF1aXJlX2V0YWdfbWF0Y2gYBCABKAgSEgoKdmVyc2lvbl9pZBgFIAEoCSJ4ChZEb3dubG9hZE9iamVjdFJlc3BvbnNlEicKBm9iamVjdBgBIAEoCzIXLnBhbGFkaW4uZGF0YS52MS5PYmplY3QSNQoMZG93bmxvYWRfdXJsGAIgASgLMh8ucGFsYWRpbi5jb21tb24udjEuUHJlc2lnbmVkVXJsIikKEEdldE9iamVjdFJlcXVlc3QSFQoEbmFtZRgBIAEoCUIHukgEcgIQASJEChNMb29rdXBPYmplY3RSZXF1ZXN0EhcKBnBhcmVudBgBIAEoCUIHukgEcgIQARIUCgNrZXkYAiABKAlCB7pIBHICEAEilgMKE1VwZGF0ZU9iamVjdFJlcXVlc3QSFQoEbmFtZRgBIAEoCUIHukgEcgIQARIhChByZXNvdXJjZV92ZXJzaW9uGAIgASgJQge6SARyAhABEjcKC3VwZGF0ZV9tYXNrGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLkZpZWxkTWFza0IGukgDyAEBEkQKCG1ldGFkYXRhGAQgAygLMjIucGFsYWRpbi5kYXRhLnYxLlVwZGF0ZU9iamVjdFJlcXVlc3QuTWV0YWRhdGFFbnRyeRI8CgR0YWdzGAUgAygLMi4ucGFsYWRpbi5kYXRhLnYxLlVwZGF0ZU9iamVjdFJlcXVlc3QuVGFnc0VudHJ5EhQKDGNvbnRlbnRfdHlwZRgGIAEoCRIUCgxleHRlcm5hbF9yZWYYByABKAkaLwoNTWV0YWRhdGFFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBGisKCVRhZ3NFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBImgKFUNvbXBsZXRlT2JqZWN0UmVxdWVzdBIVCgRuYW1lGAEgASgJQge6SARyAhABEgwKBGV0YWcYAiABKAkSFgoOY2hlY2tzdW1fdmFsdWUYAyABKAkSEgoKdmVyc2lvbl9pZBgEIAEoCSKHAQoTRGVsZXRlT2JqZWN0UmVxdWVzdBIVCgRuYW1lGAEgASgJQge6SARyAhABEiEKEHJlc291cmNlX3ZlcnNpb24YAiABKAlCB7pIBHICEAESEQoJcGVybWFuZW50GAMgASgIEiMKG2J5cGFzc19nb3Zlcm5hbmNlX3JldGVudGlvbhgEIAEoCCI/ChREZWxldGVPYmplY3RSZXNwb25zZRInCgZvYmplY3QYASABKAsyFy5wYWxhZGluLmRhdGEudjEuT2JqZWN0Ir4BChlTZXRPYmplY3RSZXRlbnRpb25SZXF1ZXN0EhUKBG5hbWUYASABKAlCB7pIBHICEAESKwoEbW9kZRgCIAEoCUIdukgachhSCkdPVkVSTkFOQ0VSCkNPTVBMSUFOQ0USOAoMcmV0YWluX3VudGlsGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIGukgDyAEBEiMKG2J5cGFzc19nb3Zlcm5hbmNlX3JldGVudGlvbhgEIAEoCCJGChlTZXRPYmplY3RMZWdhbEhvbGRSZXF1ZXN0EhUKBG5hbWUYASABKAlCB7pIBHICEAESEgoKbGVnYWxfaG9sZBgCIAEoCCJwChVTZXRPYmplY3RUYWludFJlcXVlc3QSFQoEbmFtZRgBIAEoCUIHukgEcgIQARJACgdzaWduYWxzGAIgAygOMhwucGFsYWRpbi5kYXRhLnYxLlRhaW50U2lnbmFsQhG6SA6SAQsYASIHggEEEAEgACItChRHZXRPYmplY3RMb2NrUmVxdWVzdBIVCgRuYW1lGAEgASgJQge6SARyAhABIlAKFFJlc3RvcmVPYmplY3RSZXF1ZXN0EhUKBG5hbWUYASABKAlCB7pIBHICEAESIQoQcmVzb3VyY2VfdmVyc2lvbhgCIAEoCUIHukgEcgIQASKZAgoRQ29weU9iamVjdFJlcXVlc3QSHAoLc291cmNlX25hbWUYASABKAlCB7pIBHICEAESJwoWZGVzdGluYXRpb25fY29sbGVjdGlvbhgCIAEoCUIHukgEcgIQARIXCg9kZXN0aW5hdGlvbl9rZXkYAyABKAkSQQoRbWV0YWRhdGFfb3ZlcnJpZGUYBCABKAsyIS5wYWxhZGluLmRhdGEudjEuTWV0YWRhdGFPdmVycmlkZUgAiAEBEjkKDXRhZ3Nfb3ZlcnJpZGUYBSABKAsyHS5wYWxhZGluLmRhdGEudjEuVGFnc092ZXJyaWRlSAGIAQFCFAoSX21ldGFkYXRhX292ZXJyaWRlQhAKDl90YWdzX292ZXJyaWRlIoYBChBNZXRhZGF0YU92ZXJyaWRlEkEKCG1ldGFkYXRhGAEgAygLMi8ucGFsYWRpbi5kYXRhLnYxLk1ldGFkYXRhT3ZlcnJpZGUuTWV0YWRhdGFFbnRyeRovCg1NZXRhZGF0YUVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEicgoMVGFnc092ZXJyaWRlEjUKBHRhZ3MYASADKAsyJy5wYWxhZGluLmRhdGEudjEuVGFnc092ZXJyaWRlLlRhZ3NFbnRyeRorCglUYWdzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASKqAgoSTGlzdE9iamVjdHNSZXF1ZXN0EhcKBnBhcmVudBgBIAEoCUIHukgEcgIQARIsCgRwYWdlGAIgASgLMh4ucGFsYWRpbi5jb21tb24udjEuUGFnZVJlcXVlc3QSDgoGZmlsdGVyGAMgASgJEhAKCG9yZGVyX2J5GAQgASgJEjAKCnNvcnRfb3JkZXIYBSABKA4yHC5wYWxhZGluLmNvbW1vbi52MS5Tb3J0T3JkZXISGAoGcHJlZml4GAYgASgJQgi6SAVyAyiACBIaCglkZWxpbWl0ZXIYByABKAlCB7pIBHICGAESLQoGZmFjZXRzGAggASgLMh0ucGFsYWRpbi5kYXRhLnYxLk9iamVjdEZhY2V0cxIUCgxjb3VudF9mYWNldHMYCSABKAgizgIKE0xpc3RPYmplY3RzUmVzcG9uc2USKAoHb2JqZWN0cxgBIAMoCzIXLnBhbGFkaW4uZGF0YS52MS5PYmplY3QSLQoEcGFnZRgCIAEoCzIfLnBhbGFkaW4uY29tbW9uLnYxLlBhZ2VSZXNwb25zZRIXCg9jb21tb25fcHJlZml4ZXMYAyADKAkSIQoZY29tbW9uX3ByZWZpeGVzX3RydW5jYXRlZBgEIAEoCBIzCgxmYWNldF9jb3VudHMYBSADKAsyHS5wYWxhZGluLmNvbW1vbi52MS5GYWNldENvdW50EhoKEmZhY2V0X2NvdW50c19leGFjdBgGIAEoCBIzCgp0YWdfY291bnRzGAcgAygLMh8ucGFsYWRpbi5kYXRhLnYxLk9iamVjdFRhZ0NvdW50EhwKFHRhZ19jb3VudHNfdHJ1bmNhdGVkGAggASgIItYBCgxPYmplY3RGYWNldHMSPQoGc3RhdGVzGAEgAygOMhwucGFsYWRpbi5kYXRhLnYxLk9iamVjdFN0YXRlQg+6SAySAQkiB4IBBBABIAASUwoSY29udGVudF9jYXRlZ29yaWVzGAIgAygOMiYucGFsYWRpbi5kYXRhLnYxLk9iamVjdENvbnRlbnRDYXRlZ29yeUIPukgMkgEJIgeCAQQQASAAEjIKBHRhZ3MYAyADKAsyGi5wYWxhZGluLmRhdGEudjEuT2JqZWN0VGFnQgi6SAWSAQIQZCIwCglPYmplY3RUYWcSFAoDa2V5GAEgASgJQge6SARyAhABEg0KBXZhbHVlGAIgASgJIjsKDk9iamVjdFRhZ0NvdW50EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCRINCgVjb3VudBgDIAEoAyI+ChNDb3VudE9iamVjdHNSZXF1ZXN0EhcKBnBhcmVudBgBIAEoCUIHukgEcgIQARIOCgZmaWx0ZXIYAiABKAkiQAoUQ291bnRPYmplY3RzUmVzcG9uc2USGQoRYXBwcm94aW1hdGVfY291bnQYASABKAMSDQoFZXhhY3QYAiABKAgqbAoQUHJlc2lnblRyYW5zcG9ydBIhCh1QUkVTSUdOX1RSQU5TUE9SVF9VTlNQRUNJRklFRBAAEhkKFVBSRVNJR05fVFJBTlNQT1JUX1BVVBABEhoKFlBSRVNJR05fVFJBTlNQT1JUX1BPU1QQAiqxAgoVT2JqZWN0Q29udGVudENhdGVnb3J5EicKI09CSkVDVF9DT05URU5UX0NBVEVHT1JZX1VOU1BFQ0lGSUVEEAASIQodT0JKRUNUX0NPTlRFTlRfQ0FURUdPUllfSU1BR0UQARIhCh1PQkpFQ1RfQ09OVEVOVF9DQVRFR09SWV9WSURFTxACEiEKHU9CSkVDVF9DT05URU5UX0NBVEVHT1JZX0FVRElPEAMSIAocT0JKRUNUX0NPTlRFTlRfQ0FURUdPUllfVEVYVBAEEh8KG09CSkVDVF9DT05URU5UX0NBVEVHT1JZX1BERhAFEiAKHE9CSkVDVF9DT05URU5UX0NBVEVHT1JZX0pTT04QBhIhCh1PQkpFQ1RfQ09OVEVOVF9DQVRFR09SWV9PVEhFUhAHMpcOCg1PYmplY3RTZXJ2aWNlElsKDFVwbG9hZE9iamVjdBIkLnBhbGFkaW4uZGF0YS52MS5VcGxvYWRPYmplY3RSZXF1ZXN0GiUucGFsYWRpbi5kYXRhLnYxLlVwbG9hZE9iamVjdFJlc3BvbnNlEmEKDkRvd25sb2FkT2JqZWN0EiYucGFsYWRpbi5kYXRhLnYxLkRvd25sb2FkT2JqZWN0UmVxdWVzdBonLnBhbGFkaW4uZGF0YS52MS5Eb3dubG9hZE9iamVjdFJlc3BvbnNlEkwKCUdldE9iamVjdBIhLnBhbGFkaW4uZGF0YS52MS5HZXRPYmplY3RSZXF1ZXN0GhcucGFsYWRpbi5kYXRhLnYxLk9iamVjdCIDkAIBElIKDExvb2t1cE9iamVjdBIkLnBhbGFkaW4uZGF0YS52MS5Mb29rdXBPYmplY3RSZXF1ZXN0GhcucGFsYWRpbi5kYXRhLnYxLk9iamVjdCIDkAIBElIKDFVwZGF0ZU9iamVjdBIkLnBhbGFkaW4uZGF0YS52MS5VcGRhdGVPYmplY3RSZXF1ZXN0GhcucGFsYWRpbi5kYXRhLnYxLk9iamVjdCIDkAICElEKDkNvbXBsZXRlT2JqZWN0EiYucGFsYWRpbi5kYXRhLnYxLkNvbXBsZXRlT2JqZWN0UmVxdWVzdBoXLnBhbGFkaW4uZGF0YS52MS5PYmplY3QSYAoMRGVsZXRlT2JqZWN0EiQucGFsYWRpbi5kYXRhLnYxLkRlbGV0ZU9iamVjdFJlcXVlc3QaJS5wYWxhZGluLmRhdGEudjEuRGVsZXRlT2JqZWN0UmVzcG9uc2UiA5ACAhJUCg1SZXN0b3JlT2JqZWN0EiUucGFsYWRpbi5kYXRhLnYxLlJlc3RvcmVPYmplY3RSZXF1ZXN0GhcucGFsYWRpbi5kYXRhLnYxLk9iamVjdCIDkAICEkkKCkNvcHlPYmplY3QSIi5wYWxhZGluLmRhdGEudjEuQ29weU9iamVjdFJlcXVlc3QaFy5wYWxhZGluLmRhdGEudjEuT2JqZWN0El0KC0xpc3RPYmplY3RzEiMucGFsYWRpbi5kYXRhLnYxLkxpc3RPYmplY3RzUmVxdWVzdBokLnBhbGFkaW4uZGF0YS52MS5MaXN0T2JqZWN0c1Jlc3BvbnNlIgOQAgESYAoMQ291bnRPYmplY3RzEiQucGFsYWRpbi5kYXRhLnYxLkNvdW50T2JqZWN0c1JlcXVlc3QaJS5wYWxhZGluLmRhdGEudjEuQ291bnRPYmplY3RzUmVzcG9uc2UiA5ACARJyChJMaXN0T2JqZWN0VmVyc2lvbnMSKi5wYWxhZGluLmRhdGEudjEuTGlzdE9iamVjdFZlcnNpb25zUmVxdWVzdBorLnBhbGFkaW4uZGF0YS52MS5MaXN0T2JqZWN0VmVyc2lvbnNSZXNwb25zZSIDkAIBEmEKEEdldE9iamVjdFZlcnNpb24SKC5wYWxhZGluLmRhdGEudjEuR2V0T2JqZWN0VmVyc2lvblJlcXVlc3QaHi5wYWxhZGluLmRhdGEudjEuT2JqZWN0VmVyc2lvbiIDkAIBEmIKFFJlc3RvcmVPYmplY3RWZXJzaW9uEiwucGFsYWRpbi5kYXRhLnYxLlJlc3RvcmVPYmplY3RWZXJzaW9uUmVxdWVzdBoXLnBhbGFkaW4uZGF0YS52MS5PYmplY3QiA5ACAhJ1ChNEZWxldGVPYmplY3RWZXJzaW9uEisucGFsYWRpbi5kYXRhLnYxLkRlbGV0ZU9iamVjdFZlcnNpb25SZXF1ZXN0GiwucGFsYWRpbi5kYXRhLnYxLkRlbGV0ZU9iamVjdFZlcnNpb25SZXNwb25zZSIDkAICEmcKElNldE9iamVjdFJldGVudGlvbhIqLnBhbGFkaW4uZGF0YS52MS5TZXRPYmplY3RSZXRlbnRpb25SZXF1ZXN0GiAucGFsYWRpbi5kYXRhLnYxLk9iamVjdExvY2tTdGF0ZSIDkAICEmcKElNldE9iamVjdExlZ2FsSG9sZBIqLnBhbGFkaW4uZGF0YS52MS5TZXRPYmplY3RMZWdhbEhvbGRSZXF1ZXN0GiAucGFsYWRpbi5kYXRhLnYxLk9iamVjdExvY2tTdGF0ZSIDkAICEl0KDUdldE9iamVjdExvY2sSJS5wYWxhZGluLmRhdGEudjEuR2V0T2JqZWN0TG9ja1JlcXVlc3QaIC5wYWxhZGluLmRhdGEudjEuT2JqZWN0TG9ja1N0YXRlIgOQAgESVgoOU2V0T2JqZWN0VGFpbnQSJi5wYWxhZGluLmRhdGEudjEuU2V0T2JqZWN0VGFpbnRSZXF1ZXN0GhcucGFsYWRpbi5kYXRhLnYxLk9iamVjdCIDkAICQkpaSGdpdGh1Yi5jb20vb2xlZy10a2FjaHVrL3BhbGFkaW4vc2RrL2dvL2dlbi9wYWxhZGluL2RhdGEvdjE7cGFsYWRpbmRhdGF2MWIGcHJvdG8z",
     [
       file_buf_validate_validate,
       file_google_protobuf_duration,
@@ -231,6 +231,96 @@ export const GetObjectVersionRequestSchema: GenMessage<GetObjectVersionRequest> 
   messageDesc(file_paladin_data_v1_object_service, 3);
 
 /**
+ * @generated from message paladin.data.v1.RestoreObjectVersionRequest
+ */
+export type RestoreObjectVersionRequest =
+  Message<"paladin.data.v1.RestoreObjectVersionRequest"> & {
+    /**
+     * Resource name: "tenants/{tenant_id}/collections/{ok}/objects/{id}/versions/{ver}".
+     *
+     * @generated from field: string name = 1;
+     */
+    name: string;
+
+    /**
+     * OCC, required: the resource_version of the OBJECT, not of the version
+     *   restored, since the restore rewrites what the object reads as. A
+     *   stale one is ABORTED.
+     *
+     * @generated from field: string resource_version = 2;
+     */
+    resourceVersion: string;
+  };
+
+/**
+ * Describes the message paladin.data.v1.RestoreObjectVersionRequest.
+ * Use `create(RestoreObjectVersionRequestSchema)` to create a new message.
+ */
+export const RestoreObjectVersionRequestSchema: GenMessage<RestoreObjectVersionRequest> =
+  /*@__PURE__*/
+  messageDesc(file_paladin_data_v1_object_service, 4);
+
+/**
+ * @generated from message paladin.data.v1.DeleteObjectVersionRequest
+ */
+export type DeleteObjectVersionRequest =
+  Message<"paladin.data.v1.DeleteObjectVersionRequest"> & {
+    /**
+     * Resource name: "tenants/{tenant_id}/collections/{ok}/objects/{id}/versions/{ver}".
+     *
+     * @generated from field: string name = 1;
+     */
+    name: string;
+
+    /**
+     * OCC, required: the resource_version of the OBJECT, as for
+     *   RestoreObjectVersionRequest. A stale one is ABORTED.
+     *
+     * @generated from field: string resource_version = 2;
+     */
+    resourceVersion: string;
+
+    /**
+     * As DeleteObjectRequest.bypass_governance_retention: lets the delete
+     * through the version's GOVERNANCE retention for a caller holding the
+     * bypass role; a COMPLIANCE retention and a legal hold refuse it always.
+     *
+     * @generated from field: bool bypass_governance_retention = 3;
+     */
+    bypassGovernanceRetention: boolean;
+  };
+
+/**
+ * Describes the message paladin.data.v1.DeleteObjectVersionRequest.
+ * Use `create(DeleteObjectVersionRequestSchema)` to create a new message.
+ */
+export const DeleteObjectVersionRequestSchema: GenMessage<DeleteObjectVersionRequest> =
+  /*@__PURE__*/
+  messageDesc(file_paladin_data_v1_object_service, 5);
+
+/**
+ * @generated from message paladin.data.v1.DeleteObjectVersionResponse
+ */
+export type DeleteObjectVersionResponse =
+  Message<"paladin.data.v1.DeleteObjectVersionResponse"> & {
+    /**
+     * The object after the delete: when the current version was deleted, it
+     * reads as the version that became current.
+     *
+     * @generated from field: paladin.data.v1.Object object = 1;
+     */
+    object?: Object$ | undefined;
+  };
+
+/**
+ * Describes the message paladin.data.v1.DeleteObjectVersionResponse.
+ * Use `create(DeleteObjectVersionResponseSchema)` to create a new message.
+ */
+export const DeleteObjectVersionResponseSchema: GenMessage<DeleteObjectVersionResponse> =
+  /*@__PURE__*/
+  messageDesc(file_paladin_data_v1_object_service, 6);
+
+/**
  * ─── Upload ─────────────────────────────────────────────────────────────────
  *
  * @generated from message paladin.data.v1.UploadObjectRequest
@@ -324,7 +414,7 @@ export type UploadObjectRequest =
  */
 export const UploadObjectRequestSchema: GenMessage<UploadObjectRequest> =
   /*@__PURE__*/
-  messageDesc(file_paladin_data_v1_object_service, 4);
+  messageDesc(file_paladin_data_v1_object_service, 7);
 
 /**
  * @generated from message paladin.data.v1.UploadObjectResponse
@@ -362,7 +452,7 @@ export type UploadObjectResponse =
  */
 export const UploadObjectResponseSchema: GenMessage<UploadObjectResponse> =
   /*@__PURE__*/
-  messageDesc(file_paladin_data_v1_object_service, 5);
+  messageDesc(file_paladin_data_v1_object_service, 8);
 
 /**
  * ─── Download ───────────────────────────────────────────────────────────────
@@ -413,7 +503,7 @@ export type DownloadObjectRequest =
  */
 export const DownloadObjectRequestSchema: GenMessage<DownloadObjectRequest> =
   /*@__PURE__*/
-  messageDesc(file_paladin_data_v1_object_service, 6);
+  messageDesc(file_paladin_data_v1_object_service, 9);
 
 /**
  * @generated from message paladin.data.v1.DownloadObjectResponse
@@ -437,7 +527,7 @@ export type DownloadObjectResponse =
  */
 export const DownloadObjectResponseSchema: GenMessage<DownloadObjectResponse> =
   /*@__PURE__*/
-  messageDesc(file_paladin_data_v1_object_service, 7);
+  messageDesc(file_paladin_data_v1_object_service, 10);
 
 /**
  * ─── Get / Lookup ───────────────────────────────────────────────────────────
@@ -457,7 +547,7 @@ export type GetObjectRequest = Message<"paladin.data.v1.GetObjectRequest"> & {
  */
 export const GetObjectRequestSchema: GenMessage<GetObjectRequest> =
   /*@__PURE__*/
-  messageDesc(file_paladin_data_v1_object_service, 8);
+  messageDesc(file_paladin_data_v1_object_service, 11);
 
 /**
  * @generated from message paladin.data.v1.LookupObjectRequest
@@ -483,7 +573,7 @@ export type LookupObjectRequest =
  */
 export const LookupObjectRequestSchema: GenMessage<LookupObjectRequest> =
   /*@__PURE__*/
-  messageDesc(file_paladin_data_v1_object_service, 9);
+  messageDesc(file_paladin_data_v1_object_service, 12);
 
 /**
  * ─── Update ─────────────────────────────────────────────────────────────────
@@ -534,7 +624,7 @@ export type UpdateObjectRequest =
  */
 export const UpdateObjectRequestSchema: GenMessage<UpdateObjectRequest> =
   /*@__PURE__*/
-  messageDesc(file_paladin_data_v1_object_service, 10);
+  messageDesc(file_paladin_data_v1_object_service, 13);
 
 /**
  * ─── Complete ───────────────────────────────────────────────────────────────
@@ -573,7 +663,7 @@ export type CompleteObjectRequest =
  */
 export const CompleteObjectRequestSchema: GenMessage<CompleteObjectRequest> =
   /*@__PURE__*/
-  messageDesc(file_paladin_data_v1_object_service, 11);
+  messageDesc(file_paladin_data_v1_object_service, 14);
 
 /**
  * ─── Delete / Restore ───────────────────────────────────────────────────────
@@ -621,7 +711,7 @@ export type DeleteObjectRequest =
  */
 export const DeleteObjectRequestSchema: GenMessage<DeleteObjectRequest> =
   /*@__PURE__*/
-  messageDesc(file_paladin_data_v1_object_service, 12);
+  messageDesc(file_paladin_data_v1_object_service, 15);
 
 /**
  * @generated from message paladin.data.v1.DeleteObjectResponse
@@ -640,7 +730,7 @@ export type DeleteObjectResponse =
  */
 export const DeleteObjectResponseSchema: GenMessage<DeleteObjectResponse> =
   /*@__PURE__*/
-  messageDesc(file_paladin_data_v1_object_service, 13);
+  messageDesc(file_paladin_data_v1_object_service, 16);
 
 /**
  * ─── Object Lock ────────────────────────────────────────────────────────────
@@ -692,7 +782,7 @@ export type SetObjectRetentionRequest =
  */
 export const SetObjectRetentionRequestSchema: GenMessage<SetObjectRetentionRequest> =
   /*@__PURE__*/
-  messageDesc(file_paladin_data_v1_object_service, 14);
+  messageDesc(file_paladin_data_v1_object_service, 17);
 
 /**
  * @generated from message paladin.data.v1.SetObjectLegalHoldRequest
@@ -716,7 +806,7 @@ export type SetObjectLegalHoldRequest =
  */
 export const SetObjectLegalHoldRequestSchema: GenMessage<SetObjectLegalHoldRequest> =
   /*@__PURE__*/
-  messageDesc(file_paladin_data_v1_object_service, 15);
+  messageDesc(file_paladin_data_v1_object_service, 18);
 
 /**
  * @generated from message paladin.data.v1.SetObjectTaintRequest
@@ -740,7 +830,7 @@ export type SetObjectTaintRequest =
  */
 export const SetObjectTaintRequestSchema: GenMessage<SetObjectTaintRequest> =
   /*@__PURE__*/
-  messageDesc(file_paladin_data_v1_object_service, 16);
+  messageDesc(file_paladin_data_v1_object_service, 19);
 
 /**
  * @generated from message paladin.data.v1.GetObjectLockRequest
@@ -759,7 +849,7 @@ export type GetObjectLockRequest =
  */
 export const GetObjectLockRequestSchema: GenMessage<GetObjectLockRequest> =
   /*@__PURE__*/
-  messageDesc(file_paladin_data_v1_object_service, 17);
+  messageDesc(file_paladin_data_v1_object_service, 20);
 
 /**
  * @generated from message paladin.data.v1.RestoreObjectRequest
@@ -788,7 +878,7 @@ export type RestoreObjectRequest =
  */
 export const RestoreObjectRequestSchema: GenMessage<RestoreObjectRequest> =
   /*@__PURE__*/
-  messageDesc(file_paladin_data_v1_object_service, 18);
+  messageDesc(file_paladin_data_v1_object_service, 21);
 
 /**
  * ─── Copy ───────────────────────────────────────────────────────────────────
@@ -833,7 +923,7 @@ export type CopyObjectRequest = Message<"paladin.data.v1.CopyObjectRequest"> & {
  */
 export const CopyObjectRequestSchema: GenMessage<CopyObjectRequest> =
   /*@__PURE__*/
-  messageDesc(file_paladin_data_v1_object_service, 19);
+  messageDesc(file_paladin_data_v1_object_service, 22);
 
 /**
  * @generated from message paladin.data.v1.MetadataOverride
@@ -851,7 +941,7 @@ export type MetadataOverride = Message<"paladin.data.v1.MetadataOverride"> & {
  */
 export const MetadataOverrideSchema: GenMessage<MetadataOverride> =
   /*@__PURE__*/
-  messageDesc(file_paladin_data_v1_object_service, 20);
+  messageDesc(file_paladin_data_v1_object_service, 23);
 
 /**
  * @generated from message paladin.data.v1.TagsOverride
@@ -869,7 +959,7 @@ export type TagsOverride = Message<"paladin.data.v1.TagsOverride"> & {
  */
 export const TagsOverrideSchema: GenMessage<TagsOverride> =
   /*@__PURE__*/
-  messageDesc(file_paladin_data_v1_object_service, 21);
+  messageDesc(file_paladin_data_v1_object_service, 24);
 
 /**
  * ─── List / Count ───────────────────────────────────────────────────────────
@@ -954,7 +1044,7 @@ export type ListObjectsRequest =
  */
 export const ListObjectsRequestSchema: GenMessage<ListObjectsRequest> =
   /*@__PURE__*/
-  messageDesc(file_paladin_data_v1_object_service, 22);
+  messageDesc(file_paladin_data_v1_object_service, 25);
 
 /**
  * @generated from message paladin.data.v1.ListObjectsResponse
@@ -1036,7 +1126,7 @@ export type ListObjectsResponse =
  */
 export const ListObjectsResponseSchema: GenMessage<ListObjectsResponse> =
   /*@__PURE__*/
-  messageDesc(file_paladin_data_v1_object_service, 23);
+  messageDesc(file_paladin_data_v1_object_service, 26);
 
 /**
  * ObjectFacets narrows an object listing by the facets it counts.
@@ -1068,7 +1158,7 @@ export type ObjectFacets = Message<"paladin.data.v1.ObjectFacets"> & {
  */
 export const ObjectFacetsSchema: GenMessage<ObjectFacets> =
   /*@__PURE__*/
-  messageDesc(file_paladin_data_v1_object_service, 24);
+  messageDesc(file_paladin_data_v1_object_service, 27);
 
 /**
  * ObjectTag is one tag: a key and its value.
@@ -1093,7 +1183,7 @@ export type ObjectTag = Message<"paladin.data.v1.ObjectTag"> & {
  */
 export const ObjectTagSchema: GenMessage<ObjectTag> =
   /*@__PURE__*/
-  messageDesc(file_paladin_data_v1_object_service, 25);
+  messageDesc(file_paladin_data_v1_object_service, 28);
 
 /**
  * ObjectTagCount is how many of a listing's objects carry one tag.
@@ -1123,7 +1213,7 @@ export type ObjectTagCount = Message<"paladin.data.v1.ObjectTagCount"> & {
  */
 export const ObjectTagCountSchema: GenMessage<ObjectTagCount> =
   /*@__PURE__*/
-  messageDesc(file_paladin_data_v1_object_service, 26);
+  messageDesc(file_paladin_data_v1_object_service, 29);
 
 /**
  * @generated from message paladin.data.v1.CountObjectsRequest
@@ -1147,7 +1237,7 @@ export type CountObjectsRequest =
  */
 export const CountObjectsRequestSchema: GenMessage<CountObjectsRequest> =
   /*@__PURE__*/
-  messageDesc(file_paladin_data_v1_object_service, 27);
+  messageDesc(file_paladin_data_v1_object_service, 30);
 
 /**
  * @generated from message paladin.data.v1.CountObjectsResponse
@@ -1171,7 +1261,7 @@ export type CountObjectsResponse =
  */
 export const CountObjectsResponseSchema: GenMessage<CountObjectsResponse> =
   /*@__PURE__*/
-  messageDesc(file_paladin_data_v1_object_service, 28);
+  messageDesc(file_paladin_data_v1_object_service, 31);
 
 /**
  * How the upload URL is delivered. PUT signs Content-Length, the checksum
@@ -1420,11 +1510,10 @@ export const ObjectService: GenService<{
   };
   /**
    * ─── Versioning (opt-in per bucket) ──────────────────────────────────────
-   * ListObjectVersions returns the immutable history of an object. Empty
-   * when the parent bucket has versioning disabled. A version records its
-   * metadata, not bytes of its own: an object serves only its latest bytes,
-   * and no RPC restores an older version's content (BACKLOG.md, "Object
-   * versions keep their own bytes").
+   * ListObjectVersions returns the history of an object, newest first. Empty
+   * when the parent bucket has versioning disabled. A version with has_bytes
+   * keeps bytes of its own (ADR-0054): DownloadObject reads them by
+   * version_id, and RestoreObjectVersion makes them the object's again.
    *
    * @generated from rpc paladin.data.v1.ObjectService.ListObjectVersions
    */
@@ -1442,6 +1531,35 @@ export const ObjectService: GenService<{
     methodKind: "unary";
     input: typeof GetObjectVersionRequestSchema;
     output: typeof ObjectVersionSchema;
+  };
+  /**
+   * RestoreObjectVersion makes a version with bytes the object's current one
+   * again (ADR-0054): the object serves that version's bytes and content,
+   * and no bytes are copied. Authorized as a write of the object. A delete
+   * marker, a version without bytes, or an object in the trash is
+   * FAILED_PRECONDITION; Object Lock does not block it.
+   *
+   * @generated from rpc paladin.data.v1.ObjectService.RestoreObjectVersion
+   */
+  restoreObjectVersion: {
+    methodKind: "unary";
+    input: typeof RestoreObjectVersionRequestSchema;
+    output: typeof ObjectSchema;
+  };
+  /**
+   * DeleteObjectVersion removes one version and its bytes (ADR-0054).
+   * Deleting the current version makes the newest remaining version with
+   * bytes current. Authorized as a delete of the object, and refused by a
+   * version's Object Lock as DeleteObject is. The object's last version with
+   * bytes is removed with DeleteObject, and a delete marker with
+   * RestoreObject: both are FAILED_PRECONDITION here.
+   *
+   * @generated from rpc paladin.data.v1.ObjectService.DeleteObjectVersion
+   */
+  deleteObjectVersion: {
+    methodKind: "unary";
+    input: typeof DeleteObjectVersionRequestSchema;
+    output: typeof DeleteObjectVersionResponseSchema;
   };
   /**
    * ─── Object Lock (ADR-0013) ──────────────────────────────────────────────

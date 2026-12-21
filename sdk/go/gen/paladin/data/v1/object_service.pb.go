@@ -459,6 +459,174 @@ func (x *GetObjectVersionRequest) GetName() string {
 	return ""
 }
 
+type RestoreObjectVersionRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Resource name: "tenants/{tenant_id}/collections/{ok}/objects/{id}/versions/{ver}".
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// OCC, required: the resource_version of the OBJECT, not of the version
+	//   restored, since the restore rewrites what the object reads as. A
+	//   stale one is ABORTED.
+	ResourceVersion string `protobuf:"bytes,2,opt,name=resource_version,json=resourceVersion,proto3" json:"resource_version,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *RestoreObjectVersionRequest) Reset() {
+	*x = RestoreObjectVersionRequest{}
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreObjectVersionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreObjectVersionRequest) ProtoMessage() {}
+
+func (x *RestoreObjectVersionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreObjectVersionRequest.ProtoReflect.Descriptor instead.
+func (*RestoreObjectVersionRequest) Descriptor() ([]byte, []int) {
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *RestoreObjectVersionRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *RestoreObjectVersionRequest) GetResourceVersion() string {
+	if x != nil {
+		return x.ResourceVersion
+	}
+	return ""
+}
+
+type DeleteObjectVersionRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Resource name: "tenants/{tenant_id}/collections/{ok}/objects/{id}/versions/{ver}".
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// OCC, required: the resource_version of the OBJECT, as for
+	//   RestoreObjectVersionRequest. A stale one is ABORTED.
+	ResourceVersion string `protobuf:"bytes,2,opt,name=resource_version,json=resourceVersion,proto3" json:"resource_version,omitempty"`
+	// As DeleteObjectRequest.bypass_governance_retention: lets the delete
+	// through the version's GOVERNANCE retention for a caller holding the
+	// bypass role; a COMPLIANCE retention and a legal hold refuse it always.
+	BypassGovernanceRetention bool `protobuf:"varint,3,opt,name=bypass_governance_retention,json=bypassGovernanceRetention,proto3" json:"bypass_governance_retention,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
+}
+
+func (x *DeleteObjectVersionRequest) Reset() {
+	*x = DeleteObjectVersionRequest{}
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteObjectVersionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteObjectVersionRequest) ProtoMessage() {}
+
+func (x *DeleteObjectVersionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteObjectVersionRequest.ProtoReflect.Descriptor instead.
+func (*DeleteObjectVersionRequest) Descriptor() ([]byte, []int) {
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *DeleteObjectVersionRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DeleteObjectVersionRequest) GetResourceVersion() string {
+	if x != nil {
+		return x.ResourceVersion
+	}
+	return ""
+}
+
+func (x *DeleteObjectVersionRequest) GetBypassGovernanceRetention() bool {
+	if x != nil {
+		return x.BypassGovernanceRetention
+	}
+	return false
+}
+
+type DeleteObjectVersionResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The object after the delete: when the current version was deleted, it
+	// reads as the version that became current.
+	Object        *Object `protobuf:"bytes,1,opt,name=object,proto3" json:"object,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteObjectVersionResponse) Reset() {
+	*x = DeleteObjectVersionResponse{}
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteObjectVersionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteObjectVersionResponse) ProtoMessage() {}
+
+func (x *DeleteObjectVersionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteObjectVersionResponse.ProtoReflect.Descriptor instead.
+func (*DeleteObjectVersionResponse) Descriptor() ([]byte, []int) {
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *DeleteObjectVersionResponse) GetObject() *Object {
+	if x != nil {
+		return x.Object
+	}
+	return nil
+}
+
 // ─── Upload ─────────────────────────────────────────────────────────────────
 type UploadObjectRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -497,7 +665,7 @@ type UploadObjectRequest struct {
 
 func (x *UploadObjectRequest) Reset() {
 	*x = UploadObjectRequest{}
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[4]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -509,7 +677,7 @@ func (x *UploadObjectRequest) String() string {
 func (*UploadObjectRequest) ProtoMessage() {}
 
 func (x *UploadObjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[4]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -522,7 +690,7 @@ func (x *UploadObjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UploadObjectRequest.ProtoReflect.Descriptor instead.
 func (*UploadObjectRequest) Descriptor() ([]byte, []int) {
-	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{4}
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *UploadObjectRequest) GetParent() string {
@@ -617,7 +785,7 @@ type UploadObjectResponse struct {
 
 func (x *UploadObjectResponse) Reset() {
 	*x = UploadObjectResponse{}
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[5]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -629,7 +797,7 @@ func (x *UploadObjectResponse) String() string {
 func (*UploadObjectResponse) ProtoMessage() {}
 
 func (x *UploadObjectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[5]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -642,7 +810,7 @@ func (x *UploadObjectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UploadObjectResponse.ProtoReflect.Descriptor instead.
 func (*UploadObjectResponse) Descriptor() ([]byte, []int) {
-	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{5}
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *UploadObjectResponse) GetObject() *Object {
@@ -695,7 +863,7 @@ type DownloadObjectRequest struct {
 
 func (x *DownloadObjectRequest) Reset() {
 	*x = DownloadObjectRequest{}
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[6]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -707,7 +875,7 @@ func (x *DownloadObjectRequest) String() string {
 func (*DownloadObjectRequest) ProtoMessage() {}
 
 func (x *DownloadObjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[6]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -720,7 +888,7 @@ func (x *DownloadObjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DownloadObjectRequest.ProtoReflect.Descriptor instead.
 func (*DownloadObjectRequest) Descriptor() ([]byte, []int) {
-	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{6}
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *DownloadObjectRequest) GetName() string {
@@ -768,7 +936,7 @@ type DownloadObjectResponse struct {
 
 func (x *DownloadObjectResponse) Reset() {
 	*x = DownloadObjectResponse{}
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[7]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -780,7 +948,7 @@ func (x *DownloadObjectResponse) String() string {
 func (*DownloadObjectResponse) ProtoMessage() {}
 
 func (x *DownloadObjectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[7]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -793,7 +961,7 @@ func (x *DownloadObjectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DownloadObjectResponse.ProtoReflect.Descriptor instead.
 func (*DownloadObjectResponse) Descriptor() ([]byte, []int) {
-	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{7}
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *DownloadObjectResponse) GetObject() *Object {
@@ -820,7 +988,7 @@ type GetObjectRequest struct {
 
 func (x *GetObjectRequest) Reset() {
 	*x = GetObjectRequest{}
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[8]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -832,7 +1000,7 @@ func (x *GetObjectRequest) String() string {
 func (*GetObjectRequest) ProtoMessage() {}
 
 func (x *GetObjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[8]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -845,7 +1013,7 @@ func (x *GetObjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetObjectRequest.ProtoReflect.Descriptor instead.
 func (*GetObjectRequest) Descriptor() ([]byte, []int) {
-	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{8}
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetObjectRequest) GetName() string {
@@ -866,7 +1034,7 @@ type LookupObjectRequest struct {
 
 func (x *LookupObjectRequest) Reset() {
 	*x = LookupObjectRequest{}
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[9]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -878,7 +1046,7 @@ func (x *LookupObjectRequest) String() string {
 func (*LookupObjectRequest) ProtoMessage() {}
 
 func (x *LookupObjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[9]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -891,7 +1059,7 @@ func (x *LookupObjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LookupObjectRequest.ProtoReflect.Descriptor instead.
 func (*LookupObjectRequest) Descriptor() ([]byte, []int) {
-	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{9}
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *LookupObjectRequest) GetParent() string {
@@ -924,7 +1092,7 @@ type UpdateObjectRequest struct {
 
 func (x *UpdateObjectRequest) Reset() {
 	*x = UpdateObjectRequest{}
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[10]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -936,7 +1104,7 @@ func (x *UpdateObjectRequest) String() string {
 func (*UpdateObjectRequest) ProtoMessage() {}
 
 func (x *UpdateObjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[10]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -949,7 +1117,7 @@ func (x *UpdateObjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateObjectRequest.ProtoReflect.Descriptor instead.
 func (*UpdateObjectRequest) Descriptor() ([]byte, []int) {
-	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{10}
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *UpdateObjectRequest) GetName() string {
@@ -1016,7 +1184,7 @@ type CompleteObjectRequest struct {
 
 func (x *CompleteObjectRequest) Reset() {
 	*x = CompleteObjectRequest{}
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[11]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1028,7 +1196,7 @@ func (x *CompleteObjectRequest) String() string {
 func (*CompleteObjectRequest) ProtoMessage() {}
 
 func (x *CompleteObjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[11]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1041,7 +1209,7 @@ func (x *CompleteObjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteObjectRequest.ProtoReflect.Descriptor instead.
 func (*CompleteObjectRequest) Descriptor() ([]byte, []int) {
-	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{11}
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *CompleteObjectRequest) GetName() string {
@@ -1095,7 +1263,7 @@ type DeleteObjectRequest struct {
 
 func (x *DeleteObjectRequest) Reset() {
 	*x = DeleteObjectRequest{}
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[12]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1107,7 +1275,7 @@ func (x *DeleteObjectRequest) String() string {
 func (*DeleteObjectRequest) ProtoMessage() {}
 
 func (x *DeleteObjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[12]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1120,7 +1288,7 @@ func (x *DeleteObjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteObjectRequest.ProtoReflect.Descriptor instead.
 func (*DeleteObjectRequest) Descriptor() ([]byte, []int) {
-	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{12}
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *DeleteObjectRequest) GetName() string {
@@ -1160,7 +1328,7 @@ type DeleteObjectResponse struct {
 
 func (x *DeleteObjectResponse) Reset() {
 	*x = DeleteObjectResponse{}
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[13]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1172,7 +1340,7 @@ func (x *DeleteObjectResponse) String() string {
 func (*DeleteObjectResponse) ProtoMessage() {}
 
 func (x *DeleteObjectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[13]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1185,7 +1353,7 @@ func (x *DeleteObjectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteObjectResponse.ProtoReflect.Descriptor instead.
 func (*DeleteObjectResponse) Descriptor() ([]byte, []int) {
-	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{13}
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *DeleteObjectResponse) GetObject() *Object {
@@ -1220,7 +1388,7 @@ type SetObjectRetentionRequest struct {
 
 func (x *SetObjectRetentionRequest) Reset() {
 	*x = SetObjectRetentionRequest{}
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[14]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1232,7 +1400,7 @@ func (x *SetObjectRetentionRequest) String() string {
 func (*SetObjectRetentionRequest) ProtoMessage() {}
 
 func (x *SetObjectRetentionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[14]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1245,7 +1413,7 @@ func (x *SetObjectRetentionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetObjectRetentionRequest.ProtoReflect.Descriptor instead.
 func (*SetObjectRetentionRequest) Descriptor() ([]byte, []int) {
-	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{14}
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *SetObjectRetentionRequest) GetName() string {
@@ -1286,7 +1454,7 @@ type SetObjectLegalHoldRequest struct {
 
 func (x *SetObjectLegalHoldRequest) Reset() {
 	*x = SetObjectLegalHoldRequest{}
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[15]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1298,7 +1466,7 @@ func (x *SetObjectLegalHoldRequest) String() string {
 func (*SetObjectLegalHoldRequest) ProtoMessage() {}
 
 func (x *SetObjectLegalHoldRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[15]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1311,7 +1479,7 @@ func (x *SetObjectLegalHoldRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetObjectLegalHoldRequest.ProtoReflect.Descriptor instead.
 func (*SetObjectLegalHoldRequest) Descriptor() ([]byte, []int) {
-	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{15}
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *SetObjectLegalHoldRequest) GetName() string {
@@ -1338,7 +1506,7 @@ type SetObjectTaintRequest struct {
 
 func (x *SetObjectTaintRequest) Reset() {
 	*x = SetObjectTaintRequest{}
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[16]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1350,7 +1518,7 @@ func (x *SetObjectTaintRequest) String() string {
 func (*SetObjectTaintRequest) ProtoMessage() {}
 
 func (x *SetObjectTaintRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[16]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1363,7 +1531,7 @@ func (x *SetObjectTaintRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetObjectTaintRequest.ProtoReflect.Descriptor instead.
 func (*SetObjectTaintRequest) Descriptor() ([]byte, []int) {
-	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{16}
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *SetObjectTaintRequest) GetName() string {
@@ -1389,7 +1557,7 @@ type GetObjectLockRequest struct {
 
 func (x *GetObjectLockRequest) Reset() {
 	*x = GetObjectLockRequest{}
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[17]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1401,7 +1569,7 @@ func (x *GetObjectLockRequest) String() string {
 func (*GetObjectLockRequest) ProtoMessage() {}
 
 func (x *GetObjectLockRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[17]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1414,7 +1582,7 @@ func (x *GetObjectLockRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetObjectLockRequest.ProtoReflect.Descriptor instead.
 func (*GetObjectLockRequest) Descriptor() ([]byte, []int) {
-	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{17}
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *GetObjectLockRequest) GetName() string {
@@ -1438,7 +1606,7 @@ type RestoreObjectRequest struct {
 
 func (x *RestoreObjectRequest) Reset() {
 	*x = RestoreObjectRequest{}
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[18]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1450,7 +1618,7 @@ func (x *RestoreObjectRequest) String() string {
 func (*RestoreObjectRequest) ProtoMessage() {}
 
 func (x *RestoreObjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[18]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1463,7 +1631,7 @@ func (x *RestoreObjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreObjectRequest.ProtoReflect.Descriptor instead.
 func (*RestoreObjectRequest) Descriptor() ([]byte, []int) {
-	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{18}
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *RestoreObjectRequest) GetName() string {
@@ -1497,7 +1665,7 @@ type CopyObjectRequest struct {
 
 func (x *CopyObjectRequest) Reset() {
 	*x = CopyObjectRequest{}
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[19]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1509,7 +1677,7 @@ func (x *CopyObjectRequest) String() string {
 func (*CopyObjectRequest) ProtoMessage() {}
 
 func (x *CopyObjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[19]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1522,7 +1690,7 @@ func (x *CopyObjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CopyObjectRequest.ProtoReflect.Descriptor instead.
 func (*CopyObjectRequest) Descriptor() ([]byte, []int) {
-	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{19}
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *CopyObjectRequest) GetSourceName() string {
@@ -1569,7 +1737,7 @@ type MetadataOverride struct {
 
 func (x *MetadataOverride) Reset() {
 	*x = MetadataOverride{}
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[20]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1581,7 +1749,7 @@ func (x *MetadataOverride) String() string {
 func (*MetadataOverride) ProtoMessage() {}
 
 func (x *MetadataOverride) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[20]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1594,7 +1762,7 @@ func (x *MetadataOverride) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MetadataOverride.ProtoReflect.Descriptor instead.
 func (*MetadataOverride) Descriptor() ([]byte, []int) {
-	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{20}
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *MetadataOverride) GetMetadata() map[string]string {
@@ -1613,7 +1781,7 @@ type TagsOverride struct {
 
 func (x *TagsOverride) Reset() {
 	*x = TagsOverride{}
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[21]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1625,7 +1793,7 @@ func (x *TagsOverride) String() string {
 func (*TagsOverride) ProtoMessage() {}
 
 func (x *TagsOverride) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[21]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1638,7 +1806,7 @@ func (x *TagsOverride) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TagsOverride.ProtoReflect.Descriptor instead.
 func (*TagsOverride) Descriptor() ([]byte, []int) {
-	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{21}
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *TagsOverride) GetTags() map[string]string {
@@ -1683,7 +1851,7 @@ type ListObjectsRequest struct {
 
 func (x *ListObjectsRequest) Reset() {
 	*x = ListObjectsRequest{}
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[22]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1695,7 +1863,7 @@ func (x *ListObjectsRequest) String() string {
 func (*ListObjectsRequest) ProtoMessage() {}
 
 func (x *ListObjectsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[22]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1708,7 +1876,7 @@ func (x *ListObjectsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListObjectsRequest.ProtoReflect.Descriptor instead.
 func (*ListObjectsRequest) Descriptor() ([]byte, []int) {
-	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{22}
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ListObjectsRequest) GetParent() string {
@@ -1812,7 +1980,7 @@ type ListObjectsResponse struct {
 
 func (x *ListObjectsResponse) Reset() {
 	*x = ListObjectsResponse{}
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[23]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1824,7 +1992,7 @@ func (x *ListObjectsResponse) String() string {
 func (*ListObjectsResponse) ProtoMessage() {}
 
 func (x *ListObjectsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[23]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1837,7 +2005,7 @@ func (x *ListObjectsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListObjectsResponse.ProtoReflect.Descriptor instead.
 func (*ListObjectsResponse) Descriptor() ([]byte, []int) {
-	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{23}
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ListObjectsResponse) GetObjects() []*Object {
@@ -1909,7 +2077,7 @@ type ObjectFacets struct {
 
 func (x *ObjectFacets) Reset() {
 	*x = ObjectFacets{}
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[24]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1921,7 +2089,7 @@ func (x *ObjectFacets) String() string {
 func (*ObjectFacets) ProtoMessage() {}
 
 func (x *ObjectFacets) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[24]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1934,7 +2102,7 @@ func (x *ObjectFacets) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObjectFacets.ProtoReflect.Descriptor instead.
 func (*ObjectFacets) Descriptor() ([]byte, []int) {
-	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{24}
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ObjectFacets) GetStates() []ObjectState {
@@ -1969,7 +2137,7 @@ type ObjectTag struct {
 
 func (x *ObjectTag) Reset() {
 	*x = ObjectTag{}
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[25]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1981,7 +2149,7 @@ func (x *ObjectTag) String() string {
 func (*ObjectTag) ProtoMessage() {}
 
 func (x *ObjectTag) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[25]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1994,7 +2162,7 @@ func (x *ObjectTag) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObjectTag.ProtoReflect.Descriptor instead.
 func (*ObjectTag) Descriptor() ([]byte, []int) {
-	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{25}
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ObjectTag) GetKey() string {
@@ -2023,7 +2191,7 @@ type ObjectTagCount struct {
 
 func (x *ObjectTagCount) Reset() {
 	*x = ObjectTagCount{}
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[26]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2035,7 +2203,7 @@ func (x *ObjectTagCount) String() string {
 func (*ObjectTagCount) ProtoMessage() {}
 
 func (x *ObjectTagCount) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[26]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2048,7 +2216,7 @@ func (x *ObjectTagCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObjectTagCount.ProtoReflect.Descriptor instead.
 func (*ObjectTagCount) Descriptor() ([]byte, []int) {
-	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{26}
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ObjectTagCount) GetKey() string {
@@ -2082,7 +2250,7 @@ type CountObjectsRequest struct {
 
 func (x *CountObjectsRequest) Reset() {
 	*x = CountObjectsRequest{}
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[27]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2094,7 +2262,7 @@ func (x *CountObjectsRequest) String() string {
 func (*CountObjectsRequest) ProtoMessage() {}
 
 func (x *CountObjectsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[27]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2107,7 +2275,7 @@ func (x *CountObjectsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountObjectsRequest.ProtoReflect.Descriptor instead.
 func (*CountObjectsRequest) Descriptor() ([]byte, []int) {
-	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{27}
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *CountObjectsRequest) GetParent() string {
@@ -2134,7 +2302,7 @@ type CountObjectsResponse struct {
 
 func (x *CountObjectsResponse) Reset() {
 	*x = CountObjectsResponse{}
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[28]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2146,7 +2314,7 @@ func (x *CountObjectsResponse) String() string {
 func (*CountObjectsResponse) ProtoMessage() {}
 
 func (x *CountObjectsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_data_v1_object_service_proto_msgTypes[28]
+	mi := &file_paladin_data_v1_object_service_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2159,7 +2327,7 @@ func (x *CountObjectsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountObjectsResponse.ProtoReflect.Descriptor instead.
 func (*CountObjectsResponse) Descriptor() ([]byte, []int) {
-	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{28}
+	return file_paladin_data_v1_object_service_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *CountObjectsResponse) GetApproximateCount() int64 {
@@ -2214,7 +2382,16 @@ const file_paladin_data_v1_object_service_proto_rawDesc = "" +
 	"\bversions\x18\x01 \x03(\v2\x1e.paladin.data.v1.ObjectVersionR\bversions\x123\n" +
 	"\x04page\x18\x02 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04page\"6\n" +
 	"\x17GetObjectVersionRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"\xcb\x05\n" +
+	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"n\n" +
+	"\x1bRestoreObjectVersionRequest\x12\x1b\n" +
+	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x122\n" +
+	"\x10resource_version\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fresourceVersion\"\xad\x01\n" +
+	"\x1aDeleteObjectVersionRequest\x12\x1b\n" +
+	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x122\n" +
+	"\x10resource_version\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fresourceVersion\x12>\n" +
+	"\x1bbypass_governance_retention\x18\x03 \x01(\bR\x19bypassGovernanceRetention\"N\n" +
+	"\x1bDeleteObjectVersionResponse\x12/\n" +
+	"\x06object\x18\x01 \x01(\v2\x17.paladin.data.v1.ObjectR\x06object\"\xcb\x05\n" +
 	"\x13UploadObjectRequest\x12\x1f\n" +
 	"\x06parent\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06parent\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12*\n" +
@@ -2372,7 +2549,7 @@ const file_paladin_data_v1_object_service_proto_rawDesc = "" +
 	"\x1cOBJECT_CONTENT_CATEGORY_TEXT\x10\x04\x12\x1f\n" +
 	"\x1bOBJECT_CONTENT_CATEGORY_PDF\x10\x05\x12 \n" +
 	"\x1cOBJECT_CONTENT_CATEGORY_JSON\x10\x06\x12!\n" +
-	"\x1dOBJECT_CONTENT_CATEGORY_OTHER\x10\a2\xbc\f\n" +
+	"\x1dOBJECT_CONTENT_CATEGORY_OTHER\x10\a2\x97\x0e\n" +
 	"\rObjectService\x12[\n" +
 	"\fUploadObject\x12$.paladin.data.v1.UploadObjectRequest\x1a%.paladin.data.v1.UploadObjectResponse\x12a\n" +
 	"\x0eDownloadObject\x12&.paladin.data.v1.DownloadObjectRequest\x1a'.paladin.data.v1.DownloadObjectResponse\x12L\n" +
@@ -2387,7 +2564,9 @@ const file_paladin_data_v1_object_service_proto_rawDesc = "" +
 	"\vListObjects\x12#.paladin.data.v1.ListObjectsRequest\x1a$.paladin.data.v1.ListObjectsResponse\"\x03\x90\x02\x01\x12`\n" +
 	"\fCountObjects\x12$.paladin.data.v1.CountObjectsRequest\x1a%.paladin.data.v1.CountObjectsResponse\"\x03\x90\x02\x01\x12r\n" +
 	"\x12ListObjectVersions\x12*.paladin.data.v1.ListObjectVersionsRequest\x1a+.paladin.data.v1.ListObjectVersionsResponse\"\x03\x90\x02\x01\x12a\n" +
-	"\x10GetObjectVersion\x12(.paladin.data.v1.GetObjectVersionRequest\x1a\x1e.paladin.data.v1.ObjectVersion\"\x03\x90\x02\x01\x12g\n" +
+	"\x10GetObjectVersion\x12(.paladin.data.v1.GetObjectVersionRequest\x1a\x1e.paladin.data.v1.ObjectVersion\"\x03\x90\x02\x01\x12b\n" +
+	"\x14RestoreObjectVersion\x12,.paladin.data.v1.RestoreObjectVersionRequest\x1a\x17.paladin.data.v1.Object\"\x03\x90\x02\x02\x12u\n" +
+	"\x13DeleteObjectVersion\x12+.paladin.data.v1.DeleteObjectVersionRequest\x1a,.paladin.data.v1.DeleteObjectVersionResponse\"\x03\x90\x02\x02\x12g\n" +
 	"\x12SetObjectRetention\x12*.paladin.data.v1.SetObjectRetentionRequest\x1a .paladin.data.v1.ObjectLockState\"\x03\x90\x02\x02\x12g\n" +
 	"\x12SetObjectLegalHold\x12*.paladin.data.v1.SetObjectLegalHoldRequest\x1a .paladin.data.v1.ObjectLockState\"\x03\x90\x02\x02\x12]\n" +
 	"\rGetObjectLock\x12%.paladin.data.v1.GetObjectLockRequest\x1a .paladin.data.v1.ObjectLockState\"\x03\x90\x02\x01\x12V\n" +
@@ -2406,141 +2585,149 @@ func file_paladin_data_v1_object_service_proto_rawDescGZIP() []byte {
 }
 
 var file_paladin_data_v1_object_service_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_paladin_data_v1_object_service_proto_msgTypes = make([]protoimpl.MessageInfo, 37)
+var file_paladin_data_v1_object_service_proto_msgTypes = make([]protoimpl.MessageInfo, 40)
 var file_paladin_data_v1_object_service_proto_goTypes = []any{
-	(PresignTransport)(0),              // 0: paladin.data.v1.PresignTransport
-	(ObjectContentCategory)(0),         // 1: paladin.data.v1.ObjectContentCategory
-	(*ObjectVersion)(nil),              // 2: paladin.data.v1.ObjectVersion
-	(*ListObjectVersionsRequest)(nil),  // 3: paladin.data.v1.ListObjectVersionsRequest
-	(*ListObjectVersionsResponse)(nil), // 4: paladin.data.v1.ListObjectVersionsResponse
-	(*GetObjectVersionRequest)(nil),    // 5: paladin.data.v1.GetObjectVersionRequest
-	(*UploadObjectRequest)(nil),        // 6: paladin.data.v1.UploadObjectRequest
-	(*UploadObjectResponse)(nil),       // 7: paladin.data.v1.UploadObjectResponse
-	(*DownloadObjectRequest)(nil),      // 8: paladin.data.v1.DownloadObjectRequest
-	(*DownloadObjectResponse)(nil),     // 9: paladin.data.v1.DownloadObjectResponse
-	(*GetObjectRequest)(nil),           // 10: paladin.data.v1.GetObjectRequest
-	(*LookupObjectRequest)(nil),        // 11: paladin.data.v1.LookupObjectRequest
-	(*UpdateObjectRequest)(nil),        // 12: paladin.data.v1.UpdateObjectRequest
-	(*CompleteObjectRequest)(nil),      // 13: paladin.data.v1.CompleteObjectRequest
-	(*DeleteObjectRequest)(nil),        // 14: paladin.data.v1.DeleteObjectRequest
-	(*DeleteObjectResponse)(nil),       // 15: paladin.data.v1.DeleteObjectResponse
-	(*SetObjectRetentionRequest)(nil),  // 16: paladin.data.v1.SetObjectRetentionRequest
-	(*SetObjectLegalHoldRequest)(nil),  // 17: paladin.data.v1.SetObjectLegalHoldRequest
-	(*SetObjectTaintRequest)(nil),      // 18: paladin.data.v1.SetObjectTaintRequest
-	(*GetObjectLockRequest)(nil),       // 19: paladin.data.v1.GetObjectLockRequest
-	(*RestoreObjectRequest)(nil),       // 20: paladin.data.v1.RestoreObjectRequest
-	(*CopyObjectRequest)(nil),          // 21: paladin.data.v1.CopyObjectRequest
-	(*MetadataOverride)(nil),           // 22: paladin.data.v1.MetadataOverride
-	(*TagsOverride)(nil),               // 23: paladin.data.v1.TagsOverride
-	(*ListObjectsRequest)(nil),         // 24: paladin.data.v1.ListObjectsRequest
-	(*ListObjectsResponse)(nil),        // 25: paladin.data.v1.ListObjectsResponse
-	(*ObjectFacets)(nil),               // 26: paladin.data.v1.ObjectFacets
-	(*ObjectTag)(nil),                  // 27: paladin.data.v1.ObjectTag
-	(*ObjectTagCount)(nil),             // 28: paladin.data.v1.ObjectTagCount
-	(*CountObjectsRequest)(nil),        // 29: paladin.data.v1.CountObjectsRequest
-	(*CountObjectsResponse)(nil),       // 30: paladin.data.v1.CountObjectsResponse
-	nil,                                // 31: paladin.data.v1.ObjectVersion.MetadataEntry
-	nil,                                // 32: paladin.data.v1.ObjectVersion.TagsEntry
-	nil,                                // 33: paladin.data.v1.UploadObjectRequest.MetadataEntry
-	nil,                                // 34: paladin.data.v1.UploadObjectRequest.TagsEntry
-	nil,                                // 35: paladin.data.v1.UpdateObjectRequest.MetadataEntry
-	nil,                                // 36: paladin.data.v1.UpdateObjectRequest.TagsEntry
-	nil,                                // 37: paladin.data.v1.MetadataOverride.MetadataEntry
-	nil,                                // 38: paladin.data.v1.TagsOverride.TagsEntry
-	(*ChecksumDigest)(nil),             // 39: paladin.data.v1.ChecksumDigest
-	(*ObjectLockState)(nil),            // 40: paladin.data.v1.ObjectLockState
-	(*timestamppb.Timestamp)(nil),      // 41: google.protobuf.Timestamp
-	(*v1.PageRequest)(nil),             // 42: paladin.common.v1.PageRequest
-	(*v1.PageResponse)(nil),            // 43: paladin.common.v1.PageResponse
-	(v1.ChecksumAlgorithm)(0),          // 44: paladin.common.v1.ChecksumAlgorithm
-	(*Object)(nil),                     // 45: paladin.data.v1.Object
-	(*v1.PresignedUrl)(nil),            // 46: paladin.common.v1.PresignedUrl
-	(v1.CompletionMode)(0),             // 47: paladin.common.v1.CompletionMode
-	(*durationpb.Duration)(nil),        // 48: google.protobuf.Duration
-	(*fieldmaskpb.FieldMask)(nil),      // 49: google.protobuf.FieldMask
-	(TaintSignal)(0),                   // 50: paladin.data.v1.TaintSignal
-	(v1.SortOrder)(0),                  // 51: paladin.common.v1.SortOrder
-	(*v1.FacetCount)(nil),              // 52: paladin.common.v1.FacetCount
-	(ObjectState)(0),                   // 53: paladin.data.v1.ObjectState
+	(PresignTransport)(0),               // 0: paladin.data.v1.PresignTransport
+	(ObjectContentCategory)(0),          // 1: paladin.data.v1.ObjectContentCategory
+	(*ObjectVersion)(nil),               // 2: paladin.data.v1.ObjectVersion
+	(*ListObjectVersionsRequest)(nil),   // 3: paladin.data.v1.ListObjectVersionsRequest
+	(*ListObjectVersionsResponse)(nil),  // 4: paladin.data.v1.ListObjectVersionsResponse
+	(*GetObjectVersionRequest)(nil),     // 5: paladin.data.v1.GetObjectVersionRequest
+	(*RestoreObjectVersionRequest)(nil), // 6: paladin.data.v1.RestoreObjectVersionRequest
+	(*DeleteObjectVersionRequest)(nil),  // 7: paladin.data.v1.DeleteObjectVersionRequest
+	(*DeleteObjectVersionResponse)(nil), // 8: paladin.data.v1.DeleteObjectVersionResponse
+	(*UploadObjectRequest)(nil),         // 9: paladin.data.v1.UploadObjectRequest
+	(*UploadObjectResponse)(nil),        // 10: paladin.data.v1.UploadObjectResponse
+	(*DownloadObjectRequest)(nil),       // 11: paladin.data.v1.DownloadObjectRequest
+	(*DownloadObjectResponse)(nil),      // 12: paladin.data.v1.DownloadObjectResponse
+	(*GetObjectRequest)(nil),            // 13: paladin.data.v1.GetObjectRequest
+	(*LookupObjectRequest)(nil),         // 14: paladin.data.v1.LookupObjectRequest
+	(*UpdateObjectRequest)(nil),         // 15: paladin.data.v1.UpdateObjectRequest
+	(*CompleteObjectRequest)(nil),       // 16: paladin.data.v1.CompleteObjectRequest
+	(*DeleteObjectRequest)(nil),         // 17: paladin.data.v1.DeleteObjectRequest
+	(*DeleteObjectResponse)(nil),        // 18: paladin.data.v1.DeleteObjectResponse
+	(*SetObjectRetentionRequest)(nil),   // 19: paladin.data.v1.SetObjectRetentionRequest
+	(*SetObjectLegalHoldRequest)(nil),   // 20: paladin.data.v1.SetObjectLegalHoldRequest
+	(*SetObjectTaintRequest)(nil),       // 21: paladin.data.v1.SetObjectTaintRequest
+	(*GetObjectLockRequest)(nil),        // 22: paladin.data.v1.GetObjectLockRequest
+	(*RestoreObjectRequest)(nil),        // 23: paladin.data.v1.RestoreObjectRequest
+	(*CopyObjectRequest)(nil),           // 24: paladin.data.v1.CopyObjectRequest
+	(*MetadataOverride)(nil),            // 25: paladin.data.v1.MetadataOverride
+	(*TagsOverride)(nil),                // 26: paladin.data.v1.TagsOverride
+	(*ListObjectsRequest)(nil),          // 27: paladin.data.v1.ListObjectsRequest
+	(*ListObjectsResponse)(nil),         // 28: paladin.data.v1.ListObjectsResponse
+	(*ObjectFacets)(nil),                // 29: paladin.data.v1.ObjectFacets
+	(*ObjectTag)(nil),                   // 30: paladin.data.v1.ObjectTag
+	(*ObjectTagCount)(nil),              // 31: paladin.data.v1.ObjectTagCount
+	(*CountObjectsRequest)(nil),         // 32: paladin.data.v1.CountObjectsRequest
+	(*CountObjectsResponse)(nil),        // 33: paladin.data.v1.CountObjectsResponse
+	nil,                                 // 34: paladin.data.v1.ObjectVersion.MetadataEntry
+	nil,                                 // 35: paladin.data.v1.ObjectVersion.TagsEntry
+	nil,                                 // 36: paladin.data.v1.UploadObjectRequest.MetadataEntry
+	nil,                                 // 37: paladin.data.v1.UploadObjectRequest.TagsEntry
+	nil,                                 // 38: paladin.data.v1.UpdateObjectRequest.MetadataEntry
+	nil,                                 // 39: paladin.data.v1.UpdateObjectRequest.TagsEntry
+	nil,                                 // 40: paladin.data.v1.MetadataOverride.MetadataEntry
+	nil,                                 // 41: paladin.data.v1.TagsOverride.TagsEntry
+	(*ChecksumDigest)(nil),              // 42: paladin.data.v1.ChecksumDigest
+	(*ObjectLockState)(nil),             // 43: paladin.data.v1.ObjectLockState
+	(*timestamppb.Timestamp)(nil),       // 44: google.protobuf.Timestamp
+	(*v1.PageRequest)(nil),              // 45: paladin.common.v1.PageRequest
+	(*v1.PageResponse)(nil),             // 46: paladin.common.v1.PageResponse
+	(*Object)(nil),                      // 47: paladin.data.v1.Object
+	(v1.ChecksumAlgorithm)(0),           // 48: paladin.common.v1.ChecksumAlgorithm
+	(*v1.PresignedUrl)(nil),             // 49: paladin.common.v1.PresignedUrl
+	(v1.CompletionMode)(0),              // 50: paladin.common.v1.CompletionMode
+	(*durationpb.Duration)(nil),         // 51: google.protobuf.Duration
+	(*fieldmaskpb.FieldMask)(nil),       // 52: google.protobuf.FieldMask
+	(TaintSignal)(0),                    // 53: paladin.data.v1.TaintSignal
+	(v1.SortOrder)(0),                   // 54: paladin.common.v1.SortOrder
+	(*v1.FacetCount)(nil),               // 55: paladin.common.v1.FacetCount
+	(ObjectState)(0),                    // 56: paladin.data.v1.ObjectState
 }
 var file_paladin_data_v1_object_service_proto_depIdxs = []int32{
-	39, // 0: paladin.data.v1.ObjectVersion.checksum:type_name -> paladin.data.v1.ChecksumDigest
-	31, // 1: paladin.data.v1.ObjectVersion.metadata:type_name -> paladin.data.v1.ObjectVersion.MetadataEntry
-	32, // 2: paladin.data.v1.ObjectVersion.tags:type_name -> paladin.data.v1.ObjectVersion.TagsEntry
-	40, // 3: paladin.data.v1.ObjectVersion.lock:type_name -> paladin.data.v1.ObjectLockState
-	41, // 4: paladin.data.v1.ObjectVersion.created_at:type_name -> google.protobuf.Timestamp
-	42, // 5: paladin.data.v1.ListObjectVersionsRequest.page:type_name -> paladin.common.v1.PageRequest
+	42, // 0: paladin.data.v1.ObjectVersion.checksum:type_name -> paladin.data.v1.ChecksumDigest
+	34, // 1: paladin.data.v1.ObjectVersion.metadata:type_name -> paladin.data.v1.ObjectVersion.MetadataEntry
+	35, // 2: paladin.data.v1.ObjectVersion.tags:type_name -> paladin.data.v1.ObjectVersion.TagsEntry
+	43, // 3: paladin.data.v1.ObjectVersion.lock:type_name -> paladin.data.v1.ObjectLockState
+	44, // 4: paladin.data.v1.ObjectVersion.created_at:type_name -> google.protobuf.Timestamp
+	45, // 5: paladin.data.v1.ListObjectVersionsRequest.page:type_name -> paladin.common.v1.PageRequest
 	2,  // 6: paladin.data.v1.ListObjectVersionsResponse.versions:type_name -> paladin.data.v1.ObjectVersion
-	43, // 7: paladin.data.v1.ListObjectVersionsResponse.page:type_name -> paladin.common.v1.PageResponse
-	44, // 8: paladin.data.v1.UploadObjectRequest.checksum_algorithm:type_name -> paladin.common.v1.ChecksumAlgorithm
-	33, // 9: paladin.data.v1.UploadObjectRequest.metadata:type_name -> paladin.data.v1.UploadObjectRequest.MetadataEntry
-	34, // 10: paladin.data.v1.UploadObjectRequest.tags:type_name -> paladin.data.v1.UploadObjectRequest.TagsEntry
-	0,  // 11: paladin.data.v1.UploadObjectRequest.transport:type_name -> paladin.data.v1.PresignTransport
-	45, // 12: paladin.data.v1.UploadObjectResponse.object:type_name -> paladin.data.v1.Object
-	46, // 13: paladin.data.v1.UploadObjectResponse.upload_url:type_name -> paladin.common.v1.PresignedUrl
-	47, // 14: paladin.data.v1.UploadObjectResponse.completion_mode:type_name -> paladin.common.v1.CompletionMode
-	48, // 15: paladin.data.v1.DownloadObjectRequest.ttl:type_name -> google.protobuf.Duration
-	45, // 16: paladin.data.v1.DownloadObjectResponse.object:type_name -> paladin.data.v1.Object
-	46, // 17: paladin.data.v1.DownloadObjectResponse.download_url:type_name -> paladin.common.v1.PresignedUrl
-	49, // 18: paladin.data.v1.UpdateObjectRequest.update_mask:type_name -> google.protobuf.FieldMask
-	35, // 19: paladin.data.v1.UpdateObjectRequest.metadata:type_name -> paladin.data.v1.UpdateObjectRequest.MetadataEntry
-	36, // 20: paladin.data.v1.UpdateObjectRequest.tags:type_name -> paladin.data.v1.UpdateObjectRequest.TagsEntry
-	45, // 21: paladin.data.v1.DeleteObjectResponse.object:type_name -> paladin.data.v1.Object
-	41, // 22: paladin.data.v1.SetObjectRetentionRequest.retain_until:type_name -> google.protobuf.Timestamp
-	50, // 23: paladin.data.v1.SetObjectTaintRequest.signals:type_name -> paladin.data.v1.TaintSignal
-	22, // 24: paladin.data.v1.CopyObjectRequest.metadata_override:type_name -> paladin.data.v1.MetadataOverride
-	23, // 25: paladin.data.v1.CopyObjectRequest.tags_override:type_name -> paladin.data.v1.TagsOverride
-	37, // 26: paladin.data.v1.MetadataOverride.metadata:type_name -> paladin.data.v1.MetadataOverride.MetadataEntry
-	38, // 27: paladin.data.v1.TagsOverride.tags:type_name -> paladin.data.v1.TagsOverride.TagsEntry
-	42, // 28: paladin.data.v1.ListObjectsRequest.page:type_name -> paladin.common.v1.PageRequest
-	51, // 29: paladin.data.v1.ListObjectsRequest.sort_order:type_name -> paladin.common.v1.SortOrder
-	26, // 30: paladin.data.v1.ListObjectsRequest.facets:type_name -> paladin.data.v1.ObjectFacets
-	45, // 31: paladin.data.v1.ListObjectsResponse.objects:type_name -> paladin.data.v1.Object
-	43, // 32: paladin.data.v1.ListObjectsResponse.page:type_name -> paladin.common.v1.PageResponse
-	52, // 33: paladin.data.v1.ListObjectsResponse.facet_counts:type_name -> paladin.common.v1.FacetCount
-	28, // 34: paladin.data.v1.ListObjectsResponse.tag_counts:type_name -> paladin.data.v1.ObjectTagCount
-	53, // 35: paladin.data.v1.ObjectFacets.states:type_name -> paladin.data.v1.ObjectState
-	1,  // 36: paladin.data.v1.ObjectFacets.content_categories:type_name -> paladin.data.v1.ObjectContentCategory
-	27, // 37: paladin.data.v1.ObjectFacets.tags:type_name -> paladin.data.v1.ObjectTag
-	6,  // 38: paladin.data.v1.ObjectService.UploadObject:input_type -> paladin.data.v1.UploadObjectRequest
-	8,  // 39: paladin.data.v1.ObjectService.DownloadObject:input_type -> paladin.data.v1.DownloadObjectRequest
-	10, // 40: paladin.data.v1.ObjectService.GetObject:input_type -> paladin.data.v1.GetObjectRequest
-	11, // 41: paladin.data.v1.ObjectService.LookupObject:input_type -> paladin.data.v1.LookupObjectRequest
-	12, // 42: paladin.data.v1.ObjectService.UpdateObject:input_type -> paladin.data.v1.UpdateObjectRequest
-	13, // 43: paladin.data.v1.ObjectService.CompleteObject:input_type -> paladin.data.v1.CompleteObjectRequest
-	14, // 44: paladin.data.v1.ObjectService.DeleteObject:input_type -> paladin.data.v1.DeleteObjectRequest
-	20, // 45: paladin.data.v1.ObjectService.RestoreObject:input_type -> paladin.data.v1.RestoreObjectRequest
-	21, // 46: paladin.data.v1.ObjectService.CopyObject:input_type -> paladin.data.v1.CopyObjectRequest
-	24, // 47: paladin.data.v1.ObjectService.ListObjects:input_type -> paladin.data.v1.ListObjectsRequest
-	29, // 48: paladin.data.v1.ObjectService.CountObjects:input_type -> paladin.data.v1.CountObjectsRequest
-	3,  // 49: paladin.data.v1.ObjectService.ListObjectVersions:input_type -> paladin.data.v1.ListObjectVersionsRequest
-	5,  // 50: paladin.data.v1.ObjectService.GetObjectVersion:input_type -> paladin.data.v1.GetObjectVersionRequest
-	16, // 51: paladin.data.v1.ObjectService.SetObjectRetention:input_type -> paladin.data.v1.SetObjectRetentionRequest
-	17, // 52: paladin.data.v1.ObjectService.SetObjectLegalHold:input_type -> paladin.data.v1.SetObjectLegalHoldRequest
-	19, // 53: paladin.data.v1.ObjectService.GetObjectLock:input_type -> paladin.data.v1.GetObjectLockRequest
-	18, // 54: paladin.data.v1.ObjectService.SetObjectTaint:input_type -> paladin.data.v1.SetObjectTaintRequest
-	7,  // 55: paladin.data.v1.ObjectService.UploadObject:output_type -> paladin.data.v1.UploadObjectResponse
-	9,  // 56: paladin.data.v1.ObjectService.DownloadObject:output_type -> paladin.data.v1.DownloadObjectResponse
-	45, // 57: paladin.data.v1.ObjectService.GetObject:output_type -> paladin.data.v1.Object
-	45, // 58: paladin.data.v1.ObjectService.LookupObject:output_type -> paladin.data.v1.Object
-	45, // 59: paladin.data.v1.ObjectService.UpdateObject:output_type -> paladin.data.v1.Object
-	45, // 60: paladin.data.v1.ObjectService.CompleteObject:output_type -> paladin.data.v1.Object
-	15, // 61: paladin.data.v1.ObjectService.DeleteObject:output_type -> paladin.data.v1.DeleteObjectResponse
-	45, // 62: paladin.data.v1.ObjectService.RestoreObject:output_type -> paladin.data.v1.Object
-	45, // 63: paladin.data.v1.ObjectService.CopyObject:output_type -> paladin.data.v1.Object
-	25, // 64: paladin.data.v1.ObjectService.ListObjects:output_type -> paladin.data.v1.ListObjectsResponse
-	30, // 65: paladin.data.v1.ObjectService.CountObjects:output_type -> paladin.data.v1.CountObjectsResponse
-	4,  // 66: paladin.data.v1.ObjectService.ListObjectVersions:output_type -> paladin.data.v1.ListObjectVersionsResponse
-	2,  // 67: paladin.data.v1.ObjectService.GetObjectVersion:output_type -> paladin.data.v1.ObjectVersion
-	40, // 68: paladin.data.v1.ObjectService.SetObjectRetention:output_type -> paladin.data.v1.ObjectLockState
-	40, // 69: paladin.data.v1.ObjectService.SetObjectLegalHold:output_type -> paladin.data.v1.ObjectLockState
-	40, // 70: paladin.data.v1.ObjectService.GetObjectLock:output_type -> paladin.data.v1.ObjectLockState
-	45, // 71: paladin.data.v1.ObjectService.SetObjectTaint:output_type -> paladin.data.v1.Object
-	55, // [55:72] is the sub-list for method output_type
-	38, // [38:55] is the sub-list for method input_type
-	38, // [38:38] is the sub-list for extension type_name
-	38, // [38:38] is the sub-list for extension extendee
-	0,  // [0:38] is the sub-list for field type_name
+	46, // 7: paladin.data.v1.ListObjectVersionsResponse.page:type_name -> paladin.common.v1.PageResponse
+	47, // 8: paladin.data.v1.DeleteObjectVersionResponse.object:type_name -> paladin.data.v1.Object
+	48, // 9: paladin.data.v1.UploadObjectRequest.checksum_algorithm:type_name -> paladin.common.v1.ChecksumAlgorithm
+	36, // 10: paladin.data.v1.UploadObjectRequest.metadata:type_name -> paladin.data.v1.UploadObjectRequest.MetadataEntry
+	37, // 11: paladin.data.v1.UploadObjectRequest.tags:type_name -> paladin.data.v1.UploadObjectRequest.TagsEntry
+	0,  // 12: paladin.data.v1.UploadObjectRequest.transport:type_name -> paladin.data.v1.PresignTransport
+	47, // 13: paladin.data.v1.UploadObjectResponse.object:type_name -> paladin.data.v1.Object
+	49, // 14: paladin.data.v1.UploadObjectResponse.upload_url:type_name -> paladin.common.v1.PresignedUrl
+	50, // 15: paladin.data.v1.UploadObjectResponse.completion_mode:type_name -> paladin.common.v1.CompletionMode
+	51, // 16: paladin.data.v1.DownloadObjectRequest.ttl:type_name -> google.protobuf.Duration
+	47, // 17: paladin.data.v1.DownloadObjectResponse.object:type_name -> paladin.data.v1.Object
+	49, // 18: paladin.data.v1.DownloadObjectResponse.download_url:type_name -> paladin.common.v1.PresignedUrl
+	52, // 19: paladin.data.v1.UpdateObjectRequest.update_mask:type_name -> google.protobuf.FieldMask
+	38, // 20: paladin.data.v1.UpdateObjectRequest.metadata:type_name -> paladin.data.v1.UpdateObjectRequest.MetadataEntry
+	39, // 21: paladin.data.v1.UpdateObjectRequest.tags:type_name -> paladin.data.v1.UpdateObjectRequest.TagsEntry
+	47, // 22: paladin.data.v1.DeleteObjectResponse.object:type_name -> paladin.data.v1.Object
+	44, // 23: paladin.data.v1.SetObjectRetentionRequest.retain_until:type_name -> google.protobuf.Timestamp
+	53, // 24: paladin.data.v1.SetObjectTaintRequest.signals:type_name -> paladin.data.v1.TaintSignal
+	25, // 25: paladin.data.v1.CopyObjectRequest.metadata_override:type_name -> paladin.data.v1.MetadataOverride
+	26, // 26: paladin.data.v1.CopyObjectRequest.tags_override:type_name -> paladin.data.v1.TagsOverride
+	40, // 27: paladin.data.v1.MetadataOverride.metadata:type_name -> paladin.data.v1.MetadataOverride.MetadataEntry
+	41, // 28: paladin.data.v1.TagsOverride.tags:type_name -> paladin.data.v1.TagsOverride.TagsEntry
+	45, // 29: paladin.data.v1.ListObjectsRequest.page:type_name -> paladin.common.v1.PageRequest
+	54, // 30: paladin.data.v1.ListObjectsRequest.sort_order:type_name -> paladin.common.v1.SortOrder
+	29, // 31: paladin.data.v1.ListObjectsRequest.facets:type_name -> paladin.data.v1.ObjectFacets
+	47, // 32: paladin.data.v1.ListObjectsResponse.objects:type_name -> paladin.data.v1.Object
+	46, // 33: paladin.data.v1.ListObjectsResponse.page:type_name -> paladin.common.v1.PageResponse
+	55, // 34: paladin.data.v1.ListObjectsResponse.facet_counts:type_name -> paladin.common.v1.FacetCount
+	31, // 35: paladin.data.v1.ListObjectsResponse.tag_counts:type_name -> paladin.data.v1.ObjectTagCount
+	56, // 36: paladin.data.v1.ObjectFacets.states:type_name -> paladin.data.v1.ObjectState
+	1,  // 37: paladin.data.v1.ObjectFacets.content_categories:type_name -> paladin.data.v1.ObjectContentCategory
+	30, // 38: paladin.data.v1.ObjectFacets.tags:type_name -> paladin.data.v1.ObjectTag
+	9,  // 39: paladin.data.v1.ObjectService.UploadObject:input_type -> paladin.data.v1.UploadObjectRequest
+	11, // 40: paladin.data.v1.ObjectService.DownloadObject:input_type -> paladin.data.v1.DownloadObjectRequest
+	13, // 41: paladin.data.v1.ObjectService.GetObject:input_type -> paladin.data.v1.GetObjectRequest
+	14, // 42: paladin.data.v1.ObjectService.LookupObject:input_type -> paladin.data.v1.LookupObjectRequest
+	15, // 43: paladin.data.v1.ObjectService.UpdateObject:input_type -> paladin.data.v1.UpdateObjectRequest
+	16, // 44: paladin.data.v1.ObjectService.CompleteObject:input_type -> paladin.data.v1.CompleteObjectRequest
+	17, // 45: paladin.data.v1.ObjectService.DeleteObject:input_type -> paladin.data.v1.DeleteObjectRequest
+	23, // 46: paladin.data.v1.ObjectService.RestoreObject:input_type -> paladin.data.v1.RestoreObjectRequest
+	24, // 47: paladin.data.v1.ObjectService.CopyObject:input_type -> paladin.data.v1.CopyObjectRequest
+	27, // 48: paladin.data.v1.ObjectService.ListObjects:input_type -> paladin.data.v1.ListObjectsRequest
+	32, // 49: paladin.data.v1.ObjectService.CountObjects:input_type -> paladin.data.v1.CountObjectsRequest
+	3,  // 50: paladin.data.v1.ObjectService.ListObjectVersions:input_type -> paladin.data.v1.ListObjectVersionsRequest
+	5,  // 51: paladin.data.v1.ObjectService.GetObjectVersion:input_type -> paladin.data.v1.GetObjectVersionRequest
+	6,  // 52: paladin.data.v1.ObjectService.RestoreObjectVersion:input_type -> paladin.data.v1.RestoreObjectVersionRequest
+	7,  // 53: paladin.data.v1.ObjectService.DeleteObjectVersion:input_type -> paladin.data.v1.DeleteObjectVersionRequest
+	19, // 54: paladin.data.v1.ObjectService.SetObjectRetention:input_type -> paladin.data.v1.SetObjectRetentionRequest
+	20, // 55: paladin.data.v1.ObjectService.SetObjectLegalHold:input_type -> paladin.data.v1.SetObjectLegalHoldRequest
+	22, // 56: paladin.data.v1.ObjectService.GetObjectLock:input_type -> paladin.data.v1.GetObjectLockRequest
+	21, // 57: paladin.data.v1.ObjectService.SetObjectTaint:input_type -> paladin.data.v1.SetObjectTaintRequest
+	10, // 58: paladin.data.v1.ObjectService.UploadObject:output_type -> paladin.data.v1.UploadObjectResponse
+	12, // 59: paladin.data.v1.ObjectService.DownloadObject:output_type -> paladin.data.v1.DownloadObjectResponse
+	47, // 60: paladin.data.v1.ObjectService.GetObject:output_type -> paladin.data.v1.Object
+	47, // 61: paladin.data.v1.ObjectService.LookupObject:output_type -> paladin.data.v1.Object
+	47, // 62: paladin.data.v1.ObjectService.UpdateObject:output_type -> paladin.data.v1.Object
+	47, // 63: paladin.data.v1.ObjectService.CompleteObject:output_type -> paladin.data.v1.Object
+	18, // 64: paladin.data.v1.ObjectService.DeleteObject:output_type -> paladin.data.v1.DeleteObjectResponse
+	47, // 65: paladin.data.v1.ObjectService.RestoreObject:output_type -> paladin.data.v1.Object
+	47, // 66: paladin.data.v1.ObjectService.CopyObject:output_type -> paladin.data.v1.Object
+	28, // 67: paladin.data.v1.ObjectService.ListObjects:output_type -> paladin.data.v1.ListObjectsResponse
+	33, // 68: paladin.data.v1.ObjectService.CountObjects:output_type -> paladin.data.v1.CountObjectsResponse
+	4,  // 69: paladin.data.v1.ObjectService.ListObjectVersions:output_type -> paladin.data.v1.ListObjectVersionsResponse
+	2,  // 70: paladin.data.v1.ObjectService.GetObjectVersion:output_type -> paladin.data.v1.ObjectVersion
+	47, // 71: paladin.data.v1.ObjectService.RestoreObjectVersion:output_type -> paladin.data.v1.Object
+	8,  // 72: paladin.data.v1.ObjectService.DeleteObjectVersion:output_type -> paladin.data.v1.DeleteObjectVersionResponse
+	43, // 73: paladin.data.v1.ObjectService.SetObjectRetention:output_type -> paladin.data.v1.ObjectLockState
+	43, // 74: paladin.data.v1.ObjectService.SetObjectLegalHold:output_type -> paladin.data.v1.ObjectLockState
+	43, // 75: paladin.data.v1.ObjectService.GetObjectLock:output_type -> paladin.data.v1.ObjectLockState
+	47, // 76: paladin.data.v1.ObjectService.SetObjectTaint:output_type -> paladin.data.v1.Object
+	58, // [58:77] is the sub-list for method output_type
+	39, // [39:58] is the sub-list for method input_type
+	39, // [39:39] is the sub-list for extension type_name
+	39, // [39:39] is the sub-list for extension extendee
+	0,  // [0:39] is the sub-list for field type_name
 }
 
 func init() { file_paladin_data_v1_object_service_proto_init() }
@@ -2549,14 +2736,14 @@ func file_paladin_data_v1_object_service_proto_init() {
 		return
 	}
 	file_paladin_data_v1_types_proto_init()
-	file_paladin_data_v1_object_service_proto_msgTypes[19].OneofWrappers = []any{}
+	file_paladin_data_v1_object_service_proto_msgTypes[22].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_paladin_data_v1_object_service_proto_rawDesc), len(file_paladin_data_v1_object_service_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   37,
+			NumMessages:   40,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

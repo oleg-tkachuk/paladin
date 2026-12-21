@@ -114,6 +114,30 @@ class GetObjectVersionRequest(_message.Message):
     name: str
     def __init__(self, name: _Optional[str] = ...) -> None: ...
 
+class RestoreObjectVersionRequest(_message.Message):
+    __slots__ = ("name", "resource_version")
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    RESOURCE_VERSION_FIELD_NUMBER: _ClassVar[int]
+    name: str
+    resource_version: str
+    def __init__(self, name: _Optional[str] = ..., resource_version: _Optional[str] = ...) -> None: ...
+
+class DeleteObjectVersionRequest(_message.Message):
+    __slots__ = ("name", "resource_version", "bypass_governance_retention")
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    RESOURCE_VERSION_FIELD_NUMBER: _ClassVar[int]
+    BYPASS_GOVERNANCE_RETENTION_FIELD_NUMBER: _ClassVar[int]
+    name: str
+    resource_version: str
+    bypass_governance_retention: bool
+    def __init__(self, name: _Optional[str] = ..., resource_version: _Optional[str] = ..., bypass_governance_retention: _Optional[bool] = ...) -> None: ...
+
+class DeleteObjectVersionResponse(_message.Message):
+    __slots__ = ("object",)
+    OBJECT_FIELD_NUMBER: _ClassVar[int]
+    object: _types_pb2.Object
+    def __init__(self, object: _Optional[_Union[_types_pb2.Object, _Mapping]] = ...) -> None: ...
+
 class UploadObjectRequest(_message.Message):
     __slots__ = ("parent", "key", "content_type", "size_hint_bytes", "checksum_algorithm", "metadata", "tags", "external_ref", "transport", "idempotency_key", "checksum_value")
     class MetadataEntry(_message.Message):

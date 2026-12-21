@@ -55,6 +55,12 @@ func (f failingHandler) RestoreObject(context.Context, string, string, string) (
 func (f failingHandler) CopyObject(context.Context, objecth.CopyObjectInput) (*objecth.Object, error) {
 	return nil, f.err
 }
+func (f failingHandler) RestoreObjectVersion(context.Context, string, string) (*objecth.Object, error) {
+	return nil, f.err
+}
+func (f failingHandler) DeleteObjectVersion(context.Context, string, string, bool) (*objecth.Object, error) {
+	return nil, f.err
+}
 
 type failingVersions struct{ err error }
 
@@ -204,6 +210,18 @@ func TestHandlerErrorsReachTheCaller(t *testing.T) {
 		}},
 		{"DeleteObject", func() error {
 			_, err := s.DeleteObject(ctx, &pb.DeleteObjectRequest{Name: objName})
+			return err
+		}},
+		{"RestoreObjectVersion", func() error {
+			_, err := s.RestoreObjectVersion(ctx, &pb.RestoreObjectVersionRequest{
+				Name: objName + "/versions/44444444-4444-4444-4444-444444444444", ResourceVersion: "1",
+			})
+			return err
+		}},
+		{"DeleteObjectVersion", func() error {
+			_, err := s.DeleteObjectVersion(ctx, &pb.DeleteObjectVersionRequest{
+				Name: objName + "/versions/44444444-4444-4444-4444-444444444444", ResourceVersion: "1",
+			})
 			return err
 		}},
 	}
@@ -378,6 +396,14 @@ func (c *countingHandler) RestoreObject(context.Context, string, string, string)
 	return &objecth.Object{}, nil
 }
 func (c *countingHandler) CopyObject(context.Context, objecth.CopyObjectInput) (*objecth.Object, error) {
+	c.n++
+	return &objecth.Object{}, nil
+}
+func (c *countingHandler) RestoreObjectVersion(context.Context, string, string) (*objecth.Object, error) {
+	c.n++
+	return &objecth.Object{}, nil
+}
+func (c *countingHandler) DeleteObjectVersion(context.Context, string, string, bool) (*objecth.Object, error) {
 	c.n++
 	return &objecth.Object{}, nil
 }

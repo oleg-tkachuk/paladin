@@ -177,7 +177,12 @@ in a bucket with versioning off is refused `already_exists`.
 `DownloadObject` and `PresignDownload` take a `version_id` to read an older
 version's bytes, authorized as a read of the object; a version whose
 `has_bytes` is false, such as a delete marker, answers `not_found`.
-Deleting one version or restoring an older one is planned work — see
+`RestoreObjectVersion` makes a version with bytes current again, authorized
+as a write of the object; `DeleteObjectVersion` deletes one version and its
+bytes, authorized as a delete and refused by the version's lock as
+`DeleteObject` is. Both take the object's `resource_version`, and
+`Object.current_version_id` names the version the object reads as.
+Accounting for every version's bytes is planned work — see
 [BACKLOG.md, "Object versions keep their own bytes"](../../BACKLOG.md#object-versions-keep-their-own-bytes).
 
 ### Share links are redeemed on their own host

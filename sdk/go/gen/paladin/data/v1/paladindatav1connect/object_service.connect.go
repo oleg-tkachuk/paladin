@@ -56,6 +56,12 @@ const (
 	// ObjectServiceGetObjectVersionProcedure is the procedure name of the ObjectService's
 	// GetObjectVersion RPC.
 	ObjectServiceGetObjectVersionProcedure = "/paladin.data.v1.ObjectService/GetObjectVersion"
+	// ObjectServiceRestoreObjectVersionProcedure is the procedure name of the ObjectService's
+	// RestoreObjectVersion RPC.
+	ObjectServiceRestoreObjectVersionProcedure = "/paladin.data.v1.ObjectService/RestoreObjectVersion"
+	// ObjectServiceDeleteObjectVersionProcedure is the procedure name of the ObjectService's
+	// DeleteObjectVersion RPC.
+	ObjectServiceDeleteObjectVersionProcedure = "/paladin.data.v1.ObjectService/DeleteObjectVersion"
 	// ObjectServiceSetObjectRetentionProcedure is the procedure name of the ObjectService's
 	// SetObjectRetention RPC.
 	ObjectServiceSetObjectRetentionProcedure = "/paladin.data.v1.ObjectService/SetObjectRetention"
@@ -171,6 +177,22 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
+	objectServiceRestoreObjectVersionSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_paladin_data_v1_object_service_proto.Services().ByName("ObjectService").Methods().ByName("RestoreObjectVersion"),
+			Procedure:        ObjectServiceRestoreObjectVersionProcedure,
+			IdempotencyLevel: connect.IdempotencyIdempotent,
+		}
+	})
+	objectServiceDeleteObjectVersionSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_paladin_data_v1_object_service_proto.Services().ByName("ObjectService").Methods().ByName("DeleteObjectVersion"),
+			Procedure:        ObjectServiceDeleteObjectVersionProcedure,
+			IdempotencyLevel: connect.IdempotencyIdempotent,
+		}
+	})
 	objectServiceSetObjectRetentionSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -254,14 +276,26 @@ type ObjectServiceClient interface {
 	// accepts, without paging the rows.
 	CountObjects(context.Context, *v1.CountObjectsRequest) (*v1.CountObjectsResponse, error)
 	// ─── Versioning (opt-in per bucket) ──────────────────────────────────────
-	// ListObjectVersions returns the immutable history of an object. Empty
-	// when the parent bucket has versioning disabled. A version records its
-	// metadata, not bytes of its own: an object serves only its latest bytes,
-	// and no RPC restores an older version's content (BACKLOG.md, "Object
-	// versions keep their own bytes").
+	// ListObjectVersions returns the history of an object, newest first. Empty
+	// when the parent bucket has versioning disabled. A version with has_bytes
+	// keeps bytes of its own (ADR-0054): DownloadObject reads them by
+	// version_id, and RestoreObjectVersion makes them the object's again.
 	ListObjectVersions(context.Context, *v1.ListObjectVersionsRequest) (*v1.ListObjectVersionsResponse, error)
 	// GetObjectVersion fetches metadata for a specific version.
 	GetObjectVersion(context.Context, *v1.GetObjectVersionRequest) (*v1.ObjectVersion, error)
+	// RestoreObjectVersion makes a version with bytes the object's current one
+	// again (ADR-0054): the object serves that version's bytes and content,
+	// and no bytes are copied. Authorized as a write of the object. A delete
+	// marker, a version without bytes, or an object in the trash is
+	// FAILED_PRECONDITION; Object Lock does not block it.
+	RestoreObjectVersion(context.Context, *v1.RestoreObjectVersionRequest) (*v1.Object, error)
+	// DeleteObjectVersion removes one version and its bytes (ADR-0054).
+	// Deleting the current version makes the newest remaining version with
+	// bytes current. Authorized as a delete of the object, and refused by a
+	// version's Object Lock as DeleteObject is. The object's last version with
+	// bytes is removed with DeleteObject, and a delete marker with
+	// RestoreObject: both are FAILED_PRECONDITION here.
+	DeleteObjectVersion(context.Context, *v1.DeleteObjectVersionRequest) (*v1.DeleteObjectVersionResponse, error)
 	// ─── Object Lock (ADR-0013) ──────────────────────────────────────────────
 	//
 	// Retention and legal hold are separate operations because their rules
@@ -347,14 +381,26 @@ type ObjectServiceHandler interface {
 	// accepts, without paging the rows.
 	CountObjects(context.Context, *v1.CountObjectsRequest) (*v1.CountObjectsResponse, error)
 	// ─── Versioning (opt-in per bucket) ──────────────────────────────────────
-	// ListObjectVersions returns the immutable history of an object. Empty
-	// when the parent bucket has versioning disabled. A version records its
-	// metadata, not bytes of its own: an object serves only its latest bytes,
-	// and no RPC restores an older version's content (BACKLOG.md, "Object
-	// versions keep their own bytes").
+	// ListObjectVersions returns the history of an object, newest first. Empty
+	// when the parent bucket has versioning disabled. A version with has_bytes
+	// keeps bytes of its own (ADR-0054): DownloadObject reads them by
+	// version_id, and RestoreObjectVersion makes them the object's again.
 	ListObjectVersions(context.Context, *v1.ListObjectVersionsRequest) (*v1.ListObjectVersionsResponse, error)
 	// GetObjectVersion fetches metadata for a specific version.
 	GetObjectVersion(context.Context, *v1.GetObjectVersionRequest) (*v1.ObjectVersion, error)
+	// RestoreObjectVersion makes a version with bytes the object's current one
+	// again (ADR-0054): the object serves that version's bytes and content,
+	// and no bytes are copied. Authorized as a write of the object. A delete
+	// marker, a version without bytes, or an object in the trash is
+	// FAILED_PRECONDITION; Object Lock does not block it.
+	RestoreObjectVersion(context.Context, *v1.RestoreObjectVersionRequest) (*v1.Object, error)
+	// DeleteObjectVersion removes one version and its bytes (ADR-0054).
+	// Deleting the current version makes the newest remaining version with
+	// bytes current. Authorized as a delete of the object, and refused by a
+	// version's Object Lock as DeleteObject is. The object's last version with
+	// bytes is removed with DeleteObject, and a delete marker with
+	// RestoreObject: both are FAILED_PRECONDITION here.
+	DeleteObjectVersion(context.Context, *v1.DeleteObjectVersionRequest) (*v1.DeleteObjectVersionResponse, error)
 	// ─── Object Lock (ADR-0013) ──────────────────────────────────────────────
 	//
 	// Retention and legal hold are separate operations because their rules
@@ -403,6 +449,8 @@ func RegisterObjectServiceHandler(server *connect.Server, svc ObjectServiceHandl
 		connect.Method{Spec: objectServiceCountObjectsSpec(), Handler: adapter.countObjects},
 		connect.Method{Spec: objectServiceListObjectVersionsSpec(), Handler: adapter.listObjectVersions},
 		connect.Method{Spec: objectServiceGetObjectVersionSpec(), Handler: adapter.getObjectVersion},
+		connect.Method{Spec: objectServiceRestoreObjectVersionSpec(), Handler: adapter.restoreObjectVersion},
+		connect.Method{Spec: objectServiceDeleteObjectVersionSpec(), Handler: adapter.deleteObjectVersion},
 		connect.Method{Spec: objectServiceSetObjectRetentionSpec(), Handler: adapter.setObjectRetention},
 		connect.Method{Spec: objectServiceSetObjectLegalHoldSpec(), Handler: adapter.setObjectLegalHold},
 		connect.Method{Spec: objectServiceGetObjectLockSpec(), Handler: adapter.getObjectLock},
@@ -463,6 +511,14 @@ func (UnimplementedObjectServiceHandler) ListObjectVersions(context.Context, *v1
 
 func (UnimplementedObjectServiceHandler) GetObjectVersion(context.Context, *v1.GetObjectVersionRequest) (*v1.ObjectVersion, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.data.v1.ObjectService.GetObjectVersion is not implemented")
+}
+
+func (UnimplementedObjectServiceHandler) RestoreObjectVersion(context.Context, *v1.RestoreObjectVersionRequest) (*v1.Object, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.data.v1.ObjectService.RestoreObjectVersion is not implemented")
+}
+
+func (UnimplementedObjectServiceHandler) DeleteObjectVersion(context.Context, *v1.DeleteObjectVersionRequest) (*v1.DeleteObjectVersionResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.data.v1.ObjectService.DeleteObjectVersion is not implemented")
 }
 
 func (UnimplementedObjectServiceHandler) SetObjectRetention(context.Context, *v1.SetObjectRetentionRequest) (*v1.ObjectLockState, error) {
@@ -584,6 +640,22 @@ func (c *objectServiceClient) ListObjectVersions(ctx context.Context, req *v1.Li
 func (c *objectServiceClient) GetObjectVersion(ctx context.Context, req *v1.GetObjectVersionRequest) (*v1.ObjectVersion, error) {
 	var res v1.ObjectVersion
 	if err := c.client.CallUnary(ctx, objectServiceGetObjectVersionSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *objectServiceClient) RestoreObjectVersion(ctx context.Context, req *v1.RestoreObjectVersionRequest) (*v1.Object, error) {
+	var res v1.Object
+	if err := c.client.CallUnary(ctx, objectServiceRestoreObjectVersionSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *objectServiceClient) DeleteObjectVersion(ctx context.Context, req *v1.DeleteObjectVersionRequest) (*v1.DeleteObjectVersionResponse, error) {
+	var res v1.DeleteObjectVersionResponse
+	if err := c.client.CallUnary(ctx, objectServiceDeleteObjectVersionSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -773,6 +845,30 @@ func (h objectServiceHandler) getObjectVersion(ctx context.Context, _ connect.Sp
 		return err
 	}
 	res, err := h.svc.GetObjectVersion(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h objectServiceHandler) restoreObjectVersion(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RestoreObjectVersionRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RestoreObjectVersion(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h objectServiceHandler) deleteObjectVersion(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteObjectVersionRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteObjectVersion(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -34,6 +34,10 @@ const (
 	opGetLock      = "get lock"
 	opListVersions = "list versions"
 	opGetVersion   = "get version"
+	// opRestoreVersion and opDeleteVersion move an object off its newest
+	// version (ADR-0054).
+	opRestoreVersion = "restore version"
+	opDeleteVersion  = "delete version"
 )
 
 // The log fields an outcome names what it acted on by.
@@ -42,6 +46,9 @@ const (
 	fieldObjectID   = "object_id"
 	fieldKey        = "key"
 	fieldState      = "state"
+	// fieldVersion is a version's resource name, as the caller named it.
+	fieldVersion          = "version"
+	fieldBypassGovernance = "bypass_governance"
 )
 
 // objectFields names the collection and the object an RPC was about, as the

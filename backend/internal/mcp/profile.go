@@ -120,6 +120,8 @@ var DefaultCatalog = []ToolMeta{
 	{Name: "paladin_count_objects", Audience: "data", Description: "Count objects under a collection, optionally CEL-filtered.", CapabilityOp: "list"},
 	{Name: "paladin_list_versions", Audience: "data", Description: "List versions of one object.", CapabilityOp: "list"},
 	{Name: "paladin_get_version", Audience: "data", Description: "Read one version's metadata.", CapabilityOp: "get"},
+	{Name: "paladin_restore_version", Audience: "data", Description: "Make an older version current again.", CapabilityOp: "put", Mutates: true, Destructive: true},
+	{Name: "paladin_delete_version", Audience: "data", Description: "Delete one version and its bytes.", CapabilityOp: "delete", Mutates: true, Destructive: true},
 	{Name: "paladin_get_object_tags", Audience: "data", Description: "Read object tags.", CapabilityOp: string(auth.OpTag)},
 	{Name: "paladin_set_object_tags", Audience: "data", Description: "Update object tags.", CapabilityOp: string(auth.OpTag), Mutates: true, Destructive: true},
 	{Name: "paladin_presign_download", Audience: "data", Description: "Mint a signed GET URL.", CapabilityOp: string(auth.OpPresign)},
