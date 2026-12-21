@@ -38,7 +38,8 @@ type VersionRepointer interface {
 	RestoreVersionInTx(ctx context.Context, objectID, versionID uuid.UUID, expectedRV int64,
 		onRestored func(ctx context.Context, tx pgx.Tx) error) (bool, error)
 	DeleteVersionInTx(ctx context.Context, objectID, versionID uuid.UUID, expectedRV int64, bypassGovernance bool,
-		checkReplacement func(ctx context.Context, storageKey string) error) (statemachine.VersionDeletion, error)
+		checkReplacement func(ctx context.Context, storageKey string) error,
+		onDeleted func(ctx context.Context, tx pgx.Tx, d statemachine.VersionDeletion) error) (statemachine.VersionDeletion, error)
 }
 
 // SetVersionRepoints wires what RestoreObjectVersion and DeleteObjectVersion
@@ -59,8 +60,12 @@ const (
 // no state machine is wired to for it: a wiring defect, not the caller's.
 var errVersionRepointsUnwired = errors.New("version restores and deletes: no state machine is wired")
 
-// payloadVersionID names the version an event is about.
-const payloadVersionID = "version_id"
+// The payload fields of a version event: the version it is about, and the
+// version the object reads as after it, when that moved.
+const (
+	payloadVersionID        = "version_id"
+	payloadCurrentVersionID = "current_version_id"
+)
 
 // RestoreObjectVersion makes the version name names the object's current
 // one again, if the object is still at resourceVersion, and returns the
@@ -150,14 +155,30 @@ func (h *Handler) DeleteObjectVersion(ctx context.Context, name, resourceVersion
 	if err := h.versionLockRefusal(ctx, v.VersionID, bypassGovernance); err != nil {
 		return nil, err
 	}
+	okPrefix := h.canonicalObjectPrefix(ctx, opDeleteVersion, r.tenantID, r.parent.Collection)
 	_, err = h.repoints.DeleteVersionInTx(ctx, r.parent.ObjectID, v.VersionID, expected, bypassGovernance,
 		func(ctx context.Context, storageKey string) error {
 			return h.versionBytesPresent(ctx, r.tenantID, r.parent, storageKey)
+		},
+		func(ctx context.Context, tx pgx.Tx, d statemachine.VersionDeletion) error {
+			return h.dispatchEventTx(ctx, tx, r.tenantID, eventtype.ObjectVersionDeleted,
+				objectResourceNameFrom(okPrefix, r.tenantID, r.parent.Collection, r.parent.Key),
+				objectEventPayload(r.tenantID, r.parent.Collection, r.parent.Key, r.parent.ObjectID, versionDeletedPayload(v.VersionID, d)))
 		})
 	if err != nil {
 		return nil, repointError(err)
 	}
 	return h.reread(ctx, r.tenantID, r.parent)
+}
+
+// versionDeletedPayload names the version deleted and, when the delete moved
+// the object off it, the version the object now reads as.
+func versionDeletedPayload(deleted uuid.UUID, d statemachine.VersionDeletion) map[string]any {
+	out := map[string]any{payloadVersionID: deleted.String()}
+	if d.CurrentVersionID != uuid.Nil() {
+		out[payloadCurrentVersionID] = d.CurrentVersionID.String()
+	}
+	return out
 }
 
 // versionCall is a restore or a delete of a version: who asks, and the

@@ -53,7 +53,7 @@ func (f *fakeRepointer) RestoreVersionInTx(ctx context.Context, _, versionID uui
 	return true, onRestored(ctx, nil)
 }
 
-func (f *fakeRepointer) DeleteVersionInTx(ctx context.Context, _, versionID uuid.UUID, rv int64, bypass bool, check func(context.Context, string) error) (statemachine.VersionDeletion, error) {
+func (f *fakeRepointer) DeleteVersionInTx(ctx context.Context, _, versionID uuid.UUID, rv int64, bypass bool, check func(context.Context, string) error, onDeleted func(context.Context, pgx.Tx, statemachine.VersionDeletion) error) (statemachine.VersionDeletion, error) {
 	if f.err != nil {
 		return statemachine.VersionDeletion{}, f.err
 	}
@@ -63,7 +63,11 @@ func (f *fakeRepointer) DeleteVersionInTx(ctx context.Context, _, versionID uuid
 		}
 	}
 	f.deleted, f.bypass, f.rv = append(f.deleted, versionID), bypass, rv
-	return statemachine.VersionDeletion{StorageKey: repointOlderAt}, nil
+	d := statemachine.VersionDeletion{StorageKey: repointOlderAt}
+	if f.replacement != "" {
+		d.CurrentVersionID = repointNext
+	}
+	return d, onDeleted(ctx, nil, d)
 }
 
 // keyedHead answers a HEAD of a path naming one of missing as not found,
@@ -209,6 +213,29 @@ func TestDeleteObjectVersion(t *testing.T) {
 	}
 	if len(*f.heads) != 1 || !strings.Contains((*f.heads)[0], repointNextAt) {
 		t.Errorf("HEADs = %v, want one of %s", *f.heads, repointNextAt)
+	}
+	if len(f.events.events) != 1 || f.events.events[0].Type != eventtype.ObjectVersionDeleted {
+		t.Fatalf("events = %+v, want one %s", f.events.events, eventtype.ObjectVersionDeleted)
+	}
+	p := f.events.events[0].Payload
+	if p[payloadVersionID] != repointOlder.String() || p[payloadCurrentVersionID] != repointNext.String() {
+		t.Errorf("payload = %v, want version %s and current %s", p, repointOlder, repointNext)
+	}
+}
+
+// Deleting a noncurrent version announces it too, naming no new current
+// version: the object reads as it did.
+func TestDeletingANoncurrentVersionNamesNoNewCurrent(t *testing.T) {
+	t.Parallel()
+	f := newRepointFixture(map[uuid.UUID]ObjectVersion{repointOlder: olderWithBytes()}, ObjectLock{})
+	if _, err := f.h.DeleteObjectVersion(repointCtx(), repointVersionName(repointOlder), "9", false); err != nil {
+		t.Fatalf("DeleteObjectVersion: %v", err)
+	}
+	if len(f.events.events) != 1 {
+		t.Fatalf("events = %+v, want one", f.events.events)
+	}
+	if _, moved := f.events.events[0].Payload[payloadCurrentVersionID]; moved {
+		t.Errorf("payload %v names a new current version", f.events.events[0].Payload)
 	}
 }
 

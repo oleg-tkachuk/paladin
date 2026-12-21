@@ -216,10 +216,18 @@ func TestDeleteVersionInTxOrdersItsStatements(t *testing.T) {
 				tx.version = currentVersion()
 			}
 			var checked []string
+			var announced []VersionDeletion
 			out, err := repointSM(tx).DeleteVersionInTx(smCtx, versionObjectID, tx.version.id, repointRV, tc.bypass,
-				func(_ context.Context, key string) error { checked = append(checked, key); return nil })
+				func(_ context.Context, key string) error { checked = append(checked, key); return nil },
+				func(_ context.Context, _ pgx.Tx, d VersionDeletion) error {
+					announced = append(announced, d)
+					return nil
+				})
 			if err != nil {
 				t.Fatalf("DeleteVersionInTx: %v", err)
+			}
+			if len(announced) != 1 || announced[0] != out {
+				t.Errorf("onDeleted saw %+v, want one call with %+v", announced, out)
 			}
 			point, owe, del, bypass := tx.indexOf(markPoint), tx.indexOf(markOwe), tx.indexOf(markDelete), tx.indexOf(markBypass)
 			if tc.current != (point >= 0) || tc.current != (len(checked) == 1) || tc.current != (out.CurrentVersionID != uuid.Nil()) {
@@ -260,7 +268,11 @@ func TestDeleteVersionInTxRefusals(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			_, err := repointSM(tc.tx).DeleteVersionInTx(smCtx, versionObjectID, repointOlderID, repointRV, false,
-				func(context.Context, string) error { return tc.check })
+				func(context.Context, string) error { return tc.check },
+				func(context.Context, pgx.Tx, VersionDeletion) error {
+					t.Error("a refused delete ran onDeleted")
+					return nil
+				})
 			if tc.want != nil && !errors.Is(err, tc.want) || err == nil {
 				t.Fatalf("DeleteVersionInTx = %v, want %v", err, tc.want)
 			}
@@ -278,7 +290,7 @@ func TestDeleteVersionInTxOfAKeylessVersion(t *testing.T) {
 	keyless := olderVersion()
 	keyless.storageKey = nil
 	tx := &repointTx{object: availableObject(), version: keyless}
-	out, err := repointSM(tx).DeleteVersionInTx(smCtx, versionObjectID, repointOlderID, repointRV, false, nil)
+	out, err := repointSM(tx).DeleteVersionInTx(smCtx, versionObjectID, repointOlderID, repointRV, false, nil, nil)
 	if err != nil || out.StorageKey != "" {
 		t.Fatalf("DeleteVersionInTx = %+v, %v; want no key owed", out, err)
 	}
@@ -301,5 +313,17 @@ func TestRestoreVersionInTx(t *testing.T) {
 		func(context.Context, pgx.Tx) error { called++; return nil })
 	if err != nil || changed || called != 1 || tx.indexOf(markPoint) >= 0 {
 		t.Fatalf("a restore of the current version = %v, %v; callback %d, pointed %v", changed, err, called, tx.indexOf(markPoint) >= 0)
+	}
+}
+
+// An onDeleted that fails rolls the delete back: the event and the delete
+// commit together or not at all.
+func TestDeleteVersionInTxRollsBackWhenItsEventFails(t *testing.T) {
+	t.Parallel()
+	tx := &repointTx{object: availableObject(), version: olderVersion()}
+	_, err := repointSM(tx).DeleteVersionInTx(smCtx, versionObjectID, repointOlderID, repointRV, false, nil,
+		func(context.Context, pgx.Tx, VersionDeletion) error { return errors.New("outbox down") })
+	if err == nil || tx.commits != 0 {
+		t.Fatalf("DeleteVersionInTx = %v with %d commits, want an error and none", err, tx.commits)
 	}
 }

@@ -75,6 +75,7 @@ Landed:
   - `object.UpdateObject` → `paladin.object.updated`
   - `object.DeleteObject` (permanent) → `paladin.object.deleted`
   - `object.RestoreObjectVersion` → `paladin.object.version_restored`
+  - `object.DeleteObjectVersion` → `paladin.object.version_deleted`
     (ADR-0054)
   via a shared `Handler.dispatchEventTx` helper. A dispatch error rolls
   the transition back (the client's at-least-once retry re-runs both).

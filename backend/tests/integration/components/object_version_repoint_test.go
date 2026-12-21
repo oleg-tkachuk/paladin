@@ -55,6 +55,23 @@ func (v versionedFixture) events(t *testing.T, eventType string) int {
 	return n
 }
 
+// eventCurrentVersion is the current_version_id the one event of type names,
+// wherever in its payload it is; "" when it names none.
+func (v versionedFixture) eventCurrentVersion(t *testing.T, eventType string) string {
+	t.Helper()
+	var id *string
+	if err := v.pool.QueryRow(v.ctx,
+		`SELECT jsonb_path_query_first(event_payload, 'strict $.**.current_version_id') #>> '{}'
+		   FROM event_outbox WHERE tenant_id = $1 AND event_type = $2`,
+		v.f.tenantID, eventType).Scan(&id); err != nil {
+		t.Fatalf("read the event: %v", err)
+	}
+	if id == nil {
+		return ""
+	}
+	return *id
+}
+
 // A restored version is the one the object serves again, and says so.
 func TestRestoringAVersionServesItsBytesAgain(t *testing.T) {
 	t.Parallel()
@@ -124,6 +141,12 @@ func TestDeletingTheCurrentVersionServesThePreviousOne(t *testing.T) {
 	if got := download(t, v.ctx, v.h, v.f, objectID); !bytes.Equal(got, first) {
 		t.Fatalf("after a refused delete the object serves %q, want %q", got, first)
 	}
+	if n := v.events(t, eventtype.ObjectVersionDeleted); n != 1 {
+		t.Errorf("%d %s events after one delete and one refusal, want 1", n, eventtype.ObjectVersionDeleted)
+	}
+	if got := v.eventCurrentVersion(t, eventtype.ObjectVersionDeleted); got != versions[0].id.String() {
+		t.Errorf("the event names %q as current, want %s", got, versions[0].id)
+	}
 	if n := v.events(t, eventtype.ObjectPurged); n != 0 {
 		t.Errorf("deleting a version of a live object announced %d purges", n)
 	}
@@ -152,6 +175,12 @@ func TestDeletingAnOlderVersionOwesItsKey(t *testing.T) {
 	}
 	if n := v.debts(t, versions[1].storageKey); n != 0 {
 		t.Fatalf("%d debts for the current key, want none", n)
+	}
+	if n := v.events(t, eventtype.ObjectVersionDeleted); n != 1 {
+		t.Errorf("%d %s events, want 1", n, eventtype.ObjectVersionDeleted)
+	}
+	if got := v.eventCurrentVersion(t, eventtype.ObjectVersionDeleted); got != "" {
+		t.Errorf("deleting a noncurrent version names %q as current", got)
 	}
 }
 
