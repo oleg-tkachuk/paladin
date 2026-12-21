@@ -6,6 +6,8 @@
 //      (paladin.object.uploaded) on the promote's transaction.
 //   2. Expired presigns with no uploads — discards the PENDING row, logging
 //      and counting why (statemachine.DiscardExpired).
+//   3. The same two for a PENDING version of an object, under its own key
+//      (ADR-0054, reconciler_versions.go).
 //
 // Resilient by design: every action is idempotent, so running multiple
 // replicas concurrently is safe — the sequencer/state guards on the SQL
@@ -91,6 +93,9 @@ func NewReconcilerV2(sm *statemachine.Transitioner, probe StorageProbe, cfg Reco
 	if cfg.BatchSize == 0 {
 		cfg.BatchSize = DefaultReconcilerBatchSize
 	}
+	if _, ok := probe.(VersionProbe); probe != nil && !ok && log != nil {
+		log.Warn("reconciler probe cannot HEAD object versions; expired pending versions are left to their clients and storage events")
+	}
 	if cfg.Events == nil && log != nil {
 		log.Warn("reconciler wired with no event producer; the writes it promotes or records announce nothing")
 	}
@@ -145,6 +150,7 @@ func (r *ReconcilerV2) tick(ctx context.Context) (first error) {
 	if err != nil {
 		keepFirst(&first, tickCutShort(ctx, r.log, "failed to scan expired upload anchors", err))
 	}
+	keepFirst(&first, r.reconcileVersions(ctx))
 	return first
 }
 

@@ -66,6 +66,23 @@ type EventProducer interface {
 	RecordTx(ctx context.Context, tx pgx.Tx, tenantID string, evt worker.Event) error
 }
 
+// VersionLookup resolves a bucket path no object row records to the PENDING
+// version whose bytes are written there (ADR-0054). Satisfied by
+// *sqlc.Queries.
+type VersionLookup interface {
+	LookupPendingVersionByStorageKey(
+		ctx context.Context,
+		tenantID pgtype.UUID,
+		storageKey *string,
+	) (sqlc.LookupPendingVersionByStorageKeyRow, error)
+}
+
+// VersionPromoter is the slice of *statemachine.Transitioner that confirms a
+// PENDING version and makes it current.
+type VersionPromoter interface {
+	PromoteVersionInTx(ctx context.Context, versionID uuid.UUID, placed *statemachine.Placement, etag string, sizeBytes int64, checksum, sequencer string, source statemachine.Source, onPromoted func(ctx context.Context, tx pgx.Tx) error) (bool, error)
+}
+
 // Promoter is the slice of *statemachine.Transitioner the handler uses.
 type Promoter interface {
 	PromoteToAvailableInTx(ctx context.Context, objectID uuid.UUID, placed *statemachine.Placement, etag string, sizeBytes int64, checksum, sequencer string, source statemachine.Source, onPromoted func(ctx context.Context, tx pgx.Tx) error) (bool, error)
@@ -96,6 +113,11 @@ type PromoteHandler struct {
 	Tenants auth.TenantStateReader
 	// Audit records the transitions events make. nil records none.
 	Audit AuditWriter
+	// Versions and VersionPromoter promote a new version an uploaded event
+	// reports at a path no object row records (ADR-0054). Without both,
+	// such an event is skipped as before.
+	Versions        VersionLookup
+	VersionPromoter VersionPromoter
 }
 
 func (h *PromoteHandler) Handle(ctx context.Context, ev CloudEvent) error {
@@ -143,6 +165,9 @@ func (h *PromoteHandler) Handle(ctx context.Context, ev CloudEvent) error {
 		return err
 	}
 	if !found {
+		if ev.Type == EventTypeUploaded {
+			return h.promoteVersion(ctx, logger, ev, tenantPg, tenantUUID)
+		}
 		return nil
 	}
 

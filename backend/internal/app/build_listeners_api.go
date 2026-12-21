@@ -242,6 +242,13 @@ func assembleDataMux(ctx context.Context, deps *SharedDeps, shared planeShared) 
 	taintH.SetLogger(l.Named("object-taint"))
 	quotaUpdater := adapters.NewQuotaRepoV2(deps.DB.Queries, deps.Pool)
 	objH.SetVersionHandler(versionH)
+	// An upload to a taken key in a versioned bucket is a new version of the
+	// object there (ADR-0054); the version store is the repository's own.
+	if pending, ok := repos.ObjectVersion.(objecth.PendingVersionStore); ok {
+		objH.SetVersionUploads(pending, deps.SM)
+	} else {
+		l.Warn("object version store holds no pending versions; an upload to a taken key is refused in every bucket")
+	}
 	objH.SetQuotaUpdater(quotaUpdater)
 
 	// Object lifecycle producer wiring — CompleteObject / DeleteObject /
