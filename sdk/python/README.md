@@ -493,7 +493,9 @@ mine = fake.calls("/paladin.data.v1.ObjectService/GetObject", lambda m: m.name =
 expires after `DEFAULT_DOWNLOAD_TTL` (15 minutes) unless the request names a
 TTL up to `MAX_PRESIGN_TTL`, carries `If-Match` when `require_etag_match` is
 set, and answers with the request's `content_disposition`. A pending or
-failed object is `FAILED_PRECONDITION`, an unknown one `NOT_FOUND`.
+failed object is `FAILED_PRECONDITION`, an unknown one `NOT_FOUND`. The
+fake keeps no versions, so a `download_object` or `presign_download` that
+names a `version_id` is `NOT_FOUND`.
 
 Failures are injected on both sides. `fail_rpc(procedure, times, code)` makes
 the next `times` calls of a procedure of a served service answer `code`, with

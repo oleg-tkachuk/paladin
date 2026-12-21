@@ -36,7 +36,7 @@ func (r *awayDownloadRepo) FindByName(ctx context.Context, tenantID uuid.UUID, c
 func TestDownloadObjectSignsForThePlacement(t *testing.T) {
 	h, storage, _, ctx := downloadHandler(t, statemachine.StateAvailable)
 	h.repo = &awayDownloadRepo{downloadRepo{state: statemachine.StateAvailable, bucket: "bucket-7"}}
-	if _, err := h.DownloadObject(ctx, "docs", "report.pdf", 0, "", false); err != nil {
+	if _, err := h.DownloadObject(ctx, "docs", "report.pdf", "", 0, "", false); err != nil {
 		t.Fatalf("DownloadObject: %v", err)
 	}
 	if storage.got.BackendID != movedBackend || storage.got.Bucket != movedBucket {

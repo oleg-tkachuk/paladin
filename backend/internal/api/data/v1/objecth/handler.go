@@ -1723,16 +1723,17 @@ type DownloadObjectOutput struct {
 	ContentDisposition string
 }
 
-// DownloadObject returns metadata + a presigned GET URL for an AVAILABLE
-// object. PENDING / DELETED objects are refused (CodeFailedPrecondition).
-// DownloadObject returns the object and a presigned GET for it.
-// requireETagMatch binds the URL to the object's current ETag.
-func (h *Handler) DownloadObject(ctx context.Context, collection, objectID string, ttl time.Duration, disposition string, requireETagMatch bool) (_ *DownloadObjectOutput, err error) {
+// DownloadObject returns an AVAILABLE object and a presigned GET for the
+// bytes of its version versionID, the current one when empty (ADR-0054).
+// PENDING / DELETED objects are refused (CodeFailedPrecondition).
+// requireETagMatch binds the URL to the read version's ETag.
+func (h *Handler) DownloadObject(ctx context.Context, collection, objectID, versionID string, ttl time.Duration, disposition string, requireETagMatch bool) (_ *DownloadObjectOutput, err error) {
 	// See UploadObject: a download URL is a presign whichever RPC mints it.
 	start := time.Now()
 	defer func() {
 		metrics.RecordPresign(ctx, metrics.PresignOpGet, metrics.PresignOutcome(err), time.Since(start).Seconds())
-		logOutcome(ctx, h.log, opDownload, zapcore.DebugLevel, err, objectFields(collection, objectID)...)
+		logOutcome(ctx, h.log, opDownload, zapcore.DebugLevel, err,
+			append(objectFields(collection, objectID), VersionReadFields(versionID)...)...)
 	}()
 
 	tenantID, principal, err := apiutil.ActingContext(ctx)
@@ -1768,7 +1769,25 @@ func (h *Handler) DownloadObject(ctx context.Context, collection, objectID strin
 	}, cedar.ActionPresignGet, obj.SizeBytes, obj.ContentType); err != nil {
 		return nil, err
 	}
-	return h.presignDownload(ctx, tenantID, collection, obj, ttl, disposition, requireETagMatch)
+	read, err := ReadAsVersion(ctx, h.versionGetter(), obj, versionID)
+	if err != nil {
+		return nil, err
+	}
+	out, err := h.presignDownload(ctx, tenantID, collection, read, ttl, disposition, requireETagMatch)
+	if err != nil {
+		return nil, err
+	}
+	out.Object = obj
+	return out, nil
+}
+
+// versionGetter is the version store reads of a version go to; nil when no
+// version handler is wired.
+func (h *Handler) versionGetter() VersionGetter {
+	if h.versions == nil || h.versions.versions == nil {
+		return nil
+	}
+	return h.versions.versions
 }
 
 // checkDownloadInput refuses a download that does not name its object, and

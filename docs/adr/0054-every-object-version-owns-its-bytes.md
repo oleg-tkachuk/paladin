@@ -153,8 +153,28 @@ ADR-0052 already made the key a recorded value with a single owner and a
      a version discarded otherwise (its expiry, the object's delete) takes
      its session with it, which owes the storage upload's abort to
      `pending_multipart_aborts`. The same rebind refusal applies.
-3. The proto field for a version's key, version reads (5), `DeleteObjectVersion` (6), `RestoreObjectVersion` (7),
-   and the lock checks on each (8).
+3. Version reads and repointing, in two parts:
+   - **3a, version reads (5).** `DownloadObjectRequest` and
+     `PresignDownloadRequest` take `version_id`; the URL is signed for the
+     version's key in the bucket the object's bytes are in and bound to the
+     version's ETag. The version's key itself is never exposed:
+     `ObjectVersion.has_bytes` says whether there are bytes to read, false
+     for a delete marker and for a row from before stage 1. An object in
+     the trash reads no version until it is restored. Until stage 4 a
+     storage migration moves only the current version's bytes, so after one
+     an older version's URL is signed for a bucket that does not hold them.
+   - **3b, `DeleteObjectVersion` (6) and `RestoreObjectVersion` (7)**, with
+     the lock checks on each (8) and `Object.current_version_id`.
+     `DeleteObjectVersion` is authorized as Cedar `DeleteObject` with the
+     capability's `delete`, and takes `bypass_governance_retention` as
+     `DeleteObject` does: a `GOVERNANCE` retention yields to the role, a
+     `COMPLIANCE` retention and a legal hold to nothing (ADR-0013). It
+     refuses `FAILED_PRECONDITION` the last version with bytes, pointing to
+     `DeleteObject`, and a delete marker, pointing to `RestoreObject`. A
+     deleted version's key goes to `pending_purges`; quotas stay as they are
+     until stage 4. `RestoreObjectVersion` is authorized as Cedar
+     `PutObject` with the capability's `put`, and no lock blocks it: it
+     changes which version is current, not any version's bytes.
 4. Accounting and cleanup: quota and billing per version, purge and tenant
    purge over every key, `noncurrent_expiration` (9), storage migration (11).
 5. Replication's content version on a repoint (10), share-link redemption

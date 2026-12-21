@@ -67,7 +67,7 @@ func TestPresignGetPassesAReadableBucket(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := &fakeRepo{lookupMetaFn: gatedLookup(tc.state, nil)}
 			if _, _, _, err := NewHandler(repo, &fakeStorage{}, allowPolicy(), testConfig(t)).
-				PresignGet(authedCtx(uuid.New()), "obj", validObjectID, 0, "", false); err != nil {
+				PresignGet(authedCtx(uuid.New()), "obj", validObjectID, "", 0, "", false); err != nil {
 				t.Fatalf("PresignGet on a %s bucket: %v", tc.name, err)
 			}
 		})

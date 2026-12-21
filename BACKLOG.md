@@ -378,12 +378,13 @@ the same commit. Treat this file like a runtime invariant.
 ### Object versions keep their own bytes
 
 - **Status:** In progress, in the stages of
-  [ADR-0054](docs/adr/0054-every-object-version-owns-its-bytes.md): stages 1
-  and 2 are done, 3 (version reads and restore) is next.
+  [ADR-0054](docs/adr/0054-every-object-version-owns-its-bytes.md): stages 1,
+  2 and 3a are done, 3b (deleting and restoring a version) is next.
 - **Reason:** versioning records history, not content. Since stage 2 an
   upload to an existing key in a versioned bucket, single-request or
-  multipart, makes a version with bytes of its own, but nothing reads an
-  older version's bytes yet, and `SetVersioning` only sets a flag in Postgres: the backend
+  multipart, makes a version with bytes of its own, and since 3a a download
+  can read an older one, but no version can yet be deleted on its own or
+  made current again, and `SetVersioning` only sets a flag in Postgres: the backend
   bucket's own versioning is never turned on. `RestoreObjectVersion` and
   `Object.current_version` were removed rather than kept promising a
   restore that changed nothing a GET returns.

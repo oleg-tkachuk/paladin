@@ -173,8 +173,11 @@ response carries its `version_id`, which `CompleteObject` takes back, and
 the promote makes it current (ADR-0054). A multipart upload to an existing
 key makes a version the same way; its `upload_id` names the version, and
 `CompleteMultipartUpload` makes it current. Any upload to an existing key
-in a bucket with versioning off is refused `already_exists`. Reading or restoring an older version's bytes is planned
-work — see
+in a bucket with versioning off is refused `already_exists`.
+`DownloadObject` and `PresignDownload` take a `version_id` to read an older
+version's bytes, authorized as a read of the object; a version whose
+`has_bytes` is false, such as a delete marker, answers `not_found`.
+Deleting one version or restoring an older one is planned work — see
 [BACKLOG.md, "Object versions keep their own bytes"](../../BACKLOG.md#object-versions-keep-their-own-bytes).
 
 ### Share links are redeemed on their own host

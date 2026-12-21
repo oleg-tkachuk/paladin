@@ -509,6 +509,23 @@ func TestVersionToProtoOmitsEmptySubMessages(t *testing.T) {
 	}
 }
 
+// has_bytes says whether a download can read the version: never for a
+// delete marker, nor for a version recorded without a key of its own.
+func TestVersionToProtoSaysWhetherTheVersionHasBytes(t *testing.T) {
+	for name, tc := range map[string]struct {
+		v    objecth.ObjectVersion
+		want bool
+	}{
+		"with a key":    {objecth.ObjectVersion{StorageKey: "t/_v/k"}, true},
+		"without a key": {objecth.ObjectVersion{}, false},
+		"delete marker": {objecth.ObjectVersion{IsDeleteMarker: true}, false},
+	} {
+		if got := versionToProto(paladin.ObjectName{}, &tc.v).GetHasBytes(); got != tc.want {
+			t.Errorf("%s: has_bytes = %v, want %v", name, got, tc.want)
+		}
+	}
+}
+
 func TestVersionToProtoIncludesALockHeldOnlyByLegalHold(t *testing.T) {
 	// A legal hold with no mode and no date is a real lock, and the cheapest
 	// one to lose: every field it travels with is zero.

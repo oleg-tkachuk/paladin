@@ -173,8 +173,12 @@ type ObjectVersion struct {
 	Lock           *ObjectLockState       `protobuf:"bytes,12,opt,name=lock,proto3" json:"lock,omitempty"`
 	CreatedAt      *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	IsCurrent      bool                   `protobuf:"varint,14,opt,name=is_current,json=isCurrent,proto3" json:"is_current,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Whether the version keeps bytes of its own that a download can read
+	// (ADR-0054). False for a delete marker, and for a version recorded
+	// before versions had keys.
+	HasBytes      bool `protobuf:"varint,15,opt,name=has_bytes,json=hasBytes,proto3" json:"has_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ObjectVersion) Reset() {
@@ -294,6 +298,13 @@ func (x *ObjectVersion) GetCreatedAt() *timestamppb.Timestamp {
 func (x *ObjectVersion) GetIsCurrent() bool {
 	if x != nil {
 		return x.IsCurrent
+	}
+	return false
+}
+
+func (x *ObjectVersion) GetHasBytes() bool {
+	if x != nil {
+		return x.HasBytes
 	}
 	return false
 }
@@ -673,8 +684,13 @@ type DownloadObjectRequest struct {
 	// caller must send If-Match from required_headers, which a browser
 	// navigation (window.open, <img src>) cannot — leave it false for those.
 	RequireEtagMatch bool `protobuf:"varint,4,opt,name=require_etag_match,json=requireEtagMatch,proto3" json:"require_etag_match,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// The version to read (ADR-0054); empty reads the current one. A delete
+	// marker, a version with no bytes of its own (ObjectVersion.has_bytes
+	// false), or one that is not this object's answers NOT_FOUND. The URL is
+	// authorized as a read of the object.
+	VersionId     string `protobuf:"bytes,5,opt,name=version_id,json=versionId,proto3" json:"version_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DownloadObjectRequest) Reset() {
@@ -733,6 +749,13 @@ func (x *DownloadObjectRequest) GetRequireEtagMatch() bool {
 		return x.RequireEtagMatch
 	}
 	return false
+}
+
+func (x *DownloadObjectRequest) GetVersionId() string {
+	if x != nil {
+		return x.VersionId
+	}
+	return ""
 }
 
 type DownloadObjectResponse struct {
@@ -2157,7 +2180,7 @@ var File_paladin_data_v1_object_service_proto protoreflect.FileDescriptor
 
 const file_paladin_data_v1_object_service_proto_rawDesc = "" +
 	"\n" +
-	"$paladin/data/v1/object_service.proto\x12\x0fpaladin.data.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1dpaladin/common/v1/facet.proto\x1a\"paladin/common/v1/pagination.proto\x1a paladin/common/v1/resource.proto\x1a\x1bpaladin/data/v1/types.proto\x1a\x1fgoogle/api/field_behavior.proto\"\xc8\x05\n" +
+	"$paladin/data/v1/object_service.proto\x12\x0fpaladin.data.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1dpaladin/common/v1/facet.proto\x1a\"paladin/common/v1/pagination.proto\x1a paladin/common/v1/resource.proto\x1a\x1bpaladin/data/v1/types.proto\x1a\x1fgoogle/api/field_behavior.proto\"\xea\x05\n" +
 	"\rObjectVersion\x12\x17\n" +
 	"\x04name\x18\x01 \x01(\tB\x03\xe0A\bR\x04name\x12\x1d\n" +
 	"\n" +
@@ -2176,7 +2199,8 @@ const file_paladin_data_v1_object_service_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\tcreatedAt\x12\x1d\n" +
 	"\n" +
-	"is_current\x18\x0e \x01(\bR\tisCurrent\x1a;\n" +
+	"is_current\x18\x0e \x01(\bR\tisCurrent\x12 \n" +
+	"\thas_bytes\x18\x0f \x01(\bB\x03\xe0A\x03R\bhasBytes\x1a;\n" +
 	"\rMetadataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a7\n" +
@@ -2216,12 +2240,14 @@ const file_paladin_data_v1_object_service_proto_rawDesc = "" +
 	"upload_url\x18\x02 \x01(\v2\x1f.paladin.common.v1.PresignedUrlR\tuploadUrl\x12J\n" +
 	"\x0fcompletion_mode\x18\x03 \x01(\x0e2!.paladin.common.v1.CompletionModeR\x0ecompletionMode\x12\x1d\n" +
 	"\n" +
-	"version_id\x18\x04 \x01(\tR\tversionId\"\xc0\x01\n" +
+	"version_id\x18\x04 \x01(\tR\tversionId\"\xdf\x01\n" +
 	"\x15DownloadObjectRequest\x12\x1b\n" +
 	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x12+\n" +
 	"\x03ttl\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\x03ttl\x12/\n" +
 	"\x13content_disposition\x18\x03 \x01(\tR\x12contentDisposition\x12,\n" +
-	"\x12require_etag_match\x18\x04 \x01(\bR\x10requireEtagMatch\"\x8d\x01\n" +
+	"\x12require_etag_match\x18\x04 \x01(\bR\x10requireEtagMatch\x12\x1d\n" +
+	"\n" +
+	"version_id\x18\x05 \x01(\tR\tversionId\"\x8d\x01\n" +
 	"\x16DownloadObjectResponse\x12/\n" +
 	"\x06object\x18\x01 \x01(\v2\x17.paladin.data.v1.ObjectR\x06object\x12B\n" +
 	"\fdownload_url\x18\x02 \x01(\v2\x1f.paladin.common.v1.PresignedUrlR\vdownloadUrl\"/\n" +

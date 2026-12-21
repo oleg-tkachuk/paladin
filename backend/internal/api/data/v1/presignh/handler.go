@@ -100,7 +100,13 @@ type Handler struct {
 	policy  cedar.Authorizer
 	cfg     Config
 	log     *zap.Logger
+	// versions reads the version a GET names (ADR-0054); nil refuses every
+	// such GET as a wiring defect.
+	versions objecth.VersionGetter
 }
+
+// SetVersionGetter wires the store a GET of a version reads it from.
+func (h *Handler) SetVersionGetter(v objecth.VersionGetter) { h.versions = v }
 
 // SetLogger sets where each presign says how it ended. Unset, it says
 // nothing. No line carries a presigned URL.
@@ -110,9 +116,10 @@ func NewHandler(repo Repository, storage Storage, policy cedar.Authorizer, cfg C
 	return &Handler{repo: repo, storage: storage, policy: policy, cfg: cfg, log: zap.NewNop()}
 }
 
-// PresignGet issues a download URL. requireETagMatch binds it to the
-// object's current ETag (signed If-Match), so it serves only these bytes.
-func (h *Handler) PresignGet(ctx context.Context, collection, objectIDStr string, ttl time.Duration, disposition string, requireETagMatch bool) (url string, hdrs map[string]string, exp time.Time, err error) {
+// PresignGet issues a download URL for the object's version versionID, the
+// current one when empty (ADR-0054). requireETagMatch binds it to that
+// version's ETag (signed If-Match), so it serves only these bytes.
+func (h *Handler) PresignGet(ctx context.Context, collection, objectIDStr, versionID string, ttl time.Duration, disposition string, requireETagMatch bool) (url string, hdrs map[string]string, exp time.Time, err error) {
 	// Instrumented with a defer rather than a wrapper: the connectshim
 	// coverage gate reads the body of the method the shim calls, and
 	// delegating to an unexported twin hid this method's authorize call from
@@ -125,7 +132,7 @@ func (h *Handler) PresignGet(ctx context.Context, collection, objectIDStr string
 	start := time.Now()
 	defer func() {
 		metrics.RecordPresign(ctx, metrics.PresignOpGet, metrics.PresignOutcome(err), time.Since(start).Seconds())
-		h.logOutcome(ctx, opPresignGet, collection, err)
+		h.logOutcome(ctx, opPresignGet, collection, err, objecth.VersionReadFields(versionID)...)
 	}()
 
 	tenantID, p, err := apiutil.ActingContext(ctx)
@@ -136,7 +143,7 @@ func (h *Handler) PresignGet(ctx context.Context, collection, objectIDStr string
 	if err != nil {
 		return "", nil, time.Time{}, err
 	}
-	_, obj, err := h.lookupObject(ctx, tenantID, collection, objectIDStr)
+	objectID, obj, err := h.lookupObject(ctx, tenantID, collection, objectIDStr)
 	if err != nil {
 		return "", nil, time.Time{}, err
 	}
@@ -161,6 +168,13 @@ func (h *Handler) PresignGet(ctx context.Context, collection, objectIDStr string
 	if err := h.authorize(ctx, p, tenantID, collection, key, meta.BackendID, meta.BucketName, presignGet.action); err != nil {
 		return "", nil, time.Time{}, err
 	}
+	// The version read, before the budget burns: a refused read costs nothing.
+	read, err := objecth.ReadAsVersion(ctx, h.versions,
+		objecth.Object{ObjectID: objectID, StorageKey: obj.StorageKey, ETag: obj.ETag}, versionID)
+	if err != nil {
+		return "", nil, time.Time{}, err
+	}
+	obj.StorageKey, obj.ETag = read.StorageKey, read.ETag
 	// Capability budget burn — gates issuance for an over-budget caller
 	// before a usable URL is handed over (a no-op for a JWT caller or a zero
 	// ChargePerRequest).
@@ -354,8 +368,8 @@ func (h *Handler) lookupObject(ctx context.Context, tenantID uuid.UUID, collecti
 
 // logOutcome records how a presign ended: issued at debug, refused at warn,
 // failed at error. The URL is never logged; it is a bearer credential.
-func (h *Handler) logOutcome(ctx context.Context, op, collection string, err error) {
-	fields := []zap.Field{zap.String("op", op), zap.String("collection", collection)}
+func (h *Handler) logOutcome(ctx context.Context, op, collection string, err error, extra ...zap.Field) {
+	fields := append([]zap.Field{zap.String("op", op), zap.String("collection", collection)}, extra...)
 	if tenant, terr := auth.EffectiveTenant(ctx); terr == nil {
 		fields = append(fields, zap.String("tenant_id", tenant.String()))
 	}

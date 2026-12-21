@@ -127,7 +127,7 @@ func (s *ObjectServer) DownloadObject(ctx context.Context, req *pb.DownloadObjec
 	if err != nil {
 		return nil, badName(err)
 	}
-	out, err := s.H.DownloadObject(ctx, collection, objectID, m.GetTtl().AsDuration(), m.GetContentDisposition(), m.GetRequireEtagMatch())
+	out, err := s.H.DownloadObject(ctx, collection, objectID, m.GetVersionId(), m.GetTtl().AsDuration(), m.GetContentDisposition(), m.GetRequireEtagMatch())
 	if err != nil {
 		return nil, err
 	}

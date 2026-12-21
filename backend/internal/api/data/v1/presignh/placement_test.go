@@ -24,7 +24,7 @@ func TestPresignGetSignsForTheObjectsPlacement(t *testing.T) {
 	t.Run("placed outside the binding", func(t *testing.T) {
 		st := &fakeStorage{}
 		repo := placed(bucketgate.State{Enabled: true, ProvisionState: bucketgate.ProvisionReady})
-		if _, _, _, err := NewHandler(repo, st, allowPolicy(), testConfig(t)).PresignGet(authedCtx(tid), "obj", validObjectID, 0, "", false); err != nil {
+		if _, _, _, err := NewHandler(repo, st, allowPolicy(), testConfig(t)).PresignGet(authedCtx(tid), "obj", validObjectID, "", 0, "", false); err != nil {
 			t.Fatal(err)
 		}
 		if st.gotBackendID != "backend-old" || st.gotBucket != "bucket-old" {
@@ -34,7 +34,7 @@ func TestPresignGetSignsForTheObjectsPlacement(t *testing.T) {
 	t.Run("its backend disabled", func(t *testing.T) {
 		st := &fakeStorage{}
 		repo := placed(bucketgate.State{ProvisionState: bucketgate.ProvisionReady})
-		_, _, _, err := NewHandler(repo, st, allowPolicy(), testConfig(t)).PresignGet(authedCtx(tid), "obj", validObjectID, 0, "", false)
+		_, _, _, err := NewHandler(repo, st, allowPolicy(), testConfig(t)).PresignGet(authedCtx(tid), "obj", validObjectID, "", 0, "", false)
 		wantCode(t, err, connect.CodeFailedPrecondition)
 		if st.getCalled {
 			t.Fatal("signed a URL for a disabled backend")

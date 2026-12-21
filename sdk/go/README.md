@@ -480,7 +480,9 @@ mine := srv.Calls(paladindatav1connect.ObjectServiceGetObjectProcedure, func(m p
 expires after `DefaultDownloadTTL` (15 minutes) unless the request names a
 TTL up to `MaxPresignTTL`, carries `If-Match` when `require_etag_match` is
 set, and answers with the request's `content_disposition`. A pending or
-failed object is `FailedPrecondition`, an unknown one `NotFound`.
+failed object is `FailedPrecondition`, an unknown one `NotFound`. The fake
+keeps no versions, so a `DownloadObject` or `PresignDownload` that names a
+`version_id` is `NotFound`.
 
 Failures are injected on both sides. `FailRPC(procedure, times, code)` makes
 the next `times` calls of a procedure of a served service answer `code`, with

@@ -166,7 +166,7 @@ func TestCompleteObjectHeadsUnderTheObjectsAlgorithm(t *testing.T) {
 func TestDownloadObjectETagBinding(t *testing.T) {
 	h, storage, _, ctx := downloadHandler(t, statemachine.StateAvailable)
 	h.repo.(*downloadRepo).etag = "etag-9"
-	if _, err := h.DownloadObject(ctx, "docs", "report.pdf", 0, "", true); err != nil {
+	if _, err := h.DownloadObject(ctx, "docs", "report.pdf", "", 0, "", true); err != nil {
 		t.Fatal(err)
 	}
 	if storage.got.IfMatch != "etag-9" {
@@ -174,7 +174,7 @@ func TestDownloadObjectETagBinding(t *testing.T) {
 	}
 
 	h, _, _, ctx = downloadHandler(t, statemachine.StateAvailable)
-	_, err := h.DownloadObject(ctx, "docs", "report.pdf", 0, "", true)
+	_, err := h.DownloadObject(ctx, "docs", "report.pdf", "", 0, "", true)
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("code = %v, want FailedPrecondition for an object with no ETag", connect.CodeOf(err))
 	}

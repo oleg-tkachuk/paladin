@@ -112,7 +112,14 @@ func uploadThrough(t *testing.T, ctx context.Context, h *objecth.Handler, f fixt
 // download reads the object's current bytes through a download URL.
 func download(t *testing.T, ctx context.Context, h *objecth.Handler, f fixture, objectID uuid.UUID) []byte {
 	t.Helper()
-	out, err := h.DownloadObject(ctx, f.collection, objectID.String(), urlKeyTTL, "", false)
+	return downloadVersion(t, ctx, h, f, objectID, "")
+}
+
+// downloadVersion reads the bytes of the object's version versionID, the
+// current one when empty, through a download URL.
+func downloadVersion(t *testing.T, ctx context.Context, h *objecth.Handler, f fixture, objectID uuid.UUID, versionID string) []byte {
+	t.Helper()
+	out, err := h.DownloadObject(ctx, f.collection, objectID.String(), versionID, urlKeyTTL, "", false)
 	if err != nil {
 		t.Fatalf("DownloadObject: %v", err)
 	}

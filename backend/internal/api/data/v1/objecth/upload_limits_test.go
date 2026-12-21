@@ -134,14 +134,14 @@ func TestDownloadObjectHonoursBucketGetTTLCeiling(t *testing.T) {
 	h, storage, _, ctx := downloadHandler(t, statemachine.StateAvailable)
 	h.repo.(*downloadRepo).constraints = uploadpolicy.BucketConstraints{MaxPresignGetTTL: ceiling}
 
-	if _, err := h.DownloadObject(ctx, "docs", "report.pdf", 0, "", false); err != nil {
+	if _, err := h.DownloadObject(ctx, "docs", "report.pdf", "", 0, "", false); err != nil {
 		t.Fatal(err)
 	}
 	if storage.got.TTL != ceiling {
 		t.Fatalf("default TTL = %v, want the bucket ceiling %v", storage.got.TTL, ceiling)
 	}
 	storage.got = PresignGetArgs{}
-	_, err := h.DownloadObject(ctx, "docs", "report.pdf", ceiling+time.Second, "", false)
+	_, err := h.DownloadObject(ctx, "docs", "report.pdf", "", ceiling+time.Second, "", false)
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument above the bucket ceiling", connect.CodeOf(err))
 	}

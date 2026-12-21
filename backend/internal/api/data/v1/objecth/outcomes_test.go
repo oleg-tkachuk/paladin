@@ -51,7 +51,9 @@ func objectRPCs() []objectRPC {
 		{opListTags, func(ctx context.Context, l *zap.Logger) { _, _ = h(l).ListDistinctTags(ctx, "docs", "", 0) }},
 		{opGet, func(ctx context.Context, l *zap.Logger) { _, _ = h(l).GetObject(ctx, "docs", "o") }},
 		{opLookup, func(ctx context.Context, l *zap.Logger) { _, _ = h(l).LookupObject(ctx, "docs", "k") }},
-		{opDownload, func(ctx context.Context, l *zap.Logger) { _, _ = h(l).DownloadObject(ctx, "docs", "o", 0, "", false) }},
+		{opDownload, func(ctx context.Context, l *zap.Logger) {
+			_, _ = h(l).DownloadObject(ctx, "docs", "o", "", 0, "", false)
+		}},
 		{opUpdate, func(ctx context.Context, l *zap.Logger) {
 			_, _ = h(l).UpdateObject(ctx, UpdateObjectInput{Collection: "docs", ObjectID: "o"})
 		}},

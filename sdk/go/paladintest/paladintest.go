@@ -975,11 +975,27 @@ func (s *Server) DownloadObject(ctx context.Context, req *datav1.DownloadObjectR
 	if o.msg.GetState() != datav1.ObjectState_OBJECT_STATE_AVAILABLE {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "the object is not complete")
 	}
+	if err := noVersionBytes(req.GetVersionId()); err != nil {
+		return nil, err
+	}
 	url := s.signed(o.msg.GetObjectId(), http.MethodGet)
 	if req.GetRequireEtagMatch() {
 		url.RequiredHeaders = map[string]string{headerIfMatch: etagQuote + o.msg.GetEtag() + etagQuote}
 	}
 	return &datav1.DownloadObjectResponse{Object: o.msg, DownloadUrl: url}, nil
+}
+
+// msgNoVersions is the fake's answer to a read of a named version: it keeps
+// no version history, so no version has bytes to read.
+const msgNoVersions = "the fake keeps no versions: no version by that id has bytes to read"
+
+// noVersionBytes refuses a read that names a version, as the server refuses
+// one of a version it has no bytes for; empty reads the current bytes.
+func noVersionBytes(versionID string) error {
+	if versionID == "" {
+		return nil
+	}
+	return connect.NewError(connect.CodeNotFound, msgNoVersions)
 }
 
 func (s *Server) DeleteObject(ctx context.Context, req *datav1.DeleteObjectRequest) (*datav1.DeleteObjectResponse, error) {
@@ -1067,6 +1083,9 @@ func (s *Server) PresignDownload(ctx context.Context, req *datav1.PresignDownloa
 		return nil, connect.Errorf(connect.CodeFailedPrecondition, "object state %s does not allow GET", state)
 	}
 	if err := s.allowLocked(requestHeader(ctx), req, objectURI(o), paladin.OpObjectPresign, paladin.OpGet); err != nil {
+		return nil, err
+	}
+	if err := noVersionBytes(req.GetVersionId()); err != nil {
 		return nil, err
 	}
 	path := o.msg.GetObjectId()

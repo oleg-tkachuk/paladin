@@ -48,7 +48,7 @@ type objectTagHandler interface {
 }
 
 type presignHandler interface {
-	PresignGet(ctx context.Context, collection, objectIDStr string, ttl time.Duration, disposition string, requireETagMatch bool) (string, map[string]string, time.Time, error)
+	PresignGet(ctx context.Context, collection, objectIDStr, versionID string, ttl time.Duration, disposition string, requireETagMatch bool) (string, map[string]string, time.Time, error)
 	RegenerateUploadURL(ctx context.Context, collection, objectIDStr string, ttl time.Duration) (presignh.UploadURL, error)
 }
 

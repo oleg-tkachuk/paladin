@@ -38,6 +38,8 @@ message PresignDownloadRequest {
   string content_disposition = 3;
   // As DownloadObjectRequest.require_etag_match.
   bool require_etag_match = 4;
+  // As DownloadObjectRequest.version_id.
+  string version_id = 5;
 }
 
 message PresignDownloadResponse {

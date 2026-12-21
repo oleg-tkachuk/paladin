@@ -152,7 +152,7 @@ message ObjectVersion {
   string version_id = 2;
   string object_id = 3;
   bool is_delete_marker = 4;
-  // A version keeps no bytes of its own; the object's placement names them.
+  // The version's storage key is internal; has_bytes says whether it has one.
   reserved 5;
   reserved "storage_path";
   int64 size_bytes = 6;
@@ -164,6 +164,10 @@ message ObjectVersion {
   ObjectLockState lock = 12;
   google.protobuf.Timestamp created_at = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
   bool is_current = 14;
+  // Whether the version keeps bytes of its own that a download can read
+  // (ADR-0054). False for a delete marker, and for a version recorded
+  // before versions had keys.
+  bool has_bytes = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message ListObjectVersionsRequest {
@@ -248,6 +252,11 @@ message DownloadObjectRequest {
   // caller must send If-Match from required_headers, which a browser
   // navigation (window.open, <img src>) cannot — leave it false for those.
   bool require_etag_match = 4;
+  // The version to read (ADR-0054); empty reads the current one. A delete
+  // marker, a version with no bytes of its own (ObjectVersion.has_bytes
+  // false), or one that is not this object's answers NOT_FOUND. The URL is
+  // authorized as a read of the object.
+  string version_id = 5;
 }
 
 message DownloadObjectResponse {

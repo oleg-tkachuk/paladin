@@ -44,7 +44,7 @@ func TestCopyUsesTheRecordedPathsOfBothRows(t *testing.T) {
 // A download is signed for the path the object's row records.
 func TestDownloadSignsTheRecordedPath(t *testing.T) {
 	h, storage, _, ctx := downloadHandler(t, statemachine.StateAvailable)
-	if _, err := h.DownloadObject(ctx, "docs", uuid.New().String(), 0, "", false); err != nil {
+	if _, err := h.DownloadObject(ctx, "docs", uuid.New().String(), "", 0, "", false); err != nil {
 		t.Fatalf("DownloadObject: %v", err)
 	}
 	if got := storage.got.Path.String(); !strings.Contains(got, "/_") || !strings.HasSuffix(got, "/report.pdf") {
