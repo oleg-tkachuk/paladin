@@ -170,8 +170,9 @@ type VersionDeletion struct {
 }
 
 // DeleteVersionInTx deletes versionID, an AVAILABLE version of objectID that
-// is not a delete marker, if the object is still at expectedRV, and owes its key to the purge drainer on the same
-// transaction. Deleting the version the object reads as first moves the
+// is not a delete marker, if the object is still at expectedRV, owes its key
+// to the purge drainer and runs onDeleted, all on the same transaction
+// (ADR-0003). Deleting the version the object reads as first moves the
 // object to the newest remaining version with bytes, after checkReplacement
 // accepts that version's key (it checks the bytes are there to serve).
 // bypassGovernance lets the delete through a GOVERNANCE retention; a
@@ -184,6 +185,7 @@ func (t *Transitioner) DeleteVersionInTx(
 	expectedRV int64,
 	bypassGovernance bool,
 	checkReplacement func(ctx context.Context, storageKey string) error,
+	onDeleted func(ctx context.Context, tx pgx.Tx, d VersionDeletion) error,
 ) (VersionDeletion, error) {
 	tx, err := t.pool.Begin(ctx)
 	if err != nil {
@@ -215,6 +217,11 @@ func (t *Transitioner) DeleteVersionInTx(
 	}
 	if out.StorageKey, err = deleteVersionOwingKey(ctx, tx, objectID, versionID); err != nil {
 		return VersionDeletion{}, err
+	}
+	if onDeleted != nil {
+		if err := onDeleted(ctx, tx, out); err != nil {
+			return VersionDeletion{}, err
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return VersionDeletion{}, fmt.Errorf("sm: commit tx: %w", err)

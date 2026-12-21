@@ -40,6 +40,11 @@ const ObjectRestored = "paladin.object.restored"
 // version of an object its current one again (ADR-0054).
 const ObjectVersionRestored = "paladin.object.version_restored"
 
+// ObjectVersionDeleted is emitted on the transaction that deletes one
+// version of an object; when it was the current one, the payload names the
+// version the object reads as now (ADR-0054).
+const ObjectVersionDeleted = "paladin.object.version_deleted"
+
 // ObjectPurged is emitted once a deleted object's bytes are confirmed gone.
 const ObjectPurged = "paladin.object.purged"
 

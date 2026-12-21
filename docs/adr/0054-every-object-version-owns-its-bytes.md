@@ -178,7 +178,9 @@ ADR-0052 already made the key a recorded value with a single owner and a
      Both take the object's `resource_version`, lock the object row, then
      the version's, and copy the version's content onto the object row in
      one transaction, as a promote does; no bytes are copied. A restore
-     announces `paladin.object.version_restored`; restoring the version
+     announces `paladin.object.version_restored`, and a delete
+     `paladin.object.version_deleted`, whose payload names the version the
+     object reads as when the delete moved it; restoring the version
      the object already reads as changes nothing. Deleting the version the
      object reads as first makes the newest remaining version with bytes
      current. Before the object reads as a version, its bytes are looked up
