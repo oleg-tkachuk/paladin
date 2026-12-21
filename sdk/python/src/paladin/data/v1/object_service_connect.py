@@ -51,6 +51,13 @@ class ObjectService(Protocol):
         UploadObject is the presigned-URL handshake, not a byte pipe: it records
         the intent and returns a URL the client PUTs to directly. The control
         plane never sees object bytes. Finish with CompleteObject.
+
+        A key that already exists is refused with ALREADY_EXISTS, unless the
+        collection's bucket has versioning on and the object is AVAILABLE: the
+        upload is then a new version of it, under a key of its own, which becomes
+        the object's current version once its bytes are confirmed (version_id
+        names it). FAILED_PRECONDITION when the collection is bound to another
+        bucket than the one the object's bytes are in.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -86,6 +93,7 @@ class ObjectService(Protocol):
         """
         CompleteObject is no-op for IMPLICIT completion mode and the event has
         already arrived; otherwise promotes PENDING → AVAILABLE after HEAD verify.
+        With version_id it promotes that PENDING version and makes it current.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -454,6 +462,13 @@ class ObjectServiceClient(ConnectClient):
         UploadObject is the presigned-URL handshake, not a byte pipe: it records
         the intent and returns a URL the client PUTs to directly. The control
         plane never sees object bytes. Finish with CompleteObject.
+
+        A key that already exists is refused with ALREADY_EXISTS, unless the
+        collection's bucket has versioning on and the object is AVAILABLE: the
+        upload is then a new version of it, under a key of its own, which becomes
+        the object's current version once its bytes are confirmed (version_id
+        names it). FAILED_PRECONDITION when the collection is bound to another
+        bucket than the one the object's bytes are in.
         """
         return await self.execute_unary(
             request=request,
@@ -578,6 +593,7 @@ class ObjectServiceClient(ConnectClient):
         """
         CompleteObject is no-op for IMPLICIT completion mode and the event has
         already arrived; otherwise promotes PENDING → AVAILABLE after HEAD verify.
+        With version_id it promotes that PENDING version and makes it current.
         """
         return await self.execute_unary(
             request=request,
@@ -901,6 +917,13 @@ class ObjectServiceSync(Protocol):
         UploadObject is the presigned-URL handshake, not a byte pipe: it records
         the intent and returns a URL the client PUTs to directly. The control
         plane never sees object bytes. Finish with CompleteObject.
+
+        A key that already exists is refused with ALREADY_EXISTS, unless the
+        collection's bucket has versioning on and the object is AVAILABLE: the
+        upload is then a new version of it, under a key of its own, which becomes
+        the object's current version once its bytes are confirmed (version_id
+        names it). FAILED_PRECONDITION when the collection is bound to another
+        bucket than the one the object's bytes are in.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -936,6 +959,7 @@ class ObjectServiceSync(Protocol):
         """
         CompleteObject is no-op for IMPLICIT completion mode and the event has
         already arrived; otherwise promotes PENDING → AVAILABLE after HEAD verify.
+        With version_id it promotes that PENDING version and makes it current.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -1298,6 +1322,13 @@ class ObjectServiceClientSync(ConnectClientSync):
         UploadObject is the presigned-URL handshake, not a byte pipe: it records
         the intent and returns a URL the client PUTs to directly. The control
         plane never sees object bytes. Finish with CompleteObject.
+
+        A key that already exists is refused with ALREADY_EXISTS, unless the
+        collection's bucket has versioning on and the object is AVAILABLE: the
+        upload is then a new version of it, under a key of its own, which becomes
+        the object's current version once its bytes are confirmed (version_id
+        names it). FAILED_PRECONDITION when the collection is bound to another
+        bucket than the one the object's bytes are in.
         """
         return self.execute_unary(
             request=request,
@@ -1422,6 +1453,7 @@ class ObjectServiceClientSync(ConnectClientSync):
         """
         CompleteObject is no-op for IMPLICIT completion mode and the event has
         already arrived; otherwise promotes PENDING → AVAILABLE after HEAD verify.
+        With version_id it promotes that PENDING version and makes it current.
         """
         return self.execute_unary(
             request=request,
