@@ -585,6 +585,12 @@ type Handler struct {
 
 	events EventProducer
 	log    *zap.Logger
+
+	// pendingVersions and versionPromoter are the new-version upload path
+	// (ADR-0054, version_upload.go); nil keeps an upload to a taken key
+	// refused.
+	pendingVersions PendingVersionStore
+	versionPromoter VersionPromoter
 }
 
 // SetVersionHandler attaches the optional version recorder. Wired by main.
@@ -778,7 +784,11 @@ type UploadObjectInput struct {
 }
 
 type UploadObjectOutput struct {
-	Object         Object
+	Object Object
+	// VersionID is the new version the upload creates, when it uploads a
+	// new version of an object that exists (ADR-0054); uuid.Nil when it
+	// creates the object.
+	VersionID      uuid.UUID
 	URL            string
 	Method         string
 	Headers        map[string]string
@@ -956,6 +966,11 @@ func (h *Handler) registerUpload(ctx context.Context, tenantID uuid.UUID, in Upl
 		UploadBackendID:  meta.BackendID,
 		UploadBucket:     meta.BucketName,
 	})
+	if pgerr.Is(err, pgerr.UniqueViolation) && meta.VersioningEnabled && h.versionUploads() {
+		// The key is taken: in a bucket with versioning on, the upload is a
+		// new version of the object there (ADR-0054).
+		return h.registerVersion(ctx, tenantID, in, meta, key, ttl, presignExp, err)
+	}
 	if err != nil {
 		return nil, mapCreateErr(err)
 	}
@@ -1031,6 +1046,9 @@ type CompleteObjectInput struct {
 	ObjectID   string
 	ETag       string
 	Checksum   string
+	// VersionID, when set, completes that PENDING version of the object
+	// (ADR-0054) rather than the object's own first upload.
+	VersionID string
 }
 
 // CompleteObject is idempotent: if an event has already promoted the object,
@@ -1072,6 +1090,9 @@ func (h *Handler) CompleteObject(ctx context.Context, in CompleteObjectInput) (_
 		return nil, err
 	}
 
+	if in.VersionID != "" {
+		return h.completeVersion(ctx, tenantID, in, obj)
+	}
 	if obj.State == statemachine.StateAvailable {
 		// Already promoted (event-driven). No-op.
 		return &obj, nil

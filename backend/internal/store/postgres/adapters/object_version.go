@@ -179,3 +179,62 @@ func decodeVersionCursor(tok string) (time.Time, uuid.UUID, error) {
 	}
 	return at, id, nil
 }
+
+var _ objecth.PendingVersionStore = (*ObjectVersionRepo)(nil)
+
+// InsertPending registers a PENDING version under its own key (ADR-0054).
+// The statement inserts nothing when the object is not AVAILABLE, or its
+// bytes are not in the bucket the URL is signed for: ErrVersionNotRegistered.
+func (r *ObjectVersionRepo) InsertPending(ctx context.Context, args objecth.PendingVersionArgs) error {
+	if args.VersionID == uuid.Nil() || args.ObjectID == uuid.Nil() {
+		return fmt.Errorf("insert pending version: %w", ErrNoObjectID)
+	}
+	if args.Path.IsZero() {
+		return fmt.Errorf("insert pending version: %w", ErrNoObjectPath)
+	}
+	size := args.SizeBytes
+	key := args.Path.String()
+	n, err := r.q.InsertPendingObjectVersion(ctx,
+		pgUUID(args.VersionID),
+		&size,
+		checksumAlgoInt(args.ChecksumAlgo),
+		strPtr(args.ChecksumValue),
+		strPtr(args.ContentType),
+		encodeMap(args.Metadata),
+		encodeMap(args.Tags),
+		&key,
+		pgTS(args.PresignExpiresAt),
+		pgUUID(args.ObjectID),
+		args.UploadBackendID,
+		args.UploadBucket,
+	)
+	if err != nil {
+		return fmt.Errorf("insert pending version of object %s: %w", args.ObjectID, err)
+	}
+	if n == 0 {
+		return fmt.Errorf("version %s of object %s: %w", args.VersionID, args.ObjectID, objecth.ErrVersionNotRegistered)
+	}
+	return nil
+}
+
+// GetPending reads a PENDING version with the bucket its URL is signed for.
+func (r *ObjectVersionRepo) GetPending(ctx context.Context, versionID uuid.UUID) (objecth.PendingVersion, error) {
+	row, err := r.q.GetPendingObjectVersion(ctx, pgUUID(versionID))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return objecth.PendingVersion{}, objecth.ErrVersionNotFound
+	}
+	if err != nil {
+		return objecth.PendingVersion{}, fmt.Errorf("get pending version %s: %w", versionID, err)
+	}
+	return objecth.PendingVersion{
+		VersionID:    uuidFrom(row.ID),
+		ObjectID:     uuidFrom(row.ObjectID),
+		TenantID:     uuidFrom(row.TenantID),
+		StorageKey:   derefStr(row.StorageKey),
+		SizeBytes:    derefInt64(row.SizeBytes),
+		ChecksumAlgo: checksumAlgoName(row.ChecksumAlgorithm),
+		Checksum:     derefStr(row.Checksum),
+		Upload: bucketRefFrom(&row.AnchorBackendName, &row.AnchorBucketName,
+			&row.Enabled, &row.ReadOnly, &row.ProvisionState),
+	}, nil
+}

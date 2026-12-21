@@ -3,6 +3,7 @@ package data
 import (
 	"context"
 	"fmt"
+	"uuid"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/connectshim/convx"
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
@@ -108,7 +109,16 @@ func (s *ObjectServer) UploadObject(ctx context.Context, req *pb.UploadObjectReq
 			out.PostAction, out.PostFields,
 		),
 		CompletionMode: completionModeProto(out.CompletionMode),
+		VersionId:      versionIDProto(out.VersionID),
 	}, nil
+}
+
+// versionIDProto is a version id as the API carries it: "" for none.
+func versionIDProto(id uuid.UUID) string {
+	if id == uuid.Nil() {
+		return ""
+	}
+	return id.String()
 }
 
 func (s *ObjectServer) DownloadObject(ctx context.Context, req *pb.DownloadObjectRequest) (*pb.DownloadObjectResponse, error) {
@@ -198,6 +208,7 @@ func (s *ObjectServer) CompleteObject(ctx context.Context, req *pb.CompleteObjec
 		ObjectID:   objectID,
 		ETag:       m.GetEtag(),
 		Checksum:   m.GetChecksumValue(),
+		VersionID:  m.GetVersionId(),
 	})
 	if err != nil {
 		return nil, err

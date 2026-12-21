@@ -1,0 +1,366 @@
+package statemachine
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"go.uber.org/zap"
+
+	"github.com/oleg-tkachuk/paladin/backend/internal/logger"
+)
+
+// A new version of an object, uploaded to a key that already exists in a
+// bucket with versioning on, is written PENDING under a key of its own
+// (ADR-0054, stage 2a). Its promote confirms the bytes, makes it AVAILABLE
+// and current, and moves the object row onto it: objects.storage_key and
+// current_version_id change together, with the bytes the row records, so
+// every reader of the row serves the new version. Versions are a separate
+// automaton from the object's own:
+//
+//	PENDING version ─(event|rpc|reconciler)→ AVAILABLE, current
+//	PENDING version ─(URL expired + no bytes, bad bytes)→ ∅ (row removed, key owed)
+
+// ErrObjectNotAvailable is a version promote of an object that is not
+// AVAILABLE — trashed, or gone — since the version was signed. The version
+// stays PENDING; the reconciler discards it once its URL has expired.
+var ErrObjectNotAvailable = errors.New("the version's object is not available")
+
+// ErrVersionPlacement is a version whose URL was signed in a bucket other
+// than the one the object's bytes are in: its collection was rebound since.
+// Versions record no bucket of their own yet (ADR-0054, stage 4), so such a
+// version is not promoted. The version stays PENDING.
+var ErrVersionPlacement = errors.New("the version's bytes are not in the bucket the object's other versions are in")
+
+// versionRegistration is what a version promote is decided on, read under
+// the object's and the version's lock.
+type versionRegistration struct {
+	registration
+	objectID       uuid.UUID
+	anchorBucketID pgtype.UUID
+	objectState    string
+	placementID    pgtype.UUID
+}
+
+// PromoteVersionInTx confirms the bytes of the PENDING version versionID and
+// makes it the object's current version, running onPromoted on the same
+// transaction (ADR-0003), only when the promote changed something. A
+// version that is not PENDING any more — promoted already, or discarded —
+// changes nothing (false). Bytes that break the version's registration are
+// ErrContentMismatch; bytes confirmed anywhere but the version's anchor are
+// ErrNotAnchored; an object no longer AVAILABLE is ErrObjectNotAvailable,
+// and one whose bytes are in another bucket ErrVersionPlacement. The
+// version is left PENDING for each.
+//
+// The bytes the object named until now stay with the version that holds
+// their key: a row from before versions had keys, or one written before
+// versioning was turned on, first gets a version that holds them, so no key
+// is left that no row owns.
+func (t *Transitioner) PromoteVersionInTx(
+	ctx context.Context,
+	versionID uuid.UUID,
+	placed *Placement,
+	etag string,
+	sizeBytes int64,
+	checksum, sequencer string,
+	source Source,
+	onPromoted func(ctx context.Context, tx pgx.Tx) error,
+) (bool, error) {
+	tx, err := t.pool.Begin(ctx)
+	if err != nil {
+		return false, fmt.Errorf("sm: begin tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }() // no-op once committed
+
+	reg, err := lockVersionRegistration(ctx, tx, versionID)
+	if isNoRows(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if reg.state != string(StatePending) {
+		return false, nil
+	}
+	if err := reg.check(sizeBytes, checksum, sequencer); err != nil {
+		return false, err
+	}
+	if err := reg.anchoredAt(placed); err != nil {
+		return false, err
+	}
+	if State(reg.objectState) != StateAvailable {
+		return false, fmt.Errorf("%w: object %s is %s", ErrObjectNotAvailable, reg.objectID, reg.objectState)
+	}
+	if reg.placementID != reg.anchorBucketID {
+		return false, fmt.Errorf("%w: version %s", ErrVersionPlacement, versionID)
+	}
+	if err := keepCurrentBytesOwned(ctx, tx, reg.objectID); err != nil {
+		return false, err
+	}
+	settled := placed != nil && placed.Settled
+	if err := makeVersionCurrent(ctx, tx, reg, versionID, etag, sizeBytes, checksum, sequencer, settled); err != nil {
+		return false, err
+	}
+	if onPromoted != nil {
+		if err := onPromoted(ctx, tx); err != nil {
+			return false, err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return false, fmt.Errorf("sm: commit tx: %w", err)
+	}
+	recordTransition(ctx, string(source), string(StateAvailable))
+	logger.FromContext(ctx).Info("object version promoted and made current",
+		zap.String("object_id", reg.objectID.String()),
+		zap.String("version_id", versionID.String()),
+		zap.String("source", string(source)))
+	return true, nil
+}
+
+// lockVersionRegistration locks the version's object, then the version, for
+// the rest of the transaction, and reads what the promote is decided on. The
+// object goes first: every path that moves the object's current version
+// locks it, so two promotes of one object serialize there.
+func lockVersionRegistration(ctx context.Context, exec dbExec, versionID uuid.UUID) (versionRegistration, error) {
+	const objectOf = `SELECT object_id FROM object_versions WHERE id = $1`
+	const lockObject = `SELECT state, placement_bucket_id FROM objects WHERE id = $1 FOR UPDATE`
+	const lockVersion = `
+        SELECT v.state, v.size_bytes, v.checksum, sb.name, b.name, v.upload_bucket_id
+          FROM object_versions v
+          LEFT JOIN buckets b           ON b.id = v.upload_bucket_id
+          LEFT JOIN storage_backends sb ON sb.id = b.backend_id
+         WHERE v.id = $1
+         FOR UPDATE OF v
+    `
+	var r versionRegistration
+	if err := exec.QueryRow(ctx, objectOf, versionID).Scan(&r.objectID); err != nil {
+		return versionRegistration{}, lockErr(err, "read version's object")
+	}
+	if err := exec.QueryRow(ctx, lockObject, r.objectID).Scan(&r.objectState, &r.placementID); err != nil {
+		return versionRegistration{}, lockErr(err, "lock version's object")
+	}
+	if err := exec.QueryRow(ctx, lockVersion, versionID).Scan(
+		&r.state, &r.size, &r.checksum, &r.anchorBackend, &r.anchorBucket, &r.anchorBucketID); err != nil {
+		return versionRegistration{}, lockErr(err, "lock version")
+	}
+	return r, nil
+}
+
+// lockErr passes pgx.ErrNoRows through as it is, for isNoRows, and wraps
+// anything else with what was being done.
+func lockErr(err error, doing string) error {
+	if isNoRows(err) {
+		return err
+	}
+	return fmt.Errorf("sm: %s: %w", doing, err)
+}
+
+// keepCurrentBytesOwned makes sure a version holds the key the object names
+// before the object leaves it. A current version from before versions had
+// keys (migration 153) takes it; an object with no version holding it — one
+// written before versioning was turned on — gets one, dated when those bytes
+// were confirmed, so the history lists it older than the version replacing
+// it.
+func keepCurrentBytesOwned(ctx context.Context, exec dbExec, objectID uuid.UUID) error {
+	const adoptCurrent = `
+        UPDATE object_versions v
+           SET storage_key = o.storage_key
+          FROM objects o
+         WHERE o.id = $1
+           AND v.id = o.current_version_id
+           AND v.storage_key IS NULL
+           AND NOT v.is_delete_marker
+           AND NOT EXISTS (SELECT 1 FROM object_versions w WHERE w.storage_key = o.storage_key)
+    `
+	const snapshot = `
+        INSERT INTO object_versions (
+            id, tenant_id, object_id, is_delete_marker,
+            size_bytes, etag, checksum_algorithm, checksum, checksum_part_size_bytes,
+            content_type, metadata, tags, storage_key, created_at
+        )
+        SELECT $2::uuid, o.tenant_id, o.id, false,
+               o.size_bytes, o.etag, o.checksum_algorithm, o.checksum, o.checksum_part_size_bytes,
+               o.content_type, o.metadata, o.tags, o.storage_key,
+               COALESCE(o.committed_at, o.created_at)
+          FROM objects o
+         WHERE o.id = $1
+           AND NOT EXISTS (SELECT 1 FROM object_versions w WHERE w.storage_key = o.storage_key)
+    `
+	if _, err := exec.Exec(ctx, adoptCurrent, objectID); err != nil {
+		return fmt.Errorf("sm: current version takes the object's key: %w", err)
+	}
+	tag, err := exec.Exec(ctx, snapshot, objectID, uuid.NewV7())
+	if err != nil {
+		return fmt.Errorf("sm: record the object's current bytes as a version: %w", err)
+	}
+	if tag.RowsAffected() > 0 {
+		logger.FromContext(ctx).Info("recorded the object's current bytes as a version before replacing them",
+			zap.String("object_id", objectID.String()))
+	}
+	return nil
+}
+
+// makeVersionCurrent marks the version AVAILABLE with the bytes confirmed,
+// then points the object row at it. The order is the trigger's
+// (objects_keep_storage_key, migration 155): the object's key may move only
+// to the key of an AVAILABLE version it names as current. The object takes
+// the version's anchor, which the reconciler settles as it settles any
+// promoted object's (ADR-0051); the version's own is cleared.
+func makeVersionCurrent(ctx context.Context, exec dbExec, reg versionRegistration, versionID uuid.UUID, etag string, sizeBytes int64, checksum, sequencer string, settled bool) error {
+	const promoteVersion = `
+        UPDATE object_versions
+           SET state = 'AVAILABLE',
+               etag = NULLIF($2, ''),
+               size_bytes = CASE WHEN $3 > 0 THEN $3 ELSE size_bytes END,
+               checksum = COALESCE(NULLIF($4, ''), checksum),
+               sequencer = NULLIF($5, ''),
+               upload_bucket_id = NULL,
+               created_at = now()
+         WHERE id = $1
+    `
+	const pointObject = `
+        UPDATE objects o
+           SET storage_key = v.storage_key,
+               current_version_id = v.id,
+               etag = v.etag,
+               size_bytes = v.size_bytes,
+               checksum_algorithm = v.checksum_algorithm,
+               checksum = v.checksum,
+               checksum_part_size_bytes = NULL,
+               content_type = COALESCE(v.content_type, o.content_type),
+               metadata = v.metadata,
+               tags = v.tags,
+               sequencer = v.sequencer,
+               committed_at = now(),
+               bytes_written_at = clock_timestamp(),
+               presign_expires_at = v.presign_expires_at,
+               placement_bucket_id = $3::uuid,
+               upload_bucket_id = CASE WHEN $4::boolean THEN NULL ELSE $3::uuid END
+          FROM object_versions v
+         WHERE o.id = $1
+           AND v.id = $2
+    `
+	if _, err := exec.Exec(ctx, promoteVersion, versionID, etag, sizeBytes, checksum, sequencer); err != nil {
+		return fmt.Errorf("sm: promote version: %w", err)
+	}
+	if _, err := exec.Exec(ctx, pointObject, reg.objectID, versionID, reg.anchorBucketID, settled); err != nil {
+		return fmt.Errorf("sm: make version current: %w", err)
+	}
+	return nil
+}
+
+// DiscardVersion deletes a PENDING version that will never become AVAILABLE
+// — its bytes broke its registration — and logs and counts why. The delete
+// owes its key to the purge drainer until its URL has expired (migration
+// 155). Idempotent: a version that is gone, or no longer PENDING, is left
+// alone.
+func (t *Transitioner) DiscardVersion(ctx context.Context, versionID uuid.UUID, reason FailureReason) error {
+	const q = `
+        DELETE FROM object_versions
+         WHERE id = $1 AND state = 'PENDING'
+     RETURNING object_id, tenant_id, storage_key, presign_expires_at
+    `
+	_, err := t.discardVersion(ctx, q, reason, versionID)
+	return err
+}
+
+// DiscardExpiredVersion is DiscardVersion for a version the reconciler
+// scanned as expired (ScanExpiredVersions): deleted only while it is still
+// PENDING and its URL is past grace. It reports whether it was discarded.
+func (t *Transitioner) DiscardExpiredVersion(ctx context.Context, versionID uuid.UUID, grace time.Duration, reason FailureReason) (bool, error) {
+	const q = `
+        DELETE FROM object_versions
+         WHERE id = $1 AND state = 'PENDING'
+           AND presign_expires_at < now() - $2::interval
+     RETURNING object_id, tenant_id, storage_key, presign_expires_at
+    `
+	return t.discardVersion(ctx, q, reason, versionID, grace.String())
+}
+
+// discardVersion runs the discard statement q of versionID, its further
+// arguments after it, and records what it deleted. It reports whether a row
+// was deleted.
+func (t *Transitioner) discardVersion(ctx context.Context, q string, reason FailureReason, versionID uuid.UUID, args ...any) (bool, error) {
+	var (
+		objectID, tenantID uuid.UUID
+		storageKey         *string
+		urlExpiry          *time.Time
+	)
+	err := t.pool.QueryRow(ctx, q, append([]any{versionID}, args...)...).Scan(&objectID, &tenantID, &storageKey, &urlExpiry)
+	if isNoRows(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("sm: discard version %s: %w", versionID, err)
+	}
+	recordFailure(ctx, reason)
+	fields := []zap.Field{
+		zap.String("object_id", objectID.String()),
+		zap.String("tenant_id", tenantID.String()),
+		zap.String("version_id", versionID.String()),
+		zap.String("reason", string(reason)),
+	}
+	if storageKey != nil {
+		fields = append(fields, zap.String("key", *storageKey))
+	}
+	if urlExpiry != nil {
+		fields = append(fields, zap.Time("url_expires_at", *urlExpiry))
+	}
+	logger.FromContext(ctx).Warn("object version failed and was discarded; the purge drainer deletes its key once its URL has expired", fields...)
+	return true, nil
+}
+
+// ExpiredVersion is a PENDING version ScanExpiredVersions found past its
+// URL's expiry by the grace, with the bucket its URL is signed for — the one
+// the reconciler HEADs — and the state the bucket gate decides on there.
+type ExpiredVersion struct {
+	VersionID      uuid.UUID
+	ObjectID       uuid.UUID
+	BucketID       pgtype.UUID
+	BackendName    string
+	BucketName     string
+	Enabled        bool
+	ReadOnly       bool
+	ProvisionState string
+}
+
+// ScanExpiredVersions returns up to limit PENDING versions whose URL expired
+// more than grace ago, oldest first, leaving out the buckets of deferred and
+// the tenants in the trash, as ScanExpiredAnchors does for objects.
+func (t *Transitioner) ScanExpiredVersions(ctx context.Context, grace time.Duration, limit int, deferred []pgtype.UUID) ([]ExpiredVersion, error) {
+	const q = `
+        SELECT v.id, v.object_id, b.id, sb.name, b.name, sb.enabled, sb.read_only, b.provision_state
+          FROM object_versions v
+          JOIN buckets b           ON b.id = v.upload_bucket_id
+          JOIN storage_backends sb ON sb.id = b.backend_id
+         WHERE v.state = 'PENDING'
+           AND v.presign_expires_at < now() - $1::interval
+           AND NOT EXISTS (SELECT 1 FROM tenants t
+                            WHERE t.id = v.tenant_id AND t.deleted_at IS NOT NULL)
+           AND NOT (b.id = ANY($3::uuid[]))
+         ORDER BY v.presign_expires_at
+         LIMIT $2
+    `
+	if deferred == nil {
+		deferred = []pgtype.UUID{}
+	}
+	rows, err := t.pool.Query(ctx, q, grace.String(), limit, deferred)
+	if err != nil {
+		return nil, fmt.Errorf("sm: scan expired versions: %w", err)
+	}
+	defer rows.Close()
+	var out []ExpiredVersion
+	for rows.Next() {
+		var v ExpiredVersion
+		if err := rows.Scan(&v.VersionID, &v.ObjectID, &v.BucketID, &v.BackendName, &v.BucketName,
+			&v.Enabled, &v.ReadOnly, &v.ProvisionState); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}

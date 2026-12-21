@@ -19,6 +19,9 @@ const (
 	// RelationObjects holds a bucket while an object's bytes are placed in
 	// it (objects.placement_bucket_id, ADR-0051).
 	RelationObjects = "objects"
+	// RelationObjectVersions holds a bucket while a new version's upload URL
+	// is anchored to it (object_versions.upload_bucket_id, ADR-0054).
+	RelationObjectVersions = "object_versions"
 )
 
 // relationOther is what a caller is told for a relation with no noun: the
@@ -39,6 +42,7 @@ var relationNouns = map[string]string{
 	RelationPendingPurges:          "objects awaiting purge",
 	RelationPendingMultipartAborts: "multipart uploads awaiting abort",
 	RelationObjects:                "objects stored in it",
+	RelationObjectVersions:         "object versions being uploaded to it",
 }
 
 // RelationNoun is the resource a caller knows relation as, and "other

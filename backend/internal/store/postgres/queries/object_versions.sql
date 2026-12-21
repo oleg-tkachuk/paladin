@@ -21,8 +21,9 @@ SELECT $1, o.tenant_id, o.id, $3, $4, $5, $6, $7, $8, $9, $10, $11,
 -- name: ReleaseObjectVersionStorageKey :exec
 -- A promote of new bytes under the object's key overwrote the bytes of the
 -- version that held it: that version keeps its row and loses its key, which
--- the new version takes (ADR-0054). Until stage 2 gives each upload a key of
--- its own, every non-marker promote moves the object's one key this way.
+-- the new version takes (ADR-0054). Only a promote under the object's own key
+-- does this — its first, and a write its URL makes again; an upload of a new
+-- version has a key of its own (InsertPendingObjectVersion).
 UPDATE object_versions v
    SET storage_key = NULL
   FROM objects o
@@ -110,7 +111,9 @@ SELECT sqlc.embed(v),
        v.created_at
 FROM object_versions v
 LEFT JOIN object_locks l ON l.version_id = v.id
-WHERE v.id = $1;
+-- A PENDING version is an upload in flight, not history (ADR-0054).
+WHERE v.id = $1
+  AND v.state = 'AVAILABLE';
 
 -- name: ListObjectVersions :many
 -- Newest first. Cursor: (created_at, id).
@@ -121,6 +124,8 @@ SELECT sqlc.embed(v),
 FROM object_versions v
 LEFT JOIN object_locks l ON l.version_id = v.id
 WHERE v.object_id = $1
+  -- A PENDING version is an upload in flight, not history (ADR-0054).
+  AND v.state = 'AVAILABLE'
   -- Every column qualified with v.: the LEFT JOIN brings object_locks into
   -- scope, which also has created_at and id, so the bare names were ambiguous
   -- and Postgres refused the statement with 42702. sqlc accepted it — it
@@ -143,3 +148,58 @@ WHERE id = $1;
 UPDATE objects
 SET current_version_id = $2
 WHERE id = $1;
+
+-- name: InsertPendingObjectVersion :execrows
+-- A new version of an AVAILABLE object, signed for its own key (ADR-0054,
+-- stage 2a): PENDING until the promote that confirms its bytes. Its URL is
+-- signed in the bucket the object's bytes are in; an upload_backend/bucket
+-- naming any other inserts nothing (zero rows), so a version is never placed
+-- apart from the object's others while versions record no bucket of their
+-- own. An object that is not AVAILABLE, or one the session cannot see,
+-- inserts nothing either.
+INSERT INTO object_versions (
+    id, tenant_id, object_id, is_delete_marker, state,
+    size_bytes, checksum_algorithm, checksum,
+    content_type, metadata, tags, storage_key,
+    presign_expires_at, upload_bucket_id
+)
+SELECT sqlc.arg('id'), o.tenant_id, o.id, false, 'PENDING',
+       sqlc.arg('size_bytes'), sqlc.arg('checksum_algorithm'), sqlc.narg('checksum'),
+       sqlc.arg('content_type'), sqlc.arg('metadata'), sqlc.arg('tags'), sqlc.arg('storage_key'),
+       sqlc.arg('presign_expires_at'), b.id
+  FROM objects o
+  JOIN buckets b           ON b.id = o.placement_bucket_id
+  JOIN storage_backends sb ON sb.id = b.backend_id
+ WHERE o.id = sqlc.arg('object_id')
+   AND o.state = 'AVAILABLE'
+   AND sb.name = sqlc.arg('upload_backend_name')
+   AND b.name = sqlc.arg('upload_bucket_name');
+
+-- name: GetPendingObjectVersion :one
+-- A PENDING version, with the bucket its URL is signed for and the state the
+-- bucket gate decides on there.
+SELECT v.id, v.object_id, v.tenant_id, v.storage_key, v.size_bytes,
+       v.checksum_algorithm, v.checksum, v.content_type, v.presign_expires_at,
+       sb.name AS anchor_backend_name, b.name AS anchor_bucket_name,
+       sb.enabled, sb.read_only, b.provision_state
+  FROM object_versions v
+  JOIN buckets b           ON b.id = v.upload_bucket_id
+  JOIN storage_backends sb ON sb.id = b.backend_id
+ WHERE v.id = $1
+   AND v.state = 'PENDING';
+
+-- name: LookupPendingVersionByStorageKey :one
+-- The PENDING version whose bytes are at storage_key (ADR-0054): what a
+-- storage event naming a bucket path no object row records is matched
+-- against next. The key is unique across versions
+-- (object_versions_storage_key_key).
+SELECT v.id AS version_id, v.object_id, o.path AS object_path, c.name AS collection_name,
+       sb.name AS anchor_backend_name, b.name AS anchor_bucket_name
+  FROM object_versions v
+  JOIN objects o           ON o.id = v.object_id
+  JOIN collections c       ON c.id = o.collection_id
+  JOIN buckets b           ON b.id = v.upload_bucket_id
+  JOIN storage_backends sb ON sb.id = b.backend_id
+ WHERE v.tenant_id = sqlc.arg('tenant_id')
+   AND v.storage_key = sqlc.arg('storage_key')
+   AND v.state = 'PENDING';

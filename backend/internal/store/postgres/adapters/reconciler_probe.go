@@ -164,3 +164,30 @@ func (r *ReconcilerProbe) DeleteByObjectID(ctx context.Context, objectID uuid.UU
 func isNotFoundErr(err error) bool {
 	return errors.Is(err, s3adapter.ErrObjectNotFound)
 }
+
+// HeadVersion HEADs a PENDING version's bytes under its own key, in the
+// bucket its URL is signed for (ADR-0054); placed is that bucket. A version
+// that is no longer PENDING is found false, with nothing left to settle.
+func (r *ReconcilerProbe) HeadVersion(ctx context.Context, versionID uuid.UUID) (etag string, sizeBytes int64, checksum, sequencer string, placed statemachine.Placement, found bool, err error) {
+	row, err := r.q.GetPendingObjectVersion(ctx, pgUUID(versionID))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", 0, "", "", placed, false, nil
+	}
+	if err != nil {
+		return "", 0, "", "", placed, false, fmt.Errorf("lookup pending version: %w", err)
+	}
+	placed = statemachine.Placement{BackendID: row.AnchorBackendName, Bucket: row.AnchorBucketName}
+	path, err := storagepath.StoredPath(uuidFrom(row.TenantID), derefStr(row.StorageKey))
+	if err != nil {
+		return "", 0, "", "", placed, false, err
+	}
+	etag, sizeBytes, checksum, sequencer, err = r.head.Head(ctx, row.AnchorBackendName, row.AnchorBucketName, path,
+		checksumAlgoName(row.ChecksumAlgorithm))
+	if isNotFoundErr(err) {
+		return "", 0, "", "", placed, false, nil
+	}
+	if err != nil {
+		return "", 0, "", "", placed, false, err
+	}
+	return etag, sizeBytes, checksum, sequencer, placed, true, nil
+}

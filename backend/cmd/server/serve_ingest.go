@@ -144,6 +144,9 @@ func runIngest(
 		Tenants:      tenantstate.NewReader(ingestPool),
 		Probe:        ingestProbe,
 		Deleter:      ingestSM,
+		// A path no object row records may be a new version's (ADR-0054).
+		Versions:        ingestQueries,
+		VersionPromoter: ingestSM,
 		// The transitions are recorded as the data-plane RPCs that make the
 		// same ones are; the repository writes in the object's tenant.
 		Audit: adapters.NewAuditRepoV2(ingestQueries, ingestPool),

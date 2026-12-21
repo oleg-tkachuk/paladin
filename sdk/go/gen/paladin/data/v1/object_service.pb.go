@@ -596,8 +596,12 @@ type UploadObjectResponse struct {
 	Object         *Object                `protobuf:"bytes,1,opt,name=object,proto3" json:"object,omitempty"`
 	UploadUrl      *v1.PresignedUrl       `protobuf:"bytes,2,opt,name=upload_url,json=uploadUrl,proto3" json:"upload_url,omitempty"`
 	CompletionMode v1.CompletionMode      `protobuf:"varint,3,opt,name=completion_mode,json=completionMode,proto3,enum=paladin.common.v1.CompletionMode" json:"completion_mode,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The version the upload creates, when it uploads a new version of an
+	// object that already exists; pass it to CompleteObject. Empty when the
+	// upload creates the object.
+	VersionId     string `protobuf:"bytes,4,opt,name=version_id,json=versionId,proto3" json:"version_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UploadObjectResponse) Reset() {
@@ -649,6 +653,13 @@ func (x *UploadObjectResponse) GetCompletionMode() v1.CompletionMode {
 		return x.CompletionMode
 	}
 	return v1.CompletionMode(0)
+}
+
+func (x *UploadObjectResponse) GetVersionId() string {
+	if x != nil {
+		return x.VersionId
+	}
+	return ""
 }
 
 // ─── Download ───────────────────────────────────────────────────────────────
@@ -973,6 +984,9 @@ type CompleteObjectRequest struct {
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Etag          string                 `protobuf:"bytes,2,opt,name=etag,proto3" json:"etag,omitempty"`
 	ChecksumValue string                 `protobuf:"bytes,3,opt,name=checksum_value,json=checksumValue,proto3" json:"checksum_value,omitempty"`
+	// The version UploadObject returned, to complete the upload of a new
+	// version of the object; empty completes the object's own first upload.
+	VersionId     string `protobuf:"bytes,4,opt,name=version_id,json=versionId,proto3" json:"version_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1024,6 +1038,13 @@ func (x *CompleteObjectRequest) GetEtag() string {
 func (x *CompleteObjectRequest) GetChecksumValue() string {
 	if x != nil {
 		return x.ChecksumValue
+	}
+	return ""
+}
+
+func (x *CompleteObjectRequest) GetVersionId() string {
+	if x != nil {
+		return x.VersionId
 	}
 	return ""
 }
@@ -2188,12 +2209,14 @@ const file_paladin_data_v1_object_service_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a7\n" +
 	"\tTagsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xd3\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xf2\x01\n" +
 	"\x14UploadObjectResponse\x12/\n" +
 	"\x06object\x18\x01 \x01(\v2\x17.paladin.data.v1.ObjectR\x06object\x12>\n" +
 	"\n" +
 	"upload_url\x18\x02 \x01(\v2\x1f.paladin.common.v1.PresignedUrlR\tuploadUrl\x12J\n" +
-	"\x0fcompletion_mode\x18\x03 \x01(\x0e2!.paladin.common.v1.CompletionModeR\x0ecompletionMode\"\xc0\x01\n" +
+	"\x0fcompletion_mode\x18\x03 \x01(\x0e2!.paladin.common.v1.CompletionModeR\x0ecompletionMode\x12\x1d\n" +
+	"\n" +
+	"version_id\x18\x04 \x01(\tR\tversionId\"\xc0\x01\n" +
 	"\x15DownloadObjectRequest\x12\x1b\n" +
 	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x12+\n" +
 	"\x03ttl\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\x03ttl\x12/\n" +
@@ -2221,11 +2244,13 @@ const file_paladin_data_v1_object_service_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a7\n" +
 	"\tTagsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"o\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x8e\x01\n" +
 	"\x15CompleteObjectRequest\x12\x1b\n" +
 	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x12\x12\n" +
 	"\x04etag\x18\x02 \x01(\tR\x04etag\x12%\n" +
-	"\x0echecksum_value\x18\x03 \x01(\tR\rchecksumValue\"\xc4\x01\n" +
+	"\x0echecksum_value\x18\x03 \x01(\tR\rchecksumValue\x12\x1d\n" +
+	"\n" +
+	"version_id\x18\x04 \x01(\tR\tversionId\"\xc4\x01\n" +
 	"\x13DeleteObjectRequest\x12\x1b\n" +
 	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x122\n" +
 	"\x10resource_version\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fresourceVersion\x12\x1c\n" +

@@ -103,6 +103,8 @@ type Querier interface {
 	// (DropBucketUploadURLDebts), so they hold no delete of it.
 	// An object holds the bucket it is placed in and the one its upload URL is
 	// anchored to (migration 132).
+	// A new version of an object whose upload URL is anchored to the bucket
+	// (migration 155).
 	CountBucketReferences(ctx context.Context, backendName string, bucketName string, holdingStates []string) ([]CountBucketReferencesRow, error)
 	CountBucketsForBackend(ctx context.Context, name string) (int64, error)
 	// What the share_links_active quota counts, and the tenant's own ceiling on
@@ -331,6 +333,7 @@ type Querier interface {
 	// One object's state and resource version, re-read by the replication worker
 	// before it passes over an object whose bytes the source does not hold.
 	GetObjectReplicationState(ctx context.Context, tenantID pgtype.UUID, iD pgtype.UUID) (GetObjectReplicationStateRow, error)
+	// A PENDING version is an upload in flight, not history (ADR-0054).
 	GetObjectVersion(ctx context.Context, id pgtype.UUID) (GetObjectVersionRow, error)
 	// Batch lookup for batch-operation executors: one round-trip for the
 	// whole id list instead of one GetObject per id (a 1000-object batch
@@ -339,6 +342,9 @@ type Querier interface {
 	// permanent delete of a PENDING object owes the bucket its URL is signed for.
 	GetObjectsByIDs(ctx context.Context, tenantID pgtype.UUID, column2 []pgtype.UUID) ([]GetObjectsByIDsRow, error)
 	GetOperation(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID) (GetOperationRow, error)
+	// A PENDING version, with the bucket its URL is signed for and the state the
+	// bucket gate decides on there.
+	GetPendingObjectVersion(ctx context.Context, id pgtype.UUID) (GetPendingObjectVersionRow, error)
 	// Tenant scope only. Under RLS the caller sees its own tenant's row; a
 	// platform admin's cross-tenant read sees every row.
 	GetQuotaByID(ctx context.Context, id pgtype.UUID) (Quota, error)
@@ -464,6 +470,14 @@ type Querier interface {
 	// a delete marker has no bytes and so no key. ReleaseObjectVersionStorageKey
 	// runs first, so the key's earlier owner no longer holds it.
 	InsertObjectVersion(ctx context.Context, iD pgtype.UUID, iD_2 pgtype.UUID, isDeleteMarker bool, sizeBytes *int64, etag *string, checksumAlgorithm int16, checksum *string, checksumPartSizeBytes *int64, contentType *string, metadata []byte, tags []byte) (int64, error)
+	// A new version of an AVAILABLE object, signed for its own key (ADR-0054,
+	// stage 2a): PENDING until the promote that confirms its bytes. Its URL is
+	// signed in the bucket the object's bytes are in; an upload_backend/bucket
+	// naming any other inserts nothing (zero rows), so a version is never placed
+	// apart from the object's others while versions record no bucket of their
+	// own. An object that is not AVAILABLE, or one the session cannot see,
+	// inserts nothing either.
+	InsertPendingObjectVersion(ctx context.Context, iD pgtype.UUID, sizeBytes *int64, checksumAlgorithm int16, checksum *string, contentType *string, metadata []byte, tags []byte, storageKey *string, presignExpiresAt pgtype.Timestamptz, objectID pgtype.UUID, uploadBackendName string, uploadBucketName string) (int64, error)
 	// Purge debt: the retry handle for bytes whose DB row is already gone.
 	// See ADR-0017 and migrations/001_initial_schema.sql: storage_path is
 	// denormalised here because the object row is gone before the purge runs.
@@ -789,6 +803,11 @@ type Querier interface {
 	// (objects_storage_key_key); a row in the trash is not matched, as
 	// LookupObjectByKey does not match it. The columns are LookupObjectByKey's.
 	LookupObjectByStorageKey(ctx context.Context, tenantID pgtype.UUID, storageKey string) (LookupObjectByStorageKeyRow, error)
+	// The PENDING version whose bytes are at storage_key (ADR-0054): what a
+	// storage event naming a bucket path no object row records is matched
+	// against next. The key is unique across versions
+	// (object_versions_storage_key_key).
+	LookupPendingVersionByStorageKey(ctx context.Context, tenantID pgtype.UUID, storageKey *string) (LookupPendingVersionByStorageKeyRow, error)
 	// The bucket an object's upload URL was signed for (migration 113), with the
 	// state the bucket gate decides on there. No row once the anchor is settled:
 	// no URL of the object can write anywhere.
@@ -984,8 +1003,9 @@ type Querier interface {
 	ReleaseIngestedEvent(ctx context.Context, source string, eventID string) error
 	// A promote of new bytes under the object's key overwrote the bytes of the
 	// version that held it: that version keeps its row and loses its key, which
-	// the new version takes (ADR-0054). Until stage 2 gives each upload a key of
-	// its own, every non-marker promote moves the object's one key this way.
+	// the new version takes (ADR-0054). Only a promote under the object's own key
+	// does this — its first, and a write its URL makes again; an upload of a new
+	// version has a key of its own (InsertPendingObjectVersion).
 	ReleaseObjectVersionStorageKey(ctx context.Context, id pgtype.UUID) error
 	// Gives a claimed row back untouched, due as it was: a pass that stopped
 	// before reaching it, or a dry run.

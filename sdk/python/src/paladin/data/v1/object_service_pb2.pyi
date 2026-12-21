@@ -153,14 +153,16 @@ class UploadObjectRequest(_message.Message):
     def __init__(self, parent: _Optional[str] = ..., key: _Optional[str] = ..., content_type: _Optional[str] = ..., size_hint_bytes: _Optional[int] = ..., checksum_algorithm: _Optional[_Union[_resource_pb2.ChecksumAlgorithm, str]] = ..., metadata: _Optional[_Mapping[str, str]] = ..., tags: _Optional[_Mapping[str, str]] = ..., external_ref: _Optional[str] = ..., transport: _Optional[_Union[PresignTransport, str]] = ..., idempotency_key: _Optional[str] = ..., checksum_value: _Optional[str] = ...) -> None: ...
 
 class UploadObjectResponse(_message.Message):
-    __slots__ = ("object", "upload_url", "completion_mode")
+    __slots__ = ("object", "upload_url", "completion_mode", "version_id")
     OBJECT_FIELD_NUMBER: _ClassVar[int]
     UPLOAD_URL_FIELD_NUMBER: _ClassVar[int]
     COMPLETION_MODE_FIELD_NUMBER: _ClassVar[int]
+    VERSION_ID_FIELD_NUMBER: _ClassVar[int]
     object: _types_pb2.Object
     upload_url: _resource_pb2.PresignedUrl
     completion_mode: _resource_pb2.CompletionMode
-    def __init__(self, object: _Optional[_Union[_types_pb2.Object, _Mapping]] = ..., upload_url: _Optional[_Union[_resource_pb2.PresignedUrl, _Mapping]] = ..., completion_mode: _Optional[_Union[_resource_pb2.CompletionMode, str]] = ...) -> None: ...
+    version_id: str
+    def __init__(self, object: _Optional[_Union[_types_pb2.Object, _Mapping]] = ..., upload_url: _Optional[_Union[_resource_pb2.PresignedUrl, _Mapping]] = ..., completion_mode: _Optional[_Union[_resource_pb2.CompletionMode, str]] = ..., version_id: _Optional[str] = ...) -> None: ...
 
 class DownloadObjectRequest(_message.Message):
     __slots__ = ("name", "ttl", "content_disposition", "require_etag_match")
@@ -229,14 +231,16 @@ class UpdateObjectRequest(_message.Message):
     def __init__(self, name: _Optional[str] = ..., resource_version: _Optional[str] = ..., update_mask: _Optional[_Union[_field_mask_pb2.FieldMask, _Mapping]] = ..., metadata: _Optional[_Mapping[str, str]] = ..., tags: _Optional[_Mapping[str, str]] = ..., content_type: _Optional[str] = ..., external_ref: _Optional[str] = ...) -> None: ...
 
 class CompleteObjectRequest(_message.Message):
-    __slots__ = ("name", "etag", "checksum_value")
+    __slots__ = ("name", "etag", "checksum_value", "version_id")
     NAME_FIELD_NUMBER: _ClassVar[int]
     ETAG_FIELD_NUMBER: _ClassVar[int]
     CHECKSUM_VALUE_FIELD_NUMBER: _ClassVar[int]
+    VERSION_ID_FIELD_NUMBER: _ClassVar[int]
     name: str
     etag: str
     checksum_value: str
-    def __init__(self, name: _Optional[str] = ..., etag: _Optional[str] = ..., checksum_value: _Optional[str] = ...) -> None: ...
+    version_id: str
+    def __init__(self, name: _Optional[str] = ..., etag: _Optional[str] = ..., checksum_value: _Optional[str] = ..., version_id: _Optional[str] = ...) -> None: ...
 
 class DeleteObjectRequest(_message.Message):
     __slots__ = ("name", "resource_version", "permanent", "bypass_governance_retention")

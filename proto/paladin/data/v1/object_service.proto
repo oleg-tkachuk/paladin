@@ -21,6 +21,13 @@ service ObjectService {
   // UploadObject is the presigned-URL handshake, not a byte pipe: it records
   // the intent and returns a URL the client PUTs to directly. The control
   // plane never sees object bytes. Finish with CompleteObject.
+  //
+  // A key that already exists is refused with ALREADY_EXISTS, unless the
+  // collection's bucket has versioning on and the object is AVAILABLE: the
+  // upload is then a new version of it, under a key of its own, which becomes
+  // the object's current version once its bytes are confirmed (version_id
+  // names it). FAILED_PRECONDITION when the collection is bound to another
+  // bucket than the one the object's bytes are in.
   rpc UploadObject(UploadObjectRequest) returns (UploadObjectResponse);
 
   // DownloadObject returns a presigned GET URL. As with upload, the bytes move
@@ -47,6 +54,7 @@ service ObjectService {
 
   // CompleteObject is no-op for IMPLICIT completion mode and the event has
   // already arrived; otherwise promotes PENDING → AVAILABLE after HEAD verify.
+  // With version_id it promotes that PENDING version and makes it current.
   rpc CompleteObject(CompleteObjectRequest) returns (Object);
 
   // DeleteObject soft-deletes by default — the object moves to the trash and
@@ -224,6 +232,10 @@ message UploadObjectResponse {
   Object object = 1;
   paladin.common.v1.PresignedUrl upload_url = 2;
   paladin.common.v1.CompletionMode completion_mode = 3;
+  // The version the upload creates, when it uploads a new version of an
+  // object that already exists; pass it to CompleteObject. Empty when the
+  // upload creates the object.
+  string version_id = 4;
 }
 
 // ─── Download ───────────────────────────────────────────────────────────────
@@ -270,6 +282,9 @@ message CompleteObjectRequest {
   string name = 1 [(buf.validate.field).string.min_len = 1];
   string etag = 2;
   string checksum_value = 3;
+  // The version UploadObject returned, to complete the upload of a new
+  // version of the object; empty completes the object's own first upload.
+  string version_id = 4;
 }
 
 // ─── Delete / Restore ───────────────────────────────────────────────────────

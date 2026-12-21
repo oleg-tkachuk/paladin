@@ -164,13 +164,16 @@ Paladin never proxies object bytes. Uploads and downloads are presigned URLs
 the client uses directly against the storage backend; the data plane issues
 them and records the result.
 
-### Object versions are history, not content
+### An upload to an existing key makes a version
 
 With versioning on, `ListObjectVersions` and `GetObjectVersion` report each
-upload and delete marker of an object, but a version keeps no bytes of its
-own: the object serves its latest content, and no RPC restores an older
-version's. Versions that keep their bytes, and a restore that brings them
-back, are planned work — see
+upload and delete marker of an object. An `UploadObject` to a key that
+exists makes a new version with bytes of its own under a key of its own: the
+response carries its `version_id`, which `CompleteObject` takes back, and
+the promote makes it current (ADR-0054). A multipart upload to an existing
+key is still refused `already_exists`, as is any upload in a bucket with
+versioning off. Reading or restoring an older version's bytes is planned
+work — see
 [BACKLOG.md, "Object versions keep their own bytes"](../../BACKLOG.md#object-versions-keep-their-own-bytes).
 
 ### Share links are redeemed on their own host

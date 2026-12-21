@@ -642,6 +642,10 @@ type ObjectVersion struct {
 	CreatedAt             pgtype.Timestamptz `json:"created_at"`
 	ChecksumPartSizeBytes *int64             `json:"checksum_part_size_bytes"`
 	StorageKey            *string            `json:"storage_key"`
+	State                 string             `json:"state"`
+	PresignExpiresAt      pgtype.Timestamptz `json:"presign_expires_at"`
+	UploadBucketID        pgtype.UUID        `json:"upload_bucket_id"`
+	Sequencer             *string            `json:"sequencer"`
 }
 
 type Operation struct {
