@@ -35,6 +35,11 @@ func (r *ObjectVersionRepo) Insert(ctx context.Context, v objecth.ObjectVersion)
 		s := v.SizeBytes
 		sizeBytes = &s
 	}
+	if !v.IsDeleteMarker {
+		if err := r.q.ReleaseObjectVersionStorageKey(ctx, pgUUID(v.ObjectID)); err != nil {
+			return fmt.Errorf("release storage key of object %s: %w", v.ObjectID, err)
+		}
+	}
 	n, err := r.q.InsertObjectVersion(ctx,
 		pgUUID(v.VersionID),
 		pgUUID(v.ObjectID),
@@ -143,6 +148,7 @@ func versionFromSQLC(row sqlc.ObjectVersion, lockMode string, lockRetainUntil pg
 		LockRetainUntil:       timePtr(lockRetainUntil),
 		LegalHold:             legalHold,
 		CreatedAt:             timeFrom(row.CreatedAt),
+		StorageKey:            derefStr(row.StorageKey),
 	}
 }
 

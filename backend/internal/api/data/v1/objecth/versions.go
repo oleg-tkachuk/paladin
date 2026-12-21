@@ -29,6 +29,10 @@ type ObjectVersion struct {
 	LegalHold             bool
 	CreatedAt             time.Time
 	IsCurrent             bool
+	// StorageKey is where the version's own bytes are (ADR-0054); empty for
+	// a delete marker, and for a version whose bytes a later promote under
+	// the same key replaced.
+	StorageKey string
 }
 
 // VersionRepository persists object_versions rows. Implementations live in

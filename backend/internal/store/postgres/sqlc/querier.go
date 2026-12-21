@@ -460,6 +460,9 @@ type Querier interface {
 	// The version's tenant is its object's: read from the row in the same
 	// statement, so the pair always matches the foreign key and the RLS check.
 	// An object the session cannot see inserts nothing (zero rows).
+	// The version's key is the object's (ADR-0054), read in the same statement;
+	// a delete marker has no bytes and so no key. ReleaseObjectVersionStorageKey
+	// runs first, so the key's earlier owner no longer holds it.
 	InsertObjectVersion(ctx context.Context, iD pgtype.UUID, iD_2 pgtype.UUID, isDeleteMarker bool, sizeBytes *int64, etag *string, checksumAlgorithm int16, checksum *string, checksumPartSizeBytes *int64, contentType *string, metadata []byte, tags []byte) (int64, error)
 	// Purge debt: the retry handle for bytes whose DB row is already gone.
 	// See ADR-0017 and migrations/001_initial_schema.sql: storage_path is
@@ -979,6 +982,11 @@ type Querier interface {
 	// Undoes a claim whose handling failed, so the broker's redelivery is
 	// handled rather than skipped as a duplicate.
 	ReleaseIngestedEvent(ctx context.Context, source string, eventID string) error
+	// A promote of new bytes under the object's key overwrote the bytes of the
+	// version that held it: that version keeps its row and loses its key, which
+	// the new version takes (ADR-0054). Until stage 2 gives each upload a key of
+	// its own, every non-marker promote moves the object's one key this way.
+	ReleaseObjectVersionStorageKey(ctx context.Context, id pgtype.UUID) error
 	// Gives a claimed row back untouched, due as it was: a pass that stopped
 	// before reaching it, or a dry run.
 	ReleaseReplica(ctx context.Context, bucketID pgtype.UUID, tenantID pgtype.UUID, collectionName string, path string) error

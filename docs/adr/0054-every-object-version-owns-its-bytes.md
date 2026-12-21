@@ -115,14 +115,16 @@ ADR-0052 already made the key a recorded value with a single owner and a
 
 ## Stages
 
-1. Schema: `object_versions.storage_key` (nullable), its `UNIQUE` index,
-   and the proto field in the reserved slot's place. The upload and promote
-   paths fill it for every new version; reads unchanged. Rows from before
+1. Schema: `object_versions.storage_key` (nullable) and its `UNIQUE`
+   index (migrations 153 and 154). The promote fills it from the object row
+   for every new version that is not a delete marker; until stage 2 every
+   promote is under the object's one key, so it first takes the key from
+   the version whose bytes it replaced. Reads unchanged. Rows from before
    the column keep `NULL`: they stay listed, and cannot be downloaded or
    restored. No data migration (the dev cluster's data may be wiped).
 2. Upload to an existing key in a versioned bucket (3), with the key written
    to the row and `objects.storage_key` moved with `current_version_id` (2).
-3. Version reads (5), `DeleteObjectVersion` (6), `RestoreObjectVersion` (7),
+3. The proto field for a version's key, version reads (5), `DeleteObjectVersion` (6), `RestoreObjectVersion` (7),
    and the lock checks on each (8).
 4. Accounting and cleanup: quota and billing per version, purge and tenant
    purge over every key, `noncurrent_expiration` (9), storage migration (11).
