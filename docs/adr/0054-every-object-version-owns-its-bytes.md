@@ -1,0 +1,174 @@
+# ADR-0054: Every object version owns its bytes, under a key of its own
+
+- **Status:** Proposed 2026-12-21. Implements the BACKLOG entry "Object
+  versions keep their own bytes" in the stages below.
+- **Related:** [ADR-0052](0052-an-object-row-owns-its-storage-key.md)
+  (amended: key ownership moves from the object row to the version row),
+  [ADR-0013](0013-object-lock-retention-and-legal-hold.md) (locks attach to a
+  version), [ADR-0050](0050-bucket-replication-copies-between-any-backends.md)
+  (replication), [ADR-0051](0051-an-object-records-the-bucket-its-bytes-are-in.md)
+  (storage migration), [ADR-0027](0027-public-collections.md) (public URLs),
+  [ADR-0053](0053-a-share-link-is-a-capability-behind-a-secret-url.md)
+  (share links pin a version), [ADR-0015](0015-per-tenant-bucket-layout.md)
+  (backend buckets are shared).
+
+## Context
+
+Versioning records history, not content. An `object_versions` row holds a
+version's metadata, size, ETag and lock, but no bytes: every version of an
+object shares the object's one `storage_key`. Uploading a key that already
+exists is refused `already_exists`, so a second version never gets bytes of
+its own; it only appears on a metadata change or as a delete marker.
+`SetVersioning` sets a flag in Postgres and never touches the backend.
+`RestoreObjectVersion` and `Object.current_version` were removed because a
+restore changed nothing a GET returns.
+
+What that leaves broken:
+
+- An object cannot be updated in place. A client that wants new content
+  uploads a new key and tracks the rename itself.
+- A lock on a version (ADR-0013) protects a row, not the bytes a reader of
+  that version would get.
+- A share link pinned to a version (ADR-0053) goes `ORPHANED` and answers 410
+  on any overwrite, because nothing still holds the version's bytes.
+- Quotas, lifecycle and purge reason about one key per object.
+
+ADR-0052 already made the key a recorded value with a single owner and a
+`UNIQUE` index, which is what a key per version needs.
+
+## Decision
+
+1. **A version records its key, and Paladin chooses it.** Each version row
+   gets `object_versions.storage_key`, written once when the row is created
+   and never changed, `UNIQUE` like `objects.storage_key`. The first version
+   of an object takes the object's ADR-0052 key,
+   `<tenant_id>/_<object_id>/<key>`. Every later version takes
+   `<tenant_id>/_<version_id>/<key>`: same length, so the 731-byte key budget
+   is unchanged, and the client's key stays the tail. Ids are UUIDs, so no
+   version key equals an object key. The backend's own `VersionId` is not
+   used (see Alternatives).
+2. **`objects.storage_key` names the current version's bytes.** It is
+   updated in the same transaction as `objects.current_version_id`, so every
+   reader ADR-0052 moved onto the row (GET, HEAD, presign, copy source, move,
+   replication source, reconciler) keeps reading one column and serves the
+   current version. ADR-0052's rule "written once, never changed" moves to
+   the version row: a key still belongs to exactly one row and is never
+   reused, which is the property that removed the shared-key races.
+3. **Upload to an existing key creates a version, in a bucket with
+   versioning on.** `UploadObject` and multipart initiate mint a `PENDING`
+   version with its own key and presign the PUT to that key. The promote that
+   confirms the bytes makes it current. A presigned PUT can therefore never
+   write over the bytes of another version, and two concurrent uploads each
+   produce a version; the later promote wins `current`. Storage events find
+   the version by its key, as ADR-0052 finds the object.
+4. **A bucket with versioning off keeps `already_exists` unless the caller
+   asks to replace.** `UploadObjectRequest` gains `replace_existing`. With it,
+   the upload takes the same path as (3), and the promote hands the previous
+   version's key to `pending_purges` instead of keeping it. Without it,
+   nothing changes for existing clients. A share link on such an object still
+   goes `ORPHANED` on a replace, since its bytes are gone.
+5. **Reads take an optional version.** `DownloadObject` and the presign
+   calls accept `version_id`; empty means current. A version that is a delete
+   marker, or has no key (see Stages), answers `NOT_FOUND`. Cedar sees the
+   same `GetObject` action: reading an older version is not a new privilege.
+6. **Delete markers stay as they are.** A soft delete in a versioned bucket
+   writes a marker, as it does today, and keeps every version's bytes;
+   `RestoreObject` drops the marker. A permanent `DeleteObject` hands every
+   version's key to `pending_purges`. A new `DeleteObjectVersion` removes one
+   version and its bytes; deleting the current one moves `current` to the
+   newest remaining non-marker version.
+7. **`RestoreObjectVersion` returns, and repoints.** It sets `current` to the
+   chosen version, so the next GET returns that version's bytes. No bytes are
+   copied and no version row is added; the restore is an audit row and a
+   `paladin.object.version_restored` event. `Object.current_version_id` is
+   exposed again.
+8. **Object Lock protects bytes.** A lock still attaches to a version
+   (ADR-0013). An overwrite is allowed under a lock: the locked version
+   becomes noncurrent and keeps its bytes. `DeleteObjectVersion`, a
+   permanent delete, a lifecycle expiry and a purge refuse or skip any version
+   under an active retention or a legal hold, by the existing rules. A
+   bucket's default lock is applied to each version at its promote.
+9. **Quotas, billing and lifecycle count every version.** Stored bytes are
+   the sum over versions with bytes; a marker counts zero. Each version is
+   charged at its promote and credited when its key is purged.
+   `LifecycleRule` gains a `noncurrent_expiration` action: `after` (time since
+   the version stopped being current) and `keep_newest` (noncurrent versions
+   kept regardless of age).
+10. **Replication copies the current version only.** The ADR-0050 replica
+    stays at its logical location in the destination bucket. A new current
+    version, by upload or restore, moves the object's content version and the
+    next pass copies it again. Noncurrent versions are not replicated: a
+    replica is a copy of what readers see, not a history.
+11. **A storage migration moves every version.** The per-object move
+    (ADR-0051) copies each version's key to the same key in the target
+    bucket, and the object counts as moved once all of them are.
+12. **A share link redeems its pinned version.** Redemption presigns the
+    pinned version's key, so an overwrite in a versioned bucket no longer
+    orphans the link. It goes `ORPHANED` when that version is deleted, or on
+    a replace in an unversioned bucket (4).
+13. **A public URL names one version's bytes.** `Object.public_url` is built
+    from `objects.storage_key`, so it changes when a new version becomes
+    current. A URL already handed out keeps serving its version until that
+    version is purged. Today a URL never shows new content either, since an
+    overwrite is refused, so no stored URL loses anything; and a URL whose
+    bytes never change can be cached by a CDN for good.
+
+## Stages
+
+1. Schema: `object_versions.storage_key` (nullable), its `UNIQUE` index,
+   and the proto field in the reserved slot's place. The upload and promote
+   paths fill it for every new version; reads unchanged. Rows from before
+   the column keep `NULL`: they stay listed, and cannot be downloaded or
+   restored. No data migration (the dev cluster's data may be wiped).
+2. Upload to an existing key in a versioned bucket (3), with the key written
+   to the row and `objects.storage_key` moved with `current_version_id` (2).
+3. Version reads (5), `DeleteObjectVersion` (6), `RestoreObjectVersion` (7),
+   and the lock checks on each (8).
+4. Accounting and cleanup: quota and billing per version, purge and tenant
+   purge over every key, `noncurrent_expiration` (9), storage migration (11).
+5. Replication's content version on a repoint (10), share-link redemption
+   (12), the console's restore and version download, `replace_existing` (4).
+   `backend/docs/API.md` drops its "not yet" note.
+
+## Consequences
+
+- An object can be updated in place, and its history can be read back and
+  restored byte for byte.
+- A versioned bucket stores every version's bytes until a lifecycle rule or
+  a delete removes them; without a `noncurrent_expiration` rule its usage
+  only grows. The console should say so when versioning is turned on.
+- Every overwrite allocates a new key, and every version row carries about
+  100 bytes more and a unique index entry.
+- A public object's URL changes on each new version; a consumer that wants
+  the latest content reads `public_url` again.
+- A replica holds only the current version, so a restore from the replica's
+  backend cannot reach older versions.
+- `objects.storage_key` is no longer immutable; the invariant is now held
+  per version row.
+
+## Alternatives considered
+
+- **The backend's `VersionId`.** Keeps one key and a stable public URL, but
+  a Paladin bucket is a prefix of a backend bucket shared with other Paladin
+  buckets (ADR-0015), so versioning cannot be turned on for one of them
+  alone; Garage has no bucket versioning at all, and SeaweedFS and others
+  differ in detail; a `VersionId` does not survive a storage migration or a
+  replication, which copy to another store; and a presigned PUT to the key
+  would still race other uploads at that key.
+- **Copy the old bytes aside on overwrite, keeping the current version at
+  the object's key.** Keeps `public_url` stable, but every overwrite costs a
+  server-side copy, and the upload has to land somewhere other than the
+  current key anyway, or a PUT overwrites the bytes before they are copied.
+- **A stable alias key copied from the current version, only in public
+  collections.** Gives public URLs that follow the latest content, at the
+  cost of a copy per new version and a window where the alias serves the
+  old bytes. Left open for a later ADR if a consumer needs it.
+- **A restore that copies the version as a new one, as S3 does.** Keeps the
+  history strictly append-only, but copies bytes on every restore and would
+  need a key shared by two rows, or a second copy of them.
+- **Overwrite by default in an unversioned bucket.** Matches S3, but turns
+  every client that relies on `already_exists` as a guard into one that
+  silently replaces data.
+- **Replicate every version.** Gives the destination a full history, but
+  ADR-0050's destination is any backend, its per-object state tracks one
+  content version, and a replica's purpose is what readers see.

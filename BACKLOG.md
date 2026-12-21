@@ -377,7 +377,9 @@ the same commit. Treat this file like a runtime invariant.
 
 ### Object versions keep their own bytes
 
-- **Status:** Aspirational. Chosen direction, not started.
+- **Status:** Proposed in
+  [ADR-0054](docs/adr/0054-every-object-version-owns-its-bytes.md), not
+  started.
 - **Reason:** versioning records history, not content. A version row keeps
   no bytes of its own (`ObjectVersion` reserves `storage_path`); every
   version of an object shares its one `storage_key`. Uploading an existing
