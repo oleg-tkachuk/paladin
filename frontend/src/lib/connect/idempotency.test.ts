@@ -108,6 +108,10 @@ describe("idempotencyInterceptor", () => {
       TenantService.method.getTenant,
       BucketService.method.listBuckets,
       ObjectService.method.countObjects,
+      // Both take the object's resource_version: a repeat changes nothing or
+      // fails Aborted.
+      ObjectService.method.restoreObjectVersion,
+      ObjectService.method.deleteObjectVersion,
       BackendService.method.updateBackend,
       BucketService.method.deleteBucket,
       TenantService.method.deleteTenant,

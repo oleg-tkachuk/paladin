@@ -231,6 +231,8 @@ func assembleDataMux(ctx context.Context, deps *SharedDeps, shared planeShared) 
 	presignH := wire.ProvidePresignHandler(repos, storage, polEngine, cfg)
 	// A GET may name one of the object's versions (ADR-0054).
 	presignH.SetVersionGetter(repos.ObjectVersion)
+	// A version can be made current again or deleted (ADR-0054).
+	objH.SetVersionRepoints(deps.SM)
 	presignH.SetLogger(l.Named("presign"))
 	opH.SetLogger(l.Named("operations"))
 	batchH.SetLogger(l.Named("batch"))

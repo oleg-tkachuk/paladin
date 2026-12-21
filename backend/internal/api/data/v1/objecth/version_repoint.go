@@ -1,0 +1,301 @@
+package objecth
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+	"uuid"
+
+	"connectrpc.com/connect/v2"
+	"github.com/jackc/pgx/v5"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
+
+	"github.com/oleg-tkachuk/limes"
+	"github.com/oleg-tkachuk/paladin/backend/internal/api/apiutil"
+	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
+	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
+	"github.com/oleg-tkachuk/paladin/backend/internal/eventtype"
+	"github.com/oleg-tkachuk/paladin/backend/internal/logger"
+	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
+	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
+	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
+	"github.com/oleg-tkachuk/paladin/sdk/go/paladin"
+)
+
+// An object can be moved off its newest version (ADR-0054, stage 3b):
+// RestoreObjectVersion makes an older version with bytes current again, and
+// DeleteObjectVersion removes one version and owes its bytes. A restore is
+// authorized as a write of the object and no lock blocks it, since it
+// changes which version is current and no version's bytes; a delete is
+// authorized as a delete of the object, and a version's lock refuses it as
+// it refuses DeleteObject (ADR-0013).
+
+// VersionRepointer moves an object's current version.
+// *statemachine.Transitioner is the production one.
+type VersionRepointer interface {
+	RestoreVersionInTx(ctx context.Context, objectID, versionID uuid.UUID, expectedRV int64,
+		onRestored func(ctx context.Context, tx pgx.Tx) error) (bool, error)
+	DeleteVersionInTx(ctx context.Context, objectID, versionID uuid.UUID, expectedRV int64, bypassGovernance bool,
+		checkReplacement func(ctx context.Context, storageKey string) error) (statemachine.VersionDeletion, error)
+}
+
+// SetVersionRepoints wires what RestoreObjectVersion and DeleteObjectVersion
+// move the object's current version with. Unwired, both refuse as a wiring
+// defect.
+func (h *Handler) SetVersionRepoints(r VersionRepointer) { h.repoints = r }
+
+// The refusals of a restore or a delete of a version.
+const (
+	msgVersionIsMarker  = "the version is a delete marker; RestoreObject drops it"
+	msgVersionNoBytes   = "the version has no bytes of its own to restore"
+	msgVersionTrashed   = "the object is in the trash; restore it with RestoreObject first"
+	msgLastVersionBytes = "the version is the object's last one with bytes; delete the object with DeleteObject"
+	msgVersionBytesGone = "the version's bytes are not in the object's bucket"
+)
+
+// errVersionRepointsUnwired is a restore or delete of a version on a handler
+// no state machine is wired to for it: a wiring defect, not the caller's.
+var errVersionRepointsUnwired = errors.New("version restores and deletes: no state machine is wired")
+
+// payloadVersionID names the version an event is about.
+const payloadVersionID = "version_id"
+
+// RestoreObjectVersion makes the version name names the object's current
+// one again, if the object is still at resourceVersion, and returns the
+// object as it then reads.
+func (h *Handler) RestoreObjectVersion(ctx context.Context, name, resourceVersion string) (_ *Object, err error) {
+	defer func() {
+		logOutcome(ctx, h.log, opRestoreVersion, zapcore.InfoLevel, err, zap.String(fieldVersion, name))
+	}()
+	expected, err := requiredResourceVersion(resourceVersion)
+	if err != nil {
+		return nil, err
+	}
+	r, err := h.versionRequest(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	if err := auth.AssertCapabilityOp(ctx, limes.OpPut, r.objectURI()); err != nil {
+		return nil, err
+	}
+	backendID, bucket, err := writeBinding(ctx, h.repo, r.tenantID, r.parent.Collection, bucketgate.BytesWrite)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.authorize(ctx, r.principal, r.tenantID, r.resource(backendID, bucket),
+		cedar.ActionPutObject, r.parent.SizeBytes, r.parent.ContentType); err != nil {
+		return nil, err
+	}
+	v, err := h.repointedVersion(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	if !v.HasBytes() {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, msgVersionNoBytes)
+	}
+	if err := h.versionBytesPresent(ctx, r.tenantID, r.parent, v.StorageKey); err != nil {
+		return nil, err
+	}
+	okPrefix := h.canonicalObjectPrefix(ctx, opRestoreVersion, r.tenantID, r.parent.Collection)
+	_, err = h.repoints.RestoreVersionInTx(ctx, r.parent.ObjectID, v.VersionID, expected, func(ctx context.Context, tx pgx.Tx) error {
+		return h.dispatchEventTx(ctx, tx, r.tenantID, eventtype.ObjectVersionRestored,
+			objectResourceNameFrom(okPrefix, r.tenantID, r.parent.Collection, r.parent.Key),
+			objectEventPayload(r.tenantID, r.parent.Collection, r.parent.Key, r.parent.ObjectID, map[string]any{
+				payloadVersionID: v.VersionID.String(),
+			}))
+	})
+	if err != nil {
+		return nil, repointError(err)
+	}
+	return h.reread(ctx, r.tenantID, r.parent)
+}
+
+// DeleteObjectVersion deletes the version name names, if the object is still
+// at resourceVersion, and returns the object as it then reads. bypassGovernance
+// lets a caller holding the bypass role through a GOVERNANCE retention.
+func (h *Handler) DeleteObjectVersion(ctx context.Context, name, resourceVersion string, bypassGovernance bool) (_ *Object, err error) {
+	defer func() {
+		logOutcome(ctx, h.log, opDeleteVersion, zapcore.InfoLevel, err,
+			zap.String(fieldVersion, name), zap.Bool(fieldBypassGovernance, bypassGovernance))
+	}()
+	expected, err := requiredResourceVersion(resourceVersion)
+	if err != nil {
+		return nil, err
+	}
+	r, err := h.versionRequest(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	if err := auth.AssertCapabilityOp(ctx, limes.OpDelete, r.objectURI()); err != nil {
+		return nil, err
+	}
+	// The version's bytes are removed, so the delete is a write of bytes.
+	backendID, bucket, err := writeBinding(ctx, h.repo, r.tenantID, r.parent.Collection, bucketgate.DeleteAccess(true))
+	if err != nil {
+		return nil, err
+	}
+	if err := h.authorize(ctx, r.principal, r.tenantID, r.resource(backendID, bucket),
+		cedar.ActionDeleteObject, r.parent.SizeBytes, r.parent.ContentType); err != nil {
+		return nil, err
+	}
+	if err := h.assertBypassAllowed(r.principal, bypassGovernance); err != nil {
+		return nil, err
+	}
+	v, err := h.repointedVersion(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.versionLockRefusal(ctx, v.VersionID, bypassGovernance); err != nil {
+		return nil, err
+	}
+	_, err = h.repoints.DeleteVersionInTx(ctx, r.parent.ObjectID, v.VersionID, expected, bypassGovernance,
+		func(ctx context.Context, storageKey string) error {
+			return h.versionBytesPresent(ctx, r.tenantID, r.parent, storageKey)
+		})
+	if err != nil {
+		return nil, repointError(err)
+	}
+	return h.reread(ctx, r.tenantID, r.parent)
+}
+
+// versionCall is a restore or a delete of a version: who asks, and the
+// object and version its name names.
+type versionCall struct {
+	tenantID  uuid.UUID
+	principal *auth.Principal
+	parent    Object
+	versionID uuid.UUID
+}
+
+// objectURI is the resource a capability names the call's object by.
+func (r versionCall) objectURI() string {
+	return paladin.ObjectResource(r.tenantID.String(), r.parent.Collection, r.parent.Key)
+}
+
+// resource is the call's object as Cedar decides on it, in the bucket the
+// call's binding resolved.
+func (r versionCall) resource(backendID, bucket string) *cedar.Resource {
+	return &cedar.Resource{
+		TenantID: r.tenantID, Collection: r.parent.Collection, Key: r.parent.Key,
+		BackendID: backendID, BucketName: bucket,
+		ContentType: r.parent.ContentType, SizeBytes: r.parent.SizeBytes, Tags: r.parent.Tags,
+	}
+}
+
+// versionRequest resolves who asks and the object a version name names.
+func (h *Handler) versionRequest(ctx context.Context, name string) (versionCall, error) {
+	tenantID, principal, err := apiutil.ActingContext(ctx)
+	if err != nil {
+		return versionCall{}, err
+	}
+	parsed, err := parseVersionName(name)
+	if err != nil {
+		return versionCall{}, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+	}
+	if h.repoints == nil || h.versionGetter() == nil {
+		return versionCall{}, rpcerr.New(connect.CodeInternal, errVersionRepointsUnwired)
+	}
+	parent, err := h.repo.FindByName(ctx, tenantID, parsed.collection, parsed.objectID.String())
+	if err != nil {
+		return versionCall{}, objectLookupError(err)
+	}
+	return versionCall{tenantID: tenantID, principal: principal, parent: parent, versionID: parsed.versionID}, nil
+}
+
+// repointedVersion reads the version an authorized call names. The object
+// must be AVAILABLE and the version one of its versions that is not a
+// delete marker.
+func (h *Handler) repointedVersion(ctx context.Context, r versionCall) (ObjectVersion, error) {
+	v, err := h.versionGetter().Get(ctx, r.versionID)
+	if errors.Is(err, ErrVersionNotFound) || (err == nil && v.ObjectID != r.parent.ObjectID) {
+		return ObjectVersion{}, connect.NewError(connect.CodeNotFound, msgVersionNotOfObject)
+	}
+	if err != nil {
+		return ObjectVersion{}, rpcerr.New(connect.CodeInternal, fmt.Errorf("read version %s: %w", r.versionID, err))
+	}
+	if r.parent.State != statemachine.StateAvailable {
+		return ObjectVersion{}, connect.NewError(connect.CodeFailedPrecondition, msgVersionTrashed)
+	}
+	if v.IsDeleteMarker {
+		return ObjectVersion{}, connect.NewError(connect.CodeFailedPrecondition, msgVersionIsMarker)
+	}
+	return v, nil
+}
+
+// versionBytesPresent refuses to make the object read as storageKey when
+// the bucket its bytes are in has nothing there: until a storage migration
+// moves every version (ADR-0054, stage 4), an older version's bytes may be
+// left in the bucket it emptied.
+func (h *Handler) versionBytesPresent(ctx context.Context, tenantID uuid.UUID, parent Object, storageKey string) error {
+	at, err := parent.Stored.At(tenantID, parent.Collection, parent.Key, storageKey, bucketgate.Read) // a HEAD; the write gate was passed already
+	if err != nil {
+		return MapResolveErr(err)
+	}
+	_, _, _, _, err = h.storage.Head(ctx, at.BackendID, at.Bucket, at.Path, parent.ChecksumAlgo)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, ErrStoredObjectNotFound):
+		return connect.NewError(connect.CodeFailedPrecondition, msgVersionBytesGone).WithCause(err)
+	default:
+		return connect.NewError(connect.CodeUnavailable, msgBytesUnchecked).WithCause(fmt.Errorf("check the version's bytes: %w", err))
+	}
+}
+
+// versionLockRefusal refuses the delete of a version a lock still holds,
+// with the lock's reason. The delete's own SQL refuses it anyway
+// (enforce_object_lock_retention); this says why. A lock that cannot be
+// read is logged and left to that SQL.
+func (h *Handler) versionLockRefusal(ctx context.Context, versionID uuid.UUID, bypassGovernance bool) error {
+	if h.versions == nil || h.versions.locks == nil {
+		return nil
+	}
+	lock, err := h.versions.locks.GetByVersion(ctx, versionID)
+	if err != nil {
+		logger.FromContext(ctx).Warn("version lock pre-check failed; relying on the delete's SQL guard",
+			zap.String(fieldVersionID, versionID.String()), zap.Error(err))
+		return nil
+	}
+	if lock.Active(time.Now(), bypassGovernance) {
+		return connect.Errorf(connect.CodeFailedPrecondition, "cannot delete the version: %s", lock.Reason())
+	}
+	return nil
+}
+
+// reread is the object as it reads after a repoint committed.
+func (h *Handler) reread(ctx context.Context, tenantID uuid.UUID, parent Object) (*Object, error) {
+	fresh, err := h.repo.FindByName(ctx, tenantID, parent.Collection, parent.ObjectID.String())
+	if err != nil {
+		return nil, rpcerr.New(connect.CodeInternal, fmt.Errorf("read the object back: %w", err))
+	}
+	return &fresh, nil
+}
+
+// repointError is the answer to a repoint the state machine refused: the
+// version or the object changed since they were read. An error the
+// replacement check returned is passed through as it is.
+func repointError(err error) error {
+	var cerr *connect.Error
+	switch {
+	case errors.As(err, &cerr):
+		return err
+	case errors.Is(err, statemachine.ErrConflict):
+		return connect.NewError(connect.CodeAborted, err.Error()).WithCause(err)
+	case errors.Is(err, statemachine.ErrNotFound), errors.Is(err, statemachine.ErrVersionNotFound):
+		return connect.NewError(connect.CodeNotFound, msgVersionNotOfObject).WithCause(err)
+	case errors.Is(err, statemachine.ErrObjectNotAvailable):
+		return connect.NewError(connect.CodeFailedPrecondition, msgVersionTrashed).WithCause(err)
+	case errors.Is(err, statemachine.ErrVersionIsDeleteMarker):
+		return connect.NewError(connect.CodeFailedPrecondition, msgVersionIsMarker).WithCause(err)
+	case errors.Is(err, statemachine.ErrVersionHasNoBytes):
+		return connect.NewError(connect.CodeFailedPrecondition, msgVersionNoBytes).WithCause(err)
+	case errors.Is(err, statemachine.ErrLastVersionWithBytes):
+		return connect.NewError(connect.CodeFailedPrecondition, msgLastVersionBytes).WithCause(err)
+	case errors.Is(err, statemachine.ErrVersionLocked):
+		return connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
+	default:
+		return rpcerr.New(connect.CodeInternal, err)
+	}
+}

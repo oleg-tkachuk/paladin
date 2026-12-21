@@ -50,6 +50,8 @@ var procedureKinds = map[string]Kind{
 	data.ObjectServiceCompleteObjectProcedure:                Changes,
 	data.ObjectServiceDeleteObjectProcedure:                  Changes,
 	data.ObjectServiceRestoreObjectProcedure:                 Changes,
+	data.ObjectServiceRestoreObjectVersionProcedure:          Changes,
+	data.ObjectServiceDeleteObjectVersionProcedure:           Changes,
 	data.ObjectServiceCopyObjectProcedure:                    Changes,
 	data.ObjectServiceListObjectsProcedure:                   Reads,
 	data.ObjectServiceCountObjectsProcedure:                  Reads,

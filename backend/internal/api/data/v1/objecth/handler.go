@@ -436,6 +436,10 @@ type Object struct {
 	// copy), or uuid.Nil.
 	CreatedByOperation uuid.UUID
 
+	// CurrentVersionID is the version the object reads as (ADR-0054), or
+	// uuid.Nil for an object with no versions.
+	CurrentVersionID uuid.UUID
+
 	// Upload is the bucket the object's upload URL was signed for
 	// (objects.upload_bucket_id, its anchor): the one bucket a URL of the row
 	// can write, where CompleteObject looks for the bytes and the promote
@@ -572,7 +576,10 @@ type Handler struct {
 	policy  cedar.Authorizer
 	filter  *cel.Evaluator
 	sm      StateMachine
-	presign PresignConfig
+	// repoints moves the object's current version for a version restore or
+	// delete (ADR-0054); nil refuses both as a wiring defect.
+	repoints VersionRepointer
+	presign  PresignConfig
 	// versions is the optional version recorder. When set + the parent
 	// bucket has versioning enabled, the handler emits version history rows
 	// on promote / soft-delete. Nil disables versioning side-effects entirely.

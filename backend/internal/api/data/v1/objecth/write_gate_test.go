@@ -78,6 +78,14 @@ const gateTestCollection = "docs"
 // gateTestRetention is how far ahead a test retention window ends.
 const gateTestRetention = time.Hour
 
+// versionRepointHandler is h with what a version restore or delete needs
+// wired, so a refusal comes from the gate rather than from the wiring.
+func versionRepointHandler(h *Handler) *Handler {
+	h.versions = &VersionHandler{versions: newFakeVersionRepo()}
+	h.SetVersionRepoints(&fakeRepointer{})
+	return h
+}
+
 // writeRPCs is every write RPC of this package, each called the way a client
 // would.
 func writeRPCs() []writeRPC {
@@ -118,6 +126,14 @@ func writeRPCs() []writeRPC {
 		}},
 		{"RestoreObject", bucketgate.MetadataWrite, func(ctx context.Context, repo Repository, authz cedar.Authorizer, _ uuid.UUID) error {
 			_, err := handler(repo, authz).RestoreObject(ctx, gateTestCollection, objectID, "1")
+			return err
+		}},
+		{"RestoreObjectVersion", bucketgate.BytesWrite, func(ctx context.Context, repo Repository, authz cedar.Authorizer, tenantID uuid.UUID) error {
+			_, err := versionRepointHandler(handler(repo, authz)).RestoreObjectVersion(ctx, versionName(tenantID, uuid.NewV7(), uuid.NewV7()), "1")
+			return err
+		}},
+		{"DeleteObjectVersion", bucketgate.BytesWrite, func(ctx context.Context, repo Repository, authz cedar.Authorizer, tenantID uuid.UUID) error {
+			_, err := versionRepointHandler(handler(repo, authz)).DeleteObjectVersion(ctx, versionName(tenantID, uuid.NewV7(), uuid.NewV7()), "1", false)
 			return err
 		}},
 		{"SetRetention", bucketgate.MetadataWrite, func(ctx context.Context, repo Repository, authz cedar.Authorizer, _ uuid.UUID) error {

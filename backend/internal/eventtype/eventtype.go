@@ -36,6 +36,10 @@ const ObjectDeleted = "paladin.object.deleted"
 // ObjectRestored is emitted when an object comes back from the trash.
 const ObjectRestored = "paladin.object.restored"
 
+// ObjectVersionRestored is emitted on the transaction that makes an older
+// version of an object its current one again (ADR-0054).
+const ObjectVersionRestored = "paladin.object.version_restored"
+
 // ObjectPurged is emitted once a deleted object's bytes are confirmed gone.
 const ObjectPurged = "paladin.object.purged"
 

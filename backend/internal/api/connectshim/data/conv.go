@@ -236,6 +236,9 @@ func objectToProto(o *objecth.Object) *pb.Object {
 		}
 	}
 	out.Taint = taintToProto(o.Taint)
+	if o.CurrentVersionID != uuid.Nil() {
+		out.CurrentVersionId = o.CurrentVersionID.String()
+	}
 	// Placement is set only where the handler attached it: a read whose caller
 	// Cedar allows ReadObjectPlacement (objecth/placement.go). Built from
 	// o.Placement alone — never o.BackendID / o.Bucket, which a JOIN may fill

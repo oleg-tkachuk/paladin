@@ -34,6 +34,10 @@ func TestReadsAndGuardedWritesCarryNoKey(t *testing.T) {
 		"/paladin.data.v1.ObjectService/UpdateObject",
 		"/paladin.data.v1.ObjectService/DeleteObject",
 		"/paladin.admin.v1.BucketService/SetLifecycleRules",
+		// Both take the object's resource_version: a repeat changes nothing
+		// or fails Aborted.
+		"/paladin.data.v1.ObjectService/RestoreObjectVersion",
+		"/paladin.data.v1.ObjectService/DeleteObjectVersion",
 	} {
 		if NeedsIdempotencyKey(proc) {
 			t.Errorf("%s should not carry an Idempotency-Key", proc)
