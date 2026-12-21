@@ -31,7 +31,7 @@ ARG GO_VERSION=1.27
 # re-fetch the pnpm content-addressable store per arch (the resulting
 # node_modules are pure JS).
 # -----------------------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS deps
+FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS deps
 ARG PNPM_VERSION
 
 # `node:${VERSION}-alpine` ships npm but NOT corepack since upstream removed
@@ -54,7 +54,7 @@ RUN pnpm install --frozen-lockfile
 # Stage 2 — builder. `next build` writes the static export to out/, with
 # build-time metadata baked in via NEXT_PUBLIC_-prefixed env vars.
 # -----------------------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS builder
+FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS builder
 ARG PNPM_VERSION
 
 WORKDIR /app
@@ -79,7 +79,7 @@ RUN pnpm run build
 # Stage 3 — server. The Go server with the export embedded (server/dist),
 # cross-compiled for TARGETPLATFORM.
 # -----------------------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS server
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS server
 ARG TARGETOS
 ARG TARGETARCH
 
