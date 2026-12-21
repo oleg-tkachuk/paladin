@@ -175,6 +175,18 @@ ADR-0052 already made the key a recorded value with a single owner and a
      until stage 4. `RestoreObjectVersion` is authorized as Cedar
      `PutObject` with the capability's `put`, and no lock blocks it: it
      changes which version is current, not any version's bytes.
+     Both take the object's `resource_version`, lock the object row, then
+     the version's, and copy the version's content onto the object row in
+     one transaction, as a promote does; no bytes are copied. A restore
+     announces `paladin.object.version_restored`; restoring the version
+     the object already reads as changes nothing. Deleting the version the
+     object reads as first makes the newest remaining version with bytes
+     current. Before the object reads as a version, its bytes are looked up
+     in the object's bucket, and a miss is `FAILED_PRECONDITION`: until
+     stage 4 a storage migration leaves older versions' bytes behind. An
+     object in the trash is `RestoreObject`'s first. The lock check runs in
+     SQL too: the delete cascades to the version's `object_locks` row,
+     whose trigger refuses it.
 4. Accounting and cleanup: quota and billing per version, purge and tenant
    purge over every key, `noncurrent_expiration` (9), storage migration (11).
 5. Replication's content version on a repoint (10), share-link redemption
