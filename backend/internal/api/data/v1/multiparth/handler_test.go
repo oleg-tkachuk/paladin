@@ -34,6 +34,8 @@ import (
 type fakeRepo struct {
 	// public makes the collection public, stored with cacheControl (ADR-0027).
 	public bool
+	// versioning turns the bucket's versioning on (ADR-0054).
+	versioning bool
 	// writesCloseAt is the session bucket's write deadline; zero for none.
 	writesCloseAt     time.Time
 	cacheControl      string
@@ -125,7 +127,7 @@ func (f *fakeRepo) LookupBucketMeta(ctx context.Context, tenantID uuid.UUID, col
 	backendID, bucket, err := f.LookupBucket(ctx, tenantID, collection, access)
 	return objecth.BucketMeta{
 		BackendID: backendID, BucketName: bucket, Constraints: f.constraints,
-		PublicRead: f.public, CacheControl: f.cacheControl,
+		PublicRead: f.public, CacheControl: f.cacheControl, VersioningEnabled: f.versioning,
 	}, err
 }
 

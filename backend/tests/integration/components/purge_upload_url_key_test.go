@@ -56,6 +56,8 @@ const (
 type urlKeyStore struct {
 	f       fixture
 	objects *s3adapter.ObjectRouter
+	// multipart is the same store's multipart uploads.
+	multipart *s3adapter.MultipartRouter
 }
 
 func startURLKeyStore(t *testing.T, ctx context.Context, f fixture) urlKeyStore {
@@ -68,7 +70,7 @@ func startURLKeyStore(t *testing.T, ctx context.Context, f fixture) urlKeyStore 
 	if err := s3adapter.NewProvisionerRouter(reg).CreateBucket(ctx, f.backend, f.bucket, ""); err != nil {
 		t.Fatalf("create bucket: %v", err)
 	}
-	return urlKeyStore{f: f, objects: s3adapter.NewObjectRouter(reg)}
+	return urlKeyStore{f: f, objects: s3adapter.NewObjectRouter(reg), multipart: s3adapter.NewMultipartRouter(reg)}
 }
 
 // signedPut is an upload URL Paladin signed for body at urlKeyPath.

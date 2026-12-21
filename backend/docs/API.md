@@ -171,8 +171,9 @@ upload and delete marker of an object. An `UploadObject` to a key that
 exists makes a new version with bytes of its own under a key of its own: the
 response carries its `version_id`, which `CompleteObject` takes back, and
 the promote makes it current (ADR-0054). A multipart upload to an existing
-key is still refused `already_exists`, as is any upload in a bucket with
-versioning off. Reading or restoring an older version's bytes is planned
+key makes a version the same way; its `upload_id` names the version, and
+`CompleteMultipartUpload` makes it current. Any upload to an existing key
+in a bucket with versioning off is refused `already_exists`. Reading or restoring an older version's bytes is planned
 work — see
 [BACKLOG.md, "Object versions keep their own bytes"](../../BACKLOG.md#object-versions-keep-their-own-bytes).
 

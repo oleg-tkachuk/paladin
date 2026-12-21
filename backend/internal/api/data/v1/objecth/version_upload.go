@@ -129,15 +129,8 @@ func (h *Handler) registerVersion(ctx context.Context, tenantID uuid.UUID, in Up
 	if err != nil {
 		return nil, apiutil.MapError(err)
 	}
-	if existing.State != statemachine.StateAvailable {
-		log.Info("key is taken by an object that is not available; refusing the upload",
-			zap.String(fieldObjectID, existing.ObjectID.String()), zap.String(fieldState, string(existing.State)))
-		return nil, PathTaken(taken)
-	}
-	if existing.Stored == nil || existing.Stored.BackendID != meta.BackendID || existing.Stored.Bucket != meta.BucketName {
-		log.Warn("refusing a new version: the collection's binding is not the object's bucket",
-			zap.String(fieldObjectID, existing.ObjectID.String()))
-		return nil, connect.NewError(connect.CodeFailedPrecondition, msgVersionRebound)
+	if err := CheckVersionTarget(ctx, existing, meta, taken); err != nil {
+		return nil, err
 	}
 	versionID := uuid.NewV7()
 	path, err := NewObjectPath(tenantID, versionID, key)
@@ -152,7 +145,7 @@ func (h *Handler) registerVersion(ctx context.Context, tenantID uuid.UUID, in Up
 	})
 	if errors.Is(err, ErrVersionNotRegistered) {
 		log.Info("object changed while its new version was registered", zap.String(fieldObjectID, existing.ObjectID.String()))
-		return nil, connect.NewError(connect.CodeAborted, msgVersionRaced).WithCause(err)
+		return nil, VersionRaced(err)
 	}
 	if err != nil {
 		return nil, apiutil.MapError(err)
@@ -176,6 +169,33 @@ func (h *Handler) registerVersion(ctx context.Context, tenantID uuid.UUID, in Up
 
 // fieldVersionID names a version in a log line.
 const fieldVersionID = "version_id"
+
+// CheckVersionTarget decides whether existing, the object whose key an upload
+// found taken (taken), takes a new version of it uploaded to the bucket meta
+// binds its collection to: nil when it does. An object that is not AVAILABLE
+// keeps the refusal; one whose bytes are in another bucket is
+// FailedPrecondition, since a version is never placed apart from the
+// object's others. A multipart upload decides the same way.
+func CheckVersionTarget(ctx context.Context, existing Object, meta BucketMeta, taken error) error {
+	log := logger.FromContext(ctx).With(zap.String(fieldObjectID, existing.ObjectID.String()))
+	if existing.State != statemachine.StateAvailable {
+		log.Info("key is taken by an object that is not available; refusing the upload",
+			zap.String(fieldState, string(existing.State)))
+		return PathTaken(taken)
+	}
+	if existing.Stored == nil || existing.Stored.BackendID != meta.BackendID || existing.Stored.Bucket != meta.BucketName {
+		log.Warn("refusing a new version: the collection's binding is not the object's bucket")
+		return connect.NewError(connect.CodeFailedPrecondition, msgVersionRebound)
+	}
+	return nil
+}
+
+// VersionRaced refuses a new version the store would not register
+// (ErrVersionNotRegistered): the object changed since it was read, and the
+// caller retries.
+func VersionRaced(cause error) error {
+	return connect.NewError(connect.CodeAborted, msgVersionRaced).WithCause(cause)
+}
 
 // completeVersion confirms the bytes of the PENDING version in.VersionID of
 // obj, already authorized, and makes it current. A version already promoted
@@ -221,7 +241,7 @@ func (h *Handler) completeVersion(ctx context.Context, tenantID uuid.UUID, in Co
 					payloadContentType: obj.ContentType,
 				}))
 		})
-	if err := versionPromoteError(err); err != nil {
+	if err := VersionPromoteError(err); err != nil {
 		if errors.Is(err, statemachine.ErrContentMismatch) {
 			return nil, h.discardMismatchedVersion(ctx, versionID, at, err)
 		}
@@ -242,10 +262,10 @@ func (h *Handler) completeVersion(ctx context.Context, tenantID uuid.UUID, in Co
 	return &fresh, nil
 }
 
-// versionPromoteError answers a failed version promote: the refusals the
+// VersionPromoteError answers a failed version promote: the refusals the
 // caller can act on keep their cause for errors.Is; anything else is
 // internal.
-func versionPromoteError(err error) error {
+func VersionPromoteError(err error) error {
 	switch {
 	case err == nil:
 		return nil

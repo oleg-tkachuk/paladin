@@ -43,7 +43,7 @@ const multipartSessionTTL = 24 * time.Hour
 func (r *MultipartRepo) InitiateSession(ctx context.Context, args multiparth.InitiateArgs, objectID uuid.UUID, storageUploadID, backendID, bucket string) (multiparth.Session, error) {
 	// As ObjectRepo.CreateObject: the handler admitted the key; this refuses
 	// a caller that did not.
-	if _, err := storagepath.Compose(args.TenantID, args.Collection, args.Key); err != nil {
+	if err := admitSessionKey(args); err != nil {
 		return multiparth.Session{}, fmt.Errorf("initiate multipart session: %w", err)
 	}
 	if args.Path.IsZero() {
@@ -89,6 +89,30 @@ func (r *MultipartRepo) InitiateSession(ctx context.Context, args multiparth.Ini
 		return multiparth.Session{}, fmt.Errorf("create multipart object row: %w", err)
 	}
 
+	if err := createSession(ctx, qtx, uploadID, args, objectID, uuid.Nil(), storageUploadID, backendID, bucket); err != nil {
+		return multiparth.Session{}, err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return multiparth.Session{}, fmt.Errorf("commit multipart tx: %w", err)
+	}
+	return openedSession(uploadID, args, objectID, uuid.Nil(), storageUploadID, backendID, bucket), nil
+}
+
+// admitSessionKey refuses a session's key the handler should not have
+// admitted, as ObjectRepo.CreateObject refuses an object's.
+func admitSessionKey(args multiparth.InitiateArgs) error {
+	_, err := storagepath.Compose(args.TenantID, args.Collection, args.Key)
+	return err
+}
+
+// createSession writes the session row of an upload of objectID, or of its
+// version versionID when that is not uuid.Nil().
+func createSession(ctx context.Context, qtx *sqlc.Queries, uploadID string, args multiparth.InitiateArgs, objectID, versionID uuid.UUID, storageUploadID, backendID, bucket string) error {
+	version := pgtype.UUID{}
+	if versionID != uuid.Nil() {
+		version = pgUUID(versionID)
+	}
 	if err := qtx.CreateMultipartUpload(ctx,
 		pgUUIDFromString(uploadID),
 		pgUUID(args.TenantID),
@@ -106,17 +130,20 @@ func (r *MultipartRepo) InitiateSession(ctx context.Context, args multiparth.Ini
 		args.Collection,
 		args.Key,
 		args.Path.String(),
+		version,
 	); err != nil {
-		return multiparth.Session{}, fmt.Errorf("create multipart upload row: %w", err)
+		return fmt.Errorf("create multipart upload row: %w", err)
 	}
+	return nil
+}
 
-	if err := tx.Commit(ctx); err != nil {
-		return multiparth.Session{}, fmt.Errorf("commit multipart tx: %w", err)
-	}
-
+// openedSession is the session InitiateSession or InitiateVersionSession
+// has just written.
+func openedSession(uploadID string, args multiparth.InitiateArgs, objectID, versionID uuid.UUID, storageUploadID, backendID, bucket string) multiparth.Session {
 	return multiparth.Session{
-		UploadID: uploadID,
-		ObjectID: objectID,
+		UploadID:  uploadID,
+		ObjectID:  objectID,
+		VersionID: versionID,
 		// Carried back so the caller can build the object's resource name.
 		// Leaving it zero made every Initiate response name a tenant of all
 		// zeroes, which no subsequent call could resolve.
@@ -132,7 +159,7 @@ func (r *MultipartRepo) InitiateSession(ctx context.Context, args multiparth.Ini
 		SizeBytes:       args.SizeHint,
 		ChecksumAlgo:    args.ChecksumAlgo,
 		CreatedAt:       time.Now(),
-	}, nil
+	}
 }
 
 // GetSession reads one upload session; multiparth.ErrUploadNotFound when the
@@ -147,14 +174,18 @@ func (r *MultipartRepo) GetSession(ctx context.Context, uploadID string) (multip
 		return multiparth.Session{}, fmt.Errorf("upload %q: %w", uploadID, multiparth.ErrUploadNotFound)
 	}
 	const q = `
-				SELECT mu.id, mu.object_id, mu.storage_upload_id,
+		SELECT mu.id, mu.object_id, mu.version_id, mu.storage_upload_id,
 		       mu.part_size_bytes, mu.total_parts, mu.created_at,
 		       sb.name, bk.name,
 		       o.tenant_id, c.name, o.path, mu.storage_key,
-		       o.size_bytes, o.checksum_algorithm,
+		       -- A new version's session uploads the version's registration,
+		       -- not the current one the object row carries.
+		       CASE WHEN mu.version_id IS NULL THEN o.size_bytes ELSE v.size_bytes END,
+		       CASE WHEN mu.version_id IS NULL THEN o.checksum_algorithm ELSE v.checksum_algorithm END,
 		       sb.enabled, sb.read_only, bk.provision_state, bk.constraints
 		FROM multipart_uploads mu
 		JOIN objects o           ON o.id = mu.object_id
+		LEFT JOIN object_versions v ON v.id = mu.version_id
 		JOIN collections c       ON c.id = o.collection_id
 		JOIN buckets bk          ON bk.id = mu.bucket_id
 		JOIN storage_backends sb ON sb.id = bk.backend_id
@@ -163,6 +194,7 @@ func (r *MultipartRepo) GetSession(ctx context.Context, uploadID string) (multip
 	var (
 		s          multiparth.Session
 		objectID   uuid.UUID
+		versionID  pgtype.UUID
 		tenantID   uuid.UUID
 		createdAt  time.Time
 		collection string
@@ -177,6 +209,7 @@ func (r *MultipartRepo) GetSession(ctx context.Context, uploadID string) (multip
 	err := r.pool.QueryRow(ctx, q, uploadID).Scan(
 		&s.UploadID,
 		&objectID,
+		&versionID,
 		&s.StorageUploadID,
 		&partSize,
 		&totalParts,
@@ -208,6 +241,9 @@ func (r *MultipartRepo) GetSession(ctx context.Context, uploadID string) (multip
 		}
 	}
 	s.ObjectID = objectID
+	if versionID.Valid {
+		s.VersionID = uuidFrom(versionID)
+	}
 	s.TenantID = tenantID
 	s.PartSizeBytes = partSize
 	s.TotalParts = totalParts

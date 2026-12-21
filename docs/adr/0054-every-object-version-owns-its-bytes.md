@@ -144,8 +144,15 @@ ADR-0052 already made the key a recorded value with a single owner and a
      A write through a noncurrent version's still-valid URL is not recorded.
      The default lock and the quota are applied on `CompleteObject` only, as
      for an object's first promote.
-   - **2b, multipart uploads.** Multipart initiate keeps `already_exists`
-     until it mints a `PENDING` version the same way.
+   - **2b, multipart uploads.** Multipart initiate to an existing key mints
+     a `PENDING` version the same way, and the storage upload is opened at
+     the version's key. `multipart_uploads.version_id` names it (migrations
+     158 to 160), so the `upload_id` is the only handle the caller keeps.
+     Completion records the composite checksum on the version and promotes
+     it, settled, as an object's completion is. Abort discards the version;
+     a version discarded otherwise (its expiry, the object's delete) takes
+     its session with it, which owes the storage upload's abort to
+     `pending_multipart_aborts`. The same rebind refusal applies.
 3. The proto field for a version's key, version reads (5), `DeleteObjectVersion` (6), `RestoreObjectVersion` (7),
    and the lock checks on each (8).
 4. Accounting and cleanup: quota and billing per version, purge and tenant

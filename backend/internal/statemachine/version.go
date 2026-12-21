@@ -230,7 +230,7 @@ func makeVersionCurrent(ctx context.Context, exec dbExec, reg versionRegistratio
                size_bytes = v.size_bytes,
                checksum_algorithm = v.checksum_algorithm,
                checksum = v.checksum,
-               checksum_part_size_bytes = NULL,
+               checksum_part_size_bytes = v.checksum_part_size_bytes,
                content_type = COALESCE(v.content_type, o.content_type),
                metadata = v.metadata,
                tags = v.tags,
