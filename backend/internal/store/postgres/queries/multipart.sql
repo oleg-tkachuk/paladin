@@ -12,13 +12,13 @@
 INSERT INTO multipart_uploads (
     id, tenant_id, object_id, storage_upload_id, part_size_bytes, total_parts,
     bucket_id, initiated_by_subject, initiated_by_kind, collection_name, path,
-    storage_key
+    storage_key, version_id
 ) VALUES ($1, $2, $3, $4, $5, $6,
           (SELECT b.id FROM buckets b
              JOIN storage_backends sb ON sb.id = b.backend_id
             WHERE sb.name = $7 AND b.name = $8),
           $9, $10, sqlc.arg('collection_name'), sqlc.arg('path'),
-          sqlc.arg('storage_key'));
+          sqlc.arg('storage_key'), sqlc.narg('version_id'));
 
 -- name: RecordCompositeChecksum :execrows
 -- Records a multipart object's composite checksum and its part size before
@@ -29,6 +29,14 @@ UPDATE objects
    SET checksum = sqlc.arg('checksum'),
        checksum_part_size_bytes = sqlc.arg('part_size_bytes')
  WHERE id = sqlc.arg('object_id') AND state = 'PENDING';
+
+-- name: RecordVersionCompositeChecksum :execrows
+-- RecordCompositeChecksum for an upload of a new version (ADR-0054): the
+-- composite is the PENDING version's, which its promote gives the object.
+UPDATE object_versions
+   SET checksum = sqlc.arg('checksum'),
+       checksum_part_size_bytes = sqlc.arg('part_size_bytes')
+ WHERE id = sqlc.arg('version_id') AND state = 'PENDING';
 
 -- name: DeleteMultipartUpload :exec
 DELETE FROM multipart_uploads

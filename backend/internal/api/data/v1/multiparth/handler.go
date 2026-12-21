@@ -135,8 +135,12 @@ func assertSessionMatches(sess Session, want SessionRef) error {
 }
 
 type Session struct {
-	UploadID   string
-	ObjectID   uuid.UUID
+	UploadID string
+	ObjectID uuid.UUID
+	// VersionID is the PENDING version the session uploads, a new version of
+	// ObjectID (ADR-0054); uuid.Nil() for a session that uploads the object
+	// itself.
+	VersionID  uuid.UUID
 	TenantID   uuid.UUID
 	BackendID  string // storage backend the upload was initiated against
 	Bucket     string // physical S3 bucket; anchored at initiate time
@@ -292,6 +296,10 @@ type Handler struct {
 	versions VersionRecorder // optional
 	quota    QuotaUpdater    // optional
 	log      *zap.Logger
+	// The new-version path (SetVersionSessions); optional.
+	versionStore    VersionSessions
+	versionSM       VersionStateMachine
+	versionRecorder VersionPromotionRecorder
 }
 
 // SetLogger sets where each RPC says how it ended. Unset, nothing is logged.
@@ -404,6 +412,11 @@ func (h *Handler) openSession(ctx context.Context, args InitiateArgs, meta objec
 		// as UploadObject reports it: a conflict the caller can act on, not a
 		// failure of the server.
 		if pgerr.Is(err, pgerr.UniqueViolation) {
+			if meta.VersioningEnabled && h.versionSessions() {
+				// In a bucket with versioning on, the upload is a new version
+				// of the object there (ADR-0054).
+				return h.openVersionSession(ctx, args, backendID, bucket, meta, err)
+			}
 			return nil, objecth.PathTaken(err)
 		}
 		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
@@ -440,6 +453,9 @@ func (h *Handler) CompleteMultipartUpload(ctx context.Context, args CompleteArgs
 	if err := h.authorize(ctx, principal, tenantID, sess.Collection, sess.Key, backendID, bucket, cedar.ActionPutObject, 0, ""); err != nil {
 		return objecth.Object{}, err
 	}
+	if sess.isVersion() && !h.versionSessions() {
+		return objecth.Object{}, rpcerr.New(connect.CodeInternal, fmt.Errorf("upload %s: %w", sess.UploadID, errVersionsUnwired))
+	}
 	composite, err := h.recordComposite(ctx, sess, args.Parts)
 	if err != nil {
 		return objecth.Object{}, err
@@ -448,7 +464,11 @@ func (h *Handler) CompleteMultipartUpload(ctx context.Context, args CompleteArgs
 	if err != nil {
 		return objecth.Object{}, err
 	}
-	h.afterPromote(ctx, sess, a, composite)
+	if sess.isVersion() {
+		h.afterVersionPromote(ctx, sess, a)
+	} else {
+		h.afterPromote(ctx, sess, a, composite)
+	}
 	// Non-fatal — the object is AVAILABLE and the TTL sweep will collect the
 	// row. Logged because "the sweep will get it" is an assumption: if this
 	// fails for every upload, sessions accumulate until the sweep is the only
@@ -456,6 +476,11 @@ func (h *Handler) CompleteMultipartUpload(ctx context.Context, args CompleteArgs
 	h.dropSession(ctx, args.UploadID, "multipart session not deleted after complete")
 	return h.completedObject(ctx, tenantID, sess.ObjectID, args.UploadID), nil
 }
+
+// errVersionsUnwired is a session of a new version on a handler the
+// new-version path is not wired to: only a deployment that stopped wiring
+// it while such sessions were open has one.
+var errVersionsUnwired = errors.New("the session uploads a version and the version path is not wired")
 
 // errUnanchored is a session that names no bucket. multipart_uploads.bucket_id
 // is NOT NULL, so only a repository breaking its contract answers one, and no
@@ -495,6 +520,9 @@ func (h *Handler) recordComposite(ctx context.Context, sess Session, parts []Par
 	composite, err := sess.compositeChecksum(parts)
 	if err != nil {
 		return "", connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+	}
+	if sess.isVersion() {
+		return composite, h.recordVersionComposite(ctx, sess, composite)
 	}
 	err = h.repo.RecordCompositeChecksum(ctx, sess.ObjectID, composite, sess.PartSizeBytes)
 	if errors.Is(err, ErrNotPending) {
@@ -545,6 +573,9 @@ func (h *Handler) assemble(ctx context.Context, sess Session, backendID, bucket 
 		return assembled{}, rpcerr.New(connect.CodeInternal, fmt.Errorf("storage complete: %w", err))
 	}
 	anchor := objecth.Location{BackendID: backendID, TenantID: args.TenantID, Bucket: bucket, Collection: sess.Collection, Key: sess.Key, Path: sess.Path}
+	if sess.isVersion() {
+		return h.settleVersion(ctx, sess, anchor, assembled{etag: etag, size: size}, args.UploadID)
+	}
 	return h.settle(ctx, sess, anchor, assembled{etag: etag, size: size}, args.UploadID)
 }
 
@@ -629,6 +660,9 @@ func (h *Handler) AbortMultipartUpload(ctx context.Context, uploadID string, wan
 	if err := h.authorize(ctx, principal, tenantID, sess.Collection, sess.Key, backendID, bucket, cedar.ActionDeleteObject, 0, ""); err != nil {
 		return err
 	}
+	if sess.isVersion() && !h.versionSessions() {
+		return rpcerr.New(connect.CodeInternal, fmt.Errorf("upload %s: %w", sess.UploadID, errVersionsUnwired))
+	}
 	if err := h.storage.AbortMultipart(ctx, backendID, bucket, sess.Path, sess.StorageUploadID); err != nil {
 		return connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
@@ -637,8 +671,9 @@ func (h *Handler) AbortMultipartUpload(ctx context.Context, uploadID string, wan
 	// here leaves the row to the discard below, with an abort debt that
 	// repeats a landed abort.
 	h.dropSession(ctx, uploadID, "multipart session not deleted after abort")
-	// Discard the underlying object so the reconciler has nothing to promote.
-	if err := h.sm.DiscardFailed(ctx, sess.ObjectID, statemachine.FailedMultipartAborted); err != nil {
+	// Discard what the session uploads — its version, or its object — so the
+	// reconciler has nothing to promote.
+	if err := h.discardSession(ctx, sess); err != nil {
 		return connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
 	return nil

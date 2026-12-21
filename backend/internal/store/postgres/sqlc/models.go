@@ -535,6 +535,7 @@ type MultipartUpload struct {
 	CollectionName     string             `json:"collection_name"`
 	Path               string             `json:"path"`
 	StorageKey         string             `json:"storage_key"`
+	VersionID          pgtype.UUID        `json:"version_id"`
 }
 
 type OauthAuthorizationCode struct {

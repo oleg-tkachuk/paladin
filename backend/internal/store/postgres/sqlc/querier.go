@@ -157,7 +157,7 @@ type Querier interface {
 	// They exist because the abort-debt trigger (010) has to write a
 	// self-sufficient row: when the session is removed by a cascade from objects,
 	// the object row is already gone and a join for the key returns nothing.
-	CreateMultipartUpload(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, objectID pgtype.UUID, storageUploadID string, partSizeBytes int64, totalParts int32, name string, name_2 string, initiatedBySubject string, initiatedByKind string, collectionName string, path string, storageKey string) error
+	CreateMultipartUpload(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, objectID pgtype.UUID, storageUploadID string, partSizeBytes int64, totalParts int32, name string, name_2 string, initiatedBySubject string, initiatedByKind string, collectionName string, path string, storageKey string, versionID pgtype.UUID) error
 	// Object queries.
 	// collection_id is resolved by the caller via ResolveCollectionID, and
 	// upload_bucket_id, the bucket an upload's URL is signed for (migration 113),
@@ -987,6 +987,9 @@ type Querier interface {
 	// version read before still applies. refused_at is the recorder's clock, which
 	// the worker's back-off is measured on.
 	RecordStorageMigrationRefusal(ctx context.Context, collection string, refusedAt pgtype.Timestamptz, tenantID pgtype.UUID, fromState string, attempts int32) (int64, error)
+	// RecordCompositeChecksum for an upload of a new version (ADR-0054): the
+	// composite is the PENDING version's, which its promote gives the object.
+	RecordVersionCompositeChecksum(ctx context.Context, checksum *string, partSizeBytes *int64, versionID pgtype.UUID) (int64, error)
 	// RedriveFailedReplicas for the one replica at a location; zero rows when it
 	// is not failed.
 	RedriveFailedReplica(ctx context.Context, backendName string, bucketName string, tenantID pgtype.UUID, collectionName string, path string) (int64, error)
