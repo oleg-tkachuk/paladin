@@ -66,7 +66,7 @@ func (q *Queries) GetObjectLockByVersion(ctx context.Context, versionID pgtype.U
 }
 
 const getObjectVersion = `-- name: GetObjectVersion :one
-SELECT v.id, v.tenant_id, v.object_id, v.is_delete_marker, v.size_bytes, v.etag, v.checksum_algorithm, v.checksum, v.content_type, v.metadata, v.tags, v.created_at, v.checksum_part_size_bytes,
+SELECT v.id, v.tenant_id, v.object_id, v.is_delete_marker, v.size_bytes, v.etag, v.checksum_algorithm, v.checksum, v.content_type, v.metadata, v.tags, v.created_at, v.checksum_part_size_bytes, v.storage_key,
        l.mode AS lock_mode, l.retain_until AS lock_retain_until,
        COALESCE(l.legal_hold, false) AS legal_hold,
        v.created_at
@@ -100,6 +100,7 @@ func (q *Queries) GetObjectVersion(ctx context.Context, id pgtype.UUID) (GetObje
 		&i.ObjectVersion.Tags,
 		&i.ObjectVersion.CreatedAt,
 		&i.ObjectVersion.ChecksumPartSizeBytes,
+		&i.ObjectVersion.StorageKey,
 		&i.LockMode,
 		&i.LockRetainUntil,
 		&i.LegalHold,
@@ -113,9 +114,10 @@ const insertObjectVersion = `-- name: InsertObjectVersion :execrows
 INSERT INTO object_versions (
     id, tenant_id, object_id, is_delete_marker,
     size_bytes, etag, checksum_algorithm, checksum, checksum_part_size_bytes,
-    content_type, metadata, tags
+    content_type, metadata, tags, storage_key
 )
-SELECT $1, o.tenant_id, o.id, $3, $4, $5, $6, $7, $8, $9, $10, $11
+SELECT $1, o.tenant_id, o.id, $3, $4, $5, $6, $7, $8, $9, $10, $11,
+       CASE WHEN $3 THEN NULL ELSE o.storage_key END
   FROM objects o
  WHERE o.id = $2
 `
@@ -125,6 +127,9 @@ SELECT $1, o.tenant_id, o.id, $3, $4, $5, $6, $7, $8, $9, $10, $11
 // The version's tenant is its object's: read from the row in the same
 // statement, so the pair always matches the foreign key and the RLS check.
 // An object the session cannot see inserts nothing (zero rows).
+// The version's key is the object's (ADR-0054), read in the same statement;
+// a delete marker has no bytes and so no key. ReleaseObjectVersionStorageKey
+// runs first, so the key's earlier owner no longer holds it.
 func (q *Queries) InsertObjectVersion(ctx context.Context, iD pgtype.UUID, iD_2 pgtype.UUID, isDeleteMarker bool, sizeBytes *int64, etag *string, checksumAlgorithm int16, checksum *string, checksumPartSizeBytes *int64, contentType *string, metadata []byte, tags []byte) (int64, error) {
 	result, err := q.db.Exec(ctx, insertObjectVersion,
 		iD,
@@ -146,7 +151,7 @@ func (q *Queries) InsertObjectVersion(ctx context.Context, iD pgtype.UUID, iD_2 
 }
 
 const listObjectVersions = `-- name: ListObjectVersions :many
-SELECT v.id, v.tenant_id, v.object_id, v.is_delete_marker, v.size_bytes, v.etag, v.checksum_algorithm, v.checksum, v.content_type, v.metadata, v.tags, v.created_at, v.checksum_part_size_bytes,
+SELECT v.id, v.tenant_id, v.object_id, v.is_delete_marker, v.size_bytes, v.etag, v.checksum_algorithm, v.checksum, v.content_type, v.metadata, v.tags, v.created_at, v.checksum_part_size_bytes, v.storage_key,
        l.mode AS lock_mode, l.retain_until AS lock_retain_until,
        COALESCE(l.legal_hold, false) AS legal_hold,
        v.created_at
@@ -203,6 +208,7 @@ func (q *Queries) ListObjectVersions(ctx context.Context, objectID pgtype.UUID, 
 			&i.ObjectVersion.Tags,
 			&i.ObjectVersion.CreatedAt,
 			&i.ObjectVersion.ChecksumPartSizeBytes,
+			&i.ObjectVersion.StorageKey,
 			&i.LockMode,
 			&i.LockRetainUntil,
 			&i.LegalHold,
@@ -216,6 +222,24 @@ func (q *Queries) ListObjectVersions(ctx context.Context, objectID pgtype.UUID, 
 		return nil, err
 	}
 	return items, nil
+}
+
+const releaseObjectVersionStorageKey = `-- name: ReleaseObjectVersionStorageKey :exec
+UPDATE object_versions v
+   SET storage_key = NULL
+  FROM objects o
+ WHERE o.id = $1
+   AND v.object_id = o.id
+   AND v.storage_key = o.storage_key
+`
+
+// A promote of new bytes under the object's key overwrote the bytes of the
+// version that held it: that version keeps its row and loses its key, which
+// the new version takes (ADR-0054). Until stage 2 gives each upload a key of
+// its own, every non-marker promote moves the object's one key this way.
+func (q *Queries) ReleaseObjectVersionStorageKey(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, releaseObjectVersionStorageKey, id)
+	return err
 }
 
 const setCurrentVersionID = `-- name: SetCurrentVersionID :exec

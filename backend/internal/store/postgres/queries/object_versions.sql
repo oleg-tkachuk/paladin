@@ -5,14 +5,30 @@
 -- The version's tenant is its object's: read from the row in the same
 -- statement, so the pair always matches the foreign key and the RLS check.
 -- An object the session cannot see inserts nothing (zero rows).
+-- The version's key is the object's (ADR-0054), read in the same statement;
+-- a delete marker has no bytes and so no key. ReleaseObjectVersionStorageKey
+-- runs first, so the key's earlier owner no longer holds it.
 INSERT INTO object_versions (
     id, tenant_id, object_id, is_delete_marker,
     size_bytes, etag, checksum_algorithm, checksum, checksum_part_size_bytes,
-    content_type, metadata, tags
+    content_type, metadata, tags, storage_key
 )
-SELECT $1, o.tenant_id, o.id, $3, $4, $5, $6, $7, $8, $9, $10, $11
+SELECT $1, o.tenant_id, o.id, $3, $4, $5, $6, $7, $8, $9, $10, $11,
+       CASE WHEN $3 THEN NULL ELSE o.storage_key END
   FROM objects o
  WHERE o.id = $2;
+
+-- name: ReleaseObjectVersionStorageKey :exec
+-- A promote of new bytes under the object's key overwrote the bytes of the
+-- version that held it: that version keeps its row and loses its key, which
+-- the new version takes (ADR-0054). Until stage 2 gives each upload a key of
+-- its own, every non-marker promote moves the object's one key this way.
+UPDATE object_versions v
+   SET storage_key = NULL
+  FROM objects o
+ WHERE o.id = $1
+   AND v.object_id = o.id
+   AND v.storage_key = o.storage_key;
 
 -- name: SetObjectRetention :one
 -- Applies or extends a retention window on a version (ADR-0013).

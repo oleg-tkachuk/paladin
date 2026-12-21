@@ -641,6 +641,7 @@ type ObjectVersion struct {
 	Tags                  []byte             `json:"tags"`
 	CreatedAt             pgtype.Timestamptz `json:"created_at"`
 	ChecksumPartSizeBytes *int64             `json:"checksum_part_size_bytes"`
+	StorageKey            *string            `json:"storage_key"`
 }
 
 type Operation struct {
