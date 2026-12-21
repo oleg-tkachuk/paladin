@@ -89,6 +89,38 @@ here.
 
 <!-- sections: written by the release from docs/upgrading/, newest first; add a file there instead -->
 
+## sdk/python/v0.161.0, sdk/go/v0.161.0 — a download can read an older version
+
+- `DownloadObjectRequest` and `PresignDownloadRequest` take `version_id`:
+  the URL reads that version's own bytes and, with `require_etag_match`, is
+  bound to its ETag. Empty reads the current version, as before. The
+  response's object is the object as it is, whichever version was read.
+- A delete marker, a version recorded before versions had keys of their
+  own, a version of another object, or no version by that id answers
+  `NOT_FOUND`; an id that is not a UUID answers `INVALID_ARGUMENT`. The read
+  is authorized as a read of the object, with no action of its own.
+- `ObjectVersion.has_bytes` says whether a version can be downloaded.
+- An object in the trash reads no version, as before: `RestoreObject` it
+  first. After a storage migration only the current version's bytes are in
+  the new bucket; an older version's URL reads nothing there until a later
+  release moves every version.
+
+## Unreleased — a multipart upload to an existing key makes a new version
+
+- In a bucket with versioning on, `InitiateMultipartUpload` to a key that
+  exists no longer answers `ALREADY_EXISTS` for an `AVAILABLE` object: it
+  opens the upload of a new version under a key of its own. The `upload_id`
+  names the version; `PresignPart`, `ListParts`,
+  `CompleteMultipartUpload` and `AbortMultipartUpload` take it as before.
+  The completed version is current and serves `DownloadObject`.
+- Aborting the upload, or its expiry, discards the version and leaves the
+  object as it was. Such an upload is refused `FAILED_PRECONDITION` while
+  the collection is bound to another bucket than the one the object's bytes
+  are in; in a bucket with versioning off it still answers `ALREADY_EXISTS`.
+- Migrations 158 to 160 add `multipart_uploads.version_id`, which a
+  discarded version's session is deleted with, owing its storage upload's
+  abort, and an index on it.
+
 ## Unreleased — an upload to an existing key makes a new version
 
 - In a bucket with versioning on, `UploadObject` to a key that exists no
