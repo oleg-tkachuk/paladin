@@ -67,7 +67,7 @@ func TestObjectTransfersAreCountedAsPresigns(t *testing.T) {
 	t.Run("download", func(t *testing.T) {
 		h, _, _, ctx := downloadHandler(t, statemachine.StateAvailable)
 		before := presignCount(t, metrics.PresignOpGet, ok)
-		if _, err := h.DownloadObject(ctx, "docs", "report.pdf", 0, "attachment", false); err != nil {
+		if _, err := h.DownloadObject(ctx, "docs", "report.pdf", "", 0, "attachment", false); err != nil {
 			t.Fatalf("DownloadObject: %v", err)
 		}
 		if got := presignCount(t, metrics.PresignOpGet, ok) - before; got != 1 {
@@ -107,7 +107,7 @@ func TestObjectTransfersAreCountedAsPresigns(t *testing.T) {
 		h, _, _, ctx := downloadHandler(t, statemachine.StateAvailable)
 		const refused = "invalid_argument"
 		before := presignCount(t, metrics.PresignOpGet, refused)
-		if _, err := h.DownloadObject(ctx, "", "", 0, "", false); err == nil {
+		if _, err := h.DownloadObject(ctx, "", "", "", 0, "", false); err == nil {
 			t.Fatal("a download with no collection was accepted")
 		}
 		if got := presignCount(t, metrics.PresignOpGet, refused) - before; got != 1 {

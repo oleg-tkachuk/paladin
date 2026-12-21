@@ -79,7 +79,7 @@ func (failingTags) ListDistinctTags(context.Context, string, string, int32) (obj
 
 type failingPresign struct{}
 
-func (failingPresign) PresignGet(context.Context, string, string, time.Duration, string, bool) (string, map[string]string, time.Time, error) {
+func (failingPresign) PresignGet(context.Context, string, string, string, time.Duration, string, bool) (string, map[string]string, time.Time, error) {
 	return "", nil, time.Time{}, errBoom
 }
 func (failingPresign) RegenerateUploadURL(context.Context, string, string, time.Duration) (presignh.UploadURL, error) {

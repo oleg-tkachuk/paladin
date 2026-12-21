@@ -551,6 +551,20 @@ def test_presign_download_honours_the_request(fake: FakePaladin) -> None:
     assert stale == HTTPStatus.PRECONDITION_FAILED
 
 
+# A version a read names; the fake has none.
+VERSION_ID = "0190a3b2-7c4d-7e8f-9a0b-eeeeeeeeeeee"
+
+
+def test_download_object_of_a_version_is_not_found(fake: FakePaladin) -> None:
+    p = fake.connect()
+    available = fake.put(fake.collection(), "available", "text/plain", b"x")
+    with pytest.raises(ConnectError) as caught:
+        p.data.object.download_object(
+            object_service_pb2.DownloadObjectRequest(name=available.name, version_id=VERSION_ID)
+        )
+    assert caught.value.code == Code.NOT_FOUND
+
+
 def test_presign_download_refuses_what_the_server_refuses(fake: FakePaladin) -> None:
     p = fake.connect()
     available = fake.put(fake.collection(), "available", "text/plain", b"x")
@@ -585,6 +599,8 @@ def test_presign_download_refuses_what_the_server_refuses(fake: FakePaladin) -> 
             {"name": available.name, "ttl": ttl(MAX_PRESIGN_TTL + timedelta(seconds=1))},
             Code.INVALID_ARGUMENT,
         ),
+        # The fake keeps no versions, so a named one has no bytes to read.
+        ({"name": available.name, "version_id": VERSION_ID}, Code.NOT_FOUND),
     ]
     for fields, code in cases:
         with pytest.raises(ConnectError) as caught:

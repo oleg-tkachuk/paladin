@@ -223,25 +223,25 @@ func TestPresignGet(t *testing.T) {
 
 	t.Run("unauthenticated", func(t *testing.T) {
 		h := NewHandler(&fakeRepo{}, &fakeStorage{}, allowPolicy(), cfg)
-		_, _, _, err := h.PresignGet(context.Background(), "obj", validObjectID, 0, "", false)
+		_, _, _, err := h.PresignGet(context.Background(), "obj", validObjectID, "", 0, "", false)
 		wantCode(t, err, connect.CodeUnauthenticated)
 	})
 
 	t.Run("missing collection → invalid argument", func(t *testing.T) {
 		h := NewHandler(&fakeRepo{}, &fakeStorage{}, allowPolicy(), cfg)
-		_, _, _, err := h.PresignGet(authedCtx(tid), "", validObjectID, 0, "", false)
+		_, _, _, err := h.PresignGet(authedCtx(tid), "", validObjectID, "", 0, "", false)
 		wantCode(t, err, connect.CodeInvalidArgument)
 	})
 
 	t.Run("missing object_id → invalid argument", func(t *testing.T) {
 		h := NewHandler(&fakeRepo{}, &fakeStorage{}, allowPolicy(), cfg)
-		_, _, _, err := h.PresignGet(authedCtx(tid), "obj", "", 0, "", false)
+		_, _, _, err := h.PresignGet(authedCtx(tid), "obj", "", "", 0, "", false)
 		wantCode(t, err, connect.CodeInvalidArgument)
 	})
 
 	t.Run("unparseable object_id → invalid argument", func(t *testing.T) {
 		h := NewHandler(&fakeRepo{}, &fakeStorage{}, allowPolicy(), cfg)
-		_, _, _, err := h.PresignGet(authedCtx(tid), "obj", "not-a-uuid", 0, "", false)
+		_, _, _, err := h.PresignGet(authedCtx(tid), "obj", "not-a-uuid", "", 0, "", false)
 		wantCode(t, err, connect.CodeInvalidArgument)
 	})
 
@@ -250,39 +250,39 @@ func TestPresignGet(t *testing.T) {
 			return ObjectRef{}, fmt.Errorf("no such object: %w", ErrObjectNotFound)
 		}}
 		h := NewHandler(repo, &fakeStorage{}, allowPolicy(), cfg)
-		_, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, 0, "", false)
+		_, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, "", 0, "", false)
 		wantCode(t, err, connect.CodeNotFound)
 	})
 
 	t.Run("non-AVAILABLE state → failed precondition", func(t *testing.T) {
 		h := NewHandler(pendingRepo(), &fakeStorage{}, allowPolicy(), cfg)
-		_, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, 0, "", false)
+		_, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, "", 0, "", false)
 		wantCode(t, err, connect.CodeFailedPrecondition)
 	})
 
 	t.Run("capability lacks presign op → permission denied", func(t *testing.T) {
 		h := NewHandler(&fakeRepo{}, &fakeStorage{}, allowPolicy(), cfg)
 		ctx := authedCtxWithCap(t, tid, limes.OpGet) // has OpGet, missing OpPresign
-		_, _, _, err := h.PresignGet(ctx, "obj", validObjectID, 0, "", false)
+		_, _, _, err := h.PresignGet(ctx, "obj", validObjectID, "", 0, "", false)
 		wantCode(t, err, connect.CodePermissionDenied)
 	})
 
 	t.Run("capability has presign but lacks get op → permission denied", func(t *testing.T) {
 		h := NewHandler(&fakeRepo{}, &fakeStorage{}, allowPolicy(), cfg)
 		ctx := authedCtxWithCap(t, tid, auth.OpPresign) // missing OpGet
-		_, _, _, err := h.PresignGet(ctx, "obj", validObjectID, 0, "", false)
+		_, _, _, err := h.PresignGet(ctx, "obj", validObjectID, "", 0, "", false)
 		wantCode(t, err, connect.CodePermissionDenied)
 	})
 
 	t.Run("policy denies → permission denied", func(t *testing.T) {
 		h := NewHandler(&fakeRepo{}, &fakeStorage{}, &fakePolicy{decision: cedar.DecisionDeny}, cfg)
-		_, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, 0, "", false)
+		_, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, "", 0, "", false)
 		wantCode(t, err, connect.CodePermissionDenied)
 	})
 
 	t.Run("policy error → internal", func(t *testing.T) {
 		h := NewHandler(&fakeRepo{}, &fakeStorage{}, &fakePolicy{err: errors.New("engine down")}, cfg)
-		_, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, 0, "", false)
+		_, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, "", 0, "", false)
 		wantCode(t, err, connect.CodeInternal)
 	})
 
@@ -291,7 +291,7 @@ func TestPresignGet(t *testing.T) {
 			return objecth.BucketMeta{}, fmt.Errorf("route missing: %w", apiutil.ErrNotFound)
 		}}
 		h := NewHandler(repo, &fakeStorage{}, allowPolicy(), cfg)
-		_, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, 0, "", false)
+		_, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, "", 0, "", false)
 		wantCode(t, err, connect.CodeNotFound)
 	})
 
@@ -300,7 +300,7 @@ func TestPresignGet(t *testing.T) {
 			return objecth.BucketMeta{}, objecth.ErrBackendDisabled
 		}}
 		h := NewHandler(repo, &fakeStorage{}, allowPolicy(), cfg)
-		_, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, 0, "", false)
+		_, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, "", 0, "", false)
 		wantCode(t, err, connect.CodeFailedPrecondition)
 	})
 
@@ -310,7 +310,7 @@ func TestPresignGet(t *testing.T) {
 	t.Run("ttl above max_ttl → invalid argument, nothing signed", func(t *testing.T) {
 		st := &fakeStorage{}
 		h := NewHandler(&fakeRepo{}, st, allowPolicy(), cfg)
-		_, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, testMaxTTL+time.Second, "", false)
+		_, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, "", testMaxTTL+time.Second, "", false)
 		wantCode(t, err, connect.CodeInvalidArgument)
 		if st.getCalled {
 			t.Fatal("a URL was signed for a refused TTL")
@@ -319,14 +319,14 @@ func TestPresignGet(t *testing.T) {
 
 	t.Run("negative ttl → invalid argument", func(t *testing.T) {
 		h := NewHandler(&fakeRepo{}, &fakeStorage{}, allowPolicy(), cfg)
-		_, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, -time.Second, "", false)
+		_, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, "", -time.Second, "", false)
 		wantCode(t, err, connect.CodeInvalidArgument)
 	})
 
 	t.Run("absent ttl → get_ttl", func(t *testing.T) {
 		st := &fakeStorage{}
 		h := NewHandler(&fakeRepo{}, st, allowPolicy(), cfg)
-		if _, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, 0, "", false); err != nil {
+		if _, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, "", 0, "", false); err != nil {
 			t.Fatal(err)
 		}
 		if st.gotTTL != testGetTTL {
@@ -337,7 +337,7 @@ func TestPresignGet(t *testing.T) {
 	t.Run("an invalid content_disposition is refused before signing", func(t *testing.T) {
 		st := &fakeStorage{}
 		h := NewHandler(&fakeRepo{}, st, allowPolicy(), cfg)
-		_, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, 0, "form-data; name=x", false)
+		_, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, "", 0, "form-data; name=x", false)
 		wantCode(t, err, connect.CodeInvalidArgument)
 		if st.getCalled {
 			t.Fatal("a URL was signed for a refused disposition")
@@ -347,7 +347,7 @@ func TestPresignGet(t *testing.T) {
 	t.Run("content_disposition is signed in canonical form", func(t *testing.T) {
 		st := &fakeStorage{}
 		h := NewHandler(&fakeRepo{}, st, allowPolicy(), cfg)
-		if _, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, 0, "Inline", false); err != nil {
+		if _, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, "", 0, "Inline", false); err != nil {
 			t.Fatal(err)
 		}
 		if st.gotDisposition != "inline" {
@@ -358,7 +358,7 @@ func TestPresignGet(t *testing.T) {
 	t.Run("an unconfigured policy refuses rather than signs unbounded", func(t *testing.T) {
 		st := &fakeStorage{}
 		h := NewHandler(&fakeRepo{}, st, allowPolicy(), Config{})
-		_, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, 0, "", false)
+		_, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, "", 0, "", false)
 		wantCode(t, err, connect.CodeInternal)
 		if st.getCalled {
 			t.Fatal("signed with no TTL policy")
@@ -370,7 +370,7 @@ func TestPresignGet(t *testing.T) {
 		st := &fakeStorage{}
 		pol := allowPolicy()
 		h := NewHandler(repo, st, pol, cfg)
-		url, headers, exp, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, time.Hour, "inline", false)
+		url, headers, exp, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, "", time.Hour, "inline", false)
 		if err != nil {
 			t.Fatalf("unexpected err: %v", err)
 		}
@@ -592,7 +592,7 @@ func TestBucketTTLCeilings(t *testing.T) {
 	t.Run("download: default shrinks to the ceiling", func(t *testing.T) {
 		st := &fakeStorage{}
 		h := NewHandler(ceilingRepo(&fakeRepo{}, uploadpolicy.BucketConstraints{MaxPresignGetTTL: ceiling}), st, allowPolicy(), cfg)
-		if _, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, 0, "", false); err != nil {
+		if _, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, "", 0, "", false); err != nil {
 			t.Fatal(err)
 		}
 		if st.gotTTL != ceiling {
@@ -603,7 +603,7 @@ func TestBucketTTLCeilings(t *testing.T) {
 	t.Run("download: above the ceiling is refused", func(t *testing.T) {
 		st := &fakeStorage{}
 		h := NewHandler(ceilingRepo(&fakeRepo{}, uploadpolicy.BucketConstraints{MaxPresignGetTTL: ceiling}), st, allowPolicy(), cfg)
-		_, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, ceiling+time.Second, "", false)
+		_, _, _, err := h.PresignGet(authedCtx(tid), "obj", validObjectID, "", ceiling+time.Second, "", false)
 		wantCode(t, err, connect.CodeInvalidArgument)
 		if st.getCalled {
 			t.Fatal("signed above the bucket ceiling")
@@ -668,7 +668,7 @@ func TestPresignGetETagBinding(t *testing.T) {
 	cfg := testConfig(t)
 	t.Run("requested: If-Match is the object's ETag", func(t *testing.T) {
 		st := &fakeStorage{}
-		if _, _, _, err := NewHandler(&fakeRepo{}, st, allowPolicy(), cfg).PresignGet(authedCtx(tid), "obj", validObjectID, 0, "", true); err != nil {
+		if _, _, _, err := NewHandler(&fakeRepo{}, st, allowPolicy(), cfg).PresignGet(authedCtx(tid), "obj", validObjectID, "", 0, "", true); err != nil {
 			t.Fatal(err)
 		}
 		if st.gotIfMatch != "etag-7" {
@@ -677,7 +677,7 @@ func TestPresignGetETagBinding(t *testing.T) {
 	})
 	t.Run("not requested: no If-Match", func(t *testing.T) {
 		st := &fakeStorage{}
-		if _, _, _, err := NewHandler(&fakeRepo{}, st, allowPolicy(), cfg).PresignGet(authedCtx(tid), "obj", validObjectID, 0, "", false); err != nil {
+		if _, _, _, err := NewHandler(&fakeRepo{}, st, allowPolicy(), cfg).PresignGet(authedCtx(tid), "obj", validObjectID, "", 0, "", false); err != nil {
 			t.Fatal(err)
 		}
 		if st.gotIfMatch != "" {
@@ -689,7 +689,7 @@ func TestPresignGetETagBinding(t *testing.T) {
 			return ObjectRef{Collection: ok, Key: "k", State: "AVAILABLE",
 				Stored: &objecth.BucketRef{BackendID: "backend-1", Bucket: "bucket-1", State: bucketgate.State{Enabled: true, ProvisionState: bucketgate.ProvisionReady}}}, nil
 		}}
-		_, _, _, err := NewHandler(repo, &fakeStorage{}, allowPolicy(), cfg).PresignGet(authedCtx(tid), "obj", validObjectID, 0, "", true)
+		_, _, _, err := NewHandler(repo, &fakeStorage{}, allowPolicy(), cfg).PresignGet(authedCtx(tid), "obj", validObjectID, "", 0, "", true)
 		wantCode(t, err, connect.CodeFailedPrecondition)
 	})
 }

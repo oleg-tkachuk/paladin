@@ -44,6 +44,7 @@ func versionToProto(parent paladin.ObjectName, v *objecth.ObjectVersion) *pb.Obj
 		Tags:           v.Tags,
 		CreatedAt:      convx.TsProto(v.CreatedAt),
 		IsCurrent:      v.IsCurrent,
+		HasBytes:       v.HasBytes(),
 	}
 	if v.ChecksumAlgo != "" || v.Checksum != "" {
 		out.Checksum = &pb.ChecksumDigest{Algorithm: v.ChecksumAlgo, Value: v.Checksum, PartSizeBytes: v.ChecksumPartSizeBytes}

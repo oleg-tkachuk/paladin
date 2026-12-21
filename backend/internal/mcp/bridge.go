@@ -1197,6 +1197,7 @@ func registerWriteTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 			Name:               in.Name,
 			ContentDisposition: in.ContentDisposition,
 			RequireEtagMatch:   in.RequireETagMatch,
+			VersionId:          in.VersionID,
 		}
 		ttl, err := presignTTL(in.TtlSeconds)
 		if err != nil {
@@ -1501,6 +1502,7 @@ type presignDownloadArgs struct {
 	TtlSeconds         int64  `json:"ttl_seconds,omitempty" jsonschema:"optional; defaults to limits.presign.get_ttl, refused above limits.presign.max_ttl"`
 	ContentDisposition string `json:"content_disposition,omitempty" jsonschema:"e.g. 'attachment; filename=\"report.pdf\"' to force browser download"`
 	RequireETagMatch   bool   `json:"require_etag_match,omitempty" jsonschema:"bind the URL to the object's current ETag; the caller must send the If-Match header it returns"`
+	VersionID          string `json:"version_id,omitempty" jsonschema:"optional: the version to read, from paladin_list_versions; empty reads the current one"`
 }
 type listShareLinksArgs struct {
 	Parent     string   `json:"parent" jsonschema:"tenants/{tenant_id}"`

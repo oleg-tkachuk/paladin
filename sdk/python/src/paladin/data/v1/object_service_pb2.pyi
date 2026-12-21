@@ -47,7 +47,7 @@ OBJECT_CONTENT_CATEGORY_JSON: ObjectContentCategory
 OBJECT_CONTENT_CATEGORY_OTHER: ObjectContentCategory
 
 class ObjectVersion(_message.Message):
-    __slots__ = ("name", "version_id", "object_id", "is_delete_marker", "size_bytes", "etag", "checksum", "content_type", "metadata", "tags", "lock", "created_at", "is_current")
+    __slots__ = ("name", "version_id", "object_id", "is_delete_marker", "size_bytes", "etag", "checksum", "content_type", "metadata", "tags", "lock", "created_at", "is_current", "has_bytes")
     class MetadataEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -75,6 +75,7 @@ class ObjectVersion(_message.Message):
     LOCK_FIELD_NUMBER: _ClassVar[int]
     CREATED_AT_FIELD_NUMBER: _ClassVar[int]
     IS_CURRENT_FIELD_NUMBER: _ClassVar[int]
+    HAS_BYTES_FIELD_NUMBER: _ClassVar[int]
     name: str
     version_id: str
     object_id: str
@@ -88,7 +89,8 @@ class ObjectVersion(_message.Message):
     lock: _types_pb2.ObjectLockState
     created_at: _timestamp_pb2.Timestamp
     is_current: bool
-    def __init__(self, name: _Optional[str] = ..., version_id: _Optional[str] = ..., object_id: _Optional[str] = ..., is_delete_marker: _Optional[bool] = ..., size_bytes: _Optional[int] = ..., etag: _Optional[str] = ..., checksum: _Optional[_Union[_types_pb2.ChecksumDigest, _Mapping]] = ..., content_type: _Optional[str] = ..., metadata: _Optional[_Mapping[str, str]] = ..., tags: _Optional[_Mapping[str, str]] = ..., lock: _Optional[_Union[_types_pb2.ObjectLockState, _Mapping]] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., is_current: _Optional[bool] = ...) -> None: ...
+    has_bytes: bool
+    def __init__(self, name: _Optional[str] = ..., version_id: _Optional[str] = ..., object_id: _Optional[str] = ..., is_delete_marker: _Optional[bool] = ..., size_bytes: _Optional[int] = ..., etag: _Optional[str] = ..., checksum: _Optional[_Union[_types_pb2.ChecksumDigest, _Mapping]] = ..., content_type: _Optional[str] = ..., metadata: _Optional[_Mapping[str, str]] = ..., tags: _Optional[_Mapping[str, str]] = ..., lock: _Optional[_Union[_types_pb2.ObjectLockState, _Mapping]] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., is_current: _Optional[bool] = ..., has_bytes: _Optional[bool] = ...) -> None: ...
 
 class ListObjectVersionsRequest(_message.Message):
     __slots__ = ("parent", "page")
@@ -165,16 +167,18 @@ class UploadObjectResponse(_message.Message):
     def __init__(self, object: _Optional[_Union[_types_pb2.Object, _Mapping]] = ..., upload_url: _Optional[_Union[_resource_pb2.PresignedUrl, _Mapping]] = ..., completion_mode: _Optional[_Union[_resource_pb2.CompletionMode, str]] = ..., version_id: _Optional[str] = ...) -> None: ...
 
 class DownloadObjectRequest(_message.Message):
-    __slots__ = ("name", "ttl", "content_disposition", "require_etag_match")
+    __slots__ = ("name", "ttl", "content_disposition", "require_etag_match", "version_id")
     NAME_FIELD_NUMBER: _ClassVar[int]
     TTL_FIELD_NUMBER: _ClassVar[int]
     CONTENT_DISPOSITION_FIELD_NUMBER: _ClassVar[int]
     REQUIRE_ETAG_MATCH_FIELD_NUMBER: _ClassVar[int]
+    VERSION_ID_FIELD_NUMBER: _ClassVar[int]
     name: str
     ttl: _duration_pb2.Duration
     content_disposition: str
     require_etag_match: bool
-    def __init__(self, name: _Optional[str] = ..., ttl: _Optional[_Union[datetime.timedelta, _duration_pb2.Duration, _Mapping]] = ..., content_disposition: _Optional[str] = ..., require_etag_match: _Optional[bool] = ...) -> None: ...
+    version_id: str
+    def __init__(self, name: _Optional[str] = ..., ttl: _Optional[_Union[datetime.timedelta, _duration_pb2.Duration, _Mapping]] = ..., content_disposition: _Optional[str] = ..., require_etag_match: _Optional[bool] = ..., version_id: _Optional[str] = ...) -> None: ...
 
 class DownloadObjectResponse(_message.Message):
     __slots__ = ("object", "download_url")

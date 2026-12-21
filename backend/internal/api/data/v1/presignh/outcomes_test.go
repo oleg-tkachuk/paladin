@@ -31,7 +31,7 @@ func TestLookupFailureIsNotNotFound(t *testing.T) {
 				return ObjectRef{}, tc.err
 			}}
 			h := NewHandler(repo, &fakeStorage{}, allowPolicy(), testConfig(t))
-			_, _, _, getErr := h.PresignGet(authedCtx(tid), "obj", validObjectID, 0, "", false)
+			_, _, _, getErr := h.PresignGet(authedCtx(tid), "obj", validObjectID, "", 0, "", false)
 			wantCode(t, getErr, tc.want)
 			_, putErr := h.RegenerateUploadURL(authedCtx(tid), "obj", validObjectID, 0)
 			wantCode(t, putErr, tc.want)
@@ -43,7 +43,7 @@ func TestLookupFailureIsNotNotFound(t *testing.T) {
 // reach the caller with no code at all.
 func TestPresignGetStorageFailureIsInternal(t *testing.T) {
 	h := NewHandler(&fakeRepo{}, &fakeStorage{err: errors.New("signer unavailable")}, allowPolicy(), testConfig(t))
-	_, _, _, err := h.PresignGet(authedCtx(uuid.New()), "obj", validObjectID, 0, "", false)
+	_, _, _, err := h.PresignGet(authedCtx(uuid.New()), "obj", validObjectID, "", 0, "", false)
 	wantCode(t, err, connect.CodeInternal)
 }
 
@@ -67,7 +67,7 @@ func TestPresignOutcomesAreLogged(t *testing.T) {
 			core, logs := observer.New(zapcore.DebugLevel)
 			h := NewHandler(tc.repo, tc.storage, allowPolicy(), testConfig(t))
 			h.SetLogger(zap.New(core))
-			_, _, _, _ = h.PresignGet(authedCtx(tid), "obj", validObjectID, time.Minute, "", false)
+			_, _, _, _ = h.PresignGet(authedCtx(tid), "obj", validObjectID, "", time.Minute, "", false)
 			lines := logs.FilterLevelExact(tc.level).All()
 			if len(lines) != 1 || lines[0].ContextMap()["op"] != "presign get" || lines[0].ContextMap()["tenant_id"] != tid.String() {
 				t.Fatalf("want one %v line naming op and tenant, got %v", tc.level, logs.All())

@@ -229,6 +229,8 @@ func assembleDataMux(ctx context.Context, deps *SharedDeps, shared planeShared) 
 	opH := wire.ProvideOperationHandler(repos, polEngine, cfg)
 	batchH := wire.ProvideBatchHandler(repos, opH, polEngine)
 	presignH := wire.ProvidePresignHandler(repos, storage, polEngine, cfg)
+	// A GET may name one of the object's versions (ADR-0054).
+	presignH.SetVersionGetter(repos.ObjectVersion)
 	presignH.SetLogger(l.Named("presign"))
 	opH.SetLogger(l.Named("operations"))
 	batchH.SetLogger(l.Named("batch"))

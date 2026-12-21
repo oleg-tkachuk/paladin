@@ -278,6 +278,18 @@ def _environ_key(header: str) -> str:
     return upper if upper in ("CONTENT_LENGTH", "CONTENT_TYPE") else _HEADER_PREFIX + upper
 
 
+# The fake's answer to a read of a named version: it keeps no version
+# history, so no version has bytes to read.
+_NO_VERSIONS = "the fake keeps no versions: no version by that id has bytes to read"
+
+
+def _no_version_bytes(version_id: str) -> None:
+    """Refuse a read that names a version, as the server refuses one of a
+    version it has no bytes for; empty reads the current bytes."""
+    if version_id:
+        raise ConnectError(Code.NOT_FOUND, _NO_VERSIONS)
+
+
 def _require_checksum(value: str) -> None:
     if len(value) != _SHA256_B64_LEN:
         raise ConnectError(Code.INVALID_ARGUMENT, "checksum_value must be a base64 SHA-256")
@@ -2397,6 +2409,7 @@ class FakePaladin(
             )
             if o.msg.state != _AVAILABLE:
                 raise ConnectError(Code.FAILED_PRECONDITION, "the object is not complete")
+            _no_version_bytes(request.version_id)
             url = self._signed(o.msg.object_id, _GET)
             if request.require_etag_match:
                 url.required_headers[_IF_MATCH] = f'"{o.msg.etag}"'
@@ -2472,6 +2485,7 @@ class FakePaladin(
             self._allow_locked(
                 ctx, request, self._object_uri(o), str(Op.OBJECT_PRESIGN), str(Op.GET)
             )
+            _no_version_bytes(request.version_id)
             path = o.msg.object_id
             if request.content_disposition:
                 path += "?" + urlencode({_DISPOSITION_QUERY: request.content_disposition})

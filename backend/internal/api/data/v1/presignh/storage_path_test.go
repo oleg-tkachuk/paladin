@@ -13,7 +13,7 @@ func TestURLsAreSignedForTheRecordedPath(t *testing.T) {
 
 	get := &fakeStorage{}
 	if _, _, _, err := NewHandler(&fakeRepo{}, get, allowPolicy(), testConfig(t)).
-		PresignGet(authedCtx(tid), "obj", validObjectID, 0, "", false); err != nil {
+		PresignGet(authedCtx(tid), "obj", validObjectID, "", 0, "", false); err != nil {
 		t.Fatalf("PresignGet: %v", err)
 	}
 	if got := get.gotGet.Path.String(); got != want {
