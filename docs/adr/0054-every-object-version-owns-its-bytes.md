@@ -123,7 +123,29 @@ ADR-0052 already made the key a recorded value with a single owner and a
    the column keep `NULL`: they stay listed, and cannot be downloaded or
    restored. No data migration (the dev cluster's data may be wiped).
 2. Upload to an existing key in a versioned bucket (3), with the key written
-   to the row and `objects.storage_key` moved with `current_version_id` (2).
+   to the row and `objects.storage_key` moved with `current_version_id` (2),
+   in two parts:
+   - **2a, single-request uploads.** A `PENDING` version is a row of
+     `object_versions` (migrations 155 to 157): `state`, and the columns a
+     `PENDING` object row carries for its upload, `presign_expires_at`,
+     `upload_bucket_id` and `sequencer`. Version reads list only `AVAILABLE`
+     rows. `UploadObjectResponse` answers the new version's `version_id` and
+     `CompleteObjectRequest` takes it back; the storage event at the
+     version's key, or the reconciler once its URL has expired, promotes it
+     too. The promote moves the version's anchor onto the object row, so
+     settling, events and the delete's purge debt work on the current key as
+     they did. Bytes no version owns (an object uploaded before versioning
+     was on) are recorded as a version at the first such promote. Deleting
+     an object owes the keys of its other versions to `pending_purges`, and
+     a `PENDING` version discarded on its own owes its key until its URL
+     expires. An upload is refused `FAILED_PRECONDITION` while the
+     collection is bound to another bucket than the one the object's bytes
+     are in: a version's bytes in a bucket of their own wait for stage 4.
+     A write through a noncurrent version's still-valid URL is not recorded.
+     The default lock and the quota are applied on `CompleteObject` only, as
+     for an object's first promote.
+   - **2b, multipart uploads.** Multipart initiate keeps `already_exists`
+     until it mints a `PENDING` version the same way.
 3. The proto field for a version's key, version reads (5), `DeleteObjectVersion` (6), `RestoreObjectVersion` (7),
    and the lock checks on each (8).
 4. Accounting and cleanup: quota and billing per version, purge and tenant
