@@ -116,4 +116,9 @@ UNION ALL
 -- anchored to (migration 132).
 SELECT 'objects'::text, count(*)::bigint, '{}'::text[]
     FROM objects WHERE placement_bucket_id IN (SELECT id FROM target)
-                    OR upload_bucket_id IN (SELECT id FROM target);
+                    OR upload_bucket_id IN (SELECT id FROM target)
+UNION ALL
+-- A new version of an object whose upload URL is anchored to the bucket
+-- (migration 155).
+SELECT 'object_versions'::text, count(*)::bigint, '{}'::text[]
+    FROM object_versions WHERE upload_bucket_id IN (SELECT id FROM target);

@@ -66,13 +66,14 @@ func (q *Queries) GetObjectLockByVersion(ctx context.Context, versionID pgtype.U
 }
 
 const getObjectVersion = `-- name: GetObjectVersion :one
-SELECT v.id, v.tenant_id, v.object_id, v.is_delete_marker, v.size_bytes, v.etag, v.checksum_algorithm, v.checksum, v.content_type, v.metadata, v.tags, v.created_at, v.checksum_part_size_bytes, v.storage_key,
+SELECT v.id, v.tenant_id, v.object_id, v.is_delete_marker, v.size_bytes, v.etag, v.checksum_algorithm, v.checksum, v.content_type, v.metadata, v.tags, v.created_at, v.checksum_part_size_bytes, v.storage_key, v.state, v.presign_expires_at, v.upload_bucket_id, v.sequencer,
        l.mode AS lock_mode, l.retain_until AS lock_retain_until,
        COALESCE(l.legal_hold, false) AS legal_hold,
        v.created_at
 FROM object_versions v
 LEFT JOIN object_locks l ON l.version_id = v.id
 WHERE v.id = $1
+  AND v.state = 'AVAILABLE'
 `
 
 type GetObjectVersionRow struct {
@@ -83,6 +84,7 @@ type GetObjectVersionRow struct {
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 }
 
+// A PENDING version is an upload in flight, not history (ADR-0054).
 func (q *Queries) GetObjectVersion(ctx context.Context, id pgtype.UUID) (GetObjectVersionRow, error) {
 	row := q.db.QueryRow(ctx, getObjectVersion, id)
 	var i GetObjectVersionRow
@@ -101,10 +103,67 @@ func (q *Queries) GetObjectVersion(ctx context.Context, id pgtype.UUID) (GetObje
 		&i.ObjectVersion.CreatedAt,
 		&i.ObjectVersion.ChecksumPartSizeBytes,
 		&i.ObjectVersion.StorageKey,
+		&i.ObjectVersion.State,
+		&i.ObjectVersion.PresignExpiresAt,
+		&i.ObjectVersion.UploadBucketID,
+		&i.ObjectVersion.Sequencer,
 		&i.LockMode,
 		&i.LockRetainUntil,
 		&i.LegalHold,
 		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getPendingObjectVersion = `-- name: GetPendingObjectVersion :one
+SELECT v.id, v.object_id, v.tenant_id, v.storage_key, v.size_bytes,
+       v.checksum_algorithm, v.checksum, v.content_type, v.presign_expires_at,
+       sb.name AS anchor_backend_name, b.name AS anchor_bucket_name,
+       sb.enabled, sb.read_only, b.provision_state
+  FROM object_versions v
+  JOIN buckets b           ON b.id = v.upload_bucket_id
+  JOIN storage_backends sb ON sb.id = b.backend_id
+ WHERE v.id = $1
+   AND v.state = 'PENDING'
+`
+
+type GetPendingObjectVersionRow struct {
+	ID                pgtype.UUID        `json:"id"`
+	ObjectID          pgtype.UUID        `json:"object_id"`
+	TenantID          pgtype.UUID        `json:"tenant_id"`
+	StorageKey        *string            `json:"storage_key"`
+	SizeBytes         *int64             `json:"size_bytes"`
+	ChecksumAlgorithm int16              `json:"checksum_algorithm"`
+	Checksum          *string            `json:"checksum"`
+	ContentType       *string            `json:"content_type"`
+	PresignExpiresAt  pgtype.Timestamptz `json:"presign_expires_at"`
+	AnchorBackendName string             `json:"anchor_backend_name"`
+	AnchorBucketName  string             `json:"anchor_bucket_name"`
+	Enabled           bool               `json:"enabled"`
+	ReadOnly          bool               `json:"read_only"`
+	ProvisionState    string             `json:"provision_state"`
+}
+
+// A PENDING version, with the bucket its URL is signed for and the state the
+// bucket gate decides on there.
+func (q *Queries) GetPendingObjectVersion(ctx context.Context, id pgtype.UUID) (GetPendingObjectVersionRow, error) {
+	row := q.db.QueryRow(ctx, getPendingObjectVersion, id)
+	var i GetPendingObjectVersionRow
+	err := row.Scan(
+		&i.ID,
+		&i.ObjectID,
+		&i.TenantID,
+		&i.StorageKey,
+		&i.SizeBytes,
+		&i.ChecksumAlgorithm,
+		&i.Checksum,
+		&i.ContentType,
+		&i.PresignExpiresAt,
+		&i.AnchorBackendName,
+		&i.AnchorBucketName,
+		&i.Enabled,
+		&i.ReadOnly,
+		&i.ProvisionState,
 	)
 	return i, err
 }
@@ -150,14 +209,64 @@ func (q *Queries) InsertObjectVersion(ctx context.Context, iD pgtype.UUID, iD_2 
 	return result.RowsAffected(), nil
 }
 
+const insertPendingObjectVersion = `-- name: InsertPendingObjectVersion :execrows
+INSERT INTO object_versions (
+    id, tenant_id, object_id, is_delete_marker, state,
+    size_bytes, checksum_algorithm, checksum,
+    content_type, metadata, tags, storage_key,
+    presign_expires_at, upload_bucket_id
+)
+SELECT $1, o.tenant_id, o.id, false, 'PENDING',
+       $2, $3, $4,
+       $5, $6, $7, $8,
+       $9, b.id
+  FROM objects o
+  JOIN buckets b           ON b.id = o.placement_bucket_id
+  JOIN storage_backends sb ON sb.id = b.backend_id
+ WHERE o.id = $10
+   AND o.state = 'AVAILABLE'
+   AND sb.name = $11
+   AND b.name = $12
+`
+
+// A new version of an AVAILABLE object, signed for its own key (ADR-0054,
+// stage 2a): PENDING until the promote that confirms its bytes. Its URL is
+// signed in the bucket the object's bytes are in; an upload_backend/bucket
+// naming any other inserts nothing (zero rows), so a version is never placed
+// apart from the object's others while versions record no bucket of their
+// own. An object that is not AVAILABLE, or one the session cannot see,
+// inserts nothing either.
+func (q *Queries) InsertPendingObjectVersion(ctx context.Context, iD pgtype.UUID, sizeBytes *int64, checksumAlgorithm int16, checksum *string, contentType *string, metadata []byte, tags []byte, storageKey *string, presignExpiresAt pgtype.Timestamptz, objectID pgtype.UUID, uploadBackendName string, uploadBucketName string) (int64, error) {
+	result, err := q.db.Exec(ctx, insertPendingObjectVersion,
+		iD,
+		sizeBytes,
+		checksumAlgorithm,
+		checksum,
+		contentType,
+		metadata,
+		tags,
+		storageKey,
+		presignExpiresAt,
+		objectID,
+		uploadBackendName,
+		uploadBucketName,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const listObjectVersions = `-- name: ListObjectVersions :many
-SELECT v.id, v.tenant_id, v.object_id, v.is_delete_marker, v.size_bytes, v.etag, v.checksum_algorithm, v.checksum, v.content_type, v.metadata, v.tags, v.created_at, v.checksum_part_size_bytes, v.storage_key,
+SELECT v.id, v.tenant_id, v.object_id, v.is_delete_marker, v.size_bytes, v.etag, v.checksum_algorithm, v.checksum, v.content_type, v.metadata, v.tags, v.created_at, v.checksum_part_size_bytes, v.storage_key, v.state, v.presign_expires_at, v.upload_bucket_id, v.sequencer,
        l.mode AS lock_mode, l.retain_until AS lock_retain_until,
        COALESCE(l.legal_hold, false) AS legal_hold,
        v.created_at
 FROM object_versions v
 LEFT JOIN object_locks l ON l.version_id = v.id
 WHERE v.object_id = $1
+  -- A PENDING version is an upload in flight, not history (ADR-0054).
+  AND v.state = 'AVAILABLE'
   -- Every column qualified with v.: the LEFT JOIN brings object_locks into
   -- scope, which also has created_at and id, so the bare names were ambiguous
   -- and Postgres refused the statement with 42702. sqlc accepted it — it
@@ -209,6 +318,10 @@ func (q *Queries) ListObjectVersions(ctx context.Context, objectID pgtype.UUID, 
 			&i.ObjectVersion.CreatedAt,
 			&i.ObjectVersion.ChecksumPartSizeBytes,
 			&i.ObjectVersion.StorageKey,
+			&i.ObjectVersion.State,
+			&i.ObjectVersion.PresignExpiresAt,
+			&i.ObjectVersion.UploadBucketID,
+			&i.ObjectVersion.Sequencer,
 			&i.LockMode,
 			&i.LockRetainUntil,
 			&i.LegalHold,
@@ -224,6 +337,46 @@ func (q *Queries) ListObjectVersions(ctx context.Context, objectID pgtype.UUID, 
 	return items, nil
 }
 
+const lookupPendingVersionByStorageKey = `-- name: LookupPendingVersionByStorageKey :one
+SELECT v.id AS version_id, v.object_id, o.path AS object_path, c.name AS collection_name,
+       sb.name AS anchor_backend_name, b.name AS anchor_bucket_name
+  FROM object_versions v
+  JOIN objects o           ON o.id = v.object_id
+  JOIN collections c       ON c.id = o.collection_id
+  JOIN buckets b           ON b.id = v.upload_bucket_id
+  JOIN storage_backends sb ON sb.id = b.backend_id
+ WHERE v.tenant_id = $1
+   AND v.storage_key = $2
+   AND v.state = 'PENDING'
+`
+
+type LookupPendingVersionByStorageKeyRow struct {
+	VersionID         pgtype.UUID `json:"version_id"`
+	ObjectID          pgtype.UUID `json:"object_id"`
+	ObjectPath        string      `json:"object_path"`
+	CollectionName    string      `json:"collection_name"`
+	AnchorBackendName string      `json:"anchor_backend_name"`
+	AnchorBucketName  string      `json:"anchor_bucket_name"`
+}
+
+// The PENDING version whose bytes are at storage_key (ADR-0054): what a
+// storage event naming a bucket path no object row records is matched
+// against next. The key is unique across versions
+// (object_versions_storage_key_key).
+func (q *Queries) LookupPendingVersionByStorageKey(ctx context.Context, tenantID pgtype.UUID, storageKey *string) (LookupPendingVersionByStorageKeyRow, error) {
+	row := q.db.QueryRow(ctx, lookupPendingVersionByStorageKey, tenantID, storageKey)
+	var i LookupPendingVersionByStorageKeyRow
+	err := row.Scan(
+		&i.VersionID,
+		&i.ObjectID,
+		&i.ObjectPath,
+		&i.CollectionName,
+		&i.AnchorBackendName,
+		&i.AnchorBucketName,
+	)
+	return i, err
+}
+
 const releaseObjectVersionStorageKey = `-- name: ReleaseObjectVersionStorageKey :exec
 UPDATE object_versions v
    SET storage_key = NULL
@@ -235,8 +388,9 @@ UPDATE object_versions v
 
 // A promote of new bytes under the object's key overwrote the bytes of the
 // version that held it: that version keeps its row and loses its key, which
-// the new version takes (ADR-0054). Until stage 2 gives each upload a key of
-// its own, every non-marker promote moves the object's one key this way.
+// the new version takes (ADR-0054). Only a promote under the object's own key
+// does this — its first, and a write its URL makes again; an upload of a new
+// version has a key of its own (InsertPendingObjectVersion).
 func (q *Queries) ReleaseObjectVersionStorageKey(ctx context.Context, id pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, releaseObjectVersionStorageKey, id)
 	return err

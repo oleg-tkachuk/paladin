@@ -14,6 +14,7 @@ func TestRelationNoun(t *testing.T) {
 		{RelationTenantDefaultBindings, "tenant default bindings", true},
 		{RelationPendingMultipartAborts, "multipart uploads awaiting abort", true},
 		{RelationBuckets, "owned buckets", true},
+		{RelationObjectVersions, "object versions being uploaded to it", true},
 		{"some_new_table", "other records", false},
 		{"", "other records", false},
 	} {

@@ -42,6 +42,9 @@ UNION ALL
 SELECT 'objects'::text, count(*)::bigint, '{}'::text[]
     FROM objects WHERE placement_bucket_id IN (SELECT id FROM target)
                     OR upload_bucket_id IN (SELECT id FROM target)
+UNION ALL
+SELECT 'object_versions'::text, count(*)::bigint, '{}'::text[]
+    FROM object_versions WHERE upload_bucket_id IN (SELECT id FROM target)
 `
 
 type CountBucketReferencesRow struct {
@@ -70,6 +73,8 @@ type CountBucketReferencesRow struct {
 // (DropBucketUploadURLDebts), so they hold no delete of it.
 // An object holds the bucket it is placed in and the one its upload URL is
 // anchored to (migration 132).
+// A new version of an object whose upload URL is anchored to the bucket
+// (migration 155).
 func (q *Queries) CountBucketReferences(ctx context.Context, backendName string, bucketName string, holdingStates []string) ([]CountBucketReferencesRow, error) {
 	rows, err := q.db.Query(ctx, countBucketReferences, backendName, bucketName, holdingStates)
 	if err != nil {
