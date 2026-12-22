@@ -597,6 +597,16 @@ type Querier interface {
 	// `id > NULL` yields zero rows. Keep this shape on every
 	// cursor query in the package.
 	ListEventSubscriptions(ctx context.Context, tenantID pgtype.UUID, afterID pgtype.UUID, pageSize int32) ([]EventSubscription, error)
+	// A page of the versions a noncurrent_expiration may delete under (tenant,
+	// collection), each with its object's columns for the rule's match
+	// (ADR-0054, stage 4c): versions with bytes of AVAILABLE objects, noncurrent
+	// since cutoff or earlier, past the keep_newest most recent noncurrent ones,
+	// and under no active retention or legal hold. The rank counts every
+	// noncurrent version with bytes, locked ones included, newest first as the
+	// version history lists them. Keyset cursor: (object id, version id),
+	// descending. The object's resource_version is the delete's guard: a version
+	// made current since this read is not deleted.
+	ListExpirableNoncurrentVersions(ctx context.Context, keepNewest int64, cutoff pgtype.Timestamptz, tenantID pgtype.UUID, collection string, afterObjectID pgtype.UUID, afterVersionID pgtype.UUID, pageSize int32) ([]ListExpirableNoncurrentVersionsRow, error)
 	// A bucket's failed replicas as the admin API reads and redrives them
 	// (ADR-0050). These run on the admin plane's pool, under row-level security:
 	// a listing asks across tenants (auth.WithCrossTenantRead), a redrive acts as

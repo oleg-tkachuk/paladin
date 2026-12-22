@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -181,5 +182,55 @@ func (it *LifecycleObjectIter) IterateObjects(ctx context.Context, tenantID uuid
 		if len(rows) < int(it.pageSize) {
 			return nil
 		}
+	}
+}
+
+var _ worker.ExpirableVersionSource = (*LifecycleObjectIter)(nil)
+
+// IterateExpirableVersions pages through the versions a noncurrent
+// expiration may delete under (tenant, collection), newest object first.
+func (it *LifecycleObjectIter) IterateExpirableVersions(ctx context.Context, tenantID uuid.UUID, collection string, cutoff time.Time, keepNewest uint32, cb func(worker.ExpirableVersion) error) error {
+	var afterObject, afterVersion pgtype.UUID
+	for {
+		rows, err := it.q.ListExpirableNoncurrentVersions(ctx, int64(keepNewest), pgtype.Timestamptz{Time: cutoff, Valid: true},
+			pgUUID(tenantID), collection, afterObject, afterVersion, it.pageSize)
+		if err != nil {
+			return fmt.Errorf("list expirable versions: %w", err)
+		}
+		for _, row := range rows {
+			var size, versionSize int64
+			if row.SizeBytes != nil {
+				size = *row.SizeBytes
+			}
+			if row.VersionSizeBytes != nil {
+				versionSize = *row.VersionSizeBytes
+			}
+			err := cb(worker.ExpirableVersion{
+				Object: worker.LifecycleObjectRow{
+					ObjectID:        uuidFrom(row.ID),
+					Key:             row.Path,
+					State:           string(row.State),
+					ContentType:     row.ContentType,
+					SizeBytes:       size,
+					Metadata:        decodeMap(row.Metadata),
+					Tags:            decodeMap(row.Tags),
+					CreatedAt:       timeFrom(row.CreatedAt),
+					UpdatedAt:       timeFrom(row.UpdatedAt),
+					CommittedAt:     timePtr(row.CommittedAt),
+					ExternalRef:     derefStr(row.ExternalRef),
+					ResourceVersion: row.ResourceVersion,
+				},
+				VersionID: uuidFrom(row.VersionID),
+				SizeBytes: versionSize,
+			})
+			if err != nil {
+				return err
+			}
+		}
+		if len(rows) < int(it.pageSize) {
+			return nil
+		}
+		last := rows[len(rows)-1]
+		afterObject, afterVersion = last.ID, last.VersionID
 	}
 }

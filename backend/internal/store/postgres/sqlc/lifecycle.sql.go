@@ -368,3 +368,102 @@ func (q *Queries) ListCollectionBindingsForBucket(ctx context.Context, name stri
 	}
 	return items, nil
 }
+
+const listExpirableNoncurrentVersions = `-- name: ListExpirableNoncurrentVersions :many
+SELECT o.id, o.path, o.state, o.content_type, o.size_bytes, o.external_ref,
+       o.metadata, o.tags, o.created_at, o.updated_at, o.committed_at,
+       o.resource_version,
+       v.id AS version_id, v.size_bytes AS version_size_bytes
+FROM objects o
+JOIN LATERAL (
+    SELECT w.id, w.size_bytes, w.noncurrent_since,
+           row_number() OVER (ORDER BY w.created_at DESC, w.id DESC) AS newest_rank
+    FROM object_versions w
+    WHERE w.object_id = o.id
+      AND w.state = 'AVAILABLE'
+      AND NOT w.is_delete_marker
+      AND w.storage_key IS NOT NULL
+      AND w.noncurrent_since IS NOT NULL
+) v ON v.newest_rank > $1::bigint
+   AND v.noncurrent_since <= $2::timestamptz
+WHERE o.tenant_id = $3
+  AND o.collection_id = (SELECT c.id FROM collections c
+                          WHERE c.tenant_id = $3 AND c.name = $4)
+  AND o.state = 'AVAILABLE'
+  AND NOT EXISTS (SELECT 1 FROM object_locks l
+                   WHERE l.version_id = v.id
+                     AND (l.legal_hold OR l.retain_until > now()))
+  AND ($5::uuid IS NULL
+       OR (o.id, v.id) < ($5::uuid, $6::uuid))
+ORDER BY o.id DESC, v.id DESC
+LIMIT $7
+`
+
+type ListExpirableNoncurrentVersionsRow struct {
+	ID               pgtype.UUID        `json:"id"`
+	Path             string             `json:"path"`
+	State            ObjectState        `json:"state"`
+	ContentType      string             `json:"content_type"`
+	SizeBytes        *int64             `json:"size_bytes"`
+	ExternalRef      *string            `json:"external_ref"`
+	Metadata         []byte             `json:"metadata"`
+	Tags             []byte             `json:"tags"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+	CommittedAt      pgtype.Timestamptz `json:"committed_at"`
+	ResourceVersion  int64              `json:"resource_version"`
+	VersionID        pgtype.UUID        `json:"version_id"`
+	VersionSizeBytes *int64             `json:"version_size_bytes"`
+}
+
+// A page of the versions a noncurrent_expiration may delete under (tenant,
+// collection), each with its object's columns for the rule's match
+// (ADR-0054, stage 4c): versions with bytes of AVAILABLE objects, noncurrent
+// since cutoff or earlier, past the keep_newest most recent noncurrent ones,
+// and under no active retention or legal hold. The rank counts every
+// noncurrent version with bytes, locked ones included, newest first as the
+// version history lists them. Keyset cursor: (object id, version id),
+// descending. The object's resource_version is the delete's guard: a version
+// made current since this read is not deleted.
+func (q *Queries) ListExpirableNoncurrentVersions(ctx context.Context, keepNewest int64, cutoff pgtype.Timestamptz, tenantID pgtype.UUID, collection string, afterObjectID pgtype.UUID, afterVersionID pgtype.UUID, pageSize int32) ([]ListExpirableNoncurrentVersionsRow, error) {
+	rows, err := q.db.Query(ctx, listExpirableNoncurrentVersions,
+		keepNewest,
+		cutoff,
+		tenantID,
+		collection,
+		afterObjectID,
+		afterVersionID,
+		pageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListExpirableNoncurrentVersionsRow
+	for rows.Next() {
+		var i ListExpirableNoncurrentVersionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Path,
+			&i.State,
+			&i.ContentType,
+			&i.SizeBytes,
+			&i.ExternalRef,
+			&i.Metadata,
+			&i.Tags,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.CommittedAt,
+			&i.ResourceVersion,
+			&i.VersionID,
+			&i.VersionSizeBytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

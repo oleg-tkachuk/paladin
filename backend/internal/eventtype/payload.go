@@ -17,4 +17,7 @@ const (
 	PayloadSizeBytes   = "size_bytes"
 	PayloadETag        = "etag"
 	PayloadContentType = "content_type"
+	// What a version event says: the version it is about, from
+	// DeleteObjectVersion, RestoreObjectVersion and a lifecycle expiry alike.
+	PayloadVersionID = "version_id"
 )

@@ -63,7 +63,7 @@ var errVersionRepointsUnwired = errors.New("version restores and deletes: no sta
 // The payload fields of a version event: the version it is about, and the
 // version the object reads as after it, when that moved.
 const (
-	payloadVersionID        = "version_id"
+	payloadVersionID        = eventtype.PayloadVersionID
 	payloadCurrentVersionID = "current_version_id"
 )
 
