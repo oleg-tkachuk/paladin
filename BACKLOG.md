@@ -379,14 +379,14 @@ the same commit. Treat this file like a runtime invariant.
 
 - **Status:** In progress, in the stages of
   [ADR-0054](docs/adr/0054-every-object-version-owns-its-bytes.md): stages 1
-  to 3, 4a (quotas) and 4b (storage migration) are done, 4c
-  (`noncurrent_expiration`) is next.
+  to 4 are done, 5 (replication, share links, the console) is next.
 - **Reason:** versioning records history, not content. Since stage 2 an
   upload to an existing key in a versioned bucket, single-request or
   multipart, makes a version with bytes of its own; since stage 3 a version
-  can be downloaded, deleted on its own and made current again. Quotas and
-  A lifecycle rule does not expire noncurrent versions. `SetVersioning` only sets a flag in Postgres: the
-  backend bucket's own versioning is never turned on.
+  can be downloaded, deleted on its own and made current again; since stage
+  4 quotas, a storage migration and a lifecycle rule cover every version.
+  `SetVersioning` only sets a flag in Postgres: the backend bucket's own
+  versioning is never turned on.
 - **Definition of Done:**
   - Each version records where its bytes are: its own storage key
     (`<key>/<version id>`, preferred: it works on any S3 backend) or the
@@ -399,7 +399,8 @@ the same commit. Treat this file like a runtime invariant.
     `DeleteObjectVersion`).
   - ~~Quotas count every version's bytes.~~ Done in stage 4a; stored bytes
     are not billed.
-  - A lifecycle rule expires noncurrent versions.
+  - ~~A lifecycle rule expires noncurrent versions.~~ Done in stage 4c
+    (`noncurrent_expiration`).
   - ~~A permanent delete, a tenant purge and a storage migration cover every
     version's key.~~ Done in stages 2a and 4b.
   - The console offers the restore again, and `backend/docs/API.md` drops

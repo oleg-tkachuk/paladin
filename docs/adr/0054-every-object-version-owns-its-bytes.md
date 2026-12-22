@@ -222,6 +222,27 @@ ADR-0052 already made the key a recorded value with a single owner and a
      `object_versions.noncurrent_since`, which the promote, a restore and a
      delete set on the version that stops being current and clear on the
      one that becomes current; it skips a locked version.
+     The date is kept by a trigger on every change of the object's
+     `current_version_id` or `storage_key` (migration 161), so every path
+     that moves the object to another version keeps it, a delete marker
+     set or cleared and the first overwrite of an object written before
+     versioning included: the version the object reads as is undated,
+     every other AVAILABLE one is dated. Versions noncurrent before the
+     migration are dated at it, so a rule counts their age from then.
+     The lifecycle worker lists, per collection, the versions with bytes
+     of AVAILABLE objects noncurrent past the rule's `after`, past the
+     `keep_newest` most recent noncurrent versions (ranked newest first as
+     the history lists them, locked ones counted), and under no retention
+     or legal hold; the rule's `match` is evaluated against the object.
+     Each is deleted through `DeleteVersionInTx` at the object's
+     `resource_version` with no governance bypass, owing the migration's
+     copies and announcing `paladin.object.version_deleted` (source
+     `lifecycle`) on the delete's transaction, then credited to the quota.
+     A version locked, made current again or whose object changed since
+     the read is left for a later tick. The bucket gate is asked as a write
+     of bytes, as `DeleteObjectVersion` is. Versioning need not be on: the
+     versions written while it was keep their bytes after. A public bucket
+     takes the rule: it deletes bytes rather than trashing an object.
 5. Replication's content version on a repoint (10), share-link redemption
    (12), the console's restore and version download, `replace_existing` (4).
    `backend/docs/API.md` drops its "not yet" note.
