@@ -1392,6 +1392,7 @@ type LifecycleRule struct {
 	//
 	//	*LifecycleRule_Transition
 	//	*LifecycleRule_Expiration
+	//	*LifecycleRule_NoncurrentExpiration
 	Action        isLifecycleRule_Action `protobuf_oneof:"action"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1473,6 +1474,15 @@ func (x *LifecycleRule) GetExpiration() *LifecycleExpiration {
 	return nil
 }
 
+func (x *LifecycleRule) GetNoncurrentExpiration() *LifecycleNoncurrentExpiration {
+	if x != nil {
+		if x, ok := x.Action.(*LifecycleRule_NoncurrentExpiration); ok {
+			return x.NoncurrentExpiration
+		}
+	}
+	return nil
+}
+
 type isLifecycleRule_Action interface {
 	isLifecycleRule_Action()
 }
@@ -1485,9 +1495,15 @@ type LifecycleRule_Expiration struct {
 	Expiration *LifecycleExpiration `protobuf:"bytes,5,opt,name=expiration,proto3,oneof"`
 }
 
+type LifecycleRule_NoncurrentExpiration struct {
+	NoncurrentExpiration *LifecycleNoncurrentExpiration `protobuf:"bytes,6,opt,name=noncurrent_expiration,json=noncurrentExpiration,proto3,oneof"`
+}
+
 func (*LifecycleRule_Transition) isLifecycleRule_Action() {}
 
 func (*LifecycleRule_Expiration) isLifecycleRule_Action() {}
+
+func (*LifecycleRule_NoncurrentExpiration) isLifecycleRule_Action() {}
 
 // Refused by SetLifecycleRules (INVALID_ARGUMENT): no supported storage
 // backend has storage classes to transition to, so the rule would never be
@@ -1588,6 +1604,66 @@ func (x *LifecycleExpiration) GetAfter() *durationpb.Duration {
 	return nil
 }
 
+// Deletes the versions of a matching object that stopped being current at
+// least `after` ago, with their bytes, keeping the `keep_newest` most recent
+// noncurrent versions whatever their age. A delete marker, a version under an
+// active retention or a legal hold, and every version of an object in the
+// trash are left alone. `match` is evaluated against the object. Each delete
+// announces paladin.object.version_deleted.
+type LifecycleNoncurrentExpiration struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Time since the version stopped being current. Required, positive.
+	After *durationpb.Duration `protobuf:"bytes,1,opt,name=after,proto3" json:"after,omitempty"`
+	// Noncurrent versions kept regardless of age, newest first. At most 100.
+	KeepNewest    uint32 `protobuf:"varint,2,opt,name=keep_newest,json=keepNewest,proto3" json:"keep_newest,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LifecycleNoncurrentExpiration) Reset() {
+	*x = LifecycleNoncurrentExpiration{}
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LifecycleNoncurrentExpiration) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LifecycleNoncurrentExpiration) ProtoMessage() {}
+
+func (x *LifecycleNoncurrentExpiration) ProtoReflect() protoreflect.Message {
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LifecycleNoncurrentExpiration.ProtoReflect.Descriptor instead.
+func (*LifecycleNoncurrentExpiration) Descriptor() ([]byte, []int) {
+	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *LifecycleNoncurrentExpiration) GetAfter() *durationpb.Duration {
+	if x != nil {
+		return x.After
+	}
+	return nil
+}
+
+func (x *LifecycleNoncurrentExpiration) GetKeepNewest() uint32 {
+	if x != nil {
+		return x.KeepNewest
+	}
+	return 0
+}
+
 type ObjectLockConfig struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	Enabled          bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
@@ -1599,7 +1675,7 @@ type ObjectLockConfig struct {
 
 func (x *ObjectLockConfig) Reset() {
 	*x = ObjectLockConfig{}
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[10]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1611,7 +1687,7 @@ func (x *ObjectLockConfig) String() string {
 func (*ObjectLockConfig) ProtoMessage() {}
 
 func (x *ObjectLockConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[10]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1624,7 +1700,7 @@ func (x *ObjectLockConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObjectLockConfig.ProtoReflect.Descriptor instead.
 func (*ObjectLockConfig) Descriptor() ([]byte, []int) {
-	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{10}
+	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ObjectLockConfig) GetEnabled() bool {
@@ -1659,7 +1735,7 @@ type BucketVersioning struct {
 
 func (x *BucketVersioning) Reset() {
 	*x = BucketVersioning{}
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[11]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1671,7 +1747,7 @@ func (x *BucketVersioning) String() string {
 func (*BucketVersioning) ProtoMessage() {}
 
 func (x *BucketVersioning) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[11]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1684,7 +1760,7 @@ func (x *BucketVersioning) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BucketVersioning.ProtoReflect.Descriptor instead.
 func (*BucketVersioning) Descriptor() ([]byte, []int) {
-	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{11}
+	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *BucketVersioning) GetEnabled() bool {
@@ -1714,7 +1790,7 @@ type BucketReplication struct {
 
 func (x *BucketReplication) Reset() {
 	*x = BucketReplication{}
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[12]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1726,7 +1802,7 @@ func (x *BucketReplication) String() string {
 func (*BucketReplication) ProtoMessage() {}
 
 func (x *BucketReplication) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[12]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1739,7 +1815,7 @@ func (x *BucketReplication) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BucketReplication.ProtoReflect.Descriptor instead.
 func (*BucketReplication) Descriptor() ([]byte, []int) {
-	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{12}
+	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *BucketReplication) GetEnabled() bool {
@@ -1814,7 +1890,7 @@ type Tenant struct {
 
 func (x *Tenant) Reset() {
 	*x = Tenant{}
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[13]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1826,7 +1902,7 @@ func (x *Tenant) String() string {
 func (*Tenant) ProtoMessage() {}
 
 func (x *Tenant) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[13]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1839,7 +1915,7 @@ func (x *Tenant) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Tenant.ProtoReflect.Descriptor instead.
 func (*Tenant) Descriptor() ([]byte, []int) {
-	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{13}
+	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *Tenant) GetName() string {
@@ -1972,7 +2048,7 @@ type Collection struct {
 
 func (x *Collection) Reset() {
 	*x = Collection{}
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[14]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1984,7 +2060,7 @@ func (x *Collection) String() string {
 func (*Collection) ProtoMessage() {}
 
 func (x *Collection) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[14]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1997,7 +2073,7 @@ func (x *Collection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Collection.ProtoReflect.Descriptor instead.
 func (*Collection) Descriptor() ([]byte, []int) {
-	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{14}
+	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Collection) GetName() string {
@@ -2113,7 +2189,7 @@ type CollectionUsage struct {
 
 func (x *CollectionUsage) Reset() {
 	*x = CollectionUsage{}
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[15]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2125,7 +2201,7 @@ func (x *CollectionUsage) String() string {
 func (*CollectionUsage) ProtoMessage() {}
 
 func (x *CollectionUsage) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[15]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2138,7 +2214,7 @@ func (x *CollectionUsage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CollectionUsage.ProtoReflect.Descriptor instead.
 func (*CollectionUsage) Descriptor() ([]byte, []int) {
-	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{15}
+	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *CollectionUsage) GetObjectCount() int64 {
@@ -2190,7 +2266,7 @@ type Quota struct {
 
 func (x *Quota) Reset() {
 	*x = Quota{}
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[16]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2202,7 +2278,7 @@ func (x *Quota) String() string {
 func (*Quota) ProtoMessage() {}
 
 func (x *Quota) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[16]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2215,7 +2291,7 @@ func (x *Quota) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Quota.ProtoReflect.Descriptor instead.
 func (*Quota) Descriptor() ([]byte, []int) {
-	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{16}
+	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *Quota) GetName() string {
@@ -2294,7 +2370,7 @@ type QuotaUsage struct {
 
 func (x *QuotaUsage) Reset() {
 	*x = QuotaUsage{}
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[17]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2306,7 +2382,7 @@ func (x *QuotaUsage) String() string {
 func (*QuotaUsage) ProtoMessage() {}
 
 func (x *QuotaUsage) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[17]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2319,7 +2395,7 @@ func (x *QuotaUsage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QuotaUsage.ProtoReflect.Descriptor instead.
 func (*QuotaUsage) Descriptor() ([]byte, []int) {
-	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{17}
+	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *QuotaUsage) GetTotalBytes() int64 {
@@ -2414,7 +2490,7 @@ type AuditLogEntry struct {
 
 func (x *AuditLogEntry) Reset() {
 	*x = AuditLogEntry{}
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[18]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2426,7 +2502,7 @@ func (x *AuditLogEntry) String() string {
 func (*AuditLogEntry) ProtoMessage() {}
 
 func (x *AuditLogEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[18]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2439,7 +2515,7 @@ func (x *AuditLogEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuditLogEntry.ProtoReflect.Descriptor instead.
 func (*AuditLogEntry) Descriptor() ([]byte, []int) {
-	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{18}
+	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *AuditLogEntry) GetEntryId() string {
@@ -2592,7 +2668,7 @@ type EventSubscription struct {
 
 func (x *EventSubscription) Reset() {
 	*x = EventSubscription{}
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[19]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2604,7 +2680,7 @@ func (x *EventSubscription) String() string {
 func (*EventSubscription) ProtoMessage() {}
 
 func (x *EventSubscription) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[19]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2617,7 +2693,7 @@ func (x *EventSubscription) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EventSubscription.ProtoReflect.Descriptor instead.
 func (*EventSubscription) Descriptor() ([]byte, []int) {
-	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{19}
+	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *EventSubscription) GetName() string {
@@ -2709,7 +2785,7 @@ type EventSink struct {
 
 func (x *EventSink) Reset() {
 	*x = EventSink{}
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[20]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2721,7 +2797,7 @@ func (x *EventSink) String() string {
 func (*EventSink) ProtoMessage() {}
 
 func (x *EventSink) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[20]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2734,7 +2810,7 @@ func (x *EventSink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EventSink.ProtoReflect.Descriptor instead.
 func (*EventSink) Descriptor() ([]byte, []int) {
-	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{20}
+	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *EventSink) GetTarget() isEventSink_Target {
@@ -2846,7 +2922,7 @@ type HttpSink struct {
 
 func (x *HttpSink) Reset() {
 	*x = HttpSink{}
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[21]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2858,7 +2934,7 @@ func (x *HttpSink) String() string {
 func (*HttpSink) ProtoMessage() {}
 
 func (x *HttpSink) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[21]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2871,7 +2947,7 @@ func (x *HttpSink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HttpSink.ProtoReflect.Descriptor instead.
 func (*HttpSink) Descriptor() ([]byte, []int) {
-	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{21}
+	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *HttpSink) GetUrl() string {
@@ -2933,7 +3009,7 @@ type KafkaSink struct {
 
 func (x *KafkaSink) Reset() {
 	*x = KafkaSink{}
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[22]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2945,7 +3021,7 @@ func (x *KafkaSink) String() string {
 func (*KafkaSink) ProtoMessage() {}
 
 func (x *KafkaSink) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[22]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2958,7 +3034,7 @@ func (x *KafkaSink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KafkaSink.ProtoReflect.Descriptor instead.
 func (*KafkaSink) Descriptor() ([]byte, []int) {
-	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{22}
+	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *KafkaSink) GetBrokers() string {
@@ -3039,7 +3115,7 @@ type SqsSink struct {
 
 func (x *SqsSink) Reset() {
 	*x = SqsSink{}
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[23]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3051,7 +3127,7 @@ func (x *SqsSink) String() string {
 func (*SqsSink) ProtoMessage() {}
 
 func (x *SqsSink) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[23]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3064,7 +3140,7 @@ func (x *SqsSink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SqsSink.ProtoReflect.Descriptor instead.
 func (*SqsSink) Descriptor() ([]byte, []int) {
-	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{23}
+	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *SqsSink) GetQueueUrl() string {
@@ -3115,7 +3191,7 @@ type RabbitMqSink struct {
 
 func (x *RabbitMqSink) Reset() {
 	*x = RabbitMqSink{}
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[24]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3127,7 +3203,7 @@ func (x *RabbitMqSink) String() string {
 func (*RabbitMqSink) ProtoMessage() {}
 
 func (x *RabbitMqSink) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[24]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3140,7 +3216,7 @@ func (x *RabbitMqSink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RabbitMqSink.ProtoReflect.Descriptor instead.
 func (*RabbitMqSink) Descriptor() ([]byte, []int) {
-	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{24}
+	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *RabbitMqSink) GetUrl() string {
@@ -3229,7 +3305,7 @@ type NatsSink struct {
 
 func (x *NatsSink) Reset() {
 	*x = NatsSink{}
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[25]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3241,7 +3317,7 @@ func (x *NatsSink) String() string {
 func (*NatsSink) ProtoMessage() {}
 
 func (x *NatsSink) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_admin_v1_types_proto_msgTypes[25]
+	mi := &file_paladin_admin_v1_types_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3254,7 +3330,7 @@ func (x *NatsSink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NatsSink.ProtoReflect.Descriptor instead.
 func (*NatsSink) Descriptor() ([]byte, []int) {
-	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{25}
+	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *NatsSink) GetUrl() string {
@@ -3382,7 +3458,7 @@ const file_paladin_admin_v1_types_proto_rawDesc = "" +
 	"\x15allowed_content_types\x18\x05 \x03(\tR\x13allowedContentTypes\x12H\n" +
 	"\x13max_presign_put_ttl\x18\x06 \x01(\v2\x19.google.protobuf.DurationR\x10maxPresignPutTtl\x12H\n" +
 	"\x13max_presign_get_ttl\x18\a \x01(\v2\x19.google.protobuf.DurationR\x10maxPresignGetTtl\x12d\n" +
-	"\x1brequired_checksum_algorithm\x18\b \x01(\x0e2$.paladin.common.v1.ChecksumAlgorithmR\x19requiredChecksumAlgorithm\"\xeb\x01\n" +
+	"\x1brequired_checksum_algorithm\x18\b \x01(\x0e2$.paladin.common.v1.ChecksumAlgorithmR\x19requiredChecksumAlgorithm\"\xd3\x02\n" +
 	"\rLifecycleRule\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\x12\x14\n" +
@@ -3392,13 +3468,18 @@ const file_paladin_admin_v1_types_proto_rawDesc = "" +
 	"transition\x12G\n" +
 	"\n" +
 	"expiration\x18\x05 \x01(\v2%.paladin.admin.v1.LifecycleExpirationH\x00R\n" +
-	"expirationB\b\n" +
+	"expiration\x12f\n" +
+	"\x15noncurrent_expiration\x18\x06 \x01(\v2/.paladin.admin.v1.LifecycleNoncurrentExpirationH\x00R\x14noncurrentExpirationB\b\n" +
 	"\x06action\"k\n" +
 	"\x13LifecycleTransition\x12/\n" +
 	"\x05after\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\x05after\x12#\n" +
 	"\rstorage_class\x18\x02 \x01(\tR\fstorageClass\"F\n" +
 	"\x13LifecycleExpiration\x12/\n" +
-	"\x05after\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\x05after\"\xb9\x01\n" +
+	"\x05after\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\x05after\"q\n" +
+	"\x1dLifecycleNoncurrentExpiration\x12/\n" +
+	"\x05after\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\x05after\x12\x1f\n" +
+	"\vkeep_newest\x18\x02 \x01(\rR\n" +
+	"keepNewest\"\xb9\x01\n" +
 	"\x10ObjectLockConfig\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x12C\n" +
 	"\fdefault_mode\x18\x02 \x01(\x0e2 .paladin.admin.v1.ObjectLockModeR\vdefaultMode\x12F\n" +
@@ -3614,111 +3695,114 @@ func file_paladin_admin_v1_types_proto_rawDescGZIP() []byte {
 }
 
 var file_paladin_admin_v1_types_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
-var file_paladin_admin_v1_types_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
+var file_paladin_admin_v1_types_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_paladin_admin_v1_types_proto_goTypes = []any{
-	(StorageFeature)(0),           // 0: paladin.admin.v1.StorageFeature
-	(FeatureSupport)(0),           // 1: paladin.admin.v1.FeatureSupport
-	(StorageCompatibility)(0),     // 2: paladin.admin.v1.StorageCompatibility
-	(StorageKind)(0),              // 3: paladin.admin.v1.StorageKind
-	(SseType)(0),                  // 4: paladin.admin.v1.SseType
-	(EventTarget)(0),              // 5: paladin.admin.v1.EventTarget
-	(ObjectLockMode)(0),           // 6: paladin.admin.v1.ObjectLockMode
-	(CollectionAccess)(0),         // 7: paladin.admin.v1.CollectionAccess
-	(*UnlimitedBudget)(nil),       // 8: paladin.admin.v1.UnlimitedBudget
-	(*StorageBackend)(nil),        // 9: paladin.admin.v1.StorageBackend
-	(*StorageFeatureSupport)(nil), // 10: paladin.admin.v1.StorageFeatureSupport
-	(*ServerSideEncryption)(nil),  // 11: paladin.admin.v1.ServerSideEncryption
-	(*EventSourceConfig)(nil),     // 12: paladin.admin.v1.EventSourceConfig
-	(*Bucket)(nil),                // 13: paladin.admin.v1.Bucket
-	(*BucketConstraints)(nil),     // 14: paladin.admin.v1.BucketConstraints
-	(*LifecycleRule)(nil),         // 15: paladin.admin.v1.LifecycleRule
-	(*LifecycleTransition)(nil),   // 16: paladin.admin.v1.LifecycleTransition
-	(*LifecycleExpiration)(nil),   // 17: paladin.admin.v1.LifecycleExpiration
-	(*ObjectLockConfig)(nil),      // 18: paladin.admin.v1.ObjectLockConfig
-	(*BucketVersioning)(nil),      // 19: paladin.admin.v1.BucketVersioning
-	(*BucketReplication)(nil),     // 20: paladin.admin.v1.BucketReplication
-	(*Tenant)(nil),                // 21: paladin.admin.v1.Tenant
-	(*Collection)(nil),            // 22: paladin.admin.v1.Collection
-	(*CollectionUsage)(nil),       // 23: paladin.admin.v1.CollectionUsage
-	(*Quota)(nil),                 // 24: paladin.admin.v1.Quota
-	(*QuotaUsage)(nil),            // 25: paladin.admin.v1.QuotaUsage
-	(*AuditLogEntry)(nil),         // 26: paladin.admin.v1.AuditLogEntry
-	(*EventSubscription)(nil),     // 27: paladin.admin.v1.EventSubscription
-	(*EventSink)(nil),             // 28: paladin.admin.v1.EventSink
-	(*HttpSink)(nil),              // 29: paladin.admin.v1.HttpSink
-	(*KafkaSink)(nil),             // 30: paladin.admin.v1.KafkaSink
-	(*SqsSink)(nil),               // 31: paladin.admin.v1.SqsSink
-	(*RabbitMqSink)(nil),          // 32: paladin.admin.v1.RabbitMqSink
-	(*NatsSink)(nil),              // 33: paladin.admin.v1.NatsSink
-	nil,                           // 34: paladin.admin.v1.Bucket.LabelsEntry
-	nil,                           // 35: paladin.admin.v1.Tenant.LabelsEntry
-	(*timestamppb.Timestamp)(nil), // 36: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),   // 37: google.protobuf.Duration
-	(v1.ChecksumAlgorithm)(0),     // 38: paladin.common.v1.ChecksumAlgorithm
-	(v1.CompletionMode)(0),        // 39: paladin.common.v1.CompletionMode
+	(StorageFeature)(0),                   // 0: paladin.admin.v1.StorageFeature
+	(FeatureSupport)(0),                   // 1: paladin.admin.v1.FeatureSupport
+	(StorageCompatibility)(0),             // 2: paladin.admin.v1.StorageCompatibility
+	(StorageKind)(0),                      // 3: paladin.admin.v1.StorageKind
+	(SseType)(0),                          // 4: paladin.admin.v1.SseType
+	(EventTarget)(0),                      // 5: paladin.admin.v1.EventTarget
+	(ObjectLockMode)(0),                   // 6: paladin.admin.v1.ObjectLockMode
+	(CollectionAccess)(0),                 // 7: paladin.admin.v1.CollectionAccess
+	(*UnlimitedBudget)(nil),               // 8: paladin.admin.v1.UnlimitedBudget
+	(*StorageBackend)(nil),                // 9: paladin.admin.v1.StorageBackend
+	(*StorageFeatureSupport)(nil),         // 10: paladin.admin.v1.StorageFeatureSupport
+	(*ServerSideEncryption)(nil),          // 11: paladin.admin.v1.ServerSideEncryption
+	(*EventSourceConfig)(nil),             // 12: paladin.admin.v1.EventSourceConfig
+	(*Bucket)(nil),                        // 13: paladin.admin.v1.Bucket
+	(*BucketConstraints)(nil),             // 14: paladin.admin.v1.BucketConstraints
+	(*LifecycleRule)(nil),                 // 15: paladin.admin.v1.LifecycleRule
+	(*LifecycleTransition)(nil),           // 16: paladin.admin.v1.LifecycleTransition
+	(*LifecycleExpiration)(nil),           // 17: paladin.admin.v1.LifecycleExpiration
+	(*LifecycleNoncurrentExpiration)(nil), // 18: paladin.admin.v1.LifecycleNoncurrentExpiration
+	(*ObjectLockConfig)(nil),              // 19: paladin.admin.v1.ObjectLockConfig
+	(*BucketVersioning)(nil),              // 20: paladin.admin.v1.BucketVersioning
+	(*BucketReplication)(nil),             // 21: paladin.admin.v1.BucketReplication
+	(*Tenant)(nil),                        // 22: paladin.admin.v1.Tenant
+	(*Collection)(nil),                    // 23: paladin.admin.v1.Collection
+	(*CollectionUsage)(nil),               // 24: paladin.admin.v1.CollectionUsage
+	(*Quota)(nil),                         // 25: paladin.admin.v1.Quota
+	(*QuotaUsage)(nil),                    // 26: paladin.admin.v1.QuotaUsage
+	(*AuditLogEntry)(nil),                 // 27: paladin.admin.v1.AuditLogEntry
+	(*EventSubscription)(nil),             // 28: paladin.admin.v1.EventSubscription
+	(*EventSink)(nil),                     // 29: paladin.admin.v1.EventSink
+	(*HttpSink)(nil),                      // 30: paladin.admin.v1.HttpSink
+	(*KafkaSink)(nil),                     // 31: paladin.admin.v1.KafkaSink
+	(*SqsSink)(nil),                       // 32: paladin.admin.v1.SqsSink
+	(*RabbitMqSink)(nil),                  // 33: paladin.admin.v1.RabbitMqSink
+	(*NatsSink)(nil),                      // 34: paladin.admin.v1.NatsSink
+	nil,                                   // 35: paladin.admin.v1.Bucket.LabelsEntry
+	nil,                                   // 36: paladin.admin.v1.Tenant.LabelsEntry
+	(*timestamppb.Timestamp)(nil),         // 37: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),           // 38: google.protobuf.Duration
+	(v1.ChecksumAlgorithm)(0),             // 39: paladin.common.v1.ChecksumAlgorithm
+	(v1.CompletionMode)(0),                // 40: paladin.common.v1.CompletionMode
 }
 var file_paladin_admin_v1_types_proto_depIdxs = []int32{
 	3,  // 0: paladin.admin.v1.StorageBackend.kind:type_name -> paladin.admin.v1.StorageKind
 	11, // 1: paladin.admin.v1.StorageBackend.sse:type_name -> paladin.admin.v1.ServerSideEncryption
 	12, // 2: paladin.admin.v1.StorageBackend.events:type_name -> paladin.admin.v1.EventSourceConfig
-	36, // 3: paladin.admin.v1.StorageBackend.created_at:type_name -> google.protobuf.Timestamp
-	36, // 4: paladin.admin.v1.StorageBackend.updated_at:type_name -> google.protobuf.Timestamp
-	36, // 5: paladin.admin.v1.StorageBackend.previous_credentials_valid_until:type_name -> google.protobuf.Timestamp
-	36, // 6: paladin.admin.v1.StorageBackend.health_checked_at:type_name -> google.protobuf.Timestamp
+	37, // 3: paladin.admin.v1.StorageBackend.created_at:type_name -> google.protobuf.Timestamp
+	37, // 4: paladin.admin.v1.StorageBackend.updated_at:type_name -> google.protobuf.Timestamp
+	37, // 5: paladin.admin.v1.StorageBackend.previous_credentials_valid_until:type_name -> google.protobuf.Timestamp
+	37, // 6: paladin.admin.v1.StorageBackend.health_checked_at:type_name -> google.protobuf.Timestamp
 	10, // 7: paladin.admin.v1.StorageBackend.features:type_name -> paladin.admin.v1.StorageFeatureSupport
 	2,  // 8: paladin.admin.v1.StorageBackend.compatibility:type_name -> paladin.admin.v1.StorageCompatibility
 	0,  // 9: paladin.admin.v1.StorageFeatureSupport.feature:type_name -> paladin.admin.v1.StorageFeature
 	1,  // 10: paladin.admin.v1.StorageFeatureSupport.support:type_name -> paladin.admin.v1.FeatureSupport
-	36, // 11: paladin.admin.v1.StorageFeatureSupport.checked_at:type_name -> google.protobuf.Timestamp
+	37, // 11: paladin.admin.v1.StorageFeatureSupport.checked_at:type_name -> google.protobuf.Timestamp
 	4,  // 12: paladin.admin.v1.ServerSideEncryption.type:type_name -> paladin.admin.v1.SseType
 	5,  // 13: paladin.admin.v1.EventSourceConfig.target:type_name -> paladin.admin.v1.EventTarget
-	37, // 14: paladin.admin.v1.EventSourceConfig.poll_interval:type_name -> google.protobuf.Duration
+	38, // 14: paladin.admin.v1.EventSourceConfig.poll_interval:type_name -> google.protobuf.Duration
 	14, // 15: paladin.admin.v1.Bucket.constraints:type_name -> paladin.admin.v1.BucketConstraints
 	15, // 16: paladin.admin.v1.Bucket.lifecycle_rules:type_name -> paladin.admin.v1.LifecycleRule
-	18, // 17: paladin.admin.v1.Bucket.object_lock:type_name -> paladin.admin.v1.ObjectLockConfig
-	19, // 18: paladin.admin.v1.Bucket.versioning:type_name -> paladin.admin.v1.BucketVersioning
-	20, // 19: paladin.admin.v1.Bucket.replication:type_name -> paladin.admin.v1.BucketReplication
-	34, // 20: paladin.admin.v1.Bucket.labels:type_name -> paladin.admin.v1.Bucket.LabelsEntry
-	36, // 21: paladin.admin.v1.Bucket.created_at:type_name -> google.protobuf.Timestamp
-	36, // 22: paladin.admin.v1.Bucket.updated_at:type_name -> google.protobuf.Timestamp
-	37, // 23: paladin.admin.v1.BucketConstraints.max_presign_put_ttl:type_name -> google.protobuf.Duration
-	37, // 24: paladin.admin.v1.BucketConstraints.max_presign_get_ttl:type_name -> google.protobuf.Duration
-	38, // 25: paladin.admin.v1.BucketConstraints.required_checksum_algorithm:type_name -> paladin.common.v1.ChecksumAlgorithm
+	19, // 17: paladin.admin.v1.Bucket.object_lock:type_name -> paladin.admin.v1.ObjectLockConfig
+	20, // 18: paladin.admin.v1.Bucket.versioning:type_name -> paladin.admin.v1.BucketVersioning
+	21, // 19: paladin.admin.v1.Bucket.replication:type_name -> paladin.admin.v1.BucketReplication
+	35, // 20: paladin.admin.v1.Bucket.labels:type_name -> paladin.admin.v1.Bucket.LabelsEntry
+	37, // 21: paladin.admin.v1.Bucket.created_at:type_name -> google.protobuf.Timestamp
+	37, // 22: paladin.admin.v1.Bucket.updated_at:type_name -> google.protobuf.Timestamp
+	38, // 23: paladin.admin.v1.BucketConstraints.max_presign_put_ttl:type_name -> google.protobuf.Duration
+	38, // 24: paladin.admin.v1.BucketConstraints.max_presign_get_ttl:type_name -> google.protobuf.Duration
+	39, // 25: paladin.admin.v1.BucketConstraints.required_checksum_algorithm:type_name -> paladin.common.v1.ChecksumAlgorithm
 	16, // 26: paladin.admin.v1.LifecycleRule.transition:type_name -> paladin.admin.v1.LifecycleTransition
 	17, // 27: paladin.admin.v1.LifecycleRule.expiration:type_name -> paladin.admin.v1.LifecycleExpiration
-	37, // 28: paladin.admin.v1.LifecycleTransition.after:type_name -> google.protobuf.Duration
-	37, // 29: paladin.admin.v1.LifecycleExpiration.after:type_name -> google.protobuf.Duration
-	6,  // 30: paladin.admin.v1.ObjectLockConfig.default_mode:type_name -> paladin.admin.v1.ObjectLockMode
-	37, // 31: paladin.admin.v1.ObjectLockConfig.default_retention:type_name -> google.protobuf.Duration
-	35, // 32: paladin.admin.v1.Tenant.labels:type_name -> paladin.admin.v1.Tenant.LabelsEntry
-	36, // 33: paladin.admin.v1.Tenant.created_at:type_name -> google.protobuf.Timestamp
-	36, // 34: paladin.admin.v1.Tenant.updated_at:type_name -> google.protobuf.Timestamp
-	36, // 35: paladin.admin.v1.Tenant.deleted_at:type_name -> google.protobuf.Timestamp
-	36, // 36: paladin.admin.v1.Tenant.purge_eligible_at:type_name -> google.protobuf.Timestamp
-	39, // 37: paladin.admin.v1.Collection.completion_mode:type_name -> paladin.common.v1.CompletionMode
-	14, // 38: paladin.admin.v1.Collection.constraints:type_name -> paladin.admin.v1.BucketConstraints
-	36, // 39: paladin.admin.v1.Collection.created_at:type_name -> google.protobuf.Timestamp
-	36, // 40: paladin.admin.v1.Collection.updated_at:type_name -> google.protobuf.Timestamp
-	7,  // 41: paladin.admin.v1.Collection.access:type_name -> paladin.admin.v1.CollectionAccess
-	23, // 42: paladin.admin.v1.Collection.usage:type_name -> paladin.admin.v1.CollectionUsage
-	36, // 43: paladin.admin.v1.CollectionUsage.last_committed_at:type_name -> google.protobuf.Timestamp
-	25, // 44: paladin.admin.v1.Quota.usage:type_name -> paladin.admin.v1.QuotaUsage
-	36, // 45: paladin.admin.v1.Quota.updated_at:type_name -> google.protobuf.Timestamp
-	36, // 46: paladin.admin.v1.QuotaUsage.last_reset_at:type_name -> google.protobuf.Timestamp
-	36, // 47: paladin.admin.v1.AuditLogEntry.at:type_name -> google.protobuf.Timestamp
-	28, // 48: paladin.admin.v1.EventSubscription.sink:type_name -> paladin.admin.v1.EventSink
-	36, // 49: paladin.admin.v1.EventSubscription.created_at:type_name -> google.protobuf.Timestamp
-	36, // 50: paladin.admin.v1.EventSubscription.updated_at:type_name -> google.protobuf.Timestamp
-	29, // 51: paladin.admin.v1.EventSink.http:type_name -> paladin.admin.v1.HttpSink
-	30, // 52: paladin.admin.v1.EventSink.kafka:type_name -> paladin.admin.v1.KafkaSink
-	31, // 53: paladin.admin.v1.EventSink.sqs:type_name -> paladin.admin.v1.SqsSink
-	33, // 54: paladin.admin.v1.EventSink.nats:type_name -> paladin.admin.v1.NatsSink
-	32, // 55: paladin.admin.v1.EventSink.rabbitmq:type_name -> paladin.admin.v1.RabbitMqSink
-	56, // [56:56] is the sub-list for method output_type
-	56, // [56:56] is the sub-list for method input_type
-	56, // [56:56] is the sub-list for extension type_name
-	56, // [56:56] is the sub-list for extension extendee
-	0,  // [0:56] is the sub-list for field type_name
+	18, // 28: paladin.admin.v1.LifecycleRule.noncurrent_expiration:type_name -> paladin.admin.v1.LifecycleNoncurrentExpiration
+	38, // 29: paladin.admin.v1.LifecycleTransition.after:type_name -> google.protobuf.Duration
+	38, // 30: paladin.admin.v1.LifecycleExpiration.after:type_name -> google.protobuf.Duration
+	38, // 31: paladin.admin.v1.LifecycleNoncurrentExpiration.after:type_name -> google.protobuf.Duration
+	6,  // 32: paladin.admin.v1.ObjectLockConfig.default_mode:type_name -> paladin.admin.v1.ObjectLockMode
+	38, // 33: paladin.admin.v1.ObjectLockConfig.default_retention:type_name -> google.protobuf.Duration
+	36, // 34: paladin.admin.v1.Tenant.labels:type_name -> paladin.admin.v1.Tenant.LabelsEntry
+	37, // 35: paladin.admin.v1.Tenant.created_at:type_name -> google.protobuf.Timestamp
+	37, // 36: paladin.admin.v1.Tenant.updated_at:type_name -> google.protobuf.Timestamp
+	37, // 37: paladin.admin.v1.Tenant.deleted_at:type_name -> google.protobuf.Timestamp
+	37, // 38: paladin.admin.v1.Tenant.purge_eligible_at:type_name -> google.protobuf.Timestamp
+	40, // 39: paladin.admin.v1.Collection.completion_mode:type_name -> paladin.common.v1.CompletionMode
+	14, // 40: paladin.admin.v1.Collection.constraints:type_name -> paladin.admin.v1.BucketConstraints
+	37, // 41: paladin.admin.v1.Collection.created_at:type_name -> google.protobuf.Timestamp
+	37, // 42: paladin.admin.v1.Collection.updated_at:type_name -> google.protobuf.Timestamp
+	7,  // 43: paladin.admin.v1.Collection.access:type_name -> paladin.admin.v1.CollectionAccess
+	24, // 44: paladin.admin.v1.Collection.usage:type_name -> paladin.admin.v1.CollectionUsage
+	37, // 45: paladin.admin.v1.CollectionUsage.last_committed_at:type_name -> google.protobuf.Timestamp
+	26, // 46: paladin.admin.v1.Quota.usage:type_name -> paladin.admin.v1.QuotaUsage
+	37, // 47: paladin.admin.v1.Quota.updated_at:type_name -> google.protobuf.Timestamp
+	37, // 48: paladin.admin.v1.QuotaUsage.last_reset_at:type_name -> google.protobuf.Timestamp
+	37, // 49: paladin.admin.v1.AuditLogEntry.at:type_name -> google.protobuf.Timestamp
+	29, // 50: paladin.admin.v1.EventSubscription.sink:type_name -> paladin.admin.v1.EventSink
+	37, // 51: paladin.admin.v1.EventSubscription.created_at:type_name -> google.protobuf.Timestamp
+	37, // 52: paladin.admin.v1.EventSubscription.updated_at:type_name -> google.protobuf.Timestamp
+	30, // 53: paladin.admin.v1.EventSink.http:type_name -> paladin.admin.v1.HttpSink
+	31, // 54: paladin.admin.v1.EventSink.kafka:type_name -> paladin.admin.v1.KafkaSink
+	32, // 55: paladin.admin.v1.EventSink.sqs:type_name -> paladin.admin.v1.SqsSink
+	34, // 56: paladin.admin.v1.EventSink.nats:type_name -> paladin.admin.v1.NatsSink
+	33, // 57: paladin.admin.v1.EventSink.rabbitmq:type_name -> paladin.admin.v1.RabbitMqSink
+	58, // [58:58] is the sub-list for method output_type
+	58, // [58:58] is the sub-list for method input_type
+	58, // [58:58] is the sub-list for extension type_name
+	58, // [58:58] is the sub-list for extension extendee
+	0,  // [0:58] is the sub-list for field type_name
 }
 
 func init() { file_paladin_admin_v1_types_proto_init() }
@@ -3729,9 +3813,10 @@ func file_paladin_admin_v1_types_proto_init() {
 	file_paladin_admin_v1_types_proto_msgTypes[7].OneofWrappers = []any{
 		(*LifecycleRule_Transition)(nil),
 		(*LifecycleRule_Expiration)(nil),
+		(*LifecycleRule_NoncurrentExpiration)(nil),
 	}
-	file_paladin_admin_v1_types_proto_msgTypes[16].OneofWrappers = []any{}
-	file_paladin_admin_v1_types_proto_msgTypes[20].OneofWrappers = []any{
+	file_paladin_admin_v1_types_proto_msgTypes[17].OneofWrappers = []any{}
+	file_paladin_admin_v1_types_proto_msgTypes[21].OneofWrappers = []any{
 		(*EventSink_Http)(nil),
 		(*EventSink_Kafka)(nil),
 		(*EventSink_Sqs)(nil),
@@ -3744,7 +3829,7 @@ func file_paladin_admin_v1_types_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_paladin_admin_v1_types_proto_rawDesc), len(file_paladin_admin_v1_types_proto_rawDesc)),
 			NumEnums:      8,
-			NumMessages:   28,
+			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

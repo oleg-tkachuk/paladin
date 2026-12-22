@@ -713,8 +713,34 @@ func validateLifecycle(stored admindomain.Bucket, rules []admindomain.LifecycleR
 		if r.Transition != nil {
 			return rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("rule[%d] (id=%q): %w", i, r.ID, ErrLifecycleTransition))
 		}
+		if err := validateNoncurrentExpiration(r.NoncurrentExpiration); err != nil {
+			return rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("rule[%d] (id=%q): %w", i, r.ID, err))
+		}
 	}
 	return refuseLifecycleOnPublic(stored, rules)
+}
+
+// ErrNoncurrentAfter and ErrNoncurrentKeepNewest refuse a noncurrent
+// expiration the worker could not apply as written.
+var (
+	ErrNoncurrentAfter      = errors.New("noncurrent_expiration.after must be positive")
+	ErrNoncurrentKeepNewest = fmt.Errorf("noncurrent_expiration.keep_newest must be at most %d", admindomain.MaxNoncurrentKeepNewest)
+)
+
+// validateNoncurrentExpiration refuses a rule with no age to count, or one
+// keeping more versions than the bound. Versioning need not be on: versions
+// written while it was keep their bytes after it is turned off, and the rule
+// expires them.
+func validateNoncurrentExpiration(n *admindomain.LifecycleNoncurrentExpiration) error {
+	switch {
+	case n == nil:
+		return nil
+	case n.After <= 0:
+		return ErrNoncurrentAfter
+	case n.KeepNewest > admindomain.MaxNoncurrentKeepNewest:
+		return ErrNoncurrentKeepNewest
+	}
+	return nil
 }
 
 func (h *Handler) SetObjectLock(ctx context.Context, backendID, bucketName string, lock admindomain.ObjectLockConfig, expectedVersion int64) (*admindomain.Bucket, error) {

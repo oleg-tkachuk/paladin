@@ -120,12 +120,18 @@ func checkPublicBaseURL(raw string) error {
 	return nil
 }
 
-// refuseLifecycleOnPublic: the lifecycle worker moves objects to the trash,
-// which leaves a public object's bytes served (ADR-0027).
+// refuseLifecycleOnPublic: an expiration moves objects to the trash, which
+// leaves a public object's bytes served (ADR-0027). A noncurrent expiration
+// deletes versions with their bytes, which serves nothing, so it is taken.
 func refuseLifecycleOnPublic(b admindomain.Bucket, rules []admindomain.LifecycleRule) error {
-	if len(rules) > 0 && b.PublicRead {
-		return publicread.Rulef(
-			"a public bucket takes no lifecycle rules: they move objects to the trash, where their bytes stay public")
+	if !b.PublicRead {
+		return nil
+	}
+	for _, r := range rules {
+		if r.NoncurrentExpiration == nil {
+			return publicread.Rulef(
+				"a public bucket takes no lifecycle rules but noncurrent_expiration: the others move objects to the trash, where their bytes stay public")
+		}
 	}
 	return nil
 }
