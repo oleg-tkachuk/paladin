@@ -29,12 +29,6 @@ type lockRepoStub struct {
 
 	getOut ObjectLock
 	getErr error
-
-	defaults []struct {
-		mode      string
-		retention time.Duration
-	}
-	defaultErr error
 }
 
 func (s *lockRepoStub) SetRetention(_ context.Context, args SetRetentionArgs) (ObjectLock, error) {
@@ -49,14 +43,6 @@ func (s *lockRepoStub) SetLegalHold(_ context.Context, _, _ uuid.UUID, hold bool
 
 func (s *lockRepoStub) GetByVersion(context.Context, uuid.UUID) (ObjectLock, error) {
 	return s.getOut, s.getErr
-}
-
-func (s *lockRepoStub) ApplyBucketDefault(_ context.Context, _, _ uuid.UUID, mode string, retention time.Duration) error {
-	s.defaults = append(s.defaults, struct {
-		mode      string
-		retention time.Duration
-	}{mode, retention})
-	return s.defaultErr
 }
 
 // lockVersionStub supplies the current version the lock attaches to.

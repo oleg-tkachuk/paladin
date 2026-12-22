@@ -74,11 +74,6 @@ type LockRepository interface {
 	// GetByVersion reads the lock state. A version with no lock returns a
 	// zero ObjectLock and no error: "unlocked" is a state, not a miss.
 	GetByVersion(ctx context.Context, versionID uuid.UUID) (ObjectLock, error)
-
-	// ApplyBucketDefault puts a freshly promoted version under the parent
-	// bucket's default retention. Never overwrites an existing lock — an
-	// explicit retention that arrived first outranks a default.
-	ApplyBucketDefault(ctx context.Context, tenantID, versionID uuid.UUID, mode string, retention time.Duration) error
 }
 
 // SetRetentionArgs is the input to LockRepository.SetRetention.

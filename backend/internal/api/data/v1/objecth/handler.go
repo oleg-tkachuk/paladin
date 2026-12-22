@@ -1249,7 +1249,6 @@ func (h *Handler) promotedObject(ctx context.Context, tenantID uuid.UUID, collec
 	if !changed {
 		return &fresh, nil
 	}
-	LogSideEffect(ctx, EffectVersion, fresh.ObjectID, h.versions.OnPromote(ctx, fresh))
 	h.touchQuota(ctx, fresh)
 	if err := auth.ChargeRequest(ctx); err != nil {
 		return nil, err

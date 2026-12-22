@@ -269,7 +269,6 @@ func assembleDataMux(ctx context.Context, deps *SharedDeps, shared planeShared) 
 	if err != nil {
 		return nil, err
 	}
-	mpH.SetVersionRecorder(&multipartVersionAdapter{v: versionH})
 	// A multipart upload to a taken key in a versioned bucket is a new
 	// version of the object there (ADR-0054), as a single upload is.
 	if sessions, ok := repos.Multipart.(multiparth.VersionSessions); ok {
@@ -715,31 +714,4 @@ func BuildIAMListeners(ctx context.Context, deps *SharedDeps, meta BuildMeta) ([
 		return nil, nil, err
 	}
 	return []HTTPListener{{Plane: "iam", Server: iamSrv, TLS: cfg.API.Server.IAM.TLS}}, healthH, nil
-}
-
-// multipartVersionAdapter bridges multipart.VersionRecorder onto the object
-// VersionHandler so the multipart handler can record promotion events
-// without a circular dependency on the object package.
-type multipartVersionAdapter struct {
-	v *objecth.VersionHandler
-}
-
-func (a *multipartVersionAdapter) OnPromote(ctx context.Context, vo multiparth.VersionedObject) error {
-	if a.v == nil {
-		return nil
-	}
-	return a.v.OnPromote(ctx, objecth.Object{
-		ObjectID:              vo.ObjectID,
-		TenantID:              vo.TenantID,
-		Collection:            vo.Collection,
-		Key:                   vo.Key,
-		ContentType:           vo.ContentType,
-		SizeBytes:             vo.SizeBytes,
-		ETag:                  vo.ETag,
-		ChecksumAlgo:          vo.ChecksumAlgo,
-		Checksum:              vo.Checksum,
-		ChecksumPartSizeBytes: vo.ChecksumPartSizeBytes,
-		Metadata:              vo.Metadata,
-		Tags:                  vo.Tags,
-	})
 }

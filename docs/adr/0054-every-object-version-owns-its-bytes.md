@@ -148,9 +148,12 @@ ADR-0052 already made the key a recorded value with a single owner and a
      collection is bound to another bucket than the one the object's bytes
      are in: an object's versions share its bucket, and a storage migration
      moves them together (4b).
-     A write through a noncurrent version's still-valid URL is not recorded.
-     The promote puts the version under its bucket's default retention on
-     its own transaction, whichever path promotes it. The quota is charged
+     A write through a noncurrent version's still-valid URL is refused by
+     the storage: the URL is signed for its checksum and `If-None-Match`,
+     and the version's bytes hold the key. An object's first version is
+     recorded by its first promote, and every version is put under its
+     bucket's default retention, on the promote's own transaction,
+     whichever path promotes it. The quota is charged
      after a completion's commit; a promote by a storage event or the
      reconciler is counted by the quota reconciler, which corrects every
      drift of the counters (a deliberate choice: the counters are lossy

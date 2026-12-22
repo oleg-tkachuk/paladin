@@ -282,10 +282,8 @@ func ProvideVersionHandler(repos Repos, pe policy.Authorizer) *objecth.VersionHa
 	}
 	h := objecth.NewVersionHandler(repos.Object, repos.ObjectVersion)
 	h.SetAuthorizer(pe)
-	// The lock port rides on the version handler because bucket default
-	// retention is applied at promote time, which is where versions are
-	// written. Nil is fine — a deployment without object lock promotes
-	// exactly as before.
+	// A version delete reads the lock that refuses it, to say why. Nil is
+	// fine: a deployment without object lock has none to read.
 	h.SetLockRepository(repos.ObjectLock)
 	return h
 }

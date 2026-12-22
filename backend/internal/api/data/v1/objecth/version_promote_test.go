@@ -2,7 +2,6 @@ package objecth
 
 import (
 	"context"
-	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -13,7 +12,7 @@ import (
 )
 
 // fakeObjectRepo is a minimal Repository stand-in that only implements the
-// methods OnPromote / OnSoftDelete actually call. Other methods would panic
+// methods OnSoftDelete and the restores actually call. Other methods would panic
 // if invoked — keeps the test honest about what we're exercising.
 type fakeObjectRepo struct {
 	meta BucketMeta
@@ -134,56 +133,6 @@ func (f *fakeVersionRepo) SetCurrentVersionID(_ context.Context, objectID, versi
 	return nil
 }
 
-func TestOnPromoteSkipsWhenVersioningOff(t *testing.T) {
-	repo := &fakeObjectRepo{meta: BucketMeta{VersioningEnabled: false}}
-	vrepo := newFakeVersionRepo()
-	h := NewVersionHandler(repo, vrepo)
-
-	obj := Object{ObjectID: uuid.NewV7()}
-	if err := h.OnPromote(context.Background(), obj); err != nil {
-		t.Fatalf("OnPromote: %v", err)
-	}
-	if len(vrepo.inserted) != 0 {
-		t.Errorf("expected no insert when versioning off, got %d", len(vrepo.inserted))
-	}
-}
-
-func TestOnPromoteRecordsWhenVersioningOn(t *testing.T) {
-	repo := &fakeObjectRepo{meta: BucketMeta{VersioningEnabled: true}}
-	vrepo := newFakeVersionRepo()
-	h := NewVersionHandler(repo, vrepo)
-
-	objectID := uuid.NewV7()
-	obj := Object{
-		ObjectID:    objectID,
-		Collection:  "photos",
-		Key:         "k1",
-		ETag:        "abc",
-		SizeBytes:   42,
-		ContentType: "image/jpeg",
-		CommittedAt: timePtr(time.Now()),
-	}
-	if err := h.OnPromote(context.Background(), obj); err != nil {
-		t.Fatalf("OnPromote: %v", err)
-	}
-	if len(vrepo.inserted) != 1 {
-		t.Fatalf("expected 1 insert, got %d", len(vrepo.inserted))
-	}
-	v := vrepo.inserted[0]
-	if v.ObjectID != objectID {
-		t.Errorf("ObjectID: got %v want %v", v.ObjectID, objectID)
-	}
-	if v.IsDeleteMarker {
-		t.Error("promote inserted a delete marker")
-	}
-	if v.ETag != "abc" || v.SizeBytes != 42 {
-		t.Errorf("body: got %+v", v)
-	}
-	if cur := vrepo.current[objectID]; cur != v.VersionID {
-		t.Errorf("current pointer: got %v want %v", cur, v.VersionID)
-	}
-}
-
 func TestOnSoftDeleteRecordsDeleteMarker(t *testing.T) {
 	repo := &fakeObjectRepo{meta: BucketMeta{VersioningEnabled: true}}
 	vrepo := newFakeVersionRepo()
@@ -195,24 +144,6 @@ func TestOnSoftDeleteRecordsDeleteMarker(t *testing.T) {
 	}
 	if len(vrepo.inserted) != 1 || !vrepo.inserted[0].IsDeleteMarker {
 		t.Errorf("expected one delete marker, got %+v", vrepo.inserted)
-	}
-}
-
-func TestOnPromoteMetaErrPropagates(t *testing.T) {
-	repo := &fakeObjectRepo{err: errors.New("db down")}
-	vrepo := newFakeVersionRepo()
-	h := NewVersionHandler(repo, vrepo)
-
-	err := h.OnPromote(context.Background(), Object{ObjectID: uuid.NewV7()})
-	if err == nil {
-		t.Fatal("expected error")
-	}
-}
-
-func TestOnPromoteNilHandlerSafe(t *testing.T) {
-	var h *VersionHandler
-	if err := h.OnPromote(context.Background(), Object{}); err != nil {
-		t.Errorf("nil-handler OnPromote should be no-op, got %v", err)
 	}
 }
 
@@ -266,8 +197,6 @@ func TestUnsetDeleteMarkerCurrentNoOpWhenVersioningOff(t *testing.T) {
 		t.Errorf("current should not change with versioning off")
 	}
 }
-
-func timePtr(t time.Time) *time.Time { return &t }
 
 func (*fakeObjectRepo) TallyObjects(context.Context, TallyObjectsArgs) (ObjectTally, error) {
 	return ObjectTally{}, nil

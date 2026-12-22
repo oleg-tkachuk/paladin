@@ -29,10 +29,8 @@ import (
 type VersionHandler struct {
 	objects  Repository        // for parent Object lookups + collision checks
 	versions VersionRepository // history + current pointer
-	// locks is optional. When wired, a version promoted into a bucket with a
-	// default retention inherits it — which is what makes the admin plane's
-	// SetObjectLock mean anything. Without it the default is stored and never
-	// applied, which is the state this field was added to end.
+	// locks is optional: it reads the lock a version delete is refused by,
+	// to say why. Nil means this deployment does not do object lock.
 	locks LockRepository
 	// policy authorises the versioning RPCs. Without it they refuse rather
 	// than run unchecked — which is how they ran before it existed.
@@ -261,10 +259,11 @@ func (h *VersionHandler) versionOf(ctx context.Context, versionID uuid.UUID, par
 
 // ─── Insert (used by promotion paths) ───────────────────────────────────────
 //
-// RecordPromotion is called by callers that have just promoted an object to
-// AVAILABLE and need a versions-row written. Bucket-versioning gating
+// RecordPromotion writes a version row and makes it current; the soft
+// delete records its delete marker through it. Bucket-versioning gating
 // happens at the caller layer (only call when the parent bucket has
-// versioning_enabled).
+// versioning_enabled). An object's first version is recorded by its promote
+// itself (statemachine).
 func (h *VersionHandler) RecordPromotion(ctx context.Context, v ObjectVersion) error {
 	if v.ObjectID == uuid.Nil() {
 		return errors.New("RecordPromotion: ObjectID required")
@@ -282,65 +281,6 @@ func (h *VersionHandler) RecordPromotion(ctx context.Context, v ObjectVersion) e
 // without versioning builds none.
 func (h *VersionHandler) wired() bool {
 	return h != nil && h.objects != nil && h.versions != nil
-}
-
-// OnPromote is the hook the object handler calls after a successful state
-// transition to AVAILABLE. Looks up the parent bucket's versioning flag via
-// the shared object Repository; when enabled, records a new version row +
-// flips the current pointer. No-op when versioning is off — keeps callers
-// free of the policy decision.
-func (h *VersionHandler) OnPromote(ctx context.Context, obj Object) error {
-	if !h.wired() {
-		return nil
-	}
-	meta, err := h.objects.LookupBucketMeta(ctx, obj.TenantID, obj.Collection, bucketgate.Read) // versioning-config read; primary op already gated
-	if err != nil {
-		// Best-effort: a missing bucket-meta lookup must not abort the
-		// already-successful promote. Log via the caller.
-		return fmt.Errorf("on promote: lookup meta: %w", err)
-	}
-	if !meta.VersioningEnabled {
-		return nil
-	}
-	versionID := uuid.NewV7()
-	if err := h.RecordPromotion(ctx, ObjectVersion{
-		VersionID:             versionID,
-		ObjectID:              obj.ObjectID,
-		SizeBytes:             obj.SizeBytes,
-		ETag:                  obj.ETag,
-		ChecksumAlgo:          obj.ChecksumAlgo,
-		Checksum:              obj.Checksum,
-		ChecksumPartSizeBytes: obj.ChecksumPartSizeBytes,
-		ContentType:           obj.ContentType,
-		Metadata:              obj.Metadata,
-		Tags:                  obj.Tags,
-	}); err != nil {
-		return err
-	}
-
-	// A bucket-level default retention applies to every version written into
-	// the bucket, which is the only thing that makes it a default rather than
-	// a note. ApplyBucketDefault never overwrites an existing row, so an
-	// explicit SetObjectRetention that raced ahead of this still wins.
-	//
-	// The failure is deliberately not fatal to the promotion: the object is
-	// already AVAILABLE in storage and in the objects row by the time this
-	// runs, and refusing to acknowledge that would be a lie. The caller logs
-	// what comes back.
-	return h.applyDefaultLock(ctx, obj.TenantID, versionID, meta)
-}
-
-// applyDefaultLock puts a new version under its bucket's default retention,
-// where the bucket has one and this deployment does object lock.
-func (h *VersionHandler) applyDefaultLock(ctx context.Context, tenantID, versionID uuid.UUID, meta BucketMeta) error {
-	if h.locks == nil || !meta.ObjectLockEnabled || meta.ObjectLockDefaultMode == "" {
-		return nil
-	}
-	if err := h.locks.ApplyBucketDefault(ctx, tenantID, versionID,
-		meta.ObjectLockDefaultMode, meta.ObjectLockDefaultRetention); err != nil {
-		return fmt.Errorf("apply bucket default lock: %w", err)
-	}
-	return nil
 }
 
 // UnsetDeleteMarkerCurrent walks the version history newest-first; if the
