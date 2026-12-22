@@ -278,10 +278,18 @@ ADR-0052 already made the key a recorded value with a single owner and a
      as both a write and a delete of the object. The promote owes the
      replaced key to `pending_purges` and announces
      `paladin.object.version_deleted` (source `upload`) on its transaction;
-     the new bytes are charged at the promote and the old ones credited at
-     the purge, as a deleted version's are. In a versioned bucket the flag
-     changes nothing: the upload makes a version anyway. The SDKs and the
-     MCP upload tool carry it.
+     the new bytes are charged and the old ones credited after the commit
+     of a completion, and the quota reconciler corrects a promote by a
+     storage event or the reconciler, as for any version. In a versioned
+     bucket the flag changes nothing: the upload makes a version anyway.
+     The SDKs and the MCP upload tool carry it. Done: the PENDING version
+     is marked `replaces_current` (migration 164), so each path that
+     promotes it replaces under the object's lock, and a lock placed after
+     the upload was signed refuses the completion (`23514` from the lock
+     trigger). Versioning turned on before the promote keeps the version
+     it would have replaced. A link pinned to the replaced version is
+     orphaned by its delete (162); one that pinned none is orphaned by the
+     replace, on its transaction.
    - 5d. The console's version history downloads a version, restores it
      and deletes it, each confirmed; deleting the current version warns that
      the object reads as the previous one after, and is disabled when there

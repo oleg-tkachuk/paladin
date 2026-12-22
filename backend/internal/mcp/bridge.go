@@ -1184,7 +1184,7 @@ func registerWriteTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 
 	addTool(s, filter, &mcpsdk.Tool{
 		Name:        "paladin_upload_object",
-		Description: "Reserve a new object slot and return a presigned PUT URL. Agent uploads bytes directly to S3, then calls paladin_complete_object to promote the row to AVAILABLE.",
+		Description: "Reserve a new object slot and return a presigned PUT URL. Agent uploads bytes directly to S3, then calls paladin_complete_object to promote the row to AVAILABLE. A key already taken answers a version_id when the bucket keeps versions or replace_existing is set; pass it to paladin_complete_object.",
 	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in uploadObjectArgs) (*mcpsdk.CallToolResult, any, error) {
 		return jsonResult(c.Object.UploadObject(ctx, &datav1.UploadObjectRequest{
 			Parent:            in.Parent,
@@ -1196,15 +1196,17 @@ func registerWriteTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 			Metadata:          in.Metadata,
 			Tags:              in.Tags,
 			IdempotencyKey:    in.IdempotencyKey,
+			ReplaceExisting:   in.ReplaceExisting,
 		}))
 	})
 
 	addTool(s, filter, &mcpsdk.Tool{
 		Name:        "paladin_complete_object",
-		Description: "Promote a PENDING object to AVAILABLE after the agent finished its presigned PUT. Etag from the S3 response goes into `etag`; checksum is optional.",
+		Description: "Promote a PENDING object, or the new version paladin_upload_object answered a version_id for, to AVAILABLE after the agent finished its presigned PUT. Etag from the S3 response goes into `etag`; checksum is optional.",
 	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in completeObjectArgs) (*mcpsdk.CallToolResult, any, error) {
 		return jsonResult(c.Object.CompleteObject(ctx, &datav1.CompleteObjectRequest{
 			Name:          in.Name,
+			VersionId:     in.VersionID,
 			Etag:          in.Etag,
 			ChecksumValue: in.ChecksumValue,
 		}))
@@ -1512,9 +1514,12 @@ type uploadObjectArgs struct {
 	Metadata       map[string]string `json:"metadata,omitempty"`
 	Tags           map[string]string `json:"tags,omitempty"`
 	IdempotencyKey string            `json:"idempotency_key,omitempty" jsonschema:"replay-safe key — same value returns the cached response"`
+	// ReplaceExisting asks for UploadObjectRequest.replace_existing.
+	ReplaceExisting bool `json:"replace_existing,omitempty" jsonschema:"replace the object at key in a bucket with versioning off: its bytes are deleted on completion; needs delete permission and refuses a locked object"`
 }
 type completeObjectArgs struct {
 	Name          string `json:"name" jsonschema:"tenants/{tenant_id_or_slug}/collections/{ok}/objects/{id}"`
+	VersionID     string `json:"version_id,omitempty" jsonschema:"the version_id paladin_upload_object answered, when it answered one; without it a new version is not completed"`
 	Etag          string `json:"etag" jsonschema:"etag the S3 endpoint returned on the PUT"`
 	ChecksumValue string `json:"checksum_value,omitempty" jsonschema:"base64 checksum of the uploaded body; refused if it differs from the one the object was registered with"`
 }

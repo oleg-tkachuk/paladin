@@ -131,6 +131,9 @@ func runIngest(
 	// storage event notifies subscribers just as a CompleteObject RPC
 	// does; the `serve dispatcher` pod fans it out (ADR-0044).
 	ingestEvents := worker.NewEventRecorder(l.Named("ingest-events"))
+	// A storage event that promotes a replacing upload announces the version
+	// the promote deleted (ADR-0054, stage 5c).
+	ingestSM.SetReplacedHook(worker.AnnounceReplacedVersion(ingestEvents))
 
 	// A delete event is believed only when a HEAD at the object's current
 	// placement finds nothing; the probe reads the placement through the

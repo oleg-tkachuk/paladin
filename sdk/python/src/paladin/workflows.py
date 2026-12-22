@@ -23,7 +23,7 @@ from google.protobuf.message import Message
 # googleapis-common-protos ships its messages without stubs.
 from google.rpc import code_pb2  # pyright: ignore[reportMissingTypeStubs]
 
-from paladin._retry import already_stored, awith_retries, with_retries
+from paladin._retry import already_stored, awith_retries, usable, with_retries
 from paladin.client import _own_keys, current_idempotency_key, idempotency_key
 from paladin.common.v1 import resource_pb2
 from paladin.data.v1 import (
@@ -225,6 +225,21 @@ class ObjectChangedError(Exception):
     fresh URL is for different bytes than the first."""
 
 
+class VersionURLExpiredError(Exception):
+    """A retry of a new version's PUT past its URL's expiry. A version's URL
+    is never presigned again — RegenerateUploadUrl presigns only an object
+    still PENDING — so the upload has to start over."""
+
+
+def _reuse_version_url(signed: resource_pb2.PresignedUrl) -> resource_pb2.PresignedUrl:
+    """The URL a retry of a new version's PUT goes through: the one
+    UploadObject signed, while it is usable. It refuses an overwrite, so
+    sending through it again is safe."""
+    if not usable(signed):
+        raise VersionURLExpiredError("the upload URL of the new version expired; upload again")
+    return signed
+
+
 @dataclass(frozen=True)
 class UploadSession:
     """An open multipart upload: enough to resume it after a crash."""
@@ -279,6 +294,7 @@ def upload(
     part_concurrency: int = DEFAULT_PART_CONCURRENCY,
     on_session: Callable[[UploadSession], None] | None = None,
     resume: UploadSession | None = None,
+    replace_existing: bool = False,
 ) -> types_pb2.Object:
     """Store ``size`` bytes of ``body`` as a new object and return it once
     complete. ``body`` is bytes or a binary file — seekable or not: a pipe, a
@@ -296,7 +312,13 @@ def upload(
     ``on_session`` receives an open multipart session, to store where a
     restart finds it; with it set a failed upload is left open rather than
     aborted. ``resume`` continues that session, sending only the parts
-    storage does not already hold."""
+    storage does not already hold.
+
+    ``replace_existing`` replaces the object at ``key`` in a bucket with
+    versioning off: its bytes are deleted once the upload completes, so the
+    caller must be allowed to delete it, and a version under retention or a
+    legal hold refuses. A bucket with versioning on keeps them as an older
+    version either way."""
     if size < 0:
         raise ValueError("upload size must not be negative")
     reader = _reader(body)
@@ -313,6 +335,7 @@ def upload(
             part_concurrency,
             on_session,
             resume,
+            replace_existing,
         )
     content = _read_exactly(reader, size)
     checksum = _sha256(content)
@@ -327,6 +350,7 @@ def upload(
             metadata=metadata or {},
             tags=tags or {},
             transport=object_service_pb2.PRESIGN_TRANSPORT_PUT,
+            replace_existing=replace_existing,
         )
     )
     if not allocated.upload_url.url:
@@ -335,7 +359,11 @@ def upload(
     transfer = _transfer(data)
     name = allocated.object.name
 
+    version = allocated.version_id
+
     def regenerate() -> resource_pb2.PresignedUrl:
+        if version:
+            return _reuse_version_url(allocated.upload_url)
         return data.presign.regenerate_upload_url(
             presign_service_pb2.RegenerateUploadUrlRequest(name=name)
         ).upload_url
@@ -357,7 +385,7 @@ def upload(
         etag = ""
     return data.object.complete_object(
         object_service_pb2.CompleteObjectRequest(
-            name=allocated.object.name, etag=etag, checksum_value=checksum
+            name=allocated.object.name, version_id=version, etag=etag, checksum_value=checksum
         )
     )
 
@@ -381,6 +409,7 @@ def _initiate_request(
     size: int,
     metadata: dict[str, str] | None,
     tags: dict[str, str] | None,
+    replace_existing: bool = False,
 ) -> multipart_service_pb2.InitiateMultipartUploadRequest:
     return multipart_service_pb2.InitiateMultipartUploadRequest(
         parent=parent,
@@ -390,6 +419,7 @@ def _initiate_request(
         checksum_algorithm=resource_pb2.CHECKSUM_ALGORITHM_SHA256,
         metadata=metadata or {},
         tags=tags or {},
+        replace_existing=replace_existing,
     )
 
 
@@ -425,6 +455,7 @@ def _upload_multipart(
     concurrency: int,
     on_session: Callable[[UploadSession], None] | None,
     resume: UploadSession | None,
+    replace_existing: bool = False,
 ) -> types_pb2.Object:
     stored: dict[int, types_pb2.PartInfo] = {}
     if resume is not None:
@@ -433,7 +464,7 @@ def _upload_multipart(
     else:
         session = _session(
             data.multipart_upload.initiate_multipart_upload(
-                _initiate_request(parent, key, content_type, size, metadata, tags)
+                _initiate_request(parent, key, content_type, size, metadata, tags, replace_existing)
             ),
             size,
         )
@@ -617,6 +648,7 @@ async def aupload(
     part_concurrency: int = DEFAULT_PART_CONCURRENCY,
     on_session: Callable[[UploadSession], None] | None = None,
     resume: UploadSession | None = None,
+    replace_existing: bool = False,
 ) -> types_pb2.Object:
     """``upload`` for the async clients (``connect_async``). The body is read
     in a worker thread, so a file read does not block the event loop."""
@@ -638,6 +670,7 @@ async def aupload(
             part_concurrency,
             on_session,
             resume,
+            replace_existing,
         )
     content = await _aread_exactly(reader, size)
     checksum = _sha256(content)
@@ -652,6 +685,7 @@ async def aupload(
             metadata=metadata or {},
             tags=tags or {},
             transport=object_service_pb2.PRESIGN_TRANSPORT_PUT,
+            replace_existing=replace_existing,
         )
     )
     if not allocated.upload_url.url:
@@ -659,7 +693,11 @@ async def aupload(
     headers = {_HEADER_CONTENT_TYPE: content_type, _HEADER_CONTENT_LENGTH: str(size)}
     name = allocated.object.name
 
+    version = allocated.version_id
+
     async def regenerate() -> resource_pb2.PresignedUrl:
+        if version:
+            return _reuse_version_url(allocated.upload_url)
         regenerated = await data.presign.regenerate_upload_url(
             presign_service_pb2.RegenerateUploadUrlRequest(name=name)
         )
@@ -681,7 +719,7 @@ async def aupload(
         etag = ""
     return await data.object.complete_object(
         object_service_pb2.CompleteObjectRequest(
-            name=allocated.object.name, etag=etag, checksum_value=checksum
+            name=allocated.object.name, version_id=version, etag=etag, checksum_value=checksum
         )
     )
 
@@ -699,6 +737,7 @@ async def _aupload_multipart(
     concurrency: int,
     on_session: Callable[[UploadSession], None] | None,
     resume: UploadSession | None,
+    replace_existing: bool = False,
 ) -> types_pb2.Object:
     stored: dict[int, types_pb2.PartInfo] = {}
     if resume is not None:
@@ -707,7 +746,7 @@ async def _aupload_multipart(
     else:
         session = _session(
             await data.multipart_upload.initiate_multipart_upload(
-                _initiate_request(parent, key, content_type, size, metadata, tags)
+                _initiate_request(parent, key, content_type, size, metadata, tags, replace_existing)
             ),
             size,
         )

@@ -51,6 +51,10 @@ message InitiateMultipartUploadRequest {
   // request if both are set and disagree. A repeat with the same key
   // replays the first response instead of re-executing.
   string idempotency_key = 9;
+  // Replace the object at key, in a bucket with versioning off, as
+  // UploadObjectRequest.replace_existing does: the completion deletes the
+  // bytes the object had.
+  bool replace_existing = 10;
 }
 
 message InitiateMultipartUploadResponse {

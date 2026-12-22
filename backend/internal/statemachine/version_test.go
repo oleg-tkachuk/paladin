@@ -29,9 +29,19 @@ type versionFixture struct {
 	checksum     *string
 	anchorID     pgtype.UUID
 	anchorBucket string
+	// replaces marks a replacing upload; replacedMissing finds no version
+	// holding the object's bytes; locked refuses the replaced version's
+	// delete as a lock in force does.
+	replaces        bool
+	replacedMissing bool
+	locked          bool
+	// versioned is the bucket's versioning, read at the promote.
+	versioned bool
 }
 
 var (
+	replacedTenant  = uuid.MustParse("01990000-0000-7000-8000-00000000000e")
+	replacedVersion = uuid.MustParse("01990000-0000-7000-8000-00000000000f")
 	versionObjectID = uuid.MustParse("01990000-0000-7000-8000-00000000000a")
 	promotedVersion = uuid.MustParse("01990000-0000-7000-8000-00000000000b")
 	anchorBucketID  = pgtype.UUID{Bytes: uuid.MustParse("01990000-0000-7000-8000-00000000000c"), Valid: true}
@@ -41,6 +51,9 @@ var (
 const (
 	versionBackend = "primary"
 	versionBucket  = "objects"
+	// replacedSize and replacedKey are the replaced version's bytes.
+	replacedSize int64 = 7
+	replacedKey        = "t/_old/report.txt"
 )
 
 // pendingVersion is a PENDING version of an AVAILABLE object, signed in the
@@ -74,6 +87,31 @@ func (tx *versionTx) QueryRow(_ context.Context, sql string, _ ...any) pgx.Row {
 			*dest[0].(*uuid.UUID) = versionObjectID
 			return nil
 		})
+	case strings.Contains(sql, "SELECT b.versioning_enabled"):
+		return scanFunc(func(dest ...any) error {
+			*dest[0].(*bool) = tx.f.versioned
+			return nil
+		})
+	case strings.Contains(sql, "SELECT v.tenant_id, v.id, COALESCE(v.size_bytes, 0), v.storage_key"):
+		return scanFunc(func(dest ...any) error {
+			if tx.f.replacedMissing {
+				return pgx.ErrNoRows
+			}
+			*dest[0].(*uuid.UUID) = replacedTenant
+			*dest[1].(*uuid.UUID) = replacedVersion
+			*dest[2].(*int64) = replacedSize
+			*dest[3].(*string) = replacedKey
+			return nil
+		})
+	case strings.Contains(sql, "DELETE FROM object_versions WHERE id = $1 AND object_id = $2"):
+		return scanFunc(func(dest ...any) error {
+			if tx.f.locked {
+				return &pgconn.PgError{Code: sqlStateCheckViolation, Message: "object version is under legal hold"}
+			}
+			key := replacedKey
+			*dest[0].(**string) = &key
+			return nil
+		})
 	case strings.Contains(sql, "FROM objects WHERE id = $1 FOR UPDATE"):
 		return scanFunc(func(dest ...any) error {
 			*dest[0].(*string) = tx.f.objectState
@@ -88,6 +126,7 @@ func (tx *versionTx) QueryRow(_ context.Context, sql string, _ ...any) pgx.Row {
 			*dest[3].(**string) = str(versionBackend)
 			*dest[4].(**string) = str(tx.f.anchorBucket)
 			*dest[5].(*pgtype.UUID) = tx.f.anchorID
+			*dest[6].(*bool) = tx.f.replaces
 			return nil
 		})
 	}
@@ -119,10 +158,93 @@ func (p *versionPool) Query(context.Context, string, ...any) (pgx.Rows, error) {
 
 func promoteVersion(t *testing.T, f versionFixture, placed *Placement, size int64, onPromoted func(context.Context, pgx.Tx) error) (*versionTx, bool, error) {
 	t.Helper()
+	tx, p, err := promoteVersionWith(t, f, placed, size, nil, onPromoted)
+	return tx, p.Changed, err
+}
+
+// promoteVersionWith is promoteVersion with a ReplacedHook, answering the
+// whole VersionPromotion.
+func promoteVersionWith(t *testing.T, f versionFixture, placed *Placement, size int64, hook ReplacedHook, onPromoted func(context.Context, pgx.Tx) error) (*versionTx, VersionPromotion, error) {
+	t.Helper()
 	tx := &versionTx{f: f}
-	sm := &Transitioner{pool: &versionPool{tx: tx}}
-	changed, err := sm.PromoteVersionInTx(smCtx, promotedVersion, placed, "etag-2", size, "", "", SourceRPC, onPromoted)
-	return tx, changed, err
+	sm := &Transitioner{pool: &versionPool{tx: tx}, replaced: hook}
+	p, err := sm.PromoteVersionInTx(smCtx, promotedVersion, placed, "etag-2", size, "", "", SourceRPC, onPromoted)
+	return tx, p, err
+}
+
+// A replacing upload deletes the version the object read as once the new
+// one is current, owes its key, runs the hook on the same transaction and
+// reports it; a lock in force on it refuses the promote, and nothing is
+// committed.
+func TestPromoteVersionReplaces(t *testing.T) {
+	t.Parallel()
+	want := ReplacedVersion{TenantID: replacedTenant, ObjectID: versionObjectID, VersionID: replacedVersion, SizeBytes: replacedSize, StorageKey: replacedKey}
+	cases := []struct {
+		name         string
+		mutate       func(*versionFixture)
+		wantReplaced *ReplacedVersion
+		wantErr      error
+	}{
+		{name: "an upload that does not replace", mutate: func(f *versionFixture) { f.replaces = false }},
+		{name: "replaces the current version", wantReplaced: &want},
+		{name: "no version holds the bytes", mutate: func(f *versionFixture) { f.replacedMissing = true }},
+		{name: "versioning was turned on since", mutate: func(f *versionFixture) { f.versioned = true }},
+		{name: "the current version is locked", mutate: func(f *versionFixture) { f.locked = true }, wantErr: ErrVersionLocked},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := pendingVersion()
+			f.replaces = true
+			if tc.mutate != nil {
+				tc.mutate(&f)
+			}
+			var hooked []ReplacedVersion
+			hook := func(_ context.Context, _ pgx.Tx, r ReplacedVersion) error {
+				hooked = append(hooked, r)
+				return nil
+			}
+			tx, p, err := promoteVersionWith(t, f, nil, 5, hook, nil)
+			if !errors.Is(err, tc.wantErr) || (tc.wantErr == nil && err != nil) {
+				t.Fatalf("PromoteVersionInTx error = %v, want %v", err, tc.wantErr)
+			}
+			if tc.wantErr != nil {
+				if tx.commits != 0 || p.Changed || len(hooked) != 0 {
+					t.Errorf("a refused replace committed %d times, changed %v, hooked %d", tx.commits, p.Changed, len(hooked))
+				}
+				return
+			}
+			if !p.Changed || tx.commits != 1 {
+				t.Fatalf("changed %v, commits %d; want one committed promote", p.Changed, tx.commits)
+			}
+			switch {
+			case tc.wantReplaced == nil && (p.Replaced != nil || len(hooked) != 0):
+				t.Errorf("replaced %+v, hooked %d; want none", p.Replaced, len(hooked))
+			case tc.wantReplaced != nil && (p.Replaced == nil || *p.Replaced != *tc.wantReplaced || len(hooked) != 1 || hooked[0] != *tc.wantReplaced):
+				t.Errorf("replaced %+v, hooked %+v; want %+v once", p.Replaced, hooked, *tc.wantReplaced)
+			}
+			owed, orphaned := false, false
+			for _, sql := range tx.execs {
+				owed = owed || strings.Contains(sql, "INSERT INTO pending_purges")
+				orphaned = orphaned || strings.Contains(sql, "UPDATE share_links")
+			}
+			if owed != (tc.wantReplaced != nil) || orphaned != (tc.wantReplaced != nil) {
+				t.Errorf("key owed %v, unpinned links orphaned %v; want both %v", owed, orphaned, tc.wantReplaced != nil)
+			}
+		})
+	}
+}
+
+// A hook that fails rolls the replace and the promote back.
+func TestPromoteVersionRollsBackOnReplacedHookError(t *testing.T) {
+	t.Parallel()
+	boom := errors.New("outbox down")
+	f := pendingVersion()
+	f.replaces = true
+	tx, p, err := promoteVersionWith(t, f, nil, 5, func(context.Context, pgx.Tx, ReplacedVersion) error { return boom }, nil)
+	if p.Changed || !errors.Is(err, boom) || tx.commits != 0 {
+		t.Fatalf("changed %v, err %v, commits %d; want rolled back with the hook's error", p.Changed, err, tx.commits)
+	}
 }
 
 // A promote confirms the version and moves the object onto it, in that

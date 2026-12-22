@@ -61,6 +61,7 @@ func (r *MultipartRepo) InitiateVersionSession(ctx context.Context, args multipa
 		encodeMap(args.Tags),
 		&key,
 		pgTS(time.Now().Add(multipartSessionTTL)),
+		args.ReplaceExisting,
 		pgUUID(objectID),
 		backendID,
 		bucket,
@@ -104,4 +105,18 @@ func (r *MultipartRepo) VersionChecksum(ctx context.Context, versionID uuid.UUID
 		return "", fmt.Errorf("read version %s: %w", versionID, err)
 	}
 	return derefStr(row.ObjectVersion.Checksum), nil
+}
+
+// CurrentLock reads the lock on the object's current version, as
+// ObjectRepo.ObjectLock does: a zero lock when it has none.
+func (r *MultipartRepo) CurrentLock(ctx context.Context, tenantID, objectID uuid.UUID) (objecth.ObjectLock, error) {
+	row, err := r.q.GetObjectLockState(ctx, pgUUID(tenantID), pgUUID(objectID))
+	if err != nil {
+		return objecth.ObjectLock{}, fmt.Errorf("get lock state of object %s: %w", objectID, err)
+	}
+	return objecth.ObjectLock{
+		Mode:        lockModeFromSQL(row.LockMode),
+		RetainUntil: timePtr(row.LockRetainUntil),
+		LegalHold:   row.LegalHold,
+	}, nil
 }

@@ -44,7 +44,42 @@ type versionRegistration struct {
 	anchorBucketID pgtype.UUID
 	objectState    string
 	placementID    pgtype.UUID
+	// replacesCurrent: an upload with replace_existing in a bucket with
+	// versioning off (migration 164), whose promote deletes the version the
+	// object read as.
+	replacesCurrent bool
 }
+
+// ReplacedVersion is the version a replacing upload's promote deleted, its
+// key owed to the purge drainer (ADR-0054, stage 5c).
+type ReplacedVersion struct {
+	TenantID  uuid.UUID
+	ObjectID  uuid.UUID
+	VersionID uuid.UUID
+	// SizeBytes is what its bytes counted in the quota.
+	SizeBytes int64
+	// StorageKey is the key owed.
+	StorageKey string
+}
+
+// VersionPromotion is what PromoteVersionInTx did.
+type VersionPromotion struct {
+	// Changed: the version was promoted by this call.
+	Changed bool
+	// Replaced is the version the promote deleted, for a replacing upload;
+	// nil otherwise.
+	Replaced *ReplacedVersion
+}
+
+// ReplacedHook runs on the transaction of a promote that replaced a
+// version, after its delete: what a version's delete owes besides its key,
+// announcing it and the copies a storage migration in flight made of it.
+type ReplacedHook func(ctx context.Context, tx pgx.Tx, r ReplacedVersion) error
+
+// SetReplacedHook sets what a replacing promote runs on its transaction.
+// Unset, the replace still deletes the version and owes its key, and says
+// so in the log.
+func (t *Transitioner) SetReplacedHook(h ReplacedHook) { t.replaced = h }
 
 // PromoteVersionInTx confirms the bytes of the PENDING version versionID and
 // makes it the object's current version, running onPromoted on the same
@@ -55,6 +90,11 @@ type versionRegistration struct {
 // ErrNotAnchored; an object no longer AVAILABLE is ErrObjectNotAvailable,
 // and one whose bytes are in another bucket ErrVersionPlacement. The
 // version is left PENDING for each.
+//
+// A version uploaded to replace (replaces_current) deletes the version the
+// object read as once it is current, owing that version's key, on the same
+// transaction, and runs the ReplacedHook there; a lock still in force on it
+// refuses the promote with ErrVersionLocked, and nothing changes.
 //
 // The bytes the object named until now stay with the version that holds
 // their key: a row from before versions had keys, or one written before
@@ -69,56 +109,151 @@ func (t *Transitioner) PromoteVersionInTx(
 	checksum, sequencer string,
 	source Source,
 	onPromoted func(ctx context.Context, tx pgx.Tx) error,
-) (bool, error) {
+) (VersionPromotion, error) {
 	tx, err := t.pool.Begin(ctx)
 	if err != nil {
-		return false, fmt.Errorf("sm: begin tx: %w", err)
+		return VersionPromotion{}, fmt.Errorf("sm: begin tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }() // no-op once committed
 
 	reg, err := lockVersionRegistration(ctx, tx, versionID)
 	if isNoRows(err) {
-		return false, nil
+		return VersionPromotion{}, nil
 	}
 	if err != nil {
-		return false, err
+		return VersionPromotion{}, err
 	}
 	if reg.state != string(StatePending) {
-		return false, nil
+		return VersionPromotion{}, nil
 	}
 	if err := reg.check(sizeBytes, checksum, sequencer); err != nil {
-		return false, err
+		return VersionPromotion{}, err
 	}
 	if err := reg.anchoredAt(placed); err != nil {
-		return false, err
+		return VersionPromotion{}, err
 	}
 	if State(reg.objectState) != StateAvailable {
-		return false, fmt.Errorf("%w: object %s is %s", ErrObjectNotAvailable, reg.objectID, reg.objectState)
+		return VersionPromotion{}, fmt.Errorf("%w: object %s is %s", ErrObjectNotAvailable, reg.objectID, reg.objectState)
 	}
 	if reg.placementID != reg.anchorBucketID {
-		return false, fmt.Errorf("%w: version %s", ErrVersionPlacement, versionID)
+		return VersionPromotion{}, fmt.Errorf("%w: version %s", ErrVersionPlacement, versionID)
 	}
 	if err := keepCurrentBytesOwned(ctx, tx, reg.objectID); err != nil {
-		return false, err
+		return VersionPromotion{}, err
+	}
+	var replaced *ReplacedVersion
+	if reg.replacesCurrent {
+		if replaced, err = currentVersionWithBytes(ctx, tx, reg.objectID); err != nil {
+			return VersionPromotion{}, err
+		}
 	}
 	settled := placed != nil && placed.Settled
 	if err := makeVersionCurrent(ctx, tx, reg, versionID, etag, sizeBytes, checksum, sequencer, settled); err != nil {
-		return false, err
+		return VersionPromotion{}, err
+	}
+	if replaced != nil {
+		if err := t.replace(ctx, tx, replaced); err != nil {
+			return VersionPromotion{}, err
+		}
 	}
 	if onPromoted != nil {
 		if err := onPromoted(ctx, tx); err != nil {
-			return false, err
+			return VersionPromotion{}, err
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return false, fmt.Errorf("sm: commit tx: %w", err)
+		return VersionPromotion{}, fmt.Errorf("sm: commit tx: %w", err)
 	}
 	recordTransition(ctx, string(source), string(StateAvailable))
-	logger.FromContext(ctx).Info("object version promoted and made current",
+	fields := []zap.Field{
 		zap.String("object_id", reg.objectID.String()),
 		zap.String("version_id", versionID.String()),
-		zap.String("source", string(source)))
-	return true, nil
+		zap.String("source", string(source)),
+	}
+	if replaced != nil {
+		fields = append(fields, zap.String("replaced_version_id", replaced.VersionID.String()))
+	}
+	logger.FromContext(ctx).Info("object version promoted and made current", fields...)
+	return VersionPromotion{Changed: true, Replaced: replaced}, nil
+}
+
+// currentVersionWithBytes reads the version holding the object's key, the
+// one a replace deletes, under the object's lock: keepCurrentBytesOwned has
+// made sure there is one. None, for an object whose key no version holds,
+// replaces nothing.
+func currentVersionWithBytes(ctx context.Context, exec dbExec, objectID uuid.UUID) (*ReplacedVersion, error) {
+	// Versioning turned on since the upload was signed keeps the version: the
+	// bucket keeps history now, and the upload adds to it. FOR SHARE holds
+	// the flag until the promote commits.
+	const versioned = `
+        SELECT b.versioning_enabled
+          FROM objects o
+          JOIN collections c ON c.id = o.collection_id
+          JOIN buckets b     ON b.id = c.bucket_id
+         WHERE o.id = $1
+           FOR SHARE OF b
+    `
+	var on bool
+	if err := exec.QueryRow(ctx, versioned, objectID).Scan(&on); err != nil {
+		return nil, fmt.Errorf("sm: read the versioning of the bucket a replace deletes in: %w", err)
+	}
+	if on {
+		logger.FromContext(ctx).Info("versioning was turned on since the replacing upload was signed; keeping the version it would replace",
+			zap.String("object_id", objectID.String()))
+		return nil, nil
+	}
+	const q = `
+        SELECT v.tenant_id, v.id, COALESCE(v.size_bytes, 0), v.storage_key
+          FROM object_versions v
+          JOIN objects o ON o.id = v.object_id
+         WHERE o.id = $1
+           AND v.state = 'AVAILABLE'
+           AND NOT v.is_delete_marker
+           AND v.storage_key = o.storage_key
+    `
+	r := ReplacedVersion{ObjectID: objectID}
+	err := exec.QueryRow(ctx, q, objectID).Scan(&r.TenantID, &r.VersionID, &r.SizeBytes, &r.StorageKey)
+	if isNoRows(err) {
+		logger.FromContext(ctx).Warn("a replacing upload found no version holding the object's bytes; replacing none",
+			zap.String("object_id", objectID.String()))
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("sm: read the version a replace deletes: %w", err)
+	}
+	return &r, nil
+}
+
+// replace deletes r, the version the object read as before a replacing
+// promote, owing its key, and runs the ReplacedHook on the same transaction.
+// The object has moved off it already. A lock in force refuses it
+// (ErrVersionLocked); no governance bypass is taken. The links pinned to r
+// are orphaned by its delete (migration 162); those that pinned no version,
+// made before the object had one, served the same bytes and are orphaned
+// here, on the change, rather than at their next redemption.
+func (t *Transitioner) replace(ctx context.Context, tx pgx.Tx, r *ReplacedVersion) error {
+	if _, err := deleteVersionOwingKey(ctx, tx, r.ObjectID, r.VersionID); err != nil {
+		return err
+	}
+	const orphanUnpinned = `
+        UPDATE share_links
+           SET orphaned_at = now()
+         WHERE object_id = $1 AND version_id IS NULL
+           AND orphaned_at IS NULL AND revoked_at IS NULL
+    `
+	tag, err := tx.Exec(ctx, orphanUnpinned, r.ObjectID)
+	if err != nil {
+		return fmt.Errorf("sm: orphan the links on the replaced bytes: %w", err)
+	}
+	logger.FromContext(ctx).Info("a replace deleted the version the object read as",
+		zap.String("object_id", r.ObjectID.String()), zap.String("version_id", r.VersionID.String()),
+		zap.Int64("unpinned_links_orphaned", tag.RowsAffected()))
+	if t.replaced == nil {
+		logger.FromContext(ctx).Warn("a replace deleted a version with no hook to announce it",
+			zap.String("object_id", r.ObjectID.String()), zap.String("version_id", r.VersionID.String()))
+		return nil
+	}
+	return t.replaced(ctx, tx, *r)
 }
 
 // lockVersionRegistration locks the version's object, then the version, for
@@ -129,7 +264,7 @@ func lockVersionRegistration(ctx context.Context, exec dbExec, versionID uuid.UU
 	const objectOf = `SELECT object_id FROM object_versions WHERE id = $1`
 	const lockObject = `SELECT state, placement_bucket_id FROM objects WHERE id = $1 FOR UPDATE`
 	const lockVersion = `
-        SELECT v.state, v.size_bytes, v.checksum, sb.name, b.name, v.upload_bucket_id
+        SELECT v.state, v.size_bytes, v.checksum, sb.name, b.name, v.upload_bucket_id, v.replaces_current
           FROM object_versions v
           LEFT JOIN buckets b           ON b.id = v.upload_bucket_id
           LEFT JOIN storage_backends sb ON sb.id = b.backend_id
@@ -144,7 +279,7 @@ func lockVersionRegistration(ctx context.Context, exec dbExec, versionID uuid.UU
 		return versionRegistration{}, lockErr(err, "lock version's object")
 	}
 	if err := exec.QueryRow(ctx, lockVersion, versionID).Scan(
-		&r.state, &r.size, &r.checksum, &r.anchorBackend, &r.anchorBucket, &r.anchorBucketID); err != nil {
+		&r.state, &r.size, &r.checksum, &r.anchorBackend, &r.anchorBucket, &r.anchorBucketID, &r.replacesCurrent); err != nil {
 		return versionRegistration{}, lockErr(err, "lock version")
 	}
 	return r, nil

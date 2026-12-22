@@ -379,7 +379,7 @@ the same commit. Treat this file like a runtime invariant.
 
 - **Status:** In progress, in the stages of
   [ADR-0054](docs/adr/0054-every-object-version-owns-its-bytes.md): stages 1
-  to 4 are done, 5 (replication, share links, the console) is next.
+  to 4 and 5a to 5c are done, 5d (the console) is next.
 - **Reason:** versioning records history, not content. Since stage 2 an
   upload to an existing key in a versioned bucket, single-request or
   multipart, makes a version with bytes of its own; since stage 3 a version
@@ -405,8 +405,8 @@ the same commit. Treat this file like a runtime invariant.
     version's key.~~ Done in stages 2a and 4b.
   - ~~A replica follows the version its object reads as.~~ Done in stage 5a.
   - ~~Share links redeem their pinned version.~~ Done in stage 5b.
-  - An unversioned bucket takes `replace_existing` (5c), the console
-    downloads, restores and deletes versions (5d), and
+  - ~~An unversioned bucket takes `replace_existing`.~~ Done in stage 5c.
+  - The console downloads, restores and deletes versions (5d), and
     `backend/docs/API.md` drops its "still planned" note.
   - No data migration: the dev cluster's data may be wiped.
 - **Blockers:** none.

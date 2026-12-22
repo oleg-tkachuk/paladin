@@ -88,16 +88,17 @@ func (s *ObjectServer) UploadObject(ctx context.Context, req *pb.UploadObjectReq
 		return nil, badName(err)
 	}
 	out, err := s.H.UploadObject(ctx, objecth.UploadObjectInput{
-		Collection:    collection,
-		Key:           m.GetKey(),
-		ContentType:   m.GetContentType(),
-		SizeBytes:     m.GetSizeHintBytes(),
-		ChecksumAlgo:  checksumAlgoStr(m.GetChecksumAlgorithm()),
-		ChecksumValue: m.GetChecksumValue(),
-		Metadata:      m.GetMetadata(),
-		Tags:          m.GetTags(),
-		ExternalRef:   m.GetExternalRef(),
-		TransportPOST: m.GetTransport() == pb.PresignTransport_PRESIGN_TRANSPORT_POST,
+		Collection:      collection,
+		Key:             m.GetKey(),
+		ContentType:     m.GetContentType(),
+		SizeBytes:       m.GetSizeHintBytes(),
+		ChecksumAlgo:    checksumAlgoStr(m.GetChecksumAlgorithm()),
+		ChecksumValue:   m.GetChecksumValue(),
+		Metadata:        m.GetMetadata(),
+		Tags:            m.GetTags(),
+		ExternalRef:     m.GetExternalRef(),
+		TransportPOST:   m.GetTransport() == pb.PresignTransport_PRESIGN_TRANSPORT_POST,
+		ReplaceExisting: m.GetReplaceExisting(),
 	})
 	if err != nil {
 		return nil, err

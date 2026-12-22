@@ -3,8 +3,10 @@ package objecth
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 	"uuid"
 
 	"connectrpc.com/connect/v2"
@@ -13,6 +15,7 @@ import (
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/checksum"
+	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
 )
 
@@ -34,6 +37,22 @@ var keyTaken = &pgconn.PgError{Severity: "ERROR", Code: "23505", Message: `dupli
 type versionRepo struct {
 	completeRepo
 	pathErr error
+	// lock is the object's current version's lock.
+	lock ObjectLock
+}
+
+func (r *versionRepo) ObjectLock(context.Context, uuid.UUID, uuid.UUID) (ObjectLock, error) {
+	return r.lock, nil
+}
+
+// denyingAuthorizer refuses one action and allows every other.
+type denyingAuthorizer struct{ deny cedar.Action }
+
+func (a denyingAuthorizer) IsAuthorized(_ context.Context, _ *cedar.Principal, action cedar.Action, _ *cedar.Resource, _ cedar.RequestContext) (cedar.Decision, error) {
+	if action == a.deny {
+		return cedar.DecisionDeny, nil
+	}
+	return cedar.DecisionAllow, nil
 }
 
 func (r *versionRepo) FindByPath(context.Context, uuid.UUID, string, string) (Object, error) {
@@ -74,6 +93,7 @@ func (f *fakePendingVersions) GetPending(_ context.Context, id uuid.UUID) (Pendi
 // real transition as the transitioner does.
 type fakeVersionPromoter struct {
 	changed    bool
+	replaced   *statemachine.ReplacedVersion
 	promoteErr error
 	promoted   []uuid.UUID
 	placed     *statemachine.Placement
@@ -81,18 +101,18 @@ type fakeVersionPromoter struct {
 	reasons    []statemachine.FailureReason
 }
 
-func (f *fakeVersionPromoter) PromoteVersionInTx(ctx context.Context, versionID uuid.UUID, placed *statemachine.Placement, _ string, _ int64, _, _ string, _ statemachine.Source, onPromoted func(context.Context, pgx.Tx) error) (bool, error) {
+func (f *fakeVersionPromoter) PromoteVersionInTx(ctx context.Context, versionID uuid.UUID, placed *statemachine.Placement, _ string, _ int64, _, _ string, _ statemachine.Source, onPromoted func(context.Context, pgx.Tx) error) (statemachine.VersionPromotion, error) {
 	f.promoted = append(f.promoted, versionID)
 	f.placed = placed
 	if f.promoteErr != nil {
-		return false, f.promoteErr
+		return statemachine.VersionPromotion{}, f.promoteErr
 	}
 	if f.changed && onPromoted != nil {
 		if err := onPromoted(ctx, nil); err != nil {
-			return false, err
+			return statemachine.VersionPromotion{}, err
 		}
 	}
-	return f.changed, nil
+	return statemachine.VersionPromotion{Changed: f.changed, Replaced: f.replaced}, nil
 }
 
 func (f *fakeVersionPromoter) DiscardVersion(_ context.Context, versionID uuid.UUID, reason statemachine.FailureReason) error {
@@ -208,6 +228,91 @@ func TestUploadObjectToATakenKeyRefusals(t *testing.T) {
 				t.Fatal("a refused upload registered a version or signed a URL")
 			}
 		})
+	}
+}
+
+// An upload with replace_existing to a taken key is a version marked to
+// replace in a bucket with versioning off; in one with versioning on it is
+// a plain new version. Without the flag, versioning off keeps the refusal.
+func TestUploadObjectReplaceExisting(t *testing.T) {
+	retained := time.Now().Add(time.Hour)
+	cases := []struct {
+		name         string
+		versioning   bool
+		replace      bool
+		setup        func(*uploadVersionFixture)
+		wantCode     connect.Code
+		wantReplaces bool
+	}{
+		{name: "versioning off, replacing", replace: true, wantReplaces: true},
+		{name: "versioning on, replacing", versioning: true, replace: true},
+		{name: "versioning off, not replacing", wantCode: connect.CodeAlreadyExists},
+		{name: "the object is in the trash", replace: true, wantCode: connect.CodeAlreadyExists,
+			setup: func(f *uploadVersionFixture) { f.repo.obj.State = statemachine.StateDeleted }},
+		{name: "an upload of the object in flight", replace: true, wantCode: connect.CodeAlreadyExists,
+			setup: func(f *uploadVersionFixture) { f.repo.obj.State = statemachine.StatePending }},
+		{name: "the caller may not delete the object", replace: true, wantCode: connect.CodePermissionDenied,
+			setup: func(f *uploadVersionFixture) { f.h.policy = denyingAuthorizer{deny: cedar.ActionDeleteObject} }},
+		{name: "under legal hold", replace: true, wantCode: connect.CodeFailedPrecondition,
+			setup: func(f *uploadVersionFixture) { f.repo.lock = ObjectLock{LegalHold: true} }},
+		{name: "under governance retention", replace: true, wantCode: connect.CodeFailedPrecondition,
+			setup: func(f *uploadVersionFixture) {
+				f.repo.lock = ObjectLock{Mode: LockModeGovernance, RetainUntil: &retained}
+			}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			st := &recordingUploadStorage{}
+			f := newUploadVersionFixture(t, st, tc.versioning)
+			if tc.setup != nil {
+				tc.setup(f)
+			}
+			in := versionUpload()
+			in.ReplaceExisting = tc.replace
+			_, err := f.h.UploadObject(f.ctx, in)
+			if tc.wantCode != 0 {
+				if got := connect.CodeOf(err); got != tc.wantCode {
+					t.Fatalf("code = %v (err %v), want %v", got, err, tc.wantCode)
+				}
+				if len(f.store.inserted) != 0 || st.put != nil {
+					t.Fatal("a refused upload registered a version or signed a URL")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("UploadObject: %v", err)
+			}
+			if len(f.store.inserted) != 1 || f.store.inserted[0].ReplacesCurrent != tc.wantReplaces {
+				t.Fatalf("registered %+v, want one version replacing %v", f.store.inserted, tc.wantReplaces)
+			}
+		})
+	}
+}
+
+// A completion whose promote replaced a version gives its bytes back to the
+// quota, after charging the new ones.
+func TestCompleteObjectCreditsTheReplacedVersion(t *testing.T) {
+	f := newUploadVersionFixture(t, headStorage{etag: "e2", size: 3}, false)
+	f.promoter.changed = true
+	f.promoter.replaced = &statemachine.ReplacedVersion{ObjectID: f.repo.obj.ObjectID, VersionID: uuid.NewV7(), SizeBytes: 9}
+	id := f.pendingVersionOf(f.repo.obj.ObjectID)
+	if _, err := f.complete(id.String()); err != nil {
+		t.Fatalf("CompleteObject: %v", err)
+	}
+	if len(f.quota.stored) != 1 || len(f.quota.credited) != 1 || f.quota.credited[0] != 9 {
+		t.Errorf("quota stored %v, credited %v; want the new bytes charged and the replaced 9 credited", f.quota.stored, f.quota.credited)
+	}
+}
+
+// A lock placed on the current version after the upload was signed refuses
+// its completion as FailedPrecondition, as the promote's delete refused it.
+func TestCompleteObjectRefusesAReplaceUnderALockPlacedSince(t *testing.T) {
+	f := newUploadVersionFixture(t, headStorage{etag: "e2", size: 3}, false)
+	f.promoter.promoteErr = fmt.Errorf("%w: under legal hold", statemachine.ErrVersionLocked)
+	id := f.pendingVersionOf(f.repo.obj.ObjectID)
+	_, err := f.complete(id.String())
+	if got := connect.CodeOf(err); got != connect.CodeFailedPrecondition {
+		t.Fatalf("code = %v (err %v), want FailedPrecondition", got, err)
 	}
 }
 

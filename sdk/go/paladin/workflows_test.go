@@ -188,6 +188,8 @@ type storage struct {
 	headersSeen map[string]string
 	hosts       []string
 	refuse      int // status every request is refused with; 0 none
+	// refuseNext is how many requests to refuse as busy before answering.
+	refuseNext int
 }
 
 func (s *storage) refuseWith(status int) {
@@ -207,6 +209,11 @@ func (s *storage) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.hosts = append(s.hosts, r.Host)
 	if s.refuse != 0 {
 		http.Error(w, "refused", s.refuse)
+		return
+	}
+	if s.refuseNext > 0 {
+		s.refuseNext--
+		http.Error(w, "SlowDown", http.StatusServiceUnavailable)
 		return
 	}
 	if s.redirectTo != "" {
@@ -258,6 +265,15 @@ type dataPlane struct {
 	described *datav1.Object
 	noURL     bool
 	lookedUp  []string // parent|key of every LookupObject
+	// version is the id UploadObject answers its upload as a new version
+	// by, when set; expiredURL answers it signed past its expiry.
+	version    string
+	expiredURL bool
+	// replaced records each upload's replace_existing; completedVersion
+	// each CompleteObject's version id, by object.
+	replaced         []bool
+	completedVersion map[string]string
+	replaceInitiated bool
 }
 
 func (d *dataPlane) signed(path string) *commonv1.PresignedUrl {
@@ -265,9 +281,16 @@ func (d *dataPlane) signed(path string) *commonv1.PresignedUrl {
 }
 
 func (d *dataPlane) UploadObject(_ context.Context, req *datav1.UploadObjectRequest) (*datav1.UploadObjectResponse, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.replaced = append(d.replaced, req.GetReplaceExisting())
 	name := req.GetParent() + "/objects/" + req.GetKey()
+	url := d.signed("/" + req.GetKey())
+	if d.expiredURL {
+		url.ExpiresAtRfc3339 = time.Now().Add(-time.Hour).Format(time.RFC3339)
+	}
 	return &datav1.UploadObjectResponse{
-		Object: &datav1.Object{Name: name}, UploadUrl: d.signed("/" + req.GetKey()),
+		Object: &datav1.Object{Name: name}, UploadUrl: url, VersionId: d.version,
 	}, nil
 }
 
@@ -276,6 +299,10 @@ func (d *dataPlane) CompleteObject(_ context.Context, req *datav1.CompleteObject
 	defer d.mu.Unlock()
 	d.completed[req.GetName()] = req.GetEtag()
 	d.checksums[req.GetName()] = req.GetChecksumValue()
+	if d.completedVersion == nil {
+		d.completedVersion = map[string]string{}
+	}
+	d.completedVersion[req.GetName()] = req.GetVersionId()
 	return &datav1.Object{Name: req.GetName()}, nil
 }
 
@@ -300,6 +327,9 @@ func (d *dataPlane) LookupObject(_ context.Context, req *datav1.LookupObjectRequ
 }
 
 func (d *dataPlane) InitiateMultipartUpload(_ context.Context, req *datav1.InitiateMultipartUploadRequest) (*datav1.InitiateMultipartUploadResponse, error) {
+	d.mu.Lock()
+	d.replaceInitiated = req.GetReplaceExisting()
+	d.mu.Unlock()
 	return &datav1.InitiateMultipartUploadResponse{
 		Object: &datav1.Object{Name: req.GetParent() + "/objects/" + req.GetKey()}, UploadId: "u1",
 		RecommendedPartSize: d.partSize,
@@ -379,6 +409,67 @@ func TestUploadAndDownloadASmallObject(t *testing.T) {
 	got, _ := io.ReadAll(r)
 	if !bytes.Equal(got, body) {
 		t.Errorf("downloaded %q, want %q", got, body)
+	}
+}
+
+// testVersion is the id the fake answers an upload as a new version by.
+const testVersion = "0190a3b2-7c4d-7e8f-9a0b-bbbbbbbbbbbb"
+
+// An upload the server answers as a new version — a key taken in a bucket
+// with versioning on, or replace_existing — is completed as that version,
+// and a retried PUT goes through the URL UploadObject signed: a version's is
+// never presigned again.
+func TestUploadCompletesTheVersionItWasAnsweredAs(t *testing.T) {
+	data, dp, st := newTransfer(t, 0)
+	dp.version = testVersion
+	st.refuseNext = 1
+	body := []byte("a new version")
+	in := paladin.UploadInput{
+		Parent: testParent, Key: "v.txt", ContentType: "text/plain", Size: int64(len(body)),
+		Body: bytes.NewReader(body), ReplaceExisting: true,
+	}
+	obj, err := paladin.Upload(context.Background(), data, in, paladin.UploadOptions{})
+	if err != nil {
+		t.Fatalf("Upload: %v", err)
+	}
+	if got := dp.completedVersion[obj.GetName()]; got != testVersion {
+		t.Errorf("CompleteObject named version %q, want %q", got, testVersion)
+	}
+	if len(dp.replaced) != 1 || !dp.replaced[0] {
+		t.Errorf("UploadObject got replace_existing %v, want one true", dp.replaced)
+	}
+	if got := st.blobs["/v.txt?"]; !bytes.Equal(got, body) {
+		t.Errorf("stored %q, want %q", got, body)
+	}
+}
+
+// A new version's URL past its expiry fails the upload: there is no URL to
+// retry through.
+func TestUploadOfAVersionFailsPastItsURL(t *testing.T) {
+	data, dp, _ := newTransfer(t, 0)
+	dp.version, dp.expiredURL = testVersion, true
+	body := []byte("too late")
+	_, err := paladin.Upload(context.Background(), data, paladin.UploadInput{
+		Parent: testParent, Key: "late.txt", ContentType: "text/plain", Size: int64(len(body)), Body: bytes.NewReader(body),
+	}, paladin.UploadOptions{})
+	if !errors.Is(err, paladin.ErrVersionURLExpired) {
+		t.Fatalf("Upload = %v, want ErrVersionURLExpired", err)
+	}
+}
+
+// A multipart upload asks to replace as a single one does.
+func TestUploadMultipartAsksToReplace(t *testing.T) {
+	const partSize = 6
+	data, dp, _ := newTransfer(t, partSize)
+	body := bytes.Repeat([]byte("p"), 2*partSize)
+	if _, err := paladin.Upload(context.Background(), data, paladin.UploadInput{
+		Parent: testParent, Key: "big.bin", ContentType: "application/octet-stream", Size: int64(len(body)),
+		Body: bytes.NewReader(body), ReplaceExisting: true,
+	}, paladin.UploadOptions{MultipartThreshold: partSize}); err != nil {
+		t.Fatalf("Upload: %v", err)
+	}
+	if !dp.replaceInitiated {
+		t.Error("InitiateMultipartUpload got no replace_existing")
 	}
 }
 

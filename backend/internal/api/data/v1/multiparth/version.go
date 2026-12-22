@@ -4,17 +4,22 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 	"uuid"
 
 	"connectrpc.com/connect/v2"
 	"github.com/jackc/pgx/v5"
 	"go.uber.org/zap"
 
+	"github.com/oleg-tkachuk/limes"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/apiutil"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
+	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/logger"
+	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
+	"github.com/oleg-tkachuk/paladin/sdk/go/paladin"
 )
 
 // A multipart upload to a key that already exists, in a bucket with
@@ -42,12 +47,15 @@ type VersionSessions interface {
 	// VersionChecksum reads the checksum of an AVAILABLE version:
 	// objecth.ErrVersionNotFound when there is none by that id.
 	VersionChecksum(ctx context.Context, versionID uuid.UUID) (string, error)
+	// CurrentLock reads the lock on the object's current version; a zero
+	// lock when it has none.
+	CurrentLock(ctx context.Context, tenantID, objectID uuid.UUID) (objecth.ObjectLock, error)
 }
 
 // VersionStateMachine is the slice of *statemachine.Transitioner that
 // promotes or discards a PENDING version.
 type VersionStateMachine interface {
-	PromoteVersionInTx(ctx context.Context, versionID uuid.UUID, placed *statemachine.Placement, etag string, sizeBytes int64, checksum, sequencer string, source statemachine.Source, onPromoted func(ctx context.Context, tx pgx.Tx) error) (bool, error)
+	PromoteVersionInTx(ctx context.Context, versionID uuid.UUID, placed *statemachine.Placement, etag string, sizeBytes int64, checksum, sequencer string, source statemachine.Source, onPromoted func(ctx context.Context, tx pgx.Tx) error) (statemachine.VersionPromotion, error)
 	DiscardVersion(ctx context.Context, versionID uuid.UUID, reason statemachine.FailureReason) error
 }
 
@@ -93,6 +101,11 @@ func (h *Handler) openVersionSession(ctx context.Context, args InitiateArgs, bac
 	if err := objecth.CheckVersionTarget(ctx, existing, meta, taken); err != nil {
 		return nil, err
 	}
+	if args.ReplaceExisting {
+		if err := h.authorizeReplace(ctx, args, existing, meta); err != nil {
+			return nil, err
+		}
+	}
 	versionID := uuid.NewV7()
 	if args.Path, err = objecth.NewObjectPath(args.TenantID, versionID, args.Key); err != nil {
 		return nil, apiutil.MapError(err)
@@ -114,8 +127,40 @@ func (h *Handler) openVersionSession(ctx context.Context, args InitiateArgs, bac
 	}
 	log.Info("multipart upload registered as a new version of the object",
 		zap.String("object_id", existing.ObjectID.String()), zap.String(logFieldVersionID, versionID.String()),
-		zap.String(logFieldUploadID, session.UploadID))
+		zap.String(logFieldUploadID, session.UploadID), zap.Bool(logFieldReplaces, args.ReplaceExisting))
 	return &session, nil
+}
+
+// logFieldReplaces says whether an upload replaces the object's bytes.
+const logFieldReplaces = "replaces_current"
+
+// authorizeReplace decides whether the caller may replace existing, whose
+// bytes the completion deletes for good, as objecth's single upload does:
+// a delete of the object, as a capability operation and as Cedar's
+// DeleteObject, and no lock in force on its current version.
+func (h *Handler) authorizeReplace(ctx context.Context, args InitiateArgs, existing objecth.Object, meta objecth.BucketMeta) error {
+	objectURI := paladin.ObjectResource(args.TenantID.String(), args.Collection, existing.Key)
+	if err := auth.AssertCapabilityOp(ctx, limes.OpDelete, objectURI); err != nil {
+		return err
+	}
+	// The resource is the object as it is, its tags included, as DeleteObject
+	// decides on it: a policy that forbids deleting a tagged object forbids
+	// replacing it.
+	p, _ := auth.PrincipalFromContext(ctx)
+	if err := apiutil.Decide(ctx, h.policy, apiutil.CedarPrincipal(p), cedar.ActionDeleteObject,
+		&cedar.Resource{
+			TenantID: args.TenantID, Collection: args.Collection, Key: existing.Key,
+			BackendID: meta.BackendID, BucketName: meta.BucketName,
+			SizeBytes: existing.SizeBytes, ContentType: existing.ContentType, Tags: existing.Tags,
+		},
+		cedar.RequestContext{SizeBytes: existing.SizeBytes, ContentType: existing.ContentType}); err != nil {
+		return err
+	}
+	lock, err := h.versionStore.CurrentLock(ctx, args.TenantID, existing.ObjectID)
+	if err != nil {
+		return rpcerr.New(connect.CodeInternal, fmt.Errorf("read the lock of the object a replace deletes: %w", err))
+	}
+	return objecth.CheckReplace(ctx, existing.ObjectID, lock, time.Now())
 }
 
 // recordVersionComposite is recordComposite's write for a version session.
@@ -155,7 +200,7 @@ func (h *Handler) versionNotPending(ctx context.Context, sess Session, composite
 // settle's promote is, since the store consumed the upload.
 func (h *Handler) settleVersion(ctx context.Context, sess Session, anchor objecth.Location, a assembled, uploadID string) (assembled, error) {
 	placed := &statemachine.Placement{BackendID: anchor.BackendID, Bucket: anchor.Bucket, Settled: true}
-	changed, err := h.versionSM.PromoteVersionInTx(ctx, sess.VersionID, placed, a.etag, a.size, "", "", statemachine.SourceRPC, nil)
+	promoted, err := h.versionSM.PromoteVersionInTx(ctx, sess.VersionID, placed, a.etag, a.size, "", "", statemachine.SourceRPC, nil)
 	if errors.Is(err, statemachine.ErrContentMismatch) {
 		return assembled{}, h.discardMismatchedVersion(ctx, sess, uploadID, err, anchor)
 	}
@@ -164,7 +209,8 @@ func (h *Handler) settleVersion(ctx context.Context, sess Session, anchor object
 			zap.String(logFieldUploadID, uploadID), zap.String(logFieldVersionID, sess.VersionID.String()), zap.Error(err))
 		return assembled{}, err
 	}
-	a.changed = changed
+	a.changed = promoted.Changed
+	a.replaced = promoted.Replaced
 	return a, nil
 }
 
@@ -196,6 +242,10 @@ func (h *Handler) afterVersionPromote(ctx context.Context, sess Session, a assem
 	if h.quota != nil {
 		objecth.LogSideEffect(ctx, objecth.EffectQuota, sess.ObjectID,
 			h.quota.OnVersionStored(ctx, sess.TenantID, sess.ObjectID, a.size))
+	}
+	if h.quota != nil && a.replaced != nil {
+		objecth.LogSideEffect(ctx, objecth.EffectQuota, sess.ObjectID,
+			h.quota.OnVersionDeleted(ctx, sess.TenantID, sess.ObjectID, a.replaced.SizeBytes))
 	}
 }
 

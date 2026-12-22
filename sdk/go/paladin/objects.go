@@ -39,11 +39,15 @@ const (
 
 // Errors from Upload.
 var (
-	ErrNoUploadURL  = errors.New("paladin: the server returned no upload URL")
-	ErrNoETag       = errors.New("paladin: storage returned no ETag for a part; it must expose the ETag header")
-	ErrUploadSize   = errors.New("paladin: upload size must not be negative")
-	ErrUploadBody   = errors.New("paladin: an upload needs exactly one of Body and Stream")
-	ErrTooManyParts = errors.New("paladin: the upload does not fit the parts a multipart upload holds")
+	ErrNoUploadURL = errors.New("paladin: the server returned no upload URL")
+	ErrNoETag      = errors.New("paladin: storage returned no ETag for a part; it must expose the ETag header")
+	ErrUploadSize  = errors.New("paladin: upload size must not be negative")
+	ErrUploadBody  = errors.New("paladin: an upload needs exactly one of Body and Stream")
+	// ErrVersionURLExpired is a retry of a new version's PUT past its URL's
+	// expiry: a version's URL is never presigned again, so the upload has to
+	// start over.
+	ErrVersionURLExpired = errors.New("paladin: the upload URL of the new version expired; upload again")
+	ErrTooManyParts      = errors.New("paladin: the upload does not fit the parts a multipart upload holds")
 )
 
 // UploadInput describes one object to upload, from exactly one of Body and
@@ -68,6 +72,12 @@ type UploadInput struct {
 	Stream   io.Reader
 	Metadata map[string]string
 	Tags     map[string]string
+	// ReplaceExisting replaces the object at Key in a bucket with versioning
+	// off: its bytes are deleted once the upload completes, so the caller
+	// must be allowed to delete it, and a version under retention or a
+	// legal hold refuses. A bucket with versioning on keeps them as an older
+	// version either way.
+	ReplaceExisting bool
 }
 
 // UploadOptions tune Upload; the zero value takes the defaults. The presigned
@@ -171,6 +181,7 @@ func uploadSingle(ctx context.Context, data *DataPlane, in UploadInput) (*datav1
 		Metadata:          in.Metadata,
 		Tags:              in.Tags,
 		Transport:         datav1.PresignTransport_PRESIGN_TRANSPORT_PUT,
+		ReplaceExisting:   in.ReplaceExisting,
 	})
 	if err != nil {
 		return nil, err
@@ -180,7 +191,11 @@ func uploadSingle(ctx context.Context, data *DataPlane, in UploadInput) (*datav1
 		return nil, ErrNoUploadURL
 	}
 	transfer := data.Transfer()
+	version := allocated.GetVersionId()
 	regenerate := func(ctx context.Context) (*commonv1.PresignedUrl, error) {
+		if version != "" {
+			return reuseVersionURL(url, time.Now())
+		}
 		resp, err := data.Presign.RegenerateUploadUrl(ctx, &datav1.RegenerateUploadUrlRequest{Name: object.GetName()})
 		if err != nil {
 			return nil, err
@@ -200,12 +215,23 @@ func uploadSingle(ctx context.Context, data *DataPlane, in UploadInput) (*datav1
 		return nil, err
 	}
 	done, err := data.Object.CompleteObject(ctx, &datav1.CompleteObjectRequest{
-		Name: object.GetName(), Etag: etag, ChecksumValue: sum,
+		Name: object.GetName(), VersionId: version, Etag: etag, ChecksumValue: sum,
 	})
 	if err != nil {
 		return nil, err
 	}
 	return done, nil
+}
+
+// reuseVersionURL is the URL a retry of a new version's PUT goes through:
+// the one UploadObject signed, while it is usable at now. RegenerateUploadUrl
+// presigns only an object still PENDING, never a version of one, and the
+// URL refuses an overwrite, so sending through it again is safe.
+func reuseVersionURL(signed *commonv1.PresignedUrl, now time.Time) (*commonv1.PresignedUrl, error) {
+	if !usable(signed, now) {
+		return nil, ErrVersionURLExpired
+	}
+	return signed, nil
 }
 
 func uploadMultipart(ctx context.Context, data *DataPlane, in UploadInput, opts UploadOptions) (_ *datav1.Object, err error) {
@@ -250,6 +276,7 @@ func openSession(ctx context.Context, data *DataPlane, in UploadInput, opts Uplo
 		ChecksumAlgorithm: commonv1.ChecksumAlgorithm_CHECKSUM_ALGORITHM_SHA256,
 		Metadata:          in.Metadata,
 		Tags:              in.Tags,
+		ReplaceExisting:   in.ReplaceExisting,
 	})
 	if err != nil {
 		return UploadSession{}, nil, err

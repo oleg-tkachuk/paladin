@@ -104,6 +104,12 @@ func BuildBackgroundJobs(deps *SharedDeps) []BackgroundJob {
 	}
 
 	if cfg.Worker.Jobs.Reconciler.Interval > 0 {
+		// The producer-only recorder the ingest uses: with storage ingest
+		// off, the reconciler is the only producer of paladin.object.uploaded
+		// for an explicit-mode upload, and of the version_deleted of a
+		// replacing upload it promotes (ADR-0054, stage 5c).
+		reconcilerEvents := worker.NewEventRecorder(l.Named("reconciler-events"))
+		smReaper.SetReplacedHook(worker.AnnounceReplacedVersion(reconcilerEvents))
 		// Reuse the SharedDeps S3 client; same default backend as listeners.
 		out = append(out, worker.NewReconcilerV2(
 			smReaper,
@@ -113,10 +119,7 @@ func BuildBackgroundJobs(deps *SharedDeps) []BackgroundJob {
 				PendingGraceTTL: cfg.Worker.Jobs.Reconciler.MinObjectAge,
 				SettleGrace:     cfg.Worker.Jobs.Reconciler.WriteSettleGrace,
 				BatchSize:       cfg.Worker.Jobs.Reconciler.BatchSize,
-				// The producer-only recorder the ingest uses: with storage
-				// ingest off, the reconciler is the only producer of
-				// paladin.object.uploaded for an explicit-mode upload.
-				Events: worker.NewEventRecorder(l.Named("reconciler-events")),
+				Events:          reconcilerEvents,
 			},
 			l.Named("reconciler"),
 		))

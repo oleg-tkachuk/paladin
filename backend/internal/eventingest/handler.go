@@ -80,7 +80,7 @@ type VersionLookup interface {
 // VersionPromoter is the slice of *statemachine.Transitioner that confirms a
 // PENDING version and makes it current.
 type VersionPromoter interface {
-	PromoteVersionInTx(ctx context.Context, versionID uuid.UUID, placed *statemachine.Placement, etag string, sizeBytes int64, checksum, sequencer string, source statemachine.Source, onPromoted func(ctx context.Context, tx pgx.Tx) error) (bool, error)
+	PromoteVersionInTx(ctx context.Context, versionID uuid.UUID, placed *statemachine.Placement, etag string, sizeBytes int64, checksum, sequencer string, source statemachine.Source, onPromoted func(ctx context.Context, tx pgx.Tx) error) (statemachine.VersionPromotion, error)
 }
 
 // Promoter is the slice of *statemachine.Transitioner the handler uses.

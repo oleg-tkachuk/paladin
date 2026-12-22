@@ -156,17 +156,18 @@ WHERE id = $1;
 -- naming any other inserts nothing (zero rows), so a version is never placed
 -- apart from the object's others while versions record no bucket of their
 -- own. An object that is not AVAILABLE, or one the session cannot see,
--- inserts nothing either.
+-- inserts nothing either. replaces_current marks an upload with
+-- replace_existing in a bucket with versioning off (migration 164).
 INSERT INTO object_versions (
     id, tenant_id, object_id, is_delete_marker, state,
     size_bytes, checksum_algorithm, checksum,
     content_type, metadata, tags, storage_key,
-    presign_expires_at, upload_bucket_id
+    presign_expires_at, upload_bucket_id, replaces_current
 )
 SELECT sqlc.arg('id'), o.tenant_id, o.id, false, 'PENDING',
        sqlc.arg('size_bytes'), sqlc.arg('checksum_algorithm'), sqlc.narg('checksum'),
        sqlc.arg('content_type'), sqlc.arg('metadata'), sqlc.arg('tags'), sqlc.arg('storage_key'),
-       sqlc.arg('presign_expires_at'), b.id
+       sqlc.arg('presign_expires_at'), b.id, sqlc.arg('replaces_current')
   FROM objects o
   JOIN buckets b           ON b.id = o.placement_bucket_id
   JOIN storage_backends sb ON sb.id = b.backend_id

@@ -487,8 +487,9 @@ type Querier interface {
 	// naming any other inserts nothing (zero rows), so a version is never placed
 	// apart from the object's others while versions record no bucket of their
 	// own. An object that is not AVAILABLE, or one the session cannot see,
-	// inserts nothing either.
-	InsertPendingObjectVersion(ctx context.Context, iD pgtype.UUID, sizeBytes *int64, checksumAlgorithm int16, checksum *string, contentType *string, metadata []byte, tags []byte, storageKey *string, presignExpiresAt pgtype.Timestamptz, objectID pgtype.UUID, uploadBackendName string, uploadBucketName string) (int64, error)
+	// inserts nothing either. replaces_current marks an upload with
+	// replace_existing in a bucket with versioning off (migration 164).
+	InsertPendingObjectVersion(ctx context.Context, iD pgtype.UUID, sizeBytes *int64, checksumAlgorithm int16, checksum *string, contentType *string, metadata []byte, tags []byte, storageKey *string, presignExpiresAt pgtype.Timestamptz, replacesCurrent bool, objectID pgtype.UUID, uploadBackendName string, uploadBucketName string) (int64, error)
 	// Purge debt: the retry handle for bytes whose DB row is already gone.
 	// See ADR-0017 and migrations/001_initial_schema.sql: storage_path is
 	// denormalised here because the object row is gone before the purge runs.

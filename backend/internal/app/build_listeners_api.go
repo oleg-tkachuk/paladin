@@ -260,6 +260,9 @@ func assembleDataMux(ctx context.Context, deps *SharedDeps, shared planeShared) 
 	// own transactions; the dispatcher pod fans them out (ADR-0044).
 	apiEvents := worker.NewEventRecorder(l.Named("api-event-dispatcher"))
 	objH.SetEventProducer(apiEvents)
+	// A replacing upload's promote announces the version it deleted
+	// (ADR-0054, stage 5c), on whichever data-plane path completes it.
+	deps.SM.SetReplacedHook(worker.AnnounceReplacedVersion(apiEvents))
 	objH.SetLogger(l.Named("objects"))
 	// Share links (ADR-0053), when features.share_links is on: nil otherwise.
 	shares, err := buildShareLinks(deps, storage.Object, apiEvents)

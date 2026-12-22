@@ -95,15 +95,17 @@ def begin_multipart(
     key: str = "",
     metadata: dict[str, str] | None = None,
     tags: dict[str, str] | None = None,
+    replace_existing: bool = False,
 ) -> UploadSession:
     """Reserve an object for ``size`` bytes and open a multipart upload on it,
     split as the server recommends: the session's ``part_size`` and
     ``total_parts`` are what the sender must slice the bytes into. Nothing is
     presigned yet — a part URL is signed for the part's checksum, which only
-    the holder of the bytes can compute."""
+    the holder of the bytes can compute. ``replace_existing`` replaces the
+    object at ``key``, as ``upload``'s does."""
     session = _session(
         data.multipart_upload.initiate_multipart_upload(
-            _initiate_request(parent, key, content_type, size, metadata, tags)
+            _initiate_request(parent, key, content_type, size, metadata, tags, replace_existing)
         )
     )
     if not _split(session):
@@ -167,11 +169,12 @@ async def abegin_multipart(
     key: str = "",
     metadata: dict[str, str] | None = None,
     tags: dict[str, str] | None = None,
+    replace_existing: bool = False,
 ) -> UploadSession:
     """``begin_multipart`` for the async clients."""
     session = _session(
         await data.multipart_upload.initiate_multipart_upload(
-            _initiate_request(parent, key, content_type, size, metadata, tags)
+            _initiate_request(parent, key, content_type, size, metadata, tags, replace_existing)
         )
     )
     if not _split(session):

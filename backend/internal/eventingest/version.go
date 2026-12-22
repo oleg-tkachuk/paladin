@@ -43,7 +43,7 @@ func (h *PromoteHandler) promoteVersion(ctx context.Context, logger *zap.Logger,
 	}
 	collection, key := row.CollectionName, row.ObjectPath
 	resourceName := h.objectResourceName(ctx, f.TenantID, collection, key)
-	changed, err := h.VersionPromoter.PromoteVersionInTx(ctx, versionID, placed,
+	promoted, err := h.VersionPromoter.PromoteVersionInTx(ctx, versionID, placed,
 		f.Etag, f.SizeBytes, "", f.Sequencer, statemachine.SourceEvent,
 		func(ctx context.Context, tx pgx.Tx) error {
 			return h.emitUploaded(ctx, tx, ev, resourceName, collection, key, objectID)
@@ -51,7 +51,8 @@ func (h *PromoteHandler) promoteVersion(ctx context.Context, logger *zap.Logger,
 	switch {
 	case errors.Is(err, statemachine.ErrContentMismatch),
 		errors.Is(err, statemachine.ErrObjectNotAvailable),
-		errors.Is(err, statemachine.ErrVersionPlacement):
+		errors.Is(err, statemachine.ErrVersionPlacement),
+		errors.Is(err, statemachine.ErrVersionLocked):
 		// Retrying cannot change it, and an event alone is no grounds to
 		// discard: the version stays PENDING, and the reconciler HEADs it
 		// once its URL has expired and settles it from the store's answer.
@@ -63,8 +64,9 @@ func (h *PromoteHandler) promoteVersion(ctx context.Context, logger *zap.Logger,
 	case err != nil:
 		return fmt.Errorf("promote version: %w", err)
 	}
-	logger.Info("version promote outcome", zap.Bool("changed", changed))
-	if changed {
+	logger.Info("version promote outcome",
+		zap.Bool("changed", promoted.Changed), zap.Bool("replaced", promoted.Replaced != nil))
+	if promoted.Changed {
 		h.record(ctx, logger, ev, actionObjectUploaded, resourceName, tenantID, objectID)
 	}
 	return nil

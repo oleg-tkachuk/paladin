@@ -31,14 +31,15 @@ func (s *MultipartServer) InitiateMultipartUpload(ctx context.Context, req *pb.I
 		return nil, badName(err)
 	}
 	sess, err := s.H.InitiateMultipartUpload(ctx, multiparth.InitiateArgs{
-		Collection:   collection,
-		Key:          m.GetKey(),
-		ContentType:  m.GetContentType(),
-		SizeHint:     m.GetSizeBytes(),
-		ChecksumAlgo: checksumAlgoStr(m.GetChecksumAlgorithm()),
-		Metadata:     m.GetMetadata(),
-		Tags:         m.GetTags(),
-		ExternalRef:  m.GetExternalRef(),
+		Collection:      collection,
+		Key:             m.GetKey(),
+		ContentType:     m.GetContentType(),
+		SizeHint:        m.GetSizeBytes(),
+		ChecksumAlgo:    checksumAlgoStr(m.GetChecksumAlgorithm()),
+		Metadata:        m.GetMetadata(),
+		Tags:            m.GetTags(),
+		ExternalRef:     m.GetExternalRef(),
+		ReplaceExisting: m.GetReplaceExisting(),
 	})
 	if err != nil {
 		return nil, err

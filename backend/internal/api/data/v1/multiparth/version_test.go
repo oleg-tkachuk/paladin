@@ -14,6 +14,7 @@ import (
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
+	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
 )
 
@@ -21,6 +22,8 @@ import (
 type fakeVersionStore struct {
 	taken    objecth.Object
 	takenErr error
+	// lock is the taken object's current version's lock.
+	lock objecth.ObjectLock
 	// initiateErr fails InitiateVersionSession.
 	initiateErr  error
 	lastInitiate struct {
@@ -65,6 +68,10 @@ func (f *fakeVersionStore) VersionChecksum(context.Context, uuid.UUID) (string, 
 	return f.checksum, f.checksumErr
 }
 
+func (f *fakeVersionStore) CurrentLock(context.Context, uuid.UUID, uuid.UUID) (objecth.ObjectLock, error) {
+	return f.lock, nil
+}
+
 // fakeVersionSM records what it was asked to promote or discard.
 type fakeVersionSM struct {
 	promoteErr     error
@@ -76,12 +83,12 @@ type fakeVersionSM struct {
 	promoteHookSet bool
 }
 
-func (f *fakeVersionSM) PromoteVersionInTx(_ context.Context, versionID uuid.UUID, placed *statemachine.Placement, _ string, _ int64, _, _ string, _ statemachine.Source, onPromoted func(context.Context, pgx.Tx) error) (bool, error) {
+func (f *fakeVersionSM) PromoteVersionInTx(_ context.Context, versionID uuid.UUID, placed *statemachine.Placement, _ string, _ int64, _, _ string, _ statemachine.Source, onPromoted func(context.Context, pgx.Tx) error) (statemachine.VersionPromotion, error) {
 	f.promoted, f.placed, f.promoteHookSet = versionID, placed, onPromoted != nil
 	if f.promoteErr != nil {
-		return false, f.promoteErr
+		return statemachine.VersionPromotion{}, f.promoteErr
 	}
-	return !f.unchanged, nil
+	return statemachine.VersionPromotion{Changed: !f.unchanged}, nil
 }
 
 func (f *fakeVersionSM) DiscardVersion(_ context.Context, versionID uuid.UUID, reason statemachine.FailureReason) error {
@@ -364,5 +371,65 @@ func TestAVersionSessionWithoutTheVersionPath(t *testing.T) {
 	wantCode(t, h.AbortMultipartUpload(authedCtx(tid), "up-1", SessionRef{}), connect.CodeInternal)
 	if len(storage.paths) != 0 {
 		t.Fatalf("storage calls %v", storage.paths)
+	}
+}
+
+// denyDelete allows every action but DeleteObject; with tag set, only the
+// delete of an object carrying that tag.
+type denyDelete struct{ tag string }
+
+func (d denyDelete) IsAuthorized(_ context.Context, _ *cedar.Principal, action cedar.Action, r *cedar.Resource, _ cedar.RequestContext) (cedar.Decision, error) {
+	if action != cedar.ActionDeleteObject {
+		return cedar.DecisionAllow, nil
+	}
+	if _, tagged := r.Tags[d.tag]; d.tag == "" || tagged {
+		return cedar.DecisionDeny, nil
+	}
+	return cedar.DecisionAllow, nil
+}
+
+// testProtectedTag is the tag a policy forbids deleting an object by.
+const testProtectedTag = "protected"
+
+// A multipart upload with replace_existing to a taken key in a bucket with
+// versioning off opens a version session marked to replace, once the
+// caller may delete the object and no lock holds its current version; in a
+// versioned bucket the mark is cleared, since the upload adds a version.
+func TestInitiateReplaceExisting(t *testing.T) {
+	tid := uuid.New()
+	base := InitiateArgs{Collection: "photos", Key: "cat.jpg", ContentType: "image/jpeg", SizeHint: testObjectSize, ReplaceExisting: true}
+	for name, tc := range map[string]struct {
+		versioning   bool
+		authz        cedar.Authorizer
+		lock         objecth.ObjectLock
+		tags         map[string]string
+		want         connect.Code
+		wantReplaces bool
+	}{
+		"a tag the delete is forbidden on":     {authz: denyDelete{tag: testProtectedTag}, tags: map[string]string{testProtectedTag: "yes"}, want: connect.CodePermissionDenied},
+		"a tag the delete is not forbidden on": {authz: denyDelete{tag: testProtectedTag}, tags: map[string]string{"other": "yes"}, wantReplaces: true},
+		"versioning off":                       {authz: allow(), wantReplaces: true},
+		"versioning on":                        {versioning: true, authz: allow()},
+		"may not delete":                       {authz: denyDelete{}, want: connect.CodePermissionDenied},
+		"current version held":                 {authz: allow(), lock: objecth.ObjectLock{LegalHold: true}, want: connect.CodeFailedPrecondition},
+	} {
+		t.Run(name, func(t *testing.T) {
+			taken := availableAt(testSessionBackend, testSessionBucket)
+			taken.Tags = tc.tags
+			store := &fakeVersionStore{taken: taken, lock: tc.lock}
+			h := newHandler(takenKeyRepo(tc.versioning), &fakeStorage{}, tc.authz)
+			h.SetVersionSessions(store, &fakeVersionSM{}, nil)
+			_, err := h.InitiateMultipartUpload(authedCtx(tid), base)
+			if tc.want != 0 {
+				wantCode(t, err, tc.want)
+				return
+			}
+			if err != nil {
+				t.Fatalf("initiate: %v", err)
+			}
+			if store.lastInitiate.args.ReplaceExisting != tc.wantReplaces {
+				t.Fatalf("version session replaces %v, want %v", store.lastInitiate.args.ReplaceExisting, tc.wantReplaces)
+			}
+		})
 	}
 }

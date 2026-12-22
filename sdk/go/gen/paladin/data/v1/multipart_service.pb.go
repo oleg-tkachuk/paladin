@@ -40,8 +40,12 @@ type InitiateMultipartUploadRequest struct {
 	// request if both are set and disagree. A repeat with the same key
 	// replays the first response instead of re-executing.
 	IdempotencyKey string `protobuf:"bytes,9,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Replace the object at key, in a bucket with versioning off, as
+	// UploadObjectRequest.replace_existing does: the completion deletes the
+	// bytes the object had.
+	ReplaceExisting bool `protobuf:"varint,10,opt,name=replace_existing,json=replaceExisting,proto3" json:"replace_existing,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *InitiateMultipartUploadRequest) Reset() {
@@ -135,6 +139,13 @@ func (x *InitiateMultipartUploadRequest) GetIdempotencyKey() string {
 		return x.IdempotencyKey
 	}
 	return ""
+}
+
+func (x *InitiateMultipartUploadRequest) GetReplaceExisting() bool {
+	if x != nil {
+		return x.ReplaceExisting
+	}
+	return false
 }
 
 type InitiateMultipartUploadResponse struct {
@@ -593,7 +604,7 @@ var File_paladin_data_v1_multipart_service_proto protoreflect.FileDescriptor
 
 const file_paladin_data_v1_multipart_service_proto_rawDesc = "" +
 	"\n" +
-	"'paladin/data/v1/multipart_service.proto\x12\x0fpaladin.data.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\"paladin/common/v1/pagination.proto\x1a paladin/common/v1/resource.proto\x1a\x1bpaladin/data/v1/types.proto\"\xf4\x04\n" +
+	"'paladin/data/v1/multipart_service.proto\x12\x0fpaladin.data.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\"paladin/common/v1/pagination.proto\x1a paladin/common/v1/resource.proto\x1a\x1bpaladin/data/v1/types.proto\"\x9f\x05\n" +
 	"\x1eInitiateMultipartUploadRequest\x12\x1f\n" +
 	"\x06parent\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06parent\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12*\n" +
@@ -605,7 +616,9 @@ const file_paladin_data_v1_multipart_service_proto_rawDesc = "" +
 	"\bmetadata\x18\x06 \x03(\v2=.paladin.data.v1.InitiateMultipartUploadRequest.MetadataEntryR\bmetadata\x12M\n" +
 	"\x04tags\x18\a \x03(\v29.paladin.data.v1.InitiateMultipartUploadRequest.TagsEntryR\x04tags\x12!\n" +
 	"\fexternal_ref\x18\b \x01(\tR\vexternalRef\x12'\n" +
-	"\x0fidempotency_key\x18\t \x01(\tR\x0eidempotencyKey\x1a;\n" +
+	"\x0fidempotency_key\x18\t \x01(\tR\x0eidempotencyKey\x12)\n" +
+	"\x10replace_existing\x18\n" +
+	" \x01(\bR\x0freplaceExisting\x1a;\n" +
 	"\rMetadataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a7\n" +

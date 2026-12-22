@@ -14,7 +14,7 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 DESCRIPTOR: _descriptor.FileDescriptor
 
 class InitiateMultipartUploadRequest(_message.Message):
-    __slots__ = ("parent", "key", "content_type", "size_bytes", "checksum_algorithm", "metadata", "tags", "external_ref", "idempotency_key")
+    __slots__ = ("parent", "key", "content_type", "size_bytes", "checksum_algorithm", "metadata", "tags", "external_ref", "idempotency_key", "replace_existing")
     class MetadataEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -38,6 +38,7 @@ class InitiateMultipartUploadRequest(_message.Message):
     TAGS_FIELD_NUMBER: _ClassVar[int]
     EXTERNAL_REF_FIELD_NUMBER: _ClassVar[int]
     IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
+    REPLACE_EXISTING_FIELD_NUMBER: _ClassVar[int]
     parent: str
     key: str
     content_type: str
@@ -47,7 +48,8 @@ class InitiateMultipartUploadRequest(_message.Message):
     tags: _containers.ScalarMap[str, str]
     external_ref: str
     idempotency_key: str
-    def __init__(self, parent: _Optional[str] = ..., key: _Optional[str] = ..., content_type: _Optional[str] = ..., size_bytes: _Optional[int] = ..., checksum_algorithm: _Optional[_Union[_resource_pb2.ChecksumAlgorithm, str]] = ..., metadata: _Optional[_Mapping[str, str]] = ..., tags: _Optional[_Mapping[str, str]] = ..., external_ref: _Optional[str] = ..., idempotency_key: _Optional[str] = ...) -> None: ...
+    replace_existing: bool
+    def __init__(self, parent: _Optional[str] = ..., key: _Optional[str] = ..., content_type: _Optional[str] = ..., size_bytes: _Optional[int] = ..., checksum_algorithm: _Optional[_Union[_resource_pb2.ChecksumAlgorithm, str]] = ..., metadata: _Optional[_Mapping[str, str]] = ..., tags: _Optional[_Mapping[str, str]] = ..., external_ref: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., replace_existing: _Optional[bool] = ...) -> None: ...
 
 class InitiateMultipartUploadResponse(_message.Message):
     __slots__ = ("object", "upload_id", "recommended_part_size", "total_parts")
