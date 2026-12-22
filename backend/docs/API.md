@@ -198,8 +198,10 @@ object's current version and returns the link's URL once, on
 `share.public_url`; the server keeps only a hash of its secret.
 `GetShareLink` and `ListShareLinks` never return it. A link is named
 `tenants/{tenant}/shareLinks/{id}` and is `ACTIVE`, `EXPIRED`, `EXHAUSTED`,
-`REVOKED` or `ORPHANED` (the object changed or went away since the link was
-made). A capability caller needs the `share` op to create or revoke one, and
+`REVOKED` or `ORPHANED` (its version was deleted, its object went to the
+trash or was tainted). A link serves the version it was made on: after a
+newer version becomes current it keeps serving that one, and
+`ShareLink.version_current` turns false. A capability caller needs the `share` op to create or revoke one, and
 a link can do no more than the caller could: its TTL and source networks are
 cut to the caller's.
 

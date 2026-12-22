@@ -404,10 +404,10 @@ the same commit. Treat this file like a runtime invariant.
   - ~~A permanent delete, a tenant purge and a storage migration cover every
     version's key.~~ Done in stages 2a and 4b.
   - ~~A replica follows the version its object reads as.~~ Done in stage 5a.
-  - Share links redeem their pinned version (5b), an unversioned bucket
-    takes `replace_existing` (5c), the console downloads, restores and
-    deletes versions (5d), and `backend/docs/API.md` drops its "still
-    planned" note.
+  - ~~Share links redeem their pinned version.~~ Done in stage 5b.
+  - An unversioned bucket takes `replace_existing` (5c), the console
+    downloads, restores and deletes versions (5d), and
+    `backend/docs/API.md` drops its "still planned" note.
   - No data migration: the dev cluster's data may be wiped.
 - **Blockers:** none.
 
@@ -433,10 +433,6 @@ the same commit. Treat this file like a runtime invariant.
 - **Reason:** ADR-0053 shipped behind `features.share_links` with a few
   parts narrowed to what the code under it does today.
 - **Definition of Done:**
-  - A link survives an overwrite of its object: once versions keep their own
-    bytes (the entry above), redemption presigns the pinned version instead
-    of marking the link `ORPHANED` when `current_version_id` or
-    `bytes_written_at` moved.
   - Tests pin the acceptance criteria left unticked in
     [specs/005](specs/005-share-links/spec.md#acceptance-criteria): revocation
     seen with no wait on another replica, the 410 for an expired link,
@@ -446,7 +442,7 @@ the same commit. Treat this file like a runtime invariant.
     `share` op refusing creation, one audit row and one charge per redemption
     with the secret in no log line, and ARCHITECTURE.md's storage calls naming
     the share host.
-- **Blockers:** versioned bytes, for the overwrite part only.
+- **Blockers:** none.
 
 ### Public collections on a store without bucket policies
 

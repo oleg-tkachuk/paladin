@@ -53,7 +53,11 @@ an IP range caveat, revocation with cascade, and a usage counter.
 7. **A link pins its object version.** It pins Paladin's version id, not the
    store's ETag, which can change when an object moves between stores. A
    deleted or tainted version, or an overwrite on an unversioned collection,
-   makes the link `ORPHANED` and answers 410.
+   makes the link `ORPHANED` and answers 410. Since
+   [ADR-0054](0054-every-object-version-owns-its-bytes.md) (stage 5b) a
+   redemption presigns the pinned version's own key, so the link keeps
+   serving it after a newer version becomes current; an object in the trash
+   orphans it, and a restore does not revive it.
 8. **Agents cannot mint links by default.** The MCP bridge offers list and
    revoke; create stays in the admin profile.
 
