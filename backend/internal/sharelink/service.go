@@ -52,6 +52,10 @@ type Link struct {
 	Disposition        string
 	Note               string
 	RevokeReason       string
+	// VersionCurrent reports whether the object still reads as the version
+	// the link serves; a link keeps serving its version after a newer one
+	// becomes current (ADR-0054).
+	VersionCurrent bool
 	Marks
 }
 
@@ -88,7 +92,27 @@ type Cursor struct {
 	ID        uuid.UUID
 }
 
+// PinnedVersion is what the store found of the version a link pinned.
+type PinnedVersion int
+
+const (
+	// VersionNotAsked: the read named no version, as a link made on an
+	// object written before versions, or a link's creation, does.
+	VersionNotAsked PinnedVersion = iota
+	// VersionWithBytes: the version is AVAILABLE with a key of its own,
+	// which StorageKey then names (ADR-0054).
+	VersionWithBytes
+	// VersionWithoutKey: the version is AVAILABLE but was recorded before
+	// versions had keys, so its bytes are only where the object's are.
+	VersionWithoutKey
+	// VersionGone: the version was deleted, or is not one of the object's
+	// versions with bytes.
+	VersionGone
+)
+
 // PinnedObject is the object a redemption checks its link's pin against.
+// For a version with bytes of its own, ContentType, SizeBytes and StorageKey
+// are that version's; otherwise the object's current ones.
 type PinnedObject struct {
 	Available        bool
 	Tainted          bool
@@ -99,12 +123,24 @@ type PinnedObject struct {
 	CollectionID     uuid.UUID
 	Collection       string
 	Key              string
+	Version          PinnedVersion
+	// StorageKey is where the bytes the link serves are.
+	StorageKey string
 }
 
-// Serves reports whether obj still holds the bytes l was made for.
+// Serves reports whether obj still holds the bytes l was made for. A link
+// serves its pinned version while that version keeps its bytes, whichever
+// version the object reads as (ADR-0054, decision 12); an object in the
+// trash or tainted serves nothing. A link with no version of its own to
+// serve keeps the first cut's rule: the object must still read as the
+// version and the bytes the link was made on.
 func (l Link) Serves(obj PinnedObject) bool {
 	switch {
 	case !obj.Available, obj.Tainted:
+		return false
+	case obj.Version == VersionWithBytes:
+		return true
+	case obj.Version == VersionGone:
 		return false
 	case l.VersionID != uuid.Nil() && obj.CurrentVersionID != l.VersionID:
 		return false
@@ -145,7 +181,9 @@ type Store interface {
 	// LinkTenant reads before any tenant is known; ok is false for no such
 	// link.
 	LinkTenant(ctx context.Context, id uuid.UUID) (uuid.UUID, bool, error)
-	PinnedObject(ctx context.Context, objectID uuid.UUID) (PinnedObject, bool, error)
+	// PinnedObject reads the object, and its version versionID unless that
+	// is uuid.Nil().
+	PinnedObject(ctx context.Context, objectID, versionID uuid.UUID) (PinnedObject, bool, error)
 	InsertSession(ctx context.Context, s Session) error
 	LiveSession(ctx context.Context, linkID uuid.UUID, hash Hash, now time.Time) (bool, error)
 }
@@ -316,7 +354,8 @@ func (s *Service) Create(ctx context.Context, obj Object, by Creator, req Reques
 	l := Link{
 		ID: id, TenantID: obj.TenantID, CollectionID: obj.CollectionID, Collection: obj.Collection,
 		ObjectID: obj.ID, ObjectKey: obj.Key, VersionID: obj.VersionID, BytesWrittenAt: obj.BytesWrittenAt,
-		CapabilityID: capID, RootCapabilityID: root.CapabilityID, ParentCapabilityID: parent,
+		VersionCurrent: true,
+		CapabilityID:   capID, RootCapabilityID: root.CapabilityID, ParentCapabilityID: parent,
 		SecretHash: hash[:], CreatedBy: by.Subject, CreatedAt: now,
 		MaxDownloads: req.MaxDownloads, SourceIPCIDR: req.SourceIPCIDR,
 		Disposition: req.Disposition, Note: req.Note,

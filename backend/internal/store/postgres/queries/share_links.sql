@@ -38,7 +38,8 @@ INSERT INTO share_links (
 SELECT share_link_tenant(sqlc.arg('id'))::uuid AS tenant_id;
 
 -- name: GetShareLink :one
-SELECT l.*, c.name AS collection_name, o.path AS object_path
+SELECT l.*, c.name AS collection_name, o.path AS object_path,
+       o.current_version_id AS object_current_version_id
 FROM   share_links l
 JOIN   collections c ON c.id = l.collection_id
 JOIN   objects o     ON o.id = l.object_id
@@ -47,7 +48,8 @@ WHERE  l.id = sqlc.arg('id');
 -- name: ListShareLinks :many
 -- Newest first, keyset on (created_at, id). Each state filter is optional;
 -- any_state keeps all.
-SELECT l.*, c.name AS collection_name, o.path AS object_path
+SELECT l.*, c.name AS collection_name, o.path AS object_path,
+       o.current_version_id AS object_current_version_id
 FROM   share_links l
 JOIN   collections c ON c.id = l.collection_id
 JOIN   objects o     ON o.id = l.object_id
@@ -110,12 +112,18 @@ WHERE  id = sqlc.arg('id') AND exhausted_at IS NULL
 RETURNING true AS marked;
 
 -- name: ShareLinkObject :one
--- What a redemption checks the pinned object against: still there, still
--- the version and the bytes the link was made for, not tainted.
+-- What a redemption checks the pinned object against: still there, not
+-- tainted, and the pinned version if it asks for one, found only while
+-- that version is AVAILABLE with bytes (ADR-0054).
 SELECT o.state, o.current_version_id, o.bytes_written_at, o.taint, o.collection_id,
-       o.content_type, o.size_bytes, o.path, c.name AS collection_name
+       o.content_type, o.size_bytes, o.path, o.storage_key, c.name AS collection_name,
+       v.id AS pinned_version_id, v.storage_key AS pinned_storage_key,
+       v.size_bytes AS pinned_size_bytes, v.content_type AS pinned_content_type
 FROM   objects o
 JOIN   collections c ON c.id = o.collection_id
+LEFT JOIN object_versions v
+       ON v.id = sqlc.narg('version_id') AND v.object_id = o.id
+      AND v.state = 'AVAILABLE' AND NOT v.is_delete_marker
 WHERE  o.id = sqlc.arg('object_id');
 
 -- name: InsertShareLinkSession :exec

@@ -52,9 +52,20 @@ type Redemption struct {
 	At        time.Time
 }
 
-// Presigner signs a GET of an object's bytes.
+// Presigner signs a GET of an object's bytes at one of its keys: the
+// current version's or another version's.
 type Presigner interface {
-	PresignGet(ctx context.Context, tenantID uuid.UUID, collection string, objectID uuid.UUID, ttl time.Duration, disposition string) (string, error)
+	PresignGet(ctx context.Context, get PresignedGet) (string, error)
+}
+
+// PresignedGet is the GET a redemption signs.
+type PresignedGet struct {
+	TenantID    uuid.UUID
+	Collection  string
+	ObjectID    uuid.UUID
+	StorageKey  string
+	TTL         time.Duration
+	Disposition string
 }
 
 // RedeemDeps are what a redemption reads and writes beside the service.
@@ -229,7 +240,7 @@ func (h *Redeemer) serve(w http.ResponseWriter, r *http.Request, rec *Redemption
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return OutcomeForbidden
 	}
-	obj, found, err := h.svc.store.PinnedObject(ctx, l.ObjectID)
+	obj, found, err := h.svc.store.PinnedObject(ctx, l.ObjectID, l.VersionID)
 	if err != nil {
 		return h.failed(w, "read pinned object", err)
 	}
@@ -387,8 +398,10 @@ func (h *Redeemer) exhausted(ctx context.Context, l Link) {
 
 func (h *Redeemer) presign(ctx context.Context, l Link, obj PinnedObject) (string, error) {
 	disposition := ContentDisposition(l.Disposition, l.ObjectKey, obj.ContentType)
-	return h.deps.Presign.PresignGet(ctx, l.TenantID, l.Collection, l.ObjectID,
-		h.svc.limits.RedirectTTLFor(obj.SizeBytes), disposition)
+	return h.deps.Presign.PresignGet(ctx, PresignedGet{
+		TenantID: l.TenantID, Collection: l.Collection, ObjectID: l.ObjectID, StorageKey: obj.StorageKey,
+		TTL: h.svc.limits.RedirectTTLFor(obj.SizeBytes), Disposition: disposition,
+	})
 }
 
 func (h *Redeemer) redirect(ctx context.Context, w http.ResponseWriter, l Link, obj PinnedObject, outcome string) string {

@@ -39,7 +39,7 @@ SHARE_LINK_CONTENT_DISPOSITION_ATTACHMENT: ShareLinkContentDisposition
 SHARE_LINK_CONTENT_DISPOSITION_INLINE: ShareLinkContentDisposition
 
 class ShareLink(_message.Message):
-    __slots__ = ("name", "object", "version_id", "created_by", "create_time", "expire_time", "max_downloads", "downloads", "state", "revoke_time", "revoke_reason", "note", "content_disposition", "source_ip_cidr")
+    __slots__ = ("name", "object", "version_id", "created_by", "create_time", "expire_time", "max_downloads", "downloads", "state", "revoke_time", "revoke_reason", "note", "content_disposition", "source_ip_cidr", "version_current")
     NAME_FIELD_NUMBER: _ClassVar[int]
     OBJECT_FIELD_NUMBER: _ClassVar[int]
     VERSION_ID_FIELD_NUMBER: _ClassVar[int]
@@ -54,6 +54,7 @@ class ShareLink(_message.Message):
     NOTE_FIELD_NUMBER: _ClassVar[int]
     CONTENT_DISPOSITION_FIELD_NUMBER: _ClassVar[int]
     SOURCE_IP_CIDR_FIELD_NUMBER: _ClassVar[int]
+    VERSION_CURRENT_FIELD_NUMBER: _ClassVar[int]
     name: str
     object: str
     version_id: str
@@ -68,7 +69,8 @@ class ShareLink(_message.Message):
     note: str
     content_disposition: ShareLinkContentDisposition
     source_ip_cidr: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, name: _Optional[str] = ..., object: _Optional[str] = ..., version_id: _Optional[str] = ..., created_by: _Optional[str] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., expire_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., max_downloads: _Optional[int] = ..., downloads: _Optional[int] = ..., state: _Optional[_Union[ShareLinkState, str]] = ..., revoke_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., revoke_reason: _Optional[str] = ..., note: _Optional[str] = ..., content_disposition: _Optional[_Union[ShareLinkContentDisposition, str]] = ..., source_ip_cidr: _Optional[_Iterable[str]] = ...) -> None: ...
+    version_current: bool
+    def __init__(self, name: _Optional[str] = ..., object: _Optional[str] = ..., version_id: _Optional[str] = ..., created_by: _Optional[str] = ..., create_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., expire_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., max_downloads: _Optional[int] = ..., downloads: _Optional[int] = ..., state: _Optional[_Union[ShareLinkState, str]] = ..., revoke_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., revoke_reason: _Optional[str] = ..., note: _Optional[str] = ..., content_disposition: _Optional[_Union[ShareLinkContentDisposition, str]] = ..., source_ip_cidr: _Optional[_Iterable[str]] = ..., version_current: _Optional[bool] = ...) -> None: ...
 
 class CreateShareLinkRequest(_message.Message):
     __slots__ = ("object", "ttl", "max_downloads", "unlimited_downloads", "source_ip_cidr", "content_disposition", "note")

@@ -26,6 +26,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
 	"go.uber.org/zap"
@@ -112,13 +113,17 @@ func startShareS3(t *testing.T) string {
 // sharePlane is the API role with share links on, over one tenant holding
 // one stored object.
 type sharePlane struct {
-	srv    *httptest.Server
-	deps   *app.SharedDeps
-	links  paladindatav1connect.ShareLinkServiceClient
-	token  string
-	tenant uuid.UUID
-	object string
-	body   []byte
+	srv   *httptest.Server
+	deps  *app.SharedDeps
+	links paladindatav1connect.ShareLinkServiceClient
+	// objects is the data plane's ObjectService, for a test that writes
+	// versions through it.
+	objects paladindatav1connect.ObjectServiceClient
+	pool    *pgxpool.Pool
+	token   string
+	tenant  uuid.UUID
+	object  string
+	body    []byte
 }
 
 func newSharePlane(t *testing.T, mutate func(*config.Config)) *sharePlane {
@@ -140,7 +145,7 @@ func newSharePlane(t *testing.T, mutate func(*config.Config)) *sharePlane {
 		mutate(&cfg)
 	}
 
-	p := &sharePlane{tenant: mustCreateTenant(t, h.PoolMigrate, "share-links")}
+	p := &sharePlane{tenant: mustCreateTenant(t, h.PoolMigrate, "share-links"), pool: h.PoolMigrate}
 	mustCreateCollection(t, h.PoolMigrate, p.tenant, shareCollection)
 	objID := mustInsertAvailableObject(t, h.PoolMigrate, p.tenant, shareCollection, shareKey)
 	p.object = fmt.Sprintf("tenants/%s/collections/%s/objects/%s", p.tenant, shareCollection, objID)
@@ -165,7 +170,9 @@ func newSharePlane(t *testing.T, mutate func(*config.Config)) *sharePlane {
 	p.srv = httptest.NewServer(dataMux)
 	t.Cleanup(p.srv.Close)
 	p.token = mintData(t, cfg, wiringKeys(t, cfg), p.tenant)
-	p.links = paladindatav1connect.NewShareLinkServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, p.srv.URL)))
+	client := connect.NewClient(connecthttp.NewTransport(http.DefaultClient, p.srv.URL))
+	p.links = paladindatav1connect.NewShareLinkServiceClient(client)
+	p.objects = paladindatav1connect.NewObjectServiceClient(client)
 	return p
 }
 
@@ -218,9 +225,15 @@ func (p *sharePlane) call(ctx context.Context) context.Context {
 // the path it is redeemed at.
 func (p *sharePlane) create(t *testing.T, downloads int64) (*pbdata.ShareLink, string) {
 	t.Helper()
+	return p.createOn(t, p.object, downloads)
+}
+
+// createOn makes a link on object, the given number of downloads long.
+func (p *sharePlane) createOn(t *testing.T, object string, downloads int64) (*pbdata.ShareLink, string) {
+	t.Helper()
 	ctx := withIdempotencyKey(p.call(context.Background()), uuid.NewV7().String())
 	resp, err := p.links.CreateShareLink(ctx, &pbdata.CreateShareLinkRequest{
-		Object: p.object, Ttl: durationpb.New(time.Hour),
+		Object: object, Ttl: durationpb.New(time.Hour),
 		DownloadCeiling: &pbdata.CreateShareLinkRequest_MaxDownloads{MaxDownloads: downloads},
 	})
 	if err != nil {

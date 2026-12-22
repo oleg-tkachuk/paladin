@@ -1241,9 +1241,10 @@ type Querier interface {
 	// A failed migration's passes stop: nothing of the tenant held the target
 	// past settle_after. Its state stays failed, retryable as before.
 	SettleStorageMigration(ctx context.Context, tenantID pgtype.UUID, fromState string, attempts int32) (int64, error)
-	// What a redemption checks the pinned object against: still there, still
-	// the version and the bytes the link was made for, not tainted.
-	ShareLinkObject(ctx context.Context, objectID pgtype.UUID) (ShareLinkObjectRow, error)
+	// What a redemption checks the pinned object against: still there, not
+	// tainted, and the pinned version if it asks for one, found only while
+	// that version is AVAILABLE with bytes (ADR-0054).
+	ShareLinkObject(ctx context.Context, versionID pgtype.UUID, objectID pgtype.UUID) (ShareLinkObjectRow, error)
 	// Reached before any tenant is known, by a redemption: the tenant of one
 	// link, through a SECURITY DEFINER function (151). NULL for no such link.
 	ShareLinkTenant(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error)
