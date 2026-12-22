@@ -98,15 +98,16 @@ func rpc(w http.ResponseWriter, r *http.Request) {
 }
 
 // session runs every call whatever its Origin (session-csrf), and signs in
-// with a cookie any script, plain HTTP and cross-site request can use
-// (session-cookie).
+// with a cookie a cross-site request carries and a sibling subdomain can set
+// (session-cookie). HttpOnly and Secure are set because CodeQL reports a
+// cookie without them, and the template needs only one flaw to match.
 func session(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
 	if r.URL.Path == "/session/login" {
-		http.SetCookie(w, &http.Cookie{Name: "paladin_session", Value: "flawed", Path: "/"}) // #nosec G124 -- the missing flags are the flaw session-cookie looks for
+		http.SetCookie(w, &http.Cookie{Name: "paladin_session", Value: "flawed", Path: "/", HttpOnly: true, Secure: true}) // #nosec G124 -- the missing SameSite is a flaw session-cookie looks for
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_, _ = w.Write([]byte(`{}`))
