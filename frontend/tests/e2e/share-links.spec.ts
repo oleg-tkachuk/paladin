@@ -15,6 +15,7 @@ import {
   seedAdminTenantID,
   seedObject,
   seedPhysicalBucket,
+  seedVersionedPhysicalBucket,
 } from "./fixtures/seed";
 
 const DATA_URL = process.env.PALADIN_E2E_DATA_URL ?? "http://localhost:8083";
@@ -81,6 +82,65 @@ test.describe("Share links", () => {
 
     const after = await visit.goto(shared);
     expect(after?.status()).toBe(410);
+    await visitor.close();
+  });
+
+  test("a link keeps serving its version after the object is written again", async ({
+    page,
+    browser,
+    makeCollection,
+  }, testInfo) => {
+    await loginAsAdmin(page);
+    const tenantId = await seedAdminTenantID();
+    const bucket = await seedVersionedPhysicalBucket();
+    const collection = await makeCollection({ tenantId, bucket });
+    const key = "e2e/share/versioned.txt";
+    const obj = await seedObject({
+      tenantId,
+      collection: collection.collection,
+      key,
+      body: "the first version\n",
+    });
+    const collectionURL = `/tenants/${tenantId}/collections/${encodeURIComponent(collection.collection)}`;
+
+    await gotoSettled(
+      page,
+      `${collectionURL}/objects/${encodeURIComponent(key)}`,
+    );
+    await page.getByRole("button", { name: /Share/ }).click();
+    await page.getByRole("button", { name: /Create link/ }).click();
+    const urlField = page.getByLabel("Share link");
+    await expect(urlField).toBeVisible({ timeout: 15_000 });
+    const link = await urlField.inputValue();
+    await page.getByRole("checkbox").check();
+    await page.getByRole("button", { name: /^Done$/ }).click();
+
+    // A second write of the key makes a new version, which becomes current.
+    const again = await seedObject({
+      tenantId,
+      collection: collection.collection,
+      key,
+      body: "the second version\n",
+    });
+    expect(again.objectId).toBe(obj.objectId);
+    expect(again.versionId).not.toBe("");
+
+    await gotoSettled(page, `${collectionURL}/shares`);
+    await expect(page.getByText("Older version")).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByRole("cell", { name: /Active/ })).toBeVisible();
+    await testInfo.attach("link on an older version", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+
+    // Signed out, the link still opens: it serves the version it was made on.
+    const visitor = await browser.newContext();
+    const visit = await visitor.newPage();
+    const opened = await visit.goto(onThisStack(link));
+    expect(opened?.status()).toBe(200);
+    await expect(visit.getByRole("button", { name: /Download/ })).toBeVisible();
     await visitor.close();
   });
 });

@@ -14,6 +14,7 @@ import (
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/sharelink"
+	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 )
 
@@ -107,7 +108,9 @@ func (r *ShareLinkRepo) InsertLink(ctx context.Context, l sharelink.Link, onTx s
 	})
 }
 
-func shareLinkFrom(row sqlc.ShareLink, collection, key string) sharelink.Link {
+// shareLinkFrom is the link row holds; objectCurrent is the version its
+// object reads as, for whether the link still serves that one.
+func shareLinkFrom(row sqlc.ShareLink, collection, key string, objectCurrent pgtype.UUID) sharelink.Link {
 	l := sharelink.Link{
 		ID: uuidFrom(row.ID), TenantID: uuidFrom(row.TenantID), CollectionID: uuidFrom(row.CollectionID),
 		Collection: collection, ObjectID: uuidFrom(row.ObjectID), ObjectKey: key,
@@ -117,6 +120,8 @@ func shareLinkFrom(row sqlc.ShareLink, collection, key string) sharelink.Link {
 		CreatedBy: row.CreatedBy, CreatedAt: timeFrom(row.CreatedAt),
 		SourceIPCIDR: slices.Clone(row.SourceIpCidr), Disposition: row.ContentDisposition, Note: row.Note,
 		RevokeReason: derefStr(row.RevokeReason),
+		// A link with no version of its own serves only the current bytes.
+		VersionCurrent: !row.VersionID.Valid || uuidFrom(row.VersionID) == uuidFrom(objectCurrent),
 		Marks: sharelink.Marks{
 			ExpiresAt: timeFrom(row.ExpiresAt), RevokedAt: timeFrom(row.RevokedAt),
 			OrphanedAt: timeFrom(row.OrphanedAt), ExhaustedAt: timeFrom(row.ExhaustedAt),
@@ -144,7 +149,7 @@ func (r *ShareLinkRepo) GetLink(ctx context.Context, id uuid.UUID) (sharelink.Li
 		MaxDownloads: row.MaxDownloads, SourceIpCidr: row.SourceIpCidr, ContentDisposition: row.ContentDisposition,
 		Note: row.Note, RevokedAt: row.RevokedAt, RevokeReason: row.RevokeReason, OrphanedAt: row.OrphanedAt,
 		ExhaustedAt: row.ExhaustedAt,
-	}, row.CollectionName, row.ObjectPath), nil
+	}, row.CollectionName, row.ObjectPath, row.ObjectCurrentVersionID), nil
 }
 
 func (r *ShareLinkRepo) ListLinks(ctx context.Context, lq sharelink.ListQuery) ([]sharelink.Link, error) {
@@ -175,7 +180,7 @@ func (r *ShareLinkRepo) ListLinks(ctx context.Context, lq sharelink.ListQuery) (
 			MaxDownloads: row.MaxDownloads, SourceIpCidr: row.SourceIpCidr, ContentDisposition: row.ContentDisposition,
 			Note: row.Note, RevokedAt: row.RevokedAt, RevokeReason: row.RevokeReason, OrphanedAt: row.OrphanedAt,
 			ExhaustedAt: row.ExhaustedAt,
-		}, row.CollectionName, row.ObjectPath))
+		}, row.CollectionName, row.ObjectPath, row.ObjectCurrentVersionID))
 	}
 	return out, nil
 }
@@ -212,7 +217,7 @@ func (r *ShareLinkRepo) RevokeLink(ctx context.Context, id uuid.UUID, reason str
 			MaxDownloads: full.MaxDownloads, SourceIpCidr: full.SourceIpCidr, ContentDisposition: full.ContentDisposition,
 			Note: full.Note, RevokedAt: full.RevokedAt, RevokeReason: full.RevokeReason, OrphanedAt: full.OrphanedAt,
 			ExhaustedAt: full.ExhaustedAt,
-		}, full.CollectionName, full.ObjectPath)
+		}, full.CollectionName, full.ObjectPath, full.ObjectCurrentVersionID)
 		// Revoked by this call: its revoked_at is the one it set.
 		if onRevoked != nil && out.RevokedAt.Equal(now) {
 			return onRevoked(ctx, tx, out)
@@ -271,8 +276,8 @@ func (r *ShareLinkRepo) LinkTenant(ctx context.Context, id uuid.UUID) (uuid.UUID
 	return uuidFrom(t), t.Valid, nil
 }
 
-func (r *ShareLinkRepo) PinnedObject(ctx context.Context, objectID uuid.UUID) (sharelink.PinnedObject, bool, error) {
-	row, err := r.q.ShareLinkObject(ctx, pgUUID(objectID))
+func (r *ShareLinkRepo) PinnedObject(ctx context.Context, objectID, versionID uuid.UUID) (sharelink.PinnedObject, bool, error) {
+	row, err := r.q.ShareLinkObject(ctx, pgUUID(versionID), pgUUID(objectID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return sharelink.PinnedObject{}, false, nil
 	}
@@ -283,7 +288,7 @@ func (r *ShareLinkRepo) PinnedObject(ctx context.Context, objectID uuid.UUID) (s
 	if row.SizeBytes != nil {
 		size = *row.SizeBytes
 	}
-	return sharelink.PinnedObject{
+	obj := sharelink.PinnedObject{
 		Available:        row.State == sqlc.ObjectStateAVAILABLE,
 		Tainted:          len(row.Taint) > 0,
 		CurrentVersionID: uuidFrom(row.CurrentVersionID),
@@ -293,7 +298,35 @@ func (r *ShareLinkRepo) PinnedObject(ctx context.Context, objectID uuid.UUID) (s
 		CollectionID:     uuidFrom(row.CollectionID),
 		Collection:       row.CollectionName,
 		Key:              row.Path,
-	}, true, nil
+		StorageKey:       row.StorageKey,
+	}
+	pinVersion(&obj, versionID, row)
+	return obj, true, nil
+}
+
+// pinVersion records what row found of the version versionID: its bytes,
+// served in place of the current ones, a version from before keys, or none.
+func pinVersion(obj *sharelink.PinnedObject, versionID uuid.UUID, row sqlc.ShareLinkObjectRow) {
+	switch {
+	case versionID == uuid.Nil():
+		obj.Version = sharelink.VersionNotAsked
+	case !row.PinnedVersionID.Valid:
+		obj.Version = sharelink.VersionGone
+	case row.PinnedStorageKey == nil:
+		obj.Version = sharelink.VersionWithoutKey
+	case uuidFrom(row.CurrentVersionID) == versionID &&
+		statemachine.NormalizeETag(derefStr(row.Etag)) != statemachine.NormalizeETag(derefStr(row.PinnedEtag)):
+		obj.Version = sharelink.VersionRewritten
+	default:
+		obj.Version = sharelink.VersionWithBytes
+		obj.StorageKey = *row.PinnedStorageKey
+		if row.PinnedSizeBytes != nil {
+			obj.SizeBytes = *row.PinnedSizeBytes
+		}
+		if row.PinnedContentType != nil {
+			obj.ContentType = *row.PinnedContentType
+		}
+	}
 }
 
 func (r *ShareLinkRepo) InsertSession(ctx context.Context, s sharelink.Session) error {

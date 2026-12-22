@@ -25,7 +25,7 @@ import (
 
 // Objects reads the object a link is made for.
 type Objects interface {
-	PinnedObject(ctx context.Context, objectID uuid.UUID) (sharelink.PinnedObject, bool, error)
+	PinnedObject(ctx context.Context, objectID, versionID uuid.UUID) (sharelink.PinnedObject, bool, error)
 }
 
 // Handler authorizes ShareLinkService calls.
@@ -63,7 +63,7 @@ func (h *Handler) Create(ctx context.Context, args CreateArgs) (sharelink.View, 
 	if err != nil {
 		return sharelink.View{}, "", rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("object id: %w", err))
 	}
-	obj, found, err := h.objects.PinnedObject(ctx, objectID)
+	obj, found, err := h.objects.PinnedObject(ctx, objectID, uuid.Nil())
 	if err != nil {
 		return sharelink.View{}, "", rpcerr.New(connect.CodeInternal, fmt.Errorf("look up object: %w", err))
 	}
@@ -156,7 +156,7 @@ func (h *Handler) List(ctx context.Context, args ListArgs) ([]sharelink.View, st
 		if err != nil {
 			return nil, "", rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("object id: %w", err))
 		}
-		obj, found, err := h.objects.PinnedObject(ctx, objectID)
+		obj, found, err := h.objects.PinnedObject(ctx, objectID, uuid.Nil())
 		if err != nil {
 			return nil, "", rpcerr.New(connect.CodeInternal, fmt.Errorf("look up object: %w", err))
 		}

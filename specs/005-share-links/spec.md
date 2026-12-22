@@ -323,8 +323,9 @@ refused for content types a browser runs (`text/html`, `image/svg+xml`,
 - [ ] An expired link answers 410; a wrong secret and an unknown id both
   answer 404 with identical bodies.
 - [ ] On an unversioned collection, overwriting, deleting or tainting the
-  object makes the link `ORPHANED` and answers 410. On a versioned one, an
-  overwrite keeps the link serving the pinned version's bytes.
+  object makes the link `ORPHANED` and answers 410.
+- [x] On a versioned collection, an overwrite keeps the link serving the
+  pinned version's bytes, and deleting that version orphans it.
 - [ ] Moving the object to another store (storage migration) keeps its links
   `ACTIVE`.
 - [ ] A 2 GB object downloaded with a forced reconnect after its presigned URL

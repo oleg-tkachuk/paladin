@@ -170,8 +170,12 @@ type ShareLink struct {
 	Note               string                      `protobuf:"bytes,12,opt,name=note,proto3" json:"note,omitempty"`
 	ContentDisposition ShareLinkContentDisposition `protobuf:"varint,13,opt,name=content_disposition,json=contentDisposition,proto3,enum=paladin.data.v1.ShareLinkContentDisposition" json:"content_disposition,omitempty"`
 	SourceIpCidr       []string                    `protobuf:"bytes,14,rep,name=source_ip_cidr,json=sourceIpCidr,proto3" json:"source_ip_cidr,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Whether the object still reads as the version the link serves. A link
+	// keeps serving its own version after a newer one becomes current, until
+	// that version is deleted.
+	VersionCurrent bool `protobuf:"varint,15,opt,name=version_current,json=versionCurrent,proto3" json:"version_current,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ShareLink) Reset() {
@@ -300,6 +304,13 @@ func (x *ShareLink) GetSourceIpCidr() []string {
 		return x.SourceIpCidr
 	}
 	return nil
+}
+
+func (x *ShareLink) GetVersionCurrent() bool {
+	if x != nil {
+		return x.VersionCurrent
+	}
+	return false
 }
 
 type CreateShareLinkRequest struct {
@@ -709,7 +720,7 @@ var File_paladin_data_v1_share_link_service_proto protoreflect.FileDescriptor
 
 const file_paladin_data_v1_share_link_service_proto_rawDesc = "" +
 	"\n" +
-	"(paladin/data/v1/share_link_service.proto\x12\x0fpaladin.data.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"paladin/common/v1/pagination.proto\"\xb2\x05\n" +
+	"(paladin/data/v1/share_link_service.proto\x12\x0fpaladin.data.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"paladin/common/v1/pagination.proto\"\xe0\x05\n" +
 	"\tShareLink\x12\x17\n" +
 	"\x04name\x18\x01 \x01(\tB\x03\xe0A\bR\x04name\x12\x1b\n" +
 	"\x06object\x18\x02 \x01(\tB\x03\xe0A\x03R\x06object\x12\"\n" +
@@ -730,7 +741,8 @@ const file_paladin_data_v1_share_link_service_proto_rawDesc = "" +
 	"\rrevoke_reason\x18\v \x01(\tB\x03\xe0A\x03R\frevokeReason\x12\x12\n" +
 	"\x04note\x18\f \x01(\tR\x04note\x12]\n" +
 	"\x13content_disposition\x18\r \x01(\x0e2,.paladin.data.v1.ShareLinkContentDispositionR\x12contentDisposition\x12$\n" +
-	"\x0esource_ip_cidr\x18\x0e \x03(\tR\fsourceIpCidrB\x10\n" +
+	"\x0esource_ip_cidr\x18\x0e \x03(\tR\fsourceIpCidr\x12,\n" +
+	"\x0fversion_current\x18\x0f \x01(\bB\x03\xe0A\x03R\x0eversionCurrentB\x10\n" +
 	"\x0e_max_downloads\"\xa2\x03\n" +
 	"\x16CreateShareLinkRequest\x12\x1f\n" +
 	"\x06object\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06object\x123\n" +

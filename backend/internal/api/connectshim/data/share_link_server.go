@@ -207,6 +207,7 @@ func shareLinkToProto(v sharelink.View) *pb.ShareLink {
 		Note:               l.Note,
 		ContentDisposition: dispositionToProto(l.Disposition),
 		SourceIpCidr:       slices.Clone(l.SourceIPCIDR),
+		VersionCurrent:     l.VersionCurrent,
 	}
 	if l.VersionID != uuid.Nil() {
 		out.VersionId = l.VersionID.String()

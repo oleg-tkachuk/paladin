@@ -185,20 +185,22 @@ type sharePresigner struct {
 	storage presignh.Storage
 }
 
-func (p sharePresigner) PresignGet(ctx context.Context, tenantID uuid.UUID, collection string, objectID uuid.UUID, ttl time.Duration, disposition string) (string, error) {
-	obj, err := p.repo.LookupObject(ctx, tenantID, collection, objectID)
+// PresignGet signs get.StorageKey, the key of the version the link pinned
+// or the object's current one, where the object's bytes are placed.
+func (p sharePresigner) PresignGet(ctx context.Context, get sharelink.PresignedGet) (string, error) {
+	obj, err := p.repo.LookupObject(ctx, get.TenantID, get.Collection, get.ObjectID)
 	if err != nil {
 		return "", err
 	}
 	if obj.Stored == nil {
 		return "", errors.New("object has no stored bytes")
 	}
-	at, err := obj.Stored.At(tenantID, collection, obj.Key, obj.StorageKey, bucketgate.Read)
+	at, err := obj.Stored.At(get.TenantID, get.Collection, obj.Key, get.StorageKey, bucketgate.Read)
 	if err != nil {
 		return "", err
 	}
 	u, _, _, err := p.storage.PresignGet(ctx, objecth.PresignGetArgs{
-		BackendID: at.BackendID, Bucket: at.Bucket, Path: at.Path, TTL: ttl, ContentDisposition: disposition,
+		BackendID: at.BackendID, Bucket: at.Bucket, Path: at.Path, TTL: get.TTL, ContentDisposition: get.Disposition,
 	})
 	return u, err
 }

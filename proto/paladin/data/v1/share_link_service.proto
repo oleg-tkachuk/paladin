@@ -89,6 +89,10 @@ message ShareLink {
   string note = 12;
   ShareLinkContentDisposition content_disposition = 13;
   repeated string source_ip_cidr = 14;
+  // Whether the object still reads as the version the link serves. A link
+  // keeps serving its own version after a newer one becomes current, until
+  // that version is deleted.
+  bool version_current = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message CreateShareLinkRequest {

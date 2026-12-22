@@ -69,7 +69,8 @@ func (q *Queries) DeleteExpiredShareLinkSessions(ctx context.Context, shareLinkI
 }
 
 const getShareLink = `-- name: GetShareLink :one
-SELECT l.id, l.tenant_id, l.collection_id, l.object_id, l.version_id, l.bytes_written_at, l.capability_id, l.root_capability_id, l.parent_capability_id, l.secret_hash, l.created_by, l.created_at, l.expires_at, l.max_downloads, l.source_ip_cidr, l.content_disposition, l.note, l.revoked_at, l.revoke_reason, l.orphaned_at, l.exhausted_at, c.name AS collection_name, o.path AS object_path
+SELECT l.id, l.tenant_id, l.collection_id, l.object_id, l.version_id, l.bytes_written_at, l.capability_id, l.root_capability_id, l.parent_capability_id, l.secret_hash, l.created_by, l.created_at, l.expires_at, l.max_downloads, l.source_ip_cidr, l.content_disposition, l.note, l.revoked_at, l.revoke_reason, l.orphaned_at, l.exhausted_at, c.name AS collection_name, o.path AS object_path,
+       o.current_version_id AS object_current_version_id
 FROM   share_links l
 JOIN   collections c ON c.id = l.collection_id
 JOIN   objects o     ON o.id = l.object_id
@@ -77,29 +78,30 @@ WHERE  l.id = $1
 `
 
 type GetShareLinkRow struct {
-	ID                 pgtype.UUID        `json:"id"`
-	TenantID           pgtype.UUID        `json:"tenant_id"`
-	CollectionID       pgtype.UUID        `json:"collection_id"`
-	ObjectID           pgtype.UUID        `json:"object_id"`
-	VersionID          pgtype.UUID        `json:"version_id"`
-	BytesWrittenAt     pgtype.Timestamptz `json:"bytes_written_at"`
-	CapabilityID       pgtype.UUID        `json:"capability_id"`
-	RootCapabilityID   pgtype.UUID        `json:"root_capability_id"`
-	ParentCapabilityID pgtype.UUID        `json:"parent_capability_id"`
-	SecretHash         []byte             `json:"secret_hash"`
-	CreatedBy          string             `json:"created_by"`
-	CreatedAt          pgtype.Timestamptz `json:"created_at"`
-	ExpiresAt          pgtype.Timestamptz `json:"expires_at"`
-	MaxDownloads       *int64             `json:"max_downloads"`
-	SourceIpCidr       []string           `json:"source_ip_cidr"`
-	ContentDisposition string             `json:"content_disposition"`
-	Note               string             `json:"note"`
-	RevokedAt          pgtype.Timestamptz `json:"revoked_at"`
-	RevokeReason       *string            `json:"revoke_reason"`
-	OrphanedAt         pgtype.Timestamptz `json:"orphaned_at"`
-	ExhaustedAt        pgtype.Timestamptz `json:"exhausted_at"`
-	CollectionName     string             `json:"collection_name"`
-	ObjectPath         string             `json:"object_path"`
+	ID                     pgtype.UUID        `json:"id"`
+	TenantID               pgtype.UUID        `json:"tenant_id"`
+	CollectionID           pgtype.UUID        `json:"collection_id"`
+	ObjectID               pgtype.UUID        `json:"object_id"`
+	VersionID              pgtype.UUID        `json:"version_id"`
+	BytesWrittenAt         pgtype.Timestamptz `json:"bytes_written_at"`
+	CapabilityID           pgtype.UUID        `json:"capability_id"`
+	RootCapabilityID       pgtype.UUID        `json:"root_capability_id"`
+	ParentCapabilityID     pgtype.UUID        `json:"parent_capability_id"`
+	SecretHash             []byte             `json:"secret_hash"`
+	CreatedBy              string             `json:"created_by"`
+	CreatedAt              pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt              pgtype.Timestamptz `json:"expires_at"`
+	MaxDownloads           *int64             `json:"max_downloads"`
+	SourceIpCidr           []string           `json:"source_ip_cidr"`
+	ContentDisposition     string             `json:"content_disposition"`
+	Note                   string             `json:"note"`
+	RevokedAt              pgtype.Timestamptz `json:"revoked_at"`
+	RevokeReason           *string            `json:"revoke_reason"`
+	OrphanedAt             pgtype.Timestamptz `json:"orphaned_at"`
+	ExhaustedAt            pgtype.Timestamptz `json:"exhausted_at"`
+	CollectionName         string             `json:"collection_name"`
+	ObjectPath             string             `json:"object_path"`
+	ObjectCurrentVersionID pgtype.UUID        `json:"object_current_version_id"`
 }
 
 func (q *Queries) GetShareLink(ctx context.Context, id pgtype.UUID) (GetShareLinkRow, error) {
@@ -129,6 +131,7 @@ func (q *Queries) GetShareLink(ctx context.Context, id pgtype.UUID) (GetShareLin
 		&i.ExhaustedAt,
 		&i.CollectionName,
 		&i.ObjectPath,
+		&i.ObjectCurrentVersionID,
 	)
 	return i, err
 }
@@ -209,7 +212,8 @@ func (q *Queries) InsertShareRoot(ctx context.Context, capabilityID pgtype.UUID,
 }
 
 const listShareLinks = `-- name: ListShareLinks :many
-SELECT l.id, l.tenant_id, l.collection_id, l.object_id, l.version_id, l.bytes_written_at, l.capability_id, l.root_capability_id, l.parent_capability_id, l.secret_hash, l.created_by, l.created_at, l.expires_at, l.max_downloads, l.source_ip_cidr, l.content_disposition, l.note, l.revoked_at, l.revoke_reason, l.orphaned_at, l.exhausted_at, c.name AS collection_name, o.path AS object_path
+SELECT l.id, l.tenant_id, l.collection_id, l.object_id, l.version_id, l.bytes_written_at, l.capability_id, l.root_capability_id, l.parent_capability_id, l.secret_hash, l.created_by, l.created_at, l.expires_at, l.max_downloads, l.source_ip_cidr, l.content_disposition, l.note, l.revoked_at, l.revoke_reason, l.orphaned_at, l.exhausted_at, c.name AS collection_name, o.path AS object_path,
+       o.current_version_id AS object_current_version_id
 FROM   share_links l
 JOIN   collections c ON c.id = l.collection_id
 JOIN   objects o     ON o.id = l.object_id
@@ -232,29 +236,30 @@ LIMIT  $13
 `
 
 type ListShareLinksRow struct {
-	ID                 pgtype.UUID        `json:"id"`
-	TenantID           pgtype.UUID        `json:"tenant_id"`
-	CollectionID       pgtype.UUID        `json:"collection_id"`
-	ObjectID           pgtype.UUID        `json:"object_id"`
-	VersionID          pgtype.UUID        `json:"version_id"`
-	BytesWrittenAt     pgtype.Timestamptz `json:"bytes_written_at"`
-	CapabilityID       pgtype.UUID        `json:"capability_id"`
-	RootCapabilityID   pgtype.UUID        `json:"root_capability_id"`
-	ParentCapabilityID pgtype.UUID        `json:"parent_capability_id"`
-	SecretHash         []byte             `json:"secret_hash"`
-	CreatedBy          string             `json:"created_by"`
-	CreatedAt          pgtype.Timestamptz `json:"created_at"`
-	ExpiresAt          pgtype.Timestamptz `json:"expires_at"`
-	MaxDownloads       *int64             `json:"max_downloads"`
-	SourceIpCidr       []string           `json:"source_ip_cidr"`
-	ContentDisposition string             `json:"content_disposition"`
-	Note               string             `json:"note"`
-	RevokedAt          pgtype.Timestamptz `json:"revoked_at"`
-	RevokeReason       *string            `json:"revoke_reason"`
-	OrphanedAt         pgtype.Timestamptz `json:"orphaned_at"`
-	ExhaustedAt        pgtype.Timestamptz `json:"exhausted_at"`
-	CollectionName     string             `json:"collection_name"`
-	ObjectPath         string             `json:"object_path"`
+	ID                     pgtype.UUID        `json:"id"`
+	TenantID               pgtype.UUID        `json:"tenant_id"`
+	CollectionID           pgtype.UUID        `json:"collection_id"`
+	ObjectID               pgtype.UUID        `json:"object_id"`
+	VersionID              pgtype.UUID        `json:"version_id"`
+	BytesWrittenAt         pgtype.Timestamptz `json:"bytes_written_at"`
+	CapabilityID           pgtype.UUID        `json:"capability_id"`
+	RootCapabilityID       pgtype.UUID        `json:"root_capability_id"`
+	ParentCapabilityID     pgtype.UUID        `json:"parent_capability_id"`
+	SecretHash             []byte             `json:"secret_hash"`
+	CreatedBy              string             `json:"created_by"`
+	CreatedAt              pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt              pgtype.Timestamptz `json:"expires_at"`
+	MaxDownloads           *int64             `json:"max_downloads"`
+	SourceIpCidr           []string           `json:"source_ip_cidr"`
+	ContentDisposition     string             `json:"content_disposition"`
+	Note                   string             `json:"note"`
+	RevokedAt              pgtype.Timestamptz `json:"revoked_at"`
+	RevokeReason           *string            `json:"revoke_reason"`
+	OrphanedAt             pgtype.Timestamptz `json:"orphaned_at"`
+	ExhaustedAt            pgtype.Timestamptz `json:"exhausted_at"`
+	CollectionName         string             `json:"collection_name"`
+	ObjectPath             string             `json:"object_path"`
+	ObjectCurrentVersionID pgtype.UUID        `json:"object_current_version_id"`
 }
 
 // Newest first, keyset on (created_at, id). Each state filter is optional;
@@ -306,6 +311,7 @@ func (q *Queries) ListShareLinks(ctx context.Context, tenantID pgtype.UUID, coll
 			&i.ExhaustedAt,
 			&i.CollectionName,
 			&i.ObjectPath,
+			&i.ObjectCurrentVersionID,
 		); err != nil {
 			return nil, err
 		}
@@ -394,28 +400,41 @@ func (q *Queries) RevokeShareLink(ctx context.Context, now pgtype.Timestamptz, r
 
 const shareLinkObject = `-- name: ShareLinkObject :one
 SELECT o.state, o.current_version_id, o.bytes_written_at, o.taint, o.collection_id,
-       o.content_type, o.size_bytes, o.path, c.name AS collection_name
+       o.content_type, o.size_bytes, o.path, o.storage_key, o.etag, c.name AS collection_name,
+       v.id AS pinned_version_id, v.storage_key AS pinned_storage_key, v.etag AS pinned_etag,
+       v.size_bytes AS pinned_size_bytes, v.content_type AS pinned_content_type
 FROM   objects o
 JOIN   collections c ON c.id = o.collection_id
-WHERE  o.id = $1
+LEFT JOIN object_versions v
+       ON v.id = $1 AND v.object_id = o.id
+      AND v.state = 'AVAILABLE' AND NOT v.is_delete_marker
+WHERE  o.id = $2
 `
 
 type ShareLinkObjectRow struct {
-	State            ObjectState        `json:"state"`
-	CurrentVersionID pgtype.UUID        `json:"current_version_id"`
-	BytesWrittenAt   pgtype.Timestamptz `json:"bytes_written_at"`
-	Taint            []string           `json:"taint"`
-	CollectionID     pgtype.UUID        `json:"collection_id"`
-	ContentType      string             `json:"content_type"`
-	SizeBytes        *int64             `json:"size_bytes"`
-	Path             string             `json:"path"`
-	CollectionName   string             `json:"collection_name"`
+	State             ObjectState        `json:"state"`
+	CurrentVersionID  pgtype.UUID        `json:"current_version_id"`
+	BytesWrittenAt    pgtype.Timestamptz `json:"bytes_written_at"`
+	Taint             []string           `json:"taint"`
+	CollectionID      pgtype.UUID        `json:"collection_id"`
+	ContentType       string             `json:"content_type"`
+	SizeBytes         *int64             `json:"size_bytes"`
+	Path              string             `json:"path"`
+	StorageKey        string             `json:"storage_key"`
+	Etag              *string            `json:"etag"`
+	CollectionName    string             `json:"collection_name"`
+	PinnedVersionID   pgtype.UUID        `json:"pinned_version_id"`
+	PinnedStorageKey  *string            `json:"pinned_storage_key"`
+	PinnedEtag        *string            `json:"pinned_etag"`
+	PinnedSizeBytes   *int64             `json:"pinned_size_bytes"`
+	PinnedContentType *string            `json:"pinned_content_type"`
 }
 
-// What a redemption checks the pinned object against: still there, still
-// the version and the bytes the link was made for, not tainted.
-func (q *Queries) ShareLinkObject(ctx context.Context, objectID pgtype.UUID) (ShareLinkObjectRow, error) {
-	row := q.db.QueryRow(ctx, shareLinkObject, objectID)
+// What a redemption checks the pinned object against: still there, not
+// tainted, and the pinned version if it asks for one, found only while
+// that version is AVAILABLE with bytes (ADR-0054).
+func (q *Queries) ShareLinkObject(ctx context.Context, versionID pgtype.UUID, objectID pgtype.UUID) (ShareLinkObjectRow, error) {
+	row := q.db.QueryRow(ctx, shareLinkObject, versionID, objectID)
 	var i ShareLinkObjectRow
 	err := row.Scan(
 		&i.State,
@@ -426,7 +445,14 @@ func (q *Queries) ShareLinkObject(ctx context.Context, objectID pgtype.UUID) (Sh
 		&i.ContentType,
 		&i.SizeBytes,
 		&i.Path,
+		&i.StorageKey,
+		&i.Etag,
 		&i.CollectionName,
+		&i.PinnedVersionID,
+		&i.PinnedStorageKey,
+		&i.PinnedEtag,
+		&i.PinnedSizeBytes,
+		&i.PinnedContentType,
 	)
 	return i, err
 }

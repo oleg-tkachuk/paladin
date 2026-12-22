@@ -175,7 +175,9 @@ func (s *memStore) LinkTenant(_ context.Context, id uuid.UUID) (uuid.UUID, bool,
 	return l.TenantID, ok, nil
 }
 
-func (s *memStore) PinnedObject(_ context.Context, id uuid.UUID) (PinnedObject, bool, error) {
+// PinnedObject answers the object as stored; a test sets its Version to
+// what the store would find of the pinned one.
+func (s *memStore) PinnedObject(_ context.Context, id, _ uuid.UUID) (PinnedObject, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	o, ok := s.objects[id]
@@ -317,9 +319,10 @@ func (e *countEvents) Exhausted(context.Context, pgx.Tx, Link) error {
 	return nil
 }
 
-// fakePresigner signs nothing: the URL names the object.
+// fakePresigner signs nothing: the URL names the object and the key.
 type fakePresigner struct{}
 
-func (fakePresigner) PresignGet(_ context.Context, _ uuid.UUID, collection string, objectID uuid.UUID, ttl time.Duration, _ string) (string, error) {
-	return "https://store.example/" + collection + "/" + objectID.String() + "?ttl=" + ttl.String(), nil
+func (fakePresigner) PresignGet(_ context.Context, get PresignedGet) (string, error) {
+	return "https://store.example/" + get.Collection + "/" + get.ObjectID.String() +
+		"?key=" + get.StorageKey + "&ttl=" + get.TTL.String(), nil
 }

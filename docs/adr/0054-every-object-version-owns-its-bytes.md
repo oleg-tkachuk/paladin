@@ -261,8 +261,13 @@ ADR-0052 already made the key a recorded value with a single owner and a
      does not revive it) and when its bytes are replaced in an unversioned
      bucket. A link with no pinned version, made on an object written before
      versions, keeps the first cut's rule and goes `ORPHANED` once
-     `bytes_written_at` moves. The console marks a link whose version is no
-     longer current.
+     `bytes_written_at` moves. A link on the current version whose bytes
+     were written again in place, its ETag no longer the version's, serves
+     nothing. The orphaning is done by triggers on the change itself
+     (migration 162): an object leaving `AVAILABLE` or gaining a taint, and
+     the delete of a pinned version, so a trash and a restore, or a taint
+     set and cleared, between two redemptions cannot revive a link. The
+     console marks a link whose version is no longer current.
    - 5c. `UploadObjectRequest.replace_existing`, for single-request and
      multipart uploads. In an unversioned bucket it replaces an `AVAILABLE`
      object only; one in the trash, or with an upload in flight, still

@@ -26,6 +26,7 @@ const ACTIVE = {
   maxDownloads: 5n,
   createdBy: "user:ana",
   note: "for the auditors",
+  versionCurrent: true,
 };
 const REVOKED = {
   ...ACTIVE,
@@ -62,6 +63,24 @@ describe("ShareLinksTable", () => {
     });
     // Only the live link offers Revoke.
     expect(screen.getAllByRole("button", { name: "Revoke" })).toHaveLength(1);
+  });
+
+  it("marks a live link that serves a version no longer current", async () => {
+    const older = {
+      ...ACTIVE,
+      name: "tenants/t-1/shareLinks/l-3",
+      versionCurrent: false,
+    };
+    const orphaned = {
+      ...older,
+      name: "tenants/t-1/shareLinks/l-4",
+      state: ShareLinkState.ORPHANED,
+    };
+    h.list.mockResolvedValue({ shareLinks: [ACTIVE, older, orphaned] });
+    show();
+    expect(await screen.findByText("Version gone")).toBeInTheDocument();
+    // Only the live one: an orphaned link serves nothing at all.
+    expect(screen.getAllByText("Older version")).toHaveLength(1);
   });
 
   it("revokes a link after the confirmation", async () => {
