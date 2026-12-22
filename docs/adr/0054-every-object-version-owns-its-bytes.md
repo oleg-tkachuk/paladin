@@ -245,7 +245,43 @@ ADR-0052 already made the key a recorded value with a single owner and a
      takes the rule: it deletes bytes rather than trashing an object.
 5. Replication's content version on a repoint (10), share-link redemption
    (12), the console's restore and version download, `replace_existing` (4).
-   `backend/docs/API.md` drops its "not yet" note.
+   `backend/docs/API.md` drops its "not yet" note. In four parts:
+   - 5a. Replication follows the current version. Every repoint (a promote,
+     a restore, the delete of the current version) writes
+     `objects.bytes_written_at`, which queues the object's replica, and the
+     copier reads `objects.storage_key`, so the replica's one logical key
+     receives the bytes the object now reads as, older ones included when a
+     restore or a delete moves the object back to them. No version's own key
+     is copied. An object whose delete marker is current is in the trash,
+     and its replica stays, as a trashed object's does.
+   - 5b. A share link redeems the version it pinned: redemption presigns
+     that version's key and serves while the version is `AVAILABLE`,
+     whichever version is current. The link goes `ORPHANED` when its version
+     is deleted, when its object is in the trash (a restore from the trash
+     does not revive it) and when its bytes are replaced in an unversioned
+     bucket. A link with no pinned version, made on an object written before
+     versions, keeps the first cut's rule and goes `ORPHANED` once
+     `bytes_written_at` moves. The console marks a link whose version is no
+     longer current.
+   - 5c. `UploadObjectRequest.replace_existing`, for single-request and
+     multipart uploads. In an unversioned bucket it replaces an `AVAILABLE`
+     object only; one in the trash, or with an upload in flight, still
+     answers `already_exists`. It is refused as `FailedPrecondition` while
+     the current bytes are under retention or a legal hold, and authorized
+     as both a write and a delete of the object. The promote owes the
+     replaced key to `pending_purges` and announces
+     `paladin.object.version_deleted` (source `upload`) on its transaction;
+     the new bytes are charged at the promote and the old ones credited at
+     the purge, as a deleted version's are. In a versioned bucket the flag
+     changes nothing: the upload makes a version anyway. The SDKs and the
+     MCP upload tool carry it.
+   - 5d. The console's version history downloads a version, restores it
+     and deletes it, each confirmed; deleting the current version warns that
+     the object reads as the previous one after, and is disabled when there
+     is none. Turning versioning on says that usage grows until a
+     `noncurrent_expiration` rule or a delete removes versions. The upload
+     dialog offers "Replace existing" in an unversioned bucket. The MCP
+     server restores and deletes versions.
 
 ## Consequences
 

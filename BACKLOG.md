@@ -391,8 +391,8 @@ the same commit. Treat this file like a runtime invariant.
   - Each version records where its bytes are: its own storage key
     (`<key>/<version id>`, preferred: it works on any S3 backend) or the
     backend's version id.
-  - Uploading an existing key into a bucket with versioning on creates a new
-    version instead of `already_exists`.
+  - ~~Uploading an existing key into a bucket with versioning on creates a
+    new version instead of `already_exists`.~~ Done in stage 2.
   - ~~A restore RPC repoints the object at the chosen version's bytes; a
     test restores an older version, downloads the object and gets that
     version's content.~~ Done in stage 3b (`RestoreObjectVersion`,
@@ -403,8 +403,11 @@ the same commit. Treat this file like a runtime invariant.
     (`noncurrent_expiration`).
   - ~~A permanent delete, a tenant purge and a storage migration cover every
     version's key.~~ Done in stages 2a and 4b.
-  - The console offers the restore again, and `backend/docs/API.md` drops
-    its "not yet" note.
+  - ~~A replica follows the version its object reads as.~~ Done in stage 5a.
+  - Share links redeem their pinned version (5b), an unversioned bucket
+    takes `replace_existing` (5c), the console downloads, restores and
+    deletes versions (5d), and `backend/docs/API.md` drops its "still
+    planned" note.
   - No data migration: the dev cluster's data may be wiped.
 - **Blockers:** none.
 
