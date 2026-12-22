@@ -134,6 +134,18 @@ func TestShareLinkServesItsVersionThroughAnOverwrite(t *testing.T) {
 	if p.get(t, link.GetName()).GetVersionCurrent() {
 		t.Error("after an overwrite the link still reports its version as current")
 	}
+	// Made current again, the version still serves through the link.
+	if _, err := p.objects.RestoreObjectVersion(p.call(context.Background()), &pbdata.RestoreObjectVersionRequest{
+		Name: obj.GetName() + "/versions/" + firstVersion, ResourceVersion: p.current(t, obj.GetName()).GetResourceVersion(),
+	}); err != nil {
+		t.Fatalf("RestoreObjectVersion: %v", err)
+	}
+	if status, body := p.fetch(t, path); status != http.StatusFound || !bytes.Equal(body, first) {
+		t.Fatalf("after its version was restored the link answered %d with %q, want 302 and %q", status, body, first)
+	}
+	// And written over again, so the link's version is noncurrent once more.
+	p.upload(t, second)
+
 	newer, newerPath := p.createOn(t, obj.GetName(), shareVersionedDownloads)
 	if !p.get(t, newer.GetName()).GetVersionCurrent() {
 		t.Error("a link made on the current version reports it as not current")
@@ -143,10 +155,10 @@ func TestShareLinkServesItsVersionThroughAnOverwrite(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("DeleteObjectVersion: %v", err)
 	}
+	p.wantOrphaned(t, "the delete of its version", link.GetName())
 	if status, _ := p.fetch(t, path); status != http.StatusGone {
 		t.Errorf("after its version was deleted the link answered %d, want 410", status)
 	}
-	p.wantOrphaned(t, "the delete of its version", link.GetName())
 	if status, body := p.fetch(t, newerPath); status != http.StatusFound || !bytes.Equal(body, second) {
 		t.Fatalf("the link on the current version answered %d with %q, want 302 and %q", status, body, second)
 	}
@@ -157,9 +169,8 @@ func TestShareLinkServesItsVersionThroughAnOverwrite(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("DeleteObject: %v", err)
 	}
-	if status, _ := p.fetch(t, newerPath); status != http.StatusGone {
-		t.Errorf("with its object in the trash the link answered %d, want 410", status)
-	}
+	// Orphaned by the trash itself, with no redemption in between: the
+	// restore that follows does not bring the link back.
 	if _, err := p.objects.RestoreObject(p.call(context.Background()), &pbdata.RestoreObjectRequest{
 		Name: obj.GetName(), ResourceVersion: p.current(t, obj.GetName()).GetResourceVersion(),
 	}); err != nil {
@@ -169,4 +180,21 @@ func TestShareLinkServesItsVersionThroughAnOverwrite(t *testing.T) {
 		t.Errorf("after a restore from the trash the link answered %d, want 410", status)
 	}
 	p.wantOrphaned(t, "the trash and a restore", newer.GetName())
+}
+
+// A taint orphans every link to the object as it is set, so clearing it
+// later serves nothing again.
+func TestATaintOrphansShareLinksForGood(t *testing.T) {
+	p := newSharePlane(t, nil)
+	link, path := p.create(t, shareVersionedDownloads)
+	for _, taint := range []string{`{malware}`, `{}`} {
+		if _, err := p.pool.Exec(context.Background(), `UPDATE objects SET taint = $2::text[]
+			WHERE id = (SELECT object_id FROM share_links WHERE tenant_id = $1 LIMIT 1)`, p.tenant, taint); err != nil {
+			t.Fatalf("set taint %s: %v", taint, err)
+		}
+	}
+	p.wantOrphaned(t, "a taint set and cleared", link.GetName())
+	if status, _ := p.fetch(t, path); status != http.StatusGone {
+		t.Errorf("after a taint set and cleared the link answered %d, want 410", status)
+	}
 }

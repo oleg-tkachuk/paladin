@@ -108,6 +108,10 @@ const (
 	// VersionGone: the version was deleted, or is not one of the object's
 	// versions with bytes.
 	VersionGone
+	// VersionRewritten: the version is current, and the bytes at its key
+	// were written again since its row recorded them (a write the store
+	// reported after the promote), so they are not the ones it pinned.
+	VersionRewritten
 )
 
 // PinnedObject is the object a redemption checks its link's pin against.
@@ -140,7 +144,7 @@ func (l Link) Serves(obj PinnedObject) bool {
 		return false
 	case obj.Version == VersionWithBytes:
 		return true
-	case obj.Version == VersionGone:
+	case obj.Version == VersionGone, obj.Version == VersionRewritten:
 		return false
 	case l.VersionID != uuid.Nil() && obj.CurrentVersionID != l.VersionID:
 		return false

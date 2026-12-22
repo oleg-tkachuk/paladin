@@ -116,8 +116,8 @@ RETURNING true AS marked;
 -- tainted, and the pinned version if it asks for one, found only while
 -- that version is AVAILABLE with bytes (ADR-0054).
 SELECT o.state, o.current_version_id, o.bytes_written_at, o.taint, o.collection_id,
-       o.content_type, o.size_bytes, o.path, o.storage_key, c.name AS collection_name,
-       v.id AS pinned_version_id, v.storage_key AS pinned_storage_key,
+       o.content_type, o.size_bytes, o.path, o.storage_key, o.etag, c.name AS collection_name,
+       v.id AS pinned_version_id, v.storage_key AS pinned_storage_key, v.etag AS pinned_etag,
        v.size_bytes AS pinned_size_bytes, v.content_type AS pinned_content_type
 FROM   objects o
 JOIN   collections c ON c.id = o.collection_id

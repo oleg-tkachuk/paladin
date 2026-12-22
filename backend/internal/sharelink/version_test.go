@@ -24,6 +24,8 @@ func TestLinkServes(t *testing.T) {
 			PinnedObject{Available: true, Version: VersionWithBytes, CurrentVersionID: pinned, BytesWrittenAt: written}, true},
 		{"the pinned version after an overwrite", versioned,
 			PinnedObject{Available: true, Version: VersionWithBytes, CurrentVersionID: other, BytesWrittenAt: written.Add(time.Hour)}, true},
+		{"the pinned version written again in place", versioned,
+			PinnedObject{Available: true, Version: VersionRewritten, CurrentVersionID: pinned}, false},
 		{"the pinned version deleted", versioned,
 			PinnedObject{Available: true, Version: VersionGone, CurrentVersionID: other}, false},
 		{"the object in the trash", versioned,

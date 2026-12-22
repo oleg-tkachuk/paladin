@@ -14,6 +14,7 @@ import (
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/sharelink"
+	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 )
 
@@ -313,6 +314,9 @@ func pinVersion(obj *sharelink.PinnedObject, versionID uuid.UUID, row sqlc.Share
 		obj.Version = sharelink.VersionGone
 	case row.PinnedStorageKey == nil:
 		obj.Version = sharelink.VersionWithoutKey
+	case uuidFrom(row.CurrentVersionID) == versionID &&
+		statemachine.NormalizeETag(derefStr(row.Etag)) != statemachine.NormalizeETag(derefStr(row.PinnedEtag)):
+		obj.Version = sharelink.VersionRewritten
 	default:
 		obj.Version = sharelink.VersionWithBytes
 		obj.StorageKey = *row.PinnedStorageKey
