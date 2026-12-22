@@ -66,7 +66,7 @@ func (q *Queries) GetObjectLockByVersion(ctx context.Context, versionID pgtype.U
 }
 
 const getObjectVersion = `-- name: GetObjectVersion :one
-SELECT v.id, v.tenant_id, v.object_id, v.is_delete_marker, v.size_bytes, v.etag, v.checksum_algorithm, v.checksum, v.content_type, v.metadata, v.tags, v.created_at, v.checksum_part_size_bytes, v.storage_key, v.state, v.presign_expires_at, v.upload_bucket_id, v.sequencer,
+SELECT v.id, v.tenant_id, v.object_id, v.is_delete_marker, v.size_bytes, v.etag, v.checksum_algorithm, v.checksum, v.content_type, v.metadata, v.tags, v.created_at, v.checksum_part_size_bytes, v.storage_key, v.state, v.presign_expires_at, v.upload_bucket_id, v.sequencer, v.noncurrent_since,
        l.mode AS lock_mode, l.retain_until AS lock_retain_until,
        COALESCE(l.legal_hold, false) AS legal_hold,
        v.created_at
@@ -107,6 +107,7 @@ func (q *Queries) GetObjectVersion(ctx context.Context, id pgtype.UUID) (GetObje
 		&i.ObjectVersion.PresignExpiresAt,
 		&i.ObjectVersion.UploadBucketID,
 		&i.ObjectVersion.Sequencer,
+		&i.ObjectVersion.NoncurrentSince,
 		&i.LockMode,
 		&i.LockRetainUntil,
 		&i.LegalHold,
@@ -258,7 +259,7 @@ func (q *Queries) InsertPendingObjectVersion(ctx context.Context, iD pgtype.UUID
 }
 
 const listObjectVersions = `-- name: ListObjectVersions :many
-SELECT v.id, v.tenant_id, v.object_id, v.is_delete_marker, v.size_bytes, v.etag, v.checksum_algorithm, v.checksum, v.content_type, v.metadata, v.tags, v.created_at, v.checksum_part_size_bytes, v.storage_key, v.state, v.presign_expires_at, v.upload_bucket_id, v.sequencer,
+SELECT v.id, v.tenant_id, v.object_id, v.is_delete_marker, v.size_bytes, v.etag, v.checksum_algorithm, v.checksum, v.content_type, v.metadata, v.tags, v.created_at, v.checksum_part_size_bytes, v.storage_key, v.state, v.presign_expires_at, v.upload_bucket_id, v.sequencer, v.noncurrent_since,
        l.mode AS lock_mode, l.retain_until AS lock_retain_until,
        COALESCE(l.legal_hold, false) AS legal_hold,
        v.created_at
@@ -322,6 +323,7 @@ func (q *Queries) ListObjectVersions(ctx context.Context, objectID pgtype.UUID, 
 			&i.ObjectVersion.PresignExpiresAt,
 			&i.ObjectVersion.UploadBucketID,
 			&i.ObjectVersion.Sequencer,
+			&i.ObjectVersion.NoncurrentSince,
 			&i.LockMode,
 			&i.LockRetainUntil,
 			&i.LegalHold,

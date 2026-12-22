@@ -453,6 +453,25 @@ func TestLifecycleRoundTripsAnExpiration(t *testing.T) {
 	}
 }
 
+func TestLifecycleRoundTripsANoncurrentExpiration(t *testing.T) {
+	in := []admindomain.LifecycleRule{{
+		ID: "old-versions", Enabled: true,
+		NoncurrentExpiration: &admindomain.LifecycleNoncurrentExpiration{After: 72 * time.Hour, KeepNewest: 3},
+	}}
+
+	got := lifecycleFromProto(lifecycleToProto(in))
+	n := got[0].NoncurrentExpiration
+	if n == nil {
+		t.Fatal("the noncurrent_expiration arm was lost")
+	}
+	if *n != *in[0].NoncurrentExpiration {
+		t.Errorf("noncurrent_expiration = %+v, want %+v", *n, *in[0].NoncurrentExpiration)
+	}
+	if got[0].Expiration != nil || got[0].Transition != nil {
+		t.Errorf("a noncurrent rule gained another arm: %+v", got[0])
+	}
+}
+
 // A domain rule carrying BOTH arms cannot be sent whole — the oneof holds one.
 // The conversion resolves it by preferring the transition, and the expiration
 // is dropped SILENTLY. Pinned because it is the kind of quiet narrowing that

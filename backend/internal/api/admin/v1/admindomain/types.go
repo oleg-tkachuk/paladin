@@ -188,6 +188,8 @@ type LifecycleRule struct {
 	Match      string // CEL
 	Transition *LifecycleTransition
 	Expiration *LifecycleExpiration
+	// NoncurrentExpiration deletes an object's older versions (ADR-0054).
+	NoncurrentExpiration *LifecycleNoncurrentExpiration
 }
 
 type LifecycleTransition struct {
@@ -198,6 +200,17 @@ type LifecycleTransition struct {
 type LifecycleExpiration struct {
 	After time.Duration
 }
+
+// LifecycleNoncurrentExpiration deletes the versions that stopped being
+// current at least After ago, keeping the KeepNewest most recent of them.
+type LifecycleNoncurrentExpiration struct {
+	After      time.Duration
+	KeepNewest uint32
+}
+
+// MaxNoncurrentKeepNewest is the most noncurrent versions a rule may keep
+// regardless of age, as S3's NewerNoncurrentVersions allows.
+const MaxNoncurrentKeepNewest uint32 = 100
 
 type ObjectLockConfig struct {
 	Enabled          bool

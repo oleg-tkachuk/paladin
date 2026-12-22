@@ -282,6 +282,12 @@ func lifecycleToProto(rules []admindomain.LifecycleRule) []*pb.LifecycleRule {
 			pr.Action = &pb.LifecycleRule_Expiration{
 				Expiration: &pb.LifecycleExpiration{After: durationpb.New(r.Expiration.After)},
 			}
+		} else if n := r.NoncurrentExpiration; n != nil {
+			pr.Action = &pb.LifecycleRule_NoncurrentExpiration{
+				NoncurrentExpiration: &pb.LifecycleNoncurrentExpiration{
+					After: durationpb.New(n.After), KeepNewest: n.KeepNewest,
+				},
+			}
 		}
 		out = append(out, pr)
 	}
@@ -300,6 +306,11 @@ func lifecycleFromProto(rules []*pb.LifecycleRule) []admindomain.LifecycleRule {
 		}
 		if e := r.GetExpiration(); e != nil {
 			dr.Expiration = &admindomain.LifecycleExpiration{After: e.GetAfter().AsDuration()}
+		}
+		if n := r.GetNoncurrentExpiration(); n != nil {
+			dr.NoncurrentExpiration = &admindomain.LifecycleNoncurrentExpiration{
+				After: n.GetAfter().AsDuration(), KeepNewest: n.GetKeepNewest(),
+			}
 		}
 		out = append(out, dr)
 	}

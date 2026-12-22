@@ -78,6 +78,59 @@ test.describe("Bucket lifecycle rules", () => {
     await expect(page.getByText("e2e-expire-tmp")).toBeVisible();
   });
 
+  test("a rule deleting noncurrent versions is stored as that action", async ({
+    page,
+    makeBucket,
+  }, testInfo) => {
+    await loginAsAdmin(page);
+    const bucket = await makeBucket();
+
+    await gotoSettled(page, lifecycleURL(bucket.backendId, bucket.bucketId));
+    await openRuleEditor(page);
+
+    await page.getByLabel("Rule ID").fill("e2e-old-versions");
+    await page.getByLabel("Match (CEL)").fill("size_bytes > 1000");
+    await page.getByRole("combobox", { name: "Action" }).click();
+    await page
+      .getByRole("option", { name: "Delete noncurrent versions" })
+      .click();
+    await page.getByRole("spinbutton", { name: "After" }).fill("7");
+    await page.getByRole("spinbutton", { name: "Keep newest" }).fill("3");
+    await testInfo.attach("noncurrent rule editor", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+    await page.getByRole("button", { name: /^Create rule$/ }).click();
+    const confirm = page.getByRole("alertdialog");
+    await expect(confirm).toContainText("7d, keeping the newest 3");
+    await testInfo.attach("noncurrent rule confirmation", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+    await confirm.getByRole("button", { name: "Save rule" }).click();
+
+    await expect
+      .poll(
+        async () =>
+          (await bucketLifecycle(bucket.backendId, bucket.bucketId)).ruleCount,
+        { timeout: 15_000 },
+      )
+      .toBe(1);
+    const [rule] = (await bucketLifecycle(bucket.backendId, bucket.bucketId))
+      .rules;
+    expect(rule.action.case).toBe("noncurrentExpiration");
+    if (rule.action.case === "noncurrentExpiration") {
+      expect(rule.action.value.keepNewest).toBe(3);
+    }
+    await expect(
+      page.getByText(/delete versions noncurrent for 7d, keeping the newest 3/),
+    ).toBeVisible();
+    await testInfo.attach("noncurrent rule listed", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+  });
+
   test("an invalid CEL match is refused before it can delete anything", async ({
     page,
     makeBucket,

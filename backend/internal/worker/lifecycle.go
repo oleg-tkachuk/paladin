@@ -1,8 +1,9 @@
 // Lifecycle worker — periodic CEL evaluator that soft-deletes objects per
 // `bucket.lifecycle_rules`.
 //
-// Expiration only: SetLifecycleRules refuses transitions, and one stored
-// before it did is skipped here. Each tick:
+// Expiration and noncurrent expiration: SetLifecycleRules refuses
+// transitions, and one stored before it did is skipped here. Noncurrent
+// expiration deletes versions (lifecycle_noncurrent.go). Each tick:
 //
 //  1. ListBucketsWithLifecycle — only buckets with a non-empty rules array.
 //  2. For each bucket, walk its bound collections and stream objects.
@@ -90,8 +91,11 @@ type LifecycleWorker struct {
 	Objects      LifecycleObjectIter
 	SoftDeleter  SoftDeleter
 	CELEvaluator *cel.Evaluator
-	Interval     time.Duration
-	Logger       *zap.Logger
+	// Noncurrent applies noncurrent_expiration rules; a bucket with one and
+	// no Noncurrent wired logs a configuration error each tick.
+	Noncurrent *NoncurrentExpiry
+	Interval   time.Duration
+	Logger     *zap.Logger
 
 	// Now is injectable for tests; defaults to time.Now.
 	Now func() time.Time
@@ -113,6 +117,15 @@ func (w *LifecycleWorker) Run(ctx context.Context) error {
 	return RunTicker(ctx, "lifecycle", w.Interval, w.tick)
 }
 
+// Tick runs one pass over every bucket with rules, as Run does on each
+// interval.
+func (w *LifecycleWorker) Tick(ctx context.Context) error {
+	if w.Now == nil {
+		w.Now = time.Now
+	}
+	return w.tick(ctx)
+}
+
 // tick applies the rules of every bucket that has them, carrying on past one
 // that fails, and returns the first failure.
 //
@@ -120,7 +133,9 @@ func (w *LifecycleWorker) Run(ctx context.Context) error {
 // each bucket is asked of the bucket gate as a metadata write, as
 // DeleteObject to the trash is: a disabled backend's buckets are skipped for
 // the tick, logged once each, and their objects expire on the first tick
-// whose gate admits them. A draining backend still takes the expiry.
+// whose gate admits them. A draining backend still takes the expiry. A
+// noncurrent expiration deletes versions' bytes, so it is asked as a write of
+// bytes, as DeleteObjectVersion is.
 func (w *LifecycleWorker) tick(ctx context.Context) error {
 	buckets, err := w.Buckets.ListBucketsWithLifecycle(ctx)
 	if err != nil {
@@ -128,15 +143,18 @@ func (w *LifecycleWorker) tick(ctx context.Context) error {
 		return err
 	}
 	gate := newBucketDeferrals(w.log(), bucketgate.MetadataWrite)
+	bytesGate := newBucketDeferrals(w.log(), bucketgate.BytesWrite)
 	var first error
 	for _, b := range buckets {
 		if ctx.Err() != nil {
 			return first
 		}
-		if !gate.admit(lifecycleBucket(b)) {
-			continue
+		if hasObjectRules(b.LifecycleRules) && gate.admit(lifecycleBucket(b)) {
+			keepFirst(&first, w.processBucket(ctx, b.Bucket))
 		}
-		keepFirst(&first, w.processBucket(ctx, b.Bucket))
+		if hasNoncurrentRules(b.LifecycleRules) && bytesGate.admit(lifecycleBucket(b)) {
+			keepFirst(&first, w.processNoncurrent(ctx, b.Bucket))
+		}
 	}
 	return first
 }

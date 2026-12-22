@@ -280,18 +280,20 @@ class BucketConstraints(_message.Message):
     def __init__(self, max_object_size_bytes: _Optional[int] = ..., min_part_size_bytes: _Optional[int] = ..., max_part_size_bytes: _Optional[int] = ..., max_parts: _Optional[int] = ..., allowed_content_types: _Optional[_Iterable[str]] = ..., max_presign_put_ttl: _Optional[_Union[datetime.timedelta, _duration_pb2.Duration, _Mapping]] = ..., max_presign_get_ttl: _Optional[_Union[datetime.timedelta, _duration_pb2.Duration, _Mapping]] = ..., required_checksum_algorithm: _Optional[_Union[_resource_pb2.ChecksumAlgorithm, str]] = ...) -> None: ...
 
 class LifecycleRule(_message.Message):
-    __slots__ = ("id", "enabled", "match", "transition", "expiration")
+    __slots__ = ("id", "enabled", "match", "transition", "expiration", "noncurrent_expiration")
     ID_FIELD_NUMBER: _ClassVar[int]
     ENABLED_FIELD_NUMBER: _ClassVar[int]
     MATCH_FIELD_NUMBER: _ClassVar[int]
     TRANSITION_FIELD_NUMBER: _ClassVar[int]
     EXPIRATION_FIELD_NUMBER: _ClassVar[int]
+    NONCURRENT_EXPIRATION_FIELD_NUMBER: _ClassVar[int]
     id: str
     enabled: bool
     match: str
     transition: LifecycleTransition
     expiration: LifecycleExpiration
-    def __init__(self, id: _Optional[str] = ..., enabled: _Optional[bool] = ..., match: _Optional[str] = ..., transition: _Optional[_Union[LifecycleTransition, _Mapping]] = ..., expiration: _Optional[_Union[LifecycleExpiration, _Mapping]] = ...) -> None: ...
+    noncurrent_expiration: LifecycleNoncurrentExpiration
+    def __init__(self, id: _Optional[str] = ..., enabled: _Optional[bool] = ..., match: _Optional[str] = ..., transition: _Optional[_Union[LifecycleTransition, _Mapping]] = ..., expiration: _Optional[_Union[LifecycleExpiration, _Mapping]] = ..., noncurrent_expiration: _Optional[_Union[LifecycleNoncurrentExpiration, _Mapping]] = ...) -> None: ...
 
 class LifecycleTransition(_message.Message):
     __slots__ = ("after", "storage_class")
@@ -306,6 +308,14 @@ class LifecycleExpiration(_message.Message):
     AFTER_FIELD_NUMBER: _ClassVar[int]
     after: _duration_pb2.Duration
     def __init__(self, after: _Optional[_Union[datetime.timedelta, _duration_pb2.Duration, _Mapping]] = ...) -> None: ...
+
+class LifecycleNoncurrentExpiration(_message.Message):
+    __slots__ = ("after", "keep_newest")
+    AFTER_FIELD_NUMBER: _ClassVar[int]
+    KEEP_NEWEST_FIELD_NUMBER: _ClassVar[int]
+    after: _duration_pb2.Duration
+    keep_newest: int
+    def __init__(self, after: _Optional[_Union[datetime.timedelta, _duration_pb2.Duration, _Mapping]] = ..., keep_newest: _Optional[int] = ...) -> None: ...
 
 class ObjectLockConfig(_message.Message):
     __slots__ = ("enabled", "default_mode", "default_retention")

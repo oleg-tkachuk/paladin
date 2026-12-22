@@ -93,3 +93,41 @@ WHERE o.tenant_id = $1
   AND ($3::uuid IS NULL OR o.id < $3::uuid)
 ORDER BY o.id DESC
 LIMIT $4;
+
+-- name: ListExpirableNoncurrentVersions :many
+-- A page of the versions a noncurrent_expiration may delete under (tenant,
+-- collection), each with its object's columns for the rule's match
+-- (ADR-0054, stage 4c): versions with bytes of AVAILABLE objects, noncurrent
+-- since cutoff or earlier, past the keep_newest most recent noncurrent ones,
+-- and under no active retention or legal hold. The rank counts every
+-- noncurrent version with bytes, locked ones included, newest first as the
+-- version history lists them. Keyset cursor: (object id, version id),
+-- descending. The object's resource_version is the delete's guard: a version
+-- made current since this read is not deleted.
+SELECT o.id, o.path, o.state, o.content_type, o.size_bytes, o.external_ref,
+       o.metadata, o.tags, o.created_at, o.updated_at, o.committed_at,
+       o.resource_version,
+       v.id AS version_id, v.size_bytes AS version_size_bytes
+FROM objects o
+JOIN LATERAL (
+    SELECT w.id, w.size_bytes, w.noncurrent_since,
+           row_number() OVER (ORDER BY w.created_at DESC, w.id DESC) AS newest_rank
+    FROM object_versions w
+    WHERE w.object_id = o.id
+      AND w.state = 'AVAILABLE'
+      AND NOT w.is_delete_marker
+      AND w.storage_key IS NOT NULL
+      AND w.noncurrent_since IS NOT NULL
+) v ON v.newest_rank > sqlc.arg('keep_newest')::bigint
+   AND v.noncurrent_since <= sqlc.arg('cutoff')::timestamptz
+WHERE o.tenant_id = sqlc.arg('tenant_id')
+  AND o.collection_id = (SELECT c.id FROM collections c
+                          WHERE c.tenant_id = sqlc.arg('tenant_id') AND c.name = sqlc.arg('collection'))
+  AND o.state = 'AVAILABLE'
+  AND NOT EXISTS (SELECT 1 FROM object_locks l
+                   WHERE l.version_id = v.id
+                     AND (l.legal_hold OR l.retain_until > now()))
+  AND (sqlc.narg('after_object_id')::uuid IS NULL
+       OR (o.id, v.id) < (sqlc.narg('after_object_id')::uuid, sqlc.arg('after_version_id')::uuid))
+ORDER BY o.id DESC, v.id DESC
+LIMIT sqlc.arg('page_size');

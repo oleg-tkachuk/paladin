@@ -374,6 +374,44 @@ func TestSetLifecycleRules_TransitionRefused(t *testing.T) {
 	}
 }
 
+// A noncurrent expiration needs an age to count and keeps at most the
+// bound; one within both is stored as written.
+func TestSetLifecycleRules_NoncurrentExpirationBounds(t *testing.T) {
+	for name, tc := range map[string]struct {
+		rule admindomain.LifecycleNoncurrentExpiration
+		want error
+	}{
+		"within the bounds":      {admindomain.LifecycleNoncurrentExpiration{After: time.Hour, KeepNewest: admindomain.MaxNoncurrentKeepNewest}, nil},
+		"keeping none":           {admindomain.LifecycleNoncurrentExpiration{After: time.Hour}, nil},
+		"no age":                 {admindomain.LifecycleNoncurrentExpiration{KeepNewest: 1}, ErrNoncurrentAfter},
+		"a negative age":         {admindomain.LifecycleNoncurrentExpiration{After: -time.Hour}, ErrNoncurrentAfter},
+		"keeping past the bound": {admindomain.LifecycleNoncurrentExpiration{After: time.Hour, KeepNewest: admindomain.MaxNoncurrentKeepNewest + 1}, ErrNoncurrentKeepNewest},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := &fakeRepo{getBucket: admindomain.Bucket{BucketName: "acme"}}
+			h := NewHandler(repo, okProvisioner{onBackend: true}, allowAuthorizer{})
+			n := tc.rule
+			_, err := h.SetLifecycleRules(ctxAs(apiutil.RoleBucketAdmin), "primary", "acme",
+				[]admindomain.LifecycleRule{{ID: "old-versions", NoncurrentExpiration: &n}}, 1)
+			if tc.want == nil {
+				if err != nil {
+					t.Fatalf("err = %v, want the rule stored", err)
+				}
+				if len(repo.gotLifecycleArg) != 1 || *repo.gotLifecycleArg[0].NoncurrentExpiration != n {
+					t.Errorf("forwarded %+v, want the rule as written", repo.gotLifecycleArg)
+				}
+				return
+			}
+			if code(err) != connect.CodeInvalidArgument || !errors.Is(err, tc.want) {
+				t.Fatalf("err = %v, want InvalidArgument wrapping %v", err, tc.want)
+			}
+			if repo.gotLifecycleArg != nil {
+				t.Error("a refused rule reached the repository")
+			}
+		})
+	}
+}
+
 func TestSetLifecycleRules_VersionMismatchAborts(t *testing.T) {
 	repo := &fakeRepo{setLifecycleErr: admindomain.ErrVersionMismatch}
 	h := NewHandler(repo, okProvisioner{onBackend: true}, allowAuthorizer{})

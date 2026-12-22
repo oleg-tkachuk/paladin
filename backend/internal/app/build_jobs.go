@@ -70,13 +70,21 @@ func BuildBackgroundJobs(deps *SharedDeps) []BackgroundJob {
 	}
 
 	if cfg.Worker.Jobs.Lifecycle.Enabled {
+		lifecycleObjects := adapters.NewLifecycleObjectIter(reaperQ)
 		out = append(out, &worker.LifecycleWorker{
 			Buckets:      adapters.NewLifecycleSource(reaperQ),
-			Objects:      adapters.NewLifecycleObjectIter(reaperQ),
+			Objects:      lifecycleObjects,
 			SoftDeleter:  smReaper,
 			CELEvaluator: deps.CELEval,
-			Interval:     cfg.Worker.Jobs.Lifecycle.Interval,
-			Logger:       l.Named("lifecycle"),
+			Noncurrent: &worker.NoncurrentExpiry{
+				Versions:        lifecycleObjects,
+				Deleter:         smReaper,
+				MigrationCopies: adapters.NewObjectRepo(reaperQ, reaperPool),
+				Events:          worker.NewEventRecorder(l.Named("lifecycle-events")),
+				Quota:           adapters.NewQuotaRepoV2(reaperQ, reaperPool),
+			},
+			Interval: cfg.Worker.Jobs.Lifecycle.Interval,
+			Logger:   l.Named("lifecycle"),
 		})
 	}
 

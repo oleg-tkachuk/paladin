@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connectproto"
@@ -177,14 +178,19 @@ func TestEnsureBucketNeverPublishes(t *testing.T) {
 
 func TestLifecycleRulesOnAPublicBucket(t *testing.T) {
 	rules := []admindomain.LifecycleRule{{ID: "expire"}}
+	noncurrent := []admindomain.LifecycleRule{{ID: "old-versions",
+		NoncurrentExpiration: &admindomain.LifecycleNoncurrentExpiration{After: time.Hour}}}
 	for name, tc := range map[string]struct {
 		public bool
 		rules  []admindomain.LifecycleRule
 		ok     bool
 	}{
-		"rules on a public bucket":   {true, rules, false},
-		"clearing a public bucket's": {true, nil, true},
-		"rules on a private bucket":  {false, rules, true},
+		"rules on a public bucket": {true, rules, false},
+		// A noncurrent expiration deletes bytes rather than trashing them.
+		"a noncurrent expiration on a public bucket": {true, noncurrent, true},
+		"both on a public bucket":                    {true, append(noncurrent, rules...), false},
+		"clearing a public bucket's":                 {true, nil, true},
+		"rules on a private bucket":                  {false, rules, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			b := validBucket()

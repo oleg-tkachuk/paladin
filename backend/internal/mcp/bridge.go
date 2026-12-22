@@ -922,7 +922,9 @@ type lifecycleRuleArg struct {
 	ID              string `json:"id" jsonschema:"rule id (unique within bucket)"`
 	Enabled         bool   `json:"enabled,omitempty" jsonschema:"whether the rule is active"`
 	Match           string `json:"match,omitempty" jsonschema:"CEL filter (reserved)"`
-	ExpirationAfter string `json:"expiration_after" jsonschema:"Go duration; e.g. '720h' = 30 days"`
+	ExpirationAfter string `json:"expiration_after,omitempty" jsonschema:"Go duration; e.g. '720h' = 30 days; moves matching objects to the trash"`
+	NoncurrentAfter string `json:"noncurrent_after,omitempty" jsonschema:"Go duration; deletes the versions noncurrent this long instead, with their bytes"`
+	KeepNewest      uint32 `json:"keep_newest,omitempty" jsonschema:"with noncurrent_after: noncurrent versions kept regardless of age (at most 100)"`
 }
 type setLifecycleRulesArgs struct {
 	BucketName      string             `json:"bucket_name" jsonschema:"Bucket resource name (storageBackends/{b}/buckets/{n})"`
@@ -1064,25 +1066,11 @@ func registerWriteTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 
 	addTool(s, filter, &mcpsdk.Tool{
 		Name:        "paladin_set_lifecycle_rules",
-		Description: "Replace bucket lifecycle rules (expiration only in v2). Pass rules=[] to clear.",
+		Description: "Replace bucket lifecycle rules: each either expires objects (expiration_after) or deletes noncurrent versions (noncurrent_after, keep_newest). Pass rules=[] to clear.",
 	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in setLifecycleRulesArgs) (*mcpsdk.CallToolResult, any, error) {
-		pbRules := make([]*adminv1.LifecycleRule, 0, len(in.Rules))
-		for _, r := range in.Rules {
-			if r.ExpirationAfter == "" {
-				return nil, nil, refused("rule %q: expiration_after required", r.ID)
-			}
-			dur, err := time.ParseDuration(r.ExpirationAfter)
-			if err != nil {
-				return nil, nil, refused("rule %q: invalid expiration_after %q: %w", r.ID, r.ExpirationAfter, err)
-			}
-			pbRules = append(pbRules, &adminv1.LifecycleRule{
-				Id:      r.ID,
-				Enabled: r.Enabled,
-				Match:   r.Match,
-				Action: &adminv1.LifecycleRule_Expiration{
-					Expiration: &adminv1.LifecycleExpiration{After: durationpb.New(dur)},
-				},
-			})
+		pbRules, err := lifecycleRulesFromArgs(in.Rules)
+		if err != nil {
+			return nil, nil, err
 		}
 		return jsonResult(c.Bucket.SetLifecycleRules(ctx, &adminv1.SetLifecycleRulesRequest{
 			Name:            in.BucketName,
@@ -2031,4 +2019,37 @@ func (t requestIDTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	r = r.Clone(r.Context())
 	r.Header.Set(reqctx.HeaderRequestID, id)
 	return t.next.RoundTrip(r)
+}
+
+// lifecycleRulesFromArgs builds the rules a tool call names, each with
+// exactly one action: expiration_after or noncurrent_after.
+func lifecycleRulesFromArgs(args []lifecycleRuleArg) ([]*adminv1.LifecycleRule, error) {
+	out := make([]*adminv1.LifecycleRule, 0, len(args))
+	for _, r := range args {
+		rule := &adminv1.LifecycleRule{Id: r.ID, Enabled: r.Enabled, Match: r.Match}
+		switch {
+		case r.ExpirationAfter != "" && r.NoncurrentAfter != "":
+			return nil, refused("rule %q: expiration_after and noncurrent_after are two rules", r.ID)
+		case r.ExpirationAfter != "":
+			dur, err := time.ParseDuration(r.ExpirationAfter)
+			if err != nil {
+				return nil, refused("rule %q: invalid expiration_after %q: %w", r.ID, r.ExpirationAfter, err)
+			}
+			rule.Action = &adminv1.LifecycleRule_Expiration{
+				Expiration: &adminv1.LifecycleExpiration{After: durationpb.New(dur)},
+			}
+		case r.NoncurrentAfter != "":
+			dur, err := time.ParseDuration(r.NoncurrentAfter)
+			if err != nil {
+				return nil, refused("rule %q: invalid noncurrent_after %q: %w", r.ID, r.NoncurrentAfter, err)
+			}
+			rule.Action = &adminv1.LifecycleRule_NoncurrentExpiration{
+				NoncurrentExpiration: &adminv1.LifecycleNoncurrentExpiration{After: durationpb.New(dur), KeepNewest: r.KeepNewest},
+			}
+		default:
+			return nil, refused("rule %q: expiration_after or noncurrent_after required", r.ID)
+		}
+		out = append(out, rule)
+	}
+	return out, nil
 }

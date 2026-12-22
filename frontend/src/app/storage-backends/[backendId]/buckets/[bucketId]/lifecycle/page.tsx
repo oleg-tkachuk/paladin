@@ -64,6 +64,7 @@ import {
   type LifecycleRule,
   LifecycleRuleSchema,
   LifecycleExpirationSchema,
+  LifecycleNoncurrentExpirationSchema,
 } from "@/gen/paladin/admin/v1/types_pb";
 import { T } from "@/lib/ui/typography";
 import { cn } from "@/lib/utils";
@@ -128,24 +129,41 @@ const UNIT_LABEL: Record<DurationUnit, string> = {
 
 // ─── form types ──────────────────────────────────────────────────────────────
 
-// A rule's action is an expiration. The server refuses transitions: no
-// supported backend has storage classes to move objects to, so one was
-// stored and never applied (BACKLOG). A bucket may still hold one from
-// before, which the page shows as not applied and lets the operator delete.
+// A rule's action is an expiration, which moves matching objects to the
+// trash, or a noncurrent expiration, which deletes their older versions with
+// their bytes (ADR-0054). The server refuses transitions: no supported
+// backend has storage classes to move objects to, so one was stored and
+// never applied (BACKLOG). A bucket may still hold one from before, which the
+// page shows as not applied and lets the operator delete.
+type RuleAction = "expiration" | "noncurrentExpiration";
+
+const ACTION_LABEL: Record<RuleAction, string> = {
+  expiration: "Expire objects",
+  noncurrentExpiration: "Delete noncurrent versions",
+};
+
+// The most noncurrent versions a rule keeps regardless of age; the server
+// refuses more (admindomain.MaxNoncurrentKeepNewest).
+const MAX_KEEP_NEWEST = 100;
+
 interface RuleFormState {
   id: string;
   enabled: boolean;
   match: string;
+  action: RuleAction;
   afterAmount: string;
   afterUnit: DurationUnit;
+  keepNewest: string;
 }
 
 const DEFAULT_FORM: RuleFormState = {
   id: "",
   enabled: true,
   match: "",
+  action: "expiration",
   afterAmount: "30",
   afterUnit: "d",
+  keepNewest: "0",
 };
 
 const RULE_ID_REGEX = /^[a-z][a-z0-9-]{0,62}$/;
@@ -154,6 +172,7 @@ interface FormErrors {
   id?: string;
   match?: string;
   after?: string;
+  keepNewest?: string;
 }
 
 function validateForm(form: RuleFormState): FormErrors {
@@ -171,6 +190,14 @@ function validateForm(form: RuleFormState): FormErrors {
   if (!Number.isFinite(amount) || amount <= 0) {
     errors.after = "Must be a positive integer.";
   }
+  if (form.action === "noncurrentExpiration") {
+    // The raw text, not Number(): an emptied field coerces to 0, which keeps
+    // no version and so deletes the most.
+    const raw = form.keepNewest.trim();
+    if (!/^\d+$/.test(raw) || Number(raw) > MAX_KEEP_NEWEST) {
+      errors.keepNewest = `A whole number from 0 to ${MAX_KEEP_NEWEST}.`;
+    }
+  }
   return errors;
 }
 
@@ -183,11 +210,24 @@ function ruleToForm(rule: LifecycleRule): RuleFormState {
   if (rule.action.case === "expiration") {
     const { amount, unit } = decomposeDuration(rule.action.value.after);
     return {
+      ...DEFAULT_FORM,
       id: rule.id,
       enabled: rule.enabled,
       match: rule.match,
       afterAmount: String(amount),
       afterUnit: unit,
+    };
+  }
+  if (rule.action.case === "noncurrentExpiration") {
+    const { amount, unit } = decomposeDuration(rule.action.value.after);
+    return {
+      id: rule.id,
+      enabled: rule.enabled,
+      match: rule.match,
+      action: "noncurrentExpiration",
+      afterAmount: String(amount),
+      afterUnit: unit,
+      keepNewest: String(rule.action.value.keepNewest),
     };
   }
   return {
@@ -200,10 +240,25 @@ function ruleToForm(rule: LifecycleRule): RuleFormState {
 
 function formToRule(form: RuleFormState): LifecycleRule {
   const after = buildDuration(Number(form.afterAmount), form.afterUnit);
-  return create(LifecycleRuleSchema, {
+  const base = {
     id: form.id.trim(),
     enabled: form.enabled,
     match: form.match.trim(),
+  };
+  if (form.action === "noncurrentExpiration") {
+    return create(LifecycleRuleSchema, {
+      ...base,
+      action: {
+        case: "noncurrentExpiration",
+        value: create(LifecycleNoncurrentExpirationSchema, {
+          after,
+          keepNewest: Number(form.keepNewest),
+        }),
+      },
+    });
+  }
+  return create(LifecycleRuleSchema, {
+    ...base,
     action: {
       case: "expiration",
       value: create(LifecycleExpirationSchema, { after }),
@@ -225,6 +280,9 @@ export default function BucketLifecyclePage() {
   const [errors, setErrors] = useState<FormErrors>({});
 
   const [deleteTarget, setDeleteTarget] = useState<LifecycleRule | null>(null);
+  // A noncurrent expiration deletes versions with their bytes, so saving one
+  // is confirmed first.
+  const [confirmSave, setConfirmSave] = useState<LifecycleRule | null>(null);
 
   const rules = bucket.lifecycleRules ?? [];
   const hasTransitions = rules.some(isTransition);
@@ -289,12 +347,22 @@ export default function BucketLifecyclePage() {
       return;
     }
     const next = formToRule(form);
-    const merged = mergeRule(rules, next);
+    if (next.action.case === "noncurrentExpiration" && next.enabled) {
+      setConfirmSave(next);
+      return;
+    }
+    await saveRule(next);
+  };
+
+  const saveRule = async (next: LifecycleRule) => {
     const ok = await persistRules(
-      merged,
+      mergeRule(rules, next),
       editorMode === "create" ? "Rule saved" : "Rule updated",
     );
-    if (ok) setEditorOpen(false);
+    if (ok) {
+      setConfirmSave(null);
+      setEditorOpen(false);
+    }
   };
 
   const handleToggle = async (rule: LifecycleRule) => {
@@ -328,7 +396,8 @@ export default function BucketLifecyclePage() {
         <div>
           <h2 className="text-lg font-semibold">Lifecycle rules</h2>
           <p className={cn(T.helper, "max-w-prose")}>
-            Expire objects by age and a CEL filter.
+            Expire objects, or delete their older versions, by age and a CEL
+            filter.
           </p>
         </div>
         <Button
@@ -347,8 +416,9 @@ export default function BucketLifecyclePage() {
           <ClockIcon className="size-10 text-muted-foreground" />
           <h2 className={T.cardTitleProse}>No lifecycle rules</h2>
           <p className={cn(T.helper, "max-w-md")}>
-            Lifecycle rules expire objects by age and a CEL filter. Background
-            workers evaluate rules on the configured cadence.
+            Lifecycle rules expire objects, or delete their older versions, by
+            age and a CEL filter. Background workers evaluate rules on the
+            configured cadence.
           </p>
           <Button
             size="sm"
@@ -397,6 +467,28 @@ export default function BucketLifecyclePage() {
       />
 
       <ConfirmModal
+        isOpen={!!confirmSave}
+        onClose={() => setConfirmSave(null)}
+        onConfirm={() => (confirmSave ? saveRule(confirmSave) : undefined)}
+        type="danger"
+        title="Delete noncurrent versions?"
+        message={
+          <p>
+            Rule{" "}
+            <span className="font-mono text-foreground">{confirmSave?.id}</span>{" "}
+            deletes the older versions of every object matching{" "}
+            <code className="font-mono text-foreground">
+              {confirmSave?.match}
+            </code>{" "}
+            in <span className="font-mono text-foreground">{bucket.name}</span>,
+            once they have been noncurrent for {noncurrentTerms(confirmSave)}.
+          </p>
+        }
+        warning="Their bytes are deleted and cannot be restored. Locked versions and the versions of objects in the trash stay."
+        confirmText="Save rule"
+      />
+
+      <ConfirmModal
         isOpen={!!deleteTarget}
         onClose={() => setDeleteTarget(null)}
         onConfirm={handleDelete}
@@ -438,7 +530,19 @@ function describeAction(rule: LifecycleRule): string {
   if (rule.action.case === "expiration") {
     return `expire after ${formatDuration(rule.action.value.after)}`;
   }
+  if (rule.action.case === "noncurrentExpiration") {
+    return `delete versions noncurrent for ${noncurrentTerms(rule)}`;
+  }
   return "no action";
+}
+
+/** How long a noncurrent expiration waits, and what it keeps: "7d, keeping
+ *  the newest 2". Empty for a rule of another action. */
+function noncurrentTerms(rule: LifecycleRule | null): string {
+  if (rule?.action.case !== "noncurrentExpiration") return "";
+  const keep = rule.action.value.keepNewest;
+  const kept = keep > 0 ? `, keeping the newest ${keep}` : "";
+  return `${formatDuration(rule.action.value.after)}${kept}`;
 }
 
 // ─── rule card ───────────────────────────────────────────────────────────────
@@ -587,8 +691,8 @@ function RuleEditor({
             </DialogTitle>
             <DialogDescription>
               {mode === "create"
-                ? "Filter objects with a CEL expression and choose how long after creation they expire."
-                : "Tune the match expression or the age. The rule ID cannot be changed."}
+                ? "Filter objects with a CEL expression, then choose what expires and after how long."
+                : "Tune the match expression, the action or the age. The rule ID cannot be changed."}
             </DialogDescription>
           </DialogHeader>
 
@@ -649,6 +753,30 @@ function RuleEditor({
             </div>
 
             <div className="space-y-1.5">
+              <Label id="rule-action-label">Action</Label>
+              <SelectRoot
+                value={form.action}
+                onValueChange={(v) => update("action", v as RuleAction)}
+              >
+                <SelectTrigger aria-labelledby="rule-action-label">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(ACTION_LABEL) as RuleAction[]).map((a) => (
+                    <SelectItem key={a} value={a}>
+                      {ACTION_LABEL[a]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </SelectRoot>
+              <p className={T.hint}>
+                {form.action === "expiration"
+                  ? "Moves each matching object to the trash."
+                  : "Deletes the older versions of each matching object, with their bytes. Locked versions stay."}
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
               <Label htmlFor="rule-after">After</Label>
               <div className="flex gap-2">
                 <Input
@@ -681,9 +809,35 @@ function RuleEditor({
               </div>
               <p className={cn(T.hint, errors.after && "text-destructive")}>
                 {errors.after ??
-                  "Time since the object's creation timestamp before it expires."}
+                  (form.action === "expiration"
+                    ? "Time since the object's creation timestamp before it expires."
+                    : "Time since a version stopped being current before it is deleted.")}
               </p>
             </div>
+
+            {form.action === "noncurrentExpiration" && (
+              <div className="space-y-1.5">
+                <Label htmlFor="rule-keep-newest">Keep newest</Label>
+                <Input
+                  id="rule-keep-newest"
+                  type="number"
+                  min={0}
+                  className="font-mono text-xs"
+                  value={form.keepNewest}
+                  onChange={(e) => update("keepNewest", e.target.value)}
+                  aria-invalid={!!errors.keepNewest || undefined}
+                />
+                <p
+                  className={cn(
+                    T.hint,
+                    errors.keepNewest && "text-destructive",
+                  )}
+                >
+                  {errors.keepNewest ??
+                    "Noncurrent versions kept whatever their age, newest first."}
+                </p>
+              </div>
+            )}
           </div>
 
           <DialogFooter>

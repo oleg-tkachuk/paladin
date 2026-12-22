@@ -280,6 +280,7 @@ message LifecycleRule {
   oneof action {
     LifecycleTransition transition = 4;
     LifecycleExpiration expiration = 5;
+    LifecycleNoncurrentExpiration noncurrent_expiration = 6;
   }
 }
 
@@ -293,6 +294,19 @@ message LifecycleTransition {
 
 message LifecycleExpiration {
   google.protobuf.Duration after = 1;
+}
+
+// Deletes the versions of a matching object that stopped being current at
+// least `after` ago, with their bytes, keeping the `keep_newest` most recent
+// noncurrent versions whatever their age. A delete marker, a version under an
+// active retention or a legal hold, and every version of an object in the
+// trash are left alone. `match` is evaluated against the object. Each delete
+// announces paladin.object.version_deleted.
+message LifecycleNoncurrentExpiration {
+  // Time since the version stopped being current. Required, positive.
+  google.protobuf.Duration after = 1;
+  // Noncurrent versions kept regardless of age, newest first. At most 100.
+  uint32 keep_newest = 2;
 }
 
 message ObjectLockConfig {
