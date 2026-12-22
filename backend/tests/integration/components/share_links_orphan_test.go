@@ -67,6 +67,9 @@ func TestShareLinksAreOrphanedOnTheChange(t *testing.T) {
 	if !v.orphaned(t, onOlder) {
 		t.Error("a rewrite in place of the current version left its link serving")
 	}
+	if born := v.link(t, objectID, older); !v.orphaned(t, born) {
+		t.Error("a link made on a version rewritten in place was born serving")
+	}
 	if v.orphaned(t, onNewer) {
 		t.Error("a rewrite of the current version orphaned the link on another one")
 	}

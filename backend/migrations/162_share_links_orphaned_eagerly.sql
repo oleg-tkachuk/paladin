@@ -88,7 +88,9 @@ CREATE TRIGGER objects_orphan_rewritten_version_links
 -- above, running in the other transaction, cannot see a link not yet
 -- committed. The insert locks the rows it pins FOR SHARE, which waits for
 -- such a change to commit and then reads it, and is born orphaned if what
--- it pins is already gone; a change that comes later finds the link.
+-- it pins is already gone; a change that comes later finds the link. A
+-- current version whose ETag the object no longer shares was rewritten in
+-- place, as pinVersion reads it, and serves nothing either.
 CREATE FUNCTION share_links_born_orphaned() RETURNS trigger
     LANGUAGE plpgsql
     SECURITY DEFINER
@@ -96,15 +98,19 @@ CREATE FUNCTION share_links_born_orphaned() RETURNS trigger
     AS $$
 DECLARE
     serves boolean;
+    current_version uuid;
+    object_etag text;
 BEGIN
-    SELECT o.state = 'AVAILABLE' AND cardinality(o.taint) = 0
-      INTO serves
+    SELECT o.state = 'AVAILABLE' AND cardinality(o.taint) = 0, o.current_version_id, o.etag
+      INTO serves, current_version, object_etag
       FROM public.objects o
      WHERE o.tenant_id = NEW.tenant_id AND o.id = NEW.object_id
        FOR SHARE;
     IF serves AND NEW.version_id IS NOT NULL THEN
         PERFORM 1 FROM public.object_versions v
          WHERE v.id = NEW.version_id AND v.object_id = NEW.object_id
+           AND (v.id IS DISTINCT FROM current_version
+                OR btrim(v.etag, '"') IS NOT DISTINCT FROM btrim(object_etag, '"'))
            FOR SHARE;
         serves := FOUND;
     END IF;
@@ -121,8 +127,9 @@ CREATE TRIGGER share_links_born_orphaned
     EXECUTE FUNCTION share_links_born_orphaned();
 
 -- Links already unable to serve when this runs, which only a redemption
--- would have found: an object in the trash or tainted, or a pinned version
--- deleted.
+-- would have found: an object in the trash or tainted, a pinned version
+-- deleted, or a pinned current version rewritten in place. A noncurrent
+-- version rewritten before it stopped being current left no trace to find.
 UPDATE share_links l
    SET orphaned_at = now()
   FROM objects o
@@ -130,7 +137,11 @@ UPDATE share_links l
    AND l.orphaned_at IS NULL AND l.revoked_at IS NULL
    AND (o.state <> 'AVAILABLE' OR cardinality(o.taint) > 0
         OR (l.version_id IS NOT NULL
-            AND NOT EXISTS (SELECT 1 FROM object_versions v WHERE v.id = l.version_id)));
+            AND NOT EXISTS (SELECT 1 FROM object_versions v WHERE v.id = l.version_id))
+        OR (l.version_id = o.current_version_id
+            AND EXISTS (SELECT 1 FROM object_versions v
+                         WHERE v.id = l.version_id
+                           AND btrim(v.etag, '"') IS DISTINCT FROM btrim(o.etag, '"'))));
 
 -- +goose StatementEnd
 
