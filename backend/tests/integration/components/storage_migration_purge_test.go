@@ -281,11 +281,11 @@ func TestStorageMigrationHoldMakesAPurgeWaitForTheCopy(t *testing.T) {
 	held := make(chan error, 1)
 	go func() {
 		_, err := repo.MoveObject(ctx, m.Read(), from, to, worker.MoveCandidate{ID: id, Collection: "docs", Key: purgedKey},
-			func(ctx context.Context, _ worker.MoveCandidate) (string, error) {
+			func(ctx context.Context, _ worker.MoveCandidate) (worker.Moved, error) {
 				err := f.store.CopyObject(ctx, f.loc(f.private, "docs", purgedKey), f.loc(f.dedicated, "docs", purgedKey))
 				close(copying)
 				<-release
-				return "", err
+				return worker.Moved{}, err
 			})
 		held <- err
 	}()

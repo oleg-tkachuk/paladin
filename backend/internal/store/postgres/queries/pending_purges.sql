@@ -13,10 +13,13 @@ INSERT INTO pending_purges (
           $6, $7, sqlc.arg('storage_key'));
 
 -- name: InsertMigrationPurgeDebts :execrows
--- The purge of an object while its tenant migrates (ADR-0051): one debt for
--- each bucket of the migration other than the one the object is placed in,
--- which InsertPendingPurge recorded. Run on the transaction that deletes the
--- row, after the delete, so the debts exist exactly when the row is gone.
+-- The purge of an object, or of one of its versions, while its tenant
+-- migrates (ADR-0051): for each debt the purge recorded on this transaction
+-- (created_at is the transaction's now()), one more in each bucket of the
+-- migration other than the debt's own. Run on that transaction, after the
+-- delete, so the debts exist exactly when the rows are gone. Every key the
+-- purge owed is covered: the object's, and its versions' that
+-- objects_owe_version_keys owed (ADR-0054).
 --
 -- In the owing states (migstate.Owing) the object may have a copy in either
 -- bucket: a move leaves the source's copy until cleanup, a rollback's move
@@ -25,23 +28,23 @@ INSERT INTO pending_purges (
 -- 'cleaned' has removed the source copies. Only a ready
 -- bucket: a first attempt's target is still being provisioned and holds
 -- nothing, nor does one whose provisioning failed, and a debt there would
--- stay pinned behind the bucket gate. Only while the bound bucket is one of
--- the two: a public collection never moves, and its bucket is neither.
+-- stay pinned behind the bucket gate. Only for a debt in one of the two: a
+-- public collection never moves, and its bucket is neither.
 -- migration_copy marks the debts as the migration's: they announce nothing.
 INSERT INTO pending_purges (tenant_id, object_id, bucket_id, collection_name, path, storage_key, migration_copy)
-SELECT m.tenant_id, sqlc.arg('object_id'), x.bucket_id,
-       sqlc.arg('collection_name'), sqlc.arg('path'), sqlc.arg('storage_key'), true
-  FROM tenant_storage_migrations m
+SELECT d.tenant_id, d.object_id, x.bucket_id, d.collection_name, d.path, d.storage_key, true
+  FROM pending_purges d
+  JOIN tenant_storage_migrations m ON m.tenant_id = d.tenant_id
  CROSS JOIN LATERAL (VALUES (m.source_bucket_id), (m.target_bucket_id)) AS x (bucket_id)
   JOIN buckets b ON b.id = x.bucket_id
-  JOIN (SELECT bb.id FROM buckets bb
-          JOIN storage_backends sb ON sb.id = bb.backend_id
-         WHERE sb.name = sqlc.arg('bound_backend_name') AND bb.name = sqlc.arg('bound_bucket_name')) bound
-    ON bound.id IN (m.source_bucket_id, m.target_bucket_id)
- WHERE m.tenant_id = sqlc.arg('tenant_id')
+ WHERE d.tenant_id = sqlc.arg('tenant_id')
+   AND d.object_id = sqlc.arg('object_id')
+   AND NOT d.migration_copy
+   AND d.created_at = now()
    AND m.state = ANY(sqlc.arg('owing_states')::text[])
    AND b.provision_state = 'ready'
-   AND x.bucket_id <> bound.id;
+   AND d.bucket_id IN (m.source_bucket_id, m.target_bucket_id)
+   AND x.bucket_id <> d.bucket_id;
 
 -- name: DeletePendingPurge :execrows
 DELETE FROM pending_purges WHERE id = $1;

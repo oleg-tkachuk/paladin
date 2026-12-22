@@ -9,7 +9,8 @@
   2026-11-28: a rebind the schema refuses is recorded and backed off, and
   the delete of an object whose upload URL can still write owes its key to
   the purge drainer. Amended 2026-11-29: a move's new ETag keeps the
-  object's version.
+  object's version. Amended 2026-12-22: a move carries every version of the
+  object.
   Supersedes the storage-migration parts of
   [ADR-0015](0015-per-tenant-bucket-layout.md): Phase 3 and the migration
   addenda of 2026-11-24.
@@ -644,3 +645,24 @@ until its next sweep.
 - **Rejected: keep the bump.** It treats the ETag as the client's
   metadata, but no client wrote it, and the version exists to tell a client
   that something it can act on changed.
+
+## Amendment (2026-12-22): a move carries every version of the object
+
+Since ADR-0054 an object's older versions keep bytes of their own, under keys
+of their own, in the object's bucket. A move that copied only
+`objects.storage_key` flipped the placement and left them in the bucket being
+emptied: they read from a bucket that no longer holds them, and their debts
+named the wrong bucket.
+
+- **One placement, every key.** The move copies and verifies each AVAILABLE
+  version's key with the object's, under the same hold, and places the object
+  once all of them are in. A version records the target's ETag as the object
+  does. A version with no bytes left in the source moves without a copy.
+- **A PENDING version holds the object back.** Its URL writes the source and
+  its promote places the object there, so the object is not listed, held or
+  placed while one exists, and the version's anchor counts among what holds
+  the source.
+- **The cleanup and the purge debts cover every key.** The cleanup deletes
+  each version's source copy with the object's. A purge while the tenant
+  migrates owes, in the other bucket, every debt its transaction recorded,
+  versions' included.

@@ -161,6 +161,9 @@ func (h *Handler) DeleteObjectVersion(ctx context.Context, name, resourceVersion
 			return h.versionBytesPresent(ctx, r.tenantID, r.parent, storageKey)
 		},
 		func(ctx context.Context, tx pgx.Tx, d statemachine.VersionDeletion) error {
+			if err := h.repo.OweMigrationCopiesTx(ctx, tx, r.tenantID, r.parent.ObjectID); err != nil {
+				return err
+			}
 			return h.dispatchEventTx(ctx, tx, r.tenantID, eventtype.ObjectVersionDeleted,
 				objectResourceNameFrom(okPrefix, r.tenantID, r.parent.Collection, r.parent.Key),
 				objectEventPayload(r.tenantID, r.parent.Collection, r.parent.Key, r.parent.ObjectID, versionDeletedPayload(v.VersionID, d)))
@@ -258,9 +261,9 @@ func (h *Handler) repointedVersion(ctx context.Context, r versionCall) (ObjectVe
 }
 
 // versionBytesPresent refuses to make the object read as storageKey when
-// the bucket its bytes are in has nothing there: until a storage migration
-// moves every version (ADR-0054, stage 4), an older version's bytes may be
-// left in the bucket it emptied.
+// the bucket its bytes are in has nothing there: a storage migration before
+// it moved every version (ADR-0054, stage 4b) left older versions' bytes in
+// the bucket it emptied.
 func (h *Handler) versionBytesPresent(ctx context.Context, tenantID uuid.UUID, parent Object, storageKey string) error {
 	at, err := parent.Stored.At(tenantID, parent.Collection, parent.Key, storageKey, bucketgate.Read) // a HEAD; the write gate was passed already
 	if err != nil {
