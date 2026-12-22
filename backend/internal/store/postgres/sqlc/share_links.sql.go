@@ -400,8 +400,8 @@ func (q *Queries) RevokeShareLink(ctx context.Context, now pgtype.Timestamptz, r
 
 const shareLinkObject = `-- name: ShareLinkObject :one
 SELECT o.state, o.current_version_id, o.bytes_written_at, o.taint, o.collection_id,
-       o.content_type, o.size_bytes, o.path, o.storage_key, o.etag, c.name AS collection_name,
-       v.id AS pinned_version_id, v.storage_key AS pinned_storage_key, v.etag AS pinned_etag,
+       o.content_type, o.size_bytes, o.path, o.storage_key, c.name AS collection_name,
+       v.id AS pinned_version_id, v.storage_key AS pinned_storage_key,
        v.size_bytes AS pinned_size_bytes, v.content_type AS pinned_content_type
 FROM   objects o
 JOIN   collections c ON c.id = o.collection_id
@@ -421,11 +421,9 @@ type ShareLinkObjectRow struct {
 	SizeBytes         *int64             `json:"size_bytes"`
 	Path              string             `json:"path"`
 	StorageKey        string             `json:"storage_key"`
-	Etag              *string            `json:"etag"`
 	CollectionName    string             `json:"collection_name"`
 	PinnedVersionID   pgtype.UUID        `json:"pinned_version_id"`
 	PinnedStorageKey  *string            `json:"pinned_storage_key"`
-	PinnedEtag        *string            `json:"pinned_etag"`
 	PinnedSizeBytes   *int64             `json:"pinned_size_bytes"`
 	PinnedContentType *string            `json:"pinned_content_type"`
 }
@@ -446,11 +444,9 @@ func (q *Queries) ShareLinkObject(ctx context.Context, versionID pgtype.UUID, ob
 		&i.SizeBytes,
 		&i.Path,
 		&i.StorageKey,
-		&i.Etag,
 		&i.CollectionName,
 		&i.PinnedVersionID,
 		&i.PinnedStorageKey,
-		&i.PinnedEtag,
 		&i.PinnedSizeBytes,
 		&i.PinnedContentType,
 	)
