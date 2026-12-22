@@ -11,3 +11,8 @@
   "Version gone".
 - A link made on an object written before versions kept their own keys
   keeps the old rule and goes `ORPHANED` once the object's bytes change.
+- Migration 162 orphans links on the change itself rather than at the next
+  redemption: an object going to the trash or being tainted orphans every
+  link to it, and deleting a version orphans the links pinned to it. A link
+  already trashed and restored without a redemption in between stays as it
+  is until its next redemption decides.
