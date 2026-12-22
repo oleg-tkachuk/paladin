@@ -31,6 +31,8 @@ type MultipartInput struct {
 	Size        int64
 	Metadata    map[string]string
 	Tags        map[string]string
+	// ReplaceExisting replaces the object at Key, as UploadInput's does.
+	ReplaceExisting bool
 }
 
 // BeginMultipart reserves an object for in.Size bytes and opens a multipart
@@ -47,6 +49,7 @@ func BeginMultipart(ctx context.Context, data *DataPlane, in MultipartInput) (Up
 		ChecksumAlgorithm: commonv1.ChecksumAlgorithm_CHECKSUM_ALGORITHM_SHA256,
 		Metadata:          in.Metadata,
 		Tags:              in.Tags,
+		ReplaceExisting:   in.ReplaceExisting,
 	})
 	if err != nil {
 		return UploadSession{}, err
