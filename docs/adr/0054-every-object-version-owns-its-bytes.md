@@ -286,9 +286,10 @@ ADR-0052 already made the key a recorded value with a single owner and a
      is marked `replaces_current` (migration 164), so each path that
      promotes it replaces under the object's lock, and a lock placed after
      the upload was signed refuses the completion (`23514` from the lock
-     trigger). A link pinned to the replaced version is orphaned by its
-     delete (162); one that pinned none, by the moved `bytes_written_at`
-     at its next redemption, as 5b says.
+     trigger). Versioning turned on before the promote keeps the version
+     it would have replaced. A link pinned to the replaced version is
+     orphaned by its delete (162); one that pinned none is orphaned by the
+     replace, on its transaction.
    - 5d. The console's version history downloads a version, restores it
      and deletes it, each confirmed; deleting the current version warns that
      the object reads as the previous one after, and is disabled when there

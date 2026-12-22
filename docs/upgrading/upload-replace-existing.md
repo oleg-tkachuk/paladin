@@ -13,7 +13,9 @@
   under retention or a legal hold, at the upload and again at its
   completion. An object in the trash, or with an upload in flight, still
   answers `already_exists`. In a bucket with versioning on the flag
-  changes nothing: an upload to a taken key makes a version anyway.
+  changes nothing: an upload to a taken key makes a version anyway, and
+  versioning turned on before the completion keeps the old version.
+- A share link on the replaced bytes goes `ORPHANED` with the replace.
 - The Go SDK's `UploadInput.ReplaceExisting` and `MultipartInput.ReplaceExisting`,
   and the Python SDK's `replace_existing` on `upload`, `aupload`,
   `begin_multipart` and `abegin_multipart`, ask for it.
