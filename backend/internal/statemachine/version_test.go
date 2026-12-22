@@ -138,6 +138,18 @@ func (tx *versionTx) Exec(_ context.Context, sql string, args ...any) (pgconn.Co
 	return pgconn.NewCommandTag("UPDATE 1"), nil
 }
 
+// argsOf is the arguments of the statement containing sql.
+func (tx *versionTx) argsOf(t *testing.T, sql string) []any {
+	t.Helper()
+	for i, e := range tx.execs {
+		if strings.Contains(e, sql) {
+			return tx.execArgs[i]
+		}
+	}
+	t.Fatalf("no statement %q among %v", sql, tx.execs)
+	return nil
+}
+
 func (tx *versionTx) Commit(context.Context) error   { tx.commits++; return nil }
 func (tx *versionTx) Rollback(context.Context) error { tx.rollbacks++; return nil }
 
@@ -264,7 +276,7 @@ func TestPromoteVersionMakesItCurrentOnOneTransaction(t *testing.T) {
 	if !called || tx.commits != 1 {
 		t.Fatalf("callback run %v, commits %d; want the event and one commit", called, tx.commits)
 	}
-	want := []string{"SET storage_key = o.storage_key", "INSERT INTO object_versions", "SET state = 'AVAILABLE'", "SET storage_key = v.storage_key"}
+	want := []string{"SET storage_key = o.storage_key", "INSERT INTO object_versions", "SET state = 'AVAILABLE'", "SET storage_key = v.storage_key", "INSERT INTO object_locks"}
 	if len(tx.execs) != len(want) {
 		t.Fatalf("statements = %d, want %d: %v", len(tx.execs), len(want), tx.execs)
 	}
@@ -273,7 +285,7 @@ func TestPromoteVersionMakesItCurrentOnOneTransaction(t *testing.T) {
 			t.Errorf("statement %d does not %q:\n%s", i, w, tx.execs[i])
 		}
 	}
-	point := tx.execArgs[len(tx.execArgs)-1]
+	point := tx.argsOf(t, "SET storage_key = v.storage_key")
 	if point[2] != anchorBucketID || point[3] != false {
 		t.Errorf("object pointed with placement %v, settled %v; want the version's anchor, unsettled", point[2], point[3])
 	}
@@ -341,7 +353,7 @@ func TestPromoteVersionSettledClearsTheAnchor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if point := tx.execArgs[len(tx.execArgs)-1]; point[3] != true {
+	if point := tx.argsOf(t, "SET storage_key = v.storage_key"); point[3] != true {
 		t.Errorf("settled = %v, want true", point[3])
 	}
 }

@@ -66,7 +66,7 @@ func multipartVersionHandler(t *testing.T, v versionedFixture) *multiparth.Handl
 	versions := objecth.NewVersionHandler(adapters.NewObjectRepo(q, v.pool), adapters.NewObjectVersionRepo(q))
 	h := multiparth.NewHandler(repo, v.store.multipart, allowAll{}, sm, ttl, multipartVersionLimits)
 	h.SetVersionRecorder(versionRecorderBridge{versions})
-	h.SetVersionSessions(repo, sm, versions)
+	h.SetVersionSessions(repo, sm)
 	h.SetLogger(zap.NewNop())
 	return h
 }

@@ -151,6 +151,9 @@ func (t *Transitioner) PromoteVersionInTx(
 	if err := makeVersionCurrent(ctx, tx, reg, versionID, etag, sizeBytes, checksum, sequencer, settled); err != nil {
 		return VersionPromotion{}, err
 	}
+	if err := lockByBucketDefault(ctx, tx, reg.objectID, versionID); err != nil {
+		return VersionPromotion{}, err
+	}
 	if replaced != nil {
 		if err := t.replace(ctx, tx, replaced); err != nil {
 			return VersionPromotion{}, err
@@ -222,6 +225,37 @@ func currentVersionWithBytes(ctx context.Context, exec dbExec, objectID uuid.UUI
 		return nil, fmt.Errorf("sm: read the version a replace deletes: %w", err)
 	}
 	return &r, nil
+}
+
+// lockByBucketDefault puts versionID, just promoted, under its bucket's
+// default retention (ADR-0013), on the promote's transaction, so a version
+// is never AVAILABLE unlocked in a bucket that locks every version, whichever
+// path promoted it. A lock already on the version (an explicit retention set
+// first) is kept. The bucket is the one the object's collection is bound to,
+// as the upload decided its versioning on.
+func lockByBucketDefault(ctx context.Context, exec dbExec, objectID, versionID uuid.UUID) error {
+	const q = `
+        INSERT INTO object_locks (tenant_id, version_id, mode, retain_until, legal_hold)
+        SELECT o.tenant_id, $2, b.object_lock_default_mode,
+               now() + make_interval(secs => b.object_lock_default_retention_seconds), false
+          FROM objects o
+          JOIN collections c ON c.id = o.collection_id
+          JOIN buckets b     ON b.id = c.bucket_id
+         WHERE o.id = $1
+           AND b.object_lock_enabled
+           AND b.object_lock_default_mode IS NOT NULL
+           AND b.object_lock_default_retention_seconds > 0
+        ON CONFLICT (version_id) DO NOTHING
+    `
+	tag, err := exec.Exec(ctx, q, objectID, versionID)
+	if err != nil {
+		return fmt.Errorf("sm: lock version %s by its bucket's default: %w", versionID, err)
+	}
+	if tag.RowsAffected() > 0 {
+		logger.FromContext(ctx).Info("promoted version locked by its bucket's default retention",
+			zap.String("object_id", objectID.String()), zap.String("version_id", versionID.String()))
+	}
+	return nil
 }
 
 // replace deletes r, the version the object read as before a replacing

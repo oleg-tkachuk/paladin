@@ -315,7 +315,6 @@ func (h *Handler) completeVersion(ctx context.Context, tenantID uuid.UUID, in Co
 	if !promoted.Changed {
 		return &fresh, nil
 	}
-	LogSideEffect(ctx, EffectVersion, fresh.ObjectID, h.versions.OnVersionPromoted(ctx, fresh, versionID))
 	h.touchVersionQuota(ctx, fresh)
 	if promoted.Replaced != nil && h.quota != nil {
 		LogSideEffect(ctx, EffectQuota, fresh.ObjectID,

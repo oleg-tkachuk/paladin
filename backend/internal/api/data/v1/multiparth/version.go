@@ -59,17 +59,12 @@ type VersionStateMachine interface {
 	DiscardVersion(ctx context.Context, versionID uuid.UUID, reason statemachine.FailureReason) error
 }
 
-// VersionPromotionRecorder applies what follows a new version's promote: the
-// bucket's default lock. Implemented by *objecth.VersionHandler.
-type VersionPromotionRecorder interface {
-	OnVersionPromoted(ctx context.Context, obj objecth.Object, versionID uuid.UUID) error
-}
-
 // SetVersionSessions wires the new-version path. Unset, a multipart upload
 // to a key that exists is refused ALREADY_EXISTS whatever the bucket's
-// versioning, as before ADR-0054. recorder may be nil.
-func (h *Handler) SetVersionSessions(store VersionSessions, sm VersionStateMachine, recorder VersionPromotionRecorder) {
-	h.versionStore, h.versionSM, h.versionRecorder = store, sm, recorder
+// versioning, as before ADR-0054. The promote locks the version by its
+// bucket's default itself.
+func (h *Handler) SetVersionSessions(store VersionSessions, sm VersionStateMachine) {
+	h.versionStore, h.versionSM = store, sm
 }
 
 // versionSessions reports whether the new-version path is wired.
@@ -227,17 +222,12 @@ func (h *Handler) discardMismatchedVersion(ctx context.Context, sess Session, up
 	return connect.NewError(connect.CodeFailedPrecondition, cause.Error()).WithCause(cause)
 }
 
-// afterVersionPromote applies the bucket's default lock to a version this
-// call promoted, and credits its bytes, as afterPromote does for an object.
-// The lock is decided on the object's collection, which the session names.
+// afterVersionPromote charges the bytes of a version this call promoted,
+// and credits those of the version it replaced, as afterPromote does for an
+// object. The promote locked the version by its bucket's default already.
 func (h *Handler) afterVersionPromote(ctx context.Context, sess Session, a assembled) {
 	if !a.changed {
 		return
-	}
-	if h.versionRecorder != nil {
-		obj := objecth.Object{ObjectID: sess.ObjectID, TenantID: sess.TenantID, Collection: sess.Collection, Key: sess.Key}
-		objecth.LogSideEffect(ctx, objecth.EffectVersion, sess.ObjectID,
-			h.versionRecorder.OnVersionPromoted(ctx, obj, sess.VersionID))
 	}
 	if h.quota != nil {
 		objecth.LogSideEffect(ctx, objecth.EffectQuota, sess.ObjectID,
