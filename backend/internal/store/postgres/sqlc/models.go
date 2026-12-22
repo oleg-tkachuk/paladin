@@ -647,6 +647,7 @@ type ObjectVersion struct {
 	PresignExpiresAt      pgtype.Timestamptz `json:"presign_expires_at"`
 	UploadBucketID        pgtype.UUID        `json:"upload_bucket_id"`
 	Sequencer             *string            `json:"sequencer"`
+	NoncurrentSince       pgtype.Timestamptz `json:"noncurrent_since"`
 }
 
 type Operation struct {
