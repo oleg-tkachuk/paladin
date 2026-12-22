@@ -89,6 +89,58 @@ here.
 
 <!-- sections: written by the release from docs/upgrading/, newest first; add a file there instead -->
 
+## Unreleased — a lifecycle rule deletes noncurrent versions
+
+- `LifecycleRule` gains a `noncurrent_expiration` action: `after`, the time
+  since a version stopped being current, and `keep_newest`, the most recent
+  noncurrent versions kept whatever their age (at most 100). The lifecycle
+  worker deletes the versions it expires with their bytes, announcing each
+  as `paladin.object.version_deleted` with `source: lifecycle`, and leaves
+  delete markers, locked versions and the versions of objects in the trash
+  alone. A public bucket takes this action, unlike `expiration`.
+- Migration 161 adds `object_versions.noncurrent_since`. Every version
+  that is not current when it runs is dated at the migration, so a rule
+  counts the age of the history that exists today from the upgrade, not
+  from when each version was replaced.
+- A client that builds `LifecycleRule` from its own copy of the contract
+  sees the new `oneof` member as an unknown field until it regenerates; the
+  console and both SDKs carry it.
+
+## Unreleased — a storage migration moves every version
+
+- A storage migration now copies the bytes of each object's older versions
+  with the object's, verifies them, and deletes their source copies at the
+  cleanup. An object with a version still `PENDING` in the bucket being
+  emptied is moved only once that version is promoted or discarded, and
+  such a version holds the migration's completion as an anchored upload
+  does.
+- An older version a migration before this one left behind keeps its bytes
+  in the old bucket; the next migration of the tenant moves the object
+  without them, and reading that version still fails.
+
+## Unreleased — quotas count every version's bytes
+
+- A tenant's and a bucket's `usage_total_bytes` now sum the bytes of every
+  version with bytes of each object outside the trash, not only the current
+  version's: a versioned key stores more than it did. The reconciler moves
+  existing rows to the new figure on its next pass, so a tenant close to
+  `max_total_bytes` with older versions may be refused uploads after it.
+- `usage_object_count` and the per-day object count no longer count a new
+  version as an object, and the upload check lets a new version of a live
+  key through at `max_object_count` or `max_objects_per_day`. A tenant whose
+  count had grown with its versions drops back to its objects.
+- `DeleteObjectVersion` gives the deleted version's bytes back to the quota
+  at once.
+
+## Unreleased — deleting a version is announced
+
+- `DeleteObjectVersion` now emits `paladin.object.version_deleted` on the
+  delete's transaction, as `RestoreObjectVersion` emits
+  `paladin.object.version_restored`. Its payload carries `version_id`, the
+  version deleted, and, when that was the current version,
+  `current_version_id`, the version the object reads as now. A subscription
+  with no type filter receives it; one that filters by type names it to.
+
 ## sdk/python/v0.162.0, sdk/go/v0.162.0 — a version can be made current again or deleted
 
 - `RestoreObjectVersion` makes a version with bytes (`has_bytes`) the
