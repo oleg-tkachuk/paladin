@@ -13,6 +13,8 @@
   keeps the old rule and goes `ORPHANED` once the object's bytes change.
 - Migration 162 orphans links on the change itself rather than at the next
   redemption: an object going to the trash or being tainted orphans every
-  link to it, and deleting a version orphans the links pinned to it. A link
-  already trashed and restored without a redemption in between stays as it
-  is until its next redemption decides.
+  link to it, deleting a version orphans the links pinned to it, and a
+  rewrite in place of the current version's bytes orphans the links on it.
+  A link made on what is already gone is born `ORPHANED`. The migration
+  orphans the links that already cannot serve: on an object in the trash or
+  tainted, or pinned to a deleted version.
