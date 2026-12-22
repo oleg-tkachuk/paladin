@@ -667,7 +667,8 @@ type UploadObjectRequest struct {
 	// FAILED_PRECONDITION while the current bytes are under retention or a
 	// legal hold, and is authorized as a write and a delete of the object.
 	// In a bucket with versioning on it changes nothing: an upload to a key
-	// that exists makes a new version anyway (ADR-0054).
+	// that exists makes a new version anyway, and versioning turned on before
+	// the completion keeps the old version (ADR-0054).
 	ReplaceExisting bool `protobuf:"varint,12,opt,name=replace_existing,json=replaceExisting,proto3" json:"replace_existing,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
