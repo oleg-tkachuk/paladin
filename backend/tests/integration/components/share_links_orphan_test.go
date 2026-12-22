@@ -13,8 +13,26 @@ import (
 const shareLinkTTL = time.Hour
 
 // link inserts a share link on the object, pinning version (none when
-// uuid.Nil()), as CreateShareLink does, and returns its id.
+// uuid.Nil()) and the object's bytes_written_at as it reads now, as
+// CreateShareLink does, and returns its id.
 func (v versionedFixture) link(t *testing.T, objectID, version uuid.UUID) uuid.UUID {
+	t.Helper()
+	return v.linkAt(t, objectID, version, v.writtenAt(t, objectID))
+}
+
+// writtenAt reads the object's bytes_written_at.
+func (v versionedFixture) writtenAt(t *testing.T, objectID uuid.UUID) *time.Time {
+	t.Helper()
+	var at *time.Time
+	if err := v.pool.QueryRow(v.ctx, `SELECT bytes_written_at FROM objects WHERE id = $1`, objectID).Scan(&at); err != nil {
+		t.Fatalf("read bytes_written_at of %s: %v", objectID, err)
+	}
+	return at
+}
+
+// linkAt is link with the bytes_written_at its read found, for a link made
+// from a read taken before a change.
+func (v versionedFixture) linkAt(t *testing.T, objectID, version uuid.UUID, writtenAt *time.Time) uuid.UUID {
 	t.Helper()
 	id := uuid.NewV7()
 	hash := make([]byte, 32)
@@ -26,9 +44,9 @@ func (v versionedFixture) link(t *testing.T, objectID, version uuid.UUID) uuid.U
 		pinned = &version
 	}
 	mustExec(t, v.ctx, v.pool, `INSERT INTO share_links (id, tenant_id, collection_id, object_id, version_id,
-		    capability_id, root_capability_id, secret_hash, created_by, expires_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'tester', $9)`,
-		id, v.f.tenantID, v.f.collectionID, objectID, pinned, uuid.NewV7(), uuid.NewV7(), hash, time.Now().Add(shareLinkTTL))
+		    bytes_written_at, capability_id, root_capability_id, secret_hash, created_by, expires_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'tester', $10)`,
+		id, v.f.tenantID, v.f.collectionID, objectID, pinned, writtenAt, uuid.NewV7(), uuid.NewV7(), hash, time.Now().Add(shareLinkTTL))
 	return id
 }
 
@@ -62,13 +80,24 @@ func TestShareLinksAreOrphanedOnTheChange(t *testing.T) {
 		}
 	}
 
+	// A move to another store records the ETag that store reported and
+	// keeps bytes_written_at: the bytes are the same, so nothing is orphaned.
+	mustExec(t, v.ctx, v.pool, `UPDATE objects SET etag = 'moved' WHERE id = $1`, objectID)
+	if v.orphaned(t, onOlder) {
+		t.Error("a move to another store orphaned the link on the current version")
+	}
+	if born := v.link(t, objectID, older); v.orphaned(t, born) {
+		t.Error("a link made on a moved object was born orphaned")
+	}
+
 	// Settle's record of a later write to the current version's key.
+	readBefore := v.writtenAt(t, objectID)
 	mustExec(t, v.ctx, v.pool, `UPDATE objects SET etag = 'rewritten', bytes_written_at = clock_timestamp() WHERE id = $1`, objectID)
 	if !v.orphaned(t, onOlder) {
 		t.Error("a rewrite in place of the current version left its link serving")
 	}
-	if born := v.link(t, objectID, older); !v.orphaned(t, born) {
-		t.Error("a link made on a version rewritten in place was born serving")
+	if born := v.linkAt(t, objectID, older, readBefore); !v.orphaned(t, born) {
+		t.Error("a link made from a read before a rewrite in place was born serving")
 	}
 	if v.orphaned(t, onNewer) {
 		t.Error("a rewrite of the current version orphaned the link on another one")

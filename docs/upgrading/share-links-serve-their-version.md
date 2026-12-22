@@ -18,3 +18,8 @@
   A link made on what is already gone is born `ORPHANED`. The migration
   orphans the links that already cannot serve: on an object in the trash or
   tainted, or pinned to a deleted version.
+- Migration 163 makes a new link on a current version compare the time the
+  object's bytes were written, rather than the ETag, so a link made on an
+  object moved to another store by a storage migration is no longer born
+  `ORPHANED`. A link that 162's backfill orphaned on a moved object stays
+  `ORPHANED`; make a new one.
