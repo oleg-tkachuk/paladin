@@ -37,8 +37,13 @@ const STATE_BADGE: Record<
   [ShareLinkState.EXPIRED]: { label: "Expired", variant: "unknown" },
   [ShareLinkState.EXHAUSTED]: { label: "Used up", variant: "warning" },
   [ShareLinkState.REVOKED]: { label: "Revoked", variant: "destructive" },
-  [ShareLinkState.ORPHANED]: { label: "Object changed", variant: "warning" },
+  [ShareLinkState.ORPHANED]: { label: "Version gone", variant: "warning" },
 };
+
+// A live link whose object reads as a newer version still serves the one it
+// was made on (ADR-0054); the row says so beside its state.
+const OLDER_VERSION_HINT =
+  "The object has a newer version; this link still serves the one it was made on.";
 
 /** "2 of 5", or "2" for a link with no ceiling. */
 export function downloadsLabel(link: ShareLink): string {
@@ -134,7 +139,15 @@ export function ShareLinksTable({
                     )}
                   </TableCell>
                   <TableCell>
-                    <Badge variant={badge.variant}>{badge.label}</Badge>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant={badge.variant}>{badge.label}</Badge>
+                      {link.state === ShareLinkState.ACTIVE &&
+                        !link.versionCurrent && (
+                          <Badge variant="unknown" title={OLDER_VERSION_HINT}>
+                            Older version
+                          </Badge>
+                        )}
+                    </div>
                   </TableCell>
                   <TableCell className="tabular-nums">
                     {downloadsLabel(link)}

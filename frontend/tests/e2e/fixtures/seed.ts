@@ -821,6 +821,9 @@ export interface SeededObject {
    *  data-plane RPCs accept. Object names address the object_id, not the
    *  key, which may itself contain slashes. */
   name: string;
+  /** The version the upload made when it wrote over an existing key in a
+   *  versioned bucket; empty for a new object (ADR-0054). */
+  versionId: string;
 }
 
 /**
@@ -842,7 +845,10 @@ export async function seedObject(opts: {
 }): Promise<SeededObject> {
   const pending = await seedPendingObject(opts);
   const client = createClient(ObjectService, dataTransport());
-  const done = await client.completeObject({ name: pending.name });
+  const done = await client.completeObject({
+    name: pending.name,
+    versionId: pending.versionId,
+  });
   return {
     ...pending,
     objectId: done.objectId,
@@ -897,6 +903,7 @@ export async function seedPendingObject(opts: {
     collection: opts.collection,
     tenantId: opts.tenantId,
     name: up.object?.name ?? "",
+    versionId: up.versionId,
   };
 }
 
