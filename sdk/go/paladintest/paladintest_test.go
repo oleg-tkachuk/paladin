@@ -697,7 +697,7 @@ func TestPresignDownloadHonoursTheRequest(t *testing.T) {
 // testVersionID is a version a read names; the fake has none.
 const testVersionID = "0190a3b2-7c4d-7e8f-9a0b-eeeeeeeeeeee"
 
-// A download that names a version is NotFound: the fake keeps no versions.
+// A download that names a version is NotFound in a collection that keeps none.
 func TestDownloadObjectOfAVersionIsNotFound(t *testing.T) {
 	srv := paladintest.New(t)
 	p := srv.Connect()
@@ -737,7 +737,7 @@ func TestPresignDownloadRefusesWhatTheServerRefuses(t *testing.T) {
 		{"not an object name", &datav1.PresignDownloadRequest{Name: "objects/x"}, connect.CodeInvalidArgument},
 		{"a negative ttl", &datav1.PresignDownloadRequest{Name: available.GetName(), Ttl: durationpb.New(-time.Second)}, connect.CodeInvalidArgument},
 		{"a ttl above the maximum", &datav1.PresignDownloadRequest{Name: available.GetName(), Ttl: durationpb.New(paladintest.MaxPresignTTL + time.Second)}, connect.CodeInvalidArgument},
-		// The fake keeps no versions, so a named one has no bytes to read.
+		// The collection keeps no versions, so a named one has no bytes to read.
 		{"a version", &datav1.PresignDownloadRequest{Name: available.GetName(), VersionId: testVersionID}, connect.CodeNotFound},
 	}
 	for _, tc := range cases {

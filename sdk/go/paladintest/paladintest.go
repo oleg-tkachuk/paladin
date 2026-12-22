@@ -47,7 +47,6 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"slices"
 	"sort"
 	"strconv"
@@ -215,9 +214,11 @@ type Server struct {
 	// named is the collections a test named through Collection. With those
 	// bound and those holding an object, they are the collections that
 	// exist; listing another is not_found, as on the server.
-	named    map[string]bool
-	public   map[string]bool // public collections, by name
-	requests []Request
+	named  map[string]bool
+	public map[string]bool // public collections, by name
+	// versioned is the collections SetVersioning turned versioning on for.
+	versioned map[string]bool
+	requests  []Request
 	// fault, when set, answers a storage request before the fake does;
 	// afterStore answers a PUT the fake has already stored.
 	fault      StorageFault
@@ -465,6 +466,14 @@ type object struct {
 	bound binding
 	// cacheControl is what a public object is stored with; "" elsewhere.
 	cacheControl string
+	// committedAt is when the bytes the object reads as were committed.
+	committedAt time.Time
+	// versions are its promoted versions, oldest first; current is the id
+	// of the one it reads as, "" while it has none. pending are the
+	// uploads of new versions in flight, by id.
+	versions []*version
+	current  string
+	pending  map[string]*version
 }
 
 type multipart struct {
@@ -474,6 +483,9 @@ type multipart struct {
 	algo     string
 	parts    map[int32][]byte
 	bindings map[int32]binding
+	// version is the id of the new version the session uploads, "" when it
+	// uploads the object itself.
+	version string
 }
 
 // New starts a fake for the test, stopped when it ends.
@@ -488,13 +500,14 @@ func New(t testing.TB, opts ...Option) *Server {
 // returns it with the function that stops it.
 func Start(opts ...Option) (*Server, func()) {
 	s := &Server{
-		tenant:  uuid.New().String(),
-		objects: map[string]*object{},
-		uploads: map[string]*multipart{},
-		buckets: map[string]bool{},
-		bound:   map[string]bool{},
-		named:   map[string]bool{},
-		public:  map[string]bool{},
+		tenant:    uuid.New().String(),
+		objects:   map[string]*object{},
+		uploads:   map[string]*multipart{},
+		buckets:   map[string]bool{},
+		bound:     map[string]bool{},
+		named:     map[string]bool{},
+		versioned: map[string]bool{},
+		public:    map[string]bool{},
 
 		rpcFaults: map[string][]*rpcFault{},
 
@@ -682,7 +695,7 @@ func (s *Server) newObject(parent, key, contentType string) *object {
 		Name: parent + "/objects/" + id, ObjectId: id, TenantId: s.tenant,
 		Key: key, ContentType: contentType, State: datav1.ObjectState_OBJECT_STATE_PENDING,
 		ResourceVersion: "1",
-	}}
+	}, pending: map[string]*version{}}
 	if c, err := paladin.ParseCollectionName(parent); err == nil {
 		o.msg.Collection = c.Collection
 	}
@@ -713,29 +726,31 @@ func checkVersion(o *object, version string) error {
 	return nil
 }
 
-// claim makes the object an upload registers, refusing a key another object
-// holds — in any state, the trash included — as the server's unique path
-// does.
-func (s *Server) claim(parent, key, contentType string, metadata, tags map[string]string) (*object, error) {
+// claim makes the object an upload registers. A key another object holds —
+// in any state, the trash included — is taken, as the server's unique path
+// has it: the upload is then a new version of that object, or refused (see
+// newVersionLocked).
+func (s *Server) claim(h http.Header, req proto.Message, parent, key, contentType string, metadata, tags map[string]string, replace bool) (*object, *version, error) {
 	if key != "" {
 		if reason := keyRefusal(key); reason != "" {
-			return nil, connect.Errorf(connect.CodeInvalidArgument, "key: %s: %s", keyRule, reason)
+			return nil, nil, connect.Errorf(connect.CodeInvalidArgument, "key: %s: %s", keyRule, reason)
 		}
 	}
 	key, err := s.publicKey(parent, key)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if key != "" {
 		for _, o := range s.objects {
-			if strings.HasPrefix(o.msg.GetName(), parent+"/objects/") && o.msg.GetKey() == key {
-				return nil, connect.Errorf(connect.CodeAlreadyExists, "an object is already at %q", key)
+			if strings.HasPrefix(o.msg.GetName(), parent+objectsSegment) && o.msg.GetKey() == key {
+				v, err := s.newVersionLocked(h, req, o, contentType, metadata, tags, replace)
+				return o, v, err
 			}
 		}
 	}
 	o := s.newObject(parent, key, contentType)
 	o.msg.Metadata, o.msg.Tags = maps.Clone(metadata), maps.Clone(tags)
-	return o, nil
+	return o, nil, nil
 }
 
 // FailUpload removes a PENDING object, as the server does when its upload
@@ -758,10 +773,12 @@ func (s *Server) commitAs(o *object, body []byte, algo, checksum string) {
 	o.msg.Etag = etagOf(body)
 	o.msg.SizeBytes = int64(len(body))
 	o.msg.State = datav1.ObjectState_OBJECT_STATE_AVAILABLE
+	o.committedAt = time.Now()
 	bump(o)
 	if checksum != "" {
 		o.msg.Checksum = &datav1.ChecksumDigest{Algorithm: algo, Value: checksum}
 	}
+	s.recordFirstVersion(o)
 }
 
 // partDigests is each algorithm's digest, as the server computes a composite.
@@ -827,14 +844,23 @@ func (s *Server) UploadObject(ctx context.Context, req *datav1.UploadObjectReque
 	if err := s.allowLocked(requestHeader(ctx), req, childURI(req.GetParent(), req.GetKey()), paladin.OpPut); err != nil {
 		return nil, err
 	}
-	o, err := s.claim(req.GetParent(), req.GetKey(), req.GetContentType(), req.GetMetadata(), req.GetTags())
+	o, v, err := s.claim(requestHeader(ctx), req, req.GetParent(), req.GetKey(), req.GetContentType(),
+		req.GetMetadata(), req.GetTags(), req.GetReplaceExisting())
 	if err != nil {
 		return nil, err
 	}
-	o.bound = binding{
+	bound := binding{
 		size: req.GetSizeHintBytes(), algo: algo, checksum: req.GetChecksumValue(),
 		contentType: req.GetContentType(), noOverwrite: true, cacheControl: o.cacheControl,
 	}
+	if v != nil {
+		// A new version of o: its own URL, never presigned again.
+		v.bound = bound
+		url := s.versionURL(o, v.msg.GetVersionId(), http.MethodPut, nil)
+		url.RequiredHeaders = bound.headers()
+		return &datav1.UploadObjectResponse{Object: o.msg, UploadUrl: url, VersionId: v.msg.GetVersionId()}, nil
+	}
+	o.bound = bound
 	url := s.signed(o.msg.GetObjectId(), http.MethodPut)
 	url.RequiredHeaders = o.bound.headers()
 	return &datav1.UploadObjectResponse{Object: o.msg, UploadUrl: url}, nil
@@ -849,6 +875,9 @@ func (s *Server) CompleteObject(ctx context.Context, req *datav1.CompleteObjectR
 	}
 	if err := s.allowLocked(requestHeader(ctx), req, objectURI(o), paladin.OpPut); err != nil {
 		return nil, err
+	}
+	if req.GetVersionId() != "" {
+		return s.completeVersionLocked(o, req)
 	}
 	// As the server: completing a completed object returns it.
 	if o.msg.GetState() == datav1.ObjectState_OBJECT_STATE_AVAILABLE {
@@ -975,27 +1004,19 @@ func (s *Server) DownloadObject(ctx context.Context, req *datav1.DownloadObjectR
 	if o.msg.GetState() != datav1.ObjectState_OBJECT_STATE_AVAILABLE {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "the object is not complete")
 	}
-	if err := noVersionBytes(req.GetVersionId()); err != nil {
+	etag, query, err := readAs(o, req.GetVersionId())
+	if err != nil {
 		return nil, err
 	}
-	url := s.signed(o.msg.GetObjectId(), http.MethodGet)
+	path := o.msg.GetObjectId()
+	if len(query) > 0 {
+		path += "?" + query.Encode()
+	}
+	url := s.signed(path, http.MethodGet)
 	if req.GetRequireEtagMatch() {
-		url.RequiredHeaders = map[string]string{headerIfMatch: etagQuote + o.msg.GetEtag() + etagQuote}
+		url.RequiredHeaders = map[string]string{headerIfMatch: etagQuote + etag + etagQuote}
 	}
 	return &datav1.DownloadObjectResponse{Object: o.msg, DownloadUrl: url}, nil
-}
-
-// msgNoVersions is the fake's answer to a read of a named version: it keeps
-// no version history, so no version has bytes to read.
-const msgNoVersions = "the fake keeps no versions: no version by that id has bytes to read"
-
-// noVersionBytes refuses a read that names a version, as the server refuses
-// one of a version it has no bytes for; empty reads the current bytes.
-func noVersionBytes(versionID string) error {
-	if versionID == "" {
-		return nil
-	}
-	return connect.NewError(connect.CodeNotFound, msgNoVersions)
 }
 
 func (s *Server) DeleteObject(ctx context.Context, req *datav1.DeleteObjectRequest) (*datav1.DeleteObjectResponse, error) {
@@ -1031,6 +1052,7 @@ func (s *Server) DeleteObject(ctx context.Context, req *datav1.DeleteObjectReque
 	}
 	o.msg.State = datav1.ObjectState_OBJECT_STATE_DELETED // in the trash, still holding its key
 	bump(o)
+	s.recordDeleteMarker(o)
 	o.body = nil
 	return &datav1.DeleteObjectResponse{}, nil
 }
@@ -1085,17 +1107,21 @@ func (s *Server) PresignDownload(ctx context.Context, req *datav1.PresignDownloa
 	if err := s.allowLocked(requestHeader(ctx), req, objectURI(o), paladin.OpObjectPresign, paladin.OpGet); err != nil {
 		return nil, err
 	}
-	if err := noVersionBytes(req.GetVersionId()); err != nil {
+	etag, query, err := readAs(o, req.GetVersionId())
+	if err != nil {
 		return nil, err
 	}
 	path := o.msg.GetObjectId()
 	if d := req.GetContentDisposition(); d != "" {
-		path += "?" + url.Values{dispositionQuery: {d}}.Encode()
+		query.Set(dispositionQuery, d)
+	}
+	if len(query) > 0 {
+		path += "?" + query.Encode()
 	}
 	signed := s.signed(path, http.MethodGet)
 	signed.ExpiresAtRfc3339 = time.Now().Add(ttl).UTC().Format(time.RFC3339)
 	if req.GetRequireEtagMatch() {
-		signed.RequiredHeaders = map[string]string{headerIfMatch: etagQuote + o.msg.GetEtag() + etagQuote}
+		signed.RequiredHeaders = map[string]string{headerIfMatch: etagQuote + etag + etagQuote}
 	}
 	return &datav1.PresignDownloadResponse{DownloadUrl: signed}, nil
 }
@@ -1119,17 +1145,29 @@ func (s *Server) InitiateMultipartUpload(ctx context.Context, req *datav1.Initia
 	if err := s.allowLocked(requestHeader(ctx), req, childURI(req.GetParent(), req.GetKey()), paladin.OpPut); err != nil {
 		return nil, err
 	}
-	o, err := s.claim(req.GetParent(), req.GetKey(), req.GetContentType(), req.GetMetadata(), req.GetTags())
+	o, v, err := s.claim(requestHeader(ctx), req, req.GetParent(), req.GetKey(), req.GetContentType(),
+		req.GetMetadata(), req.GetTags(), req.GetReplaceExisting())
 	if err != nil {
 		return nil, err
 	}
 	id := uuid.New().String()
-	s.uploads[id] = &multipart{
+	up := &multipart{
 		name: o.msg.GetName(), size: req.GetSizeBytes(), total: int32(total), algo: algorithmName(req.GetChecksumAlgorithm()),
 		parts: map[int32][]byte{}, bindings: map[int32]binding{},
 	}
+	s.uploads[id] = up
+	object := o.msg
+	if v != nil {
+		// A new version of o: the session completes it, and the answer names
+		// only the object, as the server's does.
+		up.version = v.msg.GetVersionId()
+		object = &datav1.Object{
+			Name: o.msg.GetName(), ObjectId: o.msg.GetObjectId(), TenantId: o.msg.GetTenantId(),
+			Collection: o.msg.GetCollection(), Key: o.msg.GetKey(),
+		}
+	}
 	return &datav1.InitiateMultipartUploadResponse{
-		Object: o.msg, UploadId: id, RecommendedPartSize: PartSize, TotalParts: int32(total),
+		Object: object, UploadId: id, RecommendedPartSize: PartSize, TotalParts: int32(total),
 	}, nil
 }
 
@@ -1188,8 +1226,23 @@ func (s *Server) CompleteMultipartUpload(ctx context.Context, req *datav1.Comple
 	for _, p := range req.GetParts() {
 		checksums = append(checksums, p.GetChecksumValue())
 	}
-	s.commitAs(o, body, up.algo, compositeChecksum(up.algo, checksums))
+	sum := compositeChecksum(up.algo, checksums)
+	if up.version != "" {
+		if o.msg.GetState() != datav1.ObjectState_OBJECT_STATE_AVAILABLE {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, msgVersionObjectGone)
+		}
+		v := o.pending[up.version]
+		storeVersion(v, body, up.algo, sum)
+		v.msg.Checksum.PartSizeBytes = PartSize
+		s.promoteLocked(o, v)
+		delete(s.uploads, req.GetUploadId())
+		return o.msg, nil
+	}
+	s.commitAs(o, body, up.algo, sum)
 	o.msg.Checksum.PartSizeBytes = PartSize
+	if len(o.versions) == 1 {
+		o.versions[0].msg.Checksum.PartSizeBytes = PartSize
+	}
 	delete(s.uploads, req.GetUploadId())
 	return o.msg, nil
 }
@@ -1219,7 +1272,12 @@ func (s *Server) AbortMultipartUpload(ctx context.Context, req *datav1.AbortMult
 		if err := s.allowLocked(requestHeader(ctx), req, s.uploadURILocked(up), paladin.OpDelete); err != nil {
 			return nil, err
 		}
-		delete(s.objects, up.name)
+		if up.version != "" {
+			// Only the new version goes; the object stays as it reads.
+			delete(s.objects[up.name].pending, up.version)
+		} else {
+			delete(s.objects, up.name)
+		}
 		delete(s.uploads, req.GetUploadId())
 	}
 	return &datav1.AbortMultipartUploadResponse{}, nil
@@ -1311,6 +1369,13 @@ func (s *Server) storage(w http.ResponseWriter, r *http.Request) {
 				http.NotFound(w, r)
 				return
 			}
+			if v, named := s.storedVersionLocked(o, r); named {
+				if !putVersion(w, r, v, body.Bytes()) {
+					return
+				}
+				w.Header().Set("ETag", etagQuote+etagOf(body.Bytes())+etagQuote)
+				return
+			}
 			// If-None-Match: * — the key already holds a stored object.
 			if o.put != nil || o.msg.GetState() == datav1.ObjectState_OBJECT_STATE_AVAILABLE {
 				http.Error(w, "an object is already at the key", http.StatusPreconditionFailed)
@@ -1335,7 +1400,7 @@ func (s *Server) storage(w http.ResponseWriter, r *http.Request) {
 		var content []byte
 		var etag string
 		if ok {
-			content, etag = o.body, o.msg.GetEtag()
+			content, etag = s.bodyOfLocked(o, r)
 		}
 		s.mu.Unlock()
 		if !ok || content == nil {

@@ -439,7 +439,7 @@ data, _ := srv.Content(obj.GetName())
 ```
 
 It serves `ObjectService` (upload, complete, get, lookup, list, download,
-delete), `MultipartUploadService`, `PresignService` (`RegenerateUploadUrl`,
+delete, and the object version RPCs), `MultipartUploadService`, `PresignService` (`RegenerateUploadUrl`,
 `PresignDownload`), `StorageBootstrapService` and `CapabilityService`
 (`Issue`, `Delegate`, `Revoke`, `Get`); every other RPC answers
 `Unimplemented`. Like the server it refuses a request any of whose strings
@@ -455,7 +455,9 @@ named by the tenant's slug and a completion whose ETag, when given, is not
 the content's; completing a completed object returns it. Like the server it
 holds one object per key: an upload to a key another object holds, in any
 state and the trash included, is refused with `ErrAlreadyExists` until a
-`Permanent` delete frees it, and `LookupObject` finds an object in any state
+`Permanent` delete frees it, unless the object is available and the upload
+sets `ReplaceExisting`, which replaces its bytes, or its collection keeps
+versions, where the upload is the object's new version; and `LookupObject` finds an object in any state
 but deleted. It keeps an upload's metadata and tags. It records the
 checksum an upload completes with — so `Download` verifies — and answers
 range requests. `EnsureTenantStorage` reports a bucket and collections
@@ -480,9 +482,13 @@ mine := srv.Calls(paladindatav1connect.ObjectServiceGetObjectProcedure, func(m p
 expires after `DefaultDownloadTTL` (15 minutes) unless the request names a
 TTL up to `MaxPresignTTL`, carries `If-Match` when `require_etag_match` is
 set, and answers with the request's `content_disposition`. A pending or
-failed object is `FailedPrecondition`, an unknown one `NotFound`. The fake
-keeps no versions, so a `DownloadObject` or `PresignDownload` that names a
-`version_id` is `NotFound`.
+failed object is `FailedPrecondition`, an unknown one `NotFound`. `SetVersioning(collection, true)` has a collection keep versions as a bucket
+with versioning on does: an upload to a taken key adds a version,
+`ListObjectVersions` pages them newest first, `GetObjectVersion`,
+`RestoreObjectVersion` and `DeleteObjectVersion` answer as the server does, a
+soft delete records a delete marker, and `DownloadObject` and
+`PresignDownload` read the version a `version_id` names. A collection without
+versioning records none, and a `version_id` there is `NotFound`.
 
 Failures are injected on both sides. `FailRPC(procedure, times, code)` makes
 the next `times` calls of a procedure of a served service answer `code`, with
