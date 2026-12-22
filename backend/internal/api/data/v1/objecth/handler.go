@@ -798,6 +798,9 @@ type UploadObjectInput struct {
 	Tags          map[string]string
 	ExternalRef   string
 	TransportPOST bool
+	// ReplaceExisting replaces the object at Key in a bucket with versioning
+	// off (ADR-0054, stage 5c); in one with versioning on it changes nothing.
+	ReplaceExisting bool
 }
 
 type UploadObjectOutput struct {
@@ -983,10 +986,17 @@ func (h *Handler) registerUpload(ctx context.Context, tenantID uuid.UUID, in Upl
 		UploadBackendID:  meta.BackendID,
 		UploadBucket:     meta.BucketName,
 	})
-	if pgerr.Is(err, pgerr.UniqueViolation) && meta.VersioningEnabled && h.versionUploads() {
+	if pgerr.Is(err, pgerr.UniqueViolation) && h.versionUploads() {
 		// The key is taken: in a bucket with versioning on, the upload is a
-		// new version of the object there (ADR-0054).
-		return h.registerVersion(ctx, tenantID, in, meta, key, ttl, presignExp, err)
+		// new version of the object there (ADR-0054); in one with it off,
+		// it is when the caller asks to replace, and the promote deletes the
+		// version the object read as.
+		switch {
+		case meta.VersioningEnabled:
+			return h.registerVersion(ctx, tenantID, in, meta, key, ttl, presignExp, err, false)
+		case in.ReplaceExisting:
+			return h.registerVersion(ctx, tenantID, in, meta, key, ttl, presignExp, err, true)
+		}
 	}
 	if err != nil {
 		return nil, mapCreateErr(err)

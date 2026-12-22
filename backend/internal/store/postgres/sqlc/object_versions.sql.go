@@ -66,7 +66,7 @@ func (q *Queries) GetObjectLockByVersion(ctx context.Context, versionID pgtype.U
 }
 
 const getObjectVersion = `-- name: GetObjectVersion :one
-SELECT v.id, v.tenant_id, v.object_id, v.is_delete_marker, v.size_bytes, v.etag, v.checksum_algorithm, v.checksum, v.content_type, v.metadata, v.tags, v.created_at, v.checksum_part_size_bytes, v.storage_key, v.state, v.presign_expires_at, v.upload_bucket_id, v.sequencer, v.noncurrent_since,
+SELECT v.id, v.tenant_id, v.object_id, v.is_delete_marker, v.size_bytes, v.etag, v.checksum_algorithm, v.checksum, v.content_type, v.metadata, v.tags, v.created_at, v.checksum_part_size_bytes, v.storage_key, v.state, v.presign_expires_at, v.upload_bucket_id, v.sequencer, v.noncurrent_since, v.replaces_current,
        l.mode AS lock_mode, l.retain_until AS lock_retain_until,
        COALESCE(l.legal_hold, false) AS legal_hold,
        v.created_at
@@ -108,6 +108,7 @@ func (q *Queries) GetObjectVersion(ctx context.Context, id pgtype.UUID) (GetObje
 		&i.ObjectVersion.UploadBucketID,
 		&i.ObjectVersion.Sequencer,
 		&i.ObjectVersion.NoncurrentSince,
+		&i.ObjectVersion.ReplacesCurrent,
 		&i.LockMode,
 		&i.LockRetainUntil,
 		&i.LegalHold,
@@ -215,19 +216,19 @@ INSERT INTO object_versions (
     id, tenant_id, object_id, is_delete_marker, state,
     size_bytes, checksum_algorithm, checksum,
     content_type, metadata, tags, storage_key,
-    presign_expires_at, upload_bucket_id
+    presign_expires_at, upload_bucket_id, replaces_current
 )
 SELECT $1, o.tenant_id, o.id, false, 'PENDING',
        $2, $3, $4,
        $5, $6, $7, $8,
-       $9, b.id
+       $9, b.id, $10
   FROM objects o
   JOIN buckets b           ON b.id = o.placement_bucket_id
   JOIN storage_backends sb ON sb.id = b.backend_id
- WHERE o.id = $10
+ WHERE o.id = $11
    AND o.state = 'AVAILABLE'
-   AND sb.name = $11
-   AND b.name = $12
+   AND sb.name = $12
+   AND b.name = $13
 `
 
 // A new version of an AVAILABLE object, signed for its own key (ADR-0054,
@@ -236,8 +237,9 @@ SELECT $1, o.tenant_id, o.id, false, 'PENDING',
 // naming any other inserts nothing (zero rows), so a version is never placed
 // apart from the object's others while versions record no bucket of their
 // own. An object that is not AVAILABLE, or one the session cannot see,
-// inserts nothing either.
-func (q *Queries) InsertPendingObjectVersion(ctx context.Context, iD pgtype.UUID, sizeBytes *int64, checksumAlgorithm int16, checksum *string, contentType *string, metadata []byte, tags []byte, storageKey *string, presignExpiresAt pgtype.Timestamptz, objectID pgtype.UUID, uploadBackendName string, uploadBucketName string) (int64, error) {
+// inserts nothing either. replaces_current marks an upload with
+// replace_existing in a bucket with versioning off (migration 164).
+func (q *Queries) InsertPendingObjectVersion(ctx context.Context, iD pgtype.UUID, sizeBytes *int64, checksumAlgorithm int16, checksum *string, contentType *string, metadata []byte, tags []byte, storageKey *string, presignExpiresAt pgtype.Timestamptz, replacesCurrent bool, objectID pgtype.UUID, uploadBackendName string, uploadBucketName string) (int64, error) {
 	result, err := q.db.Exec(ctx, insertPendingObjectVersion,
 		iD,
 		sizeBytes,
@@ -248,6 +250,7 @@ func (q *Queries) InsertPendingObjectVersion(ctx context.Context, iD pgtype.UUID
 		tags,
 		storageKey,
 		presignExpiresAt,
+		replacesCurrent,
 		objectID,
 		uploadBackendName,
 		uploadBucketName,
@@ -259,7 +262,7 @@ func (q *Queries) InsertPendingObjectVersion(ctx context.Context, iD pgtype.UUID
 }
 
 const listObjectVersions = `-- name: ListObjectVersions :many
-SELECT v.id, v.tenant_id, v.object_id, v.is_delete_marker, v.size_bytes, v.etag, v.checksum_algorithm, v.checksum, v.content_type, v.metadata, v.tags, v.created_at, v.checksum_part_size_bytes, v.storage_key, v.state, v.presign_expires_at, v.upload_bucket_id, v.sequencer, v.noncurrent_since,
+SELECT v.id, v.tenant_id, v.object_id, v.is_delete_marker, v.size_bytes, v.etag, v.checksum_algorithm, v.checksum, v.content_type, v.metadata, v.tags, v.created_at, v.checksum_part_size_bytes, v.storage_key, v.state, v.presign_expires_at, v.upload_bucket_id, v.sequencer, v.noncurrent_since, v.replaces_current,
        l.mode AS lock_mode, l.retain_until AS lock_retain_until,
        COALESCE(l.legal_hold, false) AS legal_hold,
        v.created_at
@@ -324,6 +327,7 @@ func (q *Queries) ListObjectVersions(ctx context.Context, objectID pgtype.UUID, 
 			&i.ObjectVersion.UploadBucketID,
 			&i.ObjectVersion.Sequencer,
 			&i.ObjectVersion.NoncurrentSince,
+			&i.ObjectVersion.ReplacesCurrent,
 			&i.LockMode,
 			&i.LockRetainUntil,
 			&i.LegalHold,

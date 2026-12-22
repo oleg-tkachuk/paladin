@@ -659,8 +659,18 @@ type UploadObjectRequest struct {
 	// signed into the upload URL, so the object store refuses any body that
 	// does not match and the URL cannot be used to upload anything else.
 	ChecksumValue string `protobuf:"bytes,11,opt,name=checksum_value,json=checksumValue,proto3" json:"checksum_value,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Replace the object at key, in a bucket with versioning off: the upload
+	// becomes the object's bytes, and the ones it had are deleted once the
+	// new ones are confirmed. Without it such an upload answers
+	// ALREADY_EXISTS. It replaces only an AVAILABLE object (one in the trash,
+	// or with an upload in flight, still answers ALREADY_EXISTS), is refused
+	// FAILED_PRECONDITION while the current bytes are under retention or a
+	// legal hold, and is authorized as a write and a delete of the object.
+	// In a bucket with versioning on it changes nothing: an upload to a key
+	// that exists makes a new version anyway (ADR-0054).
+	ReplaceExisting bool `protobuf:"varint,12,opt,name=replace_existing,json=replaceExisting,proto3" json:"replace_existing,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *UploadObjectRequest) Reset() {
@@ -768,6 +778,13 @@ func (x *UploadObjectRequest) GetChecksumValue() string {
 		return x.ChecksumValue
 	}
 	return ""
+}
+
+func (x *UploadObjectRequest) GetReplaceExisting() bool {
+	if x != nil {
+		return x.ReplaceExisting
+	}
+	return false
 }
 
 type UploadObjectResponse struct {
@@ -2391,7 +2408,7 @@ const file_paladin_data_v1_object_service_proto_rawDesc = "" +
 	"\x10resource_version\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fresourceVersion\x12>\n" +
 	"\x1bbypass_governance_retention\x18\x03 \x01(\bR\x19bypassGovernanceRetention\"N\n" +
 	"\x1bDeleteObjectVersionResponse\x12/\n" +
-	"\x06object\x18\x01 \x01(\v2\x17.paladin.data.v1.ObjectR\x06object\"\xcb\x05\n" +
+	"\x06object\x18\x01 \x01(\v2\x17.paladin.data.v1.ObjectR\x06object\"\xf6\x05\n" +
 	"\x13UploadObjectRequest\x12\x1f\n" +
 	"\x06parent\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06parent\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12*\n" +
@@ -2404,7 +2421,8 @@ const file_paladin_data_v1_object_service_proto_rawDesc = "" +
 	"\ttransport\x18\t \x01(\x0e2!.paladin.data.v1.PresignTransportR\ttransport\x12'\n" +
 	"\x0fidempotency_key\x18\n" +
 	" \x01(\tR\x0eidempotencyKey\x12.\n" +
-	"\x0echecksum_value\x18\v \x01(\tB\a\xbaH\x04r\x02\x10\x01R\rchecksumValue\x1a;\n" +
+	"\x0echecksum_value\x18\v \x01(\tB\a\xbaH\x04r\x02\x10\x01R\rchecksumValue\x12)\n" +
+	"\x10replace_existing\x18\f \x01(\bR\x0freplaceExisting\x1a;\n" +
 	"\rMetadataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a7\n" +

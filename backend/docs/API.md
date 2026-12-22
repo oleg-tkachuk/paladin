@@ -172,8 +172,13 @@ exists makes a new version with bytes of its own under a key of its own: the
 response carries its `version_id`, which `CompleteObject` takes back, and
 the promote makes it current (ADR-0054). A multipart upload to an existing
 key makes a version the same way; its `upload_id` names the version, and
-`CompleteMultipartUpload` makes it current. Any upload to an existing key
-in a bucket with versioning off is refused `already_exists`.
+`CompleteMultipartUpload` makes it current. An upload to an existing key
+in a bucket with versioning off is refused `already_exists`, unless it sets
+`replace_existing`: then it makes a version the same way, and its
+completion deletes the bytes the object read as, authorized as a write and
+a delete of the object and refused `failed_precondition` while they are
+under retention or a legal hold. An object in the trash, or with an upload
+in flight, still answers `already_exists`.
 `DownloadObject` and `PresignDownload` take a `version_id` to read an older
 version's bytes, authorized as a read of the object; a version whose
 `has_bytes` is false, such as a delete marker, answers `not_found`.

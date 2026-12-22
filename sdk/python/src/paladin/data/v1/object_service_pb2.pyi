@@ -139,7 +139,7 @@ class DeleteObjectVersionResponse(_message.Message):
     def __init__(self, object: _Optional[_Union[_types_pb2.Object, _Mapping]] = ...) -> None: ...
 
 class UploadObjectRequest(_message.Message):
-    __slots__ = ("parent", "key", "content_type", "size_hint_bytes", "checksum_algorithm", "metadata", "tags", "external_ref", "transport", "idempotency_key", "checksum_value")
+    __slots__ = ("parent", "key", "content_type", "size_hint_bytes", "checksum_algorithm", "metadata", "tags", "external_ref", "transport", "idempotency_key", "checksum_value", "replace_existing")
     class MetadataEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -165,6 +165,7 @@ class UploadObjectRequest(_message.Message):
     TRANSPORT_FIELD_NUMBER: _ClassVar[int]
     IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
     CHECKSUM_VALUE_FIELD_NUMBER: _ClassVar[int]
+    REPLACE_EXISTING_FIELD_NUMBER: _ClassVar[int]
     parent: str
     key: str
     content_type: str
@@ -176,7 +177,8 @@ class UploadObjectRequest(_message.Message):
     transport: PresignTransport
     idempotency_key: str
     checksum_value: str
-    def __init__(self, parent: _Optional[str] = ..., key: _Optional[str] = ..., content_type: _Optional[str] = ..., size_hint_bytes: _Optional[int] = ..., checksum_algorithm: _Optional[_Union[_resource_pb2.ChecksumAlgorithm, str]] = ..., metadata: _Optional[_Mapping[str, str]] = ..., tags: _Optional[_Mapping[str, str]] = ..., external_ref: _Optional[str] = ..., transport: _Optional[_Union[PresignTransport, str]] = ..., idempotency_key: _Optional[str] = ..., checksum_value: _Optional[str] = ...) -> None: ...
+    replace_existing: bool
+    def __init__(self, parent: _Optional[str] = ..., key: _Optional[str] = ..., content_type: _Optional[str] = ..., size_hint_bytes: _Optional[int] = ..., checksum_algorithm: _Optional[_Union[_resource_pb2.ChecksumAlgorithm, str]] = ..., metadata: _Optional[_Mapping[str, str]] = ..., tags: _Optional[_Mapping[str, str]] = ..., external_ref: _Optional[str] = ..., transport: _Optional[_Union[PresignTransport, str]] = ..., idempotency_key: _Optional[str] = ..., checksum_value: _Optional[str] = ..., replace_existing: _Optional[bool] = ...) -> None: ...
 
 class UploadObjectResponse(_message.Message):
     __slots__ = ("object", "upload_url", "completion_mode", "version_id")

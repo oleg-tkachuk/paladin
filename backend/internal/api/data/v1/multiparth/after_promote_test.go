@@ -23,7 +23,13 @@ func (r *recordingVersions) OnPromote(_ context.Context, obj VersionedObject) er
 type recordingQuota struct {
 	sizes        []int64
 	versionSizes []int64
+	credited     []int64
 	err          error
+}
+
+func (r *recordingQuota) OnVersionDeleted(_ context.Context, _, _ uuid.UUID, size int64) error {
+	r.credited = append(r.credited, size)
+	return r.err
 }
 
 func (r *recordingQuota) OnObjectPromoted(_ context.Context, _, _ uuid.UUID, size int64) error {

@@ -199,6 +199,11 @@ type InitiateArgs struct {
 	// single-shot sibling, and as a column — just not on the path between
 	// them.
 	ExternalRef string
+	// ReplaceExisting replaces the object at Key in a bucket with versioning
+	// off, as objecth.UploadObjectInput.ReplaceExisting does. Cleared by
+	// Initiate where the bucket keeps versions, so the version it opens is
+	// marked to replace only where it does.
+	ReplaceExisting bool
 	// PublicURL is the object's address in a public collection (ADR-0027);
 	// "" elsewhere. Set by Initiate, never by the caller.
 	PublicURL string
@@ -268,6 +273,9 @@ type QuotaUpdater interface {
 	// OnVersionStored charges a new version's bytes: a version adds stored
 	// bytes, not an object (ADR-0054).
 	OnVersionStored(ctx context.Context, tenantID, objectID uuid.UUID, sizeBytes int64) error
+	// OnVersionDeleted gives back the bytes of a version a replacing
+	// upload's promote deleted.
+	OnVersionDeleted(ctx context.Context, tenantID, objectID uuid.UUID, sizeBytes int64) error
 }
 
 // ErrUploadNotFound is the repository's answer for an upload session the
@@ -415,9 +423,12 @@ func (h *Handler) openSession(ctx context.Context, args InitiateArgs, meta objec
 		// as UploadObject reports it: a conflict the caller can act on, not a
 		// failure of the server.
 		if pgerr.Is(err, pgerr.UniqueViolation) {
-			if meta.VersioningEnabled && h.versionSessions() {
-				// In a bucket with versioning on, the upload is a new version
-				// of the object there (ADR-0054).
+			// In a bucket with versioning on, the upload is a new version of
+			// the object there (ADR-0054); in one with it off, it is when the
+			// caller asks to replace, and the completion deletes the version
+			// the object read as.
+			if h.versionSessions() && (meta.VersioningEnabled || args.ReplaceExisting) {
+				args.ReplaceExisting = !meta.VersioningEnabled
 				return h.openVersionSession(ctx, args, backendID, bucket, meta, err)
 			}
 			return nil, objecth.PathTaken(err)
@@ -562,6 +573,8 @@ type assembled struct {
 	etag    string
 	size    int64
 	changed bool
+	// replaced is the version a replacing upload's promote deleted.
+	replaced *statemachine.ReplacedVersion
 }
 
 // assemble has the store assemble the parts in the bucket the session was

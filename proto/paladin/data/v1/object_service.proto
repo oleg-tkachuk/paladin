@@ -263,6 +263,16 @@ message UploadObjectRequest {
   // signed into the upload URL, so the object store refuses any body that
   // does not match and the URL cannot be used to upload anything else.
   string checksum_value = 11 [(buf.validate.field).string.min_len = 1];
+  // Replace the object at key, in a bucket with versioning off: the upload
+  // becomes the object's bytes, and the ones it had are deleted once the
+  // new ones are confirmed. Without it such an upload answers
+  // ALREADY_EXISTS. It replaces only an AVAILABLE object (one in the trash,
+  // or with an upload in flight, still answers ALREADY_EXISTS), is refused
+  // FAILED_PRECONDITION while the current bytes are under retention or a
+  // legal hold, and is authorized as a write and a delete of the object.
+  // In a bucket with versioning on it changes nothing: an upload to a key
+  // that exists makes a new version anyway (ADR-0054).
+  bool replace_existing = 12;
 }
 
 // How the upload URL is delivered. PUT signs Content-Length, the checksum

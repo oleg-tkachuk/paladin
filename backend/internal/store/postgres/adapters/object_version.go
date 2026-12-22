@@ -204,6 +204,7 @@ func (r *ObjectVersionRepo) InsertPending(ctx context.Context, args objecth.Pend
 		encodeMap(args.Tags),
 		&key,
 		pgTS(args.PresignExpiresAt),
+		args.ReplacesCurrent,
 		pgUUID(args.ObjectID),
 		args.UploadBackendID,
 		args.UploadBucket,

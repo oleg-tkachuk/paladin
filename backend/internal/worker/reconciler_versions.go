@@ -25,7 +25,7 @@ type VersionProbe interface {
 // versionSettler is the slice of *statemachine.Transitioner that settles an
 // expired PENDING version.
 type versionSettler interface {
-	PromoteVersionInTx(ctx context.Context, versionID uuid.UUID, placed *statemachine.Placement, etag string, sizeBytes int64, checksum, sequencer string, source statemachine.Source, onPromoted func(ctx context.Context, tx pgx.Tx) error) (bool, error)
+	PromoteVersionInTx(ctx context.Context, versionID uuid.UUID, placed *statemachine.Placement, etag string, sizeBytes int64, checksum, sequencer string, source statemachine.Source, onPromoted func(ctx context.Context, tx pgx.Tx) error) (statemachine.VersionPromotion, error)
 	DiscardExpiredVersion(ctx context.Context, versionID uuid.UUID, grace time.Duration, reason statemachine.FailureReason) (bool, error)
 }
 
@@ -71,17 +71,19 @@ func (r *ReconcilerV2) reconcileVersion(ctx context.Context, sm versionSettler, 
 	}
 	reason := statemachine.FailedPresignExpired
 	if found {
-		changed, err := sm.PromoteVersionInTx(ctx, v.VersionID, &placed, etag, size, checksum, seq,
+		promoted, err := sm.PromoteVersionInTx(ctx, v.VersionID, &placed, etag, size, checksum, seq,
 			statemachine.SourceReconciler, r.announceUploaded(v.ObjectID))
 		switch {
 		case err == nil:
-			log.Info("promoted an expired object version whose bytes were uploaded", zap.Bool("changed", changed))
+			log.Info("promoted an expired object version whose bytes were uploaded",
+				zap.Bool("changed", promoted.Changed), zap.Bool("replaced", promoted.Replaced != nil))
 			return nil
 		case errors.Is(err, statemachine.ErrContentMismatch):
 			reason = statemachine.FailedContentMismatch
 		case errors.Is(err, statemachine.ErrObjectNotAvailable),
 			errors.Is(err, statemachine.ErrVersionPlacement),
-			errors.Is(err, statemachine.ErrNotAnchored):
+			errors.Is(err, statemachine.ErrNotAnchored),
+			errors.Is(err, statemachine.ErrVersionLocked):
 			log.Info("the expired object version's bytes cannot be promoted; discarding it", zap.Error(err))
 		default:
 			log.Warn("failed to promote the object version", zap.Error(err))

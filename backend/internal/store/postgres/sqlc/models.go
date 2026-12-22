@@ -648,6 +648,7 @@ type ObjectVersion struct {
 	UploadBucketID        pgtype.UUID        `json:"upload_bucket_id"`
 	Sequencer             *string            `json:"sequencer"`
 	NoncurrentSince       pgtype.Timestamptz `json:"noncurrent_since"`
+	ReplacesCurrent       bool               `json:"replaces_current"`
 }
 
 type Operation struct {

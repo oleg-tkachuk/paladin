@@ -40,18 +40,18 @@ type recordingVersionPromoter struct {
 	placed  *statemachine.Placement
 }
 
-func (p *recordingVersionPromoter) PromoteVersionInTx(ctx context.Context, versionID uuid.UUID, placed *statemachine.Placement, _ string, _ int64, _, _ string, _ statemachine.Source, onPromoted func(context.Context, pgx.Tx) error) (bool, error) {
+func (p *recordingVersionPromoter) PromoteVersionInTx(ctx context.Context, versionID uuid.UUID, placed *statemachine.Placement, _ string, _ int64, _, _ string, _ statemachine.Source, onPromoted func(context.Context, pgx.Tx) error) (statemachine.VersionPromotion, error) {
 	p.calls++
 	p.id, p.placed = versionID, placed
 	if p.err != nil {
-		return false, p.err
+		return statemachine.VersionPromotion{}, p.err
 	}
 	if p.changed {
 		if err := onPromoted(ctx, nil); err != nil {
-			return false, err
+			return statemachine.VersionPromotion{}, err
 		}
 	}
-	return p.changed, nil
+	return statemachine.VersionPromotion{Changed: p.changed}, nil
 }
 
 func pendingVersionRow(versionID uuid.UUID) sqlc.LookupPendingVersionByStorageKeyRow {

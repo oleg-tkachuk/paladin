@@ -57,6 +57,8 @@ const (
 // the first-to-commit wins and the rest are no-ops.
 type Transitioner struct {
 	pool dbPool
+	// replaced runs on a replacing promote's transaction (SetReplacedHook).
+	replaced ReplacedHook
 }
 
 // New takes the concrete pool — callers keep passing *pgxpool.Pool — while the

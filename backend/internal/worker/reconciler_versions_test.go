@@ -33,9 +33,9 @@ type fakeVersionSettler struct {
 	discarded  []statemachine.FailureReason
 }
 
-func (f *fakeVersionSettler) PromoteVersionInTx(context.Context, uuid.UUID, *statemachine.Placement, string, int64, string, string, statemachine.Source, func(context.Context, pgx.Tx) error) (bool, error) {
+func (f *fakeVersionSettler) PromoteVersionInTx(context.Context, uuid.UUID, *statemachine.Placement, string, int64, string, string, statemachine.Source, func(context.Context, pgx.Tx) error) (statemachine.VersionPromotion, error) {
 	f.promoted++
-	return f.promoteErr == nil, f.promoteErr
+	return statemachine.VersionPromotion{Changed: f.promoteErr == nil}, f.promoteErr
 }
 
 func (f *fakeVersionSettler) DiscardExpiredVersion(_ context.Context, _ uuid.UUID, _ time.Duration, reason statemachine.FailureReason) (bool, error) {

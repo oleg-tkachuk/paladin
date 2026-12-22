@@ -38,17 +38,42 @@ func (p *sharePlane) versioned(t *testing.T) {
 // the version the upload made.
 func (p *sharePlane) upload(t *testing.T, body []byte) *pbdata.Object {
 	t.Helper()
-	ctx := context.Background()
+	up, err := p.signUpload(body, false)
+	if err != nil {
+		t.Fatalf("UploadObject: %v", err)
+	}
+	p.put(t, up, body)
+	obj, err := p.completeUpload(up)
+	if err != nil {
+		t.Fatalf("CompleteObject: %v", err)
+	}
+	return obj
+}
+
+// signUpload asks for the URL of an upload of body at shareVersionedKey,
+// replacing the object there when replace is set.
+func (p *sharePlane) signUpload(body []byte, replace bool) (*pbdata.UploadObjectResponse, error) {
 	sum := sha256.Sum256(body)
-	up, err := p.objects.UploadObject(p.call(ctx), &pbdata.UploadObjectRequest{
+	return p.objects.UploadObject(p.call(context.Background()), &pbdata.UploadObjectRequest{
 		Parent: fmt.Sprintf("tenants/%s/collections/%s", p.tenant, shareCollection), Key: shareVersionedKey,
 		ContentType: "text/plain", SizeHintBytes: int64(len(body)),
 		ChecksumAlgorithm: pbcommon.ChecksumAlgorithm_CHECKSUM_ALGORITHM_SHA256,
 		ChecksumValue:     base64.StdEncoding.EncodeToString(sum[:]),
+		ReplaceExisting:   replace,
 	})
-	if err != nil {
-		t.Fatalf("UploadObject: %v", err)
-	}
+}
+
+// completeUpload completes the upload up signed.
+func (p *sharePlane) completeUpload(up *pbdata.UploadObjectResponse) (*pbdata.Object, error) {
+	return p.objects.CompleteObject(p.call(context.Background()), &pbdata.CompleteObjectRequest{
+		Name: up.GetObject().GetName(), VersionId: up.GetVersionId(),
+	})
+}
+
+// put sends body through the URL up signed, as a client does.
+func (p *sharePlane) put(t *testing.T, up *pbdata.UploadObjectResponse, body []byte) {
+	t.Helper()
+	ctx := context.Background()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPut, up.GetUploadUrl().GetUrl(), bytes.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
@@ -65,13 +90,6 @@ func (p *sharePlane) upload(t *testing.T, body []byte) *pbdata.Object {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("signed PUT answered %d", resp.StatusCode)
 	}
-	obj, err := p.objects.CompleteObject(p.call(ctx), &pbdata.CompleteObjectRequest{
-		Name: up.GetObject().GetName(), VersionId: up.GetVersionId(),
-	})
-	if err != nil {
-		t.Fatalf("CompleteObject: %v", err)
-	}
-	return obj
 }
 
 // fetch redeems path and reads what the redirect serves; a redemption that
