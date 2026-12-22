@@ -20,11 +20,6 @@ type Querier interface {
 	// adopts it and the other matches nothing.
 	AdoptPendingObject(ctx context.Context, tenantID pgtype.UUID, iD pgtype.UUID, adopter pgtype.UUID, presignExpiresAt pgtype.Timestamptz, creator pgtype.UUID) (int64, error)
 	AdvanceStorageMigrationCleanup(ctx context.Context, cursorCollection string, cursorPath string, tenantID pgtype.UUID, fromState string, attempts int32) (int64, error)
-	// Puts a freshly promoted version under the parent bucket's default retention
-	// (ADR-0013). Skipped entirely when the bucket has no default, and never
-	// overwrites an existing row — an explicit SetObjectRetention that arrived
-	// first outranks a default.
-	ApplyBucketDefaultLock(ctx context.Context, tenantID pgtype.UUID, versionID pgtype.UUID, mode ObjectLockMode, retentionSeconds int64) error
 	// The storage backend whose policy layer storageBackends/{backend} addresses,
 	// by its name: the admin API's id for it.
 	BackendIDForPolicy(ctx context.Context, name string) (pgtype.UUID, error)

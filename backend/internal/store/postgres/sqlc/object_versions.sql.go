@@ -11,27 +11,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const applyBucketDefaultLock = `-- name: ApplyBucketDefaultLock :exec
-INSERT INTO object_locks (tenant_id, version_id, mode, retain_until, legal_hold)
-VALUES ($1, $2, $3::object_lock_mode,
-        now() + make_interval(secs => $4::bigint), false)
-ON CONFLICT (version_id) DO NOTHING
-`
-
-// Puts a freshly promoted version under the parent bucket's default retention
-// (ADR-0013). Skipped entirely when the bucket has no default, and never
-// overwrites an existing row — an explicit SetObjectRetention that arrived
-// first outranks a default.
-func (q *Queries) ApplyBucketDefaultLock(ctx context.Context, tenantID pgtype.UUID, versionID pgtype.UUID, mode ObjectLockMode, retentionSeconds int64) error {
-	_, err := q.db.Exec(ctx, applyBucketDefaultLock,
-		tenantID,
-		versionID,
-		mode,
-		retentionSeconds,
-	)
-	return err
-}
-
 const getCurrentVersionID = `-- name: GetCurrentVersionID :one
 SELECT current_version_id
 FROM objects

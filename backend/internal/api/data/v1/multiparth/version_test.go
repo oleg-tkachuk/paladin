@@ -216,11 +216,10 @@ func TestCompleteAVersionSessionPromotesTheVersion(t *testing.T) {
 	tid := uuid.New()
 	repo := versionSessionRepo(tid)
 	store, sm := &fakeVersionStore{}, &fakeVersionSM{}
-	versions, quota := &recordingVersions{}, &recordingQuota{}
+	quota := &recordingQuota{}
 	objects := &fakeSM{}
 	h := NewHandler(repo, &fakeStorage{}, allow(), objects, testTTLPolicy(), testUploadLimits)
 	h.SetVersionSessions(store, sm)
-	h.SetVersionRecorder(versions)
 	h.SetQuotaUpdater(quota)
 	if _, err := h.CompleteMultipartUpload(authedCtx(tid), CompleteArgs{UploadID: "up-1", Parts: completeParts()}); err != nil {
 		t.Fatalf("complete: %v", err)
@@ -237,9 +236,6 @@ func TestCompleteAVersionSessionPromotesTheVersion(t *testing.T) {
 	// A version stores bytes, not another object (ADR-0054).
 	if len(quota.versionSizes) != 1 || quota.versionSizes[0] != testCompletedSize || len(quota.sizes) != 0 {
 		t.Fatalf("quota charged version bytes %v and objects %v, want %d and none", quota.versionSizes, quota.sizes, testCompletedSize)
-	}
-	if len(versions.got) != 0 {
-		t.Fatalf("an object's promote recorded %d versions; the version is promoted already", len(versions.got))
 	}
 	if !repo.deleteCalled {
 		t.Fatal("session not dropped after complete")

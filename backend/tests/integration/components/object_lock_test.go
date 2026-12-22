@@ -401,57 +401,6 @@ func TestGetLockReportsUnlockedRatherThanMissing(t *testing.T) {
 	}
 }
 
-// TestBucketDefaultAppliesOnceAndDoesNotOverwrite pins the bucket-level
-// default: it lands on a version that has no lock, and it never overrides an
-// explicit retention that got there first. A default that clobbers an
-// explicit choice is worse than no default.
-func TestBucketDefaultAppliesOnceAndDoesNotOverwrite(t *testing.T) {
-	t.Parallel()
-	ctx, f := newLockFixture(t)
-
-	if err := f.locks.ApplyBucketDefault(ctx, f.tenant, f.versionID, "GOVERNANCE", 48*time.Hour); err != nil {
-		t.Fatalf("apply default: %v", err)
-	}
-	got, err := f.locks.GetByVersion(ctx, f.versionID)
-	if err != nil {
-		t.Fatalf("get: %v", err)
-	}
-	if got.Mode != "GOVERNANCE" || got.RetainUntil == nil {
-		t.Fatalf("default did not apply: %+v", got)
-	}
-	first := *got.RetainUntil
-
-	// A second promote-time application must not extend or reset the window.
-	if err := f.locks.ApplyBucketDefault(ctx, f.tenant, f.versionID, "COMPLIANCE", 10*365*24*time.Hour); err != nil {
-		t.Fatalf("second apply: %v", err)
-	}
-	got, err = f.locks.GetByVersion(ctx, f.versionID)
-	if err != nil {
-		t.Fatalf("get: %v", err)
-	}
-	if got.Mode != "GOVERNANCE" || !got.RetainUntil.Equal(first) {
-		t.Errorf("the default overwrote an existing lock: %+v", got)
-	}
-
-	t.Run("no default configured is a no-op", func(t *testing.T) {
-		_, f2 := newLockFixture(t)
-		ctx2 := context.Background()
-		if err := f2.locks.ApplyBucketDefault(ctx2, f2.tenant, f2.versionID, "", 24*time.Hour); err != nil {
-			t.Fatalf("empty mode: %v", err)
-		}
-		if err := f2.locks.ApplyBucketDefault(ctx2, f2.tenant, f2.versionID, "GOVERNANCE", 0); err != nil {
-			t.Fatalf("zero retention: %v", err)
-		}
-		got, err := f2.locks.GetByVersion(ctx2, f2.versionID)
-		if err != nil {
-			t.Fatalf("get: %v", err)
-		}
-		if got.Mode != "" {
-			t.Errorf("a bucket with no default still produced a lock: %+v", got)
-		}
-	})
-}
-
 // TestLockedObjectSurvivesHardDelete pins the guard on the objects table
 // itself. The trigger protects the lock row; this clause protects the object
 // whose current version that row covers, and they are separate defences

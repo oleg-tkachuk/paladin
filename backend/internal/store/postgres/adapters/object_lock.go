@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -96,19 +95,6 @@ func (r *ObjectLockRepo) GetByVersion(ctx context.Context, versionID uuid.UUID) 
 		return objecth.ObjectLock{}, fmt.Errorf("get object lock: %w", err)
 	}
 	return lockFrom(row.Mode, row.RetainUntil, row.LegalHold), nil
-}
-
-func (r *ObjectLockRepo) ApplyBucketDefault(ctx context.Context, tenantID, versionID uuid.UUID, mode string, retention time.Duration) error {
-	if mode == "" || retention <= 0 {
-		return nil // no default configured; nothing to apply
-	}
-	if err := r.q.ApplyBucketDefaultLock(ctx,
-		pgUUID(tenantID), pgUUID(versionID),
-		sqlc.ObjectLockMode(mode), int64(retention.Seconds()),
-	); err != nil {
-		return fmt.Errorf("apply bucket default lock: %w", err)
-	}
-	return nil
 }
 
 func lockFrom(mode *sqlc.ObjectLockMode, retainUntil pgtype.Timestamptz, legalHold bool) objecth.ObjectLock {

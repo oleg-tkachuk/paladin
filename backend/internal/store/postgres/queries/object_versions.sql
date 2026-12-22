@@ -94,16 +94,6 @@ SELECT mode, retain_until, legal_hold
 FROM object_locks
 WHERE version_id = $1;
 
--- name: ApplyBucketDefaultLock :exec
--- Puts a freshly promoted version under the parent bucket's default retention
--- (ADR-0013). Skipped entirely when the bucket has no default, and never
--- overwrites an existing row — an explicit SetObjectRetention that arrived
--- first outranks a default.
-INSERT INTO object_locks (tenant_id, version_id, mode, retain_until, legal_hold)
-VALUES ($1, $2, sqlc.arg('mode')::object_lock_mode,
-        now() + make_interval(secs => sqlc.arg('retention_seconds')::bigint), false)
-ON CONFLICT (version_id) DO NOTHING;
-
 -- name: GetObjectVersion :one
 SELECT sqlc.embed(v),
        l.mode AS lock_mode, l.retain_until AS lock_retain_until,

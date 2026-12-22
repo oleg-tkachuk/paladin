@@ -276,7 +276,9 @@ func TestPromoteVersionMakesItCurrentOnOneTransaction(t *testing.T) {
 	if !called || tx.commits != 1 {
 		t.Fatalf("callback run %v, commits %d; want the event and one commit", called, tx.commits)
 	}
-	want := []string{"SET storage_key = o.storage_key", "INSERT INTO object_versions", "SET state = 'AVAILABLE'", "SET storage_key = v.storage_key", "INSERT INTO object_locks"}
+	// The object's bytes, recorded as a version, are locked by the bucket's
+	// default as the promoted version is.
+	want := []string{"SET storage_key = o.storage_key", "INSERT INTO object_versions", "INSERT INTO object_locks", "SET state = 'AVAILABLE'", "SET storage_key = v.storage_key", "INSERT INTO object_locks"}
 	if len(tx.execs) != len(want) {
 		t.Fatalf("statements = %d, want %d: %v", len(tx.execs), len(want), tx.execs)
 	}

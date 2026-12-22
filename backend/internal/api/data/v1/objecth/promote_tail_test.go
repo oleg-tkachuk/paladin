@@ -93,8 +93,8 @@ type failCopyStorage struct {
 
 func (s failCopyStorage) CopyObject(context.Context, Location, Location) error { return s.copyErr }
 
-// tailHandler wires the collaborators the tail actually touches. versioning
-// is on so OnPromote does something observable rather than returning early.
+// tailHandler wires the collaborators the tail actually touches. Versioning
+// is on, so a tail that still recorded a version would be seen doing it.
 func tailHandler(t *testing.T, repo *completeRepo, st Storage, sm *fakeStateMachine) (
 	*Handler, *fakeQuota, *fakeVersionRepo, *fakeEvents, context.Context, uuid.UUID,
 ) {
@@ -146,11 +146,9 @@ func TestCompleteObjectTailRecordsVersionQuotaAndEventOnARealPromote(t *testing.
 	if sm.promotedETag != "e1" || sm.promotedSize != 12 {
 		t.Errorf("promoted with etag=%q size=%d, want the HEAD values e1/12", sm.promotedETag, sm.promotedSize)
 	}
-	if len(versions.inserted) != 1 {
-		t.Fatalf("recorded %d versions, want 1", len(versions.inserted))
-	}
-	if versions.inserted[0].ObjectID != obj.ObjectID {
-		t.Error("the version row points at a different object")
+	// The promote records the first version on its own transaction.
+	if len(versions.inserted) != 0 {
+		t.Fatalf("the tail recorded %d versions, want none", len(versions.inserted))
 	}
 	if quota.calls != 1 {
 		t.Errorf("quota charged %d times, want 1", quota.calls)
@@ -264,8 +262,8 @@ func TestCopyObjectTailEmitsAnUploadedEventMarkedAsACopy(t *testing.T) {
 	if sm.promotedETag != "src-etag" {
 		t.Errorf("promoted with etag %q, want the source's", sm.promotedETag)
 	}
-	if len(versions.inserted) != 1 || quota.calls != 1 {
-		t.Errorf("versions=%d quota=%d, want 1 and 1", len(versions.inserted), quota.calls)
+	if len(versions.inserted) != 0 || quota.calls != 1 {
+		t.Errorf("versions=%d quota=%d, want none recorded by the tail and 1", len(versions.inserted), quota.calls)
 	}
 }
 

@@ -362,14 +362,21 @@ func keepCurrentBytesOwned(ctx context.Context, exec dbExec, objectID uuid.UUID)
 	if _, err := exec.Exec(ctx, adoptCurrent, objectID); err != nil {
 		return fmt.Errorf("sm: current version takes the object's key: %w", err)
 	}
-	tag, err := exec.Exec(ctx, snapshot, objectID, uuid.NewV7())
+	snapshotID := uuid.NewV7()
+	tag, err := exec.Exec(ctx, snapshot, objectID, snapshotID)
 	if err != nil {
 		return fmt.Errorf("sm: record the object's current bytes as a version: %w", err)
 	}
-	if tag.RowsAffected() > 0 {
-		logger.FromContext(ctx).Info("recorded the object's current bytes as a version before replacing them",
-			zap.String("object_id", objectID.String()))
+	if tag.RowsAffected() == 0 {
+		return nil
 	}
+	// The bytes become a version now, so the bucket's default lock covers
+	// them as it covers every version written into the bucket.
+	if err := lockByBucketDefault(ctx, exec, objectID, snapshotID); err != nil {
+		return err
+	}
+	logger.FromContext(ctx).Info("recorded the object's current bytes as a version before replacing them",
+		zap.String("object_id", objectID.String()), zap.String("version_id", snapshotID.String()))
 	return nil
 }
 

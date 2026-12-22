@@ -311,8 +311,56 @@ func (t *Transitioner) promote(
 		}
 		return false, fmt.Errorf("sm: promote: %w", err)
 	}
+	if State(reg.state) == StatePending {
+		if err := recordFirstVersion(ctx, exec, objectID); err != nil {
+			return false, err
+		}
+	}
 	recordTransition(ctx, string(source), "AVAILABLE")
 	return true, nil
+}
+
+// recordFirstVersion records, in a bucket with versioning on, an object's
+// bytes as its first version on the promote's own transaction: the version
+// owns the object's key, is made current and is locked by the bucket's
+// default. It used to be written after the commit, so a crash, or a new
+// version's upload, in between left the object with no version or moved
+// current back to the older bytes.
+func recordFirstVersion(ctx context.Context, exec dbExec, objectID uuid.UUID) error {
+	versionID := uuid.NewV7()
+	const record = `
+        INSERT INTO object_versions (
+            id, tenant_id, object_id, is_delete_marker,
+            size_bytes, etag, checksum_algorithm, checksum, checksum_part_size_bytes,
+            content_type, metadata, tags, storage_key, created_at
+        )
+        SELECT $2::uuid, o.tenant_id, o.id, false,
+               o.size_bytes, o.etag, o.checksum_algorithm, o.checksum, o.checksum_part_size_bytes,
+               o.content_type, o.metadata, o.tags, o.storage_key, now()
+          FROM objects o
+          JOIN collections c ON c.id = o.collection_id
+          JOIN buckets b     ON b.id = c.bucket_id
+         WHERE o.id = $1
+           AND b.versioning_enabled
+           AND NOT EXISTS (SELECT 1 FROM object_versions w WHERE w.storage_key = o.storage_key)
+    `
+	tag, err := exec.Exec(ctx, record, objectID, versionID)
+	if err != nil {
+		return fmt.Errorf("sm: record the object's first version: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return nil
+	}
+	const current = `UPDATE objects SET current_version_id = $2 WHERE id = $1`
+	if _, err := exec.Exec(ctx, current, objectID, versionID); err != nil {
+		return fmt.Errorf("sm: make the object's first version current: %w", err)
+	}
+	if err := lockByBucketDefault(ctx, exec, objectID, versionID); err != nil {
+		return err
+	}
+	logger.FromContext(ctx).Info("recorded the object's first version on its promote",
+		zap.String("object_id", objectID.String()), zap.String("version_id", versionID.String()))
+	return nil
 }
 
 // registration is what a promote is decided on, read under the row's lock:

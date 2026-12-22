@@ -16,7 +16,6 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/multiparth"
-	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/checksum"
 	"github.com/oleg-tkachuk/paladin/backend/internal/presignttl"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
@@ -39,18 +38,6 @@ var multipartVersionLimits = uploadpolicy.Limits{
 	MaxParts: uploadpolicy.S3MaxParts,
 }
 
-// versionRecorderBridge hands an object's first promote to the version
-// handler, as the server's multipart adapter does.
-type versionRecorderBridge struct{ v *objecth.VersionHandler }
-
-func (b versionRecorderBridge) OnPromote(ctx context.Context, vo multiparth.VersionedObject) error {
-	return b.v.OnPromote(ctx, objecth.Object{
-		ObjectID: vo.ObjectID, TenantID: vo.TenantID, Collection: vo.Collection, Key: vo.Key,
-		SizeBytes: vo.SizeBytes, ETag: vo.ETag, ChecksumAlgo: vo.ChecksumAlgo, Checksum: vo.Checksum,
-		ChecksumPartSizeBytes: vo.ChecksumPartSizeBytes,
-	})
-}
-
 // multipartVersionHandler is the data plane's multipart handler over the
 // fixture's database and bucket, with the new-version path wired as the
 // server wires it.
@@ -63,9 +50,7 @@ func multipartVersionHandler(t *testing.T, v versionedFixture) *multiparth.Handl
 	q := sqlc.New(v.pool)
 	repo := adapters.NewMultipartRepo(q, v.pool)
 	sm := statemachine.New(v.pool)
-	versions := objecth.NewVersionHandler(adapters.NewObjectRepo(q, v.pool), adapters.NewObjectVersionRepo(q))
 	h := multiparth.NewHandler(repo, v.store.multipart, allowAll{}, sm, ttl, multipartVersionLimits)
-	h.SetVersionRecorder(versionRecorderBridge{versions})
 	h.SetVersionSessions(repo, sm)
 	h.SetLogger(zap.NewNop())
 	return h

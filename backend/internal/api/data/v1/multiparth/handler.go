@@ -239,32 +239,6 @@ type Repository interface {
 	objecth.WriteDeadlines
 }
 
-// VersionRecorder is the optional hook that records a versions-row when the
-// parent bucket has versioning_enabled. Implemented by *object.VersionHandler
-// (declared as an interface here to avoid a cycle).
-type VersionRecorder interface {
-	OnPromote(ctx context.Context, obj VersionedObject) error
-}
-
-// VersionedObject is the minimal projection the recorder needs at promote
-// time. Mirrors object.Object so the wiring layer can pass the same value
-// through both packages without a separate conversion step.
-type VersionedObject struct {
-	ObjectID     uuid.UUID
-	TenantID     uuid.UUID
-	Collection   string
-	Key          string
-	ContentType  string
-	SizeBytes    int64
-	ETag         string
-	ChecksumAlgo string
-	Checksum     string
-	// ChecksumPartSizeBytes is the part size Checksum is a composite over.
-	ChecksumPartSizeBytes int64
-	Metadata              map[string]string
-	Tags                  map[string]string
-}
-
 // QuotaUpdater is the post-promote accounting hook — same shape as the
 // one on object.Handler. Multipart and single-PUT promotions share usage
 // counters per tenant.
@@ -298,15 +272,14 @@ const (
 )
 
 type Handler struct {
-	repo     Repository
-	storage  Storage
-	policy   cedar.Authorizer
-	sm       StateMachine
-	ttl      presignttl.Policy
-	limits   uploadpolicy.Limits
-	versions VersionRecorder // optional
-	quota    QuotaUpdater    // optional
-	log      *zap.Logger
+	repo    Repository
+	storage Storage
+	policy  cedar.Authorizer
+	sm      StateMachine
+	ttl     presignttl.Policy
+	limits  uploadpolicy.Limits
+	quota   QuotaUpdater // optional
+	log     *zap.Logger
 	// The new-version path (SetVersionSessions); optional.
 	versionStore VersionSessions
 	versionSM    VersionStateMachine
@@ -322,10 +295,6 @@ func (h *Handler) SetQuotaUpdater(q QuotaUpdater) { h.quota = q }
 func NewHandler(repo Repository, storage Storage, policy cedar.Authorizer, sm StateMachine, ttl presignttl.Policy, limits uploadpolicy.Limits) *Handler {
 	return &Handler{repo: repo, storage: storage, policy: policy, sm: sm, ttl: ttl, limits: limits}
 }
-
-// SetVersionRecorder attaches the optional recorder used after a successful
-// CompleteMultipartUpload promote. Wired by main.
-func (h *Handler) SetVersionRecorder(v VersionRecorder) { h.versions = v }
 
 // InitiateMultipartUpload creates the PENDING object row and opens a storage
 // multipart session. Handler contract: size_bytes is required here because
@@ -594,25 +563,12 @@ func (h *Handler) assemble(ctx context.Context, sess Session, backendID, bucket 
 	return h.settle(ctx, sess, anchor, assembled{etag: etag, size: size}, args.UploadID)
 }
 
-// afterPromote records the version and the quota of an object this call
-// promoted; a retry that found it promoted already records neither.
+// afterPromote charges the quota of an object this call promoted; a retry
+// that found it promoted already charges nothing. The promote recorded its
+// first version itself.
 func (h *Handler) afterPromote(ctx context.Context, sess Session, a assembled, composite string) {
 	if !a.changed {
 		return
-	}
-	if h.versions != nil {
-		objecth.LogSideEffect(ctx, objecth.EffectVersion, sess.ObjectID, h.versions.OnPromote(ctx, VersionedObject{
-			ObjectID:              sess.ObjectID,
-			TenantID:              sess.TenantID,
-			Collection:            sess.Collection,
-			Key:                   sess.Key,
-			SizeBytes:             a.size,
-			ETag:                  a.etag,
-			ContentType:           "", // multipart doesn't carry CT through Storage; lookup later
-			ChecksumAlgo:          sess.ChecksumAlgo,
-			Checksum:              composite,
-			ChecksumPartSizeBytes: sess.PartSizeBytes,
-		}))
 	}
 	// Quota accounting — symmetric with single-PUT path on object.Handler.
 	if h.quota == nil {
