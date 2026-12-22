@@ -119,3 +119,32 @@ func TestTheReconcilerFinishesAReplace(t *testing.T) {
 	runTick(t, v.ctx, reconciler)
 	wantReplaced(t, v, objectID, oldKey, second)
 }
+
+// Versioning turned on between a replacing upload and its completion keeps
+// the version it would have replaced: the bucket keeps history now.
+func TestAReplaceKeepsTheVersionOnceVersioningIsOn(t *testing.T) {
+	t.Parallel()
+	v, _, objectID, oldKey := replaceFixture(t)
+	second := []byte("second, after versioning was turned on")
+	next := registerReplace(t, v, second)
+	putThrough(t, v.ctx, next, second)
+	mustExec(t, v.ctx, v.pool, `UPDATE buckets SET versioning_enabled = true WHERE name = $1`, v.f.bucket)
+	if _, err := v.h.CompleteObject(v.ctx, objecth.CompleteObjectInput{
+		Collection: v.f.collection, ObjectID: objectID.String(), VersionID: next.VersionID.String(),
+	}); err != nil {
+		t.Fatalf("CompleteObject: %v", err)
+	}
+	if got := download(t, v.ctx, v.h, v.f, objectID); !bytes.Equal(got, second) {
+		t.Fatalf("the object serves %q, want %q", got, second)
+	}
+	if rows := objectVersions(t, v.ctx, v.pool, objectID); len(rows) != 2 {
+		t.Errorf("versions = %+v, want the older one kept", rows)
+	}
+	var owed int
+	if err := v.pool.QueryRow(v.ctx, `SELECT count(*) FROM pending_purges WHERE storage_key = $1`, oldKey).Scan(&owed); err != nil {
+		t.Fatal(err)
+	}
+	if owed != 0 {
+		t.Errorf("the kept version's key owed %d times, want none", owed)
+	}
+}

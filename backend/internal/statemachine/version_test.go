@@ -223,12 +223,13 @@ func TestPromoteVersionReplaces(t *testing.T) {
 			case tc.wantReplaced != nil && (p.Replaced == nil || *p.Replaced != *tc.wantReplaced || len(hooked) != 1 || hooked[0] != *tc.wantReplaced):
 				t.Errorf("replaced %+v, hooked %+v; want %+v once", p.Replaced, hooked, *tc.wantReplaced)
 			}
-			owed := false
+			owed, orphaned := false, false
 			for _, sql := range tx.execs {
 				owed = owed || strings.Contains(sql, "INSERT INTO pending_purges")
+				orphaned = orphaned || strings.Contains(sql, "UPDATE share_links")
 			}
-			if owed != (tc.wantReplaced != nil) {
-				t.Errorf("key owed %v, want %v", owed, tc.wantReplaced != nil)
+			if owed != (tc.wantReplaced != nil) || orphaned != (tc.wantReplaced != nil) {
+				t.Errorf("key owed %v, unpinned links orphaned %v; want both %v", owed, orphaned, tc.wantReplaced != nil)
 			}
 		})
 	}

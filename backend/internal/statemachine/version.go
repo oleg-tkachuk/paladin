@@ -227,11 +227,27 @@ func currentVersionWithBytes(ctx context.Context, exec dbExec, objectID uuid.UUI
 // replace deletes r, the version the object read as before a replacing
 // promote, owing its key, and runs the ReplacedHook on the same transaction.
 // The object has moved off it already. A lock in force refuses it
-// (ErrVersionLocked); no governance bypass is taken.
+// (ErrVersionLocked); no governance bypass is taken. The links pinned to r
+// are orphaned by its delete (migration 162); those that pinned no version,
+// made before the object had one, served the same bytes and are orphaned
+// here, on the change, rather than at their next redemption.
 func (t *Transitioner) replace(ctx context.Context, tx pgx.Tx, r *ReplacedVersion) error {
 	if _, err := deleteVersionOwingKey(ctx, tx, r.ObjectID, r.VersionID); err != nil {
 		return err
 	}
+	const orphanUnpinned = `
+        UPDATE share_links
+           SET orphaned_at = now()
+         WHERE object_id = $1 AND version_id IS NULL
+           AND orphaned_at IS NULL AND revoked_at IS NULL
+    `
+	tag, err := tx.Exec(ctx, orphanUnpinned, r.ObjectID)
+	if err != nil {
+		return fmt.Errorf("sm: orphan the links on the replaced bytes: %w", err)
+	}
+	logger.FromContext(ctx).Info("a replace deleted the version the object read as",
+		zap.String("object_id", r.ObjectID.String()), zap.String("version_id", r.VersionID.String()),
+		zap.Int64("unpinned_links_orphaned", tag.RowsAffected()))
 	if t.replaced == nil {
 		logger.FromContext(ctx).Warn("a replace deleted a version with no hook to announce it",
 			zap.String("object_id", r.ObjectID.String()), zap.String("version_id", r.VersionID.String()))
