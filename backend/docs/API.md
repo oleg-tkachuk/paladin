@@ -184,8 +184,8 @@ bytes, authorized as a delete and refused by the version's lock as
 `Object.current_version_id` names the version the object reads as.
 A tenant's and a bucket's stored bytes count every version with bytes; the
 object counts count objects, so a new version of a live key takes no slot
-under `max_object_count`. Expiring noncurrent versions and moving them in a
-storage migration are planned work — see
+under `max_object_count`. A storage migration moves every version with its
+object. Expiring noncurrent versions is planned work — see
 [BACKLOG.md, "Object versions keep their own bytes"](../../BACKLOG.md#object-versions-keep-their-own-bytes).
 
 ### Share links are redeemed on their own host

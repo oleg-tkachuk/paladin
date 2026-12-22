@@ -199,10 +199,10 @@ func TestStorageMigrationCancelWaitsOutAMove(t *testing.T) {
 	go func() {
 		repo := adapters.NewStorageMigrationRepo(sqlc.New(f.pool), f.pool)
 		_, err := repo.MoveObject(ctx, m.Read(), m.Source, m.Target, candidate,
-			func(context.Context, worker.MoveCandidate) (string, error) {
+			func(context.Context, worker.MoveCandidate) (worker.Moved, error) {
 				close(holding)
 				<-release
-				return "", nil
+				return worker.Moved{}, nil
 			})
 		moved <- err
 	}()
@@ -310,7 +310,10 @@ func TestStorageMigrationCancelFencesTheWorker(t *testing.T) {
 	}
 	copied := false
 	_, err = repo.MoveObject(ctx, m.Read(), m.Target, m.Source, worker.MoveCandidate{ID: f.objectID(t, ctx, "docs", "obj-1")},
-		func(context.Context, worker.MoveCandidate) (string, error) { copied = true; return "", nil })
+		func(context.Context, worker.MoveCandidate) (worker.Moved, error) {
+			copied = true
+			return worker.Moved{}, nil
+		})
 	if !errors.Is(err, worker.ErrMigrationMoved) || copied {
 		t.Fatalf("move read before the cancel: %v, copied %v; want ErrMigrationMoved and no copy", err, copied)
 	}

@@ -32,8 +32,8 @@ var ErrObjectNotAvailable = errors.New("the version's object is not available")
 
 // ErrVersionPlacement is a version whose URL was signed in a bucket other
 // than the one the object's bytes are in: its collection was rebound since.
-// Versions record no bucket of their own yet (ADR-0054, stage 4), so such a
-// version is not promoted. The version stays PENDING.
+// An object's versions share its bucket, which a storage migration moves
+// together (ADR-0054, stage 4b), so such a version is not promoted. The version stays PENDING.
 var ErrVersionPlacement = errors.New("the version's bytes are not in the bucket the object's other versions are in")
 
 // versionRegistration is what a version promote is decided on, read under

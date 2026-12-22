@@ -146,7 +146,8 @@ ADR-0052 already made the key a recorded value with a single owner and a
      a `PENDING` version discarded on its own owes its key until its URL
      expires. An upload is refused `FAILED_PRECONDITION` while the
      collection is bound to another bucket than the one the object's bytes
-     are in: a version's bytes in a bucket of their own wait for stage 4.
+     are in: an object's versions share its bucket, and a storage migration
+     moves them together (4b).
      A write through a noncurrent version's still-valid URL is not recorded.
      The default lock and the quota are applied on `CompleteObject` only, as
      for an object's first promote.
@@ -166,9 +167,9 @@ ADR-0052 already made the key a recorded value with a single owner and a
      version's ETag. The version's key itself is never exposed:
      `ObjectVersion.has_bytes` says whether there are bytes to read, false
      for a delete marker and for a row from before stage 1. An object in
-     the trash reads no version until it is restored. Until stage 4 a
-     storage migration moves only the current version's bytes, so after one
-     an older version's URL is signed for a bucket that does not hold them.
+     the trash reads no version until it is restored. Before 4b a storage
+     migration moved only the current version's bytes, so after one an
+     older version's URL is signed for a bucket that does not hold them.
    - **3b, `DeleteObjectVersion` (6) and `RestoreObjectVersion` (7)**, with
      the lock checks on each (8) and `Object.current_version_id`.
      `DeleteObjectVersion` is authorized as Cedar `DeleteObject` with the
@@ -177,8 +178,8 @@ ADR-0052 already made the key a recorded value with a single owner and a
      `COMPLIANCE` retention and a legal hold to nothing (ADR-0013). It
      refuses `FAILED_PRECONDITION` the last version with bytes, pointing to
      `DeleteObject`, and a delete marker, pointing to `RestoreObject`. A
-     deleted version's key goes to `pending_purges`; quotas stay as they are
-     until stage 4. `RestoreObjectVersion` is authorized as Cedar
+     deleted version's key goes to `pending_purges`, and since 4a its bytes
+     are credited to the quota. `RestoreObjectVersion` is authorized as Cedar
      `PutObject` with the capability's `put`, and no lock blocks it: it
      changes which version is current, not any version's bytes.
      Both take the object's `resource_version`, lock the object row, then
@@ -190,8 +191,8 @@ ADR-0052 already made the key a recorded value with a single owner and a
      the object already reads as changes nothing. Deleting the version the
      object reads as first makes the newest remaining version with bytes
      current. Before the object reads as a version, its bytes are looked up
-     in the object's bucket, and a miss is `FAILED_PRECONDITION`: until
-     stage 4 a storage migration leaves older versions' bytes behind. An
+     in the object's bucket, and a miss is `FAILED_PRECONDITION`: a storage
+     migration before 4b left older versions' bytes behind. An
      object in the trash is `RestoreObject`'s first. The lock check runs in
      SQL too: the delete cascades to the version's `object_locks` row,
      whose trigger refuses it.
@@ -205,6 +206,18 @@ ADR-0052 already made the key a recorded value with a single owner and a
      the trigger of stage 2a, and a tenant purge deletes no bytes and is
      refused while the tenant has a collection.
    - 4b. A storage migration copies and cleans every version's key (11).
+     A move reads the object's AVAILABLE versions with a key of their own
+     under its hold on the object row — a promote, a restore and a delete of
+     a version lock that row FOR UPDATE and wait for it — copies and
+     verifies each as it does the object's bytes, and records the target's
+     ETag on each version. An older version with no bytes in the source,
+     left by a migration before this one, moves without a copy. An object
+     with a `PENDING` version is not moved, and its anchor holds the source
+     as an anchored object's does: the version's promote places the object
+     in the version's bucket. The cleanup deletes the source copy of every
+     version with the object's. A purge while the tenant migrates owes, in
+     the migration's other bucket, every key its transaction owed: the
+     object's, its versions' and a single deleted version's.
    - 4c. `noncurrent_expiration` (9), counted from a new
      `object_versions.noncurrent_since`, which the promote, a restore and a
      delete set on the version that stops being current and clear on the

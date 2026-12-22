@@ -837,17 +837,26 @@ func (r *ObjectRepo) EnqueuePurgeTx(ctx context.Context, tx pgx.Tx, p objecth.Pu
 	); err != nil {
 		return fmt.Errorf("enqueue purge: %w", err)
 	}
-	copies, err := purgedebt.RecordMigrationCopies(ctx, qtx, purgedebt.Purge{
-		TenantID: p.TenantID, ObjectID: p.ObjectID,
-		BackendID: p.BackendID, Bucket: p.BucketName,
-		Collection: p.Collection, Key: p.Key, StorageKey: p.StorageKey,
-	})
-	if err != nil {
+	if err := oweMigrationCopies(ctx, qtx, p.TenantID, p.ObjectID); err != nil {
 		return fmt.Errorf("enqueue purge: %w", err)
+	}
+	return nil
+}
+
+// OweMigrationCopiesTx owes, on tx, the migration's copies of what tx owes
+// for the object already (see objecth.Repository).
+func (r *ObjectRepo) OweMigrationCopiesTx(ctx context.Context, tx pgx.Tx, tenantID, objectID uuid.UUID) error {
+	return oweMigrationCopies(ctx, r.q.WithTx(tx), tenantID, objectID)
+}
+
+func oweMigrationCopies(ctx context.Context, q *sqlc.Queries, tenantID, objectID uuid.UUID) error {
+	copies, err := purgedebt.RecordMigrationCopies(ctx, q, purgedebt.Purge{TenantID: tenantID, ObjectID: objectID})
+	if err != nil {
+		return err
 	}
 	if copies > 0 {
 		logger.FromContext(ctx).Info("the tenant is migrating storage; the copies in its other bucket are owed too",
-			zap.String("object_id", p.ObjectID.String()), zap.String("tenant_id", p.TenantID.String()),
+			zap.String("object_id", objectID.String()), zap.String("tenant_id", tenantID.String()),
 			zap.Int64("copies", copies))
 	}
 	return nil

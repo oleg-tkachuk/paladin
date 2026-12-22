@@ -226,11 +226,7 @@ func (w *LifecycleHardDeleter) deleteRowRecordingDebt(ctx context.Context, r sql
 	); err != nil {
 		return false, fmt.Errorf("record purge debt: %w", err)
 	}
-	copies, err := purgedebt.RecordMigrationCopies(ctx, q, purgedebt.Purge{
-		TenantID: tenantID, ObjectID: uuid.UUID(r.ID.Bytes),
-		BackendID: r.BackendName, Bucket: r.BucketName,
-		Collection: r.CollectionName, Key: r.Path, StorageKey: r.StorageKey,
-	})
+	copies, err := purgedebt.RecordMigrationCopies(ctx, q, purgedebt.Purge{TenantID: tenantID, ObjectID: uuid.UUID(r.ID.Bytes)})
 	if err != nil {
 		return false, err
 	}

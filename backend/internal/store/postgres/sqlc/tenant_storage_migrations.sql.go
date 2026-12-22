@@ -516,6 +516,8 @@ FROM objects o
 WHERE o.id = $1 AND o.tenant_id = $2
   AND o.placement_bucket_id = $3
   AND o.upload_bucket_id IS NULL
+  AND NOT EXISTS (SELECT 1 FROM object_versions pv
+                   WHERE pv.object_id = o.id AND pv.upload_bucket_id IS NOT NULL)
   AND o.state IN ('AVAILABLE', 'DELETED')
 FOR KEY SHARE OF o
 `
@@ -530,7 +532,7 @@ type MigrationHoldMovableRow struct {
 // Holds one object's row against a delete for its move (FOR KEY SHARE: a tag
 // or a taint still goes through), and reads what the move is decided on. No
 // row: purged since it was listed, or no longer placed in from_bucket_id, or
-// anchored again — nothing to move.
+// anchored again, or a version of it anchored — nothing to move.
 func (q *Queries) MigrationHoldMovable(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, fromBucketID pgtype.UUID) (MigrationHoldMovableRow, error) {
 	row := q.db.QueryRow(ctx, migrationHoldMovable, iD, tenantID, fromBucketID)
 	var i MigrationHoldMovableRow
@@ -548,8 +550,10 @@ SELECT
     (SELECT count(*) FROM objects o JOIN collections c ON c.id = o.collection_id
       WHERE o.tenant_id = $1 AND o.placement_bucket_id = $2
         AND NOT c.public_read)::bigint AS placed,
-    (SELECT count(*) FROM objects o
-      WHERE o.tenant_id = $1 AND o.upload_bucket_id = $2)::bigint AS anchored,
+    ((SELECT count(*) FROM objects o
+       WHERE o.tenant_id = $1 AND o.upload_bucket_id = $2)
+     + (SELECT count(*) FROM object_versions v
+         WHERE v.tenant_id = $1 AND v.upload_bucket_id = $2))::bigint AS anchored,
     (SELECT count(*) FROM multipart_uploads mu
       WHERE mu.tenant_id = $1 AND mu.bucket_id = $2)::bigint AS sessions,
     ((SELECT count(*) FROM collections c
@@ -570,8 +574,8 @@ type MigrationHoldsRow struct {
 
 // What keeps the bucket being emptied (from_bucket_id) in use, for the
 // migration's completion and its cleanup (ADR-0051): the tenant's objects
-// placed there, its rows anchored there (a URL signed for it may still write
-// until the reconciler settles the row), its multipart sessions there, its
+// placed there, its rows and versions anchored there (a URL signed for one
+// may still write until the reconciler settles it), its multipart sessions there, its
 // private collections and default binding still bound there. Nothing else:
 // every URL that can write the bucket is one of these rows.
 func (q *Queries) MigrationHolds(ctx context.Context, tenantID pgtype.UUID, fromBucketID pgtype.UUID, fromState string, attempts int32) (MigrationHoldsRow, error) {
@@ -621,7 +625,11 @@ func (q *Queries) MigrationListBoundCollections(ctx context.Context, tenantID pg
 }
 
 const migrationListCleanable = `-- name: MigrationListCleanable :many
-SELECT c.name AS collection_name, o.path, o.storage_key
+SELECT c.name AS collection_name, o.path, o.storage_key,
+       ARRAY(SELECT v.storage_key FROM object_versions v
+              WHERE v.object_id = o.id AND v.storage_key IS NOT NULL
+                AND v.storage_key IS DISTINCT FROM o.storage_key
+              ORDER BY v.storage_key)::text[] AS version_keys
 FROM objects o
 JOIN collections c ON c.id = o.collection_id
 WHERE o.tenant_id = $1
@@ -633,15 +641,17 @@ LIMIT $5::int
 `
 
 type MigrationListCleanableRow struct {
-	CollectionName string `json:"collection_name"`
-	Path           string `json:"path"`
-	StorageKey     string `json:"storage_key"`
+	CollectionName string   `json:"collection_name"`
+	Path           string   `json:"path"`
+	StorageKey     string   `json:"storage_key"`
+	VersionKeys    []string `json:"version_keys"`
 }
 
 // The cleanup's walk: the tenant's live and trashed objects in private
 // collections placed in the target, after the cursor by (collection, path).
-// Each one's source copy is deleted; an object that never had one costs a
-// delete of an absent key, which succeeds.
+// Each one's source copies are deleted, its own and its versions' (ADR-0054),
+// listed with the object so a batch never splits them; an object that never
+// had one costs a delete of an absent key, which succeeds.
 func (q *Queries) MigrationListCleanable(ctx context.Context, tenantID pgtype.UUID, targetBucketID pgtype.UUID, afterCollection string, afterPath string, limitCount int32) ([]MigrationListCleanableRow, error) {
 	rows, err := q.db.Query(ctx, migrationListCleanable,
 		tenantID,
@@ -657,7 +667,12 @@ func (q *Queries) MigrationListCleanable(ctx context.Context, tenantID pgtype.UU
 	var items []MigrationListCleanableRow
 	for rows.Next() {
 		var i MigrationListCleanableRow
-		if err := rows.Scan(&i.CollectionName, &i.Path, &i.StorageKey); err != nil {
+		if err := rows.Scan(
+			&i.CollectionName,
+			&i.Path,
+			&i.StorageKey,
+			&i.VersionKeys,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -679,6 +694,8 @@ JOIN collections c ON c.id = o.collection_id
 WHERE o.tenant_id = $1
   AND o.placement_bucket_id = $2
   AND o.upload_bucket_id IS NULL
+  AND NOT EXISTS (SELECT 1 FROM object_versions pv
+                   WHERE pv.object_id = o.id AND pv.upload_bucket_id IS NOT NULL)
   AND o.state IN ('AVAILABLE', 'DELETED')
   AND NOT c.public_read
   -- No cursor (NULL) starts the pass at the first id.
@@ -702,7 +719,9 @@ type MigrationListMovableRow struct {
 // collections placed in from_bucket_id whose upload anchor has settled — no
 // URL can write their key there any more (ADR-0051) — after the pass's
 // cursor, by id. A PENDING row is placed nowhere and is not listed; its
-// promote places it, and a later pass moves it.
+// promote places it, and a later pass moves it. Nor is an object with a
+// PENDING version: the version's URL writes the object's bucket, and its
+// promote places the object there (ADR-0054), so the object waits for it.
 func (q *Queries) MigrationListMovable(ctx context.Context, tenantID pgtype.UUID, fromBucketID pgtype.UUID, afterID pgtype.UUID, limitCount int32) ([]MigrationListMovableRow, error) {
 	rows, err := q.db.Query(ctx, migrationListMovable,
 		tenantID,
@@ -737,14 +756,59 @@ func (q *Queries) MigrationListMovable(ctx context.Context, tenantID pgtype.UUID
 	return items, nil
 }
 
+const migrationListVersionKeys = `-- name: MigrationListVersionKeys :many
+SELECT v.storage_key::text AS storage_key,
+       COALESCE(v.size_bytes, 0)::bigint AS size_bytes,
+       COALESCE(v.etag, '')::text AS etag
+FROM object_versions v
+JOIN objects o ON o.id = v.object_id
+WHERE v.object_id = $1
+  AND v.state = 'AVAILABLE'
+  AND v.storage_key IS NOT NULL
+  AND v.storage_key IS DISTINCT FROM o.storage_key
+ORDER BY v.storage_key
+`
+
+type MigrationListVersionKeysRow struct {
+	StorageKey string `json:"storage_key"`
+	SizeBytes  int64  `json:"size_bytes"`
+	Etag       string `json:"etag"`
+}
+
+// The older versions a move copies with the object (ADR-0054): each AVAILABLE
+// version with a key other than the one the object reads as. Read under the
+// move's hold: a promote, a restore and a delete of a version lock the
+// object row FOR UPDATE, which waits for it.
+func (q *Queries) MigrationListVersionKeys(ctx context.Context, objectID pgtype.UUID) ([]MigrationListVersionKeysRow, error) {
+	rows, err := q.db.Query(ctx, migrationListVersionKeys, objectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MigrationListVersionKeysRow
+	for rows.Next() {
+		var i MigrationListVersionKeysRow
+		if err := rows.Scan(&i.StorageKey, &i.SizeBytes, &i.Etag); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const migrationPlaceMoved = `-- name: MigrationPlaceMoved :execrows
-UPDATE objects
+UPDATE objects o
 SET placement_bucket_id = $1,
-    etag = COALESCE(NULLIF($2::text, ''), etag)
-WHERE id = $3 AND tenant_id = $4
-  AND placement_bucket_id = $5
-  AND upload_bucket_id IS NULL
-  AND bytes_written_at IS NOT DISTINCT FROM $6
+    etag = COALESCE(NULLIF($2::text, ''), o.etag)
+WHERE o.id = $3 AND o.tenant_id = $4
+  AND o.placement_bucket_id = $5
+  AND o.upload_bucket_id IS NULL
+  AND NOT EXISTS (SELECT 1 FROM object_versions pv
+                   WHERE pv.object_id = o.id AND pv.upload_bucket_id IS NOT NULL)
+  AND o.bytes_written_at IS NOT DISTINCT FROM $6
 `
 
 // The move's compare-and-set: the object is read from to_bucket_id from here
@@ -764,6 +828,20 @@ func (q *Queries) MigrationPlaceMoved(ctx context.Context, toBucketID pgtype.UUI
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const migrationPlaceVersionMoved = `-- name: MigrationPlaceVersionMoved :exec
+UPDATE object_versions
+SET etag = COALESCE(NULLIF($1::text, ''), etag)
+WHERE object_id = $2 AND storage_key = $3::text
+`
+
+// Records the ETag the bucket being filled reported for a version's copy, as
+// MigrationPlaceMoved does for the object: a later move, and a restore that
+// copies the version onto the object, compare with that bucket's.
+func (q *Queries) MigrationPlaceVersionMoved(ctx context.Context, etag string, objectID pgtype.UUID, storageKey string) error {
+	_, err := q.db.Exec(ctx, migrationPlaceVersionMoved, etag, objectID, storageKey)
+	return err
 }
 
 const migrationRepointDefaultBinding = `-- name: MigrationRepointDefaultBinding :execrows

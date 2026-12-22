@@ -387,9 +387,9 @@ func TestStorageMigrationMoveIsACompareAndSet(t *testing.T) {
 	repo := adapters.NewStorageMigrationRepo(sqlc.New(f.pool), f.pool)
 	id := f.objectID(t, ctx, "docs", "obj-1")
 	moved, err := repo.MoveObject(ctx, m.Read(), m.Source, m.Target, worker.MoveCandidate{ID: id},
-		func(ctx context.Context, _ worker.MoveCandidate) (string, error) {
+		func(ctx context.Context, _ worker.MoveCandidate) (worker.Moved, error) {
 			_, err := f.pool.Exec(ctx, `UPDATE objects SET bytes_written_at = clock_timestamp() WHERE id = $1`, id)
-			return "", err
+			return worker.Moved{}, err
 		})
 	if err != nil || moved {
 		t.Fatalf("move over a write during its copy: moved %v, %v; want not moved", moved, err)
@@ -426,7 +426,9 @@ func TestStorageMigrationMoveWithAnotherETagKeepsTheVersion(t *testing.T) {
 	id := f.objectID(t, ctx, "docs", "obj-1")
 	before := f.version(t, ctx, id)
 	moved, err := repo.MoveObject(ctx, m.Read(), m.Source, m.Target, worker.MoveCandidate{ID: id},
-		func(context.Context, worker.MoveCandidate) (string, error) { return targetETag, nil })
+		func(context.Context, worker.MoveCandidate) (worker.Moved, error) {
+			return worker.Moved{ETag: targetETag}, nil
+		})
 	if err != nil || !moved {
 		t.Fatalf("move: moved %v, %v; want moved", moved, err)
 	}
@@ -528,7 +530,10 @@ func TestStorageMigrationMoveAppliesOnlyToTheMigrationRead(t *testing.T) {
 	stale.Attempts++
 	copied := false
 	_, err := repo.MoveObject(ctx, stale, m.Source, m.Target, worker.MoveCandidate{ID: id},
-		func(context.Context, worker.MoveCandidate) (string, error) { copied = true; return "", nil })
+		func(context.Context, worker.MoveCandidate) (worker.Moved, error) {
+			copied = true
+			return worker.Moved{}, nil
+		})
 	if !errors.Is(err, worker.ErrMigrationMoved) || copied {
 		t.Fatalf("stale move: err %v, copied %v; want ErrMigrationMoved and no copy", err, copied)
 	}

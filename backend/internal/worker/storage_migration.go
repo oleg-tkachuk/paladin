@@ -230,6 +230,25 @@ type MoveCandidate struct {
 	// object's — unless a delete straight from the bucket took them first.
 	Trashed   bool
 	WrittenAt *time.Time
+	// Versions are the object's older versions with bytes of their own
+	// (ADR-0054), which move with it. MoveObject reads them under its hold.
+	Versions []VersionCopy
+}
+
+// VersionCopy is one older version a move copies: the key its bytes are at,
+// and what the copy is verified against.
+type VersionCopy struct {
+	StorageKey string
+	SizeBytes  int64
+	ETag       string
+}
+
+// Moved is what a move's copy reports: the ETag the bucket being filled
+// reported for the object's bytes, and for each older version's, by key. An
+// empty ETag keeps the recorded one.
+type Moved struct {
+	ETag         string
+	VersionETags map[string]string
 }
 
 // ObjectRef is a logical (collection, key) pair the cleanup walks.
@@ -238,6 +257,9 @@ type ObjectRef struct {
 	Key        string
 	// StorageKey is where the row records the object's bytes (ADR-0052).
 	StorageKey string
+	// VersionKeys are the keys of the object's older versions, whose source
+	// copies the cleanup deletes with the object's (ADR-0054).
+	VersionKeys []string
 }
 
 // MigrationHolds is what keeps the bucket being emptied in use (ADR-0051).
@@ -304,13 +326,13 @@ type MigrationRepo interface {
 	ListMovable(ctx context.Context, at MigrationRead, from MigrationBucket, after uuid.UUID, limit int) ([]MoveCandidate, error)
 	// MoveObject moves one object: on one transaction it holds the
 	// object's row against a delete and the migration row as read, re-reads
-	// the candidate, runs fn — the copy — and places the object in the
-	// bucket being filled with the ETag fn returns, compare-and-set on the
+	// the candidate with its older versions, runs fn — the copy — and places
+	// the object in the bucket being filled with the ETags fn returns, compare-and-set on the
 	// row being still placed in the bucket being emptied, settled, at the
 	// content version fn copied. It reports whether the object moved: no row, or a row that
 	// changed, is false. A migration no longer as read is ErrMigrationMoved.
 	MoveObject(ctx context.Context, at MigrationRead, from, to MigrationBucket, c MoveCandidate,
-		fn func(context.Context, MoveCandidate) (string, error)) (bool, error)
+		fn func(context.Context, MoveCandidate) (Moved, error)) (bool, error)
 	// Holds reads what keeps from in use.
 	Holds(ctx context.Context, at MigrationRead, from MigrationBucket) (MigrationHolds, error)
 	// RecordPass records a pass's end — whether a move failed its
@@ -639,8 +661,8 @@ func (w *StorageMigrationWorker) pass(ctx context.Context, m StorageMigration) e
 // ends the tick, and the next one tries the object again.
 func (w *StorageMigrationWorker) move(ctx context.Context, log *zap.Logger, m StorageMigration, from, to MigrationBucket, c MoveCandidate, p *movePass) error {
 	log = log.With(zap.String("object_id", c.ID.String()), zap.String("collection", c.Collection), zap.String("key", c.Key))
-	moved, err := w.Repo.MoveObject(ctx, m.Read(), from, to, c, func(ctx context.Context, held MoveCandidate) (string, error) {
-		return w.moveBytes(ctx, log, m, from, to, held)
+	moved, err := w.Repo.MoveObject(ctx, m.Read(), from, to, c, func(ctx context.Context, held MoveCandidate) (Moved, error) {
+		return w.moveObjectBytes(ctx, log, m, from, to, held)
 	})
 	switch {
 	case errors.Is(err, ErrMoveMismatch):
@@ -767,19 +789,46 @@ func (w *StorageMigrationWorker) refusedBackoff() time.Duration {
 	return DefaultRefusedRebindBackoff
 }
 
+// moveObjectBytes copies the bytes of c and of each of its older versions
+// (ADR-0054), returning the ETags the bucket being filled reported. An older
+// version whose bytes are not in the bucket being emptied — a migration from
+// before versions moved left them behind — moves without a copy, as a
+// trashed object's does: there is nothing to copy, and reading it fails
+// wherever it is placed.
+func (w *StorageMigrationWorker) moveObjectBytes(ctx context.Context, log *zap.Logger, m StorageMigration, from, to MigrationBucket, c MoveCandidate) (Moved, error) {
+	etag, err := w.moveBytes(ctx, log, m, from, to, c, c.Trashed)
+	if err != nil {
+		return Moved{}, err
+	}
+	out := Moved{ETag: etag}
+	for _, v := range c.Versions {
+		vc := c
+		vc.StorageKey, vc.SizeBytes, vc.ETag = v.StorageKey, v.SizeBytes, v.ETag
+		vlog := log.With(zap.String("version_storage_key", v.StorageKey))
+		etag, err := w.moveBytes(ctx, vlog, m, from, to, vc, true)
+		if err != nil {
+			return Moved{}, fmt.Errorf("version at %s: %w", v.StorageKey, err)
+		}
+		if out.VersionETags == nil {
+			out.VersionETags = make(map[string]string, len(c.Versions))
+		}
+		out.VersionETags[v.StorageKey] = etag
+	}
+	return out, nil
+}
+
 // moveBytes copies c's bytes from the bucket being emptied into the one
 // being filled, under the same key, and verifies the copy, returning the ETag
-// the row records for it. A trashed
-// object whose bytes are already gone moves without a copy: there is
-// nothing to read in either bucket, and RestoreObject refuses it wherever it
-// is placed.
+// the row records for it. With absentMoves — a trashed object, an older
+// version — bytes already gone move without a copy: there is nothing to read
+// in either bucket, and a read refuses them wherever they are placed.
 //
 // What it compares (ADR-0051): the ETag from reports with the one the row
 // recorded from it — the same bucket's, so comparable — so it never moves
 // bytes the row does not record; the copy's size with the row's; and the
 // copy's ETag with the source's where both are a plain MD5 digest, which a
 // server-side copy and a single-part upload keep.
-func (w *StorageMigrationWorker) moveBytes(ctx context.Context, log *zap.Logger, m StorageMigration, from, to MigrationBucket, c MoveCandidate) (string, error) {
+func (w *StorageMigrationWorker) moveBytes(ctx context.Context, log *zap.Logger, m StorageMigration, from, to MigrationBucket, c MoveCandidate, absentMoves bool) (string, error) {
 	src, err := m.loc(from, c.Collection, c.Key, c.StorageKey)
 	if err != nil {
 		return "", err
@@ -788,13 +837,13 @@ func (w *StorageMigrationWorker) moveBytes(ctx context.Context, log *zap.Logger,
 	if err != nil {
 		return "", err
 	}
-	if c.Trashed {
+	if absentMoves {
 		gone, err := w.bytesGone(ctx, src)
 		if err != nil {
 			return "", fmt.Errorf("head source: %w", err)
 		}
 		if gone {
-			log.Warn("trashed object has no bytes in the bucket being emptied; moving it without a copy")
+			log.Warn("no bytes in the bucket being emptied for a trashed object or an older version; moving it without a copy")
 			return "", nil
 		}
 	}
@@ -910,12 +959,14 @@ func (w *StorageMigrationWorker) clean(ctx context.Context, log *zap.Logger, m S
 			return nil
 		}
 		err := w.Repo.AdvanceCleanup(ctx, m.Read(), o.Collection, o.Key, func(ctx context.Context) error {
-			src, err := m.loc(m.Source, o.Collection, o.Key, o.StorageKey)
-			if err != nil {
-				return err
-			}
-			if err := w.Deleter.DeleteObject(ctx, src); err != nil {
-				return fmt.Errorf("delete the source copy of %s/%s: %w", o.Collection, o.Key, err)
+			for _, key := range append([]string{o.StorageKey}, o.VersionKeys...) {
+				src, err := m.loc(m.Source, o.Collection, o.Key, key)
+				if err != nil {
+					return err
+				}
+				if err := w.Deleter.DeleteObject(ctx, src); err != nil {
+					return fmt.Errorf("delete the source copy of %s/%s at %s: %w", o.Collection, o.Key, key, err)
+				}
 			}
 			return nil
 		})

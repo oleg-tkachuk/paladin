@@ -357,6 +357,11 @@ type Repository interface {
 	// dies immediately after commit — the row it refers to is gone, and
 	// nothing else in the schema remembers where its bytes live.
 	EnqueuePurgeTx(ctx context.Context, tx pgx.Tx, p PurgeDebt) error
+	// OweMigrationCopiesTx records, on tx, the copies a storage migration in
+	// flight may have left in its other bucket of what tx already owes for
+	// objectID: a version deleted on its own (ADR-0054), whose debt its delete
+	// recorded.
+	OweMigrationCopiesTx(ctx context.Context, tx pgx.Tx, tenantID, objectID uuid.UUID) error
 	// SettlePurgeTx clears one debt row. Called on the tx that also emits
 	// paladin.object.purged, so "bytes are gone" and "we told anyone" commit
 	// together or not at all.

@@ -91,6 +91,19 @@ func (s keyedHead) Head(_ context.Context, _, _ string, p storagepath.Path, _ st
 	return "", 0, "", "", nil
 }
 
+// owingRepo records the objects a delete owed migration copies for, and
+// answers err.
+type owingRepo struct {
+	restoreParentStub
+	owed []uuid.UUID
+	err  error
+}
+
+func (r *owingRepo) OweMigrationCopiesTx(_ context.Context, _ pgx.Tx, _, objectID uuid.UUID) error {
+	r.owed = append(r.owed, objectID)
+	return r.err
+}
+
 type repointFixture struct {
 	h      *Handler
 	sm     *fakeRepointer
@@ -107,11 +120,11 @@ func newRepointFixture(versions map[uuid.UUID]ObjectVersion, lock ObjectLock, mi
 	f := repointFixture{sm: &fakeRepointer{}, events: &eventLog{}, quota: &fakeQuota{}, heads: new([]string)}
 	f.h = &Handler{
 		policy: allowAll{},
-		repo: &restoreParentStub{obj: Object{
+		repo: &owingRepo{restoreParentStub: restoreParentStub{obj: Object{
 			ObjectID: repointObject, TenantID: repointTenant, Collection: "docs", Key: "doc.txt",
 			State: statemachine.StateAvailable, ResourceVersion: repointObjectRV,
 			Stored: storedIn("backend-7", "bucket-7"),
-		}},
+		}}},
 		storage:  keyedHead{missing: missing, heads: f.heads},
 		events:   f.events,
 		versions: &VersionHandler{versions: vr, locks: &lockRepoStub{getOut: lock}},
@@ -393,7 +406,7 @@ func TestAReadCapabilityRepointsNoVersion(t *testing.T) {
 func TestATrashedObjectsVersionIsNotRepointed(t *testing.T) {
 	t.Parallel()
 	f := newRepointFixture(map[uuid.UUID]ObjectVersion{repointOlder: olderWithBytes()}, ObjectLock{})
-	f.h.repo.(*restoreParentStub).obj.State = statemachine.StateDeleted
+	f.h.repo.(*owingRepo).obj.State = statemachine.StateDeleted
 	_, err := f.h.RestoreObjectVersion(repointCtx(), repointVersionName(repointOlder), "9")
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("restore = %v, want FailedPrecondition", err)
@@ -404,5 +417,29 @@ func TestATrashedObjectsVersionIsNotRepointed(t *testing.T) {
 	}
 	if len(f.sm.restored)+len(f.sm.deleted) != 0 {
 		t.Error("a trashed object was moved")
+	}
+}
+
+// A version delete owes, on its own transaction, the copies a storage
+// migration in flight left in its other bucket; failing to owe them fails
+// the delete, which then announces and credits nothing.
+func TestDeleteObjectVersionOwesTheMigrationsCopies(t *testing.T) {
+	t.Parallel()
+	f := newRepointFixture(map[uuid.UUID]ObjectVersion{repointOlder: olderWithBytes()}, ObjectLock{})
+	repo := f.h.repo.(*owingRepo)
+	if _, err := f.h.DeleteObjectVersion(repointCtx(), repointVersionName(repointOlder), "9", false); err != nil {
+		t.Fatalf("DeleteObjectVersion: %v", err)
+	}
+	if len(repo.owed) != 1 || repo.owed[0] != repointObject {
+		t.Fatalf("owed migration copies for %v, want the object", repo.owed)
+	}
+
+	f = newRepointFixture(map[uuid.UUID]ObjectVersion{repointOlder: olderWithBytes()}, ObjectLock{})
+	f.h.repo.(*owingRepo).err = errors.New("store down")
+	if _, err := f.h.DeleteObjectVersion(repointCtx(), repointVersionName(repointOlder), "9", false); err == nil {
+		t.Fatal("a delete that could not owe its copies succeeded")
+	}
+	if len(f.events.events) != 0 || len(f.quota.credited) != 0 {
+		t.Errorf("a failed delete announced %v and credited %v", f.events.events, f.quota.credited)
 	}
 }

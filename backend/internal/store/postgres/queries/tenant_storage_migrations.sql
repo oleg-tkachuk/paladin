@@ -129,7 +129,9 @@ WHERE id = $1 AND storage_layout IS DISTINCT FROM $2;
 -- collections placed in from_bucket_id whose upload anchor has settled — no
 -- URL can write their key there any more (ADR-0051) — after the pass's
 -- cursor, by id. A PENDING row is placed nowhere and is not listed; its
--- promote places it, and a later pass moves it.
+-- promote places it, and a later pass moves it. Nor is an object with a
+-- PENDING version: the version's URL writes the object's bucket, and its
+-- promote places the object there (ADR-0054), so the object waits for it.
 SELECT o.id, c.name AS collection_name, o.path, o.storage_key,
        COALESCE(o.size_bytes, 0)::bigint AS size_bytes,
        COALESCE(o.etag, '')::text AS etag,
@@ -140,6 +142,8 @@ JOIN collections c ON c.id = o.collection_id
 WHERE o.tenant_id = sqlc.arg('tenant_id')
   AND o.placement_bucket_id = sqlc.arg('from_bucket_id')
   AND o.upload_bucket_id IS NULL
+  AND NOT EXISTS (SELECT 1 FROM object_versions pv
+                   WHERE pv.object_id = o.id AND pv.upload_bucket_id IS NOT NULL)
   AND o.state IN ('AVAILABLE', 'DELETED')
   AND NOT c.public_read
   -- No cursor (NULL) starts the pass at the first id.
@@ -156,7 +160,7 @@ SELECT set_config('idle_in_transaction_session_timeout', sqlc.arg('timeout')::te
 -- Holds one object's row against a delete for its move (FOR KEY SHARE: a tag
 -- or a taint still goes through), and reads what the move is decided on. No
 -- row: purged since it was listed, or no longer placed in from_bucket_id, or
--- anchored again — nothing to move.
+-- anchored again, or a version of it anchored — nothing to move.
 SELECT COALESCE(o.size_bytes, 0)::bigint AS size_bytes,
        COALESCE(o.etag, '')::text AS etag,
        (o.state = 'DELETED')::bool AS trashed,
@@ -165,21 +169,49 @@ FROM objects o
 WHERE o.id = sqlc.arg('id') AND o.tenant_id = sqlc.arg('tenant_id')
   AND o.placement_bucket_id = sqlc.arg('from_bucket_id')
   AND o.upload_bucket_id IS NULL
+  AND NOT EXISTS (SELECT 1 FROM object_versions pv
+                   WHERE pv.object_id = o.id AND pv.upload_bucket_id IS NOT NULL)
   AND o.state IN ('AVAILABLE', 'DELETED')
 FOR KEY SHARE OF o;
+
+-- name: MigrationListVersionKeys :many
+-- The older versions a move copies with the object (ADR-0054): each AVAILABLE
+-- version with a key other than the one the object reads as. Read under the
+-- move's hold: a promote, a restore and a delete of a version lock the
+-- object row FOR UPDATE, which waits for it.
+SELECT v.storage_key::text AS storage_key,
+       COALESCE(v.size_bytes, 0)::bigint AS size_bytes,
+       COALESCE(v.etag, '')::text AS etag
+FROM object_versions v
+JOIN objects o ON o.id = v.object_id
+WHERE v.object_id = sqlc.arg('object_id')
+  AND v.state = 'AVAILABLE'
+  AND v.storage_key IS NOT NULL
+  AND v.storage_key IS DISTINCT FROM o.storage_key
+ORDER BY v.storage_key;
+
+-- name: MigrationPlaceVersionMoved :exec
+-- Records the ETag the bucket being filled reported for a version's copy, as
+-- MigrationPlaceMoved does for the object: a later move, and a restore that
+-- copies the version onto the object, compare with that bucket's.
+UPDATE object_versions
+SET etag = COALESCE(NULLIF(sqlc.arg('etag')::text, ''), etag)
+WHERE object_id = sqlc.arg('object_id') AND storage_key = sqlc.arg('storage_key')::text;
 
 -- name: MigrationPlaceMoved :execrows
 -- The move's compare-and-set: the object is read from to_bucket_id from here
 -- on, with the ETag that bucket reported, only while it is still placed in
 -- from_bucket_id, settled, and its bytes are the ones the copy read — its
 -- content version (bytes_written_at) unchanged.
-UPDATE objects
+UPDATE objects o
 SET placement_bucket_id = sqlc.arg('to_bucket_id'),
-    etag = COALESCE(NULLIF(sqlc.arg('etag')::text, ''), etag)
-WHERE id = sqlc.arg('id') AND tenant_id = sqlc.arg('tenant_id')
-  AND placement_bucket_id = sqlc.arg('from_bucket_id')
-  AND upload_bucket_id IS NULL
-  AND bytes_written_at IS NOT DISTINCT FROM sqlc.narg('bytes_written_at');
+    etag = COALESCE(NULLIF(sqlc.arg('etag')::text, ''), o.etag)
+WHERE o.id = sqlc.arg('id') AND o.tenant_id = sqlc.arg('tenant_id')
+  AND o.placement_bucket_id = sqlc.arg('from_bucket_id')
+  AND o.upload_bucket_id IS NULL
+  AND NOT EXISTS (SELECT 1 FROM object_versions pv
+                   WHERE pv.object_id = o.id AND pv.upload_bucket_id IS NOT NULL)
+  AND o.bytes_written_at IS NOT DISTINCT FROM sqlc.narg('bytes_written_at');
 
 -- name: CountStorageMigrationMove :execrows
 UPDATE tenant_storage_migrations
@@ -190,16 +222,18 @@ WHERE tenant_id = sqlc.arg('tenant_id') AND state = sqlc.arg('from_state')
 -- name: MigrationHolds :one
 -- What keeps the bucket being emptied (from_bucket_id) in use, for the
 -- migration's completion and its cleanup (ADR-0051): the tenant's objects
--- placed there, its rows anchored there (a URL signed for it may still write
--- until the reconciler settles the row), its multipart sessions there, its
+-- placed there, its rows and versions anchored there (a URL signed for one
+-- may still write until the reconciler settles it), its multipart sessions there, its
 -- private collections and default binding still bound there. Nothing else:
 -- every URL that can write the bucket is one of these rows.
 SELECT
     (SELECT count(*) FROM objects o JOIN collections c ON c.id = o.collection_id
       WHERE o.tenant_id = sqlc.arg('tenant_id') AND o.placement_bucket_id = sqlc.arg('from_bucket_id')
         AND NOT c.public_read)::bigint AS placed,
-    (SELECT count(*) FROM objects o
-      WHERE o.tenant_id = sqlc.arg('tenant_id') AND o.upload_bucket_id = sqlc.arg('from_bucket_id'))::bigint AS anchored,
+    ((SELECT count(*) FROM objects o
+       WHERE o.tenant_id = sqlc.arg('tenant_id') AND o.upload_bucket_id = sqlc.arg('from_bucket_id'))
+     + (SELECT count(*) FROM object_versions v
+         WHERE v.tenant_id = sqlc.arg('tenant_id') AND v.upload_bucket_id = sqlc.arg('from_bucket_id')))::bigint AS anchored,
     (SELECT count(*) FROM multipart_uploads mu
       WHERE mu.tenant_id = sqlc.arg('tenant_id') AND mu.bucket_id = sqlc.arg('from_bucket_id'))::bigint AS sessions,
     ((SELECT count(*) FROM collections c
@@ -241,9 +275,14 @@ WHERE tenant_id = sqlc.arg('tenant_id') AND state = sqlc.arg('from_state')
 -- name: MigrationListCleanable :many
 -- The cleanup's walk: the tenant's live and trashed objects in private
 -- collections placed in the target, after the cursor by (collection, path).
--- Each one's source copy is deleted; an object that never had one costs a
--- delete of an absent key, which succeeds.
-SELECT c.name AS collection_name, o.path, o.storage_key
+-- Each one's source copies are deleted, its own and its versions' (ADR-0054),
+-- listed with the object so a batch never splits them; an object that never
+-- had one costs a delete of an absent key, which succeeds.
+SELECT c.name AS collection_name, o.path, o.storage_key,
+       ARRAY(SELECT v.storage_key FROM object_versions v
+              WHERE v.object_id = o.id AND v.storage_key IS NOT NULL
+                AND v.storage_key IS DISTINCT FROM o.storage_key
+              ORDER BY v.storage_key)::text[] AS version_keys
 FROM objects o
 JOIN collections c ON c.id = o.collection_id
 WHERE o.tenant_id = sqlc.arg('tenant_id')

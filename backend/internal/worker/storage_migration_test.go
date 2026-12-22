@@ -85,7 +85,7 @@ func (f *fakeMigRepo) ListMovable(_ context.Context, _ MigrationRead, _ Migratio
 	return out, nil
 }
 
-func (f *fakeMigRepo) MoveObject(ctx context.Context, _ MigrationRead, _, _ MigrationBucket, c MoveCandidate, fn func(context.Context, MoveCandidate) (string, error)) (bool, error) {
+func (f *fakeMigRepo) MoveObject(ctx context.Context, _ MigrationRead, _, _ MigrationBucket, c MoveCandidate, fn func(context.Context, MoveCandidate) (Moved, error)) (bool, error) {
 	if f.moveErr != nil {
 		return false, f.moveErr
 	}
@@ -515,7 +515,7 @@ func TestMoveBytesVerifiesTheCopy(t *testing.T) {
 			c := candidate(s, "shared", "k", etagA)
 			tc.prepare(s, &c)
 			w := newMigWorker(&fakeMigRepo{m: m}, s)
-			_, err := w.moveBytes(ctx, w.log(), m, m.Source, m.Target, c)
+			_, err := w.moveObjectBytes(ctx, w.log(), m, m.Source, m.Target, c)
 			if got := errors.Is(err, ErrMoveMismatch); got != tc.mismatch {
 				t.Fatalf("err = %v, want mismatch %v", err, tc.mismatch)
 			}
@@ -530,8 +530,8 @@ func TestMoveBytesOfATrashedObjectWithoutBytes(t *testing.T) {
 	m := newMigration(MigStateMoving)
 	w := newMigWorker(&fakeMigRepo{m: m}, s)
 	c := MoveCandidate{ID: uuid.NewV7(), Collection: "c", Key: "gone", StorageKey: migStorageKey("gone"), Trashed: true}
-	if _, err := w.moveBytes(context.Background(), w.log(), m, m.Source, m.Target, c); err != nil {
-		t.Fatalf("moveBytes: %v", err)
+	if _, err := w.moveObjectBytes(context.Background(), w.log(), m, m.Source, m.Target, c); err != nil {
+		t.Fatalf("moveObjectBytes: %v", err)
 	}
 	if len(s.copies) != 0 {
 		t.Fatalf("copied %v, want nothing", s.copies)
@@ -545,7 +545,7 @@ func TestCompletedCleansTheSourceAfterItsRetention(t *testing.T) {
 	now := time.Now()
 	m := newMigration(MigStateCompleted)
 	m.CleanupAfter = now.Add(time.Hour)
-	repo := &fakeMigRepo{m: m, cleanable: []ObjectRef{{"c", "a", migStorageKey("a")}, {"c", "b", migStorageKey("b")}, {"c", "c", migStorageKey("c")}}}
+	repo := &fakeMigRepo{m: m, cleanable: []ObjectRef{{Collection: "c", Key: "a", StorageKey: migStorageKey("a")}, {Collection: "c", Key: "b", StorageKey: migStorageKey("b")}, {Collection: "c", Key: "c", StorageKey: migStorageKey("c")}}}
 	w := newMigWorker(repo, s)
 	w.Now = func() time.Time { return now }
 	if err := w.Tick(context.Background()); err != nil {
@@ -604,7 +604,7 @@ func TestCompletedMovesStragglersBeforeTheCleanup(t *testing.T) {
 	now := time.Now()
 	m := newMigration(MigStateCompleted)
 	m.CleanupAfter = now.Add(-time.Hour)
-	repo := &fakeMigRepo{m: m, cleanable: []ObjectRef{{"c", "a", migStorageKey("a")}}}
+	repo := &fakeMigRepo{m: m, cleanable: []ObjectRef{{Collection: "c", Key: "a", StorageKey: migStorageKey("a")}}}
 	repo.movable = []MoveCandidate{candidate(s, "shared", "late", etagA)}
 	w := newMigWorker(repo, s)
 	w.Now = func() time.Time { return now }
@@ -637,7 +637,7 @@ func TestCompletedWaitsForItsTarget(t *testing.T) {
 	m := newMigration(MigStateCompleted)
 	m.CleanupAfter = time.Now().Add(-time.Hour)
 	repo := &fakeMigRepo{m: m, provision: map[string]string{"dedicated": bucketgate.ProvisionDeleting},
-		cleanable: []ObjectRef{{"c", "a", migStorageKey("a")}}}
+		cleanable: []ObjectRef{{Collection: "c", Key: "a", StorageKey: migStorageKey("a")}}}
 	s := newStore()
 	if err := newMigWorker(repo, s).Tick(context.Background()); err != nil {
 		t.Fatal(err)
@@ -755,5 +755,78 @@ func TestPlainMD5(t *testing.T) {
 		if got := plainMD5(etag); got != want {
 			t.Errorf("plainMD5(%q) = %v, want %v", etag, got, want)
 		}
+	}
+}
+
+// A move copies every older version with the object, verified as the
+// object's bytes are, and reports the ETag the bucket being filled gave each.
+func TestMoveCopiesEveryVersion(t *testing.T) {
+	s := newStore()
+	m := newMigration(MigStateMoving)
+	c := candidate(s, "shared", "k", etagA)
+	older := candidate(s, "shared", "k-old", etagB)
+	c.Versions = []VersionCopy{{StorageKey: older.StorageKey, SizeBytes: older.SizeBytes, ETag: etagB}}
+	w := newMigWorker(&fakeMigRepo{m: m}, s)
+
+	out, err := w.moveObjectBytes(context.Background(), w.log(), m, m.Source, m.Target, c)
+	if err != nil {
+		t.Fatalf("moveObjectBytes: %v", err)
+	}
+	if want := []string{"shared|_row/k>dedicated|_row/k", "shared|_row/k-old>dedicated|_row/k-old"}; fmt.Sprint(s.copies) != fmt.Sprint(want) {
+		t.Fatalf("copied %v, want %v", s.copies, want)
+	}
+	if out.ETag != etagA || out.VersionETags[older.StorageKey] != etagB {
+		t.Errorf("moved %+v, want the copies' ETags", out)
+	}
+}
+
+// An older version is verified too: a copy that does not match fails the
+// move, and the object stays where it is.
+func TestMoveRefusesAVersionThatDoesNotVerify(t *testing.T) {
+	s := newStore()
+	m := newMigration(MigStateMoving)
+	c := candidate(s, "shared", "k", etagA)
+	older := candidate(s, "shared", "k-old", etagB)
+	c.Versions = []VersionCopy{{StorageKey: older.StorageKey, SizeBytes: older.SizeBytes, ETag: etagA}}
+	w := newMigWorker(&fakeMigRepo{m: m}, s)
+
+	if _, err := w.moveObjectBytes(context.Background(), w.log(), m, m.Source, m.Target, c); !errors.Is(err, ErrMoveMismatch) {
+		t.Fatalf("err = %v, want a mismatch", err)
+	}
+}
+
+// An older version left behind by a migration before versions moved has no
+// bytes to copy, and the object moves without them.
+func TestMoveSkipsAVersionWithoutBytes(t *testing.T) {
+	s := newStore()
+	m := newMigration(MigStateMoving)
+	c := candidate(s, "shared", "k", etagA)
+	c.Versions = []VersionCopy{{StorageKey: migStorageKey("left-behind"), SizeBytes: 3, ETag: etagB}}
+	w := newMigWorker(&fakeMigRepo{m: m}, s)
+
+	if _, err := w.moveObjectBytes(context.Background(), w.log(), m, m.Source, m.Target, c); err != nil {
+		t.Fatalf("moveObjectBytes: %v", err)
+	}
+	if len(s.copies) != 1 {
+		t.Errorf("copied %v, want the object's bytes only", s.copies)
+	}
+}
+
+// The cleanup deletes the source copy of every version of an object with
+// the object's own.
+func TestCleanupDeletesEveryVersionsSourceCopy(t *testing.T) {
+	s := newStore()
+	m := newMigration(MigStateCompleted)
+	m.CleanupAfter = time.Now().Add(-time.Hour)
+	repo := &fakeMigRepo{m: m, cleanable: []ObjectRef{{Collection: "c", Key: "a", StorageKey: migStorageKey("a"),
+		VersionKeys: []string{migStorageKey("a-1"), migStorageKey("a-2")}}}}
+	w := newMigWorker(repo, s)
+	for range 2 {
+		if err := w.Tick(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if want := []string{"shared|_row/a", "shared|_row/a-1", "shared|_row/a-2"}; fmt.Sprint(s.deletes) != fmt.Sprint(want) {
+		t.Errorf("deleted %v, want %v", s.deletes, want)
 	}
 }

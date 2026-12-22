@@ -25,25 +25,28 @@ func (q *Queries) DeletePendingPurge(ctx context.Context, id pgtype.UUID) (int64
 
 const insertMigrationPurgeDebts = `-- name: InsertMigrationPurgeDebts :execrows
 INSERT INTO pending_purges (tenant_id, object_id, bucket_id, collection_name, path, storage_key, migration_copy)
-SELECT m.tenant_id, $1, x.bucket_id,
-       $2, $3, $4, true
-  FROM tenant_storage_migrations m
+SELECT d.tenant_id, d.object_id, x.bucket_id, d.collection_name, d.path, d.storage_key, true
+  FROM pending_purges d
+  JOIN tenant_storage_migrations m ON m.tenant_id = d.tenant_id
  CROSS JOIN LATERAL (VALUES (m.source_bucket_id), (m.target_bucket_id)) AS x (bucket_id)
   JOIN buckets b ON b.id = x.bucket_id
-  JOIN (SELECT bb.id FROM buckets bb
-          JOIN storage_backends sb ON sb.id = bb.backend_id
-         WHERE sb.name = $5 AND bb.name = $6) bound
-    ON bound.id IN (m.source_bucket_id, m.target_bucket_id)
- WHERE m.tenant_id = $7
-   AND m.state = ANY($8::text[])
+ WHERE d.tenant_id = $1
+   AND d.object_id = $2
+   AND NOT d.migration_copy
+   AND d.created_at = now()
+   AND m.state = ANY($3::text[])
    AND b.provision_state = 'ready'
-   AND x.bucket_id <> bound.id
+   AND d.bucket_id IN (m.source_bucket_id, m.target_bucket_id)
+   AND x.bucket_id <> d.bucket_id
 `
 
-// The purge of an object while its tenant migrates (ADR-0051): one debt for
-// each bucket of the migration other than the one the object is placed in,
-// which InsertPendingPurge recorded. Run on the transaction that deletes the
-// row, after the delete, so the debts exist exactly when the row is gone.
+// The purge of an object, or of one of its versions, while its tenant
+// migrates (ADR-0051): for each debt the purge recorded on this transaction
+// (created_at is the transaction's now()), one more in each bucket of the
+// migration other than the debt's own. Run on that transaction, after the
+// delete, so the debts exist exactly when the rows are gone. Every key the
+// purge owed is covered: the object's, and its versions' that
+// objects_owe_version_keys owed (ADR-0054).
 //
 // In the owing states (migstate.Owing) the object may have a copy in either
 // bucket: a move leaves the source's copy until cleanup, a rollback's move
@@ -52,20 +55,11 @@ SELECT m.tenant_id, $1, x.bucket_id,
 // 'cleaned' has removed the source copies. Only a ready
 // bucket: a first attempt's target is still being provisioned and holds
 // nothing, nor does one whose provisioning failed, and a debt there would
-// stay pinned behind the bucket gate. Only while the bound bucket is one of
-// the two: a public collection never moves, and its bucket is neither.
+// stay pinned behind the bucket gate. Only for a debt in one of the two: a
+// public collection never moves, and its bucket is neither.
 // migration_copy marks the debts as the migration's: they announce nothing.
-func (q *Queries) InsertMigrationPurgeDebts(ctx context.Context, objectID pgtype.UUID, collectionName string, path string, storageKey string, boundBackendName string, boundBucketName string, tenantID pgtype.UUID, owingStates []string) (int64, error) {
-	result, err := q.db.Exec(ctx, insertMigrationPurgeDebts,
-		objectID,
-		collectionName,
-		path,
-		storageKey,
-		boundBackendName,
-		boundBucketName,
-		tenantID,
-		owingStates,
-	)
+func (q *Queries) InsertMigrationPurgeDebts(ctx context.Context, tenantID pgtype.UUID, objectID pgtype.UUID, owingStates []string) (int64, error) {
+	result, err := q.db.Exec(ctx, insertMigrationPurgeDebts, tenantID, objectID, owingStates)
 	if err != nil {
 		return 0, err
 	}

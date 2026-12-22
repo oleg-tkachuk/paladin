@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"time"
 	"uuid"
 
@@ -232,7 +233,7 @@ const idleInTransactionUnbounded = "0"
 // them in — so a transition, which takes the migration row FOR UPDATE, waits
 // for the moves in flight.
 func (r *StorageMigrationRepo) MoveObject(ctx context.Context, at worker.MigrationRead, from, to worker.MigrationBucket, c worker.MoveCandidate,
-	fn func(context.Context, worker.MoveCandidate) (string, error),
+	fn func(context.Context, worker.MoveCandidate) (worker.Moved, error),
 ) (bool, error) {
 	var moved bool
 	err := r.withTenantTx(ctx, at.TenantID, func(q *sqlc.Queries) error {
@@ -250,16 +251,22 @@ func (r *StorageMigrationRepo) MoveObject(ctx context.Context, at worker.Migrati
 			return err
 		}
 		c.SizeBytes, c.ETag, c.Trashed, c.WrittenAt = held.SizeBytes, held.Etag, held.Trashed, timePtr(held.BytesWrittenAt)
-		etag, err := fn(ctx, c)
+		if c.Versions, err = heldVersions(ctx, q, c.ID); err != nil {
+			return err
+		}
+		out, err := fn(ctx, c)
 		if err != nil {
 			return err
 		}
-		n, err := q.MigrationPlaceMoved(ctx, pgUUID(to.ID), etag, pgUUID(c.ID), pgUUID(at.TenantID), pgUUID(from.ID), held.BytesWrittenAt)
+		n, err := q.MigrationPlaceMoved(ctx, pgUUID(to.ID), out.ETag, pgUUID(c.ID), pgUUID(at.TenantID), pgUUID(from.ID), held.BytesWrittenAt)
 		if err != nil {
 			return fmt.Errorf("place the object in %s: %w", to.Bucket, err)
 		}
 		if n == 0 {
 			return nil
+		}
+		if err := placeVersionsMoved(ctx, q, c, out); err != nil {
+			return err
 		}
 		moved = true
 		return migrationMoved(q.CountStorageMigrationMove(ctx, pgUUID(at.TenantID), at.State, at.Attempts))
@@ -268,6 +275,34 @@ func (r *StorageMigrationRepo) MoveObject(ctx context.Context, at worker.Migrati
 		return false, err
 	}
 	return moved, nil
+}
+
+// heldVersions reads the object's older versions a move copies (ADR-0054),
+// under the move's hold.
+func heldVersions(ctx context.Context, q *sqlc.Queries, objectID uuid.UUID) ([]worker.VersionCopy, error) {
+	rows, err := q.MigrationListVersionKeys(ctx, pgUUID(objectID))
+	if err != nil {
+		return nil, fmt.Errorf("list the object's versions: %w", err)
+	}
+	out := make([]worker.VersionCopy, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, worker.VersionCopy{StorageKey: row.StorageKey, SizeBytes: row.SizeBytes, ETag: row.Etag})
+	}
+	return out, nil
+}
+
+// placeVersionsMoved records the ETags the bucket being filled reported for
+// the object's current version, which the object row carries too, and for
+// its older versions.
+func placeVersionsMoved(ctx context.Context, q *sqlc.Queries, c worker.MoveCandidate, out worker.Moved) error {
+	etags := map[string]string{c.StorageKey: out.ETag}
+	maps.Copy(etags, out.VersionETags)
+	for key, etag := range etags {
+		if err := q.MigrationPlaceVersionMoved(ctx, etag, pgUUID(c.ID), key); err != nil {
+			return fmt.Errorf("record the moved ETag of the version at %s: %w", key, err)
+		}
+	}
+	return nil
 }
 
 func (r *StorageMigrationRepo) Holds(ctx context.Context, at worker.MigrationRead, from worker.MigrationBucket) (worker.MigrationHolds, error) {
@@ -308,7 +343,7 @@ func (r *StorageMigrationRepo) ListCleanable(ctx context.Context, at worker.Migr
 		}
 		out = make([]worker.ObjectRef, 0, len(rows))
 		for _, row := range rows {
-			out = append(out, worker.ObjectRef{Collection: row.CollectionName, Key: row.Path, StorageKey: row.StorageKey})
+			out = append(out, worker.ObjectRef{Collection: row.CollectionName, Key: row.Path, StorageKey: row.StorageKey, VersionKeys: row.VersionKeys})
 		}
 		return nil
 	})

@@ -453,10 +453,13 @@ type Querier interface {
 	IncrementQuotaUsage(ctx context.Context, iD pgtype.UUID, usageTotalBytes int64, usageObjectCount int64) error
 	InsertAPIToken(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, name string, prefix string, tokenHmac []byte, scopes []string, roles []string, audience []string, expiresAt pgtype.Timestamptz, rateLimitRpm *int32, createdBy string, createdAt pgtype.Timestamptz) error
 	InsertAuditEntry(ctx context.Context, iD pgtype.UUID, at pgtype.Timestamptz, actorSubject string, actorTenantID pgtype.UUID, actorAudience string, action string, resourceName string, requestID string, sourceIp *string, requestJson []byte, errorMessage *string, capabilityID pgtype.UUID, resourceTenantID pgtype.UUID, relayedBy *string, userAgent *string, stateBeforeJson []byte, stateAfterJson []byte) error
-	// The purge of an object while its tenant migrates (ADR-0051): one debt for
-	// each bucket of the migration other than the one the object is placed in,
-	// which InsertPendingPurge recorded. Run on the transaction that deletes the
-	// row, after the delete, so the debts exist exactly when the row is gone.
+	// The purge of an object, or of one of its versions, while its tenant
+	// migrates (ADR-0051): for each debt the purge recorded on this transaction
+	// (created_at is the transaction's now()), one more in each bucket of the
+	// migration other than the debt's own. Run on that transaction, after the
+	// delete, so the debts exist exactly when the rows are gone. Every key the
+	// purge owed is covered: the object's, and its versions' that
+	// objects_owe_version_keys owed (ADR-0054).
 	//
 	// In the owing states (migstate.Owing) the object may have a copy in either
 	// bucket: a move leaves the source's copy until cleanup, a rollback's move
@@ -465,10 +468,10 @@ type Querier interface {
 	// 'cleaned' has removed the source copies. Only a ready
 	// bucket: a first attempt's target is still being provisioned and holds
 	// nothing, nor does one whose provisioning failed, and a debt there would
-	// stay pinned behind the bucket gate. Only while the bound bucket is one of
-	// the two: a public collection never moves, and its bucket is neither.
+	// stay pinned behind the bucket gate. Only for a debt in one of the two: a
+	// public collection never moves, and its bucket is neither.
 	// migration_copy marks the debts as the migration's: they announce nothing.
-	InsertMigrationPurgeDebts(ctx context.Context, objectID pgtype.UUID, collectionName string, path string, storageKey string, boundBackendName string, boundBucketName string, tenantID pgtype.UUID, owingStates []string) (int64, error)
+	InsertMigrationPurgeDebts(ctx context.Context, tenantID pgtype.UUID, objectID pgtype.UUID, owingStates []string) (int64, error)
 	// ObjectVersion queries — immutable history rows. Populated by the
 	// promotion path when the parent bucket has versioning_enabled = true.
 	// The version's tenant is its object's: read from the row in the same
@@ -855,12 +858,12 @@ type Querier interface {
 	// Holds one object's row against a delete for its move (FOR KEY SHARE: a tag
 	// or a taint still goes through), and reads what the move is decided on. No
 	// row: purged since it was listed, or no longer placed in from_bucket_id, or
-	// anchored again — nothing to move.
+	// anchored again, or a version of it anchored — nothing to move.
 	MigrationHoldMovable(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, fromBucketID pgtype.UUID) (MigrationHoldMovableRow, error)
 	// What keeps the bucket being emptied (from_bucket_id) in use, for the
 	// migration's completion and its cleanup (ADR-0051): the tenant's objects
-	// placed there, its rows anchored there (a URL signed for it may still write
-	// until the reconciler settles the row), its multipart sessions there, its
+	// placed there, its rows and versions anchored there (a URL signed for one
+	// may still write until the reconciler settles it), its multipart sessions there, its
 	// private collections and default binding still bound there. Nothing else:
 	// every URL that can write the bucket is one of these rows.
 	MigrationHolds(ctx context.Context, tenantID pgtype.UUID, fromBucketID pgtype.UUID, fromState string, attempts int32) (MigrationHoldsRow, error)
@@ -870,20 +873,32 @@ type Querier interface {
 	MigrationListBoundCollections(ctx context.Context, tenantID pgtype.UUID, bucketID pgtype.UUID) ([]string, error)
 	// The cleanup's walk: the tenant's live and trashed objects in private
 	// collections placed in the target, after the cursor by (collection, path).
-	// Each one's source copy is deleted; an object that never had one costs a
-	// delete of an absent key, which succeeds.
+	// Each one's source copies are deleted, its own and its versions' (ADR-0054),
+	// listed with the object so a batch never splits them; an object that never
+	// had one costs a delete of an absent key, which succeeds.
 	MigrationListCleanable(ctx context.Context, tenantID pgtype.UUID, targetBucketID pgtype.UUID, afterCollection string, afterPath string, limitCount int32) ([]MigrationListCleanableRow, error)
 	// One batch of a pass: the tenant's live and trashed objects in private
 	// collections placed in from_bucket_id whose upload anchor has settled — no
 	// URL can write their key there any more (ADR-0051) — after the pass's
 	// cursor, by id. A PENDING row is placed nowhere and is not listed; its
-	// promote places it, and a later pass moves it.
+	// promote places it, and a later pass moves it. Nor is an object with a
+	// PENDING version: the version's URL writes the object's bucket, and its
+	// promote places the object there (ADR-0054), so the object waits for it.
 	MigrationListMovable(ctx context.Context, tenantID pgtype.UUID, fromBucketID pgtype.UUID, afterID pgtype.UUID, limitCount int32) ([]MigrationListMovableRow, error)
+	// The older versions a move copies with the object (ADR-0054): each AVAILABLE
+	// version with a key other than the one the object reads as. Read under the
+	// move's hold: a promote, a restore and a delete of a version lock the
+	// object row FOR UPDATE, which waits for it.
+	MigrationListVersionKeys(ctx context.Context, objectID pgtype.UUID) ([]MigrationListVersionKeysRow, error)
 	// The move's compare-and-set: the object is read from to_bucket_id from here
 	// on, with the ETag that bucket reported, only while it is still placed in
 	// from_bucket_id, settled, and its bytes are the ones the copy read — its
 	// content version (bytes_written_at) unchanged.
 	MigrationPlaceMoved(ctx context.Context, toBucketID pgtype.UUID, etag string, iD pgtype.UUID, tenantID pgtype.UUID, fromBucketID pgtype.UUID, bytesWrittenAt pgtype.Timestamptz) (int64, error)
+	// Records the ETag the bucket being filled reported for a version's copy, as
+	// MigrationPlaceMoved does for the object: a later move, and a restore that
+	// copies the version onto the object, compare with that bucket's.
+	MigrationPlaceVersionMoved(ctx context.Context, etag string, objectID pgtype.UUID, storageKey string) error
 	// Points the tenant's default binding at to_bucket_id when it names
 	// from_bucket_id or the tenant has none, so a bare-name collection created
 	// from here on lands there; an operator's choice of another bucket is left

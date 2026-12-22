@@ -174,7 +174,7 @@ func TestStorageMigrationRetryAfterARollback(t *testing.T) {
 	}
 	id := f.objectID(t, ctx, "docs", "obj-1")
 	if _, err := repo.MoveObject(ctx, m.Read(), m.Source, m.Target, worker.MoveCandidate{ID: id},
-		func(context.Context, worker.MoveCandidate) (string, error) { return "", nil }); !errors.Is(err, worker.ErrMigrationMoved) {
+		func(context.Context, worker.MoveCandidate) (worker.Moved, error) { return worker.Moved{}, nil }); !errors.Is(err, worker.ErrMigrationMoved) {
 		t.Fatalf("move of the failed attempt after the retry: %v, want ErrMigrationMoved", err)
 	}
 	f.tickUntil(t, ctx, f.deadlinesWorker(time.Now), worker.MigStateCompleted)
