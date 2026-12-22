@@ -599,7 +599,7 @@ def test_presign_download_refuses_what_the_server_refuses(fake: FakePaladin) -> 
             {"name": available.name, "ttl": ttl(MAX_PRESIGN_TTL + timedelta(seconds=1))},
             Code.INVALID_ARGUMENT,
         ),
-        # The fake keeps no versions, so a named one has no bytes to read.
+        # The collection keeps no versions, so a named one has no bytes to read.
         ({"name": available.name, "version_id": VERSION_ID}, Code.NOT_FOUND),
     ]
     for fields, code in cases:

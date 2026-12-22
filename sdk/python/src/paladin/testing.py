@@ -108,6 +108,7 @@ from paladin.names import (
     CollectionName,
     InvalidNameError,
     ObjectName,
+    ObjectVersionName,
     object_resource,
 )
 from paladin.transfer import CHECKSUM_SHA256
@@ -278,16 +279,63 @@ def _environ_key(header: str) -> str:
     return upper if upper in ("CONTENT_LENGTH", "CONTENT_TYPE") else _HEADER_PREFIX + upper
 
 
-# The fake's answer to a read of a named version: it keeps no version
-# history, so no version has bytes to read.
-_NO_VERSIONS = "the fake keeps no versions: no version by that id has bytes to read"
+# The server's answers to the versioning calls (ADR-0054), word for word, so
+# a test matching one passes against both.
+_MSG_KEY_TAKEN = "an object already exists at this key in the collection"
+_MSG_VERSION_NOT_IN_FLIGHT = "the version is not an upload of this object in flight"
+_MSG_VERSION_NOT_OF_OBJECT = "version does not belong to the named object"
+_MSG_NOT_UPLOADED = "object not uploaded yet"
+_MSG_ETAG_MISMATCH = "etag mismatch"
+_MSG_VERSION_CHECKSUM = "checksum_value differs from the checksum the object was registered with"
+_MSG_VERSION_OBJECT_GONE = "the object is not available; its new version cannot be completed"
+_MSG_NO_VERSION_BYTES = "the object has no version by that id with bytes to read"
+_MSG_VERSION_NOT_FOUND = "object version not found"
+_MSG_OBJECT_NOT_FOUND = "object not found"
+_MSG_MALFORMED_TOKEN = "page_token: malformed page token"
+_MSG_RV_REQUIRED = "resource_version is required"
+_MSG_VERSION_TRASHED = "the object is in the trash; restore it with RestoreObject first"
+_MSG_VERSION_IS_MARKER = "the version is a delete marker; RestoreObject drops it"
+_MSG_VERSION_NO_BYTES = "the version has no bytes of its own to restore"
+_MSG_LAST_VERSION = (
+    "the version is the object's last one with bytes; delete the object with DeleteObject"
+)
+
+_VERSION_QUERY = "version"
+"""The query parameter naming the version a storage URL reads or writes."""
+_VERSIONS_SEP = "/versions/"
+_DEFAULT_VERSION_PAGE_SIZE = 50
+_MAX_VERSION_PAGE_SIZE = 1000
+"""The server's page of versions: a size outside 1.._MAX_VERSION_PAGE_SIZE
+reads as _DEFAULT_VERSION_PAGE_SIZE."""
+_VERSION_CURSOR_SEP = "/"
+"""Joins a page token's created_at and version id."""
 
 
-def _no_version_bytes(version_id: str) -> None:
-    """Refuse a read that names a version, as the server refuses one of a
-    version it has no bytes for; empty reads the current bytes."""
-    if version_id:
-        raise ConnectError(Code.NOT_FOUND, _NO_VERSIONS)
+def _version_id(value: str) -> str:
+    """``value`` as a version id, refused as the server refuses one that is
+    not a UUID."""
+    try:
+        return str(uuid.UUID(value))
+    except ValueError as err:
+        raise ConnectError(Code.INVALID_ARGUMENT, f"version_id: not a version id: {err}") from err
+
+
+@dataclass
+class _Version:
+    """One version of an object: promoted, with the bytes it keeps (a delete
+    marker keeps none), or an upload in flight."""
+
+    msg: object_service_pb2.ObjectVersion
+    seq: int
+    """Orders versions made within one clock tick."""
+    body: bytes | None = None
+    put: bytes | None = None
+    """What the version's PUT stored, before its completion."""
+    bound: _Binding | None = None
+    replaces: bool = False
+    """An upload with replace_existing to a collection with versioning off:
+    its promote deletes the version it replaces."""
+    promoted: bool = False
 
 
 def _require_checksum(value: str) -> None:
@@ -307,6 +355,14 @@ class _Object:
     bound: _Binding | None = None
     cache_control: str = ""
     """What a public object is stored with; "" elsewhere."""
+    committed_at: datetime | None = None
+    """When the bytes the object reads as were committed."""
+    versions: list[_Version] = field(default_factory=list[_Version])
+    """Its promoted versions, oldest first."""
+    current: str = ""
+    """The id of the version it reads as; "" while it has none."""
+    pending: dict[str, _Version] = field(default_factory=dict[str, _Version])
+    """The uploads of new versions in flight, by id."""
 
 
 @dataclass(frozen=True)
@@ -354,6 +410,9 @@ class _Multipart:
     size: int
     parts: dict[int, bytes] = field(default_factory=dict[int, bytes])
     bindings: dict[int, _Binding] = field(default_factory=dict[int, _Binding])
+    version: str = ""
+    """The id of the new version the session uploads; "" when it uploads the
+    object itself."""
 
 
 _CAPABILITY_SERVICE = capability_service_pb2.DESCRIPTOR.services_by_name[
@@ -1457,6 +1516,9 @@ class FakePaladin(
         # collections that exist; listing another is not_found, as on the server.
         self._named: set[str] = set()
         self._public: set[str] = set()
+        # The collections set_versioning turned versioning on for.
+        self._versioned: set[str] = set()
+        self._seq = 0
         self._requests: list[Request] = []
         self._fault: StorageFault | None = None
         self._after_store: StorageFault | None = None
@@ -1551,6 +1613,7 @@ class FakePaladin(
             key = self._public_key(str(collection), key)
             o = self._new(str(collection), key, content_type)
             self._commit(o, body, "")
+            self._record_first_version(o)
             return o.msg
 
     def requests(self) -> list[Request]:
@@ -2194,10 +2257,11 @@ class FakePaladin(
             raise _public_rule("a public collection names its objects itself; leave the key empty")
         return base64.b32encode(secrets.token_bytes(_PUBLIC_KEY_BYTES)).decode().rstrip("=").lower()
 
-    def _claim(self, request: Any) -> _Object:
-        """The object an upload registers, refusing a key another object
-        holds — in any state, the trash included — as the server's unique path
-        does."""
+    def _claim(self, request: Any, ctx: Context) -> tuple[_Object, _Version | None]:
+        """The object an upload registers. A key another object holds — in
+        any state, the trash included — is taken, as the server's unique path
+        has it: the upload is then a new version of that object, or refused
+        (see ``_new_version_locked``)."""
         if request.key:
             reason = _key_refusal(request.key)
             if reason:
@@ -2207,11 +2271,11 @@ class FakePaladin(
             prefix = request.parent + _OBJECTS_SEP
             for o in self._objects.values():
                 if o.msg.name.startswith(prefix) and o.msg.key == key:
-                    raise ConnectError(Code.ALREADY_EXISTS, f"an object is already at {key!r}")
+                    return o, self._new_version_locked(ctx, request, o)
         o = self._new(request.parent, key, request.content_type)
         o.msg.metadata.update(request.metadata)
         o.msg.tags.update(request.tags)
-        return o
+        return o, None
 
     @staticmethod
     def _commit(o: _Object, body: bytes, checksum: str) -> None:
@@ -2219,6 +2283,7 @@ class FakePaladin(
         o.msg.etag = _etag(body)
         o.msg.size_bytes = len(body)
         o.msg.state = _AVAILABLE
+        o.committed_at = datetime.now(UTC)
         _bump(o)
         if checksum:
             o.msg.checksum.algorithm = CHECKSUM_SHA256
@@ -2300,14 +2365,25 @@ class FakePaladin(
             self._allow_locked(
                 ctx, request, self._child_uri(request.parent, request.key), str(Op.PUT)
             )
-            o = self._claim(request)
-            o.bound = _Binding(
+            o, v = self._claim(request, ctx)
+            bound = _Binding(
                 request.size_hint_bytes,
                 request.checksum_value,
                 request.content_type,
                 True,
                 o.cache_control,
             )
+            if v is not None:
+                # A new version of o: its own URL, never presigned again.
+                v.bound = bound
+                url = self._signed(
+                    f"{o.msg.object_id}?{urlencode({_VERSION_QUERY: v.msg.version_id})}", _PUT
+                )
+                url.required_headers.update(bound.headers())
+                return object_service_pb2.UploadObjectResponse(
+                    object=o.msg, upload_url=url, version_id=v.msg.version_id
+                )
+            o.bound = bound
             url = self._signed(o.msg.object_id, _PUT)
             url.required_headers.update(o.bound.headers())
             return object_service_pb2.UploadObjectResponse(object=o.msg, upload_url=url)
@@ -2320,6 +2396,8 @@ class FakePaladin(
             if o is None:
                 raise ConnectError(Code.NOT_FOUND, f"{request.name} not found")
             self._allow_locked(ctx, request, self._object_uri(o), str(Op.PUT))
+            if request.version_id:
+                return self._complete_version_locked(o, request)
             # As the server: completing a completed object returns it.
             if o.msg.state == _AVAILABLE:
                 return o.msg
@@ -2336,6 +2414,7 @@ class FakePaladin(
                     Code.FAILED_PRECONDITION, "checksum_value differs from the registered one"
                 )
             self._commit(o, o.put, registered)
+            self._record_first_version(o)
             return o.msg
 
     def get_object(
@@ -2409,10 +2488,10 @@ class FakePaladin(
             )
             if o.msg.state != _AVAILABLE:
                 raise ConnectError(Code.FAILED_PRECONDITION, "the object is not complete")
-            _no_version_bytes(request.version_id)
-            url = self._signed(o.msg.object_id, _GET)
+            etag, query = self._read_as(o, request.version_id)
+            url = self._signed(o.msg.object_id + (f"?{urlencode(query)}" if query else ""), _GET)
             if request.require_etag_match:
-                url.required_headers[_IF_MATCH] = f'"{o.msg.etag}"'
+                url.required_headers[_IF_MATCH] = f'"{etag}"'
             return object_service_pb2.DownloadObjectResponse(object=o.msg, download_url=url)
 
     def delete_object(
@@ -2439,6 +2518,7 @@ class FakePaladin(
             o.msg.state = _DELETED  # in the trash, still holding its key
             _bump(o)
             o.body = None
+            self._record_delete_marker(o)
             return object_service_pb2.DeleteObjectResponse()
 
     # ─── PresignService ─────────────────────────────────────────────────────
@@ -2485,14 +2565,14 @@ class FakePaladin(
             self._allow_locked(
                 ctx, request, self._object_uri(o), str(Op.OBJECT_PRESIGN), str(Op.GET)
             )
-            _no_version_bytes(request.version_id)
-            path = o.msg.object_id
+            etag, query = self._read_as(o, request.version_id)
             if request.content_disposition:
-                path += "?" + urlencode({_DISPOSITION_QUERY: request.content_disposition})
+                query[_DISPOSITION_QUERY] = request.content_disposition
+            path = o.msg.object_id + (f"?{urlencode(query)}" if query else "")
             url = self._signed(path, _GET)
             url.expires_at_rfc3339 = (datetime.now(UTC) + ttl).strftime(_RFC3339_UTC)
             if request.require_etag_match:
-                url.required_headers[_IF_MATCH] = f'"{o.msg.etag}"'
+                url.required_headers[_IF_MATCH] = f'"{etag}"'
             return presign_service_pb2.PresignDownloadResponse(download_url=url)
 
     # ─── MultipartUploadService ─────────────────────────────────────────────
@@ -2507,11 +2587,24 @@ class FakePaladin(
             self._allow_locked(
                 ctx, request, self._child_uri(request.parent, request.key), str(Op.PUT)
             )
-            o = self._claim(request)
+            o, v = self._claim(request, ctx)
             upload_id = str(uuid.uuid4())
-            self._uploads[upload_id] = _Multipart(o.msg.name, request.size_bytes)
+            up = _Multipart(o.msg.name, request.size_bytes)
+            self._uploads[upload_id] = up
+            answered = o.msg
+            if v is not None:
+                # A new version of o: the session completes it, and the answer
+                # names only the object, as the server's does.
+                up.version = v.msg.version_id
+                answered = types_pb2.Object(
+                    name=o.msg.name,
+                    object_id=o.msg.object_id,
+                    tenant_id=o.msg.tenant_id,
+                    collection=o.msg.collection,
+                    key=o.msg.key,
+                )
             return multipart_service_pb2.InitiateMultipartUploadResponse(
-                object=o.msg,
+                object=answered,
                 upload_id=upload_id,
                 recommended_part_size=PART_SIZE,
                 total_parts=-(-request.size_bytes // PART_SIZE),
@@ -2562,12 +2655,24 @@ class FakePaladin(
                     )
                 body += data
             o = self._objects[up.name]
-            self._commit(o, bytes(body), "")
             # As the server: the composite of the parts' checksums, over the
             # part size the upload was told to use.
-            o.msg.checksum.algorithm = CHECKSUM_SHA256
-            o.msg.checksum.value = _composite_sha256([p.checksum_value for p in request.parts])
-            o.msg.checksum.part_size_bytes = PART_SIZE
+            checksum = types_pb2.ChecksumDigest(
+                algorithm=CHECKSUM_SHA256,
+                value=_composite_sha256([p.checksum_value for p in request.parts]),
+                part_size_bytes=PART_SIZE,
+            )
+            if up.version:
+                if o.msg.state != _AVAILABLE:
+                    raise ConnectError(Code.FAILED_PRECONDITION, _MSG_VERSION_OBJECT_GONE)
+                v = o.pending[up.version]
+                _store_version(v, bytes(body), checksum)
+                self._promote_locked(o, v)
+                del self._uploads[request.upload_id]
+                return o.msg
+            self._commit(o, bytes(body), "")
+            o.msg.checksum.CopyFrom(checksum)
+            self._record_first_version(o)
             del self._uploads[request.upload_id]
             return o.msg
 
@@ -2595,8 +2700,292 @@ class FakePaladin(
             if up is not None:
                 self._allow_locked(ctx, request, self._upload_uri_locked(up), str(Op.DELETE))
                 del self._uploads[request.upload_id]
-                self._objects.pop(up.name, None)
+                if up.version:
+                    # Only the new version goes; the object stays as it reads.
+                    owner = self._objects.get(up.name)
+                    if owner is not None:
+                        owner.pending.pop(up.version, None)
+                else:
+                    self._objects.pop(up.name, None)
         return multipart_service_pb2.AbortMultipartUploadResponse()
+
+    # ─── Versioning ─────────────────────────────────────────────────────────
+
+    def set_versioning(self, collection: CollectionName, on: bool) -> None:
+        """Turn versioning on or off for ``collection``, as
+        BucketService.SetVersioning does for its bucket on the server; off
+        until set. With it on, an upload to a key taken makes a new version,
+        the first completion records the object's first version, and a soft
+        delete records a delete marker; with it off, an upload to a key taken
+        needs replace_existing. Turning it off keeps the versions there are."""
+        with self._lock:
+            if on:
+                self._versioned.add(str(collection))
+            else:
+                self._versioned.discard(str(collection))
+
+    def _versioned_locked(self, o: _Object) -> bool:
+        return o.msg.name.partition(_OBJECTS_SEP)[0] in self._versioned
+
+    def _next_seq(self) -> int:
+        self._seq += 1
+        return self._seq
+
+    def _new_version_locked(self, ctx: Context, request: Any, o: _Object) -> _Version:
+        """An upload to ``o``'s key: a new version with versioning on, a
+        replacement with it off and replace_existing set, and ALREADY_EXISTS
+        otherwise or while ``o`` is not AVAILABLE. A replacement is also a
+        delete of ``o``."""
+        if o.msg.state != _AVAILABLE:
+            raise ConnectError(Code.ALREADY_EXISTS, _MSG_KEY_TAKEN)
+        versioned = self._versioned_locked(o)
+        if not versioned and not request.replace_existing:
+            raise ConnectError(Code.ALREADY_EXISTS, _MSG_KEY_TAKEN)
+        if not versioned:
+            self._allow_locked(ctx, request, self._object_uri(o), str(Op.DELETE))
+        version_id = str(uuid.uuid4())
+        v = _Version(
+            object_service_pb2.ObjectVersion(
+                name=f"{o.msg.name}{_VERSIONS_SEP}{version_id}",
+                version_id=version_id,
+                object_id=o.msg.object_id,
+                content_type=request.content_type,
+                metadata=dict(request.metadata),
+                tags=dict(request.tags),
+            ),
+            self._next_seq(),
+            replaces=not versioned,
+        )
+        o.pending[version_id] = v
+        return v
+
+    def _snapshot(self, o: _Object) -> _Version:
+        """The bytes ``o`` reads as, as a version of their own dated when they
+        were committed, as the server records bytes no version holds."""
+        version_id = str(uuid.uuid4())
+        msg = object_service_pb2.ObjectVersion(
+            name=f"{o.msg.name}{_VERSIONS_SEP}{version_id}",
+            version_id=version_id,
+            object_id=o.msg.object_id,
+            size_bytes=o.msg.size_bytes,
+            etag=o.msg.etag,
+            content_type=o.msg.content_type,
+            metadata=dict(o.msg.metadata),
+            tags=dict(o.msg.tags),
+        )
+        if o.msg.HasField("checksum"):
+            msg.checksum.CopyFrom(o.msg.checksum)
+        msg.created_at.FromDatetime(o.committed_at or datetime.now(UTC))
+        return _Version(msg, self._next_seq(), body=o.body, promoted=True)
+
+    def _record_first_version(self, o: _Object) -> None:
+        """Make the bytes ``o`` was just committed with its first version,
+        when its collection keeps versions."""
+        if not self._versioned_locked(o) or o.versions:
+            return
+        v = self._snapshot(o)
+        o.versions.append(v)
+        o.current = v.msg.version_id
+
+    def _promote_locked(self, o: _Object, v: _Version) -> None:
+        """Make ``v``, stored and checked, ``o``'s current version; a
+        replacement drops the version it replaced."""
+        if not o.versions:
+            first = self._snapshot(o)
+            o.versions.append(first)
+            o.current = first.msg.version_id
+        if v.replaces and not self._versioned_locked(o):
+            o.versions = [old for old in o.versions if old.msg.version_id != o.current]
+        v.msg.created_at.GetCurrentTime()
+        v.promoted = True
+        del o.pending[v.msg.version_id]
+        o.versions.append(v)
+        _point_at(o, v)
+        _bump(o)
+
+    def _version_elsewhere_locked(self, o: _Object, version_id: str) -> bool:
+        return any(
+            version_id in other.pending or _promoted(other, version_id) is not None
+            for other in self._objects.values()
+            if other is not o
+        )
+
+    def _complete_version_locked(
+        self, o: _Object, request: object_service_pb2.CompleteObjectRequest
+    ) -> types_pb2.Object:
+        """CompleteObject of version_id: the version's promote, or ``o`` as it
+        reads when the version was promoted already."""
+        version_id = _version_id(request.version_id)
+        if _promoted(o, version_id) is not None:
+            return o.msg
+        v = o.pending.get(version_id)
+        if v is None:
+            if self._version_elsewhere_locked(o, version_id):
+                raise ConnectError(Code.NOT_FOUND, _MSG_VERSION_NOT_OF_OBJECT)
+            raise ConnectError(Code.NOT_FOUND, _MSG_VERSION_NOT_IN_FLIGHT)
+        if v.put is None:
+            raise ConnectError(Code.FAILED_PRECONDITION, _MSG_NOT_UPLOADED)
+        if request.etag and request.etag != _etag(v.put):
+            raise ConnectError(Code.FAILED_PRECONDITION, _MSG_ETAG_MISMATCH)
+        registered = v.bound.checksum if v.bound else ""
+        if request.checksum_value and request.checksum_value != registered:
+            raise ConnectError(Code.FAILED_PRECONDITION, _MSG_VERSION_CHECKSUM)
+        if o.msg.state != _AVAILABLE:
+            raise ConnectError(Code.FAILED_PRECONDITION, _MSG_VERSION_OBJECT_GONE)
+        _store_version(
+            v, v.put, types_pb2.ChecksumDigest(algorithm=CHECKSUM_SHA256, value=registered)
+        )
+        self._promote_locked(o, v)
+        return o.msg
+
+    @staticmethod
+    def _read_as(o: _Object, version_id: str) -> tuple[str, dict[str, str]]:
+        """The ETag and storage query a download of ``o`` reads: those of
+        ``version_id``, or ``o``'s own when it is empty."""
+        if not version_id:
+            return o.msg.etag, {}
+        v = _promoted(o, _version_id(version_id))
+        if v is None or v.msg.is_delete_marker or v.body is None:
+            raise ConnectError(Code.NOT_FOUND, _MSG_NO_VERSION_BYTES)
+        return v.msg.etag, {_VERSION_QUERY: v.msg.version_id}
+
+    def _object_of_locked(self, name: str) -> _Object:
+        """The object called ``name`` in any state, the trash included, as
+        the versioning RPCs find it."""
+        o = self._objects.get(name)
+        if o is None:
+            raise ConnectError(Code.NOT_FOUND, _MSG_OBJECT_NOT_FOUND)
+        return o
+
+    def list_object_versions(
+        self, request: object_service_pb2.ListObjectVersionsRequest, ctx: Context
+    ) -> object_service_pb2.ListObjectVersionsResponse:
+        """An object's promoted versions, newest first, a delete marker among
+        them; an object in the trash is listed too."""
+        try:
+            ObjectName.parse(request.parent)
+        except InvalidNameError as err:
+            raise ConnectError(Code.INVALID_ARGUMENT, str(err)) from err
+        with self._lock:
+            o = self._object_of_locked(request.parent)
+            self._allow_locked(ctx, request, self._object_uri(o), str(Op.GET))
+            page = _after_cursor(_newest_first(o), request.page.page_token)
+            size = request.page.page_size
+            if not 0 < size <= _MAX_VERSION_PAGE_SIZE:
+                size = _DEFAULT_VERSION_PAGE_SIZE
+            resp = object_service_pb2.ListObjectVersionsResponse(
+                versions=[_version_message(o, v) for v in page[:size]],
+                page=pagination_pb2.PageResponse(),
+            )
+            # As the server: a full page has a next one, empty if none follows.
+            if len(page) >= size:
+                resp.page.next_page_token = _version_cursor(page[size - 1])
+            return resp
+
+    def get_object_version(
+        self, request: object_service_pb2.GetObjectVersionRequest, ctx: Context
+    ) -> object_service_pb2.ObjectVersion:
+        """One promoted version of an object, in the trash or not."""
+        name = _parse_version_name(request.name)
+        with self._lock:
+            o = self._object_of_locked(str(name.object))
+            self._allow_locked(ctx, request, self._object_uri(o), str(Op.GET))
+            v = _promoted(o, name.version)
+            if v is None:
+                if self._version_elsewhere_locked(o, name.version):
+                    raise ConnectError(Code.NOT_FOUND, _MSG_VERSION_NOT_OF_OBJECT)
+                raise ConnectError(Code.NOT_FOUND, _MSG_VERSION_NOT_FOUND)
+            return _version_message(o, v)
+
+    def _repointable_locked(self, ctx: Context, request: Any, op: Op) -> tuple[_Object, _Version]:
+        """The object and version a restore or a delete of a version names,
+        refused as the server refuses: the resource_version first, then
+        ``op``, then a version that is not the object's, the trash, a delete
+        marker, and a version without bytes; a stale resource_version last."""
+        if not request.resource_version:
+            raise ConnectError(Code.INVALID_ARGUMENT, _MSG_RV_REQUIRED)
+        try:
+            int(request.resource_version)
+        except ValueError as err:
+            raise ConnectError(Code.INVALID_ARGUMENT, f"invalid resource_version: {err}") from err
+        name = _parse_version_name(request.name)
+        o = self._object_of_locked(str(name.object))
+        self._allow_locked(ctx, request, self._object_uri(o), str(op))
+        v = _promoted(o, name.version)
+        if v is None:
+            raise ConnectError(Code.NOT_FOUND, _MSG_VERSION_NOT_OF_OBJECT)
+        if o.msg.state != _AVAILABLE:
+            raise ConnectError(Code.FAILED_PRECONDITION, _MSG_VERSION_TRASHED)
+        if v.msg.is_delete_marker:
+            raise ConnectError(Code.FAILED_PRECONDITION, _MSG_VERSION_IS_MARKER)
+        if v.body is None:
+            raise ConnectError(Code.FAILED_PRECONDITION, _MSG_VERSION_NO_BYTES)
+        if request.resource_version != o.msg.resource_version:
+            raise _with_reason(
+                Code.ABORTED,
+                f"object version conflict: expected {request.resource_version}, "
+                f"current {o.msg.resource_version}",
+            )
+        return o, v
+
+    def restore_object_version(
+        self, request: object_service_pb2.RestoreObjectVersionRequest, ctx: Context
+    ) -> types_pb2.Object:
+        """Make a version with bytes the object's current one again; restoring
+        the current one changes nothing."""
+        with self._lock:
+            o, v = self._repointable_locked(ctx, request, Op.PUT)
+            if v.msg.version_id != o.current:
+                _point_at(o, v)
+                _bump(o)
+            return o.msg
+
+    def delete_object_version(
+        self, request: object_service_pb2.DeleteObjectVersionRequest, ctx: Context
+    ) -> object_service_pb2.DeleteObjectVersionResponse:
+        """Remove one version and its bytes. Deleting the current one makes
+        the newest other version with bytes current; the last one with bytes
+        is refused. The fake keeps no locks, so none refuses it."""
+        with self._lock:
+            o, v = self._repointable_locked(ctx, request, Op.DELETE)
+            if v.msg.version_id == o.current:
+                successor = next(
+                    (
+                        other
+                        for other in _newest_first(o)
+                        if other is not v
+                        and not other.msg.is_delete_marker
+                        and other.body is not None
+                    ),
+                    None,
+                )
+                if successor is None:
+                    raise ConnectError(Code.FAILED_PRECONDITION, _MSG_LAST_VERSION)
+                _point_at(o, successor)
+                _bump(o)
+            o.versions = [old for old in o.versions if old is not v]
+            return object_service_pb2.DeleteObjectVersionResponse(object=o.msg)
+
+    def _record_delete_marker(self, o: _Object) -> None:
+        """Make a delete marker ``o``'s current version, as a soft delete in a
+        collection with versioning on does."""
+        if not self._versioned_locked(o):
+            return
+        version_id = str(uuid.uuid4())
+        marker = _Version(
+            object_service_pb2.ObjectVersion(
+                name=f"{o.msg.name}{_VERSIONS_SEP}{version_id}",
+                version_id=version_id,
+                object_id=o.msg.object_id,
+                is_delete_marker=True,
+                content_type=o.msg.content_type,
+            ),
+            self._next_seq(),
+            promoted=True,
+        )
+        marker.msg.created_at.GetCurrentTime()
+        o.versions.append(marker)
+        o.current = version_id
 
     # ─── StorageBootstrapService ────────────────────────────────────────────
 
@@ -2692,6 +3081,14 @@ class FakePaladin(
                     o = self._by_id(object_id)
                     if o is None:
                         return _status(start_response, "404 Not Found")
+                    if _VERSION_QUERY in query:
+                        refused = _put_version(o, query[_VERSION_QUERY][0], environ, body)
+                        if refused:
+                            return _status(start_response, refused)
+                        start_response(
+                            "200 OK", [("ETag", f'"{_etag(body)}"'), ("Content-Length", "0")]
+                        )
+                        return [b""]
                     # If-None-Match: * — the key already holds a stored object.
                     if o.put is not None or o.msg.state == _AVAILABLE:
                         return _status(start_response, "412 Precondition Failed")
@@ -2707,8 +3104,9 @@ class FakePaladin(
             return _status(start_response, "405 Method Not Allowed")
         with self._lock:
             o = self._by_id(object_id)
-            content = o.body if o is not None else None
-            etag = f'"{o.msg.etag}"' if o is not None else ""
+            content, etag = None, ""
+            if o is not None:
+                content, etag = _body_of(o, query.get(_VERSION_QUERY, [""])[0])
         if content is None:
             return _status(start_response, "404 Not Found")
         headers = [("Content-Type", "application/octet-stream")]
@@ -2771,6 +3169,106 @@ def _composite_sha256(parts: list[str]) -> str:
     their raw digests, in part order, then "-" and the count."""
     whole = hashlib.sha256(b"".join(base64.b64decode(p) for p in parts)).digest()
     return f"{base64.b64encode(whole).decode()}-{len(parts)}"
+
+
+def _parse_version_name(value: str) -> ObjectVersionName:
+    try:
+        return ObjectVersionName.parse(value)
+    except InvalidNameError as err:
+        raise ConnectError(Code.INVALID_ARGUMENT, str(err)) from err
+
+
+def _store_version(v: _Version, body: bytes, checksum: types_pb2.ChecksumDigest) -> None:
+    """Fill ``v`` from the bytes stored for it."""
+    v.body = body
+    v.msg.size_bytes = len(body)
+    v.msg.etag = _etag(body)
+    v.msg.checksum.CopyFrom(checksum)
+
+
+def _promoted(o: _Object, version_id: str) -> _Version | None:
+    return next((v for v in o.versions if v.msg.version_id == version_id), None)
+
+
+def _point_at(o: _Object, v: _Version) -> None:
+    """Make ``o`` read as ``v``."""
+    o.current = v.msg.version_id
+    o.body = v.body
+    o.msg.etag = v.msg.etag
+    o.msg.size_bytes = v.msg.size_bytes
+    o.msg.ClearField("checksum")
+    if v.msg.HasField("checksum"):
+        o.msg.checksum.CopyFrom(v.msg.checksum)
+    o.msg.metadata.clear()
+    o.msg.metadata.update(v.msg.metadata)
+    o.msg.tags.clear()
+    o.msg.tags.update(v.msg.tags)
+    if v.msg.content_type:
+        o.msg.content_type = v.msg.content_type
+
+
+def _version_message(o: _Object, v: _Version) -> object_service_pb2.ObjectVersion:
+    """``v`` as the RPCs answer it."""
+    msg = object_service_pb2.ObjectVersion()
+    msg.CopyFrom(v.msg)
+    msg.is_current = v.msg.version_id == o.current
+    msg.has_bytes = not v.msg.is_delete_marker and v.body is not None
+    return msg
+
+
+def _newest_first(o: _Object) -> list[_Version]:
+    """``o``'s versions, newest first, as the server lists them."""
+    return sorted(o.versions, key=lambda v: (v.msg.created_at.ToNanoseconds(), v.seq), reverse=True)
+
+
+def _version_cursor(v: _Version) -> str:
+    """The page token after ``v``."""
+    return f"{v.msg.created_at.ToJsonString()}{_VERSION_CURSOR_SEP}{v.msg.version_id}"
+
+
+def _after_cursor(ordered: list[_Version], token: str) -> list[_Version]:
+    """The versions of ``ordered``, newest first, past ``token``."""
+    if not token:
+        return ordered
+    at, found, version_id = token.partition(_VERSION_CURSOR_SEP)
+    created = timestamp_pb2.Timestamp()
+    try:
+        created.FromJsonString(at)
+        uuid.UUID(version_id)
+    except ValueError as err:
+        raise ConnectError(Code.INVALID_ARGUMENT, _MSG_MALFORMED_TOKEN) from err
+    if not found:
+        raise ConnectError(Code.INVALID_ARGUMENT, _MSG_MALFORMED_TOKEN)
+    for i, v in enumerate(ordered):
+        if v.msg.version_id == version_id:
+            return ordered[i + 1 :]
+    return [v for v in ordered if v.msg.created_at.ToNanoseconds() < created.ToNanoseconds()]
+
+
+def _put_version(o: _Object, version_id: str, environ: WSGIEnvironment, body: bytes) -> str:
+    """Store a version's PUT; the status refusing it, "" when stored: one
+    that breaks its binding, or would overwrite what is stored
+    (If-None-Match: *)."""
+    v = o.pending.get(version_id)
+    if v is None:
+        return "412 Precondition Failed" if _promoted(o, version_id) else "404 Not Found"
+    if v.put is not None:
+        return "412 Precondition Failed"
+    if v.bound is None or v.bound.refuses(environ, body):
+        return "400 Bad Request"
+    v.put = body
+    return ""
+
+
+def _body_of(o: _Object, version_id: str) -> tuple[bytes | None, str]:
+    """What a GET of ``o`` reads, and its quoted ETag: the version named, or
+    ``o``'s own bytes."""
+    if not version_id:
+        return o.body, f'"{o.msg.etag}"'
+    v = _promoted(o, version_id)
+    if v is None:
+        return None, ""
+    return v.body, f'"{v.msg.etag}"'
 
 
 def _bump(o: _Object) -> None:
