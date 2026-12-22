@@ -33,6 +33,9 @@ var (
 
 const repointObjectRV = 9
 
+// repointOlderSize is the bytes the older version stores.
+const repointOlderSize = 42
+
 // fakeRepointer records the repoints asked of it and answers err.
 type fakeRepointer struct {
 	restored []uuid.UUID
@@ -92,6 +95,7 @@ type repointFixture struct {
 	h      *Handler
 	sm     *fakeRepointer
 	events *eventLog
+	quota  *fakeQuota
 	heads  *[]string
 }
 
@@ -100,7 +104,7 @@ type repointFixture struct {
 func newRepointFixture(versions map[uuid.UUID]ObjectVersion, lock ObjectLock, missing ...string) repointFixture {
 	vr := newFakeVersionRepo()
 	vr.fixedGet = versions
-	f := repointFixture{sm: &fakeRepointer{}, events: &eventLog{}, heads: new([]string)}
+	f := repointFixture{sm: &fakeRepointer{}, events: &eventLog{}, quota: &fakeQuota{}, heads: new([]string)}
 	f.h = &Handler{
 		policy: allowAll{},
 		repo: &restoreParentStub{obj: Object{
@@ -113,11 +117,12 @@ func newRepointFixture(versions map[uuid.UUID]ObjectVersion, lock ObjectLock, mi
 		versions: &VersionHandler{versions: vr, locks: &lockRepoStub{getOut: lock}},
 	}
 	f.h.SetVersionRepoints(f.sm)
+	f.h.SetQuotaUpdater(f.quota)
 	return f
 }
 
 func olderWithBytes() ObjectVersion {
-	return ObjectVersion{VersionID: repointOlder, ObjectID: repointObject, StorageKey: repointOlderAt, ETag: "etag-old"}
+	return ObjectVersion{VersionID: repointOlder, ObjectID: repointObject, StorageKey: repointOlderAt, ETag: "etag-old", SizeBytes: repointOlderSize}
 }
 
 func repointCtx(roles ...string) context.Context {
@@ -236,6 +241,24 @@ func TestDeletingANoncurrentVersionNamesNoNewCurrent(t *testing.T) {
 	}
 	if _, moved := f.events.events[0].Payload[payloadCurrentVersionID]; moved {
 		t.Errorf("payload %v names a new current version", f.events.events[0].Payload)
+	}
+	if len(f.quota.credited) != 1 || f.quota.credited[0] != repointOlderSize {
+		t.Errorf("quota credited %v, want the deleted version's %d bytes", f.quota.credited, repointOlderSize)
+	}
+}
+
+// A version with no bytes of its own was never charged, so its delete
+// credits nothing.
+func TestDeletingAKeylessVersionCreditsNothing(t *testing.T) {
+	t.Parallel()
+	keyless := olderWithBytes()
+	keyless.StorageKey = ""
+	f := newRepointFixture(map[uuid.UUID]ObjectVersion{repointOlder: keyless}, ObjectLock{})
+	if _, err := f.h.DeleteObjectVersion(repointCtx(), repointVersionName(repointOlder), "9", false); err != nil {
+		t.Fatalf("DeleteObjectVersion: %v", err)
+	}
+	if len(f.quota.credited) != 0 {
+		t.Errorf("quota credited %v for a keyless version", f.quota.credited)
 	}
 }
 

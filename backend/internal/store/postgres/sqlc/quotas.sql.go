@@ -11,6 +11,37 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const creditBucketQuotaUsageForObject = `-- name: CreditBucketQuotaUsageForObject :exec
+UPDATE bucket_quotas
+SET usage_total_bytes = GREATEST(usage_total_bytes - $2, 0)
+WHERE bucket_id = (SELECT c.bucket_id
+                     FROM objects o
+                     JOIN collections c ON c.id = o.collection_id
+                    WHERE o.id = $1)
+`
+
+// CreditQuotaUsage for the quota of the bucket an object's collection is
+// bound to, found as IncrementBucketQuotaUsageForObject finds it.
+func (q *Queries) CreditBucketQuotaUsageForObject(ctx context.Context, iD pgtype.UUID, usageTotalBytes int64) error {
+	_, err := q.db.Exec(ctx, creditBucketQuotaUsageForObject, iD, usageTotalBytes)
+	return err
+}
+
+const creditQuotaUsage = `-- name: CreditQuotaUsage :exec
+UPDATE quotas
+SET usage_total_bytes = GREATEST(usage_total_bytes - $2, 0)
+WHERE id = $1
+`
+
+// Gives back stored bytes: a version deleted on its own (ADR-0054). Never
+// below zero, since the reconciler, not this path, is the source of truth,
+// and a credit for bytes a dropped charge never added must not go negative.
+// The per-day counters meter admission and keep what was admitted.
+func (q *Queries) CreditQuotaUsage(ctx context.Context, iD pgtype.UUID, usageTotalBytes int64) error {
+	_, err := q.db.Exec(ctx, creditQuotaUsage, iD, usageTotalBytes)
+	return err
+}
+
 const getBucketQuota = `-- name: GetBucketQuota :one
 SELECT bucket_quotas.id, bucket_quotas.bucket_id, bucket_quotas.max_total_bytes, bucket_quotas.max_object_count, bucket_quotas.max_bytes_per_day, bucket_quotas.max_objects_per_day, bucket_quotas.usage_total_bytes, bucket_quotas.usage_object_count, bucket_quotas.usage_bytes_today, bucket_quotas.usage_objects_today, bucket_quotas.last_reset_at, bucket_quotas.resource_version, bucket_quotas.created_at, bucket_quotas.updated_at,
        sb.name AS backend_name,

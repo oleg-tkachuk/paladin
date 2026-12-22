@@ -7,6 +7,7 @@ import (
 	"uuid"
 
 	"connectrpc.com/connect/v2"
+	"go.uber.org/zap"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/admindomain"
@@ -15,6 +16,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/unary"
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
+	"github.com/oleg-tkachuk/paladin/backend/internal/logger"
 	"github.com/oleg-tkachuk/paladin/backend/internal/metrics"
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 )
@@ -37,6 +39,15 @@ type QuotaReader interface {
 // what a deployment rejects.
 type BucketBindingLookup interface {
 	LookupBucket(ctx context.Context, tenantID uuid.UUID, collection string, access bucketgate.Access) (backendID, bucket string, err error)
+}
+
+// LiveKeyLookup reports whether a collection already holds a live object at a
+// key, so an upload to that key is a new version of it rather than a new
+// object (ADR-0054). Satisfied by the object repository's LiveCollision.
+//
+// Optional: leave it nil and every upload counts against the object caps.
+type LiveKeyLookup interface {
+	LiveCollision(ctx context.Context, tenantID uuid.UUID, collection, key string) (bool, error)
 }
 
 // QuotaSoftCheck is a Connect interceptor that rejects upload requests when
@@ -80,6 +91,7 @@ type BucketBindingLookup interface {
 type QuotaSoftCheck struct {
 	Reader           QuotaReader
 	Bindings         BucketBindingLookup
+	Keys             LiveKeyLookup
 	UploadProcedures map[string]struct{}
 	Headroom         float64
 }
@@ -106,6 +118,14 @@ func NewQuotaSoftCheck(reader QuotaReader) *QuotaSoftCheck {
 // nothing.
 func (q *QuotaSoftCheck) WithBucketScope(bindings BucketBindingLookup) *QuotaSoftCheck {
 	q.Bindings = bindings
+	return q
+}
+
+// WithKeyLookup lets the object caps tell a new version of a live key from a
+// new object: a version stores bytes, not another object (ADR-0054), so it
+// takes no object slot.
+func (q *QuotaSoftCheck) WithKeyLookup(keys LiveKeyLookup) *QuotaSoftCheck {
+	q.Keys = keys
 	return q
 }
 
@@ -156,6 +176,9 @@ func (q *QuotaSoftCheck) CheckUpload(ctx context.Context, procedure string, msg 
 
 	ctx, quotaTenant := uploadTenant(ctx, p, msg)
 	tenantID := quotaTenant.String()
+	if newObject && q.newVersion(ctx, quotaTenant, msg) {
+		newObject = false
+	}
 
 	// Tenant-quota row absent = unlimited. Other read errors degrade open
 	// (presigns are not blast-radius events).
@@ -199,6 +222,42 @@ func uploadTenant(ctx context.Context, p *auth.Principal, msg any) (context.Cont
 		return ctx, p.TenantID
 	}
 	return auth.WithActingTenant(ctx, ref.TenantID), ref.TenantID
+}
+
+// newVersion reports whether the upload names a key its collection already
+// holds live, which makes it a new version of that object, not a new object.
+// Any failure to tell — no lookup wired, no key named, an unparseable name,
+// the lookup failing — answers false, so the upload counts as an object:
+// the caps err towards refusing, never towards admitting past them.
+func (q *QuotaSoftCheck) newVersion(ctx context.Context, tenantID uuid.UUID, msg any) bool {
+	if q.Keys == nil {
+		return false
+	}
+	key := extractKey(msg)
+	if key == "" {
+		return false
+	}
+	ref, err := resolve.ParseCollectionName(ctx, extractCollectionName(msg))
+	if err != nil {
+		return false
+	}
+	taken, err := q.Keys.LiveCollision(ctx, tenantID, ref.Collection, key)
+	if err != nil {
+		logger.FromContext(ctx).Warn("quota: key not looked up, the upload counts as a new object",
+			zap.String("collection", ref.Collection), zap.Error(err))
+		return false
+	}
+	return taken
+}
+
+// extractKey reads the object key an upload names; "" when it names none,
+// and the server picks one, which no live object holds.
+func extractKey(msg any) string {
+	type withKey interface{ GetKey() string }
+	if m, ok := msg.(withKey); ok {
+		return m.GetKey()
+	}
+	return ""
 }
 
 // bucketQuota resolves the upload's target bucket and reads its quota row.

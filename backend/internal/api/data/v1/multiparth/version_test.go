@@ -238,8 +238,9 @@ func TestCompleteAVersionSessionPromotesTheVersion(t *testing.T) {
 	if len(locks.versions) != 1 || locks.versions[0] != testSessionVersion {
 		t.Fatalf("default lock applied to %v, want the version", locks.versions)
 	}
-	if len(quota.sizes) != 1 || quota.sizes[0] != testCompletedSize {
-		t.Fatalf("quota credited %v, want %d", quota.sizes, testCompletedSize)
+	// A version stores bytes, not another object (ADR-0054).
+	if len(quota.versionSizes) != 1 || quota.versionSizes[0] != testCompletedSize || len(quota.sizes) != 0 {
+		t.Fatalf("quota charged version bytes %v and objects %v, want %d and none", quota.versionSizes, quota.sizes, testCompletedSize)
 	}
 	if len(versions.got) != 0 {
 		t.Fatalf("an object's promote recorded %d versions; the version is promoted already", len(versions.got))

@@ -274,10 +274,26 @@ func TestSetLoggerIgnoresNil(t *testing.T) {
 	}
 }
 
-type fakeQuota struct{ calls int }
+// fakeQuota counts object charges in calls and records the bytes each
+// version charge and credit names.
+type fakeQuota struct {
+	calls    int
+	stored   []int64
+	credited []int64
+}
 
 func (q *fakeQuota) OnObjectPromoted(context.Context, uuid.UUID, uuid.UUID, int64) error {
 	q.calls++
+	return nil
+}
+
+func (q *fakeQuota) OnVersionStored(_ context.Context, _, _ uuid.UUID, size int64) error {
+	q.stored = append(q.stored, size)
+	return nil
+}
+
+func (q *fakeQuota) OnVersionDeleted(_ context.Context, _, _ uuid.UUID, size int64) error {
+	q.credited = append(q.credited, size)
 	return nil
 }
 

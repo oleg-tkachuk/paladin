@@ -425,7 +425,9 @@ func assembleDataMux(ctx context.Context, deps *SharedDeps, shared planeShared) 
 		// are maintained by the reconciler and shown on /stats but reject
 		// nothing. Both scopes cost a point lookup on the upload path —
 		// collections by PK, then quotas by its unique index.
-		middleware.NewQuotaSoftCheck(repos.Quota).WithBucketScope(repos.Object).Interceptor(),
+		// WithKeyLookup tells a new version of a live key from a new object,
+		// which only the latter takes an object slot (ADR-0054).
+		middleware.NewQuotaSoftCheck(repos.Quota).WithBucketScope(repos.Object).WithKeyLookup(repos.Object).Interceptor(),
 		shared.validate,
 		shared.idempotency,
 		// Every write, whoever makes it: a tenant's own agents and users, and

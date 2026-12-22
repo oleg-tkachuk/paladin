@@ -168,7 +168,19 @@ func (h *Handler) DeleteObjectVersion(ctx context.Context, name, resourceVersion
 	if err != nil {
 		return nil, repointError(err)
 	}
+	h.creditDeletedVersion(ctx, r.parent, v)
 	return h.reread(ctx, r.tenantID, r.parent)
+}
+
+// creditDeletedVersion gives back the bytes of a deleted version that had
+// any: a version stores bytes in the quota (ADR-0054), and its delete is the
+// moment they stop counting. Lossy as the charge is; the reconciler corrects
+// a dropped credit.
+func (h *Handler) creditDeletedVersion(ctx context.Context, parent Object, v ObjectVersion) {
+	if h.quota == nil || v.StorageKey == "" {
+		return
+	}
+	LogSideEffect(ctx, EffectQuota, parent.ObjectID, h.quota.OnVersionDeleted(ctx, parent.TenantID, parent.ObjectID, v.SizeBytes))
 }
 
 // versionDeletedPayload names the version deleted and, when the delete moved

@@ -265,6 +265,9 @@ type VersionedObject struct {
 // counters per tenant.
 type QuotaUpdater interface {
 	OnObjectPromoted(ctx context.Context, tenantID, objectID uuid.UUID, sizeBytes int64) error
+	// OnVersionStored charges a new version's bytes: a version adds stored
+	// bytes, not an object (ADR-0054).
+	OnVersionStored(ctx context.Context, tenantID, objectID uuid.UUID, sizeBytes int64) error
 }
 
 // ErrUploadNotFound is the repository's answer for an upload session the

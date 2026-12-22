@@ -544,3 +544,86 @@ func TestQuotaSoftCheckZeroCapRefusesAndNilAdmits(t *testing.T) {
 		}
 	}
 }
+
+// fakeKeys answers LiveCollision with taken or err, and records the key and
+// collection it was asked about.
+type fakeKeys struct {
+	taken      bool
+	err        error
+	askedKey   string
+	askedColl  string
+	askedCalls int
+}
+
+func (f *fakeKeys) LiveCollision(_ context.Context, _ uuid.UUID, collection, key string) (bool, error) {
+	f.askedCalls++
+	f.askedColl, f.askedKey = collection, key
+	return f.taken, f.err
+}
+
+type fakeUploadWithKey struct {
+	fakeUploadWithParent
+	key string
+}
+
+func (r *fakeUploadWithKey) GetKey() string { return r.key }
+
+// A tenant at its object caps may still upload a new version of a key it
+// holds: a version stores bytes, not another object (ADR-0054). Any upload
+// the lookup cannot place as a version counts as an object and is refused.
+func TestQuotaSoftCheck_NewVersionTakesNoObjectSlot(t *testing.T) {
+	atCaps := admindomain.Quota{
+		MaxObjectCount: new(int64(5)), UsageObjectCount: 5,
+		MaxObjectsPerDay: new(int64(5)), UsageObjectsToday: 5,
+	}
+	parent := "tenants/" + uuid.New().String() + "/collections/ok-1"
+	for name, tc := range map[string]struct {
+		keys    *fakeKeys
+		key     string
+		refused bool
+	}{
+		"a live key is a version":      {&fakeKeys{taken: true}, "doc.txt", false},
+		"a free key is an object":      {&fakeKeys{}, "doc.txt", true},
+		"no key named is an object":    {&fakeKeys{taken: true}, "", true},
+		"a failed lookup is an object": {&fakeKeys{taken: true, err: errors.New("down")}, "doc.txt", true},
+		"no lookup wired is an object": {nil, "doc.txt", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			q := gated(&fakeQuotaReader{q: atCaps})
+			if tc.keys != nil {
+				q.WithKeyLookup(tc.keys)
+			}
+			err := q.CheckUpload(tenantCtx(t), uploadProc,
+				&fakeUploadWithKey{fakeUploadWithParent{parent: parent, sizeHint: 1}, tc.key})
+			if refused := connect.CodeOf(err) == connect.CodeResourceExhausted; refused != tc.refused {
+				t.Fatalf("refused = %v (%v), want %v", refused, err, tc.refused)
+			}
+			if tc.keys != nil && tc.key != "" && (tc.keys.askedColl != "ok-1" || tc.keys.askedKey != tc.key) {
+				t.Errorf("looked up %q in %q, want %q in ok-1", tc.keys.askedKey, tc.keys.askedColl, tc.key)
+			}
+		})
+	}
+}
+
+// A new version still counts its bytes against the byte caps.
+func TestQuotaSoftCheck_NewVersionCountsItsBytes(t *testing.T) {
+	q := gated(&fakeQuotaReader{q: admindomain.Quota{MaxTotalBytes: new(int64(10)), UsageTotalBytes: 10}})
+	q.WithKeyLookup(&fakeKeys{taken: true})
+	err := q.CheckUpload(tenantCtx(t), uploadProc,
+		&fakeUploadWithKey{fakeUploadWithParent{parent: "tenants/" + uuid.New().String() + "/collections/ok-1", sizeHint: 1}, "doc.txt"})
+	if connect.CodeOf(err) != connect.CodeResourceExhausted {
+		t.Fatalf("code = %v, want ResourceExhausted", connect.CodeOf(err))
+	}
+}
+
+// A regenerate is not looked up: it creates nothing either way.
+func TestQuotaSoftCheck_RegenerateLooksUpNoKey(t *testing.T) {
+	keys := &fakeKeys{}
+	q := NewQuotaSoftCheck(&fakeQuotaReader{q: admindomain.Quota{}}).WithKeyLookup(keys)
+	if err := q.CheckUpload(tenantCtx(t), regenerateUploadURLProc, &fakeRegenerateRequest{name: "x"}); err != nil {
+		t.Fatalf("regenerate: %v", err)
+	}
+	if keys.askedCalls != 0 {
+		t.Errorf("a regenerate looked up %d keys", keys.askedCalls)
+	}
+}

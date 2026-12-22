@@ -89,8 +89,14 @@ ADR-0052 already made the key a recorded value with a single owner and a
    under an active retention or a legal hold, by the existing rules. A
    bucket's default lock is applied to each version at its promote.
 9. **Quotas, billing and lifecycle count every version.** Stored bytes are
-   the sum over versions with bytes; a marker counts zero. Each version is
-   charged at its promote and credited when its key is purged.
+   the sum over the versions with bytes of each object that is not in the
+   trash; a marker counts zero, and so does every version of a trashed
+   object, as the trashed object itself already does. Each version is
+   charged at its promote and credited when it is deleted on its own. The
+   object counts (`max_object_count`, `max_objects_per_day`) count objects:
+   a new version of a live key takes no slot. Restoring a version changes
+   which bytes are current, not which are stored, so it charges nothing.
+   Stored bytes are not billed: billing meters capability calls.
    `LifecycleRule` gains a `noncurrent_expiration` action: `after` (time since
    the version stopped being current) and `keep_newest` (noncurrent versions
    kept regardless of age).
@@ -189,8 +195,20 @@ ADR-0052 already made the key a recorded value with a single owner and a
      object in the trash is `RestoreObject`'s first. The lock check runs in
      SQL too: the delete cascades to the version's `object_locks` row,
      whose trigger refuses it.
-4. Accounting and cleanup: quota and billing per version, purge and tenant
-   purge over every key, `noncurrent_expiration` (9), storage migration (11).
+4. Accounting and cleanup, in three changes:
+   - 4a. Quotas count every version (9). The promote of a new version
+     charges its bytes and no object, `DeleteObjectVersion` credits them,
+     and the reconciler sums each object's current bytes and those of its
+     older versions with a key of their own. The upload check looks the key
+     up, so a new version passes a full object cap. Purge and tenant purge
+     need no change: a permanent delete owes every version's key through
+     the trigger of stage 2a, and a tenant purge deletes no bytes and is
+     refused while the tenant has a collection.
+   - 4b. A storage migration copies and cleans every version's key (11).
+   - 4c. `noncurrent_expiration` (9), counted from a new
+     `object_versions.noncurrent_since`, which the promote, a restore and a
+     delete set on the version that stops being current and clear on the
+     one that becomes current; it skips a locked version.
 5. Replication's content version on a repoint (10), share-link redemption
    (12), the console's restore and version download, `replace_existing` (4).
    `backend/docs/API.md` drops its "not yet" note.

@@ -379,14 +379,13 @@ the same commit. Treat this file like a runtime invariant.
 
 - **Status:** In progress, in the stages of
   [ADR-0054](docs/adr/0054-every-object-version-owns-its-bytes.md): stages 1
-  to 3 are done, 4 (accounting and cleanup over every version) is next.
+  to 3 and 4a (quotas) are done, 4b (storage migration) is next.
 - **Reason:** versioning records history, not content. Since stage 2 an
   upload to an existing key in a versioned bucket, single-request or
   multipart, makes a version with bytes of its own; since stage 3 a version
   can be downloaded, deleted on its own and made current again. Quotas and
-  billing still count only the current bytes, a lifecycle rule does not
-  expire noncurrent versions, and a storage migration moves only the
-  current version's bytes. `SetVersioning` only sets a flag in Postgres: the
+  A lifecycle rule does not expire noncurrent versions, and a storage
+  migration moves only the current version's bytes. `SetVersioning` only sets a flag in Postgres: the
   backend bucket's own versioning is never turned on.
 - **Definition of Done:**
   - Each version records where its bytes are: its own storage key
@@ -398,12 +397,29 @@ the same commit. Treat this file like a runtime invariant.
     test restores an older version, downloads the object and gets that
     version's content.~~ Done in stage 3b (`RestoreObjectVersion`,
     `DeleteObjectVersion`).
-  - Quotas and billing count every version's bytes; a lifecycle rule expires
-    noncurrent versions; a permanent delete, a tenant purge and a storage
+  - ~~Quotas count every version's bytes.~~ Done in stage 4a; stored bytes
+    are not billed.
+  - A lifecycle rule expires noncurrent versions; a permanent delete, a tenant purge and a storage
     migration cover every version's key.
   - The console offers the restore again, and `backend/docs/API.md` drops
     its "not yet" note.
   - No data migration: the dev cluster's data may be wiped.
+- **Blockers:** none.
+
+### A lifecycle expiration ignores locks and versioning
+
+- **Status:** Open.
+- **Reason:** the lifecycle worker's `expiration` action moves an AVAILABLE
+  object to the trash once it is old enough, through the same soft delete as
+  an unversioned `DeleteObject`. It does not check the object's versions'
+  locks, and in a bucket with versioning on it writes no delete marker, so
+  the expiry is not recorded in the object's history.
+- **Definition of Done:**
+  - An expiration skips an object whose current version is under an active
+    retention or a legal hold, and logs the skip.
+  - In a versioned bucket an expiration writes a delete marker, as
+    `DeleteObject` does there.
+  - Tests cover both.
 - **Blockers:** none.
 
 ### Share links: what the first cut leaves out

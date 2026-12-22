@@ -108,6 +108,7 @@ type uploadVersionFixture struct {
 	promoter *fakeVersionPromoter
 	versions *fakeVersionRepo
 	events   *fakeEvents
+	quota    *fakeQuota
 	ctx      context.Context
 	tenantID uuid.UUID
 }
@@ -124,11 +125,11 @@ func newUploadVersionFixture(t *testing.T, st Storage, versioning bool) *uploadV
 	f := &uploadVersionFixture{
 		repo: repo, store: &fakePendingVersions{pending: map[uuid.UUID]PendingVersion{}},
 		promoter: &fakeVersionPromoter{}, versions: newFakeVersionRepo(), events: &fakeEvents{},
-		ctx: ctx, tenantID: tenantID,
+		quota: &fakeQuota{}, ctx: ctx, tenantID: tenantID,
 	}
 	f.h = &Handler{repo: repo, storage: st, policy: &recordingAuthorizer{}, presign: testPresignConfig()}
 	f.h.SetVersionHandler(NewVersionHandler(repo, f.versions))
-	f.h.SetQuotaUpdater(&fakeQuota{})
+	f.h.SetQuotaUpdater(f.quota)
 	f.h.SetEventProducer(f.events)
 	f.h.SetVersionUploads(f.store, f.promoter)
 	return f
@@ -248,6 +249,10 @@ func TestCompleteObjectPromotesTheVersion(t *testing.T) {
 	}
 	if len(f.events.evts) != 1 || f.events.evts[0].Type != "paladin.object.uploaded" {
 		t.Fatalf("events = %+v, want one paladin.object.uploaded", f.events.evts)
+	}
+	// A version stores bytes, not another object (ADR-0054).
+	if f.quota.calls != 0 || len(f.quota.stored) != 1 {
+		t.Errorf("quota charged %d objects and %v version bytes, want none and one", f.quota.calls, f.quota.stored)
 	}
 }
 

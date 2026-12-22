@@ -195,7 +195,7 @@ func (h *Handler) afterVersionPromote(ctx context.Context, sess Session, a assem
 	}
 	if h.quota != nil {
 		objecth.LogSideEffect(ctx, objecth.EffectQuota, sess.ObjectID,
-			h.quota.OnObjectPromoted(ctx, sess.TenantID, sess.ObjectID, a.size))
+			h.quota.OnVersionStored(ctx, sess.TenantID, sess.ObjectID, a.size))
 	}
 }
 
