@@ -294,7 +294,6 @@ func (h *LockHandler) resolve(ctx context.Context, collection, objectID string, 
 	if err := h.authorizeLock(ctx, principal, tenantID, obj, meta, action); err != nil {
 		return out, err
 	}
-
 	versionID, err := h.lockedVersion(ctx, obj.ObjectID)
 	if err != nil {
 		return out, err
@@ -325,7 +324,10 @@ func lockAccess(action cedar.Action) bucketgate.Access {
 // is nothing to attach a lock to, and silently succeeding would report a lock
 // that protects nothing.
 func (h *LockHandler) lockedVersion(ctx context.Context, objectID uuid.UUID) (uuid.UUID, error) {
-	versionID, err := h.versions.CurrentVersionID(ctx, objectID)
+	// The version owning the bytes: a trashed object reads as its delete
+	// marker, which holds none, and its lock belongs to the bytes in the
+	// trash.
+	versionID, err := h.versions.BytesVersionID(ctx, objectID)
 	if err != nil {
 		return uuid.Nil(), connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}

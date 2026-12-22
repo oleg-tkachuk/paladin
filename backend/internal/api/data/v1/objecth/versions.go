@@ -54,6 +54,11 @@ type VersionRepository interface {
 	// (uuid.Nil if unset, e.g. legacy object created before versioning).
 	CurrentVersionID(ctx context.Context, objectID uuid.UUID) (uuid.UUID, error)
 
+	// BytesVersionID returns the version that owns the object's bytes: the
+	// current one, or for a trashed object, whose current version is its
+	// delete marker, the version holding its key (uuid.Nil if none).
+	BytesVersionID(ctx context.Context, objectID uuid.UUID) (uuid.UUID, error)
+
 	// SetCurrentVersionID flips the pointer atomically. Used by RecordPromotion.
 	SetCurrentVersionID(ctx context.Context, objectID, versionID uuid.UUID) error
 }

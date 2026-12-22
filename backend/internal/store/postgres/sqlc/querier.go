@@ -302,6 +302,10 @@ type Querier interface {
 	GetBucketQuotaByID(ctx context.Context, id pgtype.UUID) (GetBucketQuotaByIDRow, error)
 	// v2 bucket queries — full surface for admin/v1.BucketService.
 	GetBucketV2(ctx context.Context, name string, name_2 string) (GetBucketV2Row, error)
+	// The version that owns the object's bytes: the current one, unless that is
+	// a delete marker (a trashed object), then the AVAILABLE version holding the
+	// object's key. NULL when neither is there.
+	GetBytesVersionID(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error)
 	// Returns the backend and bucket by NAME alongside the row: callers build
 	// resource names from this, and a resource name made of uuids would not
 	// resolve back to anything a client can use.

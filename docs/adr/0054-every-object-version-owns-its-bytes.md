@@ -75,8 +75,9 @@ ADR-0052 already made the key a recorded value with a single owner and a
    writes a marker, as it does today, and keeps every version's bytes;
    `RestoreObject` drops the marker. Both happen on the transition's own
    transaction, whoever moves the object: the RPC, a batch operation or a
-   lifecycle expiry, which also announces `paladin.object.deleted`. A
-   permanent `DeleteObject` hands every
+   lifecycle expiry, which also announces `paladin.object.deleted`. A lock on
+   a trashed object goes to the version owning its bytes, never to the
+   marker, which migration 165 refuses. A permanent `DeleteObject` hands every
    version's key to `pending_purges`. A new `DeleteObjectVersion` removes one
    version and its bytes; deleting the current one moves `current` to the
    newest remaining non-marker version.

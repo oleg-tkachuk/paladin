@@ -4,13 +4,20 @@ package components
 
 import (
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgerrcode"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/admindomain"
 	"github.com/oleg-tkachuk/paladin/backend/internal/eventtype"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
+	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/adapters"
+	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
+	"github.com/pressly/goose/v3"
 )
 
 // expiryRuleAge is how old an object the test rule expires; the object it
@@ -100,3 +107,177 @@ func TestARestoreTakesTheMarkerOff(t *testing.T) {
 // A trashed object's lock belongs to the bytes the trash keeps: the version
 // a lock attaches to is the one owning them, not the delete marker, and the
 // database refuses a lock written on a marker.
+func TestATrashedObjectsLockHoldsItsBytes(t *testing.T) {
+	t.Parallel()
+	v := seedVersionedFixture(t)
+	objectID := uploadThrough(t, v.ctx, v.h, v.f, []byte("kept in the trash")).Object.ObjectID
+	bytesVersion := v.currentVersion(t, objectID)
+	if err := statemachine.New(v.pool).SoftDelete(v.ctx, objectID, 0); err != nil {
+		t.Fatalf("SoftDelete: %v", err)
+	}
+	marker := v.currentVersion(t, objectID)
+
+	got, err := adapters.NewObjectVersionRepo(sqlc.New(v.pool)).BytesVersionID(v.ctx, objectID)
+	if err != nil {
+		t.Fatalf("BytesVersionID: %v", err)
+	}
+	if got != bytesVersion {
+		t.Fatalf("a trashed object's lock attaches to %v, want the version owning its bytes %v", got, bytesVersion)
+	}
+	_, err = v.pool.Exec(v.ctx, `INSERT INTO object_locks (tenant_id, version_id, mode, retain_until, legal_hold)
+		VALUES ($1, $2, 'GOVERNANCE', now() + interval '1 hour', false)`, v.f.tenantID, marker)
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != pgerrcode.CheckViolation {
+		t.Fatalf("a lock on a delete marker = %v, want a check violation", err)
+	}
+}
+
+// beforeMarkerLockGuard is the last migration before 165 refused locks on
+// delete markers.
+const beforeMarkerLockGuard = 164
+
+// The retention of the marker's lock, and the shorter one the bytes' own
+// lock had, in the migration test.
+const (
+	markerLockRetention = 24 * time.Hour
+	bytesLockRetention  = time.Hour
+)
+
+// 165 carries a lock already written on a delete marker to the version
+// owning the object's bytes, merged with that version's own lock so nothing
+// weakens: the later retain_until and either hold.
+func TestMigrationCarriesAMarkersLockToTheBytes(t *testing.T) {
+	t.Parallel()
+	v := seedVersionedFixture(t)
+	db := stdlib.OpenDBFromPool(v.pool)
+	t.Cleanup(func() { _ = db.Close() })
+	objectID := uploadThrough(t, v.ctx, v.h, v.f, []byte("locked in the trash")).Object.ObjectID
+	bytesVersion := v.currentVersion(t, objectID)
+	if err := statemachine.New(v.pool).SoftDelete(v.ctx, objectID, 0); err != nil {
+		t.Fatalf("SoftDelete: %v", err)
+	}
+	marker := v.currentVersion(t, objectID)
+	if err := goose.DownTo(db, ".", beforeMarkerLockGuard); err != nil {
+		t.Fatalf("migrate down to %d: %v", beforeMarkerLockGuard, err)
+	}
+	mustExec(t, v.ctx, v.pool, `INSERT INTO object_locks (tenant_id, version_id, mode, retain_until, legal_hold)
+		VALUES ($1, $2, 'GOVERNANCE', now() + $4::interval, true),
+		       ($1, $3, 'GOVERNANCE', now() + $5::interval, false)`, v.f.tenantID, marker, bytesVersion,
+		markerLockRetention.String(), bytesLockRetention.String())
+
+	if err := goose.Up(db, "."); err != nil {
+		t.Fatalf("migrate up: %v", err)
+	}
+	var hold bool
+	var left time.Duration
+	var until time.Time
+	if err := v.pool.QueryRow(v.ctx, `SELECT legal_hold, retain_until FROM object_locks WHERE version_id = $1`, bytesVersion).
+		Scan(&hold, &until); err != nil {
+		t.Fatal(err)
+	}
+	left = time.Until(until)
+	if !hold || left <= bytesLockRetention {
+		t.Fatalf("the bytes' lock holds %v for %v, want the marker's hold and its %v", hold, left, markerLockRetention)
+	}
+	// The marker's own hold is lifted: no RPC reaches it now, and the purge
+	// honours a lock on any version.
+	var markerHold bool
+	if err := v.pool.QueryRow(v.ctx, `SELECT legal_hold FROM object_locks WHERE version_id = $1`, marker).
+		Scan(&markerHold); err != nil {
+		t.Fatal(err)
+	}
+	if markerHold {
+		t.Fatal("the marker keeps its legal hold after the migration")
+	}
+}
+
+// An older marker's lock goes to every version it could have hidden, those
+// written before it, and never to bytes written after: trashed, locked,
+// restored and written again, then trashed and locked again, the first bytes
+// get the first marker's hold and the second bytes only the second marker's
+// retention.
+func TestMigrationCarriesAnOlderMarkersLockToItsOwnBytes(t *testing.T) {
+	t.Parallel()
+	v := seedVersionedFixture(t)
+	db := stdlib.OpenDBFromPool(v.pool)
+	t.Cleanup(func() { _ = db.Close() })
+	sm := statemachine.New(v.pool)
+	objectID := uploadThrough(t, v.ctx, v.h, v.f, []byte("v1")).Object.ObjectID
+	first := v.currentVersion(t, objectID)
+	if err := sm.SoftDelete(v.ctx, objectID, 0); err != nil {
+		t.Fatal(err)
+	}
+	firstMarker := v.currentVersion(t, objectID)
+	if err := sm.Restore(v.ctx, objectID); err != nil {
+		t.Fatal(err)
+	}
+	uploadThrough(t, v.ctx, v.h, v.f, []byte("v2"))
+	second := v.currentVersion(t, objectID)
+	if err := sm.SoftDelete(v.ctx, objectID, 0); err != nil {
+		t.Fatal(err)
+	}
+	secondMarker := v.currentVersion(t, objectID)
+	if err := goose.DownTo(db, ".", beforeMarkerLockGuard); err != nil {
+		t.Fatalf("migrate down to %d: %v", beforeMarkerLockGuard, err)
+	}
+	mustExec(t, v.ctx, v.pool, `INSERT INTO object_locks (tenant_id, version_id, legal_hold) VALUES ($1, $2, true)`,
+		v.f.tenantID, firstMarker)
+	mustExec(t, v.ctx, v.pool, `INSERT INTO object_locks (tenant_id, version_id, mode, retain_until, legal_hold)
+		VALUES ($1, $2, 'COMPLIANCE', now() + $3::interval, false)`,
+		v.f.tenantID, secondMarker, markerLockRetention.String())
+
+	if err := goose.Up(db, "."); err != nil {
+		t.Fatalf("migrate up: %v", err)
+	}
+	for name, tc := range map[string]struct {
+		version uuid.UUID
+		hold    bool
+		mode    *string
+	}{
+		"the first bytes":  {first, true, nil},
+		"the second bytes": {second, false, ptr("COMPLIANCE")},
+	} {
+		var hold bool
+		var mode *string
+		if err := v.pool.QueryRow(v.ctx, `SELECT legal_hold, mode::text FROM object_locks WHERE version_id = $1`, tc.version).
+			Scan(&hold, &mode); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if hold != tc.hold || (mode == nil) != (tc.mode == nil) || (mode != nil && *mode != *tc.mode) {
+			t.Errorf("%s locked hold=%v mode=%v, want hold=%v mode=%v", name, hold, mode, tc.hold, tc.mode)
+		}
+	}
+}
+
+// A marker whose bytes no version owns keeps its hold: the migration lifts a
+// hold only where it carried it.
+func TestMigrationKeepsAHoldItCannotCarry(t *testing.T) {
+	t.Parallel()
+	v := seedVersionedFixture(t)
+	db := stdlib.OpenDBFromPool(v.pool)
+	t.Cleanup(func() { _ = db.Close() })
+	objectID := uploadThrough(t, v.ctx, v.h, v.f, []byte("no owner")).Object.ObjectID
+	bytesVersion := v.currentVersion(t, objectID)
+	if err := statemachine.New(v.pool).SoftDelete(v.ctx, objectID, 0); err != nil {
+		t.Fatal(err)
+	}
+	marker := v.currentVersion(t, objectID)
+	if err := goose.DownTo(db, ".", beforeMarkerLockGuard); err != nil {
+		t.Fatalf("migrate down to %d: %v", beforeMarkerLockGuard, err)
+	}
+	// The bytes' version as one recorded before versions had keys.
+	mustExec(t, v.ctx, v.pool, `UPDATE object_versions SET storage_key = NULL WHERE id = $1`, bytesVersion)
+	mustExec(t, v.ctx, v.pool, `INSERT INTO object_locks (tenant_id, version_id, legal_hold) VALUES ($1, $2, true)`,
+		v.f.tenantID, marker)
+
+	if err := goose.Up(db, "."); err != nil {
+		t.Fatalf("migrate up: %v", err)
+	}
+	var hold bool
+	if err := v.pool.QueryRow(v.ctx, `SELECT legal_hold FROM object_locks WHERE version_id = $1`, marker).Scan(&hold); err != nil {
+		t.Fatal(err)
+	}
+	if !hold {
+		t.Fatal("the migration lifted a hold it had nowhere to carry")
+	}
+}
