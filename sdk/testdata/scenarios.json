@@ -1,5 +1,5 @@
 {
-  "_comment": "The scenarios both SDKs run against their fakes in every test run, and against a live server (backend/scripts/verify-stack.sh, phase sdk). Each SDK's runner implements every one, by these names, and its tests fail when it does not.",
+  "_comment": "The scenarios both SDKs run against their fakes in every test run, and against a live server (backend/scripts/verify-stack.sh, phase sdk). Each SDK's runner implements every one, by these names, and its tests fail when it does not. versions_kept_and_restored runs in a second collection, on a bucket with versioning on (PALADIN_SDK_VERSIONED_COLLECTION).",
   "scenarios": [
     "upload_small",
     "upload_multipart",
@@ -8,6 +8,8 @@
     "list_pages",
     "not_found_is_typed",
     "idempotent_replay",
-    "error_names_the_release"
+    "error_names_the_release",
+    "replace_existing",
+    "versions_kept_and_restored"
   ]
 }

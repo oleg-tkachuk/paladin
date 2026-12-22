@@ -18,10 +18,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"sort"
 	"testing"
 
+	"connectrpc.com/connect/v2"
 	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	datav1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1"
 	"github.com/oleg-tkachuk/paladin/sdk/go/paladin"
@@ -40,7 +42,12 @@ const (
 type env struct {
 	data       *paladin.DataPlane
 	collection paladin.CollectionName
+	// versioned is a collection on a bucket with versioning on.
+	versioned paladin.CollectionName
 }
+
+// versionedCollection is the collection the fake keeps versions in.
+const versionedCollection = "versioned"
 
 func random(t *testing.T, n int) []byte {
 	t.Helper()
@@ -55,14 +62,53 @@ func key(t *testing.T) string { return "sdk-conformance/" + t.Name() + "/" + ran
 
 func put(t *testing.T, e env, k string, body []byte, threshold int64) *datav1.Object {
 	t.Helper()
-	obj, err := paladin.Upload(context.Background(), e.data, paladin.UploadInput{
-		Parent: e.collection.String(), Key: k, ContentType: "application/octet-stream",
-		Size: int64(len(body)), Body: bytes.NewReader(body),
-	}, paladin.UploadOptions{MultipartThreshold: threshold})
+	obj, err := upload(e, e.collection, k, body, threshold, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return obj
+}
+
+func upload(e env, c paladin.CollectionName, k string, body []byte, threshold int64, replace bool) (*datav1.Object, error) {
+	return paladin.Upload(context.Background(), e.data, paladin.UploadInput{
+		Parent: c.String(), Key: k, ContentType: "application/octet-stream",
+		Size: int64(len(body)), Body: bytes.NewReader(body), ReplaceExisting: replace,
+	}, paladin.UploadOptions{MultipartThreshold: threshold})
+}
+
+// readVersion reads version id of the object name through a DownloadObject URL.
+func readVersion(t *testing.T, e env, name, id string) []byte {
+	t.Helper()
+	resp, err := e.data.Object.DownloadObject(context.Background(), &datav1.DownloadObjectRequest{Name: name, VersionId: id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, resp.GetDownloadUrl().GetUrl(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for k, v := range resp.GetDownloadUrl().GetRequiredHeaders() {
+		req.Header.Set(k, v)
+	}
+	got, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = got.Body.Close() }()
+	b, err := io.ReadAll(got.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func versionsOf(t *testing.T, e env, name string) []*datav1.ObjectVersion {
+	t.Helper()
+	resp, err := e.data.Object.ListObjectVersions(context.Background(), &datav1.ListObjectVersionsRequest{Parent: name})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp.GetVersions()
 }
 
 func get(t *testing.T, e env, name string, opts paladin.DownloadOptions) []byte {
@@ -172,6 +218,56 @@ var scenarios = map[string]func(*testing.T, env){
 				again.GetObject().GetName(), first.GetObject().GetName())
 		}
 	},
+	"replace_existing": func(t *testing.T, e env) {
+		k := key(t)
+		first := put(t, e, k, random(t, smallSize), 0)
+		if _, err := upload(e, e.collection, k, random(t, smallSize), 0, false); connect.CodeOf(err) != connect.CodeAlreadyExists {
+			t.Fatalf("an upload to a key taken = %v, want already_exists", err)
+		}
+		body := random(t, smallSize)
+		replaced, err := upload(e, e.collection, k, body, 0, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if replaced.GetObjectId() != first.GetObjectId() || !bytes.Equal(get(t, e, first.GetName(), paladin.DownloadOptions{}), body) {
+			t.Errorf("the replacement is %v, want object %s reading as the new bytes", replaced, first.GetObjectId())
+		}
+	},
+	"versions_kept_and_restored": func(t *testing.T, e env) {
+		k := key(t)
+		v1, v2 := random(t, smallSize), random(t, smallSize)
+		if _, err := upload(e, e.versioned, k, v1, 0, false); err != nil {
+			t.Fatal(err)
+		}
+		obj, err := upload(e, e.versioned, k, v2, 0, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		vs := versionsOf(t, e, obj.GetName())
+		if len(vs) != 2 || !vs[0].GetIsCurrent() || vs[1].GetIsCurrent() || !vs[1].GetHasBytes() {
+			t.Fatalf("versions = %v, want the new one current over the first", vs)
+		}
+		if !bytes.Equal(readVersion(t, e, obj.GetName(), vs[1].GetVersionId()), v1) {
+			t.Error("the first version reads back differently")
+		}
+		restored, err := e.data.Object.RestoreObjectVersion(context.Background(), &datav1.RestoreObjectVersionRequest{
+			Name: vs[1].GetName(), ResourceVersion: obj.GetResourceVersion(),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(get(t, e, obj.GetName(), paladin.DownloadOptions{}), v1) {
+			t.Error("after the restore the object does not read as the first version")
+		}
+		if _, err := e.data.Object.DeleteObject(context.Background(), &datav1.DeleteObjectRequest{
+			Name: obj.GetName(), ResourceVersion: restored.GetResourceVersion(),
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if vs := versionsOf(t, e, obj.GetName()); len(vs) != 3 || !vs[0].GetIsDeleteMarker() || !vs[0].GetIsCurrent() || vs[0].GetHasBytes() {
+			t.Errorf("after the delete versions = %v, want a current delete marker on top", vs)
+		}
+	},
 	"error_names_the_release": func(t *testing.T, e env) {
 		name := e.collection.String() + "/objects/00000000-0000-4000-8000-000000000000"
 		_, err := e.data.Object.GetObject(context.Background(), &datav1.GetObjectRequest{Name: name})
@@ -206,7 +302,9 @@ func TestEveryScenarioIsImplemented(t *testing.T) {
 // tests against it hold to what the stack gate holds the server to.
 func TestScenariosAgainstTheFake(t *testing.T) {
 	fake := paladintest.New(t)
-	e := env{data: fake.Connect().Data, collection: fake.Collection()}
+	versioned := fake.Collection(versionedCollection)
+	fake.SetVersioning(versioned, true)
+	e := env{data: fake.Connect().Data, collection: fake.Collection(), versioned: versioned}
 	for name, run := range scenarios {
 		t.Run(name, func(t *testing.T) { run(t, e) })
 	}
