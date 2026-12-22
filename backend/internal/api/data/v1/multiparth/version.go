@@ -143,9 +143,17 @@ func (h *Handler) authorizeReplace(ctx context.Context, args InitiateArgs, exist
 	if err := auth.AssertCapabilityOp(ctx, limes.OpDelete, objectURI); err != nil {
 		return err
 	}
+	// The resource is the object as it is, its tags included, as DeleteObject
+	// decides on it: a policy that forbids deleting a tagged object forbids
+	// replacing it.
 	p, _ := auth.PrincipalFromContext(ctx)
-	if err := h.authorize(ctx, p, args.TenantID, args.Collection, existing.Key, meta.BackendID, meta.BucketName,
-		cedar.ActionDeleteObject, existing.SizeBytes, existing.ContentType); err != nil {
+	if err := apiutil.Decide(ctx, h.policy, apiutil.CedarPrincipal(p), cedar.ActionDeleteObject,
+		&cedar.Resource{
+			TenantID: args.TenantID, Collection: args.Collection, Key: existing.Key,
+			BackendID: meta.BackendID, BucketName: meta.BucketName,
+			SizeBytes: existing.SizeBytes, ContentType: existing.ContentType, Tags: existing.Tags,
+		},
+		cedar.RequestContext{SizeBytes: existing.SizeBytes, ContentType: existing.ContentType}); err != nil {
 		return err
 	}
 	lock, err := h.versionStore.CurrentLock(ctx, args.TenantID, existing.ObjectID)

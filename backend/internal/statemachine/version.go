@@ -182,6 +182,26 @@ func (t *Transitioner) PromoteVersionInTx(
 // made sure there is one. None, for an object whose key no version holds,
 // replaces nothing.
 func currentVersionWithBytes(ctx context.Context, exec dbExec, objectID uuid.UUID) (*ReplacedVersion, error) {
+	// Versioning turned on since the upload was signed keeps the version: the
+	// bucket keeps history now, and the upload adds to it. FOR SHARE holds
+	// the flag until the promote commits.
+	const versioned = `
+        SELECT b.versioning_enabled
+          FROM objects o
+          JOIN collections c ON c.id = o.collection_id
+          JOIN buckets b     ON b.id = c.bucket_id
+         WHERE o.id = $1
+           FOR SHARE OF b
+    `
+	var on bool
+	if err := exec.QueryRow(ctx, versioned, objectID).Scan(&on); err != nil {
+		return nil, fmt.Errorf("sm: read the versioning of the bucket a replace deletes in: %w", err)
+	}
+	if on {
+		logger.FromContext(ctx).Info("versioning was turned on since the replacing upload was signed; keeping the version it would replace",
+			zap.String("object_id", objectID.String()))
+		return nil, nil
+	}
 	const q = `
         SELECT v.tenant_id, v.id, COALESCE(v.size_bytes, 0), v.storage_key
           FROM object_versions v

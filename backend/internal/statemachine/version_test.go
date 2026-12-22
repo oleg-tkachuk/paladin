@@ -35,6 +35,8 @@ type versionFixture struct {
 	replaces        bool
 	replacedMissing bool
 	locked          bool
+	// versioned is the bucket's versioning, read at the promote.
+	versioned bool
 }
 
 var (
@@ -83,6 +85,11 @@ func (tx *versionTx) QueryRow(_ context.Context, sql string, _ ...any) pgx.Row {
 				return pgx.ErrNoRows
 			}
 			*dest[0].(*uuid.UUID) = versionObjectID
+			return nil
+		})
+	case strings.Contains(sql, "SELECT b.versioning_enabled"):
+		return scanFunc(func(dest ...any) error {
+			*dest[0].(*bool) = tx.f.versioned
 			return nil
 		})
 	case strings.Contains(sql, "SELECT v.tenant_id, v.id, COALESCE(v.size_bytes, 0), v.storage_key"):
@@ -181,6 +188,7 @@ func TestPromoteVersionReplaces(t *testing.T) {
 		{name: "an upload that does not replace", mutate: func(f *versionFixture) { f.replaces = false }},
 		{name: "replaces the current version", wantReplaced: &want},
 		{name: "no version holds the bytes", mutate: func(f *versionFixture) { f.replacedMissing = true }},
+		{name: "versioning was turned on since", mutate: func(f *versionFixture) { f.versioned = true }},
 		{name: "the current version is locked", mutate: func(f *versionFixture) { f.locked = true }, wantErr: ErrVersionLocked},
 	}
 	for _, tc := range cases {

@@ -374,15 +374,22 @@ func TestAVersionSessionWithoutTheVersionPath(t *testing.T) {
 	}
 }
 
-// denyDelete allows every action but DeleteObject.
-type denyDelete struct{}
+// denyDelete allows every action but DeleteObject; with tag set, only the
+// delete of an object carrying that tag.
+type denyDelete struct{ tag string }
 
-func (denyDelete) IsAuthorized(_ context.Context, _ *cedar.Principal, action cedar.Action, _ *cedar.Resource, _ cedar.RequestContext) (cedar.Decision, error) {
-	if action == cedar.ActionDeleteObject {
+func (d denyDelete) IsAuthorized(_ context.Context, _ *cedar.Principal, action cedar.Action, r *cedar.Resource, _ cedar.RequestContext) (cedar.Decision, error) {
+	if action != cedar.ActionDeleteObject {
+		return cedar.DecisionAllow, nil
+	}
+	if _, tagged := r.Tags[d.tag]; d.tag == "" || tagged {
 		return cedar.DecisionDeny, nil
 	}
 	return cedar.DecisionAllow, nil
 }
+
+// testProtectedTag is the tag a policy forbids deleting an object by.
+const testProtectedTag = "protected"
 
 // A multipart upload with replace_existing to a taken key in a bucket with
 // versioning off opens a version session marked to replace, once the
@@ -395,16 +402,21 @@ func TestInitiateReplaceExisting(t *testing.T) {
 		versioning   bool
 		authz        cedar.Authorizer
 		lock         objecth.ObjectLock
+		tags         map[string]string
 		want         connect.Code
 		wantReplaces bool
 	}{
-		"versioning off":       {authz: allow(), wantReplaces: true},
-		"versioning on":        {versioning: true, authz: allow()},
-		"may not delete":       {authz: denyDelete{}, want: connect.CodePermissionDenied},
-		"current version held": {authz: allow(), lock: objecth.ObjectLock{LegalHold: true}, want: connect.CodeFailedPrecondition},
+		"a tag the delete is forbidden on":     {authz: denyDelete{tag: testProtectedTag}, tags: map[string]string{testProtectedTag: "yes"}, want: connect.CodePermissionDenied},
+		"a tag the delete is not forbidden on": {authz: denyDelete{tag: testProtectedTag}, tags: map[string]string{"other": "yes"}, wantReplaces: true},
+		"versioning off":                       {authz: allow(), wantReplaces: true},
+		"versioning on":                        {versioning: true, authz: allow()},
+		"may not delete":                       {authz: denyDelete{}, want: connect.CodePermissionDenied},
+		"current version held":                 {authz: allow(), lock: objecth.ObjectLock{LegalHold: true}, want: connect.CodeFailedPrecondition},
 	} {
 		t.Run(name, func(t *testing.T) {
-			store := &fakeVersionStore{taken: availableAt(testSessionBackend, testSessionBucket), lock: tc.lock}
+			taken := availableAt(testSessionBackend, testSessionBucket)
+			taken.Tags = tc.tags
+			store := &fakeVersionStore{taken: taken, lock: tc.lock}
 			h := newHandler(takenKeyRepo(tc.versioning), &fakeStorage{}, tc.authz)
 			h.SetVersionSessions(store, &fakeVersionSM{}, nil)
 			_, err := h.InitiateMultipartUpload(authedCtx(tid), base)
