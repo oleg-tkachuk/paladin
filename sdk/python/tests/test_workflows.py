@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import io
 
 import pytest
@@ -14,7 +15,10 @@ from paladin import (
     Endpoints,
     OperationFailed,
     TransferError,
+    VersionURLExpiredError,
+    aupload,
     connect,
+    connect_async,
     download,
     mask,
     pages,
@@ -125,6 +129,68 @@ def test_upload_and_download_a_small_object(fake: Fake) -> None:
     assert fake.completed[obj.name] == etag_of(body)
     assert fake.headers_seen["/k.txt?"] == REQUIRED_VALUE
     assert download(_data(fake), obj.name) == body
+
+
+# The id the fake answers an upload as a new version by.
+_VERSION = "0190a3b2-7c4d-7e8f-9a0b-bbbbbbbbbbbb"
+
+
+def test_upload_completes_the_version_it_was_answered_as(fake: Fake) -> None:
+    # A retried PUT of a new version goes through the URL upload_object
+    # signed: a version's is never presigned again.
+    fake.version, fake.refuse_next = _VERSION, 1
+    body = b"a new version"
+    obj = upload(
+        _data(fake),
+        parent=PARENT,
+        key="v.txt",
+        content_type="text/plain",
+        body=body,
+        size=len(body),
+        replace_existing=True,
+    )
+    assert fake.completed_version[obj.name] == _VERSION
+    assert fake.replaced == [True]
+    assert fake.blobs["/v.txt?"] == body
+
+
+def test_aupload_completes_the_version_it_was_answered_as(fake: Fake) -> None:
+    fake.version, fake.refuse_next = _VERSION, 1
+    body = b"a new version, async"
+    obj = asyncio.run(
+        aupload(
+            connect_async(Endpoints(data=fake.base)).data,
+            parent=PARENT,
+            key="av.txt",
+            content_type="text/plain",
+            body=body,
+            size=len(body),
+            replace_existing=True,
+        )
+    )
+    assert fake.completed_version[obj.name] == _VERSION
+    assert fake.replaced == [True]
+
+
+def test_upload_of_a_version_fails_past_its_url(fake: Fake) -> None:
+    fake.version, fake.expired_url = _VERSION, True
+    with pytest.raises(VersionURLExpiredError):
+        upload(_data(fake), parent=PARENT, key="late.txt", content_type="text/plain", body=b"x", size=1)
+
+
+def test_upload_multipart_asks_to_replace(fake: Fake) -> None:
+    body = b"p" * (fake.part_size * 2)
+    upload(
+        _data(fake),
+        parent=PARENT,
+        key="big.bin",
+        content_type="application/octet-stream",
+        body=body,
+        size=len(body),
+        multipart_threshold=fake.part_size,
+        replace_existing=True,
+    )
+    assert fake.replaced == [True]
 
 
 def test_upload_splits_a_large_object_into_parts(fake: Fake) -> None:

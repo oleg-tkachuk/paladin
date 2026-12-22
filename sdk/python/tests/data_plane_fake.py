@@ -28,6 +28,8 @@ _STORAGE = "/storage"
 REQUIRED_HEADER = "X-Amz-Checksum-Sha256"
 REQUIRED_VALUE = "signed"
 PARENT = "tenants/t/collections/c"
+# An expiry long past, for a URL signed already expired.
+_PAST = "2000-01-01T00:00:00Z"
 
 
 class _Quiet(WSGIRequestHandler):
@@ -68,6 +70,16 @@ class Fake(ObjectServiceSync, MultipartUploadServiceSync):
     looked_up: list[str] = field(default_factory=list)
     # The origin presigned URLs are signed for; "" is base.
     signed_origin: str = ""
+    # The id upload_object answers an upload as a new version by; "" none.
+    version: str = ""
+    # upload_object signs its URL past its expiry.
+    expired_url: bool = False
+    # How many storage requests to refuse as busy before answering.
+    refuse_next: int = 0
+    # Every upload's replace_existing, single and multipart.
+    replaced: list[bool] = field(default_factory=list)
+    # Every complete_object's version id, by object.
+    completed_version: dict[str, str] = field(default_factory=dict)
     lock: threading.Lock = field(default_factory=threading.Lock)
 
     def _signed(self, path: str) -> resource_pb2.PresignedUrl:
@@ -94,9 +106,15 @@ class Fake(ObjectServiceSync, MultipartUploadServiceSync):
     def upload_object(
         self, request: object_service_pb2.UploadObjectRequest, ctx: RequestContext
     ) -> object_service_pb2.UploadObjectResponse:
+        with self.lock:
+            self.replaced.append(request.replace_existing)
+        url = self._signed(f"/{request.key}")
+        if self.expired_url:
+            url.expires_at_rfc3339 = _PAST
         return object_service_pb2.UploadObjectResponse(
             object=types_pb2.Object(name=f"{request.parent}/objects/{request.key}"),
-            upload_url=self._signed(f"/{request.key}"),
+            upload_url=url,
+            version_id=self.version,
         )
 
     def complete_object(
@@ -105,6 +123,7 @@ class Fake(ObjectServiceSync, MultipartUploadServiceSync):
         with self.lock:
             self.completed[request.name] = request.etag
             self.checksums[request.name] = request.checksum_value
+            self.completed_version[request.name] = request.version_id
         return types_pb2.Object(name=request.name)
 
     def download_object(
@@ -127,6 +146,8 @@ class Fake(ObjectServiceSync, MultipartUploadServiceSync):
         return types_pb2.Object(name=f"{request.parent}/objects/{request.key}")
 
     def initiate_multipart_upload(self, request, ctx):  # type: ignore[no-untyped-def]
+        with self.lock:
+            self.replaced.append(request.replace_existing)
         return multipart_service_pb2.InitiateMultipartUploadResponse(
             object=types_pb2.Object(name=f"{request.parent}/objects/{request.key}"),
             upload_id="u1",
@@ -163,6 +184,10 @@ class Fake(ObjectServiceSync, MultipartUploadServiceSync):
                 status, body = self.refuse_with
                 start_response(f"{status} Refused", [("Content-Type", "text/plain")])
                 return [body]
+            if self.refuse_next > 0:
+                self.refuse_next -= 1
+                start_response("503 Service Unavailable", [("Content-Type", "text/plain")])
+                return [b"SlowDown"]
             if environ["REQUEST_METHOD"] == "PUT":
                 self.headers_seen[key] = environ.get("HTTP_X_AMZ_CHECKSUM_SHA256", "")
                 if self.refuse_part and parse_qs(query).get("part") == [self.refuse_part]:
