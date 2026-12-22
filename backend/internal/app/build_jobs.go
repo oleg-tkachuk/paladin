@@ -75,6 +75,7 @@ func BuildBackgroundJobs(deps *SharedDeps) []BackgroundJob {
 			Buckets:      adapters.NewLifecycleSource(reaperQ),
 			Objects:      lifecycleObjects,
 			SoftDeleter:  smReaper,
+			Events:       worker.NewEventRecorder(l.Named("lifecycle-events")),
 			CELEvaluator: deps.CELEval,
 			Noncurrent: &worker.NoncurrentExpiry{
 				Versions:        lifecycleObjects,

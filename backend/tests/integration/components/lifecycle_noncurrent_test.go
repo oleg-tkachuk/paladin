@@ -43,6 +43,7 @@ func (v versionedFixture) lifecycleWorker() *worker.LifecycleWorker {
 	sm := statemachine.New(v.pool)
 	return &worker.LifecycleWorker{
 		Buckets: adapters.NewLifecycleSource(q), Objects: iter, SoftDeleter: sm,
+		Events: worker.NewEventRecorder(zap.NewNop()),
 		Noncurrent: &worker.NoncurrentExpiry{
 			Versions: iter, Deleter: sm, MigrationCopies: adapters.NewObjectRepo(q, v.pool),
 			Events: worker.NewEventRecorder(zap.NewNop()), Quota: adapters.NewQuotaRepoV2(q, v.pool),

@@ -73,7 +73,10 @@ ADR-0052 already made the key a recorded value with a single owner and a
    same `GetObject` action: reading an older version is not a new privilege.
 6. **Delete markers stay as they are.** A soft delete in a versioned bucket
    writes a marker, as it does today, and keeps every version's bytes;
-   `RestoreObject` drops the marker. A permanent `DeleteObject` hands every
+   `RestoreObject` drops the marker. Both happen on the transition's own
+   transaction, whoever moves the object: the RPC, a batch operation or a
+   lifecycle expiry, which also announces `paladin.object.deleted`. A
+   permanent `DeleteObject` hands every
    version's key to `pending_purges`. A new `DeleteObjectVersion` removes one
    version and its bytes; deleting the current one moves `current` to the
    newest remaining non-marker version.

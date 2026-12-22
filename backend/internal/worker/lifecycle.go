@@ -23,11 +23,13 @@ import (
 	"uuid"
 
 	celpkg "cel.dev/cel-go/cel"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"go.uber.org/zap"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/admindomain"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
+	"github.com/oleg-tkachuk/paladin/backend/internal/eventtype"
 	"github.com/oleg-tkachuk/paladin/backend/internal/filter/cel"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
 )
@@ -79,7 +81,9 @@ type CollectionBinding struct {
 }
 
 // LifecycleWorker is the worker fan entry. SoftDeleter is the state-machine
-// seam (just SoftDelete; the worker never touches HardDelete).
+// seam (just the soft delete; the worker never touches HardDelete), and
+// Events records the paladin.object.deleted of each expiry on the delete's
+// transaction, as DeleteObject does.
 //
 // CELEvaluator is optional. When set, rules with a non-empty `match`
 // expression are evaluated against each Object before applying the
@@ -90,6 +94,7 @@ type LifecycleWorker struct {
 	Buckets      BucketLifecycleSource
 	Objects      LifecycleObjectIter
 	SoftDeleter  SoftDeleter
+	Events       EventProducer
 	CELEvaluator *cel.Evaluator
 	// Noncurrent applies noncurrent_expiration rules; a bucket with one and
 	// no Noncurrent wired logs a configuration error each tick.
@@ -102,10 +107,39 @@ type LifecycleWorker struct {
 }
 
 // SoftDeleter is the state-machine seam. *statemachine.Transitioner
-// satisfies this with SoftDelete(ctx, objectID, expectedVersion=0).
+// satisfies it: the soft delete records the delete marker, and onDeleted
+// runs on its transaction.
 type SoftDeleter interface {
-	SoftDelete(ctx context.Context, objectID uuid.UUID, expectedVersion int64) error
+	SoftDeleteInTx(ctx context.Context, objectID uuid.UUID, expectedVersion int64, onDeleted func(ctx context.Context, tx pgx.Tx) error) error
 }
+
+// objectDeleteSourceLifecycle is the source a lifecycle expiry's
+// paladin.object.deleted names, telling it apart from DeleteObject's.
+const objectDeleteSourceLifecycle = "lifecycle"
+
+// objectExpiredEvent is the paladin.object.deleted of an object a rule
+// moved to the trash.
+func objectExpiredEvent(b admindomain.Bucket, bind CollectionBinding, row LifecycleObjectRow, rule string, at time.Time) Event {
+	return Event{
+		Type:     eventtype.ObjectDeleted,
+		At:       at.UTC(),
+		TenantID: bind.TenantID.String(),
+		ResourceName: fmt.Sprintf("storageBackends/%s/buckets/%s/tenants/%s/collections/%s/objects-by-key/%s",
+			b.BackendID, b.BucketName, bind.TenantID, bind.Collection, row.Key),
+		Payload: map[string]any{
+			eventtype.PayloadTenantID:   bind.TenantID.String(),
+			eventtype.PayloadCollection: bind.Collection,
+			eventtype.PayloadKey:        row.Key,
+			eventtype.PayloadObjectID:   row.ObjectID.String(),
+			eventtype.PayloadMode:       eventtype.DeleteModeSoft,
+			eventtype.PayloadSource:     objectDeleteSourceLifecycle,
+			payloadRule:                 rule,
+		},
+	}
+}
+
+// payloadRule names the lifecycle rule that expired the object.
+const payloadRule = "rule"
 
 func (w *LifecycleWorker) Run(ctx context.Context) error {
 	if w.Interval <= 0 {
@@ -212,7 +246,13 @@ func (w *LifecycleWorker) processBucket(ctx context.Context, b admindomain.Bucke
 				if !ok {
 					continue
 				}
-				if err := w.SoftDeleter.SoftDelete(ctx, row.ObjectID, 0); err != nil {
+				err = w.SoftDeleter.SoftDeleteInTx(ctx, row.ObjectID, 0, func(ctx context.Context, tx pgx.Tx) error {
+					if w.Events == nil {
+						return nil
+					}
+					return w.Events.RecordTx(ctx, tx, bind.TenantID.String(), objectExpiredEvent(b, bind, row, e.id, w.Now()))
+				})
+				if err != nil {
 					log.Warn("failed to soft-delete object",
 						zap.String(logKeyObjectID, row.ObjectID.String()),
 						zap.String(logKeyKey, row.Key),

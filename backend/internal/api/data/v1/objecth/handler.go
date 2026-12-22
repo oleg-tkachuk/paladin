@@ -685,7 +685,7 @@ const (
 	payloadETag             = eventtype.PayloadETag
 	payloadContentType      = eventtype.PayloadContentType
 	payloadUpdatedFields    = "updated_fields"
-	payloadMode             = "mode"
+	payloadMode             = eventtype.PayloadMode
 	payloadBypassGovernance = "bypass_governance"
 	payloadBackendID        = eventtype.PayloadBackendID
 	payloadBucket           = eventtype.PayloadBucket
@@ -694,7 +694,7 @@ const (
 	payloadSourceCollection = "source_collection"
 	payloadSourceObjectID   = "source_object_id"
 
-	deleteModeSoft      = "soft"
+	deleteModeSoft      = eventtype.DeleteModeSoft
 	deleteModePermanent = "permanent"
 	uploadSourceCopy    = "copy"
 )
@@ -2114,9 +2114,7 @@ func (h *Handler) softDelete(ctx context.Context, tenantID uuid.UUID, collection
 	if err != nil {
 		return connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
-	// Best-effort delete-marker write; post-commit, separate concern — a
-	// marker hiccup must not undo a delivered delete event.
-	LogSideEffect(ctx, EffectDeleteMarker, obj.ObjectID, h.versions.OnSoftDelete(ctx, obj))
+	// The soft delete recorded the delete marker on its own transaction.
 	return nil
 }
 
@@ -2445,15 +2443,11 @@ func (h *Handler) checkRestorable(ctx context.Context, tenantID uuid.UUID, colle
 	return h.assertBytesPresent(ctx, tenantID, obj)
 }
 
-// restoreTrashed takes a restorable object out of the trash. Versioning-aware:
-// if the parent bucket has versioning_enabled AND the most recent version is a
-// delete-marker, the pointer drops back to the previous non-marker version.
-// This makes RestoreObject a single "make visible again" affordance whether or
-// not versioning is on.
+// restoreTrashed takes a restorable object out of the trash. The restore
+// takes the delete marker off the current pointer on its own transaction, so
+// RestoreObject is a single "make visible again" whether or not versioning
+// is on.
 func (h *Handler) restoreTrashed(ctx context.Context, tenantID uuid.UUID, collection string, objectID uuid.UUID, obj Object) (*Object, error) {
-	if err := h.versions.UnsetDeleteMarkerCurrent(ctx, obj); err != nil {
-		return nil, rpcerr.New(connect.CodeInternal, fmt.Errorf("restore version pointer: %w", err))
-	}
 	// Restore + paladin.object.restored fan-out in one tx (ADR-0003). Resource
 	// identity (collection/key/object_id) is unchanged by restore, so the
 	// payload is built from the pre-restore `obj`.
@@ -2817,7 +2811,6 @@ func init() {
 // commits, as LogSideEffect names them.
 const (
 	EffectVersion        = "version history"
-	EffectDeleteMarker   = "delete marker"
 	EffectQuota          = "quota usage"
 	EffectStorageCleanup = "storage cleanup"
 )
