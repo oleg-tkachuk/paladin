@@ -45,7 +45,10 @@ import { TenantBudgetService } from "@/gen/paladin/admin/v1/tenant_budget_servic
 import { APITokenService } from "@/gen/paladin/admin/v1/api_token_service_pb";
 import { CollectionService } from "@/gen/paladin/admin/v1/collection_service_pb";
 import { BackendService } from "@/gen/paladin/admin/v1/backend_service_pb";
-import { StorageKind } from "@/gen/paladin/admin/v1/types_pb";
+import {
+  StorageKind,
+  type LifecycleRule,
+} from "@/gen/paladin/admin/v1/types_pb";
 import { BucketService } from "@/gen/paladin/admin/v1/bucket_service_pb";
 import {
   CapabilityService,
@@ -1452,13 +1455,18 @@ export async function bucketLockState(
 export async function bucketLifecycle(
   backendId: string,
   bucketId: string,
-): Promise<{ resourceVersion: string; ruleCount: number }> {
+): Promise<{
+  resourceVersion: string;
+  ruleCount: number;
+  rules: LifecycleRule[];
+}> {
   const b = await bucketAdminClient().getBucket({
     name: `storageBackends/${backendId}/buckets/${bucketId}`,
   });
   return {
     resourceVersion: b.resourceVersion,
     ruleCount: b.lifecycleRules?.length ?? 0,
+    rules: b.lifecycleRules ?? [],
   };
 }
 
