@@ -255,7 +255,7 @@ func (h *Handler) completeVersion(ctx context.Context, tenantID uuid.UUID, in Co
 		return &fresh, nil
 	}
 	LogSideEffect(ctx, EffectVersion, fresh.ObjectID, h.versions.OnVersionPromoted(ctx, fresh, versionID))
-	h.touchQuota(ctx, fresh)
+	h.touchVersionQuota(ctx, fresh)
 	if err := auth.ChargeRequest(ctx); err != nil {
 		return nil, err
 	}

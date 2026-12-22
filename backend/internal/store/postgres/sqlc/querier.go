@@ -189,6 +189,14 @@ type Querier interface {
 	// Tenant queries.
 	CreateTenant(ctx context.Context, iD pgtype.UUID, slug string, displayName string, labels []byte, inheritedCedarPolicy string, storageLayout TenantStorageLayout) error
 	CreateUser(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, subject string, displayName *string, passwordHash []byte, roles []byte, scopes []byte, disabled bool) error
+	// CreditQuotaUsage for the quota of the bucket an object's collection is
+	// bound to, found as IncrementBucketQuotaUsageForObject finds it.
+	CreditBucketQuotaUsageForObject(ctx context.Context, iD pgtype.UUID, usageTotalBytes int64) error
+	// Gives back stored bytes: a version deleted on its own (ADR-0054). Never
+	// below zero, since the reconciler, not this path, is the source of truth,
+	// and a credit for bytes a dropped charge never added must not go negative.
+	// The per-day counters meter admission and keep what was admitted.
+	CreditQuotaUsage(ctx context.Context, iD pgtype.UUID, usageTotalBytes int64) error
 	// The tenant's newest root still good for at least min_expires_at.
 	CurrentShareRoot(ctx context.Context, tenantID pgtype.UUID, minExpiresAt pgtype.Timestamptz) (ShareRoot, error)
 	DeleteBucket(ctx context.Context, name string, name_2 string, expectedVersion int64) (int64, error)

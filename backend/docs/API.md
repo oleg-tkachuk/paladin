@@ -182,7 +182,10 @@ as a write of the object; `DeleteObjectVersion` deletes one version and its
 bytes, authorized as a delete and refused by the version's lock as
 `DeleteObject` is. Both take the object's `resource_version`, and
 `Object.current_version_id` names the version the object reads as.
-Accounting for every version's bytes is planned work — see
+A tenant's and a bucket's stored bytes count every version with bytes; the
+object counts count objects, so a new version of a live key takes no slot
+under `max_object_count`. Expiring noncurrent versions and moving them in a
+storage migration are planned work — see
 [BACKLOG.md, "Object versions keep their own bytes"](../../BACKLOG.md#object-versions-keep-their-own-bytes).
 
 ### Share links are redeemed on their own host

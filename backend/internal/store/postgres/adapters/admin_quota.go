@@ -209,6 +209,12 @@ func (r *QuotaRepoV2) ResetBucketDaily(ctx context.Context, quotaID uuid.UUID, a
 // errors are joined and returned, and the handlers treat them as non-fatal
 // (touchQuota suppresses) because the reconciler corrects the totals.
 func (r *QuotaRepoV2) OnObjectPromoted(ctx context.Context, tenantID, objectID uuid.UUID, sizeBytes int64) error {
+	return r.charge(ctx, tenantID, objectID, sizeBytes, 1)
+}
+
+// charge adds sizeBytes and objects to the tenant's quota and to the quota of
+// the bucket the object lives in, skipping either that is absent.
+func (r *QuotaRepoV2) charge(ctx context.Context, tenantID, objectID uuid.UUID, sizeBytes, objects int64) error {
 	var tenantErr error
 	q, err := r.GetTenant(ctx, tenantID)
 	switch {
@@ -216,9 +222,33 @@ func (r *QuotaRepoV2) OnObjectPromoted(ctx context.Context, tenantID, objectID u
 	case err != nil:
 		tenantErr = err
 	default:
-		tenantErr = r.IncrementUsage(ctx, q.QuotaID, sizeBytes, 1)
+		tenantErr = r.IncrementUsage(ctx, q.QuotaID, sizeBytes, objects)
 	}
-	bucketErr := r.q.IncrementBucketQuotaUsageForObject(ctx, pgUUID(objectID), sizeBytes, 1)
+	bucketErr := r.q.IncrementBucketQuotaUsageForObject(ctx, pgUUID(objectID), sizeBytes, objects)
+	return errors.Join(tenantErr, bucketErr)
+}
+
+// OnVersionStored charges the bytes of a new version of an existing object
+// (ADR-0054): a version is stored bytes, not another object, so the object
+// counts are left as they are.
+func (r *QuotaRepoV2) OnVersionStored(ctx context.Context, tenantID, objectID uuid.UUID, sizeBytes int64) error {
+	return r.charge(ctx, tenantID, objectID, sizeBytes, 0)
+}
+
+// OnVersionDeleted gives back the bytes of a version deleted on its own, to
+// the tenant's quota and to its bucket's, as OnObjectPromoted charged them.
+// The per-day counters keep what they admitted.
+func (r *QuotaRepoV2) OnVersionDeleted(ctx context.Context, tenantID, objectID uuid.UUID, sizeBytes int64) error {
+	var tenantErr error
+	q, err := r.GetTenant(ctx, tenantID)
+	switch {
+	case errors.Is(err, admindomain.ErrNotFound):
+	case err != nil:
+		tenantErr = err
+	default:
+		tenantErr = r.q.CreditQuotaUsage(ctx, pgUUID(q.QuotaID), sizeBytes)
+	}
+	bucketErr := r.q.CreditBucketQuotaUsageForObject(ctx, pgUUID(objectID), sizeBytes)
 	return errors.Join(tenantErr, bucketErr)
 }
 

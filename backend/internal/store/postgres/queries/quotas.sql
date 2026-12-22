@@ -123,6 +123,25 @@ WHERE bucket_id = (SELECT c.bucket_id
                      JOIN collections c ON c.id = o.collection_id
                     WHERE o.id = $1);
 
+-- name: CreditQuotaUsage :exec
+-- Gives back stored bytes: a version deleted on its own (ADR-0054). Never
+-- below zero, since the reconciler, not this path, is the source of truth,
+-- and a credit for bytes a dropped charge never added must not go negative.
+-- The per-day counters meter admission and keep what was admitted.
+UPDATE quotas
+SET usage_total_bytes = GREATEST(usage_total_bytes - $2, 0)
+WHERE id = $1;
+
+-- name: CreditBucketQuotaUsageForObject :exec
+-- CreditQuotaUsage for the quota of the bucket an object's collection is
+-- bound to, found as IncrementBucketQuotaUsageForObject finds it.
+UPDATE bucket_quotas
+SET usage_total_bytes = GREATEST(usage_total_bytes - $2, 0)
+WHERE bucket_id = (SELECT c.bucket_id
+                     FROM objects o
+                     JOIN collections c ON c.id = o.collection_id
+                    WHERE o.id = $1);
+
 -- name: ResetQuotaDaily :execrows
 -- Rows, not exec: under RLS a row outside the session's tenant is filtered
 -- out rather than refused, so zero rows is the only sign the reset missed.

@@ -13,8 +13,9 @@ import (
 //
 // Why this exists: `usage_total_bytes` / `usage_object_count` are written
 // incrementally by the upload path (object + multipart handlers call
-// QuotaRepoV2.OnObjectPromoted on a successful promote) and were never
-// decremented on delete, with nothing recomputing them. Since
+// QuotaRepoV2.OnObjectPromoted on a successful promote, OnVersionStored on a
+// new version's) and only a version's own delete gives bytes back; an object
+// delete does not. Since
 // middleware.QuotaSoftCheck rejects uploads against those exact columns,
 // an unreconciled deployment eventually refuses writes for a tenant that
 // is storing nothing — the counter only ever climbed. This repo is the
@@ -43,6 +44,10 @@ func NewQuotaReconcileRepo(pool *pgxpool.Pool) *QuotaReconcileRepo {
 //
 // "Stored" is defined as state = 'AVAILABLE', matching what the increment
 // path counts (OnObjectPromoted fires on the transition into AVAILABLE).
+// An object stores the bytes of every version that has any (ADR-0054): its
+// current bytes, objects.size_bytes, and each AVAILABLE older version with a
+// key of its own. A delete marker has no key and stores nothing. The objects
+// count stays a count of objects, however many versions each has.
 // PENDING rows carry a NULL size and are not yet committed; FAILED never
 // landed; DELETED is soft-deleted and no longer readable. Bytes for
 // soft-deleted objects may still sit in the backend until the lifecycle
@@ -58,11 +63,23 @@ func NewQuotaReconcileRepo(pool *pgxpool.Pool) *QuotaReconcileRepo {
 // every UPDATE bumps resource_version, and a reconciler that touched
 // every row on every tick would invalidate concurrent SetQuota callers'
 // optimistic-concurrency tokens for no reason.
+// olderVersionBytesSQL is the bytes object o's older versions store: each
+// AVAILABLE version with a key other than the one the object reads as. A
+// correlated subquery, not a join, so the count over objects stays one per
+// object.
+const olderVersionBytesSQL = `(
+    SELECT COALESCE(sum(v.size_bytes), 0)
+      FROM object_versions v
+     WHERE v.object_id = o.id
+       AND v.state = 'AVAILABLE'
+       AND v.storage_key IS NOT NULL
+       AND v.storage_key IS DISTINCT FROM o.storage_key)`
+
 const reconcileUsageSQL = `
 WITH tenant_live AS (
     -- Tenant quota: every object the tenant owns, across buckets.
     SELECT q.id AS quota_id,
-           COALESCE(sum(o.size_bytes), 0)::bigint AS bytes,
+           COALESCE(sum(o.size_bytes + ` + olderVersionBytesSQL + `), 0)::bigint AS bytes,
            count(o.id)::bigint                    AS cnt
       FROM quotas q
       LEFT JOIN objects o
@@ -74,7 +91,7 @@ bucket_live AS (
     -- Bucket quota: objects reach a bucket through their collection's
     -- bucket_id, so the rollup hops through collections.
     SELECT q.id AS quota_id,
-           COALESCE(sum(o.size_bytes), 0)::bigint AS bytes,
+           COALESCE(sum(o.size_bytes + ` + olderVersionBytesSQL + `), 0)::bigint AS bytes,
            count(o.id)::bigint                    AS cnt
       FROM bucket_quotas q
       LEFT JOIN collections c

@@ -18,13 +18,21 @@ func (r *recordingVersions) OnPromote(_ context.Context, obj VersionedObject) er
 	return nil
 }
 
+// recordingQuota records the bytes of each object charge in sizes and of
+// each version charge in versionSizes.
 type recordingQuota struct {
-	sizes []int64
-	err   error
+	sizes        []int64
+	versionSizes []int64
+	err          error
 }
 
 func (r *recordingQuota) OnObjectPromoted(_ context.Context, _, _ uuid.UUID, size int64) error {
 	r.sizes = append(r.sizes, size)
+	return r.err
+}
+
+func (r *recordingQuota) OnVersionStored(_ context.Context, _, _ uuid.UUID, size int64) error {
+	r.versionSizes = append(r.versionSizes, size)
 	return r.err
 }
 

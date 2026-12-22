@@ -623,6 +623,11 @@ type StateMachine interface {
 // quota — quotas are opt-in. Implementations live in postgres adapters.
 type QuotaUpdater interface {
 	OnObjectPromoted(ctx context.Context, tenantID, objectID uuid.UUID, sizeBytes int64) error
+	// OnVersionStored charges a new version's bytes: a version adds stored
+	// bytes, not an object (ADR-0054).
+	OnVersionStored(ctx context.Context, tenantID, objectID uuid.UUID, sizeBytes int64) error
+	// OnVersionDeleted gives back the bytes of a version deleted on its own.
+	OnVersionDeleted(ctx context.Context, tenantID, objectID uuid.UUID, sizeBytes int64) error
 }
 
 // SetQuotaUpdater attaches the optional usage hook. Wired by main.
@@ -2668,6 +2673,15 @@ func (h *Handler) touchQuota(ctx context.Context, obj Object) {
 		return
 	}
 	LogSideEffect(ctx, EffectQuota, obj.ObjectID, h.quota.OnObjectPromoted(ctx, obj.TenantID, obj.ObjectID, obj.SizeBytes))
+}
+
+// touchVersionQuota charges a new version's bytes after its promote, lossy
+// as touchQuota is and corrected by the same reconciler.
+func (h *Handler) touchVersionQuota(ctx context.Context, obj Object) {
+	if h.quota == nil {
+		return
+	}
+	LogSideEffect(ctx, EffectQuota, obj.ObjectID, h.quota.OnVersionStored(ctx, obj.TenantID, obj.ObjectID, obj.SizeBytes))
 }
 
 func (h *Handler) authorize(
