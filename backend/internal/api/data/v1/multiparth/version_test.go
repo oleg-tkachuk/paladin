@@ -96,14 +96,6 @@ func (f *fakeVersionSM) DiscardVersion(_ context.Context, versionID uuid.UUID, r
 	return nil
 }
 
-// recordingLocks records the versions a default lock was applied to.
-type recordingLocks struct{ versions []uuid.UUID }
-
-func (r *recordingLocks) OnVersionPromoted(_ context.Context, _ objecth.Object, versionID uuid.UUID) error {
-	r.versions = append(r.versions, versionID)
-	return nil
-}
-
 // testTakenObject is the AVAILABLE object whose key a version upload takes.
 var testTakenObject = uuid.MustParse("0190a3b2-7c4d-7e8f-9a0b-aaaaaaaaaaaa")
 
@@ -141,7 +133,7 @@ func TestInitiateToATakenKeyOpensAVersionSession(t *testing.T) {
 		store := &fakeVersionStore{taken: availableAt(testSessionBackend, testSessionBucket)}
 		storage := &fakeStorage{}
 		h := newHandler(takenKeyRepo(true), storage, allow())
-		h.SetVersionSessions(store, &fakeVersionSM{}, nil)
+		h.SetVersionSessions(store, &fakeVersionSM{})
 		sess, err := h.InitiateMultipartUpload(authedCtx(tid), base)
 		if err != nil {
 			t.Fatalf("initiate: %v", err)
@@ -179,7 +171,7 @@ func TestInitiateToATakenKeyOpensAVersionSession(t *testing.T) {
 			storage := &fakeStorage{}
 			h := newHandler(takenKeyRepo(tc.versioning), storage, allow())
 			if tc.wire {
-				h.SetVersionSessions(store, &fakeVersionSM{}, nil)
+				h.SetVersionSessions(store, &fakeVersionSM{})
 			}
 			_, err := h.InitiateMultipartUpload(authedCtx(tid), base)
 			wantCode(t, err, tc.want)
@@ -218,16 +210,16 @@ func versionSessionRepo(tid uuid.UUID) *fakeRepo {
 }
 
 // Completing a version's session records the composite on the version,
-// promotes the version settled in the session's bucket, applies its lock and
-// credits its bytes; the object's own records are left alone.
+// promotes the version settled in the session's bucket and credits its
+// bytes; the object's own records are left alone.
 func TestCompleteAVersionSessionPromotesTheVersion(t *testing.T) {
 	tid := uuid.New()
 	repo := versionSessionRepo(tid)
-	store, sm, locks := &fakeVersionStore{}, &fakeVersionSM{}, &recordingLocks{}
+	store, sm := &fakeVersionStore{}, &fakeVersionSM{}
 	versions, quota := &recordingVersions{}, &recordingQuota{}
 	objects := &fakeSM{}
 	h := NewHandler(repo, &fakeStorage{}, allow(), objects, testTTLPolicy(), testUploadLimits)
-	h.SetVersionSessions(store, sm, locks)
+	h.SetVersionSessions(store, sm)
 	h.SetVersionRecorder(versions)
 	h.SetQuotaUpdater(quota)
 	if _, err := h.CompleteMultipartUpload(authedCtx(tid), CompleteArgs{UploadID: "up-1", Parts: completeParts()}); err != nil {
@@ -241,9 +233,6 @@ func TestCompleteAVersionSessionPromotesTheVersion(t *testing.T) {
 	}
 	if sm.promoted != testSessionVersion || sm.placed == nil || !sm.placed.Settled || sm.placed.Bucket != testSessionBucket {
 		t.Fatalf("promoted %s placed %+v, want the version settled in %s", sm.promoted, sm.placed, testSessionBucket)
-	}
-	if len(locks.versions) != 1 || locks.versions[0] != testSessionVersion {
-		t.Fatalf("default lock applied to %v, want the version", locks.versions)
 	}
 	// A version stores bytes, not another object (ADR-0054).
 	if len(quota.versionSizes) != 1 || quota.versionSizes[0] != testCompletedSize || len(quota.sizes) != 0 {
@@ -279,17 +268,14 @@ func TestCompleteAVersionSessionPastPending(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			store := &fakeVersionStore{recordErr: ErrNotPending, checksum: tc.checksum, checksumErr: tc.checksumErr}
-			sm, locks := &fakeVersionSM{unchanged: true}, &recordingLocks{}
+			sm := &fakeVersionSM{unchanged: true}
 			storage := &fakeStorage{}
 			h := newHandler(versionSessionRepo(tid), storage, allow())
-			h.SetVersionSessions(store, sm, locks)
+			h.SetVersionSessions(store, sm)
 			_, err := h.CompleteMultipartUpload(authedCtx(tid), CompleteArgs{UploadID: "up-1", Parts: completeParts()})
 			if tc.goesOn {
 				if err != nil {
 					t.Fatalf("complete: %v", err)
-				}
-				if len(locks.versions) != 0 {
-					t.Fatal("a retried completion applied the lock again")
 				}
 				return
 			}
@@ -308,7 +294,7 @@ func TestCompleteAVersionSessionDiscardsMismatchedBytes(t *testing.T) {
 	sm := &fakeVersionSM{promoteErr: &statemachine.ContentMismatchError{Field: "size", Want: "1", Got: "2"}}
 	storage := &fakeStorage{}
 	h := newHandler(versionSessionRepo(tid), storage, allow())
-	h.SetVersionSessions(&fakeVersionStore{}, sm, nil)
+	h.SetVersionSessions(&fakeVersionStore{}, sm)
 	_, err := h.CompleteMultipartUpload(authedCtx(tid), CompleteArgs{UploadID: "up-1", Parts: completeParts()})
 	wantCode(t, err, connect.CodeFailedPrecondition)
 	if want := testRowPath(tid, testSessionVersion).String(); len(storage.deleted) != 1 || storage.deleted[0] != want {
@@ -328,7 +314,7 @@ func TestCompleteAVersionSessionRefusedByTheObject(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newHandler(versionSessionRepo(tid), &fakeStorage{}, allow())
-			h.SetVersionSessions(&fakeVersionStore{}, &fakeVersionSM{promoteErr: cause}, nil)
+			h.SetVersionSessions(&fakeVersionStore{}, &fakeVersionSM{promoteErr: cause})
 			_, err := h.CompleteMultipartUpload(authedCtx(tid), CompleteArgs{UploadID: "up-1", Parts: completeParts()})
 			wantCode(t, err, connect.CodeFailedPrecondition)
 		})
@@ -342,7 +328,7 @@ func TestAbortAVersionSessionDiscardsTheVersion(t *testing.T) {
 	repo := versionSessionRepo(tid)
 	objects, sm, storage := &fakeSM{}, &fakeVersionSM{}, &fakeStorage{}
 	h := NewHandler(repo, storage, allow(), objects, testTTLPolicy(), testUploadLimits)
-	h.SetVersionSessions(&fakeVersionStore{}, sm, nil)
+	h.SetVersionSessions(&fakeVersionStore{}, sm)
 	if err := h.AbortMultipartUpload(authedCtx(tid), "up-1", SessionRef{}); err != nil {
 		t.Fatalf("abort: %v", err)
 	}
@@ -418,7 +404,7 @@ func TestInitiateReplaceExisting(t *testing.T) {
 			taken.Tags = tc.tags
 			store := &fakeVersionStore{taken: taken, lock: tc.lock}
 			h := newHandler(takenKeyRepo(tc.versioning), &fakeStorage{}, tc.authz)
-			h.SetVersionSessions(store, &fakeVersionSM{}, nil)
+			h.SetVersionSessions(store, &fakeVersionSM{})
 			_, err := h.InitiateMultipartUpload(authedCtx(tid), base)
 			if tc.want != 0 {
 				wantCode(t, err, tc.want)

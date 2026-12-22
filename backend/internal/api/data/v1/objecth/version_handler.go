@@ -330,22 +330,6 @@ func (h *VersionHandler) OnPromote(ctx context.Context, obj Object) error {
 	return h.applyDefaultLock(ctx, obj.TenantID, versionID, meta)
 }
 
-// OnVersionPromoted is the hook the object handler calls after a new
-// version of obj, versionID, was promoted and made current (ADR-0054): the
-// version row is written by the promote itself, so what is left is the
-// bucket's default retention, as OnPromote applies it to a version it
-// records.
-func (h *VersionHandler) OnVersionPromoted(ctx context.Context, obj Object, versionID uuid.UUID) error {
-	if !h.wired() {
-		return nil
-	}
-	meta, err := h.objects.LookupBucketMeta(ctx, obj.TenantID, obj.Collection, bucketgate.Read) // lock-config read; primary op already gated
-	if err != nil {
-		return fmt.Errorf("on version promoted: lookup meta: %w", err)
-	}
-	return h.applyDefaultLock(ctx, obj.TenantID, versionID, meta)
-}
-
 // applyDefaultLock puts a new version under its bucket's default retention,
 // where the bucket has one and this deployment does object lock.
 func (h *VersionHandler) applyDefaultLock(ctx context.Context, tenantID, versionID uuid.UUID, meta BucketMeta) error {

@@ -149,8 +149,12 @@ ADR-0052 already made the key a recorded value with a single owner and a
      are in: an object's versions share its bucket, and a storage migration
      moves them together (4b).
      A write through a noncurrent version's still-valid URL is not recorded.
-     The default lock and the quota are applied on `CompleteObject` only, as
-     for an object's first promote.
+     The promote puts the version under its bucket's default retention on
+     its own transaction, whichever path promotes it. The quota is charged
+     after a completion's commit; a promote by a storage event or the
+     reconciler is counted by the quota reconciler, which corrects every
+     drift of the counters (a deliberate choice: the counters are lossy
+     everywhere, and one reconciler keeps them true).
    - **2b, multipart uploads.** Multipart initiate to an existing key mints
      a `PENDING` version the same way, and the storage upload is opened at
      the version's key. `multipart_uploads.version_id` names it (migrations

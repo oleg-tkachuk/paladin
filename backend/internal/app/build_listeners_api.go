@@ -273,7 +273,7 @@ func assembleDataMux(ctx context.Context, deps *SharedDeps, shared planeShared) 
 	// A multipart upload to a taken key in a versioned bucket is a new
 	// version of the object there (ADR-0054), as a single upload is.
 	if sessions, ok := repos.Multipart.(multiparth.VersionSessions); ok {
-		mpH.SetVersionSessions(sessions, deps.SM, versionH)
+		mpH.SetVersionSessions(sessions, deps.SM)
 	} else {
 		l.Warn("multipart session store holds no version sessions; a multipart upload to a taken key is refused in every bucket")
 	}

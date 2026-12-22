@@ -308,9 +308,8 @@ type Handler struct {
 	quota    QuotaUpdater    // optional
 	log      *zap.Logger
 	// The new-version path (SetVersionSessions); optional.
-	versionStore    VersionSessions
-	versionSM       VersionStateMachine
-	versionRecorder VersionPromotionRecorder
+	versionStore VersionSessions
+	versionSM    VersionStateMachine
 }
 
 // SetLogger sets where each RPC says how it ended. Unset, nothing is logged.
