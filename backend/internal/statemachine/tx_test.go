@@ -402,8 +402,11 @@ func TestPromoteToAvailableRunsInATransaction(t *testing.T) {
 	}
 }
 
-func TestSoftDeleteAndRestoreRunOnThePool(t *testing.T) {
-	pool := &fakePool{fakeExec: fakeExec{tag: tag("UPDATE 1")}}
+// A soft delete and its delete marker, and a restore and the marker's
+// undoing, each commit on one transaction.
+func TestSoftDeleteAndRestoreRunInATransaction(t *testing.T) {
+	tx := &fakeTx{fakeExec: fakeExec{tag: tag("UPDATE 1")}}
+	pool := &fakePool{fakeExec: fakeExec{tag: tag("UPDATE 1")}, tx: tx}
 	sm := &Transitioner{pool: pool}
 
 	if err := sm.SoftDelete(smCtx, objID, 2); err != nil {
@@ -412,8 +415,11 @@ func TestSoftDeleteAndRestoreRunOnThePool(t *testing.T) {
 	if err := sm.Restore(smCtx, objID); err != nil {
 		t.Fatalf("Restore: %v", err)
 	}
-	if pool.beginCalls != 0 {
-		t.Error("the non-tx wrappers must not open a transaction")
+	if pool.beginCalls != 2 || tx.commitCalls != 2 {
+		t.Fatalf("begin=%d commit=%d, want each on its own transaction", pool.beginCalls, tx.commitCalls)
+	}
+	if len(pool.execs) != 0 {
+		t.Errorf("statements %v ran on the pool, outside a transaction", pool.execs)
 	}
 }
 

@@ -13,7 +13,9 @@ import (
 	"go.uber.org/zap/zapcore"
 	"go.uber.org/zap/zaptest/observer"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/admindomain"
+	"github.com/oleg-tkachuk/paladin/backend/internal/eventtype"
 	"github.com/oleg-tkachuk/paladin/backend/internal/filter/cel"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
 )
@@ -51,12 +53,19 @@ type fakeSoftDeleter struct {
 	err      error // returned by every SoftDelete when set
 }
 
-func (f *fakeSoftDeleter) SoftDelete(_ context.Context, id uuid.UUID, _ int64) error {
+// SoftDeleteInTx records the delete and runs onDeleted on a nil
+// transaction, which a test's event producer records against.
+func (f *fakeSoftDeleter) SoftDeleteInTx(ctx context.Context, id uuid.UUID, _ int64, onDeleted func(context.Context, pgx.Tx) error) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.attempts++
 	if f.err != nil {
 		return f.err
+	}
+	if onDeleted != nil {
+		if err := onDeleted(ctx, nil); err != nil {
+			return err
+		}
 	}
 	f.deleted = append(f.deleted, id)
 	return nil
@@ -183,11 +192,13 @@ func TestLifecycleWorkerSoftDeletesOnlyAvailableMatches(t *testing.T) {
 		{ObjectID: idDeleted, State: string(statemachine.StateDeleted), CreatedAt: time.Now().Add(-72 * time.Hour)},
 	}}
 	sd := &fakeSoftDeleter{}
+	events := &fakeVersionEvents{}
 
 	w := &LifecycleWorker{
 		Buckets:     src,
 		Objects:     objs,
 		SoftDeleter: sd,
+		Events:      events,
 		Now:         time.Now,
 	}
 	if err := w.tick(context.Background()); err != nil {
@@ -197,7 +208,52 @@ func TestLifecycleWorkerSoftDeletesOnlyAvailableMatches(t *testing.T) {
 	if len(sd.deleted) != 1 || sd.deleted[0] != idOld {
 		t.Errorf("expected only idOld deleted, got %+v", sd.deleted)
 	}
+	// The expiry is announced on the delete's transaction, as DeleteObject
+	// announces one.
+	if len(events.events) != 1 {
+		t.Fatalf("events = %+v, want one per expired object", events.events)
+	}
+	evt := events.events[0]
+	p := evt.Payload
+	if evt.Type != eventtype.ObjectDeleted || p[eventtype.PayloadObjectID] != idOld.String() ||
+		p[eventtype.PayloadMode] != eventtype.DeleteModeSoft || p[eventtype.PayloadSource] != objectDeleteSourceLifecycle ||
+		p[payloadRule] != "expire-old" || p[eventtype.PayloadCollection] != "k" {
+		t.Errorf("event %+v, want the expired object's paladin.object.deleted", evt)
+	}
 }
+
+// An expiry whose event cannot be recorded rolls the delete back with it,
+// and the tick reports it.
+func TestLifecycleWorkerExpiryFailsWithItsEvent(t *testing.T) {
+	tenantID := uuid.NewV7()
+	bucket := admindomain.Bucket{
+		BackendID: "primary", BucketName: "paladin-archive",
+		LifecycleRules: []admindomain.LifecycleRule{{
+			ID: "expire-old", Enabled: true, Expiration: &admindomain.LifecycleExpiration{After: time.Hour},
+		}},
+	}
+	src := &fakeBucketSource{
+		buckets:  []LifecycleBucket{{Bucket: bucket, State: openBucketState}},
+		bindings: map[string][]CollectionBinding{"primary/paladin-archive": {{TenantID: tenantID, Collection: "k"}}},
+	}
+	objs := &fakeObjIter{rows: []LifecycleObjectRow{
+		{ObjectID: uuid.NewV7(), State: string(statemachine.StateAvailable), CreatedAt: time.Now().Add(-48 * time.Hour)},
+	}}
+	sd := &fakeSoftDeleter{}
+	w := &LifecycleWorker{Buckets: src, Objects: objs, SoftDeleter: sd, Events: failingEvents{}, Now: time.Now}
+	if err := w.tick(context.Background()); !errors.Is(err, errEventsDown) {
+		t.Fatalf("tick = %v, want the event's failure", err)
+	}
+	if len(sd.deleted) != 0 {
+		t.Fatalf("deleted %v with no event recorded", sd.deleted)
+	}
+}
+
+var errEventsDown = errors.New("outbox down")
+
+type failingEvents struct{}
+
+func (failingEvents) RecordTx(context.Context, pgx.Tx, string, Event) error { return errEventsDown }
 
 // The rule everyone writes first — expire under a prefix — failed to
 // evaluate on every object while the projection lacked `key`, so it expired

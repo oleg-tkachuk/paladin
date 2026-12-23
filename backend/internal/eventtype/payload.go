@@ -20,4 +20,11 @@ const (
 	// What a version event says: the version it is about, from
 	// DeleteObjectVersion, RestoreObjectVersion and a lifecycle expiry alike.
 	PayloadVersionID = "version_id"
+	// What paladin.object.deleted says of the delete: to the trash or for
+	// good, from DeleteObject and a lifecycle expiry alike.
+	PayloadMode = "mode"
 )
+
+// DeleteModeSoft is the mode of a delete that moved the object to the
+// trash.
+const DeleteModeSoft = "soft"

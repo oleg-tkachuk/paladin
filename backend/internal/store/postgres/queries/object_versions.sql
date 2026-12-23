@@ -134,6 +134,19 @@ SELECT current_version_id
 FROM objects
 WHERE id = $1;
 
+-- name: GetBytesVersionID :one
+-- The version that owns the object's bytes: the current one, unless that is
+-- a delete marker (a trashed object), then the AVAILABLE version holding the
+-- object's key. NULL when neither is there.
+SELECT COALESCE(
+           CASE WHEN NOT cv.is_delete_marker THEN cv.id END,
+           (SELECT v.id FROM object_versions v
+             WHERE v.object_id = o.id AND v.storage_key = o.storage_key
+               AND v.state = 'AVAILABLE' AND NOT v.is_delete_marker))::uuid AS version_id
+FROM objects o
+LEFT JOIN object_versions cv ON cv.id = o.current_version_id
+WHERE o.id = $1;
+
 -- name: SetCurrentVersionID :exec
 UPDATE objects
 SET current_version_id = $2

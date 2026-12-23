@@ -3,8 +3,6 @@ package objecth
 import (
 	"context"
 	"sync"
-	"testing"
-	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -12,7 +10,7 @@ import (
 )
 
 // fakeObjectRepo is a minimal Repository stand-in that only implements the
-// methods OnSoftDelete and the restores actually call. Other methods would panic
+// methods the restores actually call. Other methods would panic
 // if invoked — keeps the test honest about what we're exercising.
 type fakeObjectRepo struct {
 	meta BucketMeta
@@ -93,7 +91,7 @@ func (*fakeObjectRepo) LiveCollision(context.Context, uuid.UUID, string, string)
 }
 
 // fakeVersionRepo records inserts + current pointer flips for inspection.
-// fixedList / fixedGet drive the read paths used by UnsetDeleteMarkerCurrent.
+// fixedList / fixedGet drive the read paths a test seeds.
 type fakeVersionRepo struct {
 	mu        sync.Mutex
 	inserted  []ObjectVersion
@@ -126,76 +124,15 @@ func (f *fakeVersionRepo) CurrentVersionID(_ context.Context, objectID uuid.UUID
 	defer f.mu.Unlock()
 	return f.current[objectID], nil
 }
+func (f *fakeVersionRepo) BytesVersionID(ctx context.Context, objectID uuid.UUID) (uuid.UUID, error) {
+	return f.CurrentVersionID(ctx, objectID)
+}
+
 func (f *fakeVersionRepo) SetCurrentVersionID(_ context.Context, objectID, versionID uuid.UUID) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.current[objectID] = versionID
 	return nil
-}
-
-func TestOnSoftDeleteRecordsDeleteMarker(t *testing.T) {
-	repo := &fakeObjectRepo{meta: BucketMeta{VersioningEnabled: true}}
-	vrepo := newFakeVersionRepo()
-	h := NewVersionHandler(repo, vrepo)
-
-	objectID := uuid.NewV7()
-	if err := h.OnSoftDelete(context.Background(), Object{ObjectID: objectID, Collection: "k", Key: "x"}); err != nil {
-		t.Fatal(err)
-	}
-	if len(vrepo.inserted) != 1 || !vrepo.inserted[0].IsDeleteMarker {
-		t.Errorf("expected one delete marker, got %+v", vrepo.inserted)
-	}
-}
-
-func TestUnsetDeleteMarkerCurrentFlipsToPrev(t *testing.T) {
-	repo := &fakeObjectRepo{meta: BucketMeta{VersioningEnabled: true}}
-	vrepo := newFakeVersionRepo()
-	objectID := uuid.NewV7()
-
-	// History (newest first): delete-marker (current), regular v1.
-	regular := ObjectVersion{
-		VersionID: uuid.NewV7(),
-		ObjectID:  objectID,
-		ETag:      "regular",
-		CreatedAt: time.Now().Add(-2 * time.Second),
-	}
-	marker := ObjectVersion{
-		VersionID:      uuid.NewV7(),
-		ObjectID:       objectID,
-		IsDeleteMarker: true,
-		CreatedAt:      time.Now(),
-	}
-	vrepo.inserted = []ObjectVersion{marker, regular}
-	vrepo.fixedList = []ObjectVersion{marker, regular}
-	vrepo.fixedGet = map[uuid.UUID]ObjectVersion{
-		marker.VersionID:  marker,
-		regular.VersionID: regular,
-	}
-	vrepo.current[objectID] = marker.VersionID
-
-	h := NewVersionHandler(repo, vrepo)
-	if err := h.UnsetDeleteMarkerCurrent(context.Background(), Object{ObjectID: objectID, Collection: "k", TenantID: uuid.NewV7()}); err != nil {
-		t.Fatal(err)
-	}
-	if vrepo.current[objectID] != regular.VersionID {
-		t.Errorf("current should flip to regular, got %v", vrepo.current[objectID])
-	}
-}
-
-func TestUnsetDeleteMarkerCurrentNoOpWhenVersioningOff(t *testing.T) {
-	repo := &fakeObjectRepo{meta: BucketMeta{VersioningEnabled: false}}
-	vrepo := newFakeVersionRepo()
-	objectID := uuid.NewV7()
-	vrepo.current[objectID] = uuid.NewV7() // wouldn't matter
-
-	h := NewVersionHandler(repo, vrepo)
-	prior := vrepo.current[objectID]
-	if err := h.UnsetDeleteMarkerCurrent(context.Background(), Object{ObjectID: objectID, Collection: "k"}); err != nil {
-		t.Fatal(err)
-	}
-	if vrepo.current[objectID] != prior {
-		t.Errorf("current should not change with versioning off")
-	}
 }
 
 func (*fakeObjectRepo) TallyObjects(context.Context, TallyObjectsArgs) (ObjectTally, error) {

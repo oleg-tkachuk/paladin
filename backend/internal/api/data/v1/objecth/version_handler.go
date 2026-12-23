@@ -259,8 +259,7 @@ func (h *VersionHandler) versionOf(ctx context.Context, versionID uuid.UUID, par
 
 // ─── Insert (used by promotion paths) ───────────────────────────────────────
 //
-// RecordPromotion writes a version row and makes it current; the soft
-// delete records its delete marker through it. Bucket-versioning gating
+// RecordPromotion writes a version row and makes it current. Bucket-versioning gating
 // happens at the caller layer (only call when the parent bucket has
 // versioning_enabled). An object's first version is recorded by its promote
 // itself (statemachine).
@@ -275,104 +274,6 @@ func (h *VersionHandler) RecordPromotion(ctx context.Context, v ObjectVersion) e
 		return fmt.Errorf("insert version: %w", err)
 	}
 	return h.versions.SetCurrentVersionID(ctx, v.ObjectID, v.VersionID)
-}
-
-// wired reports whether the version hooks have what they need; a deployment
-// without versioning builds none.
-func (h *VersionHandler) wired() bool {
-	return h != nil && h.objects != nil && h.versions != nil
-}
-
-// UnsetDeleteMarkerCurrent walks the version history newest-first; if the
-// current pointer points at a delete-marker, it flips to the most recent
-// non-marker version. No-op when versioning is off, history is empty, or
-// the current pointer already points at a regular version.
-func (h *VersionHandler) UnsetDeleteMarkerCurrent(ctx context.Context, obj Object) error {
-	if !h.wired() {
-		return nil
-	}
-	// None of these reads is best-effort: a restore that went on without one
-	// would leave a visible object whose current version is its delete
-	// marker, and nothing moves the pointer back later.
-	meta, err := h.objects.LookupBucketMeta(ctx, obj.TenantID, obj.Collection, bucketgate.Read) // versioning-config read; primary op already gated
-	if err != nil {
-		return fmt.Errorf("read versioning config: %w", err)
-	}
-	if !meta.VersioningEnabled {
-		return nil
-	}
-	markerID, ok, err := h.currentDeleteMarker(ctx, obj.ObjectID)
-	if err != nil || !ok {
-		return err
-	}
-	// Walk history (newest first, skip the marker) and pick the first
-	// non-marker entry, scanning at most markerScanLimit versions on a
-	// pathological object with many delete markers.
-	page, _, err := h.versions.List(ctx, obj.ObjectID, markerScanLimit, "")
-	if err != nil {
-		return err
-	}
-	// No non-marker history found in the first page clears the pointer: the
-	// object becomes AVAILABLE but with no current version (legacy shape).
-	return h.versions.SetCurrentVersionID(ctx, obj.ObjectID, latestNonMarker(page, markerID))
-}
-
-// markerScanLimit is the most versions a restore scans for one that is not a
-// delete marker.
-const markerScanLimit = 100
-
-// currentDeleteMarker is the object's current version when that is a delete
-// marker. No pointer, or one naming a version that is not there, is no
-// marker; a read that fails is the error.
-func (h *VersionHandler) currentDeleteMarker(ctx context.Context, objectID uuid.UUID) (uuid.UUID, bool, error) {
-	curID, err := h.versions.CurrentVersionID(ctx, objectID)
-	if err != nil {
-		return uuid.Nil(), false, fmt.Errorf("read current version: %w", err)
-	}
-	if curID == uuid.Nil() {
-		return uuid.Nil(), false, nil
-	}
-	cur, err := h.versions.Get(ctx, curID)
-	switch {
-	case errors.Is(err, ErrVersionNotFound):
-		return uuid.Nil(), false, nil
-	case err != nil:
-		return uuid.Nil(), false, fmt.Errorf("read current version %s: %w", curID, err)
-	}
-	return curID, cur.IsDeleteMarker, nil
-}
-
-// latestNonMarker is the newest version of page, newest first, that is
-// neither markerID nor a delete marker; uuid.Nil when there is none.
-func latestNonMarker(page []ObjectVersion, markerID uuid.UUID) uuid.UUID {
-	for _, v := range page {
-		if v.VersionID != markerID && !v.IsDeleteMarker {
-			return v.VersionID
-		}
-	}
-	return uuid.Nil()
-}
-
-// OnSoftDelete records a delete-marker version when the parent bucket has
-// versioning enabled. Combined with the soft-delete state transition, this
-// preserves the AVAILABLE history while hiding the object from default reads.
-func (h *VersionHandler) OnSoftDelete(ctx context.Context, obj Object) error {
-	if !h.wired() {
-		return nil
-	}
-	meta, err := h.objects.LookupBucketMeta(ctx, obj.TenantID, obj.Collection, bucketgate.Read) // versioning-config read; primary op already gated
-	if err != nil {
-		return fmt.Errorf("on soft delete: lookup meta: %w", err)
-	}
-	if !meta.VersioningEnabled {
-		return nil
-	}
-	return h.RecordPromotion(ctx, ObjectVersion{
-		VersionID:      uuid.NewV7(),
-		ObjectID:       obj.ObjectID,
-		IsDeleteMarker: true,
-		ContentType:    obj.ContentType,
-	})
 }
 
 // ─── helpers ────────────────────────────────────────────────────────────────

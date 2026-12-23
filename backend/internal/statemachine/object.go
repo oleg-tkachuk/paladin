@@ -589,12 +589,13 @@ func recordDiscard(ctx context.Context, objectID, tenantID uuid.UUID, path strin
 	}
 }
 
-// SoftDelete moves AVAILABLE → DELETED with optimistic concurrency.
+// SoftDelete moves AVAILABLE → DELETED with optimistic concurrency, and
+// records the delete marker, on one transaction.
 //
 // resourceVersion is the row version the caller last saw; pass 0 to skip
 // the check (use with care — prefer surfacing to the client).
 func (t *Transitioner) SoftDelete(ctx context.Context, objectID uuid.UUID, resourceVersion int64) error {
-	return t.softDelete(ctx, t.pool, objectID, resourceVersion)
+	return t.SoftDeleteInTx(ctx, objectID, resourceVersion, nil)
 }
 
 // SoftDeleteInTx soft-deletes AND runs onDeleted in ONE tx so the caller
@@ -624,12 +625,45 @@ func (t *Transitioner) softDelete(ctx context.Context, exec dbExec, objectID uui
 	if tag.RowsAffected() == 0 {
 		return ErrConflict
 	}
+	return recordDeleteMarker(ctx, exec, objectID)
+}
+
+// recordDeleteMarker records, in a bucket with versioning on, the delete
+// marker of an object just moved to the trash and makes it current, on the
+// soft delete's transaction, whoever deleted it: the RPC, a batch delete or
+// a lifecycle expiry. It used to be written by the RPC alone, after the
+// commit.
+func recordDeleteMarker(ctx context.Context, exec dbExec, objectID uuid.UUID) error {
+	markerID := uuid.NewV7()
+	const record = `
+        INSERT INTO object_versions (id, tenant_id, object_id, is_delete_marker, content_type, created_at)
+        SELECT $2::uuid, o.tenant_id, o.id, true, o.content_type, now()
+          FROM objects o
+          JOIN collections c ON c.id = o.collection_id
+          JOIN buckets b     ON b.id = c.bucket_id
+         WHERE o.id = $1
+           AND b.versioning_enabled
+    `
+	tag, err := exec.Exec(ctx, record, objectID, markerID)
+	if err != nil {
+		return fmt.Errorf("sm: record the delete marker: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return nil
+	}
+	const current = `UPDATE objects SET current_version_id = $2 WHERE id = $1`
+	if _, err := exec.Exec(ctx, current, objectID, markerID); err != nil {
+		return fmt.Errorf("sm: make the delete marker current: %w", err)
+	}
+	logger.FromContext(ctx).Info("recorded the delete marker of an object moved to the trash",
+		zap.String("object_id", objectID.String()), zap.String("version_id", markerID.String()))
 	return nil
 }
 
-// Restore moves DELETED → AVAILABLE.
+// Restore moves DELETED → AVAILABLE and takes the delete marker off the
+// current pointer, on one transaction.
 func (t *Transitioner) Restore(ctx context.Context, objectID uuid.UUID) error {
-	return t.restore(ctx, t.pool, objectID)
+	return t.RestoreInTx(ctx, objectID, nil)
 }
 
 // RestoreInTx restores AND runs onRestored in ONE tx (ADR-0003), same
@@ -654,6 +688,33 @@ func (t *Transitioner) restore(ctx context.Context, exec dbExec, objectID uuid.U
 	}
 	if tag.RowsAffected() == 0 {
 		return ErrNotFound
+	}
+	return unsetDeleteMarker(ctx, exec, objectID)
+}
+
+// unsetDeleteMarker points a restored object whose current version is its
+// delete marker back at the version that owns its bytes, the one it read as
+// before the delete, whoever restores it: the RPC or a batch restore. An
+// object whose bytes no version owns is left with no current version. The
+// marker stays in the history, as a delete did happen.
+func unsetDeleteMarker(ctx context.Context, exec dbExec, objectID uuid.UUID) error {
+	const q = `
+        UPDATE objects o
+           SET current_version_id = (
+                   SELECT v.id FROM object_versions v
+                    WHERE v.object_id = o.id AND v.storage_key = o.storage_key
+                      AND v.state = 'AVAILABLE' AND NOT v.is_delete_marker)
+         WHERE o.id = $1
+           AND EXISTS (SELECT 1 FROM object_versions m
+                        WHERE m.id = o.current_version_id AND m.is_delete_marker)
+    `
+	tag, err := exec.Exec(ctx, q, objectID)
+	if err != nil {
+		return fmt.Errorf("sm: take the delete marker off a restored object: %w", err)
+	}
+	if tag.RowsAffected() > 0 {
+		logger.FromContext(ctx).Info("restored object reads as its bytes' version again",
+			zap.String("object_id", objectID.String()))
 	}
 	return nil
 }

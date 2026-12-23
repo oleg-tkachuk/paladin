@@ -12,6 +12,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
+	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
 )
 
 // The database enforces what a lock means once written; these tests cover the
@@ -48,7 +49,10 @@ func (s *lockRepoStub) GetByVersion(context.Context, uuid.UUID) (ObjectLock, err
 // lockVersionStub supplies the current version the lock attaches to.
 type lockVersionStub struct {
 	current uuid.UUID
-	err     error
+	// bytes is the version owning the bytes when it is not current (a
+	// trashed object's).
+	bytes uuid.UUID
+	err   error
 }
 
 func (s *lockVersionStub) Insert(context.Context, ObjectVersion) error { panic("not used") }
@@ -59,6 +63,12 @@ func (s *lockVersionStub) List(context.Context, uuid.UUID, int32, string) ([]Obj
 	panic("not used")
 }
 func (s *lockVersionStub) CurrentVersionID(context.Context, uuid.UUID) (uuid.UUID, error) {
+	return s.current, s.err
+}
+func (s *lockVersionStub) BytesVersionID(context.Context, uuid.UUID) (uuid.UUID, error) {
+	if s.bytes != uuid.Nil() {
+		return s.bytes, s.err
+	}
 	return s.current, s.err
 }
 func (s *lockVersionStub) SetCurrentVersionID(context.Context, uuid.UUID, uuid.UUID) error {
@@ -332,5 +342,31 @@ func TestUnauthenticatedIsRefusedBeforeAnythingElse(t *testing.T) {
 	}
 	if locks.setRetentionArgs.Mode != "" {
 		t.Error("an unauthenticated request reached the repository")
+	}
+}
+
+// A trashed object reads as its delete marker, which holds no bytes: a lock
+// set or released on it goes to the version that owns its bytes, which the
+// trash keeps.
+func TestALockOnATrashedObjectHoldsItsBytes(t *testing.T) {
+	tenantID := uuid.New()
+	objects := &lockObjectStub{
+		obj:  Object{ObjectID: uuid.New(), TenantID: tenantID, Collection: "docs", Key: "a.pdf", State: statemachine.StateDeleted},
+		meta: BucketMeta{ObjectLockEnabled: true},
+	}
+	bytesVersion := uuid.NewV7()
+	locks := &lockRepoStub{}
+	h := NewLockHandler(objects, &lockVersionStub{current: uuid.NewV7(), bytes: bytesVersion}, locks, &actionRecorder{})
+
+	if _, err := h.SetRetention(lockCtx(tenantID), SetRetentionInput{
+		Collection: "docs", ObjectID: "o", Mode: "GOVERNANCE", RetainUntil: time.Now().Add(time.Hour),
+	}); err != nil {
+		t.Fatalf("SetRetention: %v", err)
+	}
+	if locks.setRetentionArgs.VersionID != bytesVersion {
+		t.Fatalf("lock set on %v, want the version owning the bytes %v", locks.setRetentionArgs.VersionID, bytesVersion)
+	}
+	if _, err := h.SetLegalHold(lockCtx(tenantID), "docs", "o", false); err != nil {
+		t.Fatalf("releasing a hold on a trashed object: %v", err)
 	}
 }

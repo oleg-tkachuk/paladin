@@ -85,8 +85,13 @@ type fakeExec struct {
 
 	execSQL string
 	// execs is every statement Exec ran, in order.
-	execs        []string
-	execArgs     []any
+	execs    []string
+	execArgs []any
+	// allArgs is the arguments of every statement in execs.
+	allArgs [][]any
+	// tagFor answers a statement containing a key with its tag, in place
+	// of tag.
+	tagFor       map[string]pgconn.CommandTag
 	querySQL     string
 	queryArgs    []any
 	execCalls    int
@@ -99,6 +104,12 @@ func (f *fakeExec) Exec(_ context.Context, sql string, args ...any) (pgconn.Comm
 	f.execCalls++
 	f.execSQL, f.execArgs = sql, args
 	f.execs = append(f.execs, sql)
+	f.allArgs = append(f.allArgs, args)
+	for k, t := range f.tagFor {
+		if strings.Contains(sql, k) {
+			return t, f.execErr
+		}
+	}
 	return f.tag, f.execErr
 }
 
@@ -233,15 +244,16 @@ func TestSoftDeleteSucceedsWhenARowMatched(t *testing.T) {
 	if err := sm.softDelete(smCtx, ex, objID, 7); err != nil {
 		t.Fatalf("softDelete: %v", err)
 	}
-	if len(ex.execArgs) != 2 {
-		t.Fatalf("want 2 exec args, got %v", ex.execArgs)
+	update := ex.allArgs[0]
+	if len(update) != 2 {
+		t.Fatalf("want 2 exec args, got %v", update)
 	}
-	if ex.execArgs[0] != objID {
-		t.Errorf("object id arg = %v, want %v", ex.execArgs[0], objID)
+	if update[0] != objID {
+		t.Errorf("object id arg = %v, want %v", update[0], objID)
 	}
 	// The resource version drives the optimistic-concurrency guard.
-	if ex.execArgs[1] != int64(7) {
-		t.Errorf("resourceVersion arg = %v, want 7", ex.execArgs[1])
+	if update[1] != int64(7) {
+		t.Errorf("resourceVersion arg = %v, want 7", update[1])
 	}
 }
 
@@ -264,8 +276,8 @@ func TestSoftDeleteVersionZeroSkipsTheCheck(t *testing.T) {
 	if err := sm.softDelete(smCtx, ex, objID, 0); err != nil {
 		t.Fatalf("softDelete: %v", err)
 	}
-	if ex.execArgs[1] != int64(0) {
-		t.Errorf("version 0 must reach SQL as 0 (the skip sentinel), got %v", ex.execArgs[1])
+	if ex.allArgs[0][1] != int64(0) {
+		t.Errorf("version 0 must reach SQL as 0 (the skip sentinel), got %v", ex.allArgs[0][1])
 	}
 }
 

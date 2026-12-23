@@ -121,6 +121,17 @@ func (r *ObjectVersionRepo) CurrentVersionID(ctx context.Context, objectID uuid.
 	return uuidFrom(id), nil
 }
 
+func (r *ObjectVersionRepo) BytesVersionID(ctx context.Context, objectID uuid.UUID) (uuid.UUID, error) {
+	id, err := r.q.GetBytesVersionID(ctx, pgUUID(objectID))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return uuid.Nil(), nil
+		}
+		return uuid.Nil(), fmt.Errorf("read the version owning object %s's bytes: %w", objectID, err)
+	}
+	return uuidFrom(id), nil
+}
+
 func (r *ObjectVersionRepo) SetCurrentVersionID(ctx context.Context, objectID, versionID uuid.UUID) error {
 	return r.q.SetCurrentVersionID(ctx, pgUUID(objectID), pgUUID(versionID))
 }
