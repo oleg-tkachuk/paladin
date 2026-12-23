@@ -25,18 +25,25 @@ CREATE TRIGGER object_locks_refuse_delete_markers
     BEFORE INSERT OR UPDATE OF version_id ON object_locks
     FOR EACH ROW EXECUTE FUNCTION object_locks_refuse_delete_markers();
 
--- A lock set on a trashed object before this went to its marker. It is
--- carried to the version holding the bytes the marker hid: for the current
--- marker, the version owning the object's key. Which version an older
--- marker hid cannot be told from the rows (a version restore may have moved
--- current before it), so its lock goes to every non-marker version written
--- before it: a lock too many, never one too few. Locks from several markers onto one
--- version merge, and with that version's own lock, so nothing weakens: the
--- stricter mode, the later retain_until, either hold. The marker's row stays
--- (deleting it runs the retention trigger); its hold is lifted below where
--- it was carried, since the purge honours a lock on any version and no RPC
--- reaches a marker's now. A hold with no version to carry it to stays.
--- Its retention, carried as well, lapses on its own.
+-- A lock set on a trashed object before this went to its marker. The lock
+-- of the current marker is carried to the version holding the bytes it hid,
+-- the one owning the object's key, merged with that version's own lock so
+-- nothing weakens: the stricter mode, the later retain_until, either hold.
+-- Which version an older marker hid cannot be told from the rows (a version
+-- restore may have moved current before it), so its lock stays where it is
+-- and no lock is put on bytes it may never have held. It still keeps the
+-- object from a purge, which honours a lock on any version, but not one of
+-- its versions from DeleteObjectVersion or a noncurrent expiry, which honour
+-- only that version's own lock, as before this migration; an operator clears
+-- its hold by hand. The marker's row stays (deleting it runs the retention
+-- trigger); its hold is lifted below where it was carried, since no RPC
+-- reaches a marker's now. Its retention, carried as well, lapses on its own.
+--
+-- This file was narrowed after it merged, which CONVENTIONS.md otherwise
+-- forbids: its first edition carried an older marker's lock to every version
+-- written before it. No release carried that edition, and the one database
+-- that applied it held no locks and no delete markers, so both editions left
+-- it the same.
 WITH carried AS (
     SELECT l.tenant_id, b.id AS version_id,
            CASE WHEN bool_or(l.mode = 'COMPLIANCE') THEN 'COMPLIANCE'::object_lock_mode
@@ -47,9 +54,7 @@ WITH carried AS (
       JOIN object_versions m ON m.id = l.version_id AND m.is_delete_marker
       JOIN objects o         ON o.id = m.object_id
       JOIN object_versions b ON b.object_id = o.id AND b.state = 'AVAILABLE' AND NOT b.is_delete_marker
-                            AND CASE WHEN o.current_version_id = m.id
-                                     THEN b.storage_key = o.storage_key
-                                     ELSE b.created_at < m.created_at END
+                            AND o.current_version_id = m.id AND b.storage_key = o.storage_key
      GROUP BY l.tenant_id, b.id
 )
 INSERT INTO object_locks (tenant_id, version_id, mode, retain_until, legal_hold)
@@ -69,9 +74,7 @@ UPDATE object_locks l SET legal_hold = false, updated_at = now()
        SELECT 1 FROM object_versions b
          JOIN object_locks bl ON bl.version_id = b.id AND bl.legal_hold
         WHERE b.object_id = o.id AND b.state = 'AVAILABLE' AND NOT b.is_delete_marker
-          AND CASE WHEN o.current_version_id = m.id
-                   THEN b.storage_key = o.storage_key
-                   ELSE b.created_at < m.created_at END);
+          AND o.current_version_id = m.id AND b.storage_key = o.storage_key);
 
 -- +goose StatementEnd
 

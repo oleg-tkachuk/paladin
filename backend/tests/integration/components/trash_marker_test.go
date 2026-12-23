@@ -191,12 +191,12 @@ func TestMigrationCarriesAMarkersLockToTheBytes(t *testing.T) {
 	}
 }
 
-// An older marker's lock goes to every version it could have hidden, those
-// written before it, and never to bytes written after: trashed, locked,
-// restored and written again, then trashed and locked again, the first bytes
-// get the first marker's hold and the second bytes only the second marker's
-// retention.
-func TestMigrationCarriesAnOlderMarkersLockToItsOwnBytes(t *testing.T) {
+// An older marker's lock stays on the marker: which version it hid cannot be
+// told, so none of them is locked by it, and the marker keeps its hold. The
+// current marker's lock still reaches the bytes it hid. Trashed, locked,
+// restored and written again, then trashed and locked again: the first bytes
+// get nothing, the second bytes the second marker's retention.
+func TestMigrationLeavesAnOlderMarkersLockInPlace(t *testing.T) {
 	t.Parallel()
 	v := seedVersionedFixture(t)
 	db := stdlib.OpenDBFromPool(v.pool)
@@ -229,25 +229,34 @@ func TestMigrationCarriesAnOlderMarkersLockToItsOwnBytes(t *testing.T) {
 	if err := goose.Up(db, "."); err != nil {
 		t.Fatalf("migrate up: %v", err)
 	}
-	for name, tc := range map[string]struct {
-		version uuid.UUID
-		hold    bool
-		mode    *string
-	}{
-		"the first bytes":  {first, true, nil},
-		"the second bytes": {second, false, ptr("COMPLIANCE")},
-	} {
-		var hold bool
-		var mode *string
-		if err := v.pool.QueryRow(v.ctx, `SELECT legal_hold, mode::text FROM object_locks WHERE version_id = $1`, tc.version).
-			Scan(&hold, &mode); err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		if hold != tc.hold || (mode == nil) != (tc.mode == nil) || (mode != nil && *mode != *tc.mode) {
-			t.Errorf("%s locked hold=%v mode=%v, want hold=%v mode=%v", name, hold, mode, tc.hold, tc.mode)
-		}
+	var firstLocks int
+	if err := v.pool.QueryRow(v.ctx, `SELECT count(*) FROM object_locks WHERE version_id = $1`, first).
+		Scan(&firstLocks); err != nil {
+		t.Fatal(err)
+	}
+	if firstLocks != 0 {
+		t.Errorf("the first bytes hold %d locks, want none: an older marker's lock is not carried", firstLocks)
+	}
+	var markerHold bool
+	if err := v.pool.QueryRow(v.ctx, `SELECT legal_hold FROM object_locks WHERE version_id = $1`, firstMarker).
+		Scan(&markerHold); err != nil {
+		t.Fatal(err)
+	}
+	if !markerHold {
+		t.Error("the older marker lost the hold the migration did not carry")
+	}
+	var mode *string
+	if err := v.pool.QueryRow(v.ctx, `SELECT mode::text FROM object_locks WHERE version_id = $1`, second).
+		Scan(&mode); err != nil {
+		t.Fatal(err)
+	}
+	if mode == nil || *mode != compliance {
+		t.Errorf("the second bytes locked in mode %v, want the current marker's %s", mode, compliance)
 	}
 }
+
+// compliance is the lock mode the migration test carries.
+const compliance = "COMPLIANCE"
 
 // A marker whose bytes no version owns keeps its hold: the migration lifts a
 // hold only where it carried it.
