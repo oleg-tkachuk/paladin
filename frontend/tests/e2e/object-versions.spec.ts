@@ -16,9 +16,15 @@ import {
   softDeleteObject,
 } from "./fixtures/seed";
 import { gotoSettled } from "./fixtures/navigate";
+import { reviewShot } from "./fixtures/screenshots";
 
 /** The RPC the Versions tab lists an object's history with. */
 const LIST_VERSIONS = "/ListObjectVersions";
+/** The RPCs the Versions tab restores and deletes a version with. */
+const RESTORE_VERSION = "/RestoreObjectVersion";
+const DELETE_VERSION = "/DeleteObjectVersion";
+/** The word a version's delete is confirmed with. */
+const DELETE_VERB = "delete";
 
 /** How long a restore takes to leave the trash. */
 const SETTLE_MS = 10_000;
@@ -74,5 +80,67 @@ test.describe("Object version history", () => {
     await expect(dialog).toBeVisible();
     // A version keeps no bytes of its own, so it names no storage key.
     await expect(dialog.getByText("S3 key")).toHaveCount(0);
+  });
+});
+
+test.describe("Object version actions", () => {
+  test("an older version is restored, and the version left behind deleted", async ({
+    page,
+    makeCollection,
+  }) => {
+    await loginAsAdmin(page);
+    const tenantId = await seedAdminTenantID();
+    const bucket = await seedVersionedPhysicalBucket();
+    const { collection } = await makeCollection({ tenantId, bucket });
+    const key = "e2e/versions/notes.txt";
+    await seedObject({ tenantId, collection, key, body: "first\n" });
+    await seedObject({ tenantId, collection, key, body: "second, longer\n" });
+
+    await gotoSettled(
+      page,
+      `${collectionPath(tenantId, collection)}/objects/${encodeURIComponent(key)}`,
+    );
+    await page.getByRole("tab", { name: "Versions" }).click();
+    // The header has its own Download and Delete; the rows are in the tab.
+    const history = page.getByRole("tabpanel", { name: "Versions" });
+    await expect(history.getByRole("button", { name: "Download" })).toHaveCount(
+      2,
+    );
+    await reviewShot(page, "versions-history");
+
+    // The older version is the only one offered a restore.
+    await history.getByRole("button", { name: "Restore" }).click();
+    await reviewShot(page, "versions-restore-confirm");
+    const restored = page.waitForResponse((r) =>
+      r.url().endsWith(RESTORE_VERSION),
+    );
+    await page
+      .getByRole("button", { name: "Restore", exact: true })
+      .last()
+      .click();
+    expect((await restored).ok()).toBe(true);
+
+    // The version just replaced as current is now the older one, and its
+    // delete is typed out before it runs.
+    await expect(history.getByRole("button", { name: "Restore" })).toHaveCount(
+      1,
+    );
+    const deletes = history.getByRole("button", {
+      name: "Delete",
+      exact: true,
+    });
+    // Newest first: the second upload, no longer current.
+    await deletes.first().click();
+    await page.getByRole("textbox", { name: /to confirm/ }).fill(DELETE_VERB);
+    await reviewShot(page, "versions-delete-confirm");
+    const deleted = page.waitForResponse((r) =>
+      r.url().endsWith(DELETE_VERSION),
+    );
+    await page.getByRole("button", { name: "Delete version" }).click();
+    expect((await deleted).ok()).toBe(true);
+
+    // One version is left, the current one: the history has nothing older.
+    await expect(history.getByText("No historical versions yet")).toBeVisible();
+    await reviewShot(page, "versions-after-delete");
   });
 });
