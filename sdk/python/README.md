@@ -454,7 +454,7 @@ with FakePaladin() as fake:
 ```
 
 It serves `ObjectService` (upload, complete, get, lookup, list, download,
-delete), `MultipartUploadService`, `PresignService` (`regenerate_upload_url`,
+delete, and the object version RPCs), `MultipartUploadService`, `PresignService` (`regenerate_upload_url`,
 `presign_download`), `StorageBootstrapService` and `CapabilityService`
 (`issue`, `delegate`, `revoke`, `get`); every other RPC answers
 `UNIMPLEMENTED`. Like the server it refuses a request any of whose strings
@@ -470,7 +470,9 @@ named by the tenant's slug and a completion whose ETag, when given, is not
 the content's; completing a completed object returns it. Like the server it
 holds one object per key: an upload to a key another object holds, in any
 state and the trash included, is refused with `AlreadyExistsError` until a
-`permanent` delete frees it, and `lookup_object` finds an object in any state
+`permanent` delete frees it, unless the object is available and the upload
+sets `replace_existing`, which replaces its bytes, or its collection keeps
+versions, where the upload is the object's new version; and `lookup_object` finds an object in any state
 but deleted. It keeps an upload's metadata and tags. It records the
 checksum an upload completes with — so a download verifies — and answers
 range requests. `ensure_tenant_storage` reports a bucket and collections
@@ -493,9 +495,13 @@ mine = fake.calls("/paladin.data.v1.ObjectService/GetObject", lambda m: m.name =
 expires after `DEFAULT_DOWNLOAD_TTL` (15 minutes) unless the request names a
 TTL up to `MAX_PRESIGN_TTL`, carries `If-Match` when `require_etag_match` is
 set, and answers with the request's `content_disposition`. A pending or
-failed object is `FAILED_PRECONDITION`, an unknown one `NOT_FOUND`. The
-fake keeps no versions, so a `download_object` or `presign_download` that
-names a `version_id` is `NOT_FOUND`.
+failed object is `FAILED_PRECONDITION`, an unknown one `NOT_FOUND`. `set_versioning(collection, True)` has a collection keep versions as a bucket
+with versioning on does: an upload to a taken key adds a version,
+`list_object_versions` pages them newest first, `get_object_version`,
+`restore_object_version` and `delete_object_version` answer as the server
+does, a soft delete records a delete marker, and `download_object` and
+`presign_download` read the version a `version_id` names. A collection
+without versioning records none, and a `version_id` there is `NOT_FOUND`.
 
 Failures are injected on both sides. `fail_rpc(procedure, times, code)` makes
 the next `times` calls of a procedure of a served service answer `code`, with

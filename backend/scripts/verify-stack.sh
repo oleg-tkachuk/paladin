@@ -189,15 +189,25 @@ phase_dev_bootstrap() {
 phase_sdk() {
     echo ">>> [stack] SDK conformance (Go and Python)"
     local dev_tenant=3a823fd4-0b3d-4ce2-a280-93b8d75cc07b claims log
+    # The bucket seaweedfs-setup creates beside the first
+    # (frontend/tests/e2e/docker-compose.test.yaml).
+    local sdk_versioned_bucket=paladin-e2e-versioned sdk_versioned_collection=versioned
     claims=$(jq -nc --arg t "$dev_tenant" \
         '{roles: ["platform.admin"], tenant: $t, tenant_slug: "ui-dev"}')
     JWT=$(mint_session paladin-admin verify-deep "$claims")
     TENANT_ID="$dev_tenant" PALADIN_HOST="$stack_data_url" PALADIN_ADMIN_HOST="$stack_admin_url" \
         BUCKET_ID=paladin-e2e JWT="$JWT" bash frontend/scripts/dev-bootstrap.sh >/dev/null
+    # A second collection, on the stack's second bucket with versioning on,
+    # for the scenarios that keep versions.
+    TENANT_ID="$dev_tenant" PALADIN_HOST="$stack_data_url" PALADIN_ADMIN_HOST="$stack_admin_url" \
+        BUCKET_ID="$sdk_versioned_bucket" COLLECTION="$sdk_versioned_collection" \
+        BUCKET_VERSIONING=true JWT="$JWT" \
+        bash frontend/scripts/dev-bootstrap.sh >/dev/null
     PALADIN_SDK_TOKEN=$(mint_session paladin-data verify-deep-sdk "$claims")
     export PALADIN_SDK_TOKEN
     export PALADIN_SDK_DATA_URL="$stack_data_url"
     export PALADIN_SDK_COLLECTION="tenants/$dev_tenant/collections/default"
+    export PALADIN_SDK_VERSIONED_COLLECTION="tenants/$dev_tenant/collections/$sdk_versioned_collection"
     log=$(mktemp "${TMPDIR:-/tmp}/paladin-sdk.XXXXXX")
     (cd sdk/go && go test -tags=sdkconformance -count=1 -timeout=10m -v ./conformance/...) | tee "$log"
     if grep -q -- '--- SKIP' "$log" || ! grep -q -- '--- PASS: TestScenarios' "$log"; then

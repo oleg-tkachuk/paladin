@@ -28,6 +28,8 @@ TENANT_ID="${TENANT_ID:-3a823fd4-0b3d-4ce2-a280-93b8d75cc07b}"
 BACKEND_ID="${BACKEND_ID:-primary}"
 BUCKET_ID="${BUCKET_ID:-paladin-primary}"
 COLLECTION="${COLLECTION:-default}"
+# BUCKET_VERSIONING=true turns versioning on for the bucket.
+BUCKET_VERSIONING="${BUCKET_VERSIONING:-false}"
 JWT="${JWT:-}"
 
 if [[ -z "$JWT" ]]; then
@@ -192,6 +194,28 @@ patch_collection_policy() {
     fi
 }
 
+# enable_bucket_versioning
+# Turns versioning on for $BUCKET_ID through BucketService/SetVersioning, the
+# one RPC that writes it, with OCC. On again is a no-op.
+enable_bucket_versioning() {
+    local name="storageBackends/$BACKEND_ID/buckets/$BUCKET_ID" rv body resp code
+    rv=$(fetch_resource_version paladin.admin.v1.BucketService/GetBucket "$name")
+    if [[ -z "$rv" ]]; then
+        echo "  ✗ bucket versioning: could not fetch resource_version" >&2
+        return 1
+    fi
+    body=$(jq -nc --arg name "$name" --arg rv "$rv" \
+        '{name: $name, resource_version: $rv, versioning: {enabled: true}}')
+    resp=$(call paladin.admin.v1.BucketService/SetVersioning "$body")
+    code=$(echo "$resp" | jq -r '.code // empty')
+    if [[ -z "$code" ]]; then
+        echo "  ✓ bucket versioning (on)"
+    else
+        echo "  ✗ bucket versioning: $resp" >&2
+        return 1
+    fi
+}
+
 # ─── Run ─────────────────────────────────────────────────────────────────────
 
 echo "─── Bootstrapping dev tenant against $PALADIN_HOST ───"
@@ -211,6 +235,10 @@ ensure "bucket" paladin.admin.v1.BucketService/CreateBucket \
           bucket_id: $b,
           bucket: {display_name: "primary", owner_tenant_id: $tid}}')" \
     "dev-bootstrap-bucket-$BACKEND_ID-$BUCKET_ID-owned-by-$TENANT_ID"
+
+if [[ "$BUCKET_VERSIONING" == true ]]; then
+    enable_bucket_versioning
+fi
 
 ensure "collection" paladin.admin.v1.CollectionService/CreateCollection \
     "$(jq -nc --arg tid "$TENANT_ID" --arg c "$COLLECTION" \

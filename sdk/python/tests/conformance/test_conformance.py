@@ -4,6 +4,7 @@ backend/scripts/verify-stack.sh boots, phase sdk. The Go SDK runs the same
 scenarios against its own fake and the same server.
 
     PALADIN_SDK_DATA_URL=… PALADIN_SDK_TOKEN=… PALADIN_SDK_COLLECTION=… \\
+    PALADIN_SDK_VERSIONED_COLLECTION=… \\
     PALADIN_SDK_CONFORMANCE=1 uv run pytest tests/conformance
 
 Without PALADIN_SDK_CONFORMANCE the live scenarios are skipped, so the
@@ -15,6 +16,7 @@ from __future__ import annotations
 import json
 import os
 import secrets
+import urllib.request
 import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -24,6 +26,7 @@ import pytest
 
 from paladin import (
     CHECKSUM_SHA256,
+    AlreadyExistsError,
     CollectionName,
     Endpoints,
     NotFoundError,
@@ -44,11 +47,14 @@ from paladin.testing import FakePaladin
 
 SCENARIOS = Path(__file__).resolve().parents[3] / "testdata" / "scenarios.json"
 ENABLE = "PALADIN_SDK_CONFORMANCE"
-ENV_URL, ENV_TOKEN, ENV_COLLECTION = (
+ENV_URL, ENV_TOKEN, ENV_COLLECTION, ENV_VERSIONED_COLLECTION = (
     "PALADIN_SDK_DATA_URL",
     "PALADIN_SDK_TOKEN",
     "PALADIN_SDK_COLLECTION",
+    "PALADIN_SDK_VERSIONED_COLLECTION",
 )
+VERSIONED_COLLECTION = "versioned"
+"""The collection the fake keeps versions in."""
 MULTIPART_THRESHOLD = 5 << 20
 MULTIPART_SIZE = 2 * MULTIPART_THRESHOLD + 7
 SMALL_SIZE = 4 << 10
@@ -59,35 +65,73 @@ MISSING_OBJECT = "00000000-0000-4000-8000-000000000000"
 class Env:
     data: object
     collection: CollectionName
+    versioned: CollectionName
+    """A collection on a bucket with versioning on."""
 
 
 @pytest.fixture(scope="module")
 def env() -> Env:
     if not os.environ.get(ENABLE):
         pytest.skip(f"set {ENABLE}=1 and a server to run the conformance scenarios")
-    missing = [v for v in (ENV_URL, ENV_TOKEN, ENV_COLLECTION) if not os.environ.get(v)]
+    missing = [
+        v
+        for v in (ENV_URL, ENV_TOKEN, ENV_COLLECTION, ENV_VERSIONED_COLLECTION)
+        if not os.environ.get(v)
+    ]
     if missing:
         pytest.fail(f"{ENABLE} is set but {', '.join(missing)} are not")
     p = connect(
         Endpoints(data=os.environ[ENV_URL]), token_source=StaticToken(os.environ[ENV_TOKEN])
     )
-    return Env(p.data, CollectionName.parse(os.environ[ENV_COLLECTION]))
+    return Env(
+        p.data,
+        CollectionName.parse(os.environ[ENV_COLLECTION]),
+        CollectionName.parse(os.environ[ENV_VERSIONED_COLLECTION]),
+    )
 
 
 def _key(name: str) -> str:
     return f"sdk-conformance/python/{name}/{uuid.uuid4()}"
 
 
-def _put(e: Env, key: str, body: bytes, threshold: int = 8 << 20):  # type: ignore[no-untyped-def]
+def _put(  # type: ignore[no-untyped-def]
+    e: Env,
+    key: str,
+    body: bytes,
+    threshold: int = 8 << 20,
+    *,
+    collection: CollectionName | None = None,
+    replace: bool = False,
+):
     return upload(
         e.data,  # type: ignore[arg-type]
-        parent=str(e.collection),
+        parent=str(collection or e.collection),
         key=key,
         content_type="application/octet-stream",
         body=body,
         size=len(body),
         multipart_threshold=threshold,
+        replace_existing=replace,
     )
+
+
+def _versions(e: Env, name: str) -> list[object_service_pb2.ObjectVersion]:
+    return list(
+        e.data.object.list_object_versions(  # type: ignore[attr-defined]
+            object_service_pb2.ListObjectVersionsRequest(parent=name)
+        ).versions
+    )
+
+
+def _read_version(e: Env, name: str, version_id: str) -> bytes:
+    resp = e.data.object.download_object(  # type: ignore[attr-defined]
+        object_service_pb2.DownloadObjectRequest(name=name, version_id=version_id)
+    )
+    request = urllib.request.Request(
+        resp.download_url.url, headers=dict(resp.download_url.required_headers)
+    )
+    with urllib.request.urlopen(request) as got:
+        return got.read()
 
 
 def upload_small(e: Env) -> None:
@@ -151,6 +195,41 @@ def idempotent_replay(e: Env) -> None:
     assert again.object.name == first.object.name
 
 
+def replace_existing(e: Env) -> None:
+    key = _key("replace")
+    first = _put(e, key, secrets.token_bytes(SMALL_SIZE))
+    with pytest.raises(AlreadyExistsError):
+        _put(e, key, secrets.token_bytes(SMALL_SIZE))
+    body = secrets.token_bytes(SMALL_SIZE)
+    replaced = _put(e, key, body, replace=True)
+    assert replaced.object_id == first.object_id
+    assert download(e.data, first.name) == body  # type: ignore[arg-type]
+
+
+def versions_kept_and_restored(e: Env) -> None:
+    key = _key("versions")
+    v1, v2 = secrets.token_bytes(SMALL_SIZE), secrets.token_bytes(SMALL_SIZE)
+    _put(e, key, v1, collection=e.versioned)
+    obj = _put(e, key, v2, collection=e.versioned)
+    newest, oldest = _versions(e, obj.name)
+    assert newest.is_current and not oldest.is_current and oldest.has_bytes
+    assert _read_version(e, obj.name, oldest.version_id) == v1
+    restored = e.data.object.restore_object_version(  # type: ignore[attr-defined]
+        object_service_pb2.RestoreObjectVersionRequest(
+            name=oldest.name, resource_version=obj.resource_version
+        )
+    )
+    assert download(e.data, obj.name) == v1  # type: ignore[arg-type]
+    e.data.object.delete_object(  # type: ignore[attr-defined]
+        object_service_pb2.DeleteObjectRequest(
+            name=obj.name, resource_version=restored.resource_version
+        )
+    )
+    marker, *_ = versions = _versions(e, obj.name)
+    assert len(versions) == 3
+    assert marker.is_delete_marker and marker.is_current and not marker.has_bytes
+
+
 def error_names_the_release(e: Env) -> None:
     with pytest.raises(PaladinError) as err:
         e.data.object.get_object(  # type: ignore[attr-defined]
@@ -169,6 +248,8 @@ RUNNERS: dict[str, Callable[[Env], None]] = {
         list_pages,
         not_found_is_typed,
         idempotent_replay,
+        replace_existing,
+        versions_kept_and_restored,
         error_names_the_release,
     )
 }
@@ -186,7 +267,9 @@ def test_scenario(env: Env, name: str) -> None:
 @pytest.fixture(scope="module")
 def fake_env() -> Iterator[Env]:
     with FakePaladin() as fake:
-        yield Env(fake.connect().data, fake.collection())
+        versioned = fake.collection(VERSIONED_COLLECTION)
+        fake.set_versioning(versioned, True)
+        yield Env(fake.connect().data, fake.collection(), versioned)
 
 
 @pytest.mark.parametrize("name", sorted(RUNNERS))
