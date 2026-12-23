@@ -1,4 +1,9 @@
-import { EyeIcon } from "@heroicons/react/24/outline";
+import {
+  ArrowDownTrayIcon,
+  ArrowUturnLeftIcon,
+  EyeIcon,
+  TrashIcon,
+} from "@heroicons/react/24/outline";
 
 import type { ObjectVersion } from "@/gen/paladin/data/v1/object_service_pb";
 import { Card } from "@/components/ui/Card";
@@ -10,16 +15,27 @@ import { cn } from "@/lib/utils";
 import { formatTimestampSeconds, shortId, checksumDisplay } from "./_versions";
 import { Bytes } from "@/components/ui/Bytes";
 
+/** What a version row offers beside View; an absent one is not shown. */
+export interface VersionRowActions {
+  onDownload?: () => void;
+  onRestore?: () => void;
+  onDelete?: () => void;
+  /** Why the delete is not offered for this version; it disables the button. */
+  deleteBlocked?: string;
+}
+
 /**
  * One timeline row in the object version history, extracted from
- * ObjectVersionsTab. Presentational: the parent supplies onView.
+ * ObjectVersionsTab. Presentational: the parent supplies the actions.
  */
 export function VersionRow({
   version,
   onView,
+  actions = {},
 }: {
   version: ObjectVersion;
   onView: () => void;
+  actions?: VersionRowActions;
 }) {
   const dotClass = version.isCurrent ? "bg-success" : "bg-muted-foreground/40";
   return (
@@ -66,6 +82,30 @@ export function VersionRow({
             <EyeIcon className="size-4" />
             View
           </Button>
+          {actions.onDownload ? (
+            <Button variant="outline" size="sm" onClick={actions.onDownload}>
+              <ArrowDownTrayIcon className="size-4" />
+              Download
+            </Button>
+          ) : null}
+          {actions.onRestore ? (
+            <Button variant="outline" size="sm" onClick={actions.onRestore}>
+              <ArrowUturnLeftIcon className="size-4" />
+              Restore
+            </Button>
+          ) : null}
+          {actions.onDelete ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={actions.onDelete}
+              disabled={actions.deleteBlocked !== undefined}
+              title={actions.deleteBlocked}
+            >
+              <TrashIcon className="size-4" />
+              Delete
+            </Button>
+          ) : null}
         </div>
       </div>
     </Card>

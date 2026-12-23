@@ -952,6 +952,12 @@ export async function availableKeysOf(
     .map((o) => o.key);
 }
 
+/** An object's size in bytes, by its canonical name. */
+export async function objectSize(name: string): Promise<bigint> {
+  const client = createClient(ObjectService, dataTransport());
+  return (await client.getObject({ name })).sizeBytes;
+}
+
 /** An object's state, by its canonical name. */
 export async function objectState(name: string): Promise<ObjectState> {
   const client = createClient(ObjectService, dataTransport());

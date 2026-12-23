@@ -25,6 +25,12 @@ import { errorMessage } from "@/hooks/errorContract";
  * that the existing UI didn't expose them either.
  */
 
+/** How an upload treats an object already at its key. */
+export interface UploadOptions {
+  /** Replaces it in an unversioned bucket; a versioned one keeps it anyway. */
+  replaceExisting?: boolean;
+}
+
 export type UploadStatus = "pending" | "uploading" | "completed" | "error";
 
 export type UploadQueueItem = {
@@ -62,6 +68,7 @@ export function useUpload() {
       parentCollection: string,
       tags: Record<string, string> = {},
       keyPrefix = "",
+      options: UploadOptions = {},
     ): Promise<void> => {
       const id = `${file.name}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const initial: UploadQueueItem = {
@@ -93,6 +100,7 @@ export function useUpload() {
             file,
             tags,
             keyPrefix,
+            replaceExisting: options.replaceExisting,
             onProgress: (pct) => update(id, { progress: pct }),
           });
           update(id, { status: "completed", progress: 100, objectName });
@@ -110,6 +118,7 @@ export function useUpload() {
           file,
           tags,
           keyPrefix,
+          replaceExisting: options.replaceExisting,
           idempotencyKey: id,
           onProgress: (pct) => update(id, { progress: pct }),
         });

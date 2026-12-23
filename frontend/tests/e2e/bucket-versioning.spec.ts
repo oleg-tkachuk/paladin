@@ -11,6 +11,7 @@ import { test, expect } from "./fixtures/resources";
 import { loginAsAdmin } from "./fixtures/auth";
 import { bucketState, setBucketVersioning } from "./fixtures/seed";
 import { gotoSettled } from "./fixtures/navigate";
+import { reviewShot } from "./fixtures/screenshots";
 
 // A bucket's one page, under its backend (ADR-0033).
 function versioningURL(backendId: string, bucketId: string): string {
@@ -36,6 +37,9 @@ test.describe("Bucket versioning", () => {
     await expect(save).toBeDisabled({ timeout: 15_000 });
 
     await page.getByRole("switch", { name: /Enable versioning/i }).click();
+    // Turning it on says what it costs, before it is saved.
+    await expect(page.getByRole("note")).toContainText("Usage grows");
+    await reviewShot(page, "bucket-versioning-warning");
     await expect(save).toBeEnabled();
     await save.click();
 

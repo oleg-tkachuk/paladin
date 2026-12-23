@@ -63,7 +63,7 @@ Status vocabulary: **Accepted** (decided + implemented), **Proposed**
 | [0051](0051-an-object-records-the-bucket-its-bytes-are-in.md) | An object records the bucket its bytes are in, and a storage migration moves objects one by one | Accepted |
 | [0052](0052-an-object-row-owns-its-storage-key.md) | An object row owns its storage key | Accepted |
 | [0053](0053-a-share-link-is-a-capability-behind-a-secret-url.md) | A share link is a capability behind a secret URL | Accepted |
-| [0054](0054-every-object-version-owns-its-bytes.md) | Every object version owns its bytes, under a key of its own | Proposed |
+| [0054](0054-every-object-version-owns-its-bytes.md) | Every object version owns its bytes, under a key of its own | Accepted |
 
 The deferred-work register that feeds these decisions is
 [`../../BACKLOG.md`](../../BACKLOG.md); an item graduates from BACKLOG to

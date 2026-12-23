@@ -142,6 +142,10 @@ function putWithProgress(
  *
  * A failed PUT is retried through a URL regenerated for the same object; a
  * retry that meets 412 found the first attempt's bytes stored, and completes.
+ *
+ * An upload to a key already taken makes a new version (ADR-0054): it is
+ * completed under the version UploadObject names, and retried through its
+ * first URL, as RegenerateUploadUrl signs only for an object still PENDING.
  */
 export async function uploadSingle(args: {
   parent: string;
@@ -151,6 +155,8 @@ export async function uploadSingle(args: {
   onProgress: Progress;
   /** The folder the object lands in, ending in its delimiter; none is the root. */
   keyPrefix?: string;
+  /** Replaces an object at the key in an unversioned bucket (ADR-0054). */
+  replaceExisting?: boolean;
 }): Promise<string> {
   const { parent, file } = args;
   const key = uploadKey(args.keyPrefix, file.name);
@@ -167,13 +173,16 @@ export async function uploadSingle(args: {
     externalRef: "",
     transport: PresignTransport.PUT,
     idempotencyKey: args.idempotencyKey,
+    replaceExisting: args.replaceExisting ?? false,
   });
   const url = allocated.uploadUrl;
   if (!url?.url || !allocated.object) {
     throw new Error("UploadObject returned no upload URL");
   }
   const name = allocated.object.name;
+  const versionId = allocated.versionId;
   const regenerate = async (): Promise<PresignedUrl> => {
+    if (versionId) return url;
     const res = await presignClient.regenerateUploadUrl({ name });
     if (!res.uploadUrl?.url) {
       throw new Error("RegenerateUploadUrl returned no upload URL");
@@ -199,6 +208,7 @@ export async function uploadSingle(args: {
     name,
     etag: etag ?? "",
     checksumValue: checksum,
+    versionId,
   });
   return allocated.object.name;
 }
@@ -256,6 +266,8 @@ export async function uploadMultipart(args: {
   onProgress: Progress;
   /** The folder the object lands in, ending in its delimiter; none is the root. */
   keyPrefix?: string;
+  /** Replaces an object at the key in an unversioned bucket (ADR-0054). */
+  replaceExisting?: boolean;
 }): Promise<string> {
   const { parent, file } = args;
   const init = await multipartClient.initiateMultipartUpload({
@@ -265,6 +277,7 @@ export async function uploadMultipart(args: {
     sizeBytes: BigInt(file.size),
     tags: args.tags,
     checksumAlgorithm: ChecksumAlgorithm.SHA256,
+    replaceExisting: args.replaceExisting ?? false,
   });
   const objectName = init.object?.name ?? "";
   if (!objectName || !init.uploadId) {

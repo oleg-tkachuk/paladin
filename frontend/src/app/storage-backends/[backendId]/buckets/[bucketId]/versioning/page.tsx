@@ -6,7 +6,10 @@
 // page is the operator switch + retention option.
 
 import { IconTone } from "@/components/ui/IconChip";
-import { RectangleStackIcon } from "@heroicons/react/24/outline";
+import {
+  ExclamationTriangleIcon,
+  RectangleStackIcon,
+} from "@heroicons/react/24/outline";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -18,6 +21,7 @@ import { Switch } from "@/components/ui/switch";
 import { bucketClient } from "@/lib/connect/client";
 
 import { useBucket } from "../bucket-context";
+import { VERSIONING_STORAGE_WARNING } from "./copy";
 import { errorMessage } from "@/hooks/errorContract";
 
 export default function BucketVersioningPage() {
@@ -90,6 +94,16 @@ export default function BucketVersioningPage() {
             onCheckedChange={setEnabled}
           />
         </div>
+
+        {enabled ? (
+          <div
+            role="note"
+            className="flex items-start gap-2 rounded-md bg-warning/10 p-3 text-sm text-warning"
+          >
+            <ExclamationTriangleIcon className="mt-0.5 size-4 shrink-0" />
+            <p>{VERSIONING_STORAGE_WARNING}</p>
+          </div>
+        ) : null}
 
         <div className="flex items-center justify-between gap-4">
           <div>

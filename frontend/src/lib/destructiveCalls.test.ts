@@ -27,6 +27,8 @@ const LOCAL =
 
 /** "file::callee" → how the console asks before the call. */
 const GUARDED: Record<string, string> = {
+  "components/features/ObjectVersionsTab.tsx::deleteObjectVersion":
+    "ConfirmModal",
   "components/features/buckets/BucketDeleteDialog.tsx::deleteBucket":
     "it is the confirmation",
   "components/features/buckets/BucketGrantsCard.tsx::revokeBucketGrant":
@@ -87,6 +89,8 @@ const IRREVERSIBLE =
 
 /** "file::callee" → the file whose ConfirmModal passes typeToConfirm. */
 const TYPED: Record<string, string> = {
+  "components/features/ObjectVersionsTab.tsx::deleteObjectVersion":
+    "components/features/ObjectVersionsTab.tsx",
   "app/trash/page.tsx::purgeTenant": "app/trash/page.tsx",
   "components/features/buckets/BucketDeleteDialog.tsx::deleteBucket":
     "components/features/buckets/BucketDeleteDialog.tsx",

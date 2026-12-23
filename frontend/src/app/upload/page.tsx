@@ -23,6 +23,8 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { REPLACE_EXISTING_HELP } from "@/components/features/upload/copy";
 import {
   Card,
   CardContent,
@@ -96,6 +98,7 @@ export default function UploadPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [globalTags, setGlobalTags] = useState<Record<string, string>>({});
+  const [replaceExisting, setReplaceExisting] = useState(false);
   const [tagInput, setTagInput] = useState("");
 
   const handleAddTag = useCallback(() => {
@@ -119,10 +122,12 @@ export default function UploadPage() {
     (files: FileList | File[] | null) => {
       if (isLocked || !files) return;
       Array.from(files).forEach((file) => {
-        void uploadFile(file, selectedCollection.trim(), globalTags);
+        void uploadFile(file, selectedCollection.trim(), globalTags, "", {
+          replaceExisting,
+        });
       });
     },
-    [isLocked, selectedCollection, globalTags, uploadFile],
+    [isLocked, selectedCollection, globalTags, replaceExisting, uploadFile],
   );
 
   const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -202,6 +207,25 @@ export default function UploadPage() {
                   </SelectItem>
                 </SelectContent>
               </SelectRoot>
+              <div className="flex items-start gap-2 pt-2">
+                <Checkbox
+                  id="replace-existing"
+                  checked={replaceExisting}
+                  onCheckedChange={(v) => setReplaceExisting(v === true)}
+                  aria-describedby="replace-existing-help"
+                />
+                <div className="space-y-0.5">
+                  <Label htmlFor="replace-existing" className="text-sm">
+                    Replace existing
+                  </Label>
+                  <p
+                    id="replace-existing-help"
+                    className="text-xs text-muted-foreground"
+                  >
+                    {REPLACE_EXISTING_HELP}
+                  </p>
+                </div>
+              </div>
             </CardContent>
           </Card>
 
