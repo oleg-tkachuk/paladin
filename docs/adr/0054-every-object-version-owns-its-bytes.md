@@ -1,7 +1,6 @@
 # ADR-0054: Every object version owns its bytes, under a key of its own
 
-- **Status:** Proposed 2026-12-21. Implements the BACKLOG entry "Object
-  versions keep their own bytes" in the stages below.
+- **Status:** Accepted 2026-12-23. Implemented in the stages below.
 - **Related:** [ADR-0052](0052-an-object-row-owns-its-storage-key.md)
   (amended: key ownership moves from the object row to the version row),
   [ADR-0013](0013-object-lock-retention-and-legal-hold.md) (locks attach to a
@@ -302,12 +301,15 @@ ADR-0052 already made the key a recorded value with a single owner and a
      orphaned by its delete (162); one that pinned none is orphaned by the
      replace, on its transaction.
    - 5d. The console's version history downloads a version, restores it
-     and deletes it, each confirmed; deleting the current version warns that
-     the object reads as the previous one after, and is disabled when there
-     is none. Turning versioning on says that usage grows until a
-     `noncurrent_expiration` rule or a delete removes versions. The upload
-     dialog offers "Replace existing" in an unversioned bucket. The MCP
-     server restores and deletes versions.
+     and deletes it; a restore and a delete are confirmed, and a delete,
+     which nothing undoes, is typed out. Deleting the current version warns
+     that the object reads as the newest remaining one after; the delete is
+     not offered for the last version with bytes, nor for a delete marker,
+     which `RestoreObject` takes back. Turning versioning on says that usage
+     grows until a `noncurrent_expiration` rule or a delete removes
+     versions. The upload page offers "Replace existing". The MCP server
+     restores and deletes versions (`paladin_restore_version`,
+     `paladin_delete_version`). Done.
 
 ## Consequences
 
@@ -324,6 +326,16 @@ ADR-0052 already made the key a recorded value with a single owner and a
   backend cannot reach older versions.
 - `objects.storage_key` is no longer immutable; the invariant is now held
   per version row.
+- An object in the trash holds every version back: none is read or
+  restored until `RestoreObject` brings the object back. Deliberate: the
+  trash is a state of the object, and a version readable from it would let a
+  trashed object go on serving its bytes; a restore from the trash returns
+  the whole history.
+- The quota counters are charged after a commit and corrected by the quota
+  reconciler, not kept exact on every transaction. Deliberate: a promote by
+  a storage event or the reconciler, and a replace's credit, happen off the
+  request's transaction, and one reconciler that sums every version keeps
+  the counters true instead of each path keeping its own.
 
 ## Alternatives considered
 
