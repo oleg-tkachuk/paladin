@@ -155,6 +155,8 @@ export async function uploadSingle(args: {
   onProgress: Progress;
   /** The folder the object lands in, ending in its delimiter; none is the root. */
   keyPrefix?: string;
+  /** Replaces an object at the key in an unversioned bucket (ADR-0054). */
+  replaceExisting?: boolean;
 }): Promise<string> {
   const { parent, file } = args;
   const key = uploadKey(args.keyPrefix, file.name);
@@ -171,6 +173,7 @@ export async function uploadSingle(args: {
     externalRef: "",
     transport: PresignTransport.PUT,
     idempotencyKey: args.idempotencyKey,
+    replaceExisting: args.replaceExisting ?? false,
   });
   const url = allocated.uploadUrl;
   if (!url?.url || !allocated.object) {
@@ -263,6 +266,8 @@ export async function uploadMultipart(args: {
   onProgress: Progress;
   /** The folder the object lands in, ending in its delimiter; none is the root. */
   keyPrefix?: string;
+  /** Replaces an object at the key in an unversioned bucket (ADR-0054). */
+  replaceExisting?: boolean;
 }): Promise<string> {
   const { parent, file } = args;
   const init = await multipartClient.initiateMultipartUpload({
@@ -272,6 +277,7 @@ export async function uploadMultipart(args: {
     sizeBytes: BigInt(file.size),
     tags: args.tags,
     checksumAlgorithm: ChecksumAlgorithm.SHA256,
+    replaceExisting: args.replaceExisting ?? false,
   });
   const objectName = init.object?.name ?? "";
   if (!objectName || !init.uploadId) {

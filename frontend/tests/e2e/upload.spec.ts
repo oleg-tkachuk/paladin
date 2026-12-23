@@ -24,8 +24,11 @@ import { gotoSettled } from "./fixtures/navigate";
 import {
   seedAdminTenantID,
   seedPhysicalBucket,
+  seedObject,
+  objectSize,
   availableKeysOf,
 } from "./fixtures/seed";
+import { reviewShot } from "./fixtures/screenshots";
 
 test.describe("Upload", () => {
   test("the drop zone names the destination it will upload to", async ({
@@ -105,5 +108,42 @@ test.describe("Upload", () => {
         { timeout: 30_000 },
       )
       .toBe(true);
+  });
+});
+
+test.describe("Upload replacing an object", () => {
+  test("with Replace existing, a file at a taken key replaces the object", async ({
+    page,
+    makeCollection,
+  }) => {
+    await loginAsAdmin(page);
+    const tenantId = await seedAdminTenantID();
+    const bucket = await seedPhysicalBucket();
+    const collection = await makeCollection({ tenantId, bucket });
+    const fileName = `e2e-replace-${Date.now().toString(36)}.txt`;
+    const old = await seedObject({
+      tenantId,
+      collection: collection.collection,
+      key: fileName,
+      body: "old\n",
+    });
+    const body = "replaced through the console\n";
+
+    await gotoSettled(page, "/upload");
+    await page.getByRole("combobox").first().click();
+    await page.getByRole("option", { name: collection.displayName }).click();
+    await page.getByRole("checkbox", { name: "Replace existing" }).click();
+    await reviewShot(page, "upload-replace-existing");
+    await page.locator('input[type="file"]').setInputFiles({
+      name: fileName,
+      mimeType: "text/plain",
+      buffer: Buffer.from(body),
+    });
+
+    // The unversioned bucket keeps one object at the key: the replace lands
+    // its bytes on it rather than being refused already_exists.
+    await expect
+      .poll(async () => objectSize(old.name), { timeout: 30_000 })
+      .toBe(BigInt(Buffer.byteLength(body)));
   });
 });

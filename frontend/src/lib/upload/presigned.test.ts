@@ -254,6 +254,7 @@ describe("uploadSingle of a new version", () => {
       tags: {},
       idempotencyKey: "i",
       onProgress: () => {},
+      replaceExisting: true,
     });
     expect(h.completeObject).toHaveBeenCalledWith(
       expect.objectContaining({ name: "objects/o9", versionId: "ver-9" }),
@@ -271,6 +272,34 @@ describe("uploadSingle of a new version", () => {
     });
     expect(h.regenerateUploadUrl).not.toHaveBeenCalled();
     expect(FakeXHR.sent).toEqual([first.url, first.url]);
+  });
+});
+
+// "Replace existing" reaches both upload paths, and is off unless asked.
+describe("replace existing", () => {
+  it.each([
+    ["asked", true, true],
+    ["not asked", undefined, false],
+  ])("is sent when %s", async (_, replaceExisting, want) => {
+    h.uploadObject.mockRejectedValueOnce(new Error("stop"));
+    h.initiateMultipartUpload.mockRejectedValueOnce(new Error("stop"));
+    const args = {
+      parent: "p",
+      file: new File(["x"], "x.bin"),
+      tags: {},
+      onProgress: () => {},
+      replaceExisting,
+    };
+    await expect(
+      uploadSingle({ ...args, idempotencyKey: "i" }),
+    ).rejects.toThrow("stop");
+    await expect(uploadMultipart(args)).rejects.toThrow("stop");
+    expect(h.uploadObject).toHaveBeenLastCalledWith(
+      expect.objectContaining({ replaceExisting: want }),
+    );
+    expect(h.initiateMultipartUpload).toHaveBeenLastCalledWith(
+      expect.objectContaining({ replaceExisting: want }),
+    );
   });
 });
 
