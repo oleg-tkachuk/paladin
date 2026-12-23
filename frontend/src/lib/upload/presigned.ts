@@ -142,6 +142,10 @@ function putWithProgress(
  *
  * A failed PUT is retried through a URL regenerated for the same object; a
  * retry that meets 412 found the first attempt's bytes stored, and completes.
+ *
+ * An upload to a key already taken makes a new version (ADR-0054): it is
+ * completed under the version UploadObject names, and retried through its
+ * first URL, as RegenerateUploadUrl signs only for an object still PENDING.
  */
 export async function uploadSingle(args: {
   parent: string;
@@ -173,7 +177,9 @@ export async function uploadSingle(args: {
     throw new Error("UploadObject returned no upload URL");
   }
   const name = allocated.object.name;
+  const versionId = allocated.versionId;
   const regenerate = async (): Promise<PresignedUrl> => {
+    if (versionId) return url;
     const res = await presignClient.regenerateUploadUrl({ name });
     if (!res.uploadUrl?.url) {
       throw new Error("RegenerateUploadUrl returned no upload URL");
@@ -199,6 +205,7 @@ export async function uploadSingle(args: {
     name,
     etag: etag ?? "",
     checksumValue: checksum,
+    versionId,
   });
   return allocated.object.name;
 }

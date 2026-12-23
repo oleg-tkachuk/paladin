@@ -231,6 +231,49 @@ describe("uploadSingle", () => {
   });
 });
 
+// An upload to a taken key made a version the console never completed: it
+// called CompleteObject for the object, and regenerated the URL for it.
+describe("uploadSingle of a new version", () => {
+  const first = {
+    url: "https://s3/version",
+    method: "PUT",
+    requiredHeaders: {},
+  };
+  beforeEach(() => {
+    h.uploadObject.mockResolvedValue({
+      object: { name: "objects/o9" },
+      uploadUrl: first,
+      versionId: "ver-9",
+    });
+  });
+
+  it("completes the version UploadObject named", async () => {
+    await uploadSingle({
+      parent: "p",
+      file: new File(["x"], "x.bin"),
+      tags: {},
+      idempotencyKey: "i",
+      onProgress: () => {},
+    });
+    expect(h.completeObject).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "objects/o9", versionId: "ver-9" }),
+    );
+  });
+
+  it("retries through the version's own URL, not one for the object", async () => {
+    FakeXHR.answers = [{ status: 503, body: "" }];
+    await uploadSingle({
+      parent: "p",
+      file: new File(["x"], "x.bin"),
+      tags: {},
+      idempotencyKey: "i",
+      onProgress: () => {},
+    });
+    expect(h.regenerateUploadUrl).not.toHaveBeenCalled();
+    expect(FakeXHR.sent).toEqual([first.url, first.url]);
+  });
+});
+
 describe("uploadSingle retries", () => {
   const first = { url: "https://s3/first", method: "PUT", requiredHeaders: {} };
   const fresh = { url: "https://s3/fresh", method: "PUT", requiredHeaders: {} };
