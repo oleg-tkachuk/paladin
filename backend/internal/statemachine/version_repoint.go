@@ -215,7 +215,7 @@ func (t *Transitioner) DeleteVersionInTx(
 			return VersionDeletion{}, fmt.Errorf("sm: set governance bypass: %w", err)
 		}
 	}
-	if out.StorageKey, err = deleteVersionOwingKey(ctx, tx, objectID, versionID); err != nil {
+	if out.StorageKey, err = deleteVersionOwingKey(ctx, tx, objectID, versionID, bypassGovernance); err != nil {
 		return VersionDeletion{}, err
 	}
 	if onDeleted != nil {
@@ -335,13 +335,51 @@ func pointObjectAt(ctx context.Context, exec dbExec, objectID, versionID uuid.UU
 	return nil
 }
 
+// refuseUnderMarkerLock refuses, with ErrVersionLocked, the delete of a
+// version written before a delete marker of the same object that holds a
+// lock still in force: a legal hold, or a retention bypassGovernance does not
+// lift. Such a lock was set on a trashed object before locks went to the
+// version owning its bytes; which version that marker hid cannot be told, so
+// it holds every version written before it (migration 165).
+func refuseUnderMarkerLock(ctx context.Context, exec dbExec, objectID, versionID uuid.UUID, bypassGovernance bool) error {
+	const q = `
+        SELECT m.id::text
+          FROM object_versions v
+          JOIN object_versions m ON m.object_id = v.object_id AND m.is_delete_marker
+                                AND m.created_at > v.created_at
+          JOIN object_locks l    ON l.version_id = m.id
+         WHERE v.id = $1 AND v.object_id = $2
+           AND (l.legal_hold
+                OR (l.retain_until > now() AND (l.mode = 'COMPLIANCE' OR NOT $3::bool)))
+         LIMIT 1
+    `
+	var markerID string
+	err := exec.QueryRow(ctx, q, versionID, objectID, bypassGovernance).Scan(&markerID)
+	if isNoRows(err) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("sm: read the locks of later delete markers: %w", err)
+	}
+	logger.FromContext(ctx).Warn("refused to delete a version a later delete marker's lock holds",
+		zap.String("object_id", objectID.String()), zap.String("version_id", versionID.String()),
+		zap.String("marker_version_id", markerID))
+	return fmt.Errorf("%w: delete marker %s written after it holds a lock", ErrVersionLocked, markerID)
+}
+
 // deleteVersionOwingKey deletes versionID and owes its key, if it has one,
 // to the purge drainer in the bucket its bytes were written to, once no URL
 // can write there any more, announcing nothing: the debt is the one
 // objects_owe_version_keys writes for each version of a deleted object.
 // The key is never one the object still serves: the version holding that
-// one was moved off first. A lock still in force is ErrVersionLocked.
-func deleteVersionOwingKey(ctx context.Context, exec dbExec, objectID, versionID uuid.UUID) (string, error) {
+// one was moved off first. A lock still in force, the version's own or a
+// later delete marker's (refuseUnderMarkerLock), is ErrVersionLocked;
+// bypassGovernance lifts a GOVERNANCE retention of the marker's as the
+// caller's session setting lifts the version's own.
+func deleteVersionOwingKey(ctx context.Context, exec dbExec, objectID, versionID uuid.UUID, bypassGovernance bool) (string, error) {
+	if err := refuseUnderMarkerLock(ctx, exec, objectID, versionID, bypassGovernance); err != nil {
+		return "", err
+	}
 	const owe = `
         INSERT INTO pending_purges
             (tenant_id, object_id, bucket_id, collection_name, path, storage_key,

@@ -112,8 +112,10 @@ type repointTx struct {
 	versionGone bool
 	replacement string // "" is no version to move to
 	deleteErr   error
-	statements  []string
-	commits     int
+	// markerLocked finds a later delete marker holding a lock in force.
+	markerLocked bool
+	statements   []string
+	commits      int
 }
 
 func (tx *repointTx) record(sql string) { tx.statements = append(tx.statements, sql) }
@@ -136,6 +138,14 @@ func (tx *repointTx) QueryRow(_ context.Context, sql string, _ ...any) pgx.Row {
 				return pgx.ErrNoRows
 			}
 			*dest[0].(*uuid.UUID), *dest[1].(*bool), *dest[2].(**string) = tx.version.id, tx.version.marker, tx.version.storageKey
+			return nil
+		})
+	case strings.Contains(sql, "JOIN object_locks l    ON l.version_id = m.id"):
+		return scanFunc(func(dest ...any) error {
+			if !tx.markerLocked {
+				return pgx.ErrNoRows
+			}
+			*dest[0].(*string) = laterMarker
 			return nil
 		})
 	case strings.Contains(sql, "LIMIT 1"):
@@ -325,5 +335,19 @@ func TestDeleteVersionInTxRollsBackWhenItsEventFails(t *testing.T) {
 		func(context.Context, pgx.Tx, VersionDeletion) error { return errors.New("outbox down") })
 	if err == nil || tx.commits != 0 {
 		t.Fatalf("DeleteVersionInTx = %v with %d commits, want an error and none", err, tx.commits)
+	}
+}
+
+// A later delete marker's lock in force refuses the delete before anything is
+// deleted or owed.
+func TestDeleteVersionInTxRefusesAVersionAMarkersLockHolds(t *testing.T) {
+	t.Parallel()
+	tx := &repointTx{object: availableObject(), version: olderVersion(), markerLocked: true}
+	_, err := repointSM(tx).DeleteVersionInTx(smCtx, versionObjectID, tx.version.id, repointRV, false, nil, nil)
+	if !errors.Is(err, ErrVersionLocked) {
+		t.Fatalf("DeleteVersionInTx = %v, want ErrVersionLocked", err)
+	}
+	if tx.indexOf(markDelete) >= 0 || tx.indexOf(markOwe) >= 0 || tx.commits != 0 {
+		t.Errorf("statements %v, commits %d; want nothing deleted, owed or committed", tx.statements, tx.commits)
 	}
 }

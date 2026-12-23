@@ -11,9 +11,9 @@
 - Migration 165 moves a lock already on an object's current delete marker
   to the version owning the object's key, merged so none weakens, and lifts
   the marker's legal hold. A lock on an older marker stays where it is,
-  since which version it hid cannot be told: it keeps the object out of the
-  purge until an operator clears that hold in `object_locks` by hand, but,
-  as before, does not stop `DeleteObjectVersion` or a noncurrent expiry
-  from removing one of the object's versions. List
+  since which version it hid cannot be told: until an operator clears that
+  hold in `object_locks` by hand, it keeps the object out of the purge, and
+  `DeleteObjectVersion` and a noncurrent expiry refuse every version written
+  before the marker. List
   `object_locks` on delete markers before the upgrade to see which objects
   it touches.

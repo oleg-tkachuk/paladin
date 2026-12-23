@@ -376,7 +376,7 @@ SELECT o.id, o.path, o.state, o.content_type, o.size_bytes, o.external_ref,
        v.id AS version_id, v.size_bytes AS version_size_bytes
 FROM objects o
 JOIN LATERAL (
-    SELECT w.id, w.size_bytes, w.noncurrent_since,
+    SELECT w.id, w.size_bytes, w.noncurrent_since, w.created_at,
            row_number() OVER (ORDER BY w.created_at DESC, w.id DESC) AS newest_rank
     FROM object_versions w
     WHERE w.object_id = o.id
@@ -393,6 +393,13 @@ WHERE o.tenant_id = $3
   AND NOT EXISTS (SELECT 1 FROM object_locks l
                    WHERE l.version_id = v.id
                      AND (l.legal_hold OR l.retain_until > now()))
+  -- A later delete marker's lock holds every version written before it
+  -- (migration 165), so the expiry leaves those versions too.
+  AND NOT EXISTS (SELECT 1 FROM object_versions m
+                    JOIN object_locks ml ON ml.version_id = m.id
+                   WHERE m.object_id = o.id AND m.is_delete_marker
+                     AND m.created_at > v.created_at
+                     AND (ml.legal_hold OR ml.retain_until > now()))
   AND ($5::uuid IS NULL
        OR (o.id, v.id) < ($5::uuid, $6::uuid))
 ORDER BY o.id DESC, v.id DESC

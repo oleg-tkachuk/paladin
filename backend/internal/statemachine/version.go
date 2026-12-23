@@ -266,7 +266,7 @@ func lockByBucketDefault(ctx context.Context, exec dbExec, objectID, versionID u
 // made before the object had one, served the same bytes and are orphaned
 // here, on the change, rather than at their next redemption.
 func (t *Transitioner) replace(ctx context.Context, tx pgx.Tx, r *ReplacedVersion) error {
-	if _, err := deleteVersionOwingKey(ctx, tx, r.ObjectID, r.VersionID); err != nil {
+	if _, err := deleteVersionOwingKey(ctx, tx, r.ObjectID, r.VersionID, false); err != nil {
 		return err
 	}
 	const orphanUnpinned = `

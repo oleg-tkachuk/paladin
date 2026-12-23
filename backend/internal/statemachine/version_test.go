@@ -31,10 +31,12 @@ type versionFixture struct {
 	anchorBucket string
 	// replaces marks a replacing upload; replacedMissing finds no version
 	// holding the object's bytes; locked refuses the replaced version's
-	// delete as a lock in force does.
+	// delete as a lock in force does; markerLocked finds a later delete
+	// marker holding a lock in force.
 	replaces        bool
 	replacedMissing bool
 	locked          bool
+	markerLocked    bool
 	// versioned is the bucket's versioning, read at the promote.
 	versioned bool
 }
@@ -54,6 +56,8 @@ const (
 	// replacedSize and replacedKey are the replaced version's bytes.
 	replacedSize int64 = 7
 	replacedKey        = "t/_old/report.txt"
+	// laterMarker is the delete marker whose lock holds the replaced version.
+	laterMarker = "01990000-0000-7000-8000-000000000010"
 )
 
 // pendingVersion is a PENDING version of an AVAILABLE object, signed in the
@@ -101,6 +105,14 @@ func (tx *versionTx) QueryRow(_ context.Context, sql string, _ ...any) pgx.Row {
 			*dest[1].(*uuid.UUID) = replacedVersion
 			*dest[2].(*int64) = replacedSize
 			*dest[3].(*string) = replacedKey
+			return nil
+		})
+	case strings.Contains(sql, "JOIN object_locks l    ON l.version_id = m.id"):
+		return scanFunc(func(dest ...any) error {
+			if !tx.f.markerLocked {
+				return pgx.ErrNoRows
+			}
+			*dest[0].(*string) = laterMarker
 			return nil
 		})
 	case strings.Contains(sql, "DELETE FROM object_versions WHERE id = $1 AND object_id = $2"):
@@ -202,6 +214,7 @@ func TestPromoteVersionReplaces(t *testing.T) {
 		{name: "no version holds the bytes", mutate: func(f *versionFixture) { f.replacedMissing = true }},
 		{name: "versioning was turned on since", mutate: func(f *versionFixture) { f.versioned = true }},
 		{name: "the current version is locked", mutate: func(f *versionFixture) { f.locked = true }, wantErr: ErrVersionLocked},
+		{name: "a later delete marker's lock holds it", mutate: func(f *versionFixture) { f.markerLocked = true }, wantErr: ErrVersionLocked},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -32,9 +32,9 @@ CREATE TRIGGER object_locks_refuse_delete_markers
 -- Which version an older marker hid cannot be told from the rows (a version
 -- restore may have moved current before it), so its lock stays where it is
 -- and no lock is put on bytes it may never have held. It still keeps the
--- object from a purge, which honours a lock on any version, but not one of
--- its versions from DeleteObjectVersion or a noncurrent expiry, which honour
--- only that version's own lock, as before this migration; an operator clears
+-- object from a purge, which honours a lock on any version, and every
+-- version written before the marker from DeleteObjectVersion and a
+-- noncurrent expiry, which honour a later marker's lock; an operator clears
 -- its hold by hand. The marker's row stays (deleting it runs the retention
 -- trigger); its hold is lifted below where it was carried, since no RPC
 -- reaches a marker's now. Its retention, carried as well, lapses on its own.
