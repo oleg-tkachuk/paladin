@@ -1,4 +1,4 @@
-## Unreleased — every soft delete records its delete marker
+## release/v0.9.0 — every soft delete records its delete marker
 
 - In a versioned bucket, a soft delete by a batch operation or a lifecycle
   expiry now records the delete marker, as `DeleteObject` did, and a batch

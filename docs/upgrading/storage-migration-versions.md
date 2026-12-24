@@ -1,4 +1,4 @@
-## Unreleased — a storage migration moves every version
+## release/v0.9.0 — a storage migration moves every version
 
 - A storage migration now copies the bytes of each object's older versions
   with the object's, verifies them, and deletes their source copies at the

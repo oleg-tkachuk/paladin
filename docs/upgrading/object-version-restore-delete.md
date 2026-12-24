@@ -1,4 +1,4 @@
-## sdk/python/v0.162.0, sdk/go/v0.162.0 — a version can be made current again or deleted
+## release/v0.9.0, sdk/python/v0.162.0, sdk/go/v0.162.0 — a version can be made current again or deleted
 
 - `RestoreObjectVersion` makes a version with bytes (`has_bytes`) the
   object's current one again: a download with no `version_id` then serves

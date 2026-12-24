@@ -1,4 +1,4 @@
-## Unreleased — quotas count every version's bytes
+## release/v0.9.0 — quotas count every version's bytes
 
 - A tenant's and a bucket's `usage_total_bytes` now sum the bytes of every
   version with bytes of each object outside the trash, not only the current

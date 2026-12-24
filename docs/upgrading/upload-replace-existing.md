@@ -1,4 +1,4 @@
-## Unreleased — an upload can replace an object in a bucket without versioning
+## release/v0.9.0 — an upload can replace an object in a bucket without versioning
 
 - `UploadObjectRequest.replace_existing` and
   `InitiateMultipartUploadRequest.replace_existing` (new) replace the

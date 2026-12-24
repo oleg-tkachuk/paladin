@@ -1,4 +1,4 @@
-## Unreleased — a share link serves its version through an overwrite
+## release/v0.9.0 — a share link serves its version through an overwrite
 
 - A share link made on an object in a versioned bucket keeps serving the
   version it was made on after the object is written again or another
