@@ -148,7 +148,7 @@ func (r *RefreshTokenRepo) PurgeExpired(ctx context.Context, olderThan time.Time
 }
 
 func (r *RefreshTokenRepo) ListOAuthGrants(ctx context.Context, userID uuid.UUID, now time.Time, includeInactive bool) ([]authstore.UserOAuthGrant, error) {
-	rows, err := r.q.ListOAuthGrantsForUser(ctx, includeInactive, pgTS(now), pgUUID(userID))
+	rows, err := r.q.ListOAuthGrantsForUser(ctx, pgUUID(userID), includeInactive, pgTS(now))
 	if err != nil {
 		return nil, err
 	}
