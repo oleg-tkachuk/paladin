@@ -244,7 +244,8 @@ func isDefaultOverlap(err error) bool {
 // the DEFAULT rows that block it into place first. Steps, in one transaction so
 // a failure leaves DEFAULT untouched:
 //
-//  1. Build the partition as a STANDALONE table (LIKE parent) — plain, so it
+//  1. Build the partition as a STANDALONE table (LIKE parent, with the CHECKs
+//     ATTACH requires it to have already) — plain, so it
 //     can hold rows before it becomes a partition.
 //  2. Relocate the overlapping rows out of DEFAULT into it (DELETE … RETURNING
 //     → INSERT).
@@ -265,7 +266,7 @@ func (m *PartitionMaintainer) recoverDefaultOverlap(ctx context.Context, spec Pa
 	hi := d.to.Format("2006-01-02")
 
 	if _, err := tx.Exec(ctx, fmt.Sprintf(
-		`CREATE TABLE IF NOT EXISTS %s (LIKE %s INCLUDING DEFAULTS)`, newPart, parent)); err != nil {
+		`CREATE TABLE IF NOT EXISTS %s (LIKE %s INCLUDING DEFAULTS INCLUDING CONSTRAINTS)`, newPart, parent)); err != nil {
 		return fmt.Errorf("create standalone %s: %w", d.name, err)
 	}
 	if _, err := tx.Exec(ctx, fmt.Sprintf(
