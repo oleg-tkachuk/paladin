@@ -38,6 +38,18 @@ service PolicyService {
   rpc ListPolicyVersions(ListPolicyVersionsRequest) returns (ListPolicyVersionsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // ReplayPolicy evaluates a candidate policy for one layer against recorded
+  // authorization decisions (ADR-0055) and reports the calls whose answer
+  // would change from what the policy stored now gives. Stores nothing.
+  //
+  // Needs InspectPolicy and ReadAuditLog on the tenant; a bucket's layer
+  // needs platform.admin. FAILED_PRECONDITION while the server does not record
+  // decisions (features.authz_decision_log), INVALID_ARGUMENT for a candidate
+  // that does not compile, RESOURCE_EXHAUSTED while as many replays run as
+  // the server allows, DEADLINE_EXCEEDED for an interval too long to finish.
+  rpc ReplayPolicy(ReplayPolicyRequest) returns (ReplayPolicyResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 message ValidateRequest {
@@ -135,4 +147,117 @@ message PolicyVersion {
   // tenant whose policy it wrote. Absent with written_by, and for a version
   // written before the server recorded it.
   optional string written_by_tenant_id = 5;
+}
+
+message ReplayPolicyRequest {
+  // The layer the candidate replaces: tenants/{id},
+  // tenants/{id}/collections/{name} or storageBackends/{id}/buckets/{name}.
+  string resource_name = 1 [(buf.validate.field).string.min_len = 1];
+  // The candidate text. Empty replays clearing the layer.
+  string cedar_policy = 2;
+  // The interval, widened to whole hours. Unset: the 7 days before end_time,
+  // and now.
+  google.protobuf.Timestamp start_time = 3;
+  google.protobuf.Timestamp end_time = 4;
+}
+
+message ReplayPolicyResponse {
+  // Newly denied calls first, then by calls, most first.
+  repeated PolicyChange changes = 1;
+  // What the answer rests on. A replay that found no change because it saw
+  // little is not a safe one.
+  ReplayCoverage coverage = 2;
+  // Schema findings on the candidate, as Validate returns them.
+  repeated PolicyDiagnostic diagnostics = 3;
+  // Changes left out of changes, which is capped.
+  int32 truncated_changes = 4;
+}
+
+enum PolicyChangeKind {
+  POLICY_CHANGE_KIND_UNSPECIFIED = 0;
+  POLICY_CHANGE_KIND_NEWLY_DENIED = 1;
+  POLICY_CHANGE_KIND_NEWLY_ALLOWED = 2;
+}
+
+// PolicyChange is one principal's calls of one action on one collection that
+// the candidate answers differently.
+message PolicyChange {
+  PolicyChangeKind kind = 1;
+  // The tenant whose resources were called.
+  string tenant_id = 2;
+  string principal_subject = 3;
+  string principal_kind = 4;
+  string action = 5;
+  // Empty for a call on the tenant itself.
+  string collection = 6;
+  // Every such call in the interval, whether its answer changes or not.
+  int64 calls = 7;
+  // Of the inputs recorded of those calls, how many were replayed and how
+  // many of them changed this way. Fewer changed than replayed: it depends on more
+  // than the principal, action and collection.
+  int32 inputs_replayed = 8;
+  int32 inputs_changed = 9;
+  // When a changed call was last seen.
+  google.protobuf.Timestamp last_seen = 10;
+  repeated PolicyStatementRef decided_by = 11;
+  // At most 3 of the changed calls, newest first.
+  repeated ReplayExample examples = 12;
+}
+
+// PolicyStatementRef is a statement responsible for a change.
+message PolicyStatementRef {
+  // Resource name owning the layer, or "built-in" for the platform's own.
+  string source = 1;
+  // Where the statement starts in the layer's text, from 1.
+  int32 line = 2;
+  string cedar_policy = 3;
+  // Set when the statement failed to evaluate, which denies the call.
+  string error = 4;
+  // The statement decided under the stored policy and no longer does: a
+  // permit that does not match any more, a forbid that is gone. Otherwise it
+  // decides under the candidate.
+  bool stored = 5;
+}
+
+// ReplayExample is one recorded call.
+message ReplayExample {
+  // The object's key; empty for a call on no object.
+  string key = 1;
+  string object_id = 2;
+  string client_ip = 3;
+  // As they were at the call.
+  string principal_tenant_id = 4;
+  repeated string principal_roles = 5;
+  google.protobuf.Timestamp last_seen = 6;
+}
+
+// ReplayCoverage is what a replay rests on.
+message ReplayCoverage {
+  // The hour of the earliest decision recorded in the interval. Unset: none.
+  google.protobuf.Timestamp recorded_from = 1;
+  // Decisions recorded in the interval that the layer governs.
+  int64 calls = 2;
+  // Decisions lost in the interval: the tenant's, and those lost without
+  // knowing whose they were. Not only ones the layer governs.
+  int64 calls_not_recorded = 3;
+  // Hours of the interval in which a role of the server did not record.
+  int32 hours_without_recording = 4;
+  // Principal, action, collection and answer combinations among calls, and
+  // how many of them no input was replayed of.
+  int32 groups = 5;
+  int32 groups_not_replayed = 6;
+  int32 inputs_replayed = 7;
+  // Inputs that cannot tell: the answer depends on the time of day within the
+  // input's calls, or the input was recorded by a version that knew less.
+  int32 inputs_undetermined = 8;
+  // Groups left out since their collection does not exist now, so there is
+  // no policy to compare with. Counted in groups_not_replayed too.
+  int32 groups_without_collection = 9;
+  // Inputs decided by the very policy stored now that the replay answers
+  // differently. Anything but 0 is a fault in the server: do not rely on the
+  // report.
+  int32 inputs_unfaithful = 10;
+  // The candidate reads attributes of single objects, so listings would also
+  // leave out objects, which a replay does not show.
+  bool filters_listings = 11;
 }

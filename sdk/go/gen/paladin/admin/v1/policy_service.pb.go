@@ -25,6 +25,55 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type PolicyChangeKind int32
+
+const (
+	PolicyChangeKind_POLICY_CHANGE_KIND_UNSPECIFIED   PolicyChangeKind = 0
+	PolicyChangeKind_POLICY_CHANGE_KIND_NEWLY_DENIED  PolicyChangeKind = 1
+	PolicyChangeKind_POLICY_CHANGE_KIND_NEWLY_ALLOWED PolicyChangeKind = 2
+)
+
+// Enum value maps for PolicyChangeKind.
+var (
+	PolicyChangeKind_name = map[int32]string{
+		0: "POLICY_CHANGE_KIND_UNSPECIFIED",
+		1: "POLICY_CHANGE_KIND_NEWLY_DENIED",
+		2: "POLICY_CHANGE_KIND_NEWLY_ALLOWED",
+	}
+	PolicyChangeKind_value = map[string]int32{
+		"POLICY_CHANGE_KIND_UNSPECIFIED":   0,
+		"POLICY_CHANGE_KIND_NEWLY_DENIED":  1,
+		"POLICY_CHANGE_KIND_NEWLY_ALLOWED": 2,
+	}
+)
+
+func (x PolicyChangeKind) Enum() *PolicyChangeKind {
+	p := new(PolicyChangeKind)
+	*p = x
+	return p
+}
+
+func (x PolicyChangeKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PolicyChangeKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_paladin_admin_v1_policy_service_proto_enumTypes[0].Descriptor()
+}
+
+func (PolicyChangeKind) Type() protoreflect.EnumType {
+	return &file_paladin_admin_v1_policy_service_proto_enumTypes[0]
+}
+
+func (x PolicyChangeKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PolicyChangeKind.Descriptor instead.
+func (PolicyChangeKind) EnumDescriptor() ([]byte, []int) {
+	return file_paladin_admin_v1_policy_service_proto_rawDescGZIP(), []int{0}
+}
+
 type ValidateRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	CedarPolicy   string                 `protobuf:"bytes,1,opt,name=cedar_policy,json=cedarPolicy,proto3" json:"cedar_policy,omitempty"`
@@ -709,6 +758,605 @@ func (x *PolicyVersion) GetWrittenByTenantId() string {
 	return ""
 }
 
+type ReplayPolicyRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The layer the candidate replaces: tenants/{id},
+	// tenants/{id}/collections/{name} or storageBackends/{id}/buckets/{name}.
+	ResourceName string `protobuf:"bytes,1,opt,name=resource_name,json=resourceName,proto3" json:"resource_name,omitempty"`
+	// The candidate text. Empty replays clearing the layer.
+	CedarPolicy string `protobuf:"bytes,2,opt,name=cedar_policy,json=cedarPolicy,proto3" json:"cedar_policy,omitempty"`
+	// The interval, widened to whole hours. Unset: the 7 days before end_time,
+	// and now.
+	StartTime     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
+	EndTime       *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReplayPolicyRequest) Reset() {
+	*x = ReplayPolicyRequest{}
+	mi := &file_paladin_admin_v1_policy_service_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReplayPolicyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReplayPolicyRequest) ProtoMessage() {}
+
+func (x *ReplayPolicyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_paladin_admin_v1_policy_service_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReplayPolicyRequest.ProtoReflect.Descriptor instead.
+func (*ReplayPolicyRequest) Descriptor() ([]byte, []int) {
+	return file_paladin_admin_v1_policy_service_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ReplayPolicyRequest) GetResourceName() string {
+	if x != nil {
+		return x.ResourceName
+	}
+	return ""
+}
+
+func (x *ReplayPolicyRequest) GetCedarPolicy() string {
+	if x != nil {
+		return x.CedarPolicy
+	}
+	return ""
+}
+
+func (x *ReplayPolicyRequest) GetStartTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartTime
+	}
+	return nil
+}
+
+func (x *ReplayPolicyRequest) GetEndTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndTime
+	}
+	return nil
+}
+
+type ReplayPolicyResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Newly denied calls first, then by calls, most first.
+	Changes []*PolicyChange `protobuf:"bytes,1,rep,name=changes,proto3" json:"changes,omitempty"`
+	// What the answer rests on. A replay that found no change because it saw
+	// little is not a safe one.
+	Coverage *ReplayCoverage `protobuf:"bytes,2,opt,name=coverage,proto3" json:"coverage,omitempty"`
+	// Schema findings on the candidate, as Validate returns them.
+	Diagnostics []*PolicyDiagnostic `protobuf:"bytes,3,rep,name=diagnostics,proto3" json:"diagnostics,omitempty"`
+	// Changes left out of changes, which is capped.
+	TruncatedChanges int32 `protobuf:"varint,4,opt,name=truncated_changes,json=truncatedChanges,proto3" json:"truncated_changes,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ReplayPolicyResponse) Reset() {
+	*x = ReplayPolicyResponse{}
+	mi := &file_paladin_admin_v1_policy_service_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReplayPolicyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReplayPolicyResponse) ProtoMessage() {}
+
+func (x *ReplayPolicyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_paladin_admin_v1_policy_service_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReplayPolicyResponse.ProtoReflect.Descriptor instead.
+func (*ReplayPolicyResponse) Descriptor() ([]byte, []int) {
+	return file_paladin_admin_v1_policy_service_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ReplayPolicyResponse) GetChanges() []*PolicyChange {
+	if x != nil {
+		return x.Changes
+	}
+	return nil
+}
+
+func (x *ReplayPolicyResponse) GetCoverage() *ReplayCoverage {
+	if x != nil {
+		return x.Coverage
+	}
+	return nil
+}
+
+func (x *ReplayPolicyResponse) GetDiagnostics() []*PolicyDiagnostic {
+	if x != nil {
+		return x.Diagnostics
+	}
+	return nil
+}
+
+func (x *ReplayPolicyResponse) GetTruncatedChanges() int32 {
+	if x != nil {
+		return x.TruncatedChanges
+	}
+	return 0
+}
+
+// PolicyChange is one principal's calls of one action on one collection that
+// the candidate answers differently.
+type PolicyChange struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Kind  PolicyChangeKind       `protobuf:"varint,1,opt,name=kind,proto3,enum=paladin.admin.v1.PolicyChangeKind" json:"kind,omitempty"`
+	// The tenant whose resources were called.
+	TenantId         string `protobuf:"bytes,2,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	PrincipalSubject string `protobuf:"bytes,3,opt,name=principal_subject,json=principalSubject,proto3" json:"principal_subject,omitempty"`
+	PrincipalKind    string `protobuf:"bytes,4,opt,name=principal_kind,json=principalKind,proto3" json:"principal_kind,omitempty"`
+	Action           string `protobuf:"bytes,5,opt,name=action,proto3" json:"action,omitempty"`
+	// Empty for a call on the tenant itself.
+	Collection string `protobuf:"bytes,6,opt,name=collection,proto3" json:"collection,omitempty"`
+	// Every such call in the interval, whether its answer changes or not.
+	Calls int64 `protobuf:"varint,7,opt,name=calls,proto3" json:"calls,omitempty"`
+	// Of the inputs recorded of those calls, how many were replayed and how
+	// many of them changed this way. Fewer changed than replayed: it depends on more
+	// than the principal, action and collection.
+	InputsReplayed int32 `protobuf:"varint,8,opt,name=inputs_replayed,json=inputsReplayed,proto3" json:"inputs_replayed,omitempty"`
+	InputsChanged  int32 `protobuf:"varint,9,opt,name=inputs_changed,json=inputsChanged,proto3" json:"inputs_changed,omitempty"`
+	// When a changed call was last seen.
+	LastSeen  *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=last_seen,json=lastSeen,proto3" json:"last_seen,omitempty"`
+	DecidedBy []*PolicyStatementRef  `protobuf:"bytes,11,rep,name=decided_by,json=decidedBy,proto3" json:"decided_by,omitempty"`
+	// At most 3 of the changed calls, newest first.
+	Examples      []*ReplayExample `protobuf:"bytes,12,rep,name=examples,proto3" json:"examples,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PolicyChange) Reset() {
+	*x = PolicyChange{}
+	mi := &file_paladin_admin_v1_policy_service_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PolicyChange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PolicyChange) ProtoMessage() {}
+
+func (x *PolicyChange) ProtoReflect() protoreflect.Message {
+	mi := &file_paladin_admin_v1_policy_service_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PolicyChange.ProtoReflect.Descriptor instead.
+func (*PolicyChange) Descriptor() ([]byte, []int) {
+	return file_paladin_admin_v1_policy_service_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *PolicyChange) GetKind() PolicyChangeKind {
+	if x != nil {
+		return x.Kind
+	}
+	return PolicyChangeKind_POLICY_CHANGE_KIND_UNSPECIFIED
+}
+
+func (x *PolicyChange) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+func (x *PolicyChange) GetPrincipalSubject() string {
+	if x != nil {
+		return x.PrincipalSubject
+	}
+	return ""
+}
+
+func (x *PolicyChange) GetPrincipalKind() string {
+	if x != nil {
+		return x.PrincipalKind
+	}
+	return ""
+}
+
+func (x *PolicyChange) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *PolicyChange) GetCollection() string {
+	if x != nil {
+		return x.Collection
+	}
+	return ""
+}
+
+func (x *PolicyChange) GetCalls() int64 {
+	if x != nil {
+		return x.Calls
+	}
+	return 0
+}
+
+func (x *PolicyChange) GetInputsReplayed() int32 {
+	if x != nil {
+		return x.InputsReplayed
+	}
+	return 0
+}
+
+func (x *PolicyChange) GetInputsChanged() int32 {
+	if x != nil {
+		return x.InputsChanged
+	}
+	return 0
+}
+
+func (x *PolicyChange) GetLastSeen() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastSeen
+	}
+	return nil
+}
+
+func (x *PolicyChange) GetDecidedBy() []*PolicyStatementRef {
+	if x != nil {
+		return x.DecidedBy
+	}
+	return nil
+}
+
+func (x *PolicyChange) GetExamples() []*ReplayExample {
+	if x != nil {
+		return x.Examples
+	}
+	return nil
+}
+
+// PolicyStatementRef is a statement responsible for a change.
+type PolicyStatementRef struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Resource name owning the layer, or "built-in" for the platform's own.
+	Source string `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
+	// Where the statement starts in the layer's text, from 1.
+	Line        int32  `protobuf:"varint,2,opt,name=line,proto3" json:"line,omitempty"`
+	CedarPolicy string `protobuf:"bytes,3,opt,name=cedar_policy,json=cedarPolicy,proto3" json:"cedar_policy,omitempty"`
+	// Set when the statement failed to evaluate, which denies the call.
+	Error string `protobuf:"bytes,4,opt,name=error,proto3" json:"error,omitempty"`
+	// The statement decided under the stored policy and no longer does: a
+	// permit that does not match any more, a forbid that is gone. Otherwise it
+	// decides under the candidate.
+	Stored        bool `protobuf:"varint,5,opt,name=stored,proto3" json:"stored,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PolicyStatementRef) Reset() {
+	*x = PolicyStatementRef{}
+	mi := &file_paladin_admin_v1_policy_service_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PolicyStatementRef) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PolicyStatementRef) ProtoMessage() {}
+
+func (x *PolicyStatementRef) ProtoReflect() protoreflect.Message {
+	mi := &file_paladin_admin_v1_policy_service_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PolicyStatementRef.ProtoReflect.Descriptor instead.
+func (*PolicyStatementRef) Descriptor() ([]byte, []int) {
+	return file_paladin_admin_v1_policy_service_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *PolicyStatementRef) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *PolicyStatementRef) GetLine() int32 {
+	if x != nil {
+		return x.Line
+	}
+	return 0
+}
+
+func (x *PolicyStatementRef) GetCedarPolicy() string {
+	if x != nil {
+		return x.CedarPolicy
+	}
+	return ""
+}
+
+func (x *PolicyStatementRef) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+func (x *PolicyStatementRef) GetStored() bool {
+	if x != nil {
+		return x.Stored
+	}
+	return false
+}
+
+// ReplayExample is one recorded call.
+type ReplayExample struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The object's key; empty for a call on no object.
+	Key      string `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	ObjectId string `protobuf:"bytes,2,opt,name=object_id,json=objectId,proto3" json:"object_id,omitempty"`
+	ClientIp string `protobuf:"bytes,3,opt,name=client_ip,json=clientIp,proto3" json:"client_ip,omitempty"`
+	// As they were at the call.
+	PrincipalTenantId string                 `protobuf:"bytes,4,opt,name=principal_tenant_id,json=principalTenantId,proto3" json:"principal_tenant_id,omitempty"`
+	PrincipalRoles    []string               `protobuf:"bytes,5,rep,name=principal_roles,json=principalRoles,proto3" json:"principal_roles,omitempty"`
+	LastSeen          *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=last_seen,json=lastSeen,proto3" json:"last_seen,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *ReplayExample) Reset() {
+	*x = ReplayExample{}
+	mi := &file_paladin_admin_v1_policy_service_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReplayExample) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReplayExample) ProtoMessage() {}
+
+func (x *ReplayExample) ProtoReflect() protoreflect.Message {
+	mi := &file_paladin_admin_v1_policy_service_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReplayExample.ProtoReflect.Descriptor instead.
+func (*ReplayExample) Descriptor() ([]byte, []int) {
+	return file_paladin_admin_v1_policy_service_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ReplayExample) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *ReplayExample) GetObjectId() string {
+	if x != nil {
+		return x.ObjectId
+	}
+	return ""
+}
+
+func (x *ReplayExample) GetClientIp() string {
+	if x != nil {
+		return x.ClientIp
+	}
+	return ""
+}
+
+func (x *ReplayExample) GetPrincipalTenantId() string {
+	if x != nil {
+		return x.PrincipalTenantId
+	}
+	return ""
+}
+
+func (x *ReplayExample) GetPrincipalRoles() []string {
+	if x != nil {
+		return x.PrincipalRoles
+	}
+	return nil
+}
+
+func (x *ReplayExample) GetLastSeen() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastSeen
+	}
+	return nil
+}
+
+// ReplayCoverage is what a replay rests on.
+type ReplayCoverage struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The hour of the earliest decision recorded in the interval. Unset: none.
+	RecordedFrom *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=recorded_from,json=recordedFrom,proto3" json:"recorded_from,omitempty"`
+	// Decisions recorded in the interval that the layer governs.
+	Calls int64 `protobuf:"varint,2,opt,name=calls,proto3" json:"calls,omitempty"`
+	// Decisions lost in the interval: the tenant's, and those lost without
+	// knowing whose they were. Not only ones the layer governs.
+	CallsNotRecorded int64 `protobuf:"varint,3,opt,name=calls_not_recorded,json=callsNotRecorded,proto3" json:"calls_not_recorded,omitempty"`
+	// Hours of the interval in which a role of the server did not record.
+	HoursWithoutRecording int32 `protobuf:"varint,4,opt,name=hours_without_recording,json=hoursWithoutRecording,proto3" json:"hours_without_recording,omitempty"`
+	// Principal, action, collection and answer combinations among calls, and
+	// how many of them no input was replayed of.
+	Groups            int32 `protobuf:"varint,5,opt,name=groups,proto3" json:"groups,omitempty"`
+	GroupsNotReplayed int32 `protobuf:"varint,6,opt,name=groups_not_replayed,json=groupsNotReplayed,proto3" json:"groups_not_replayed,omitempty"`
+	InputsReplayed    int32 `protobuf:"varint,7,opt,name=inputs_replayed,json=inputsReplayed,proto3" json:"inputs_replayed,omitempty"`
+	// Inputs that cannot tell: the answer depends on the time of day within the
+	// input's calls, or the input was recorded by a version that knew less.
+	InputsUndetermined int32 `protobuf:"varint,8,opt,name=inputs_undetermined,json=inputsUndetermined,proto3" json:"inputs_undetermined,omitempty"`
+	// Groups left out since their collection does not exist now, so there is
+	// no policy to compare with. Counted in groups_not_replayed too.
+	GroupsWithoutCollection int32 `protobuf:"varint,9,opt,name=groups_without_collection,json=groupsWithoutCollection,proto3" json:"groups_without_collection,omitempty"`
+	// Inputs decided by the very policy stored now that the replay answers
+	// differently. Anything but 0 is a fault in the server: do not rely on the
+	// report.
+	InputsUnfaithful int32 `protobuf:"varint,10,opt,name=inputs_unfaithful,json=inputsUnfaithful,proto3" json:"inputs_unfaithful,omitempty"`
+	// The candidate reads attributes of single objects, so listings would also
+	// leave out objects, which a replay does not show.
+	FiltersListings bool `protobuf:"varint,11,opt,name=filters_listings,json=filtersListings,proto3" json:"filters_listings,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ReplayCoverage) Reset() {
+	*x = ReplayCoverage{}
+	mi := &file_paladin_admin_v1_policy_service_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReplayCoverage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReplayCoverage) ProtoMessage() {}
+
+func (x *ReplayCoverage) ProtoReflect() protoreflect.Message {
+	mi := &file_paladin_admin_v1_policy_service_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReplayCoverage.ProtoReflect.Descriptor instead.
+func (*ReplayCoverage) Descriptor() ([]byte, []int) {
+	return file_paladin_admin_v1_policy_service_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ReplayCoverage) GetRecordedFrom() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RecordedFrom
+	}
+	return nil
+}
+
+func (x *ReplayCoverage) GetCalls() int64 {
+	if x != nil {
+		return x.Calls
+	}
+	return 0
+}
+
+func (x *ReplayCoverage) GetCallsNotRecorded() int64 {
+	if x != nil {
+		return x.CallsNotRecorded
+	}
+	return 0
+}
+
+func (x *ReplayCoverage) GetHoursWithoutRecording() int32 {
+	if x != nil {
+		return x.HoursWithoutRecording
+	}
+	return 0
+}
+
+func (x *ReplayCoverage) GetGroups() int32 {
+	if x != nil {
+		return x.Groups
+	}
+	return 0
+}
+
+func (x *ReplayCoverage) GetGroupsNotReplayed() int32 {
+	if x != nil {
+		return x.GroupsNotReplayed
+	}
+	return 0
+}
+
+func (x *ReplayCoverage) GetInputsReplayed() int32 {
+	if x != nil {
+		return x.InputsReplayed
+	}
+	return 0
+}
+
+func (x *ReplayCoverage) GetInputsUndetermined() int32 {
+	if x != nil {
+		return x.InputsUndetermined
+	}
+	return 0
+}
+
+func (x *ReplayCoverage) GetGroupsWithoutCollection() int32 {
+	if x != nil {
+		return x.GroupsWithoutCollection
+	}
+	return 0
+}
+
+func (x *ReplayCoverage) GetInputsUnfaithful() int32 {
+	if x != nil {
+		return x.InputsUnfaithful
+	}
+	return 0
+}
+
+func (x *ReplayCoverage) GetFiltersListings() bool {
+	if x != nil {
+		return x.FiltersListings
+	}
+	return false
+}
+
 var File_paladin_admin_v1_policy_service_proto protoreflect.FileDescriptor
 
 const file_paladin_admin_v1_policy_service_proto_rawDesc = "" +
@@ -760,12 +1408,71 @@ const file_paladin_admin_v1_policy_service_proto_rawDesc = "" +
 	"written_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\twrittenAt\x124\n" +
 	"\x14written_by_tenant_id\x18\x05 \x01(\tH\x01R\x11writtenByTenantId\x88\x01\x01B\r\n" +
 	"\v_written_byB\x17\n" +
-	"\x15_written_by_tenant_id2\xba\x03\n" +
+	"\x15_written_by_tenant_id\"\xd8\x01\n" +
+	"\x13ReplayPolicyRequest\x12,\n" +
+	"\rresource_name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\fresourceName\x12!\n" +
+	"\fcedar_policy\x18\x02 \x01(\tR\vcedarPolicy\x129\n" +
+	"\n" +
+	"start_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tstartTime\x125\n" +
+	"\bend_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\"\x81\x02\n" +
+	"\x14ReplayPolicyResponse\x128\n" +
+	"\achanges\x18\x01 \x03(\v2\x1e.paladin.admin.v1.PolicyChangeR\achanges\x12<\n" +
+	"\bcoverage\x18\x02 \x01(\v2 .paladin.admin.v1.ReplayCoverageR\bcoverage\x12D\n" +
+	"\vdiagnostics\x18\x03 \x03(\v2\".paladin.admin.v1.PolicyDiagnosticR\vdiagnostics\x12+\n" +
+	"\x11truncated_changes\x18\x04 \x01(\x05R\x10truncatedChanges\"\x90\x04\n" +
+	"\fPolicyChange\x126\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\".paladin.admin.v1.PolicyChangeKindR\x04kind\x12\x1b\n" +
+	"\ttenant_id\x18\x02 \x01(\tR\btenantId\x12+\n" +
+	"\x11principal_subject\x18\x03 \x01(\tR\x10principalSubject\x12%\n" +
+	"\x0eprincipal_kind\x18\x04 \x01(\tR\rprincipalKind\x12\x16\n" +
+	"\x06action\x18\x05 \x01(\tR\x06action\x12\x1e\n" +
+	"\n" +
+	"collection\x18\x06 \x01(\tR\n" +
+	"collection\x12\x14\n" +
+	"\x05calls\x18\a \x01(\x03R\x05calls\x12'\n" +
+	"\x0finputs_replayed\x18\b \x01(\x05R\x0einputsReplayed\x12%\n" +
+	"\x0einputs_changed\x18\t \x01(\x05R\rinputsChanged\x127\n" +
+	"\tlast_seen\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\blastSeen\x12C\n" +
+	"\n" +
+	"decided_by\x18\v \x03(\v2$.paladin.admin.v1.PolicyStatementRefR\tdecidedBy\x12;\n" +
+	"\bexamples\x18\f \x03(\v2\x1f.paladin.admin.v1.ReplayExampleR\bexamples\"\x91\x01\n" +
+	"\x12PolicyStatementRef\x12\x16\n" +
+	"\x06source\x18\x01 \x01(\tR\x06source\x12\x12\n" +
+	"\x04line\x18\x02 \x01(\x05R\x04line\x12!\n" +
+	"\fcedar_policy\x18\x03 \x01(\tR\vcedarPolicy\x12\x14\n" +
+	"\x05error\x18\x04 \x01(\tR\x05error\x12\x16\n" +
+	"\x06stored\x18\x05 \x01(\bR\x06stored\"\xed\x01\n" +
+	"\rReplayExample\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x1b\n" +
+	"\tobject_id\x18\x02 \x01(\tR\bobjectId\x12\x1b\n" +
+	"\tclient_ip\x18\x03 \x01(\tR\bclientIp\x12.\n" +
+	"\x13principal_tenant_id\x18\x04 \x01(\tR\x11principalTenantId\x12'\n" +
+	"\x0fprincipal_roles\x18\x05 \x03(\tR\x0eprincipalRoles\x127\n" +
+	"\tlast_seen\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\blastSeen\"\x83\x04\n" +
+	"\x0eReplayCoverage\x12?\n" +
+	"\rrecorded_from\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\frecordedFrom\x12\x14\n" +
+	"\x05calls\x18\x02 \x01(\x03R\x05calls\x12,\n" +
+	"\x12calls_not_recorded\x18\x03 \x01(\x03R\x10callsNotRecorded\x126\n" +
+	"\x17hours_without_recording\x18\x04 \x01(\x05R\x15hoursWithoutRecording\x12\x16\n" +
+	"\x06groups\x18\x05 \x01(\x05R\x06groups\x12.\n" +
+	"\x13groups_not_replayed\x18\x06 \x01(\x05R\x11groupsNotReplayed\x12'\n" +
+	"\x0finputs_replayed\x18\a \x01(\x05R\x0einputsReplayed\x12/\n" +
+	"\x13inputs_undetermined\x18\b \x01(\x05R\x12inputsUndetermined\x12:\n" +
+	"\x19groups_without_collection\x18\t \x01(\x05R\x17groupsWithoutCollection\x12+\n" +
+	"\x11inputs_unfaithful\x18\n" +
+	" \x01(\x05R\x10inputsUnfaithful\x12)\n" +
+	"\x10filters_listings\x18\v \x01(\bR\x0ffiltersListings*\x81\x01\n" +
+	"\x10PolicyChangeKind\x12\"\n" +
+	"\x1ePOLICY_CHANGE_KIND_UNSPECIFIED\x10\x00\x12#\n" +
+	"\x1fPOLICY_CHANGE_KIND_NEWLY_DENIED\x10\x01\x12$\n" +
+	" POLICY_CHANGE_KIND_NEWLY_ALLOWED\x10\x022\x9e\x04\n" +
 	"\rPolicyService\x12V\n" +
 	"\bValidate\x12!.paladin.admin.v1.ValidateRequest\x1a\".paladin.admin.v1.ValidateResponse\"\x03\x90\x02\x01\x12e\n" +
 	"\rSimulateAuthz\x12&.paladin.admin.v1.SimulateAuthzRequest\x1a'.paladin.admin.v1.SimulateAuthzResponse\"\x03\x90\x02\x01\x12t\n" +
 	"\x12GetEffectivePolicy\x12+.paladin.admin.v1.GetEffectivePolicyRequest\x1a,.paladin.admin.v1.GetEffectivePolicyResponse\"\x03\x90\x02\x01\x12t\n" +
-	"\x12ListPolicyVersions\x12+.paladin.admin.v1.ListPolicyVersionsRequest\x1a,.paladin.admin.v1.ListPolicyVersionsResponse\"\x03\x90\x02\x01BLZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1b\x06proto3"
+	"\x12ListPolicyVersions\x12+.paladin.admin.v1.ListPolicyVersionsRequest\x1a,.paladin.admin.v1.ListPolicyVersionsResponse\"\x03\x90\x02\x01\x12b\n" +
+	"\fReplayPolicy\x12%.paladin.admin.v1.ReplayPolicyRequest\x1a&.paladin.admin.v1.ReplayPolicyResponse\"\x03\x90\x02\x01BLZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1b\x06proto3"
 
 var (
 	file_paladin_admin_v1_policy_service_proto_rawDescOnce sync.Once
@@ -779,43 +1486,64 @@ func file_paladin_admin_v1_policy_service_proto_rawDescGZIP() []byte {
 	return file_paladin_admin_v1_policy_service_proto_rawDescData
 }
 
-var file_paladin_admin_v1_policy_service_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_paladin_admin_v1_policy_service_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_paladin_admin_v1_policy_service_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_paladin_admin_v1_policy_service_proto_goTypes = []any{
-	(*ValidateRequest)(nil),            // 0: paladin.admin.v1.ValidateRequest
-	(*ValidateResponse)(nil),           // 1: paladin.admin.v1.ValidateResponse
-	(*PolicyDiagnostic)(nil),           // 2: paladin.admin.v1.PolicyDiagnostic
-	(*SimulateAuthzRequest)(nil),       // 3: paladin.admin.v1.SimulateAuthzRequest
-	(*SimulateAuthzResponse)(nil),      // 4: paladin.admin.v1.SimulateAuthzResponse
-	(*GetEffectivePolicyRequest)(nil),  // 5: paladin.admin.v1.GetEffectivePolicyRequest
-	(*GetEffectivePolicyResponse)(nil), // 6: paladin.admin.v1.GetEffectivePolicyResponse
-	(*PolicyLayer)(nil),                // 7: paladin.admin.v1.PolicyLayer
-	(*ListPolicyVersionsRequest)(nil),  // 8: paladin.admin.v1.ListPolicyVersionsRequest
-	(*ListPolicyVersionsResponse)(nil), // 9: paladin.admin.v1.ListPolicyVersionsResponse
-	(*PolicyVersion)(nil),              // 10: paladin.admin.v1.PolicyVersion
-	(*v1.PageRequest)(nil),             // 11: paladin.common.v1.PageRequest
-	(*v1.PageResponse)(nil),            // 12: paladin.common.v1.PageResponse
-	(*timestamppb.Timestamp)(nil),      // 13: google.protobuf.Timestamp
+	(PolicyChangeKind)(0),              // 0: paladin.admin.v1.PolicyChangeKind
+	(*ValidateRequest)(nil),            // 1: paladin.admin.v1.ValidateRequest
+	(*ValidateResponse)(nil),           // 2: paladin.admin.v1.ValidateResponse
+	(*PolicyDiagnostic)(nil),           // 3: paladin.admin.v1.PolicyDiagnostic
+	(*SimulateAuthzRequest)(nil),       // 4: paladin.admin.v1.SimulateAuthzRequest
+	(*SimulateAuthzResponse)(nil),      // 5: paladin.admin.v1.SimulateAuthzResponse
+	(*GetEffectivePolicyRequest)(nil),  // 6: paladin.admin.v1.GetEffectivePolicyRequest
+	(*GetEffectivePolicyResponse)(nil), // 7: paladin.admin.v1.GetEffectivePolicyResponse
+	(*PolicyLayer)(nil),                // 8: paladin.admin.v1.PolicyLayer
+	(*ListPolicyVersionsRequest)(nil),  // 9: paladin.admin.v1.ListPolicyVersionsRequest
+	(*ListPolicyVersionsResponse)(nil), // 10: paladin.admin.v1.ListPolicyVersionsResponse
+	(*PolicyVersion)(nil),              // 11: paladin.admin.v1.PolicyVersion
+	(*ReplayPolicyRequest)(nil),        // 12: paladin.admin.v1.ReplayPolicyRequest
+	(*ReplayPolicyResponse)(nil),       // 13: paladin.admin.v1.ReplayPolicyResponse
+	(*PolicyChange)(nil),               // 14: paladin.admin.v1.PolicyChange
+	(*PolicyStatementRef)(nil),         // 15: paladin.admin.v1.PolicyStatementRef
+	(*ReplayExample)(nil),              // 16: paladin.admin.v1.ReplayExample
+	(*ReplayCoverage)(nil),             // 17: paladin.admin.v1.ReplayCoverage
+	(*v1.PageRequest)(nil),             // 18: paladin.common.v1.PageRequest
+	(*v1.PageResponse)(nil),            // 19: paladin.common.v1.PageResponse
+	(*timestamppb.Timestamp)(nil),      // 20: google.protobuf.Timestamp
 }
 var file_paladin_admin_v1_policy_service_proto_depIdxs = []int32{
-	2,  // 0: paladin.admin.v1.ValidateResponse.diagnostics:type_name -> paladin.admin.v1.PolicyDiagnostic
-	7,  // 1: paladin.admin.v1.GetEffectivePolicyResponse.layers:type_name -> paladin.admin.v1.PolicyLayer
-	11, // 2: paladin.admin.v1.ListPolicyVersionsRequest.page:type_name -> paladin.common.v1.PageRequest
-	10, // 3: paladin.admin.v1.ListPolicyVersionsResponse.versions:type_name -> paladin.admin.v1.PolicyVersion
-	12, // 4: paladin.admin.v1.ListPolicyVersionsResponse.page:type_name -> paladin.common.v1.PageResponse
-	13, // 5: paladin.admin.v1.PolicyVersion.written_at:type_name -> google.protobuf.Timestamp
-	0,  // 6: paladin.admin.v1.PolicyService.Validate:input_type -> paladin.admin.v1.ValidateRequest
-	3,  // 7: paladin.admin.v1.PolicyService.SimulateAuthz:input_type -> paladin.admin.v1.SimulateAuthzRequest
-	5,  // 8: paladin.admin.v1.PolicyService.GetEffectivePolicy:input_type -> paladin.admin.v1.GetEffectivePolicyRequest
-	8,  // 9: paladin.admin.v1.PolicyService.ListPolicyVersions:input_type -> paladin.admin.v1.ListPolicyVersionsRequest
-	1,  // 10: paladin.admin.v1.PolicyService.Validate:output_type -> paladin.admin.v1.ValidateResponse
-	4,  // 11: paladin.admin.v1.PolicyService.SimulateAuthz:output_type -> paladin.admin.v1.SimulateAuthzResponse
-	6,  // 12: paladin.admin.v1.PolicyService.GetEffectivePolicy:output_type -> paladin.admin.v1.GetEffectivePolicyResponse
-	9,  // 13: paladin.admin.v1.PolicyService.ListPolicyVersions:output_type -> paladin.admin.v1.ListPolicyVersionsResponse
-	10, // [10:14] is the sub-list for method output_type
-	6,  // [6:10] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	3,  // 0: paladin.admin.v1.ValidateResponse.diagnostics:type_name -> paladin.admin.v1.PolicyDiagnostic
+	8,  // 1: paladin.admin.v1.GetEffectivePolicyResponse.layers:type_name -> paladin.admin.v1.PolicyLayer
+	18, // 2: paladin.admin.v1.ListPolicyVersionsRequest.page:type_name -> paladin.common.v1.PageRequest
+	11, // 3: paladin.admin.v1.ListPolicyVersionsResponse.versions:type_name -> paladin.admin.v1.PolicyVersion
+	19, // 4: paladin.admin.v1.ListPolicyVersionsResponse.page:type_name -> paladin.common.v1.PageResponse
+	20, // 5: paladin.admin.v1.PolicyVersion.written_at:type_name -> google.protobuf.Timestamp
+	20, // 6: paladin.admin.v1.ReplayPolicyRequest.start_time:type_name -> google.protobuf.Timestamp
+	20, // 7: paladin.admin.v1.ReplayPolicyRequest.end_time:type_name -> google.protobuf.Timestamp
+	14, // 8: paladin.admin.v1.ReplayPolicyResponse.changes:type_name -> paladin.admin.v1.PolicyChange
+	17, // 9: paladin.admin.v1.ReplayPolicyResponse.coverage:type_name -> paladin.admin.v1.ReplayCoverage
+	3,  // 10: paladin.admin.v1.ReplayPolicyResponse.diagnostics:type_name -> paladin.admin.v1.PolicyDiagnostic
+	0,  // 11: paladin.admin.v1.PolicyChange.kind:type_name -> paladin.admin.v1.PolicyChangeKind
+	20, // 12: paladin.admin.v1.PolicyChange.last_seen:type_name -> google.protobuf.Timestamp
+	15, // 13: paladin.admin.v1.PolicyChange.decided_by:type_name -> paladin.admin.v1.PolicyStatementRef
+	16, // 14: paladin.admin.v1.PolicyChange.examples:type_name -> paladin.admin.v1.ReplayExample
+	20, // 15: paladin.admin.v1.ReplayExample.last_seen:type_name -> google.protobuf.Timestamp
+	20, // 16: paladin.admin.v1.ReplayCoverage.recorded_from:type_name -> google.protobuf.Timestamp
+	1,  // 17: paladin.admin.v1.PolicyService.Validate:input_type -> paladin.admin.v1.ValidateRequest
+	4,  // 18: paladin.admin.v1.PolicyService.SimulateAuthz:input_type -> paladin.admin.v1.SimulateAuthzRequest
+	6,  // 19: paladin.admin.v1.PolicyService.GetEffectivePolicy:input_type -> paladin.admin.v1.GetEffectivePolicyRequest
+	9,  // 20: paladin.admin.v1.PolicyService.ListPolicyVersions:input_type -> paladin.admin.v1.ListPolicyVersionsRequest
+	12, // 21: paladin.admin.v1.PolicyService.ReplayPolicy:input_type -> paladin.admin.v1.ReplayPolicyRequest
+	2,  // 22: paladin.admin.v1.PolicyService.Validate:output_type -> paladin.admin.v1.ValidateResponse
+	5,  // 23: paladin.admin.v1.PolicyService.SimulateAuthz:output_type -> paladin.admin.v1.SimulateAuthzResponse
+	7,  // 24: paladin.admin.v1.PolicyService.GetEffectivePolicy:output_type -> paladin.admin.v1.GetEffectivePolicyResponse
+	10, // 25: paladin.admin.v1.PolicyService.ListPolicyVersions:output_type -> paladin.admin.v1.ListPolicyVersionsResponse
+	13, // 26: paladin.admin.v1.PolicyService.ReplayPolicy:output_type -> paladin.admin.v1.ReplayPolicyResponse
+	22, // [22:27] is the sub-list for method output_type
+	17, // [17:22] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_paladin_admin_v1_policy_service_proto_init() }
@@ -829,13 +1557,14 @@ func file_paladin_admin_v1_policy_service_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_paladin_admin_v1_policy_service_proto_rawDesc), len(file_paladin_admin_v1_policy_service_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   11,
+			NumEnums:      1,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_paladin_admin_v1_policy_service_proto_goTypes,
 		DependencyIndexes: file_paladin_admin_v1_policy_service_proto_depIdxs,
+		EnumInfos:         file_paladin_admin_v1_policy_service_proto_enumTypes,
 		MessageInfos:      file_paladin_admin_v1_policy_service_proto_msgTypes,
 	}.Build()
 	File_paladin_admin_v1_policy_service_proto = out.File
