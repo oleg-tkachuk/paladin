@@ -52,11 +52,10 @@ dpop = ["cryptography>=41"]
 # library that only tests need.
 testing = ["protovalidate>=2.0.0,<3"]
 # Narrows a capability's Biscuit form offline (paladin.attenuate). Pre-1.0: a
-# minor may change the API, so the range stops at the next one. Only where it
-# ships a wheel (paladin.biscuit.WHEEL_PYTHON_BELOW): beyond, its source build
-# needs Rust and a pyo3 that refuses newer Pythons, so the extra installs
-# nothing there rather than failing.
-biscuit = ["biscuit-python>=0.5,<0.6; python_version < '3.14'"]
+# minor may change the API, so the range stops at the next one. 0.5 is the
+# first to ship wheels for every Python the SDK is tested on; building it from
+# source needs Rust.
+biscuit = ["biscuit-python>=0.5,<0.6"]
 
 [dependency-groups]
 dev = [
@@ -69,9 +68,8 @@ dev = [
     # The tls extra, which the TLS tests exercise.
     "httpcore[http2,asyncio]==1.0.9",
     "google-crc32c==1.9.1",
-    # No wheel for CPython 3.14 yet, and its source build needs Rust; there the
-    # attenuation tests skip.
-    "biscuit-python==0.5.0; python_version < '3.14'",
+    # The biscuit extra, which the attenuation tests exercise.
+    "biscuit-python==0.5.0",
     # Deliberately not the latest: its protoc's version is the oldest protobuf
     # runtime the stubs accept (ValidateProtobufRuntimeVersion), so it is the
     # newest release still generating for protobuf 6. A newer one would lock
