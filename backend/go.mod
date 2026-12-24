@@ -45,7 +45,7 @@ require (
 	github.com/oleg-tkachuk/limes/biscuit v0.2.4
 	github.com/oleg-tkachuk/limes/exchange v0.28.7
 	github.com/oleg-tkachuk/limes/otelmetric v0.23.4
-	github.com/oleg-tkachuk/limes/pgstore v0.85.18
+	github.com/oleg-tkachuk/limes/pgstore v0.85.19
 	github.com/oleg-tkachuk/paladin/sdk/go v0.166.1
 	github.com/pressly/goose/v3 v3.30.2
 	github.com/prometheus/client_golang v1.25.0
