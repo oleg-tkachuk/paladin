@@ -238,7 +238,7 @@ func TestSubscriptionNameBySlug(t *testing.T) {
 
 func TestListSubscriptionsCursor(t *testing.T) {
 	after := uuid.New()
-	for tok, want := range map[string]uuid.UUID{after.String(): after, "not-a-uuid": uuid.Nil(), "": uuid.Nil()} {
+	for tok, want := range map[string]uuid.UUID{after.String(): after, "": uuid.Nil()} {
 		h := &recordingSubs{}
 		if _, err := (&EventSubscriptionServer{H: h}).ListSubscriptions(context.Background(),
 			&pb.ListSubscriptionsRequest{Page: &commonv1.PageRequest{PageToken: tok}}); err != nil {
@@ -247,6 +247,14 @@ func TestListSubscriptionsCursor(t *testing.T) {
 		if h.args.AfterID != want {
 			t.Errorf("token %q: AfterID %v, want %v", tok, h.args.AfterID, want)
 		}
+	}
+}
+
+func TestListSubscriptions_RefusesAMalformedPageToken(t *testing.T) {
+	_, err := (&EventSubscriptionServer{H: &recordingSubs{}}).ListSubscriptions(t.Context(),
+		&pb.ListSubscriptionsRequest{Page: &commonv1.PageRequest{PageToken: "not-a-uuid"}})
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("error %v, want invalid_argument: dropping the token answers the first page again", err)
 	}
 }
 
