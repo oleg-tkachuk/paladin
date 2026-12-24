@@ -1,4 +1,4 @@
-## Unreleased — a multipart upload to an existing key makes a new version
+## release/v0.9.0 — a multipart upload to an existing key makes a new version
 
 - In a bucket with versioning on, `InitiateMultipartUpload` to a key that
   exists no longer answers `ALREADY_EXISTS` for an `AVAILABLE` object: it

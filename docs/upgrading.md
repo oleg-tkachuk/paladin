@@ -89,14 +89,14 @@ here.
 
 <!-- sections: written by the release from docs/upgrading/, newest first; add a file there instead -->
 
-## Unreleased — ListBuckets refuses a malformed parent
+## release/v0.9.0 — ListBuckets refuses a malformed parent
 
 `ListBuckets` on the admin plane answers `INVALID_ARGUMENT` when `parent` is
 set and is not `storageBackends/{backend_id}`. It used to drop such a parent
 and list the buckets of every backend. An empty `parent` still lists across
 backends.
 
-## Unreleased — more RPCs require an `Idempotency-Key`
+## release/v0.9.0 — more RPCs require an `Idempotency-Key`
 
 - **Ten more RPCs answer `InvalidArgument` without an `Idempotency-Key`**, as
   `Create*` and `Issue*` already did, because repeating one silently did its
@@ -111,7 +111,7 @@ backends.
 - An SDK call made under `WithoutIdempotencyKey` / `no_idempotency_key` to one
   of them is now refused.
 
-## Unreleased — every soft delete records its delete marker
+## release/v0.9.0 — every soft delete records its delete marker
 
 - In a versioned bucket, a soft delete by a batch operation or a lifecycle
   expiry now records the delete marker, as `DeleteObject` did, and a batch
@@ -131,7 +131,7 @@ backends.
   `object_locks` on delete markers before the upgrade to see which objects
   it touches.
 
-## Unreleased — an object's first version is recorded by its promote
+## release/v0.9.0 — an object's first version is recorded by its promote
 
 - In a versioned bucket, an object's first version is now written by the
   promote itself, on its transaction, whichever path promotes it
@@ -141,14 +141,14 @@ backends.
   first version owns the object's storage key and takes the bucket's
   default lock.
 
-## Unreleased — a new version takes its bucket's default lock on every path
+## release/v0.9.0 — a new version takes its bucket's default lock on every path
 
 - A new version of an object in a versioned bucket, promoted by a storage
   event or by the reconciler, is now put under its bucket's default
   retention, as one completed by `CompleteObject` was. The lock is written
   on the promote's own transaction.
 
-## Unreleased — an upload can replace an object in a bucket without versioning
+## release/v0.9.0 — an upload can replace an object in a bucket without versioning
 
 - `UploadObjectRequest.replace_existing` and
   `InitiateMultipartUploadRequest.replace_existing` (new) replace the
@@ -179,7 +179,7 @@ backends.
   `paladin_complete_object` takes the `version_id` the upload answered.
 - Migration 164 adds `object_versions.replaces_current`.
 
-## Unreleased — a share link serves its version through an overwrite
+## release/v0.9.0 — a share link serves its version through an overwrite
 
 - A share link made on an object in a versioned bucket keeps serving the
   version it was made on after the object is written again or another
@@ -205,7 +205,7 @@ backends.
   `ORPHANED`. A link that 162's backfill orphaned on a moved object stays
   `ORPHANED`; make a new one.
 
-## Unreleased — a lifecycle rule deletes noncurrent versions
+## release/v0.9.0 — a lifecycle rule deletes noncurrent versions
 
 - `LifecycleRule` gains a `noncurrent_expiration` action: `after`, the time
   since a version stopped being current, and `keep_newest`, the most recent
@@ -222,7 +222,7 @@ backends.
   sees the new `oneof` member as an unknown field until it regenerates; the
   console and both SDKs carry it.
 
-## Unreleased — a storage migration moves every version
+## release/v0.9.0 — a storage migration moves every version
 
 - A storage migration now copies the bytes of each object's older versions
   with the object's, verifies them, and deletes their source copies at the
@@ -234,7 +234,7 @@ backends.
   in the old bucket; the next migration of the tenant moves the object
   without them, and reading that version still fails.
 
-## Unreleased — quotas count every version's bytes
+## release/v0.9.0 — quotas count every version's bytes
 
 - A tenant's and a bucket's `usage_total_bytes` now sum the bytes of every
   version with bytes of each object outside the trash, not only the current
@@ -248,7 +248,7 @@ backends.
 - `DeleteObjectVersion` gives the deleted version's bytes back to the quota
   at once.
 
-## Unreleased — deleting a version is announced
+## release/v0.9.0 — deleting a version is announced
 
 - `DeleteObjectVersion` now emits `paladin.object.version_deleted` on the
   delete's transaction, as `RestoreObjectVersion` emits
@@ -257,7 +257,7 @@ backends.
   `current_version_id`, the version the object reads as now. A subscription
   with no type filter receives it; one that filters by type names it to.
 
-## sdk/python/v0.162.0, sdk/go/v0.162.0 — a version can be made current again or deleted
+## release/v0.9.0, sdk/python/v0.162.0, sdk/go/v0.162.0 — a version can be made current again or deleted
 
 - `RestoreObjectVersion` makes a version with bytes (`has_bytes`) the
   object's current one again: a download with no `version_id` then serves
@@ -280,7 +280,7 @@ backends.
 - MCP tools `paladin_restore_version` and `paladin_delete_version`.
 - Quotas still count only the current version's bytes.
 
-## sdk/python/v0.161.0, sdk/go/v0.161.0 — a download can read an older version
+## release/v0.9.0, sdk/python/v0.161.0, sdk/go/v0.161.0 — a download can read an older version
 
 - `DownloadObjectRequest` and `PresignDownloadRequest` take `version_id`:
   the URL reads that version's own bytes and, with `require_etag_match`, is
@@ -296,7 +296,7 @@ backends.
   the new bucket; an older version's URL reads nothing there until a later
   release moves every version.
 
-## Unreleased — a multipart upload to an existing key makes a new version
+## release/v0.9.0 — a multipart upload to an existing key makes a new version
 
 - In a bucket with versioning on, `InitiateMultipartUpload` to a key that
   exists no longer answers `ALREADY_EXISTS` for an `AVAILABLE` object: it
@@ -312,7 +312,7 @@ backends.
   discarded version's session is deleted with, owing its storage upload's
   abort, and an index on it.
 
-## Unreleased — an upload to an existing key makes a new version
+## release/v0.9.0 — an upload to an existing key makes a new version
 
 - In a bucket with versioning on, `UploadObject` to a key that exists no
   longer answers `ALREADY_EXISTS` for an `AVAILABLE` object: it signs the
@@ -323,8 +323,8 @@ backends.
   is current and serves `DownloadObject`.
 - Such an upload is refused `FAILED_PRECONDITION` while the collection is
   bound to another bucket than the one the object's bytes are in.
-  Multipart initiate, and any upload in a bucket with versioning off, still
-  answer `ALREADY_EXISTS`.
+  In a bucket with versioning off, an upload without `replace_existing`
+  still answers `ALREADY_EXISTS`.
 - Migrations 155 to 157 add `state`, `presign_expires_at`,
   `upload_bucket_id` and `sequencer` to `object_versions`, an index on
   pending versions, and purge debts for the keys of an object's other

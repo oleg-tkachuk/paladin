@@ -1,4 +1,4 @@
-## Unreleased — a lifecycle rule deletes noncurrent versions
+## release/v0.9.0 — a lifecycle rule deletes noncurrent versions
 
 - `LifecycleRule` gains a `noncurrent_expiration` action: `after`, the time
   since a version stopped being current, and `keep_newest`, the most recent

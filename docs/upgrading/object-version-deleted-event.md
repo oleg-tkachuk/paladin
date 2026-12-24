@@ -1,4 +1,4 @@
-## Unreleased — deleting a version is announced
+## release/v0.9.0 — deleting a version is announced
 
 - `DeleteObjectVersion` now emits `paladin.object.version_deleted` on the
   delete's transaction, as `RestoreObjectVersion` emits

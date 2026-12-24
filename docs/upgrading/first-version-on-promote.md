@@ -1,4 +1,4 @@
-## Unreleased — an object's first version is recorded by its promote
+## release/v0.9.0 — an object's first version is recorded by its promote
 
 - In a versioned bucket, an object's first version is now written by the
   promote itself, on its transaction, whichever path promotes it

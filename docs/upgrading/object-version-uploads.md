@@ -1,4 +1,4 @@
-## Unreleased — an upload to an existing key makes a new version
+## release/v0.9.0 — an upload to an existing key makes a new version
 
 - In a bucket with versioning on, `UploadObject` to a key that exists no
   longer answers `ALREADY_EXISTS` for an `AVAILABLE` object: it signs the

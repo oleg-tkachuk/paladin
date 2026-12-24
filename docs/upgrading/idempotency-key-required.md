@@ -1,4 +1,4 @@
-## Unreleased — more RPCs require an `Idempotency-Key`
+## release/v0.9.0 — more RPCs require an `Idempotency-Key`
 
 - **Ten more RPCs answer `InvalidArgument` without an `Idempotency-Key`**, as
   `Create*` and `Issue*` already did, because repeating one silently did its
