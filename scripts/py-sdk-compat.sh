@@ -2,14 +2,15 @@
 # py-sdk-compat.sh — install the Python SDK's wheel into a fresh environment
 # beside the given requirements, and run its tests there.
 #
-#   scripts/py-sdk-compat.sh [--without-tls] <python> [requirement...]
+#   scripts/py-sdk-compat.sh [--without-extras] <python> [requirement...]
 #   scripts/py-sdk-compat.sh 3.13 protobuf==6.33.5
 #   scripts/py-sdk-compat.sh 3.14 hatchet-sdk==1.41.1
 #   scripts/py-sdk-compat.sh --matrix     every cell of sdk/python/compat.json
 #   scripts/py-sdk-compat.sh --list       those cells, one per line
 #
-# The wheel is installed with its tls extra, which the TLS tests need, unless
-# --without-tls: that cell checks the SDK imports and works without it.
+# The wheel is installed with its tls extra, and biscuit-python beside it, which
+# the TLS and attenuation tests need, unless --without-extras: that cell checks
+# the SDK imports and works without them.
 #
 # The SDK's own lock resolves one protobuf; a consumer's environment resolves
 # another, from the SDK's declared ranges and its own pins. This is that
@@ -34,21 +35,21 @@ readonly PACKAGE=paladin-sdk
 readonly TLS_EXTRA=tls
 # What the tests themselves import, at the versions the SDK's lock holds.
 # Not the whole dev group: its generator pins protobuf, and its optional
-# google-crc32c would hide the path where that extra is absent. biscuit-python
-# is installed only where it has a wheel (before 3.14); the 3.14 and 3.15 cells
-# run the path where the biscuit extra is absent.
+# google-crc32c would hide the path where that extra is absent.
 readonly TEST_DEPS='^(pytest|cryptography|biscuit-python|protovalidate|protobuf-py|protobuf-py-ext)=='
+# The biscuit extra's package, which a cell without the extras leaves out.
+readonly BISCUIT_DEP='^biscuit-python=='
 
 usage() {
-    echo "usage: $0 [--without-tls] <python> [requirement...] | $0 --matrix | $0 --list" >&2
+    echo "usage: $0 [--without-extras] <python> [requirement...] | $0 --matrix | $0 --list" >&2
     exit 2
 }
 
-# cells prints every cell as "python<TAB>requirement<TAB>tls", tls being true
-# or false: each python × with pair with the extra, then each include entry
+# cells prints every cell as "python<TAB>requirement<TAB>extras", extras being
+# true or false: each python × with pair with the extra, then each include entry
 # as a cell of its own.
 cells() {
-    jq -r '(.python[] as $p | .with[] as $w | [$p, $w, true]), (.include[] | [.python, .with, .without_tls != true]) | @tsv' "$MATRIX"
+    jq -r '(.python[] as $p | .with[] as $w | [$p, $w, true]), (.include[] | [.python, .with, .without_extras != true]) | @tsv' "$MATRIX"
 }
 
 # build_wheel builds the SDK's wheel into $1 and prints its path.
@@ -63,10 +64,10 @@ test_deps() {
         grep -E "$TEST_DEPS"
 }
 
-# run_cell <wheel> <deps file> <tls> <python> [requirement...] installs the
+# run_cell <wheel> <deps file> <extras> <python> [requirement...] installs the
 # wheel and the test requirements into a fresh venv and runs the tests.
 run_cell() {
-    local wheel=$1 deps_file=$2 with_tls=$3 python=$4
+    local wheel=$1 deps_file=$2 with_extras=$3 python=$4
     shift 4
     local venv
     venv=$(mktemp -d)
@@ -76,8 +77,10 @@ run_cell() {
     local -a deps
     mapfile -t deps <"$deps_file"
     local sdk_requirement=$wheel
-    if [[ $with_tls == true ]]; then
+    if [[ $with_extras == true ]]; then
         sdk_requirement="${PACKAGE}[${TLS_EXTRA}] @ file://${wheel}"
+    else
+        mapfile -t deps < <(grep -vE "$BISCUIT_DEP" "$deps_file")
     fi
     # Each step stops the cell itself: --matrix runs it as an `if` condition,
     # where set -e does not, and a failed install would run on into an import
@@ -92,9 +95,10 @@ run_cell() {
 import sys, google.protobuf, connectrpc, paladin
 assert "site-packages" in paladin.__file__, paladin.__file__
 import importlib.util
-has_tls = importlib.util.find_spec("httpcore") is not None
-assert has_tls == (sys.argv[1] == "true"), f"httpcore installed: {has_tls}, wanted: {sys.argv[1]}"
-print(f"python {sys.version.split()[0]} protobuf {google.protobuf.__version__} tls {has_tls} paladin {paladin.__file__}")' "$with_tls" || exit
+for module in ("httpcore", "biscuit_auth"):
+    has = importlib.util.find_spec(module) is not None
+    assert has == (sys.argv[1] == "true"), f"{module} installed: {has}, wanted: {sys.argv[1]}"
+print(f"python {sys.version.split()[0]} protobuf {google.protobuf.__version__} extras {sys.argv[1]} paladin {paladin.__file__}")' "$with_extras" || exit
         "$venv/bin/python" -m pytest --quiet --rootdir "$SDK" -p no:cacheprovider .
     )
 }
@@ -147,7 +151,7 @@ cpus() {
 # label names a cell the way CI names it.
 label() {
     local text="python $1, $2"
-    [[ $3 == true ]] || text+=", no tls extra"
+    [[ $3 == true ]] || text+=", no extras"
     echo "$text"
 }
 
@@ -176,17 +180,17 @@ run_matrix() {
     say "running ${#rows[@]} cells, $jobs at a time"
     local i running=0
     for i in "${!rows[@]}"; do
-        local python with tls
-        IFS=$'\t' read -r python with tls <<<"${rows[$i]}"
+        local python with extras
+        IFS=$'\t' read -r python with extras <<<"${rows[$i]}"
         (
             local cell_started=$SECONDS status=ok mark="✔"
-            if ! run_cell "$wheel" "$work/deps" "$tls" "$python" "$with" >"$work/$i.log" 2>&1 </dev/null; then
+            if ! run_cell "$wheel" "$work/deps" "$extras" "$python" "$with" >"$work/$i.log" 2>&1 </dev/null; then
                 status=failed mark="✘"
             fi
             echo "$status" >"$work/$i.status"
             # One line, printed whole, so the cells running beside it do not
             # interleave with it.
-            printf '  %s %s (%s): %s\n' "$mark" "$(label "$python" "$with" "$tls")" \
+            printf '  %s %s (%s): %s\n' "$mark" "$(label "$python" "$with" "$extras")" \
                 "$(elapsed $((SECONDS - cell_started)))" "$(summary_of "$work/$i.log")"
         ) &
         running=$((running + 1))
@@ -199,9 +203,9 @@ run_matrix() {
 
     local -a failed=()
     for i in "${!rows[@]}"; do
-        local python with tls name status
-        IFS=$'\t' read -r python with tls <<<"${rows[$i]}"
-        name=$(label "$python" "$with" "$tls")
+        local python with extras name status
+        IFS=$'\t' read -r python with extras <<<"${rows[$i]}"
+        name=$(label "$python" "$with" "$extras")
         status=$(cat "$work/$i.status" 2>/dev/null || echo failed)
         if [[ ${GITHUB_ACTIONS:-} == true ]]; then
             echo "::group::$name — $status"
@@ -239,9 +243,9 @@ main() {
         ;;
     esac
 
-    with_tls=true
-    if [[ $1 == --without-tls ]]; then
-        with_tls=false
+    with_extras=true
+    if [[ $1 == --without-extras ]]; then
+        with_extras=false
         shift
     fi
     (($# >= 1)) || usage
@@ -252,7 +256,7 @@ main() {
     trap 'rm -rf "$work"' EXIT
     wheel=$(build_wheel "$work/dist")
     test_deps >"$work/deps"
-    run_cell "$wheel" "$work/deps" "$with_tls" "$python" "$@"
+    run_cell "$wheel" "$work/deps" "$with_extras" "$python" "$@"
 }
 
 # Sourced by its test for the helpers above; run, it runs.

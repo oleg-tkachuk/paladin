@@ -34,20 +34,15 @@ the same commit. Treat this file like a runtime invariant.
 
 ### The Python SDK still supports Python 3.13
 
-- **Status:** Blocked.
-- **Reason:** only 3.14 and 3.15 should be supported, but `biscuit-python`
-  0.4.0, which the `biscuit` extra (`paladin.attenuate`) needs, ships wheels
-  up to CPython 3.13 only, and its pyo3 0.24 refuses to build for anything
-  newer. Without 3.13 the extra installs nowhere and its tests run nowhere.
+- **Status:** Open.
+- **Reason:** only 3.14 and 3.15 should be supported. 3.13 stayed for the
+  `biscuit` extra alone; since `biscuit-python` 0.5 it installs on 3.14 and
+  3.15 too, so nothing holds 3.13 any more.
 - **Definition of Done:** `requires-python = ">=3.14"`; 3.13 is gone from
   `sdk/python/compat.json`, `PY_SDK_PYTHON` in `.github/workflows/ci.yaml`
-  (or the variable itself, the SDK job then following the runner), the
-  `python_version < '3.14'` marker on `biscuit-python` in the `biscuit`
-  extra and the dev group with `paladin.biscuit.WHEEL_PYTHON_BELOW`, and the
-  README's compatibility table; `docs/upgrading.md` names the break; the
-  attenuation tests run in CI on 3.14.
-- **Blockers:** a `biscuit-python` release with a CPython 3.14 (or abi3)
-  wheel.
+  (or the variable itself, the SDK job then following the runner) and the
+  README's compatibility table; `docs/upgrading.md` names the break.
+- **Blockers:** none.
 
 
 ### The SDKs are pre-1.0 and the Python SDK is not published (ADR-0043, step 7)

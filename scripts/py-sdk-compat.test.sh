@@ -87,9 +87,9 @@ for a, b in zip(pythons, pythons[1:]):
     if b.minor != a.minor + 1:
         failures.append(f"the matrix skips Python between {a} and {b}")
 
-# The tls extra is optional, so one cell must run without it.
-if not any(c.get("without_tls") is True for c in matrix["include"]):
-    failures.append("no matrix cell runs without the tls extra")
+# The tls and biscuit extras are optional, so one cell must run without them.
+if not any(c.get("without_extras") is True for c in matrix["include"]):
+    failures.append("no matrix cell runs without the tls and biscuit extras")
 optional = {name for name in project.get("optional-dependencies", {})}
 if "tls" not in optional:
     failures.append("the tls extra the matrix installs is not declared")
@@ -103,8 +103,8 @@ print(f"python sdk: gencode {floor} = declared floor; matrix covers {len(pythons
 PY
 
 # The cells py-sdk-compat.sh runs: every python × with pair, and each include
-# entry as a cell of its own. GitHub's matrix had merged the no-TLS entry into
-# its pair, so that pair never ran with the extra; this holds the runner to
+# entry as a cell of its own. GitHub's matrix had merged the entry without extras into
+# its pair, so that pair never ran with them; this holds the runner to
 # the list compat.json describes.
 cells=$("$root/scripts/py-sdk-compat.sh" --list)
 want=$(jq '(.python | length) * (.with | length) + (.include | length)' "$SDK/compat.json")
@@ -113,10 +113,10 @@ if [[ $got != "$want" ]]; then
     echo "!!! py-sdk-compat.sh --list gives $got cells, compat.json describes $want" >&2
     exit 1
 fi
-while IFS=$'\t' read -r python with tls; do
-    [[ $tls == false ]] || continue
+while IFS=$'\t' read -r python with extras; do
+    [[ $extras == false ]] || continue
     if ! grep -qxF "$(printf '%s\t%s\ttrue' "$python" "$with")" <<<"$cells"; then
-        echo "!!! the no-TLS cell python $python, $with replaced its TLS run" >&2
+        echo "!!! the cell without extras, python $python, $with, replaced its run with them" >&2
         exit 1
     fi
 done <<<"$cells"

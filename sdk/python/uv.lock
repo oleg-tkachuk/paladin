@@ -543,7 +543,7 @@ dependencies = [
 
 [package.optional-dependencies]
 biscuit = [
-    { name = "biscuit-python", marker = "python_full_version < '3.14'" },
+    { name = "biscuit-python" },
 ]
 crc32c = [
     { name = "google-crc32c" },
@@ -561,7 +561,7 @@ tls = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "biscuit-python", marker = "python_full_version < '3.14'" },
+    { name = "biscuit-python" },
     { name = "connectrpc-otel" },
     { name = "cryptography" },
     { name = "google-crc32c" },
@@ -577,7 +577,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "biscuit-python", marker = "python_full_version < '3.14' and extra == 'biscuit'", specifier = ">=0.5,<0.6" },
+    { name = "biscuit-python", marker = "extra == 'biscuit'", specifier = ">=0.5,<0.6" },
     { name = "connectrpc", specifier = ">=0.14,<0.15" },
     { name = "cryptography", marker = "extra == 'dpop'", specifier = ">=41" },
     { name = "cryptography", marker = "extra == 'tls'", specifier = ">=41" },
@@ -593,7 +593,7 @@ provides-extras = ["biscuit", "crc32c", "dpop", "testing", "tls"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "biscuit-python", marker = "python_full_version < '3.14'", specifier = "==0.5.0" },
+    { name = "biscuit-python", specifier = "==0.5.0" },
     { name = "connectrpc-otel", specifier = "==0.4.0" },
     { name = "cryptography", specifier = "==50.0.2" },
     { name = "google-crc32c", specifier = "==1.9.1" },

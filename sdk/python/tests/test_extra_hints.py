@@ -64,11 +64,9 @@ def _biscuit_requirements() -> dict[str, Requirement]:
     return found
 
 
-def test_the_biscuit_extra_installs_only_where_biscuit_python_has_a_wheel() -> None:
-    # Beyond the last wheel the extra would build from source with Rust, or
-    # fail; the marker makes it install nothing there, and the hint says why.
+def test_the_biscuit_extra_installs_on_every_python() -> None:
+    # A marker would make the extra install nothing, silently, where it is false.
     found = _biscuit_requirements()
     assert found.keys() == {"extra", "dev"}
     for source, req in found.items():
-        assert str(req.marker) == f'python_version < "{biscuit.WHEEL_PYTHON_BELOW}"', source
-    assert f"Python < {biscuit.WHEEL_PYTHON_BELOW}" in biscuit.EXTRA_HINT
+        assert req.marker is None, source

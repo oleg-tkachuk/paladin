@@ -61,6 +61,7 @@
   6. **The `biscuit` extra states where it installs.** It carries a
      `python_version < '3.14'` marker until `biscuit-python` ships a newer
      wheel, and the README's compatibility table says so.
+     `biscuit-python` 0.5 did, for 3.14 and 3.15, and the marker is gone.
   7. **1.0 follows limes 1.0.** Once limes is stable, the SDKs cut 1.0 under
      semver, and the Python SDK is published to PyPI with the same release.
 
