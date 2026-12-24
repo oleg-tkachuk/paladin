@@ -155,8 +155,14 @@ def _biscuit() -> Any:
     return biscuit_auth
 
 
+def padded(data: str) -> str:
+    """``data``, unpadded base64url as the server sends a Biscuit, with the
+    padding ``biscuit_auth`` refuses to read it without."""
+    return data + _PADDING * (-len(data) % 4)
+
+
 def _b64decode(data: str) -> bytes:
-    return base64.urlsafe_b64decode(data + _PADDING * (-len(data) % 4))
+    return base64.urlsafe_b64decode(padded(data))
 
 
 def _strings(name: str, values: Iterable[str] | None, *, non_empty: bool = False) -> list[str]:
@@ -209,7 +215,7 @@ def _root_key(ba: Any, token: str) -> Any:
     only so that a corrupt token fails now rather than at the server, which
     verifies the JWT and the chain itself."""
     try:
-        source = ba.UnverifiedBiscuit.from_base64(token).block_source(0)
+        source = ba.UnverifiedBiscuit.from_base64(padded(token)).block_source(0)
         authority = ba.Fact(source.strip().rstrip(";"))
     except Exception as err:
         raise ValueError(f"not a Paladin Biscuit token: {err}") from err
@@ -288,7 +294,7 @@ def attenuate(
     ba = _biscuit()
     root = _root_key(ba, token)
     try:
-        biscuit = ba.Biscuit.from_base64(token, root)
+        biscuit = ba.Biscuit.from_base64(padded(token), root)
     except Exception as err:
         raise ValueError(f"not a Paladin Biscuit token: {err}") from err
     block = ba.BlockBuilder("")

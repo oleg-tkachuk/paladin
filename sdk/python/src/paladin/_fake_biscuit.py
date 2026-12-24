@@ -32,6 +32,7 @@ from paladin.biscuit import (
     FACT_RESOURCE_PREFIX,
     FACT_RESOURCE_URI,
     ROOT_CLAIM,
+    padded,
 )
 
 AVAILABLE = importlib.util.find_spec("biscuit_auth") is not None
@@ -83,7 +84,7 @@ def _b64(raw: bytes) -> str:
 
 
 def _b64decode(data: str) -> bytes:
-    return base64.urlsafe_b64decode(data + _PADDING * (-len(data) % 4))
+    return base64.urlsafe_b64decode(padded(data))
 
 
 class Sealer:
@@ -98,21 +99,21 @@ class Sealer:
     def seal(self, capability_id: str) -> str:
         """The Biscuit of the fake's capability ``capability_id``."""
         ba = self._ba
-        root = ba.KeyPair()
+        root = ba.PrivateKey.random()
         claims = {ROOT_CLAIM: _b64(root.public_key.to_bytes()), _CAPABILITY_CLAIM: capability_id}
         sealed = _JWT_SEPARATOR.join(
             (_b64(json.dumps(_SEALED_HEADER).encode()), _b64(json.dumps(claims).encode()), "")
         )
         builder = ba.BiscuitBuilder(f"{FACT_CAPABILITY}({{{_PARAM}}})", {_PARAM: sealed})
         self._roots[capability_id] = root.public_key
-        return builder.build(root.private_key).to_base64().rstrip(_PADDING)
+        return builder.build(root).to_base64().rstrip(_PADDING)
 
     def capability_of(self, token: str) -> str | None:
         """The id of the fake's capability ``token`` is a copy of, read from
         its authority block; None for a token that is none of its Biscuits."""
         ba = self._ba
         try:
-            source = ba.UnverifiedBiscuit.from_base64(token).block_source(0)
+            source = ba.UnverifiedBiscuit.from_base64(padded(token)).block_source(0)
             authority = ba.Fact(source.strip().rstrip(_STATEMENT))
             payload = authority.terms[0].split(_JWT_SEPARATOR)[1]
             capability: str = json.loads(_b64decode(payload))[_CAPABILITY_CLAIM]
@@ -132,7 +133,7 @@ class Sealer:
         Biscuit, narrow it; raise ``Refusal`` as the library refuses it."""
         ba = self._ba
         try:
-            biscuit = ba.Biscuit.from_base64(token, self._roots[capability_id])
+            biscuit = ba.Biscuit.from_base64(padded(token), self._roots[capability_id])
         except Exception as err:
             raise Refusal(f"invalid Biscuit: {err}", attenuation=True) from err
         current = granted

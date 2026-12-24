@@ -205,13 +205,13 @@ def test_without_the_extra_the_biscuit_is_a_stand_in(strict: FakePaladin) -> Non
 def test_a_fact_of_two_terms_is_refused_as_limes_refuses_it(strict: FakePaladin) -> None:
     import biscuit_auth as ba  # the extra, which needs_biscuit guarantees
 
-    from paladin.biscuit import _PADDING, _root_key
+    from paladin.biscuit import _PADDING, _root_key, padded
 
     obj = strict.put(strict.collection(), "k", "text/plain", b"x")
     token = biscuit_of(_issue(strict))
     block = ba.BlockBuilder("")
     block.add_fact(ba.Fact(f'{FACT_OP}("{Op.GET}", "{Op.MANAGE}")'))
-    narrowed = ba.Biscuit.from_base64(token, _root_key(ba, token)).append(block)
+    narrowed = ba.Biscuit.from_base64(padded(token), _root_key(ba, token)).append(block)
     p = strict.connect(capability=narrowed.to_base64().rstrip(_PADDING))
     code, _, limes, message = _answer(_get(p, obj.name))
     assert code == Code.UNAUTHENTICATED.value
