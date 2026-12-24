@@ -127,6 +127,9 @@ comment. What each top-level block owns:
 | `session` | the console's session role (`:8086`, ADR-0048): `console_origins` a state-changing call must come from, the planes it forwards to, and `rotate_after`, how old a refresh token gets before it is rotated |
 | `datastores` | Postgres DSN, the separate migrate / reaper credentials, the opt-in read replica; the optional Valkey the rate limits can count in |
 | `limits` | object and multipart size ceilings, part sizes, content types, presign lifetimes |
+| `features` | opt-in features, off as shipped: `share_links` (ADR-0053) and `authz_decision_log` (ADR-0055) |
+| `share` | `public_url`, the share host's own origin |
+| `authz_decision_log` | what the decision log keeps: `retention`, which also applies once the feature is off, `samples_per_group` and `max_groups_per_tenant`. It stores who read which object and from which address, so decide on `retention` before turning it on |
 | `auth` | JWT signing, token TTLs, login rate limiting, the OAuth 2.1 authorization server (`auth.oauth`, ADR-0009) |
 | `bootstrap` | the platform admin provisioned by `paladin bootstrap` |
 | `middleware` | the per-tenant rate limit shared by every plane; `rate_limit.backend` says where the tenant and token limits count, `postgres` or `valkey` ([ADR-0046](adr/0046-rate-limits-off-the-request-path.md)) |

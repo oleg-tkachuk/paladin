@@ -285,6 +285,7 @@ capability:
 # suite reaches it on whichever port it published the data plane.
 features:
   share_links: true
+  authz_decision_log: true
 share:
   public_url: "http://share.localhost:8083"
 api_token:

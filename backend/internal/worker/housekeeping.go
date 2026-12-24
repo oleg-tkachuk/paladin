@@ -213,6 +213,43 @@ func (p *AuditLogPurger) log() *zap.Logger {
 	return zap.NewNop()
 }
 
+// DecisionLogPurger deletes authorization decisions recorded longer ago than
+// Retention. PartitionMaintainer drops the days that are past it whole; this
+// holds the rest to the hour.
+type DecisionLogPurger struct {
+	Purger    DecisionLogPurgerRepo
+	Retention time.Duration
+	Interval  time.Duration
+	Logger    *zap.Logger
+}
+
+// DecisionLogPurgerRepo is the narrow seam over the decision log's store.
+type DecisionLogPurgerRepo interface {
+	PurgeOlderThan(ctx context.Context, cutoff time.Time) (int64, error)
+}
+
+func (p *DecisionLogPurger) Run(ctx context.Context) error {
+	if p.Interval <= 0 {
+		p.Interval = time.Hour
+	}
+	log := p.Logger
+	if log == nil {
+		log = zap.NewNop()
+	}
+	return RunTicker(ctx, "decision_log_purger", p.Interval, func(ctx context.Context) error {
+		cutoff := time.Now().UTC().Add(-p.Retention)
+		n, err := p.Purger.PurgeOlderThan(ctx, cutoff)
+		if err != nil {
+			log.Warn("failed to purge authorization decisions", zap.Error(err))
+			return err
+		}
+		if n > 0 {
+			log.Info("purged authorization decisions", zap.Int64("rows", n), zap.Time("older_than", cutoff))
+		}
+		return nil
+	})
+}
+
 // idempotencyPurgeBatch MUST match the LIMIT in the
 // PurgeExpiredIdempotencyKeys query (internal/store/postgres/queries/
 // idempotency.sql). The drain loop uses it to decide "a full batch came

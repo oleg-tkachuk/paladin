@@ -370,6 +370,76 @@ type AuditLogDefault struct {
 	Detail        []byte             `json:"detail"`
 }
 
+type AuthzDecisionGroup struct {
+	TenantID   pgtype.UUID        `json:"tenant_id"`
+	Hour       pgtype.Timestamptz `json:"hour"`
+	Collection string             `json:"collection"`
+	Principal  string             `json:"principal"`
+	Action     string             `json:"action"`
+	Allowed    bool               `json:"allowed"`
+	Calls      int64              `json:"calls"`
+}
+
+type AuthzDecisionGroupsDefault struct {
+	TenantID   pgtype.UUID        `json:"tenant_id"`
+	Hour       pgtype.Timestamptz `json:"hour"`
+	Collection string             `json:"collection"`
+	Principal  string             `json:"principal"`
+	Action     string             `json:"action"`
+	Allowed    bool               `json:"allowed"`
+	Calls      int64              `json:"calls"`
+}
+
+type AuthzDecisionInput struct {
+	ID           pgtype.UUID        `json:"id"`
+	TenantID     pgtype.UUID        `json:"tenant_id"`
+	Collection   string             `json:"collection"`
+	Principal    string             `json:"principal"`
+	Action       string             `json:"action"`
+	Allowed      bool               `json:"allowed"`
+	Errored      bool               `json:"errored"`
+	FirstAt      pgtype.Timestamptz `json:"first_at"`
+	LastAt       pgtype.Timestamptz `json:"last_at"`
+	Calls        int64              `json:"calls"`
+	PolicyHash   []byte             `json:"policy_hash"`
+	InputVersion int16              `json:"input_version"`
+	Input        []byte             `json:"input"`
+}
+
+type AuthzDecisionInputsDefault struct {
+	ID           pgtype.UUID        `json:"id"`
+	TenantID     pgtype.UUID        `json:"tenant_id"`
+	Collection   string             `json:"collection"`
+	Principal    string             `json:"principal"`
+	Action       string             `json:"action"`
+	Allowed      bool               `json:"allowed"`
+	Errored      bool               `json:"errored"`
+	FirstAt      pgtype.Timestamptz `json:"first_at"`
+	LastAt       pgtype.Timestamptz `json:"last_at"`
+	Calls        int64              `json:"calls"`
+	PolicyHash   []byte             `json:"policy_hash"`
+	InputVersion int16              `json:"input_version"`
+	Input        []byte             `json:"input"`
+}
+
+type AuthzRecorderCoverage struct {
+	Hour        pgtype.Timestamptz `json:"hour"`
+	Role        string             `json:"role"`
+	TenantID    pgtype.UUID        `json:"tenant_id"`
+	FirstAt     pgtype.Timestamptz `json:"first_at"`
+	LastAt      pgtype.Timestamptz `json:"last_at"`
+	NotRecorded int64              `json:"not_recorded"`
+}
+
+type AuthzRecorderCoverageDefault struct {
+	Hour        pgtype.Timestamptz `json:"hour"`
+	Role        string             `json:"role"`
+	TenantID    pgtype.UUID        `json:"tenant_id"`
+	FirstAt     pgtype.Timestamptz `json:"first_at"`
+	LastAt      pgtype.Timestamptz `json:"last_at"`
+	NotRecorded int64              `json:"not_recorded"`
+}
+
 type Bucket struct {
 	ID                                pgtype.UUID        `json:"id"`
 	BackendID                         pgtype.UUID        `json:"backend_id"`

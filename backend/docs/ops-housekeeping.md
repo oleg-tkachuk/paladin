@@ -19,7 +19,8 @@ defaults come from `internal/config/schema.cue`. A job whose interval or TTL is
 | `audit_purger` | deletes `audit_log` rows older than the TTL | `housekeeping.audit_log_ttl` | `8760h` |
 | `operations_purger` | deletes terminal `operations` rows, and the `erased_objects` tombstones, older than the TTL | `housekeeping.operations_ttl` | `336h` |
 | `event_delivery_purger` | deletes delivered and failed `event_deliveries` rows whose last attempt is older than the TTL | `housekeeping.event_deliveries_ttl` | `336h` |
-| `partition_maintainer` | creates `audit_log` (monthly) and `idempotency_keys` (daily) partitions ahead; drops expired ones | `housekeeping.interval` | `1h` |
+| `partition_maintainer` | creates `audit_log` (monthly), `idempotency_keys` and `authz_*` (daily) partitions ahead; drops expired ones | `housekeeping.interval` | `1h` |
+| `decision_log_purger` | deletes recorded authorization decisions older than the retention, also once `features.authz_decision_log` is off | `housekeeping.interval`, `authz_decision_log.retention` | `1h`, `336h` |
 | `idempotency_purger` | deletes expired idempotency keys | `housekeeping.interval` | `1h` |
 | `rate_limit_bucket_sweeper` | drops elapsed tenant and token rate-limit windows from `rate_limit_buckets` | `housekeeping.interval` | `1h` |
 | `trash_retention_gauge` | publishes `paladin.tenants.past_trash_retention`, the trashed tenants past `admin.tenants.trash_retention`; purges nothing | `housekeeping.interval`, `admin.tenants.trash_retention` | `1h`, `720h` |

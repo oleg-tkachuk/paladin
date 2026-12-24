@@ -40,6 +40,8 @@ closed with a pointer here.
   `PresignDownload` and `PresignPart` are access, not change: the audit log
   records every data-plane write, and these three only hand back a URL. Each
   is still counted in the presign metrics.
+  `features.authz_decision_log`, off as shipped, samples who was allowed or
+  refused such reads for policy replay (ADR-0055); it is not an audit trail.
 - Missing security headers, cookie flags or TLS settings on a stack
   brought up by `task stack:up`. The compose stack is a development
   convenience and is not hardened; report these against the Helm charts,

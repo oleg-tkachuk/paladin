@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -489,5 +490,37 @@ func TestBuildBackgroundJobs_BatchExecutorsTransitionOnTheRuntimePool(t *testing
 		if tr != operations.Transitioner(deps.SM) {
 			t.Errorf("%s transitions through a state machine other than the runtime pool's", name)
 		}
+	}
+}
+
+// The decision log holds who read what, so its retention applies with the
+// feature off as well, to what was recorded while it was on.
+func TestBuildBackgroundJobs_DecisionLogRetentionOutlivesTheFeature(t *testing.T) {
+	const retention = 14 * 24 * time.Hour
+	cfg := config.Config{}
+	cfg.AuthzDecisionLog.Retention = retention
+	deps := &SharedDeps{Cfg: cfg, Logger: zap.NewNop(), Pool: &pgxpool.Pool{}, ReaperPool: &pgxpool.Pool{}}
+
+	tables, purged := 0, false
+	for _, j := range BuildBackgroundJobs(deps) {
+		switch j := j.(type) {
+		case *worker.DecisionLogPurger:
+			purged = j.Retention == retention
+		case *worker.PartitionMaintainer:
+			for _, s := range j.Specs {
+				if strings.HasPrefix(s.Table, "authz_") {
+					tables++
+					if s.Retention != retention {
+						t.Errorf("%s Retention = %v, want %v", s.Table, s.Retention, retention)
+					}
+				}
+			}
+		}
+	}
+	if tables != 3 {
+		t.Errorf("PartitionMaintainer maintains %d decision-log tables, want 3", tables)
+	}
+	if !purged {
+		t.Error("no DecisionLogPurger with the configured retention")
 	}
 }

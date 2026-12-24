@@ -95,6 +95,10 @@ auth.previous_session_public_key_paths
 auth.refresh_token_ttl
 auth.scoped_token_max_ttl
 auth.session_key_path
+authz_decision_log
+authz_decision_log.max_groups_per_tenant
+authz_decision_log.retention
+authz_decision_log.samples_per_group
 bootstrap
 bootstrap.admin
 bootstrap.admin.display_name
@@ -226,6 +230,7 @@ dispatcher.sinks.rabbitmq.enabled
 dispatcher.sinks.sqs
 dispatcher.sinks.sqs.enabled
 features
+features.authz_decision_log
 features.share_links
 ingest
 ingest.dedup_ttl

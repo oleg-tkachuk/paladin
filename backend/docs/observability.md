@@ -79,6 +79,8 @@ Prometheus rendering replaces dots with underscores and adds unit and
 | `paladin.api_token.ratelimit.decisions` | counter | per-token rate-limit decisions | `internal/auth/api_token_metrics.go` |
 | `paladin.api_token.ratelimit.weighted_ratio` | histogram | weighted window count over capacity; above 1 is denied | `internal/auth/api_token_metrics.go` |
 | `paladin.api_token.ratelimit.fail_open` | counter | requests admitted because the limiter failed | `internal/auth/api_token_metrics.go` |
+| `paladin.authz_decision_log.decisions` | counter | authorization decisions the decision log saw, by `recorded`; false is past a cap or lost to a failed write | `internal/policy/decisionlog/metrics.go` |
+| `paladin.authz_decision_log.flush_failures` | counter | decision-log writes that failed and are retried with the next window | `internal/policy/decisionlog/metrics.go` |
 | `paladin.db.replica.in_sync` | gauge | 1 while lag-tolerant reads go to the read replica | `internal/store/postgres/replica.go` |
 | `paladin.db.replica.lag` | gauge | replica replay lag at the last probe, in seconds | `internal/store/postgres/replica.go` |
 | `paladin.db.replica.reads` | counter | lag-tolerant reads, by `served_by` and `reason` | `internal/store/postgres/replica.go` |

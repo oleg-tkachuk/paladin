@@ -114,6 +114,7 @@ func ProvideSharedDeps(src ConfigSource, cfg config.Config, db *postgres.DB, l *
 		return nil, err
 	}
 	deps.Metrics = m
+	startDecisionLog(deps, src.Role)
 	return deps, nil
 }
 

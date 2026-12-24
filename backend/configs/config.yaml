@@ -178,6 +178,12 @@ limits:
 # ─── Features (opt-in; off is the shipped state) ────────────────────────────
 features:
   share_links: false                    # ShareLinkService + the share host (ADR-0053)
+  authz_decision_log: false             # records decisions for policy replay: stores who read what (ADR-0055)
+
+authz_decision_log:
+  retention: 336h                       # 14d; also applies to rows left once the feature is off
+  samples_per_group: 10                 # distinct inputs a minute per principal, action, collection and answer
+  max_groups_per_tenant: 2000           # such groups a minute per process; the rest are counted, not recorded
 
 # The share host links are redeemed on: its own origin, routed to the api role.
 share:

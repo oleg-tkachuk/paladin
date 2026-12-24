@@ -62,7 +62,7 @@ func placementFor(ctx context.Context, tenantID uuid.UUID, obj *Object) *Placeme
 // policy may grant it to anyone else. A capability-only principal carries no
 // roles, so it sees placement only when a policy permits it explicitly.
 func (h *Handler) mayReadPlacement(ctx context.Context, principal *auth.Principal, res *cedar.Resource, sizeBytes int64, contentType string) bool {
-	decision, err := h.policy.IsAuthorized(ctx,
+	decision, err := h.policy.IsAuthorized(cedar.WithoutRecording(ctx),
 		apiutil.CedarPrincipal(principal),
 		cedar.ActionReadObjectPlacement,
 		res,
