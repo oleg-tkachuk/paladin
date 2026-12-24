@@ -40,7 +40,7 @@ func (r *ReplicaRepo) SeedReplication(ctx context.Context, sourceBucketID pgtype
 func (r *ReplicaRepo) ClaimReplicas(
 	ctx context.Context, sourceBucketID pgtype.UUID, limit int, lease time.Duration,
 ) ([]worker.ReplicaClaim, error) {
-	rows, err := r.q.ClaimReplicas(ctx, pgInterval(lease), sourceBucketID, int32(limit))
+	rows, err := r.q.ClaimReplicas(ctx, sourceBucketID, int32(limit), pgInterval(lease))
 	if err != nil {
 		return nil, fmt.Errorf("claim due replicas: %w", err)
 	}
