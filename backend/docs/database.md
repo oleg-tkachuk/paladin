@@ -209,13 +209,20 @@ keyed `(source, event_id)` — two brokers may legitimately mint the same id.
 
 ## Partitioned tables
 
-Two tables are partitioned by range, with a `DEFAULT` partition as the
+Five tables are partitioned by range, with a `DEFAULT` partition as the
 catch-all:
 
 | Table | Key | Period | Reclaimed by |
 |-------|-----|--------|--------------|
 | `audit_log` | `at` | monthly | `DROP PARTITION` past retention |
 | `idempotency_keys` | `expires_at` | daily | `DROP PARTITION` past expiry |
+| `authz_decision_groups`, `authz_recorder_coverage` | `hour` | daily | `DROP PARTITION` past retention |
+| `authz_decision_inputs` | `first_at` | daily | `DROP PARTITION` past retention |
+
+The `authz_*` tables are the authorization decision log
+([ADR-0055](../../docs/adr/0055-policy-replay-reads-recorded-decisions.md)),
+written while `features.authz_decision_log` is on. It is sampled and
+short-lived: use `audit_log` for what must be complete.
 
 `idempotency_keys` partitions on `expires_at` rather than `created_at`
 deliberately: the partition key has to match the TTL semantics, or a whole

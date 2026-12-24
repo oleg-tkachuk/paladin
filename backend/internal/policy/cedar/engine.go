@@ -2,11 +2,12 @@
 //
 // Decisions are synchronous, in-process, and sub-millisecond. Policies are
 // loaded from Postgres (see Store) and compiled on change. Hot-path callers
-// get a pre-compiled *cedar.PolicySet via Engine.compiledFor.
+// get a pre-compiled *cedar.PolicySet via Engine.loadCompiled.
 package cedar
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -392,6 +393,9 @@ type Engine struct {
 	// allow). Nil-safe: NewEngine defaults it to a no-op.
 	log *zap.Logger
 
+	// recorder is told of decisions (SetRecorder); nil for none.
+	recorder DecisionRecorder
+
 	m metrics
 }
 
@@ -420,8 +424,10 @@ type cacheKey struct {
 }
 
 type compiledPolicy struct {
-	hash      []byte
-	policySet *cedar.PolicySet
+	hash []byte
+	// recordHash names the whole compiled text to the decision recorder.
+	recordHash [sha256.Size]byte
+	policySet  *cedar.PolicySet
 	// degraded names the tenant-authored layers (LayerTenant, LayerBucket, LayerCollection) that
 	// did not parse and were replaced by a freeze. Empty in the normal case.
 	// Kept so a reader can tell a scope that denies from a scope that cannot
@@ -523,38 +529,43 @@ func (e *Engine) IsAuthorized(ctx context.Context, p *Principal, action Action, 
 	if action == (Action{}) {
 		return DecisionDeny, ErrUndeclaredAction
 	}
-	// compiledFor loads the resource-tenant's policy by the TRUSTED UUID and
+	// loadCompiled loads the resource-tenant's policy by the TRUSTED UUID and
 	// returns that tenant's DB-authoritative slug. The slug — never the
 	// JWT-supplied one — keys tenant membership in the entity graph (ADR-0016),
 	// so a spoofed tenant_slug claim cannot satisfy a member permit.
-	set, authSlug, err := e.compiledFor(ctx, r.TenantID, r.Collection)
+	cp, err := e.loadCompiled(ctx, r.TenantID, r.Collection)
 	if err != nil {
 		e.m.compileErrs.Add(1)
 		return DecisionDeny, err
 	}
 
+	req := DecisionRequest{Principal: *p, Action: action, Resource: *r, Context: rc, CapabilityOp: capop.Admitted(ctx)}
 	// context.oauth_*: the grant the principal acts under, on every request
 	// and not only at consent, unless the caller set one (ADR-0035).
-	if rc.OAuthClientID == "" && p != nil {
-		rc.OAuthClientID, rc.OAuthScopes = p.OAuthClientID, p.OAuthScopes
+	if rc.OAuthClientID == "" {
+		req.Context.OAuthClientID, req.Context.OAuthScopes = p.OAuthClientID, p.OAuthScopes
 	}
 	// context.ip: the client address the listener resolved from its trusted
 	// proxies (clientip.Middleware), unless the caller set one.
 	if rc.IP == "" {
 		if a, ok := clientip.FromContext(ctx); ok {
-			rc.IP = a.String()
+			req.Context.IP = a.String()
 		}
 	}
-	entities := e.buildEntities(p, r, authSlug)
-	req := cedartypes.Request{
-		Principal: userUID(p),
-		Action:    actionUID(action.String()),
-		Resource:  e.resourceUID(r, authSlug),
-		Context:   buildContext(rc, capop.Admitted(ctx)),
+	if rc.Now.IsZero() {
+		req.Context.Now = time.Now()
 	}
 
-	decision, diag := cedar.Authorize(set, entities, req)
-	if len(diag.Errors) > 0 {
+	decision, diag := e.evaluate(cp.policySet, cp.tenantSlug, &req)
+	errored := len(diag.Errors) > 0
+	// A resource of no tenant is decided by the built-in layer alone, which no
+	// tenant's policy changes.
+	if e.recorder != nil && r.TenantID != uuid.Nil() && !unrecorded(ctx) {
+		e.recorder.RecordDecision(&RecordedDecision{
+			Request: req, Allowed: bool(decision) && !errored, Errored: errored, PolicyHash: cp.recordHash,
+		})
+	}
+	if errored {
 		// A policy that errors at evaluation is SKIPPED by cedar — including,
 		// possibly, a `forbid` that should have matched, which would flip a
 		// deny into an accidental ALLOW. Never let an eval error become an
@@ -575,14 +586,6 @@ func (e *Engine) IsAuthorized(ctx context.Context, p *Principal, action Action, 
 	}
 	e.m.authzDenied.Add(1)
 	return DecisionDeny, nil
-}
-
-func (e *Engine) compiledFor(ctx context.Context, tenantID uuid.UUID, collection string) (*cedar.PolicySet, string, error) {
-	cp, err := e.loadCompiled(ctx, tenantID, collection)
-	if err != nil {
-		return nil, "", err
-	}
-	return cp.policySet, cp.tenantSlug, nil
 }
 
 // loadCompiled returns the cached (or freshly fetched + compiled) policy entry
@@ -628,6 +631,7 @@ func (e *Engine) loadCompiled(ctx context.Context, tenantID uuid.UUID, collectio
 	}
 	cp := &compiledPolicy{
 		hash:          hash,
+		recordHash:    recordedPolicyHash(hash),
 		policySet:     set,
 		degraded:      degraded,
 		tenantSlug:    slug,

@@ -1023,6 +1023,14 @@ config:
     # Share links (ADR-0053): ShareLinkService and the share host. Needs
     # share.public_url, a hostname of its own routed to the api role.
     share_links: false
+    # Records authorization decisions for replaying a policy over (ADR-0055).
+    # Stores who read what, from which address.
+    authz_decision_log: false
+
+  authz_decision_log:
+    retention: 336h
+    samples_per_group: 10
+    max_groups_per_tenant: 2000
 
   share:
     # The share host's base URL, e.g. https://share.example.com. Its own

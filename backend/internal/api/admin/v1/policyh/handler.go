@@ -173,7 +173,7 @@ func (h *Handler) SimulateAuthz(ctx context.Context, in SimulateAuthzInput) (*Si
 		Kind:     in.PrincipalKind,
 		Roles:    in.PrincipalRoles,
 	}
-	decision, err := h.engine.IsAuthorized(ctx, princ, action, res, cedar.RequestContext{Now: time.Now()})
+	decision, err := h.engine.IsAuthorized(cedar.WithoutRecording(ctx), princ, action, res, cedar.RequestContext{Now: time.Now()})
 	if err != nil {
 		h.log.Error("policy simulate: engine failed", zap.String("action", action.String()), zap.Error(err))
 		return nil, rpcerr.New(connect.CodeInternal, fmt.Errorf("authz: %w", err))

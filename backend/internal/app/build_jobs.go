@@ -5,6 +5,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/batchh"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth/oauth"
+	"github.com/oleg-tkachuk/paladin/backend/internal/policy/decisionlog"
 	"github.com/oleg-tkachuk/paladin/backend/internal/ratecount/pgsync"
 	"github.com/oleg-tkachuk/paladin/backend/internal/safecast"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
@@ -174,6 +175,20 @@ func BuildBackgroundJobs(deps *SharedDeps) []BackgroundJob {
 		})
 	}
 
+	// Decision-log purger — on whether or not the feature is, so turning it
+	// off does not keep what was recorded.
+	decisionRetention := cfg.AuthzDecisionLog.Retention
+	if decisionRetention > 0 {
+		out = append(out, &worker.DecisionLogPurger{
+			Purger:    decisionlog.NewStore(reaperPool),
+			Retention: decisionRetention,
+			Interval:  cfg.Worker.Jobs.Housekeeping.Interval,
+			Logger:    l.Named("decision-log-purger"),
+		})
+	} else {
+		decisionRetention = -1 // no retention configured: never drop
+	}
+
 	// Rate-limit bucket sweeper — always on, for the same reason the
 	// idempotency purger is: the limits write a row per active tenant or token
 	// per minute whatever else is toggled, and read back only the last two.
@@ -215,7 +230,8 @@ func BuildBackgroundJobs(deps *SharedDeps) []BackgroundJob {
 
 	// Partition maintainer — pre-creates upcoming partitions and DROPs whole
 	// partitions past retention for the RANGE-partitioned tables (the schema
-	// baseline, 001: audit_log monthly, idempotency_keys daily). This is the
+	// baseline, 001: audit_log monthly, idempotency_keys daily; 166: the
+	// decision log, daily). This is the
 	// DROP-PARTITION payoff; the *Purger DELETEs above stay as the backstop
 	// for the DEFAULT partition. Runs on partitionPool (the DDL-capable migrate
 	// role) — its CREATE/ATTACH/DROP PARTITION need table ownership the reaper
@@ -235,6 +251,9 @@ func BuildBackgroundJobs(deps *SharedDeps) []BackgroundJob {
 		Specs: []worker.PartitionSpec{
 			{Table: "audit_log", Period: worker.PeriodMonthly, Retention: auditRetention, Ahead: 3, PartitionKey: "at"},
 			{Table: "idempotency_keys", Period: worker.PeriodDaily, Retention: 0, Ahead: 8, PartitionKey: "expires_at"},
+			{Table: "authz_decision_groups", Period: worker.PeriodDaily, Retention: decisionRetention, Ahead: 8, PartitionKey: "hour"},
+			{Table: "authz_decision_inputs", Period: worker.PeriodDaily, Retention: decisionRetention, Ahead: 8, PartitionKey: "first_at"},
+			{Table: "authz_recorder_coverage", Period: worker.PeriodDaily, Retention: decisionRetention, Ahead: 8, PartitionKey: "hour"},
 		},
 		Interval: cfg.Worker.Jobs.Housekeeping.Interval,
 		Logger:   l.Named("partition-maintainer"),

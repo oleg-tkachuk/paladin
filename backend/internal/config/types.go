@@ -31,6 +31,9 @@ type Config struct {
 	Ingest     Ingest     `yaml:"ingest" json:"ingest"`
 	Features   Features   `yaml:"features" json:"features"`
 	Share      Share      `yaml:"share" json:"share"`
+	// AuthzDecisionLog applies while features.authz_decision_log is on;
+	// Retention always does.
+	AuthzDecisionLog AuthzDecisionLog `yaml:"authz_decision_log" json:"authz_decision_log"`
 
 	// Per-role blocks — own role-exclusive knobs (per-listener
 	// addresses for now; future per-role middleware / limits hang
@@ -339,6 +342,22 @@ type ShareLimits struct {
 type Features struct {
 	// ShareLinks serves ShareLinkService and the share host (ADR-0053).
 	ShareLinks bool `yaml:"share_links" json:"share_links"`
+	// AuthzDecisionLog records authorization decisions for replaying a
+	// policy over (ADR-0055).
+	AuthzDecisionLog bool `yaml:"authz_decision_log" json:"authz_decision_log"`
+}
+
+// AuthzDecisionLog bounds what the authorization decision log keeps.
+type AuthzDecisionLog struct {
+	// Retention is how long recorded decisions are kept, also those left
+	// from before the feature was turned off.
+	Retention time.Duration `yaml:"retention" json:"retention"`
+	// SamplesPerGroup is how many distinct inputs are kept a minute, per
+	// process, for one principal, action, collection and answer.
+	SamplesPerGroup int `yaml:"samples_per_group" json:"samples_per_group"`
+	// MaxGroupsPerTenant is how many such groups a tenant gets a minute, per
+	// process. Decisions past it are counted as not recorded.
+	MaxGroupsPerTenant int `yaml:"max_groups_per_tenant" json:"max_groups_per_tenant"`
 }
 
 // Share is the share host links are redeemed on.

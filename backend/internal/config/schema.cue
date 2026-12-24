@@ -259,6 +259,21 @@ limits: {
 features: {
   // share_links serves ShareLinkService and the share host (ADR-0053).
   share_links: bool | *false
+  // authz_decision_log records authorization decisions, for replaying a
+  // policy over (ADR-0055). It stores who read what, from which address.
+  authz_decision_log: bool | *false
+}
+
+// authz_decision_log bounds what features.authz_decision_log keeps.
+// retention also applies to what is left after the feature is turned off.
+// samples_per_group is how many distinct inputs are kept a minute, per
+// process, for one principal, action, collection and answer;
+// max_groups_per_tenant how many such groups a tenant gets, past which
+// decisions are counted as not recorded.
+authz_decision_log: {
+  retention:             =~"^[0-9]+(ns|us|ms|s|m|h)$" | *"336h"
+  samples_per_group:     int & >=1 & <=100 | *10
+  max_groups_per_tenant: int & >=1 & <=50000 | *2000
 }
 
 // share is the share host links are redeemed on: its own origin, routed to

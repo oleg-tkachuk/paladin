@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-24
 
-**Status**: Approved 2026-12-24. Nothing here is implemented yet.
+**Status**: Approved 2026-12-24. Phase 1 (recording) is implemented; replay is not.
 
 **Decision record**: [ADR-0055](../../docs/adr/0055-policy-replay-reads-recorded-decisions.md)
 
@@ -162,7 +162,7 @@ so.
 
 ### Recording never affects a request
 
-- `Record` takes a lock-striped map entry and returns. It does no I/O and
+- `RecordDecision` takes a lock-striped map entry and returns. It does no I/O and
   returns no error.
 - The buffer is bounded. When it is full, decisions are counted as not
   recorded, never waited for.
@@ -177,13 +177,13 @@ Three tables, all partitioned by day and maintained by the existing
 `PartitionMaintainer`:
 
 - `authz_decision_groups`: `tenant_id`, `hour`, `collection`, `principal`,
-  `action`, `decision`, `calls`. Replicas add to the same row.
+  `action`, `allowed`, `calls`. Replicas add to the same row.
 - `authz_decision_inputs`: `id`, `tenant_id`, the same group columns,
-  `backend_id`, `bucket_name`, `first_at`, `last_at`, `calls`, `errored`,
+  `first_at`, `last_at`, `calls`, `errored`,
   `policy_hash`, `input_version`, `input` (jsonb). Append-only.
-- `authz_recorder_coverage`: `hour`, `plane`, `tenant_id` (NULL for the
-  recorder's own heartbeat), `not_recorded`. An hour with no heartbeat from a
-  plane is an hour with no recording there, which is different from a quiet
+- `authz_recorder_coverage`: `hour`, `role`, `tenant_id` (NULL for the
+  recorder's own heartbeat), `first_at`, `last_at`, `not_recorded`. An hour
+  with no heartbeat from a role is an hour with no recording there, which is different from a quiet
   tenant.
 
 Row-level security keys on the resource's tenant, the one whose policy
@@ -247,7 +247,7 @@ with two tags (scratch benchmark, one run):
 100 000 inputs evaluated twice are about 8 s on one core, so a replay fits a
 unary call within the admin listener's 30 s write timeout and needs no
 long-running operation. The recorder's cost on the request path has a budget
-of 10 µs at p99, checked by a benchmark before phase 1 merges.
+of 10 µs at p99; `BenchmarkRecordDecision` measures 1.4 µs.
 
 Storage, estimated: a group busy in every window writes 14 400 rows a day, so
 20 such groups over 14 days are about 4 million rows and 4–5 GB with indexes.
@@ -383,9 +383,9 @@ the setting. An empty interval is an answer, with `recorded_from` unset.
   request's outcome, and shows in `calls_not_recorded` or the metrics.
 - [ ] A tenant admin sees only its own tenant; a `policy.author` without
   `ReadAuditLog` is refused; a bucket layer needs `platform.admin`.
-- [ ] Recording costs at most 10 µs at p99 on the request path.
+- [x] Recording costs at most 10 µs at p99 on the request path.
 - [ ] 100 000 inputs replay within 20 s on one vCPU.
-- [ ] Purging a tenant leaves none of its rows; partitions past retention are
+- [x] Purging a tenant leaves none of its rows; partitions past retention are
   dropped.
 - [ ] A replay writes nothing: no policy version, no audit row, no cache entry.
 

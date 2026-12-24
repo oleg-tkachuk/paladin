@@ -1,8 +1,8 @@
 # ADR-0055: Policy replay reads recorded decisions, not the audit log
 
-- **Status:** Proposed 2026-12-24. Specified in
-  [specs/006-policy-replay](../../specs/006-policy-replay/spec.md); not
-  implemented.
+- **Status:** Accepted 2026-12-24. Specified in
+  [specs/006-policy-replay](../../specs/006-policy-replay/spec.md); recording is
+  implemented, replay is not.
 - **Related:** [ADR-0004](0004-table-backed-audit-outbox.md) (the audit log's
   durability), [ADR-0016](0016-cedar-tenant-membership-isolation.md)
   (entities), [ADR-0040](0040-policy-history-kept-by-triggers.md) (policy

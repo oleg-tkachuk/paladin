@@ -1464,6 +1464,8 @@ func (h *Handler) authorizeRows(ctx context.Context, principal *auth.Principal, 
 // authorizeEachRow re-evaluates the policies for each object of a page,
 // keeping those they allow, with placement decided per object too.
 func (h *Handler) authorizeEachRow(ctx context.Context, principal *auth.Principal, tenantID uuid.UUID, collection, listBackendID, listBucket string, objs []Object) ([]Object, error) {
+	// The listing's own check is the one its caller asked for.
+	ctx = cedar.WithoutRecording(ctx)
 	kept := objs[:0]
 	for _, o := range objs {
 		rowRes := &cedar.Resource{
