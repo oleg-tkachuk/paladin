@@ -266,15 +266,16 @@ func AssembleAdminMux(ctx context.Context, deps *SharedDeps, meta BuildMeta) (*h
 		// Refuses a change to a tenant in the trash, whoever asks.
 		tenantFreeze,
 		validateInterceptor,
-		// Idempotency-Key gate. RequireOnCreate=true means every
-		// admin-plane Create*/Issue* RPC must carry an `Idempotency-Key`
-		// header — the admin UI (frontend BFF) auto-injects a UUIDv7
+		// Idempotency-Key gate. RequireKey=true means every admin-plane
+		// RPC whose repeat would do its work twice (Create*, Issue,
+		// Delegate, Lease, RotateCredentials) must carry an
+		// `Idempotency-Key` header — the admin UI (frontend BFF) auto-injects a UUIDv7
 		// per submit, so a double-click or auto-retry collapses on
 		// the same key. The interceptor BOTH enforces the header AND
 		// memoizes the response (replay on a repeat key); the memoize
 		// store is scoped per (tenant, method, key).
 		middleware.NewIdempotencyInterceptor(repos.Idempotency, middleware.IdempotencyConfig{
-			RequireOnCreate: true,
+			RequireKey: true,
 		}),
 		// Audit writer: synchronous + crash-durable (ADR-0004). The
 		// interceptor inserts the row directly via repos.Audit before the

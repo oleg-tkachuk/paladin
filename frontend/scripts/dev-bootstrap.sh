@@ -42,7 +42,7 @@ fi
 # call <method> <body> [idempotency-key]
 #
 # Every Create*/Issue* RPC is rejected outright without an Idempotency-Key
-# (middleware/idempotency.go, RequireOnCreate) — the header is not optional
+# (middleware/idempotency_required.go) — the header is not optional
 # and not a nicety. This script had no idea: it sent none, so the very first
 # CreateTenant failed and nothing after it ran.
 #

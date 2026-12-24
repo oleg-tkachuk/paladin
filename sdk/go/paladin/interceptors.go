@@ -32,8 +32,9 @@ type idempotencyChoice struct {
 // Without one, a call the contract does not declare free of side effects or
 // idempotent gets a fresh key of its own — or the request's idempotency_key
 // field, when it has one set — and keeps it across retries. The server
-// requires a key on Create* and Issue* calls and uses it on every call to
-// answer a repeat with the first response.
+// requires a key on the calls a repeat of which would do the work twice —
+// creates, issues and delegations, uploads, copies, batches — and uses it on
+// every call to answer a repeat with the first response.
 func WithIdempotencyKey(ctx context.Context, key string) context.Context {
 	return context.WithValue(ctx, idempotencyKeyCtx{}, idempotencyChoice{key: key})
 }
@@ -43,7 +44,7 @@ func WithIdempotencyKey(ctx context.Context, key string) context.Context {
 // own field. Such a call is never retried, unless the contract declares it
 // free of side effects or idempotent — for an operation that must run again
 // when repeated rather than be answered with the first response. The server
-// refuses a Create* or Issue* call without a key.
+// refuses a call that requires a key without one.
 func WithoutIdempotencyKey(ctx context.Context) context.Context {
 	return context.WithValue(ctx, idempotencyKeyCtx{}, idempotencyChoice{none: true})
 }

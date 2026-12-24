@@ -124,8 +124,9 @@ The admin and iam chains differ in credentials and audience, share steps 1–3
 and 8–9, and each has an audit interceptor (`middleware.AuditWithMirror`) that
 writes the row for a mutation before the RPC returns (ADR-0004). The iam chain
 lets `Login`, `RefreshToken` and `ExchangeAudience` through anonymously and
-adds a login rate limit; the admin chain requires an `Idempotency-Key` on every
-`Create*` and `Issue*` RPC.
+adds a login rate limit. All three require an `Idempotency-Key` on the RPCs a
+repeat of which would do its work twice
+(`backend/internal/middleware/idempotency_required.go`).
 
 ## Runtime Entry Points
 

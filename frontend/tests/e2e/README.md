@@ -197,10 +197,8 @@ The single most important test in the suite. Fires
 `CapabilityService.Issue` twice via direct Connect-RPC with the
 SAME pinned `Idempotency-Key`. Asserts both calls return the
 same capability ID (server-side reflective replay) and the UI
-shows exactly one row. Removing `Issue` from the idempotency
-matcher OR flipping `RequireOnCreate` to false will fail this
-test — keeping the middleware's recently-shipped behaviour
-honest.
+shows exactly one row, so it fails when the idempotency
+middleware stops replaying a repeated key.
 
 ## Iterating on a single test
 

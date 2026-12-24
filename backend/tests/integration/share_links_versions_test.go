@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"testing"
+	"uuid"
 
 	pbcommon "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	pbdata "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1"
@@ -54,7 +55,7 @@ func (p *sharePlane) upload(t *testing.T, body []byte) *pbdata.Object {
 // replacing the object there when replace is set.
 func (p *sharePlane) signUpload(body []byte, replace bool) (*pbdata.UploadObjectResponse, error) {
 	sum := sha256.Sum256(body)
-	return p.objects.UploadObject(p.call(context.Background()), &pbdata.UploadObjectRequest{
+	return p.objects.UploadObject(withIdempotencyKey(p.call(context.Background()), uuid.NewV7().String()), &pbdata.UploadObjectRequest{
 		Parent: fmt.Sprintf("tenants/%s/collections/%s", p.tenant, shareCollection), Key: shareVersionedKey,
 		ContentType: "text/plain", SizeHintBytes: int64(len(body)),
 		ChecksumAlgorithm: pbcommon.ChecksumAlgorithm_CHECKSUM_ALGORITHM_SHA256,

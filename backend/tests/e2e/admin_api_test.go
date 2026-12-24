@@ -46,6 +46,7 @@ import (
 	"github.com/lestrrat-go/jwx/v4/jwa"
 	"github.com/lestrrat-go/jwx/v4/jws"
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth/sessionkey"
+	"github.com/oleg-tkachuk/paladin/backend/internal/rpcmeta"
 	pb "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1"
 	"github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1/paladinadminv1connect"
 )
@@ -239,25 +240,10 @@ func (t *authedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	// duplicate-slug subtest replay the first CreateTenant's response
 	// instead of being rejected — the suite would pass by not testing
 	// what it says it tests.
-	if requiresIdempotencyKey(req.URL.Path) {
+	if rpcmeta.NeedsIdempotencyKey(req.URL.Path) {
 		req.Header.Set("Idempotency-Key", uuid.New().String())
 	}
 	return t.base.RoundTrip(req)
-}
-
-// requiresIdempotencyKey mirrors middleware.isMutationMethod
-// (internal/middleware/idempotency.go): with RequireOnCreate on — and
-// it is on in every config this suite runs against — Create* and Issue*
-// are rejected outright when the key is absent. The Connect procedure
-// path ends in the RPC name, which is all either side keys off.
-func requiresIdempotencyKey(procedure string) bool {
-	idx := strings.LastIndex(procedure, "/")
-	if idx < 0 || idx == len(procedure)-1 {
-		return false
-	}
-	method := procedure[idx+1:]
-	return strings.HasPrefix(method, "Create") ||
-		strings.HasPrefix(method, "Issue")
 }
 
 // randomNonce returns `n` bytes of random hex. Used to scope test

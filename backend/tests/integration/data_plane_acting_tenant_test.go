@@ -184,7 +184,7 @@ func TestDataPlaneTenantBoundaries(t *testing.T) {
 		&pbdata.ListObjectsRequest{Parent: collectionOf(f.target)})
 	_, cases["a member reading another tenant's version"] = f.objects.GetObjectVersion(authed(ctx, member),
 		&pbdata.GetObjectVersionRequest{Name: objectOf(f.target, f.inTarget) + "/versions/" + uuid.New().String()})
-	_, cases["an admin copying across tenants"] = f.objects.CopyObject(authed(ctx, admin),
+	_, cases["an admin copying across tenants"] = f.objects.CopyObject(withIdempotencyKey(authed(ctx, admin), uuid.New().String()),
 		&pbdata.CopyObjectRequest{
 			SourceName: objectOf(f.target, f.inTarget), DestinationCollection: collectionOf(f.platform), DestinationKey: "stolen.txt",
 		})

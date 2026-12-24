@@ -97,9 +97,7 @@ type Repos struct {
 	ObjectTaint objecth.TaintRepository
 
 	// Idempotency is the per-(tenant, method, key) response cache used
-	// by the Create* enforcement gate (see internal/middleware/idempotency.go).
-	// The gate itself only checks header presence today; per-handler
-	// memoize will read/write via this repo when it lands.
+	// by the Idempotency-Key gate (see internal/middleware/idempotency.go).
 	Idempotency middleware.IdempotencyStore
 }
 

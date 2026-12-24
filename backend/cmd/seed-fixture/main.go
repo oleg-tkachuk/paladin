@@ -189,9 +189,9 @@ func httpClientFor(cmd *cobra.Command) *http.Client {
 			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, // #nosec G402 — guarded dev flag
 		}
 	}
-	// The idempotency middleware rejects Create*/Issue* RPCs without an
-	// Idempotency-Key (RequireOnCreate=true on every plane), and MEMOIZES any
-	// request that carries one whatever its name.
+	// The idempotency middleware rejects an RPC a repeat of which would do its
+	// work twice without an Idempotency-Key (RequireKey=true on every plane),
+	// and MEMOIZES any request that carries one whatever its name.
 	//
 	// That second half is why this no longer stamps everything. The previous
 	// version did, on the belief that "reads ignore the header" — they do not.

@@ -100,14 +100,15 @@ up to `MaxRequestBytes` (4 MiB), the limits the server keeps.
 A unary call the contract does not declare side-effect free or idempotent
 sends an `Idempotency-Key` of its own: the context's when it has one, else the
 request's `idempotency_key` field when set, else a fresh random key. Every
-retry of that call sends the same key. The server requires one on `Create*`
-and `Issue*` calls and answers a repeated key with the first response.
+retry of that call sends the same key. The server requires one on the calls a
+repeat of which would do the work twice — creates, issues and delegations,
+uploads, copies, batches — and answers a repeated key with the first response.
 
 | Function | Does |
 | --- | --- |
 | `WithIdempotencyKey(ctx, key) context.Context` | Every call made with the returned context that the contract does not declare side-effect free or idempotent sends `Idempotency-Key: <key>`. The server replays the first response to the same request with a key it has seen, so repeating a mutating call with the same key is safe; the same key with a different request to that method is `InvalidArgument`. `Upload`, `Download` and their `Many` forms keep the key for the calls that create or complete an object — per input, as `key/<index>`, in `UploadMany` — and give every other call its own. A response that carries a credential (a minted API or capability token, a generated password) is not replayed: the repeat returns `AlreadyExists`, because the credential is delivered once and not stored. Reuse the key only for the same logical operation. |
 | `IdempotencyKey(ctx) (string, bool)` | The key attached to `ctx`; an empty key counts as none. |
-| `WithoutIdempotencyKey(ctx) context.Context` | Every call made with the returned context goes out with no key — not the default one, not the request's field — and so is never retried, unless the contract declares it side-effect free or idempotent. For an operation that must run again when repeated rather than be answered with the first response. The server refuses `Create*` and `Issue*` without a key. The last `WithIdempotencyKey` or `WithoutIdempotencyKey` on a context wins. |
+| `WithoutIdempotencyKey(ctx) context.Context` | Every call made with the returned context goes out with no key — not the default one, not the request's field — and so is never retried, unless the contract declares it side-effect free or idempotent. For an operation that must run again when repeated rather than be answered with the first response. The server refuses a call that requires a key without one. The last `WithIdempotencyKey` or `WithoutIdempotencyKey` on a context wins. |
 | `WithRetryable(func(error) bool) Option` | Replaces `DefaultRetryable` (`Unavailable`, and `ResourceExhausted` unless its limes code is permanent) as the test of which failures `WithRetries` retries. It cannot make an unsafe call retried: the rule above still applies. |
 
 ### Tokens
