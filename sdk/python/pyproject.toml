@@ -23,7 +23,7 @@ dependencies = [
     # relay transports, which this package builds directly — not only through
     # connectrpc, whose own floor (0.5.1) predates what is used here.
     # Pre-1.0: the range stops at the next minor.
-    "pyqwest>=0.15,<0.16",
+    "pyqwest>=0.16,<0.17",
     # Both majors: workers that share an image with protobuf-6 libraries
     # (grpcio-tools, hatchet-sdk) can install the SDK. The floor is the gencode
     # version of the protoc in grpcio-tools below, and the one
@@ -56,11 +56,11 @@ testing = ["protovalidate>=2.0.0,<3"]
 # ships a wheel (paladin.biscuit.WHEEL_PYTHON_BELOW): beyond, its source build
 # needs Rust and a pyo3 that refuses newer Pythons, so the extra installs
 # nothing there rather than failing.
-biscuit = ["biscuit-python>=0.4.0,<0.5; python_version < '3.14'"]
+biscuit = ["biscuit-python>=0.5,<0.6; python_version < '3.14'"]
 
 [dependency-groups]
 dev = [
-    "opentelemetry-sdk==1.46.1",
+    "opentelemetry-sdk==1.46.2",
     # RPC spans through Client(interceptors=...), which the README documents.
     "connectrpc-otel==0.4.0",
     "cryptography==50.0.2",
@@ -71,7 +71,7 @@ dev = [
     "google-crc32c==1.9.1",
     # No wheel for CPython 3.14 yet, and its source build needs Rust; there the
     # attenuation tests skip.
-    "biscuit-python==0.4.0; python_version < '3.14'",
+    "biscuit-python==0.5.0; python_version < '3.14'",
     # Deliberately not the latest: its protoc's version is the oldest protobuf
     # runtime the stubs accept (ValidateProtobufRuntimeVersion), so it is the
     # newest release still generating for protobuf 6. A newer one would lock
@@ -80,7 +80,7 @@ dev = [
     "protoc-gen-connectrpc==0.14.0",
     "pyright==1.1.414",
     "pytest==9.2.0",
-    "ruff==0.17.7",
+    "ruff==0.17.8",
 ]
 
 [build-system]
