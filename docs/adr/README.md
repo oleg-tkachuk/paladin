@@ -64,6 +64,7 @@ Status vocabulary: **Accepted** (decided + implemented), **Proposed**
 | [0052](0052-an-object-row-owns-its-storage-key.md) | An object row owns its storage key | Accepted |
 | [0053](0053-a-share-link-is-a-capability-behind-a-secret-url.md) | A share link is a capability behind a secret URL | Accepted |
 | [0054](0054-every-object-version-owns-its-bytes.md) | Every object version owns its bytes, under a key of its own | Accepted |
+| [0055](0055-policy-replay-reads-recorded-decisions.md) | Policy replay reads recorded decisions, not the audit log | Proposed |
 
 The deferred-work register that feeds these decisions is
 [`../../BACKLOG.md`](../../BACKLOG.md); an item graduates from BACKLOG to
