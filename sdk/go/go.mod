@@ -8,8 +8,8 @@ require (
 	buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go v1.36.12-20261204210525-474a40234d2e.2
 	buf.build/go/protovalidate v1.4.1
 	connectrpc.com/connect/v2 v2.2.0
-	github.com/oleg-tkachuk/limes v1.0.0-rc.80
-	github.com/oleg-tkachuk/limes/biscuit v0.2.2
+	github.com/oleg-tkachuk/limes v1.0.0-rc.83
+	github.com/oleg-tkachuk/limes/biscuit v0.2.4
 	github.com/spiffe/go-spiffe/v2 v2.11.0
 	google.golang.org/genproto v0.0.0-20261221170044-6871568f69e5
 	google.golang.org/genproto/googleapis/api v0.0.0-20261221170044-6871568f69e5
