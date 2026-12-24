@@ -89,6 +89,28 @@ here.
 
 <!-- sections: written by the release from docs/upgrading/, newest first; add a file there instead -->
 
+## Unreleased — ListBuckets refuses a malformed parent
+
+`ListBuckets` on the admin plane answers `INVALID_ARGUMENT` when `parent` is
+set and is not `storageBackends/{backend_id}`. It used to drop such a parent
+and list the buckets of every backend. An empty `parent` still lists across
+backends.
+
+## Unreleased — more RPCs require an `Idempotency-Key`
+
+- **Ten more RPCs answer `InvalidArgument` without an `Idempotency-Key`**, as
+  `Create*` and `Issue*` already did, because repeating one silently did its
+  work twice: `CapabilityService.Delegate` and `Lease`,
+  `BackendService.RotateCredentials`, `ObjectService.UploadObject` and
+  `CopyObject`, `MultipartUploadService.InitiateMultipartUpload`, and
+  `BatchService.BatchDeleteObjects`, `BatchCopyObjects`, `BatchRestoreObjects`
+  and `BatchUpdateTags`.
+- The console and both SDKs already send a key on every one of these. A
+  client that calls the API itself has to add the header; `UploadObject` and
+  `InitiateMultipartUpload` also accept the request's `idempotency_key` field.
+- An SDK call made under `WithoutIdempotencyKey` / `no_idempotency_key` to one
+  of them is now refused.
+
 ## Unreleased — every soft delete records its delete marker
 
 - In a versioned bucket, a soft delete by a batch operation or a lifecycle
