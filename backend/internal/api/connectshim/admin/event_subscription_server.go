@@ -144,9 +144,11 @@ func (s *EventSubscriptionServer) ListSubscriptions(ctx context.Context, req *pb
 		args.TenantID = id
 	}
 	if tok := m.GetPage().GetPageToken(); tok != "" {
-		if id, err := uuid.Parse(tok); err == nil {
-			args.AfterID = id
+		id, err := uuid.Parse(tok)
+		if err != nil {
+			return nil, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid page_token: %w", err))
 		}
+		args.AfterID = id
 	}
 	list, next, err := s.H.List(ctx, args)
 	if err != nil {
