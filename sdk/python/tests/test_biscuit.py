@@ -58,7 +58,7 @@ def _case() -> dict[str, Any]:
 def _blocks(token: str) -> Any:
     import biscuit_auth
 
-    return biscuit_auth.UnverifiedBiscuit.from_base64(token)
+    return biscuit_auth.UnverifiedBiscuit.from_base64(pb.padded(token))
 
 
 def _facts(token: str, block: int) -> set[str]:
