@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-24
 
-**Status**: Draft, awaiting approval. Nothing here is implemented.
+**Status**: Approved 2026-12-24. Nothing here is implemented yet.
 
 **Decision record**: [ADR-0055](../../docs/adr/0055-policy-replay-reads-recorded-decisions.md)
 
@@ -402,11 +402,13 @@ One pull request each. Each is useful to merge alone.
 Recording can start on the dev cluster after phase 1, so phase 2 meets real
 data.
 
-## Questions for approval
+## Decisions
 
-1. **A separate record instead of the audit log.** Recommended: yes. The
-   alternative is a replay that covers changes only and guesses roles.
-2. **Recording off by default.** Recommended: yes, since it stores who reads
-   what. The cost is that a deployment has no history until it opts in.
-3. **`ReadAuditLog` as the second permission.** Recommended: yes, over a new
-   action that every stored tenant policy would lack.
+Approved with the specification:
+
+- **A separate record, not the audit log.** A replay of the audit log would
+  cover changes only and guess roles.
+- **Recording is off by default**, since it stores who reads what. A
+  deployment has no history until it opts in.
+- **`ReadAuditLog` is the second permission**, not a new action that every
+  stored tenant policy would lack.
