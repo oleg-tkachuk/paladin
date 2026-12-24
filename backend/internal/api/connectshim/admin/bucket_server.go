@@ -85,10 +85,12 @@ func (s *BucketServer) ListBuckets(ctx context.Context, req *pb.ListBucketsReque
 		PageSize: m.GetPage().GetPageSize(),
 		Filter:   m.GetFilter(),
 	}
-	if m.GetParent() != "" {
-		if backend, err := backendIDFromName(m.GetParent()); err == nil {
-			args.BackendID = backend
+	if parent := m.GetParent(); parent != "" {
+		backend, err := backendIDFromName(parent)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 		}
+		args.BackendID = backend
 	}
 	// Empty = no filter (platform-admin path).
 	if owner := m.GetOwnerTenantId(); owner != "" {

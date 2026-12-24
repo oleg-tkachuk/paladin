@@ -107,6 +107,33 @@ func TestListBuckets_RefusesAUsedByTenantThatIsNotAUUID(t *testing.T) {
 	}
 }
 
+func TestListBuckets_ScopesToTheParent(t *testing.T) {
+	for _, tc := range []struct {
+		parent, backend string
+		code            connect.Code
+	}{
+		{parent: "", backend: ""},
+		{parent: "storageBackends/primary", backend: "primary"},
+		{parent: "primary", code: connect.CodeInvalidArgument},
+		{parent: "storageBackends/", code: connect.CodeInvalidArgument},
+		{parent: "storageBackends/primary/buckets/b1", code: connect.CodeInvalidArgument},
+	} {
+		t.Run(tc.parent, func(t *testing.T) {
+			h := &recordingBuckets{}
+			_, err := (&BucketServer{H: h}).ListBuckets(t.Context(), &pb.ListBucketsRequest{Parent: tc.parent})
+			if tc.code != 0 {
+				if connect.CodeOf(err) != tc.code {
+					t.Errorf("error %v, want %v: dropping the parent lists every backend's buckets", err, tc.code)
+				}
+				return
+			}
+			if err != nil || h.listArgs.BackendID != tc.backend {
+				t.Errorf("listed backend %q, %v; want %q", h.listArgs.BackendID, err, tc.backend)
+			}
+		})
+	}
+}
+
 func TestUpdateBucket_ForwardsTheOwnerTenant(t *testing.T) {
 	owner := uuid.New()
 	h := &recordingBuckets{}

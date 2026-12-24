@@ -11,7 +11,6 @@ func TestAdminShimsRefuseMalformedRequests(t *testing.T) {
 	ctx := auth.WithPrincipal(t.Context(), &auth.Principal{Subject: "tester", TenantID: reqTenant})
 	requests := adminRequests()
 	passedOn := shimtest.PassedOn{
-		"ListBuckets.parent":             "dropped: a parent that names no backend lists the buckets of every backend",
 		"BindCollectionToBucket.bucket":  "collectionh parses it",
 		"ReleaseTenantSlug.name":         "tenanth parses it",
 		"SetTenantDefaultBinding.bucket": "the repository parses it",
