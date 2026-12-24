@@ -89,6 +89,12 @@ here.
 
 <!-- sections: written by the release from docs/upgrading/, newest first; add a file there instead -->
 
+## Unreleased — ListSubscriptions refuses a malformed page_token
+
+`ListSubscriptions` on the admin plane answers `INVALID_ARGUMENT` when
+`page_token` is set and is not one the list returned as `next_page_token`. It
+used to drop such a token and answer the first page again.
+
 ## release/v0.9.0 — ListBuckets refuses a malformed parent
 
 `ListBuckets` on the admin plane answers `INVALID_ARGUMENT` when `parent` is
