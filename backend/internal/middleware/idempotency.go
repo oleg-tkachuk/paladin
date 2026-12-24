@@ -2,15 +2,11 @@
 //
 // Two responsibilities, both at the Connect interceptor layer:
 //
-//  1. **Enforcement.** When RequireOnCreate=true, every RPC whose
-//     method name's trailing segment starts with `Create` OR
-//     `Issue` MUST carry an `Idempotency-Key` header. Missing →
-//     CodeInvalidArgument before the handler runs. The Create-vs-
-//     Issue split is policy: Create matches AIP-canonical resource
-//     creations (CreateTenant, CreateBucket, …); Issue matches the
-//     token/credential variant (CapabilityService.Issue and
-//     similar) — semantically identical double-submit hazard,
-//     different domain noun.
+//  1. **Enforcement.** When RequireKey=true, an RPC whose repeat would
+//     silently do its work twice MUST carry an idempotency key: the
+//     `Idempotency-Key` header or the request's idempotency_key field.
+//     Missing → CodeInvalidArgument before the handler runs. Which RPCs
+//     those are is keyRequired (idempotency_required.go).
 //
 //  2. **Memoize / replay.** When the header IS present, the first
 //     request executes the handler normally, the serialized response
@@ -25,7 +21,7 @@
 // any replica: there is no registry to warm and nothing per method to wire.
 //
 // Errors are NOT cached — a transient failure must be retryable.
-// Streaming RPCs are out of scope (Create* is always unary).
+// Streaming RPCs are out of scope (no write is one).
 
 package middleware
 
@@ -33,7 +29,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"strings"
 	"time"
 	"uuid"
 
@@ -106,15 +101,10 @@ type IdempotencyConfig struct {
 	// enforcement AND memoize. Use for internal seeding RPCs whose
 	// upsert semantics already give idempotency.
 	SkipMethods map[string]bool
-	// RequireOnCreate rejects mutation-shaped RPCs that omit the
-	// header. Matches method names with prefix `Create` (the AIP
-	// canonical) AND `Issue` (the token/credential variant —
-	// CapabilityService.Issue is the motivating case). Field name
-	// is historical; see isMutationMethod() for the exact policy.
-	// Default false to keep the constructor drop-in safe; flip when
-	// clients are guaranteed to inject (admin UI BFF does this via
-	// a transport interceptor; programmatic clients must opt in).
-	RequireOnCreate bool
+	// RequireKey rejects a call without a key to an RPC that needs one
+	// (keyRequired). Default false to keep the constructor drop-in safe;
+	// every plane turns it on.
+	RequireKey bool
 }
 
 // NewIdempotencyInterceptor returns a Connect interceptor that
@@ -217,9 +207,9 @@ func (i *idempotencyInterceptor) wrap(next unary.Func) unary.Func {
 			return nil, err
 		}
 		if key == "" {
-			if i.cfg.RequireOnCreate && isMutationMethod(method) {
+			if i.cfg.RequireKey && requiresIdempotencyKey(method) {
 				return nil, connect.NewError(connect.CodeInvalidArgument,
-					"idempotency: missing Idempotency-Key header")
+					"idempotency: missing Idempotency-Key header; repeating this call without one would do its work twice")
 			}
 			return next(ctx, spec, req)
 		}
@@ -337,40 +327,6 @@ func refuseCredentialReplay(replay proto.Message) error {
 		return errCredentialNotReplayed
 	}
 	return nil
-}
-
-// isMutationMethod reports whether the Connect procedure name
-// corresponds to a resource-creating RPC that benefits from the
-// Idempotency-Key contract. Scoped to the trailing method
-// segment so a hypothetical service whose name contains
-// "Create" or "Issue" (e.g. `CreateOrderHistoryService/ListOrders`
-// or `IssueTrackerService/ListIssues`) is NOT caught — only
-// METHODS whose name starts with one of the recognised prefixes.
-//
-// Connect procedure strings are always `/<package>.<Service>/
-// <Method>` per the spec.
-//
-// Recognised prefixes:
-//   - "Create" — the canonical AIP-style verb. CreateTenant,
-//     CreateBucket, CreateCollection, CreateUser, …
-//   - "Issue"  — the token/credential variant. CapabilityService.
-//     Issue, etc. Logically these are creates with a different
-//     domain noun, and double-submit hazards are identical.
-//
-// Adding a new prefix here is a deliberate policy expansion —
-// document the reasoning inline so the next reader doesn't add
-// "Submit" or "Post" without thinking through the semantic.
-func isMutationMethod(procedure string) bool {
-	if procedure == "" {
-		return false
-	}
-	idx := strings.LastIndex(procedure, "/")
-	if idx < 0 || idx == len(procedure)-1 {
-		return false
-	}
-	method := procedure[idx+1:]
-	return strings.HasPrefix(method, "Create") ||
-		strings.HasPrefix(method, "Issue")
 }
 
 // idempotencyNotKeptMessage is the log line of a response the idempotency

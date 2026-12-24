@@ -6,9 +6,8 @@ import "testing"
 // bridge's clients (the Go SDK's) key a call by the same descriptor rule.
 
 // The MCP bridge drives the object lifecycle on behalf of an agent, and sent
-// no Idempotency-Key on any of it. Nothing rejected that — none of these RPCs is
-// Create*/Issue*, the only shape the server requires a key on — so the gap was
-// silent: a retried upload got AlreadyExists where it should have got the
+// no Idempotency-Key on any of it. Nothing rejected that — the server then
+// required a key by name, on Create*/Issue* alone — so the gap was silent: a retried upload got AlreadyExists where it should have got the
 // original object back.
 func TestObjectLifecycleCallsCarryAKey(t *testing.T) {
 	for _, proc := range []string{

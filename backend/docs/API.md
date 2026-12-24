@@ -34,11 +34,23 @@ browser from reaching tenant administration.
 
 These are where first integrations fail, so they come before the service list.
 
-### `Idempotency-Key` on every `Create*` and `Issue*`
+### `Idempotency-Key` where a repeat would do the work twice
 
-Any RPC whose method name's last segment starts with `Create` or `Issue`
-**requires** an `Idempotency-Key` header. Missing it is `InvalidArgument`,
-returned before the handler runs — not a warning, not a default.
+These RPCs **require** an `Idempotency-Key` header. Missing it is
+`InvalidArgument`, returned before the handler runs — not a warning, not a
+default. `UploadObject` and `InitiateMultipartUpload` also take the key in the
+request's `idempotency_key` field.
+
+| Plane | RPCs |
+| --- | --- |
+| admin | every `Create*`, `APITokenService.Create`, `CapabilityService.Issue`, `Delegate` and `Lease`, `BackendService.RotateCredentials` |
+| data | `CreateShareLink`, `UploadObject`, `InitiateMultipartUpload`, `CopyObject`, `BatchDeleteObjects`, `BatchCopyObjects`, `BatchRestoreObjects`, `BatchUpdateTags` |
+| iam | `CreateUser` |
+
+On any other write a key is optional and replayed the same way. The list is
+`backend/internal/middleware/idempotency_required.go`; the SDKs and the
+console send a key wherever the contract does not declare the RPC side-effect
+free or idempotent, so they always satisfy it.
 
 Derive the key from the identity of the thing being created, not from a fresh
 UUID per attempt. A random key on every retry re-enters the handler and leans

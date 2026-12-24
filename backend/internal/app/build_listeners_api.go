@@ -129,15 +129,12 @@ func newPlaneShared(deps *SharedDeps, role config.Role) (planeShared, error) {
 
 	// Shared Idempotency-Key gate (see internal/middleware/idempotency.go).
 	//
-	// Two behaviours, and only one of them keys off the method name:
+	// Two behaviours:
 	//
-	//   - ENFORCEMENT. RequireOnCreate=true rejects a Create*/Issue* RPC that
-	//     omits the header. On the iam plane that is CreateUser — an operator
-	//     double-click must not duplicate a user. On the DATA plane it is
-	//     nothing at all: this package has no Create*/Issue* RPC, so the flag
-	//     is inert here. An earlier version of this comment claimed it covered
-	//     UploadObject and CompleteObject; the matcher never looked at those
-	//     names and never has.
+	//   - ENFORCEMENT. RequireKey=true rejects a call without a key to an RPC
+	//     whose repeat would silently do its work twice: CreateUser on the iam
+	//     plane; CreateShareLink, the uploads, copies and batches on the data
+	//     plane. middleware's keyRequired names them all.
 	//
 	//   - MEMOIZE / REPLAY. Any RPC, whatever its name, whose request carries
 	//     an Idempotency-Key. This is what actually serves UploadObject: a
@@ -149,7 +146,7 @@ func newPlaneShared(deps *SharedDeps, role config.Role) (planeShared, error) {
 	// So the header is worth sending on every mutation, not only on the ones
 	// the server insists on, and the console now does exactly that.
 	idempotencyInterceptor := middleware.NewIdempotencyInterceptor(repos.Idempotency, middleware.IdempotencyConfig{
-		RequireOnCreate: true,
+		RequireKey: true,
 		// No SkipMethods here on purpose. Credential minting is skipped by the
 		// constructor itself, for every caller — a line in this literal was the
 		// only thing protecting RefreshToken from replay, and its removal would
