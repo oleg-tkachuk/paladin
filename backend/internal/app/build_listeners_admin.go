@@ -29,6 +29,8 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth/oauth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/health"
 	"github.com/oleg-tkachuk/paladin/backend/internal/middleware"
+	"github.com/oleg-tkachuk/paladin/backend/internal/policy/decisionlog"
+	"github.com/oleg-tkachuk/paladin/backend/internal/policy/replay"
 	"github.com/oleg-tkachuk/paladin/backend/internal/ratecount"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/adapters"
 	"github.com/oleg-tkachuk/paladin/backend/internal/wire"
@@ -56,6 +58,12 @@ func AssembleAdminMux(ctx context.Context, deps *SharedDeps, meta BuildMeta) (*h
 	opH := wire.ProvideOperationHandler(repos, polEngine, cfg)
 	opH.SetLogger(l.Named("operations"))
 	policyH := wire.ProvidePolicyHandler(repos, polEngine, deps.PolStore)
+	if cfg.Features.AuthzDecisionLog {
+		policyH.SetReplayer(replay.NewRunner(polEngine, deps.PolStore, decisionlog.NewStore(deps.Pool), replay.Options{
+			MaxInputs:     cfg.Limits.PolicyReplay.MaxInputs,
+			MaxConcurrent: cfg.Limits.PolicyReplay.MaxConcurrent,
+		}, l.Named("policy-replay")))
+	}
 	backendH := wire.ProvideBackendV2Handler(repos, polEngine, cfg)
 	// TestBackend connectivity probe over the runtime-configured S3 clients.
 	backendProber, err := BuildBackendProber(ctx, cfg.Storage, cfg.RuntimeSecrets.Namespace, l)

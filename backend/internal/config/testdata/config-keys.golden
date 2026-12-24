@@ -288,6 +288,9 @@ limits.max_object_size
 limits.max_part_size
 limits.max_parts
 limits.min_part_size
+limits.policy_replay
+limits.policy_replay.max_concurrent
+limits.policy_replay.max_inputs
 limits.presign
 limits.presign.get_ttl
 limits.presign.max_ttl

@@ -1017,6 +1017,11 @@ config:
       session_window: 30m
       min_throughput: 1048576
       max_active: 1000
+    # PolicyService.ReplayPolicy (ADR-0055), over what
+    # features.authz_decision_log recorded.
+    policy_replay:
+      max_inputs: 100000
+      max_concurrent: 2
 
   # Opt-in features. Off is the shipped state.
   features:

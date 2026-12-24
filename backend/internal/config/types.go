@@ -309,18 +309,28 @@ type Storage struct {
 // presign-URL ttls + size cap. Lives under one top-level section so an
 // operator has a single place to look for "what does the service refuse?".
 type Limits struct {
-	MaxObjectSizeRaw      string      `yaml:"max_object_size" json:"max_object_size"`
-	MaxObjectSizeBytes    int64       `yaml:"-" json:"-"`
-	MaxMultipartSizeRaw   string      `yaml:"max_multipart_size" json:"max_multipart_size"`
-	MaxMultipartSizeBytes int64       `yaml:"-" json:"-"`
-	MinPartSizeRaw        string      `yaml:"min_part_size" json:"min_part_size"`
-	MinPartSizeBytes      int64       `yaml:"-" json:"-"`
-	MaxPartSizeRaw        string      `yaml:"max_part_size" json:"max_part_size"`
-	MaxPartSizeBytes      int64       `yaml:"-" json:"-"`
-	MaxParts              int         `yaml:"max_parts" json:"max_parts"`
-	AllowedContentTypes   []string    `yaml:"allowed_content_types" json:"allowed_content_types"`
-	Presign               Presign     `yaml:"presign" json:"presign"`
-	Share                 ShareLimits `yaml:"share" json:"share"`
+	MaxObjectSizeRaw      string       `yaml:"max_object_size" json:"max_object_size"`
+	MaxObjectSizeBytes    int64        `yaml:"-" json:"-"`
+	MaxMultipartSizeRaw   string       `yaml:"max_multipart_size" json:"max_multipart_size"`
+	MaxMultipartSizeBytes int64        `yaml:"-" json:"-"`
+	MinPartSizeRaw        string       `yaml:"min_part_size" json:"min_part_size"`
+	MinPartSizeBytes      int64        `yaml:"-" json:"-"`
+	MaxPartSizeRaw        string       `yaml:"max_part_size" json:"max_part_size"`
+	MaxPartSizeBytes      int64        `yaml:"-" json:"-"`
+	MaxParts              int          `yaml:"max_parts" json:"max_parts"`
+	AllowedContentTypes   []string     `yaml:"allowed_content_types" json:"allowed_content_types"`
+	Presign               Presign      `yaml:"presign" json:"presign"`
+	Share                 ShareLimits  `yaml:"share" json:"share"`
+	PolicyReplay          PolicyReplay `yaml:"policy_replay" json:"policy_replay"`
+}
+
+// PolicyReplay bounds PolicyService.ReplayPolicy (ADR-0055).
+type PolicyReplay struct {
+	// MaxInputs is how many recorded inputs one replay evaluates.
+	MaxInputs int `yaml:"max_inputs" json:"max_inputs"`
+	// MaxConcurrent is how many replays a process runs at once; another is
+	// refused.
+	MaxConcurrent int `yaml:"max_concurrent" json:"max_concurrent"`
 }
 
 // ShareLimits bound share links (ADR-0053); sharelink.Limits is their meaning.

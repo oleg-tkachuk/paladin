@@ -98,6 +98,7 @@ func adminRequests() map[string]shimtest.Requests {
 			"SimulateAuthz":      &pb.SimulateAuthzRequest{PrincipalSubject: "u1", PrincipalTenantId: tenantID, Action: "GetObject"},
 			"GetEffectivePolicy": &pb.GetEffectivePolicyRequest{},
 			"ListPolicyVersions": &pb.ListPolicyVersionsRequest{},
+			"ReplayPolicy":       &pb.ReplayPolicyRequest{CedarPolicy: policy},
 		},
 		"Quota": {
 			"GetQuota":   &pb.GetQuotaRequest{Name: quota},

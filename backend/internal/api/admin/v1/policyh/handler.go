@@ -32,6 +32,8 @@ type Handler struct {
 	// versions reads a layer's history; nil leaves ListPolicyVersions
 	// unimplemented.
 	versions VersionStore
+	// replayer runs ReplayPolicy; nil while decisions are not recorded.
+	replayer Replayer
 	log      *zap.Logger
 }
 
@@ -93,6 +95,11 @@ func (h *Handler) ValidatePolicy(ctx context.Context, text string) (*ValidateOut
 	if err := h.authorizeInspect(ctx, uuid.Nil(), ""); err != nil {
 		return nil, err
 	}
+	return h.check(text)
+}
+
+// check is ValidatePolicy past its gate.
+func (h *Handler) check(text string) (*ValidateOutput, error) {
 	if err := cedar.Validate(text); err != nil {
 		return &ValidateOutput{Diagnostics: []Diagnostic{{Severity: DiagnosticError, Message: err.Error()}}}, nil
 	}

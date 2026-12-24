@@ -242,6 +242,10 @@ func (failingPolicy) ListPolicyVersions(context.Context, string, int32, string) 
 	return policyh.VersionsPage{}, errBoom
 }
 
+func (failingPolicy) ReplayPolicy(context.Context, policyh.ReplayInput) (*policyh.ReplayOutput, error) {
+	return nil, errBoom
+}
+
 type failingQuota struct{}
 
 func (failingQuota) GetBucketQuota(context.Context, string, string) (*admindomain.Quota, error) {
@@ -641,6 +645,10 @@ func TestEveryAdminShimPropagatesHandlerErrors(t *testing.T) {
 		}},
 		{"Policy.ListPolicyVersions", func() error {
 			_, err := policySrv.ListPolicyVersions(ctx, &pb.ListPolicyVersionsRequest{ResourceName: collName})
+			return err
+		}},
+		{"Policy.ReplayPolicy", func() error {
+			_, err := policySrv.ReplayPolicy(ctx, &pb.ReplayPolicyRequest{ResourceName: collName})
 			return err
 		}},
 		{"Policy.GetEffectivePolicy", func() error {

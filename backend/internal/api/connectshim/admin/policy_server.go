@@ -10,6 +10,8 @@ import (
 	policyh "github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/policyh"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/connectshim/convx"
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
+	"github.com/oleg-tkachuk/paladin/backend/internal/policy/replay"
+	"github.com/oleg-tkachuk/paladin/backend/internal/safecast"
 	pb "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1"
 	"github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1/paladinadminv1connect"
 )
@@ -111,4 +113,81 @@ func (s *PolicyServer) ListPolicyVersions(ctx context.Context, req *pb.ListPolic
 		resp.Versions = append(resp.Versions, pv)
 	}
 	return resp, nil
+}
+
+func (s *PolicyServer) ReplayPolicy(ctx context.Context, req *pb.ReplayPolicyRequest) (*pb.ReplayPolicyResponse, error) {
+	in := policyh.ReplayInput{ResourceName: req.GetResourceName(), CedarPolicy: req.GetCedarPolicy()}
+	if t := req.GetStartTime(); t != nil {
+		in.From = t.AsTime()
+	}
+	if t := req.GetEndTime(); t != nil {
+		in.To = t.AsTime()
+	}
+	out, err := s.H.ReplayPolicy(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	c := out.Coverage
+	resp := &pb.ReplayPolicyResponse{
+		TruncatedChanges: safecast.Int32(out.Truncated),
+		Coverage: &pb.ReplayCoverage{
+			RecordedFrom:            convx.TsPtrProto(c.RecordedFrom),
+			Calls:                   c.Calls,
+			CallsNotRecorded:        c.CallsNotRecorded,
+			HoursWithoutRecording:   safecast.Int32(c.HoursWithoutRecording),
+			Groups:                  safecast.Int32(c.Groups),
+			GroupsNotReplayed:       safecast.Int32(c.GroupsNotReplayed),
+			InputsReplayed:          safecast.Int32(c.InputsReplayed),
+			InputsUndetermined:      safecast.Int32(c.InputsUndetermined),
+			GroupsWithoutCollection: safecast.Int32(c.GroupsWithoutCollection),
+			InputsUnfaithful:        safecast.Int32(c.InputsUnfaithful),
+			FiltersListings:         c.FiltersListings,
+		},
+	}
+	for _, d := range out.Diagnostics {
+		resp.Diagnostics = append(resp.Diagnostics, &pb.PolicyDiagnostic{Severity: d.Severity, Message: d.Message})
+	}
+	for i := range out.Changes {
+		resp.Changes = append(resp.Changes, policyChangeProto(&out.Changes[i]))
+	}
+	return resp, nil
+}
+
+func policyChangeProto(c *replay.Change) *pb.PolicyChange {
+	out := &pb.PolicyChange{
+		Kind:             pb.PolicyChangeKind_POLICY_CHANGE_KIND_NEWLY_DENIED,
+		TenantId:         c.TenantID.String(),
+		PrincipalSubject: c.Principal,
+		PrincipalKind:    c.PrincipalKind,
+		Action:           c.Action,
+		Collection:       c.Collection,
+		Calls:            c.Calls,
+		InputsReplayed:   safecast.Int32(c.Replayed),
+		InputsChanged:    safecast.Int32(c.Changed),
+		LastSeen:         convx.TsProto(c.LastSeen),
+	}
+	if c.Allowed {
+		out.Kind = pb.PolicyChangeKind_POLICY_CHANGE_KIND_NEWLY_ALLOWED
+	}
+	for i := range c.DecidedBy {
+		s := &c.DecidedBy[i]
+		out.DecidedBy = append(out.DecidedBy, &pb.PolicyStatementRef{
+			Source: policyh.SourceOf(c, s), Line: safecast.Int32(s.Line), CedarPolicy: s.Text, Error: s.Error, Stored: s.Stored,
+		})
+	}
+	for i := range c.Examples {
+		e := &c.Examples[i]
+		ex := &pb.ReplayExample{
+			Key:               e.Request.Resource.Key,
+			ClientIp:          e.Request.Context.IP,
+			PrincipalTenantId: e.Request.Principal.TenantID.String(),
+			PrincipalRoles:    e.Request.Principal.Roles,
+			LastSeen:          convx.TsProto(e.LastSeen),
+		}
+		if id := e.Request.Resource.ObjectID; id != uuid.Nil() {
+			ex.ObjectId = id.String()
+		}
+		out.Examples = append(out.Examples, ex)
+	}
+	return out
 }

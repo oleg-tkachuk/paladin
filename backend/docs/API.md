@@ -144,7 +144,7 @@ Every service and RPC in `proto/`, by plane.
 | `MCPInspectService` | 3 | `Inspect`, `ListSessions`, `GetBridgeStatus` |
 | `OAuthClientService` | 1 | `DeleteOAuthClient` |
 | `PlatformOperationService` | 4 | `GetOperation`, `ListOperations`, `CancelOperation`, `DismissOperations` |
-| `PolicyService` | 4 | `Validate`, `SimulateAuthz`, `GetEffectivePolicy`, `ListPolicyVersions` |
+| `PolicyService` | 5 | `Validate`, `SimulateAuthz`, `GetEffectivePolicy`, `ListPolicyVersions`, `ReplayPolicy` |
 | `QuotaService` | 3 | `GetQuota`, `SetQuota`, `ResetUsage` |
 | `SystemService` | 5 | `GetConfig`, `GetDispatcherStats`, `GetPlatformStats`, `ListPlatformStatsTenants`, `GetPlatformHealth` |
 | `TenantBudgetService` | 4 | `Get`, `Set`, `Summarize`, `ListReservations` |

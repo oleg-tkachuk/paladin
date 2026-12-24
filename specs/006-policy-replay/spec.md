@@ -4,7 +4,8 @@
 
 **Created**: 2026-12-24
 
-**Status**: Approved 2026-12-24. Phase 1 (recording) is implemented; replay is not.
+**Status**: Approved 2026-12-24. Phases 1 (recording) and 2 (the RPC) are
+implemented; the console and MCP parts are not.
 
 **Decision record**: [ADR-0055](../../docs/adr/0055-policy-replay-reads-recorded-decisions.md)
 
@@ -205,15 +206,15 @@ predates an attribute one of the policies reads is reported as undetermined.
 4. For each collection, compile two policy sets: the stored layers, and the
    same layers with the candidate in place of one.
 5. Evaluate each input under both, at the time it was recorded. If either
-   policy reads `context.now`, evaluate at the first and last time; differing
-   answers make the input undetermined.
+   policy reads `context.now`, evaluate at the first and last time; if what
+   changes differs between the two, the input is undetermined.
 6. Group what changed and attribute it.
 
 **The comparison is against the policy stored now**, not the recorded
 decision, because the question is what saving the candidate changes. The
 recorded decision checks the method: an input whose `policy_hash` equals the
 current one must give the recorded decision again. One that does not is
-counted in `unfaithful_inputs`, which should be zero; anything else is a bug
+counted in `inputs_unfaithful`, which should be zero; anything else is a bug
 in recording or replay, and the report says not to rely on it.
 
 A collection deleted since is skipped and counted: its policy is gone, so
@@ -226,7 +227,8 @@ and line:
 - newly denied by a `forbid`: that `forbid`, in the candidate;
 - newly denied because nothing permits it: the `permit` that no longer
   applies, in the stored text;
-- newly allowed: the `permit` that now matches;
+- newly allowed: the `permit` that now matches, and the stored `forbid` that
+  is gone;
 - evaluation error: the statement and Cedar's message.
 
 **Sampling is not hidden.** A changed group reports its exact number of
@@ -244,7 +246,8 @@ with two tags (scratch benchmark, one run):
 | Serialise and hash one input, unoptimised | 7 µs |
 | Compile one policy set | 0.4 ms |
 
-100 000 inputs evaluated twice are about 8 s on one core, so a replay fits a
+100 000 inputs replay in 4.9 s with the read from Postgres
+(`BenchmarkPolicyReplay`), so a replay fits a
 unary call within the admin listener's 30 s write timeout and needs no
 long-running operation. The recorder's cost on the request path has a budget
 of 10 µs at p99; `BenchmarkRecordDecision` measures 1.4 µs.
@@ -254,71 +257,19 @@ Storage, estimated: a group busy in every window writes 14 400 rows a day, so
 
 ## API
 
-One RPC on the existing `PolicyService` (admin plane):
+One RPC on the existing `PolicyService` (admin plane). Its messages are in
+[policy_service.proto](../../proto/paladin/admin/v1/policy_service.proto).
 
 ```proto
-// ReplayPolicy evaluates a candidate policy for one layer against recorded
-// authorization decisions and reports what would change. Stores nothing.
 rpc ReplayPolicy(ReplayPolicyRequest) returns (ReplayPolicyResponse) {
   option idempotency_level = NO_SIDE_EFFECTS;
-}
-
-message ReplayPolicyRequest {
-  // The layer the candidate replaces: tenants/{id},
-  // tenants/{id}/collections/{name} or storageBackends/{id}/buckets/{name}.
-  string resource_name = 1;
-  // The candidate text. Empty replays clearing the layer.
-  string cedar_policy = 2;
-  // Unset: the last 7 days.
-  google.protobuf.Timestamp start_time = 3;
-  google.protobuf.Timestamp end_time = 4;
-}
-
-message ReplayPolicyResponse {
-  // Newly denied groups first, then by calls. Capped; see truncated_changes.
-  repeated PolicyChange changes = 1;
-  ReplayCoverage coverage = 2;
-  // Schema findings on the candidate, as Validate returns them.
-  repeated PolicyDiagnostic diagnostics = 3;
-  int32 truncated_changes = 4;
-}
-
-message PolicyChange {
-  PolicyChangeKind kind = 1;     // NEWLY_DENIED, NEWLY_ALLOWED
-  string tenant_id = 2;
-  string principal_subject = 3;
-  string principal_kind = 4;
-  string action = 5;
-  string collection = 6;
-  int64 calls = 7;               // exact, for the group in the interval
-  int32 inputs_replayed = 8;
-  int32 inputs_changed = 9;
-  google.protobuf.Timestamp last_seen = 10;
-  repeated PolicyStatementRef decided_by = 11; // layer, line, text, error
-  repeated ReplayExample examples = 12;        // at most 3
-}
-
-message ReplayCoverage {
-  // Earliest recorded decision in the interval. Unset: none.
-  google.protobuf.Timestamp recorded_from = 1;
-  int64 calls = 2;
-  int64 calls_not_recorded = 3;
-  int32 hours_without_recording = 4;
-  int32 groups = 5;
-  int32 groups_not_replayed = 6;
-  int32 inputs_replayed = 7;
-  int32 inputs_undetermined = 8;
-  int32 inputs_skipped = 9;      // their collection no longer exists
-  int32 unfaithful_inputs = 10;
-  // The candidate reads per-object attributes, so listings would also drop
-  // rows, which a replay does not show.
-  bool filters_listings = 11;
 }
 ```
 
 `ReplayExample` carries the resource, client address, roles, time and the two
 answers. With recording off, the call answers `FAILED_PRECONDITION` and names
-the setting. An empty interval is an answer, with `recorded_from` unset.
+the setting. An empty interval is an answer, with `recorded_from` unset. A replay that
+does not finish in 25 s answers `DEADLINE_EXCEEDED`.
 
 ## Platform integration
 
@@ -363,31 +314,31 @@ the setting. An empty interval is an answer, with `recorded_from` unset.
 ## Acceptance criteria
 
 - [ ] With an unchanged policy, a replay reports no change and
-  `unfaithful_inputs = 0`, over traffic from the integration suites of all
+  `inputs_unfaithful = 0`, over traffic from the integration suites of all
   three planes.
 - [ ] Removing the default policy's read permit reports each principal that
   read an object as newly denied, attributed to that permit.
-- [ ] A `forbid` on a tag reports only the calls on objects that carried the
+- [x] A `forbid` on a tag reports only the calls on objects that carried the
   tag when they were made, also after the tag was removed.
-- [ ] A refused call the candidate permits is reported as newly allowed.
-- [ ] A candidate that errors on evaluation is reported as newly denied, with
+- [x] A refused call the candidate permits is reported as newly allowed.
+- [x] A candidate that errors on evaluation is reported as newly denied, with
   the statement and Cedar's message.
-- [ ] A candidate for a tenant, bucket and collection layer each composes with
+- [x] A candidate for a tenant, bucket and collection layer each composes with
   the other stored layers, including a frozen one.
-- [ ] A candidate reading `context.now` gives the recorded time's answer, and
+- [x] A candidate reading `context.now` gives the recorded time's answer, and
   undetermined where the two ends of a window differ.
 - [ ] One call by a rare principal is reported beside a principal making
   10 000 calls in the same window.
 - [ ] Turning recording off for an hour shows in `hours_without_recording`.
 - [ ] A full buffer or an unreachable database changes no decision and no
   request's outcome, and shows in `calls_not_recorded` or the metrics.
-- [ ] A tenant admin sees only its own tenant; a `policy.author` without
+- [x] A tenant admin sees only its own tenant; a `policy.author` without
   `ReadAuditLog` is refused; a bucket layer needs `platform.admin`.
 - [x] Recording costs at most 10 µs at p99 on the request path.
-- [ ] 100 000 inputs replay within 20 s on one vCPU.
+- [x] 100 000 inputs replay within 20 s on one vCPU.
 - [x] Purging a tenant leaves none of its rows; partitions past retention are
   dropped.
-- [ ] A replay writes nothing: no policy version, no audit row, no cache entry.
+- [x] A replay writes nothing: no policy version, no audit row, no cache entry.
 
 ## Rollout
 

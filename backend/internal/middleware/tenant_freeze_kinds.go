@@ -179,6 +179,7 @@ var procedureKinds = map[string]Kind{
 	admin.PolicyServiceSimulateAuthzProcedure:      Reads,
 	admin.PolicyServiceGetEffectivePolicyProcedure: Reads,
 	admin.PolicyServiceListPolicyVersionsProcedure: Reads,
+	admin.PolicyServiceReplayPolicyProcedure:       Reads,
 
 	admin.QuotaServiceGetQuotaProcedure:   Reads,
 	admin.QuotaServiceSetQuotaProcedure:   Changes,
