@@ -49,7 +49,7 @@ env:
   # renovate: datasource=github-releases depName=aquasecurity/trivy
   TRIVY_VERSION: "v0.77.0"
   # renovate: datasource=github-releases depName=hadolint/hadolint
-  HADOLINT_VERSION: "v2.16.1"
+  HADOLINT_VERSION: "v2.17.0"
   # renovate: datasource=github-releases depName=prometheus/prometheus
   PROMETHEUS_VERSION: "v3.17.0"
   # renovate: datasource=github-releases depName=mikefarah/yq
@@ -66,12 +66,12 @@ env:
   # renovate: datasource=go depName=github.com/rhysd/actionlint
   ACTIONLINT_VERSION: "v1.7.12"
   # renovate: datasource=github-releases depName=astral-sh/uv
-  UV_VERSION: "0.13.15"
+  UV_VERSION: "0.14.0"
   # renovate: datasource=pypi depName=zizmor
   ZIZMOR_VERSION: "1.33.1"
   # The stack gate mints its dev token with `step` (task backend:auth:mint-token).
   # renovate: datasource=github-releases depName=smallstep/cli
-  STEP_VERSION: "0.31.0"
+  STEP_VERSION: "0.31.1"
   # The stack gate's dast phase scans the planes with nuclei; the community
   # templates it adds are pinned in scripts/nuclei-templates.sh.
   # renovate: datasource=github-releases depName=projectdiscovery/nuclei
