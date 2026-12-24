@@ -9,8 +9,8 @@
   is current and serves `DownloadObject`.
 - Such an upload is refused `FAILED_PRECONDITION` while the collection is
   bound to another bucket than the one the object's bytes are in.
-  Multipart initiate, and any upload in a bucket with versioning off, still
-  answer `ALREADY_EXISTS`.
+  In a bucket with versioning off, an upload without `replace_existing`
+  still answers `ALREADY_EXISTS`.
 - Migrations 155 to 157 add `state`, `presign_expires_at`,
   `upload_bucket_id` and `sequencer` to `object_versions`, an index on
   pending versions, and purge debts for the keys of an object's other
