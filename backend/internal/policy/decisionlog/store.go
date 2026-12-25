@@ -11,6 +11,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgerrcode"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -29,11 +30,17 @@ func NewStore(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
 var _ Writer = (*Store)(nil)
 
 // refused reports whether the database would refuse the same rows again:
-// SQLSTATE classes 22 (data exception), 23 (integrity constraint — the tenant
-// is gone) and 54 (a value past a limit, such as an index row's size).
+// SQLSTATE classes 22 (data exception), 23 (integrity constraint) and 54 (a value past a limit, such as an index row's size).
 func refused(err error) bool {
 	pg, ok := errors.AsType[*pgconn.PgError](err)
 	return ok && (strings.HasPrefix(pg.Code, "22") || strings.HasPrefix(pg.Code, "23") || strings.HasPrefix(pg.Code, "54"))
+}
+
+// tenantGone reports whether the rows' tenant no longer exists: the one key
+// they reference.
+func tenantGone(err error) bool {
+	pg, ok := errors.AsType[*pgconn.PgError](err)
+	return ok && pg.Code == pgerrcode.ForeignKeyViolation
 }
 
 // WriteTenant implements Writer.

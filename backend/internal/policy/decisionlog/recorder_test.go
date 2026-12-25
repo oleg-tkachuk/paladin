@@ -11,6 +11,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgerrcode"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -204,22 +205,38 @@ func TestAFailedWriteIsRetried(t *testing.T) {
 	assert.Zero(t, w.beats[0].lost)
 }
 
-// refusingWriter refuses tenants' rows and takes heartbeats.
-type refusingWriter struct{ memWriter }
+// refusingWriter refuses tenants' rows with code and takes heartbeats.
+type refusingWriter struct {
+	memWriter
+	code string
+}
 
-func (*refusingWriter) WriteTenant(context.Context, string, *TenantWindow) error {
-	return fmt.Errorf("decision groups: %w", &pgconn.PgError{Code: "23503"})
+func (w *refusingWriter) WriteTenant(context.Context, string, *TenantWindow) error {
+	return fmt.Errorf("decision groups: %w", &pgconn.PgError{Code: w.code})
 }
 
 func TestARefusedWriteIsDroppedAndReported(t *testing.T) {
 	t.Parallel()
-	w := &refusingWriter{}
+	w := &refusingWriter{code: pgerrcode.ProgramLimitExceeded}
 	r := testRecorder(w)
 	r.RecordDecision(decision("p", "k"))
 	r.flush(t.Context())
 	assert.Empty(t, r.pending)
 	require.Len(t, w.beats, 1)
 	assert.EqualValues(t, 1, w.beats[0].lost)
+}
+
+// A loss is reported to every tenant, since whose it was is not kept. The
+// decisions of a tenant purged since are nobody's.
+func TestADeletedTenantsDecisionsAreNotLost(t *testing.T) {
+	t.Parallel()
+	w := &refusingWriter{code: pgerrcode.ForeignKeyViolation}
+	r := testRecorder(w)
+	r.RecordDecision(decision("p", "k"))
+	r.flush(t.Context())
+	assert.Empty(t, r.pending)
+	require.Len(t, w.beats, 1)
+	assert.Zero(t, w.beats[0].lost)
 }
 
 func TestWaitingWindowsAreBounded(t *testing.T) {

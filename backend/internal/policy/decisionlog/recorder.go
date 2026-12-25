@@ -276,9 +276,11 @@ func (r *Recorder) flush(ctx context.Context) {
 		switch {
 		case err == nil:
 			countDecisions(ctx, w.calls()-w.NotRecorded, w.NotRecorded)
+		case tenantGone(err):
+			// Its record is deleted with a tenant, so nobody's replay misses
+			// these: counted as lost, they would show in every tenant's.
 		case refused(err) || len(r.pending) >= maxPending:
-			// Refused rows would be refused again: the tenant is gone, or a
-			// value cannot be stored.
+			// Refused rows would be refused again: a value cannot be stored.
 			dropped += r.drop(ctx, w)
 			dropErr = err
 		default:
