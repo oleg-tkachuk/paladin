@@ -1,4 +1,4 @@
-## sdk/python/v0.170.0, sdk/go/v0.170.0 — every text, list and map of a request has a largest size
+## release/v0.10.0, sdk/python/v0.170.0, sdk/go/v0.170.0 — every text, list and map of a request has a largest size
 
 - Every string, list and map a caller fills in a request declares its largest
   size in the contract. A larger one is refused as `INVALID_ARGUMENT` before
