@@ -457,9 +457,9 @@ delete, and the object version RPCs), `MultipartUploadService`, `PresignService`
 `presign_download`), `StorageBootstrapService` and `CapabilityService`
 (`issue`, `delegate`, `revoke`, `get`); every other RPC answers
 `UNIMPLEMENTED`. Like the server it refuses a request any of whose strings
-holds a NUL character (U+0000) with the server's text, `key: holds a NUL
-character`, then runs protovalidate on every request, both after
-authentication, so a request the contract's rules refuse is
+holds a control character other than tab, line feed and carriage return with
+the server's text, `key: holds a control character`, then runs protovalidate
+on every request, both after authentication, so a request the contract's rules refuse is
 `InvalidArgumentError`; it checks `delete_object`'s `resource_version` —
 `VersionConflictError` for one that is not the object's — and advances it on
 every change to the object. `list_objects` refuses `filter`, `order_by` and

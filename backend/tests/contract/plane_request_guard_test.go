@@ -26,7 +26,7 @@ var requestGuards = []struct {
 	what  string
 	exprs []string
 }{
-	{"the refusal of request text Postgres cannot store", []string{"middleware.RefuseNUL()", "shared.refuseNUL"}},
+	{"the refusal of control characters", []string{"middleware.RefuseControlText()", "shared.refuseControlText"}},
 	{"protovalidate", []string{"validateInterceptor", "shared.validate"}},
 }
 
@@ -140,12 +140,12 @@ func missingGuards(call *ast.CallExpr) []string {
 func TestMissingGuards(t *testing.T) {
 	t.Parallel()
 	for src, want := range map[string]int{
-		"connect.NewServer(otel, shared.refuseNUL, gate, shared.validate)":      0,
-		"connect.NewServer(middleware.RefuseNUL(), validateInterceptor, audit)": 0,
-		"connect.NewServer()":                                  2,
-		"connect.NewServer(shared.validate)":                   1,
-		"connect.NewServer(shared.refuseNUL)":                  1,
-		"connect.NewServer(shared.validate, shared.refuseNUL)": 1,
+		"connect.NewServer(otel, shared.refuseControlText, gate, shared.validate)":      0,
+		"connect.NewServer(middleware.RefuseControlText(), validateInterceptor, audit)": 0,
+		"connect.NewServer()":                                          2,
+		"connect.NewServer(shared.validate)":                           1,
+		"connect.NewServer(shared.refuseControlText)":                  1,
+		"connect.NewServer(shared.validate, shared.refuseControlText)": 1,
 	} {
 		expr, err := parser.ParseExpr(src)
 		if err != nil {

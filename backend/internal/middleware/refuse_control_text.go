@@ -7,16 +7,18 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/unary"
-	"github.com/oleg-tkachuk/paladin/backend/internal/protonul"
+	"github.com/oleg-tkachuk/paladin/backend/internal/controltext"
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 )
 
-// RefuseNUL refuses a request any of whose strings holds a NUL character
-// (U+0000), as InvalidArgument naming the field: "key: holds a NUL
-// character". PostgreSQL stores no NUL in text and jsonb refuses \u0000, so
-// such a string, accepted, fails at the store and comes back as Internal — a
-// server error for the client's own input. Refused here, once, no handler and
-// no interceptor after this one reads it.
+// RefuseControlText refuses a request any of whose strings holds a control
+// character other than tab, line feed and carriage return, as InvalidArgument
+// naming the field: "key: holds a control character". PostgreSQL stores no NUL
+// in text and jsonb refuses \u0000, so that one, accepted, fails at the store
+// and comes back as Internal — a server error for the client's own input. The
+// rest would be stored, and run as escape sequences on the terminal of whoever
+// prints the audit log or an object's metadata. Refused here, once, no handler
+// and no interceptor after this one reads them.
 //
 // The refusal never holds the value, and is a rpcerr.Refusal, which
 // LogOutcome logs once, at Warn. Bytes fields are not text and pass.
@@ -26,10 +28,10 @@ import (
 // the request carries, and the iam plane's audit stores the request in jsonb.
 // Unary only, as the contract declares no streaming RPC; a stream passes
 // through unchecked.
-func RefuseNUL() connect.ServerInterceptor {
+func RefuseControlText() connect.ServerInterceptor {
 	return unary.Interceptor(func(next unary.Func) unary.Func {
 		return func(ctx context.Context, spec connect.Spec, req proto.Message) (proto.Message, error) {
-			if err := checkNUL(req); err != nil {
+			if err := checkControlText(req); err != nil {
 				return nil, err
 			}
 			return next(ctx, spec, req)
@@ -37,9 +39,9 @@ func RefuseNUL() connect.ServerInterceptor {
 	}, nil)
 }
 
-// checkNUL is RefuseNUL's verdict on one request message.
-func checkNUL(req proto.Message) error {
-	if found := protonul.Find(req.ProtoReflect()); found != nil {
+// checkControlText is RefuseControlText's verdict on one request message.
+func checkControlText(req proto.Message) error {
+	if found := controltext.Find(req.ProtoReflect()); found != nil {
 		return rpcerr.New(connect.CodeInvalidArgument, found)
 	}
 	return nil

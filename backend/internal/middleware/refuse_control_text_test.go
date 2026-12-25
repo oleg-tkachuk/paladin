@@ -13,14 +13,14 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/unary/unarytest"
-	"github.com/oleg-tkachuk/paladin/backend/internal/protonul"
+	"github.com/oleg-tkachuk/paladin/backend/internal/controltext"
 	"github.com/oleg-tkachuk/paladin/backend/tests/fuzzassert"
 	datav1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1"
 	"github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1/paladindatav1connect"
 )
 
-// withNUL is request text holding NUL.
-const withNUL = "a" + string(protonul.NUL) + "b"
+// withControl is request text holding a control character, ESC.
+const withControl = "a\x1bb"
 
 // countingUploads records whether the handler ran: a refusal from the
 // interceptor leaves it at zero.
@@ -34,34 +34,34 @@ func (s *countingUploads) UploadObject(context.Context, *datav1.UploadObjectRequ
 	return &datav1.UploadObjectResponse{}, nil
 }
 
-// newNULServer is ObjectService behind the failure log and RefuseNUL, as a
+// newControlTextServer is ObjectService behind the failure log and RefuseControlText, as a
 // plane mounts them, and the log lines it writes.
-func newNULServer(t *testing.T) (paladindatav1connect.ObjectServiceClient, *countingUploads, *observer.ObservedLogs) {
+func newControlTextServer(t *testing.T) (paladindatav1connect.ObjectServiceClient, *countingUploads, *observer.ObservedLogs) {
 	t.Helper()
 	core, logs := observer.New(zap.DebugLevel)
 	svc := &countingUploads{}
 	client := paladindatav1connect.NewObjectServiceClient(unarytest.Client(func(s *connect.Server) {
 		paladindatav1connect.RegisterObjectServiceHandler(s, svc)
-	}, LogOutcome(zap.New(core)), RefuseNUL()))
+	}, LogOutcome(zap.New(core)), RefuseControlText()))
 	return client, svc, logs
 }
 
-// A request string holding NUL is refused as InvalidArgument naming its
+// A request string holding a control character is refused as InvalidArgument naming its
 // field, before the handler runs, and logged once as a refusal at Warn
 // without the value.
-func TestRefuseNULRefusesBeforeTheHandler(t *testing.T) {
+func TestRefuseControlTextRefusesBeforeTheHandler(t *testing.T) {
 	cases := []struct {
 		name string
 		req  *datav1.UploadObjectRequest
 		path string
 	}{
-		{"the key", &datav1.UploadObjectRequest{Parent: "tenants/t/collections/c", Key: withNUL}, "key"},
-		{"a metadata value", &datav1.UploadObjectRequest{Metadata: map[string]string{"owner": withNUL}}, "metadata.value"},
-		{"a tag key", &datav1.UploadObjectRequest{Tags: map[string]string{withNUL: "v"}}, "tags.key"},
+		{"the key", &datav1.UploadObjectRequest{Parent: "tenants/t/collections/c", Key: withControl}, "key"},
+		{"a metadata value", &datav1.UploadObjectRequest{Metadata: map[string]string{"owner": withControl}}, "metadata.value"},
+		{"a tag key", &datav1.UploadObjectRequest{Tags: map[string]string{withControl: "v"}}, "tags.key"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			client, svc, logs := newNULServer(t)
+			client, svc, logs := newControlTextServer(t)
 			_, err := client.UploadObject(context.Background(), tc.req)
 			if connect.CodeOf(err) != connect.CodeInvalidArgument {
 				t.Fatalf("code = %v (%v), want InvalidArgument", connect.CodeOf(err), err)
@@ -70,7 +70,7 @@ func TestRefuseNULRefusesBeforeTheHandler(t *testing.T) {
 				t.Fatalf("the handler ran %d times behind a refusal", svc.calls)
 			}
 			ce, _ := errors.AsType[*connect.Error](err)
-			if want := fmt.Sprintf(protonul.RefusalFormat, tc.path); ce.Message() != want {
+			if want := fmt.Sprintf(controltext.RefusalFormat, tc.path); ce.Message() != want {
 				t.Errorf("message = %q, want %q", ce.Message(), want)
 			}
 			fuzzassert.Refusal(t, err, []connect.Code{connect.CodeInvalidArgument})
@@ -90,11 +90,11 @@ func TestRefuseNULRefusesBeforeTheHandler(t *testing.T) {
 }
 
 // A clean request reaches the handler untouched; bytes and strings without
-// NUL are not this interceptor's business.
-func TestRefuseNULPassesCleanRequests(t *testing.T) {
-	client, svc, logs := newNULServer(t)
+// control characters are not this interceptor's business.
+func TestRefuseControlTextPassesCleanRequests(t *testing.T) {
+	client, svc, logs := newControlTextServer(t)
 	if _, err := client.UploadObject(context.Background(), &datav1.UploadObjectRequest{
-		Parent: "tenants/t/collections/c", Key: "a/b", Metadata: map[string]string{"owner": "x"},
+		Parent: "tenants/t/collections/c", Key: "a/b", Metadata: map[string]string{"owner": "x\r\n\ty"},
 	}); err != nil {
 		t.Fatalf("UploadObject: %v", err)
 	}
@@ -106,12 +106,12 @@ func TestRefuseNULPassesCleanRequests(t *testing.T) {
 	}
 }
 
-// RefuseNUL checks unary requests only. A streaming RPC on any plane would
+// RefuseControlText checks unary requests only. A streaming RPC on any plane would
 // pass it unchecked, so adding one has to extend it first.
 func TestNoRPCStreams(t *testing.T) {
 	eachMethod(func(procedure string, md protoreflect.MethodDescriptor) {
 		if md.IsStreamingClient() || md.IsStreamingServer() {
-			t.Errorf("%s streams, and RefuseNUL does not see a streamed request", procedure)
+			t.Errorf("%s streams, and RefuseControlText does not see a streamed request", procedure)
 		}
 	})
 }

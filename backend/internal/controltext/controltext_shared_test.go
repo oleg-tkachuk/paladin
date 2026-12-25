@@ -1,4 +1,4 @@
-package protonul
+package controltext
 
 import (
 	"encoding/json"
@@ -11,12 +11,12 @@ import (
 	"google.golang.org/protobuf/reflect/protoregistry"
 )
 
-// sharedTable is sdk/testdata/request_nul.json, which both SDKs' fakes are
+// sharedTable is sdk/testdata/request_control_text.json, which both SDKs' fakes are
 // held to: the three refuse the same requests, naming the same path.
-const sharedTable = "../../../sdk/testdata/request_nul.json"
+const sharedTable = "../../../sdk/testdata/request_control_text.json"
 
-// nulTable is the shared table's shape.
-type nulTable struct {
+// controlTable is the shared table's shape.
+type controlTable struct {
 	RefusalSuffix string `json:"refusal_suffix"`
 	Cases         []struct {
 		Name    string          `json:"name"`
@@ -31,7 +31,7 @@ func TestFindAgreesWithTheSharedTable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var table nulTable
+	var table controlTable
 	if err := json.Unmarshal(raw, &table); err != nil {
 		t.Fatal(err)
 	}

@@ -1,4 +1,4 @@
-package protonul_test
+package controltext_test
 
 import (
 	"encoding/json"
@@ -16,15 +16,15 @@ import (
 	_ "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1"
 	_ "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/iam/v1"
 
-	"github.com/oleg-tkachuk/paladin/sdk/go/internal/protonul"
+	"github.com/oleg-tkachuk/paladin/sdk/go/internal/controltext"
 )
 
-// sharedTable is sdk/testdata/request_nul.json, which the server's walker
+// sharedTable is sdk/testdata/request_control_text.json, which the server's walker
 // and the Python SDK's fake are held to as well.
-const sharedTable = "../../../testdata/request_nul.json"
+const sharedTable = "../../../testdata/request_control_text.json"
 
-// nulTable is the shared table's shape.
-type nulTable struct {
+// controlTable is the shared table's shape.
+type controlTable struct {
 	RefusalSuffix string `json:"refusal_suffix"`
 	Cases         []struct {
 		Name    string          `json:"name"`
@@ -39,14 +39,14 @@ func TestFindAgreesWithTheSharedTable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var table nulTable
+	var table controlTable
 	if err := json.Unmarshal(raw, &table); err != nil {
 		t.Fatal(err)
 	}
 	if len(table.Cases) == 0 {
 		t.Fatal("the shared table holds no case")
 	}
-	if got := fmt.Sprintf(protonul.RefusalFormat, ""); got != table.RefusalSuffix {
+	if got := fmt.Sprintf(controltext.RefusalFormat, ""); got != table.RefusalSuffix {
 		t.Errorf("refusal suffix %q, the table says %q", got, table.RefusalSuffix)
 	}
 	for _, tc := range table.Cases {
@@ -59,7 +59,7 @@ func TestFindAgreesWithTheSharedTable(t *testing.T) {
 			if err := protojson.Unmarshal(tc.Request, msg); err != nil {
 				t.Fatal(err)
 			}
-			path, found := protonul.Find(msg.ProtoReflect())
+			path, found := controltext.Find(msg.ProtoReflect())
 			if path != tc.Path || found != (tc.Path != "") {
 				t.Errorf("Find = %q, %v; want %q", path, found, tc.Path)
 			}
@@ -70,17 +70,17 @@ func TestFindAgreesWithTheSharedTable(t *testing.T) {
 // What the shared table cannot carry in protobuf JSON: a wrapper at the top,
 // and a bytes field, which is not text.
 func TestFindWrappers(t *testing.T) {
-	const withNUL = "a\x00b"
+	const withControl = "a\x1bb"
 	for _, tc := range []struct {
 		name string
 		msg  proto.Message
 		path string
 	}{
-		{"a string wrapper", wrapperspb.String(withNUL), "value"},
-		{"bytes are skipped", wrapperspb.Bytes([]byte(withNUL)), ""},
+		{"a string wrapper", wrapperspb.String(withControl), "value"},
+		{"bytes are skipped", wrapperspb.Bytes([]byte(withControl)), ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			path, found := protonul.Find(tc.msg.ProtoReflect())
+			path, found := controltext.Find(tc.msg.ProtoReflect())
 			if path != tc.path || found != (tc.path != "") {
 				t.Errorf("Find = %q, %v; want %q", path, found, tc.path)
 			}
@@ -89,7 +89,7 @@ func TestFindWrappers(t *testing.T) {
 }
 
 func TestRefusal(t *testing.T) {
-	if got, want := protonul.Refusal("key"), "key: holds a NUL character"; got != want {
+	if got, want := controltext.Refusal("key"), "key: holds a control character"; got != want {
 		t.Errorf("Refusal = %q, want %q", got, want)
 	}
 }

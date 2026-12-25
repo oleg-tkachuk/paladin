@@ -12,13 +12,14 @@ import (
 	"github.com/oleg-tkachuk/paladin/sdk/go/paladintest"
 )
 
-// withNUL is request text holding NUL (U+0000) between printable characters.
-const withNUL = "a\x00b"
+// withControl is request text holding a control character, ESC, between
+// printable characters.
+const withControl = "a\x1bb"
 
-// The server refuses a request string holding NUL as InvalidArgument naming
+// The server refuses a request string holding a control character as InvalidArgument naming
 // the field, before any handler and before validation. The fake ran
 // protovalidate alone, so a test passed on a call the server refuses.
-func TestTheFakeRefusesRequestTextHoldingNUL(t *testing.T) {
+func TestTheFakeRefusesRequestTextHoldingControlCharacters(t *testing.T) {
 	srv := paladintest.New(t)
 	p := srv.Connect()
 	ctx := context.Background()
@@ -28,18 +29,18 @@ func TestTheFakeRefusesRequestTextHoldingNUL(t *testing.T) {
 		want string
 	}{
 		{"a key", &datav1.UploadObjectRequest{
-			Parent: srv.Collection().String(), Key: withNUL, ContentType: testContentType,
+			Parent: srv.Collection().String(), Key: withControl, ContentType: testContentType,
 			SizeHintBytes: 1, ChecksumValue: oneByteSHA256,
-		}, "key: holds a NUL character"},
+		}, "key: holds a control character"},
 		{"a metadata value", &datav1.UploadObjectRequest{
 			Parent: srv.Collection().String(), Key: "k", ContentType: testContentType,
-			SizeHintBytes: 1, ChecksumValue: oneByteSHA256, Metadata: map[string]string{"m": withNUL},
-		}, "metadata.value: holds a NUL character"},
+			SizeHintBytes: 1, ChecksumValue: oneByteSHA256, Metadata: map[string]string{"m": withControl},
+		}, "metadata.value: holds a control character"},
 		// Ahead of validation, as on the server: the missing content type is
 		// not what the caller is told.
 		{"a request validation also refuses", &datav1.UploadObjectRequest{
-			Parent: srv.Collection().String(), Key: withNUL,
-		}, "key: holds a NUL character"},
+			Parent: srv.Collection().String(), Key: withControl,
+		}, "key: holds a control character"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := p.Data.Object.UploadObject(ctx, tc.req)

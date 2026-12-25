@@ -1,10 +1,10 @@
-"""Find a NUL character (U+0000) in the strings of a protobuf message, as the
-server does before it serves a request.
+"""Find a control character in the strings of a protobuf message, as the server
+does before it serves a request.
 
 The server refuses such a request as INVALID_ARGUMENT, naming the field:
-``key: holds a NUL character``. ``paladin.testing`` refuses it the same way
+``key: holds a control character``. ``paladin.testing`` refuses it the same way
 with this module. The server's walker and the Go SDK's are held to the same
-paths by ``sdk/testdata/request_nul.json``.
+paths by ``sdk/testdata/request_control_text.json``.
 
 Every string is checked: singular and repeated fields, map keys and map
 values, the fields of nested messages and of a set oneof, and well-known types
@@ -15,14 +15,16 @@ order, as the server walks them, then extensions.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from google.protobuf.descriptor import FieldDescriptor
 from google.protobuf.message import Message
 
-NUL = "\x00"
-"""The character no request string may hold."""
-REFUSAL_SUFFIX = ": holds a NUL character"
+_REFUSED = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
+"""The characters no request string may hold: Unicode category Cc but the tab,
+line feed and carriage return people type into a longer text."""
+REFUSAL_SUFFIX = ": holds a control character"
 """What follows the field's path in the refusal. The value itself is never
 part of it."""
 
@@ -40,13 +42,18 @@ list index, parentheses around an extension's full name."""
 
 
 def find(message: Message) -> str | None:
-    """The path of the first string in ``message`` that holds NUL, or None
-    when none does."""
+    """The path of the first string in ``message`` that holds a control
+    character, or None when none does."""
     return _find_message(message)
 
 
+def holds(text: str) -> bool:
+    """Whether ``text`` holds a control character no request string may hold."""
+    return _REFUSED.search(text) is not None
+
+
 def refusal(path: str) -> str:
-    """The refusal's text for a NUL at ``path``."""
+    """The refusal's text for a control character at ``path``."""
     return path + REFUSAL_SUFFIX
 
 
@@ -84,13 +91,14 @@ def _find_field(fd: Any, value: Any) -> str | None:
 
 
 def _find_map(fd: Any, value: Any) -> str | None:
-    """Whether a key or a value of the map field ``fd`` holds NUL. It names
-    which, never the key itself, which may be the string holding NUL."""
+    """Whether a key or a value of the map field ``fd`` holds a control
+    character. It names which, never the key itself, which may be the string
+    holding it."""
     entry = fd.message_type.fields_by_name
     key_is_string = entry[_MAP_KEY].type == FieldDescriptor.TYPE_STRING
     value_fd = entry[_MAP_VALUE]
     for k, v in value.items():
-        if key_is_string and NUL in k:
+        if key_is_string and holds(k):
             return _MAP_KEY
         rest = _find_singular(value_fd, v)
         if rest is not None:
@@ -99,11 +107,11 @@ def _find_map(fd: Any, value: Any) -> str | None:
 
 
 def _find_singular(fd: Any, value: Any) -> str | None:
-    """``""`` when one value of ``fd``'s kind holds NUL itself, the rest of
-    the path when a message's field does, None when nothing does. Every other
+    """``""`` when one value of ``fd``'s kind holds a control character
+    itself, the rest of the path when a message's field does, None when nothing does. Every other
     kind, bytes included, holds no text."""
     if fd.type == FieldDescriptor.TYPE_STRING:
-        return "" if NUL in value else None
+        return "" if holds(value) else None
     if fd.type in (FieldDescriptor.TYPE_MESSAGE, FieldDescriptor.TYPE_GROUP):
         return _find_message(value)
     return None

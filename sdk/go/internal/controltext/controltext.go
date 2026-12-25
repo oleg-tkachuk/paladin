@@ -1,33 +1,40 @@
-// Package protonul finds a NUL character (U+0000) in the strings of a
+// Package controltext finds a control character in the strings of a
 // protobuf message, as the server does before it serves a request: the
 // server refuses such a request as InvalidArgument, naming the field, and
 // the SDK's fake does the same with this package.
 //
 // The server's own walker lives in its module, which the SDK cannot import;
-// sdk/testdata/request_nul.json holds both, and the Python SDK's fake, to the
+// sdk/testdata/request_control_text.json holds both, and the Python SDK's fake, to the
 // same paths.
 //
 // Every string is checked: singular and repeated fields, map keys and map
 // values, the fields of nested messages and of a set oneof, and well-known
 // types such as StringValue and Struct, which are messages like any other.
 // Bytes fields are not text and may carry anything.
-package protonul
+package controltext
 
 import (
 	"fmt"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
-// NUL is the character no request string may hold.
-const NUL = '\x00'
+// RefusalFormat is the refusal's text: the path of the field that holds a
+// control character. The value itself is never part of it.
+const RefusalFormat = "%s: holds a control character"
 
-// RefusalFormat is the refusal's text: the path of the field that holds NUL.
-// The value itself is never part of it.
-const RefusalFormat = "%s: holds a NUL character"
+// Holds reports whether s holds a control character no request string may
+// hold: any of Unicode category Cc (U+0000–U+001F, U+007F, U+0080–U+009F) but
+// the tab, line feed and carriage return people type into a longer text.
+func Holds(s string) bool { return strings.ContainsFunc(s, refused) }
+
+func refused(r rune) bool {
+	return unicode.IsControl(r) && r != '\t' && r != '\n' && r != '\r'
+}
 
 // The path elements a map entry's two halves are named by, after the map
 // field: the names protobuf gives a map entry's fields.
@@ -46,7 +53,7 @@ const (
 	extensionClose = ")"
 )
 
-// Find is the path of the first string in m that holds NUL, fields in
+// Find is the path of the first string in m that holds a control character, fields in
 // declaration order, and false when none does.
 func Find(m protoreflect.Message) (string, bool) {
 	path, found := findMessage(m)
@@ -57,7 +64,7 @@ func Find(m protoreflect.Message) (string, bool) {
 	return strings.Join(path, ""), true
 }
 
-// Refusal is the refusal's text for a NUL at path.
+// Refusal is the refusal's text for a control character at path.
 func Refusal(path string) string { return fmt.Sprintf(RefusalFormat, path) }
 
 // findMessage walks m's set fields, then its extensions. The path comes back
@@ -111,14 +118,14 @@ func findField(fd protoreflect.FieldDescriptor, v protoreflect.Value) ([]string,
 	}
 }
 
-// findMap reports whether a key or a value of the map field fd holds NUL. It
-// names which, never the key itself, which may be the string holding NUL.
+// findMap reports whether a key or a value of the map field fd holds a control character. It
+// names which, never the key itself, which may be the string holding it.
 func findMap(fd protoreflect.FieldDescriptor, m protoreflect.Map) ([]string, bool) {
 	var path []string
 	var found bool
 	keyIsString := fd.MapKey().Kind() == protoreflect.StringKind
 	m.Range(func(k protoreflect.MapKey, v protoreflect.Value) bool {
-		if keyIsString && strings.ContainsRune(k.String(), NUL) {
+		if keyIsString && Holds(k.String()) {
 			path, found = []string{mapKeySegment}, true
 			return false
 		}
@@ -130,13 +137,13 @@ func findMap(fd protoreflect.FieldDescriptor, m protoreflect.Map) ([]string, boo
 	return path, found
 }
 
-// findSingular reports whether one value of fd's kind holds NUL: a string
+// findSingular reports whether one value of fd's kind holds a control character: a string
 // itself, or a message's fields. Every other kind, bytes included, holds no
 // text.
 func findSingular(fd protoreflect.FieldDescriptor, v protoreflect.Value) ([]string, bool) {
 	switch fd.Kind() {
 	case protoreflect.StringKind:
-		return nil, strings.ContainsRune(v.String(), NUL)
+		return nil, Holds(v.String())
 	case protoreflect.MessageKind, protoreflect.GroupKind:
 		return findMessage(v.Message())
 	default:

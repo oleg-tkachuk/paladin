@@ -72,11 +72,11 @@ func callBatchUpdateTags(ctx context.Context, h *batchHandler, parent string, in
 	return err
 }
 
-// The NUL refusal walks every string of the request.
-func TestRefuseNULLeavesTheRequest(t *testing.T) {
+// The control character refusal walks every string of the request.
+func TestRefuseControlTextLeavesTheRequest(t *testing.T) {
 	h := &batchHandler{}
 	if err := callBatchUpdateTags(principalCtx(uuid.New()), h, collectionIn(uuid.New()),
-		unarytest.LeavesRequest(t), RefuseNUL()); err != nil {
+		unarytest.LeavesRequest(t), RefuseControlText()); err != nil {
 		t.Fatalf("call: %v", err)
 	}
 	if h.ctx == nil {

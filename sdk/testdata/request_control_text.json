@@ -1,6 +1,6 @@
 {
-  "_comment": "Request strings holding NUL (U+0000), which the server and both SDK fakes refuse as INVALID_ARGUMENT with the message '<path>: holds a NUL character', path naming the first offending field in declaration order. Each case is a request message by its full name, in its protobuf JSON form, and the path its refusal names; an empty path is a request that passes. A map holds at most one offending entry, since a map's order is not fixed.",
-  "refusal_suffix": ": holds a NUL character",
+  "_comment": "Request strings holding a control character (Unicode category Cc) other than tab, line feed and carriage return, which the server and both SDK fakes refuse as INVALID_ARGUMENT with the message '<path>: holds a control character', path naming the first offending field in declaration order. Each case is a request message by its full name, in its protobuf JSON form, and the path its refusal names; an empty path is a request that passes. A map holds at most one offending entry, since a map's order is not fixed.",
+  "refusal_suffix": ": holds a control character",
   "cases": [
     {
       "name": "an empty message",
@@ -78,6 +78,42 @@
       "name": "a nested message, clean",
       "message": "paladin.iam.v1.UpdateMineRequest",
       "request": {"theme": "dark", "preferences": {"ui": {"density": "compact"}}},
+      "path": ""
+    },
+    {
+      "name": "tab, line feed and carriage return pass",
+      "message": "paladin.data.v1.UploadObjectRequest",
+      "request": {"metadata": {"k": "a\tb\r\nc"}},
+      "path": ""
+    },
+    {
+      "name": "an escape sequence",
+      "message": "paladin.data.v1.UploadObjectRequest",
+      "request": {"key": "a\u001b[31mb"},
+      "path": "key"
+    },
+    {
+      "name": "a vertical tab",
+      "message": "paladin.data.v1.UploadObjectRequest",
+      "request": {"key": "a\u000bb"},
+      "path": "key"
+    },
+    {
+      "name": "DEL",
+      "message": "paladin.data.v1.UploadObjectRequest",
+      "request": {"key": "a\u007fb"},
+      "path": "key"
+    },
+    {
+      "name": "a C1 control",
+      "message": "paladin.data.v1.UploadObjectRequest",
+      "request": {"tags": {"k": "a\u009bb"}},
+      "path": "tags.value"
+    },
+    {
+      "name": "a format character passes",
+      "message": "paladin.data.v1.UploadObjectRequest",
+      "request": {"key": "a\u200db"},
       "path": ""
     }
   ]

@@ -1,4 +1,4 @@
-package protonul
+package controltext
 
 import (
 	"fmt"
@@ -16,8 +16,9 @@ import (
 	iamv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/iam/v1"
 )
 
-// withNUL is a string holding NUL between printable text.
-const withNUL = "a" + string(NUL) + "b"
+// withControl is a string holding a control character, ESC, between printable
+// text.
+const withControl = "a\x1bb"
 
 // deepLevels is how deep the nested case goes: deeper than any request the
 // contract declares.
@@ -39,38 +40,38 @@ func TestFind(t *testing.T) {
 	cases := []struct {
 		name string
 		msg  proto.Message
-		// path is where the NUL is; empty when there is none.
+		// path is where the control character is; empty when there is none.
 		path string
 	}{
 		{"an empty message", &datav1.UploadObjectRequest{}, ""},
 		{"clean strings", &datav1.UploadObjectRequest{
 			Parent: "tenants/t/collections/c", Key: "a/b", Metadata: map[string]string{"k": "v"},
 		}, ""},
-		{"a singular string", &datav1.UploadObjectRequest{Parent: "p", Key: withNUL}, "key"},
-		{"NUL alone", &datav1.UploadObjectRequest{Key: string(NUL)}, "key"},
-		{"NUL at the end", &datav1.UploadObjectRequest{ExternalRef: "ref" + string(NUL)}, "external_ref"},
-		{"the first field in declaration order", &datav1.UploadObjectRequest{Parent: withNUL, Key: withNUL}, "parent"},
-		{"a map value", &datav1.UploadObjectRequest{Metadata: map[string]string{"k": withNUL}}, "metadata.value"},
-		{"a map key", &datav1.UploadObjectRequest{Tags: map[string]string{withNUL: "v"}}, "tags.key"},
-		{"a repeated string", &datav1.DismissOperationsRequest{Names: []string{"a", "b", withNUL}}, "names[2]"},
-		{"a wrapper", wrapperspb.String(withNUL), "value"},
-		{"bytes are skipped", wrapperspb.Bytes([]byte(withNUL)), ""},
-		{"a oneof", structpb.NewStringValue(withNUL), "string_value"},
+		{"a singular string", &datav1.UploadObjectRequest{Parent: "p", Key: withControl}, "key"},
+		{"NUL alone", &datav1.UploadObjectRequest{Key: "\x00"}, "key"},
+		{"NUL at the end", &datav1.UploadObjectRequest{ExternalRef: "ref\x00"}, "external_ref"},
+		{"the first field in declaration order", &datav1.UploadObjectRequest{Parent: withControl, Key: withControl}, "parent"},
+		{"a map value", &datav1.UploadObjectRequest{Metadata: map[string]string{"k": withControl}}, "metadata.value"},
+		{"a map key", &datav1.UploadObjectRequest{Tags: map[string]string{withControl: "v"}}, "tags.key"},
+		{"a repeated string", &datav1.DismissOperationsRequest{Names: []string{"a", "b", withControl}}, "names[2]"},
+		{"a wrapper", wrapperspb.String(withControl), "value"},
+		{"bytes are skipped", wrapperspb.Bytes([]byte(withControl)), ""},
+		{"a oneof", structpb.NewStringValue(withControl), "string_value"},
 		{"a oneof set to a message", structpb.NewListValue(&structpb.ListValue{
-			Values: []*structpb.Value{structpb.NewNumberValue(1), structpb.NewStringValue(withNUL)},
+			Values: []*structpb.Value{structpb.NewNumberValue(1), structpb.NewStringValue(withControl)},
 		}), "list_value.values[1].string_value"},
-		{"a nested message in a request", &iamv1.UpdateMineRequest{Preferences: mustStruct(t, map[string]any{"ui": withNUL})},
+		{"a nested message in a request", &iamv1.UpdateMineRequest{Preferences: mustStruct(t, map[string]any{"ui": withControl})},
 			"preferences.fields.value.string_value"},
-		{"a nested map key in a request", &iamv1.UpdateMineRequest{Preferences: mustStruct(t, map[string]any{withNUL: 1})},
+		{"a nested map key in a request", &iamv1.UpdateMineRequest{Preferences: mustStruct(t, map[string]any{withControl: 1})},
 			"preferences.fields.key"},
-		{"a field mask path", &iamv1.UpdateMineRequest{UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"theme", withNUL}}},
+		{"a field mask path", &iamv1.UpdateMineRequest{UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"theme", withControl}}},
 			"update_mask.paths[1]"},
-		{"an Any's type URL", &anypb.Any{TypeUrl: withNUL}, "type_url"},
-		{"an Any's packed bytes are skipped", &anypb.Any{TypeUrl: "type.googleapis.com/x", Value: []byte(withNUL)}, ""},
-		{"deep nesting", deepValue(deepLevels, withNUL), deepPath(deepLevels)},
+		{"an Any's type URL", &anypb.Any{TypeUrl: withControl}, "type_url"},
+		{"an Any's packed bytes are skipped", &anypb.Any{TypeUrl: "type.googleapis.com/x", Value: []byte(withControl)}, ""},
+		{"deep nesting", deepValue(deepLevels, withControl), deepPath(deepLevels)},
 		{"deep nesting, clean", deepValue(deepLevels, "clean"), ""},
-		{"nesting as deep as the decoder admits", deepValue(decoderLevels, withNUL), deepPath(decoderLevels)},
-		{"a large message", largeBatch(withNUL), "tags.value"},
+		{"nesting as deep as the decoder admits", deepValue(decoderLevels, withControl), deepPath(decoderLevels)},
+		{"a large message", largeBatch(withControl), "tags.value"},
 		{"a large message, clean", largeBatch("v"), ""},
 	}
 	for _, tc := range cases {
@@ -89,10 +90,26 @@ func TestFind(t *testing.T) {
 			if want := fmt.Sprintf(RefusalFormat, tc.path); got.Error() != want {
 				t.Errorf("Error() = %q, want %q", got.Error(), want)
 			}
-			if strings.ContainsRune(got.Error(), NUL) {
-				t.Errorf("Error() holds the NUL it reports: %q", got.Error())
+			if Holds(got.Error()) {
+				t.Errorf("Error() holds the character it reports: %q", got.Error())
 			}
 		})
+	}
+}
+
+// Every character of category Cc is refused but the white space of a longer
+// text; format characters, which emoji and some scripts need, pass.
+func TestHolds(t *testing.T) {
+	for r := rune(0); r <= 0x100; r++ {
+		want := r < 0x20 && r != '\t' && r != '\n' && r != '\r' || r >= 0x7f && r <= 0x9f
+		if got := Holds("a" + string(r) + "b"); got != want {
+			t.Errorf("Holds(%U) = %v, want %v", r, got, want)
+		}
+	}
+	for _, s := range []string{"", "перевірено\r\n\tдвічі", "👩\u200d💻", "a\u202eb"} {
+		if Holds(s) {
+			t.Errorf("Holds(%q) = true, want false", s)
+		}
 	}
 }
 
