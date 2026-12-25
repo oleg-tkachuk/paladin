@@ -34,10 +34,12 @@ VALUES ($1, $2, $3, $4, $5, $6, $7)
 ON CONFLICT (tenant_id, method, key, expires_at) DO NOTHING;
 
 -- name: PurgeExpiredIdempotencyKeys :execrows
--- Bounded batch (10k). Worker loops until result is 0.
+-- Bounded batch (10k). Worker loops until result is 0. Partitioned, so a row is
+-- matched by (tableoid, ctid), as in PurgeAuditOlderThan.
 DELETE FROM idempotency_keys
-WHERE ctid IN (
-    SELECT ik.ctid FROM idempotency_keys AS ik
+WHERE idempotency_keys.expires_at < now()
+  AND (tableoid, ctid) IN (
+    SELECT ik.tableoid, ik.ctid FROM idempotency_keys AS ik
     WHERE ik.expires_at < now()
     ORDER BY ik.expires_at
     LIMIT 10000

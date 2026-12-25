@@ -22,9 +22,14 @@ WHERE id = $1;
 -- references. Postgres parses the unaliased form fine — the column
 -- unambiguously belongs to the inner FROM scope — but sqlc's parser
 -- treats it as ambiguous and errors out at codegen.
+-- The table is partitioned and a ctid is unique only within one partition, so
+-- a row is matched by (tableoid, ctid): ctid alone also deletes the current
+-- row at the same position of another partition. The outer cutoff lets Postgres
+-- prune the partitions that hold only current rows.
 DELETE FROM audit_log
-WHERE ctid IN (
-    SELECT al.ctid FROM audit_log AS al
+WHERE audit_log.at < $1
+  AND (tableoid, ctid) IN (
+    SELECT al.tableoid, al.ctid FROM audit_log AS al
     WHERE al.at < $1
     ORDER BY al.at
     LIMIT 10000

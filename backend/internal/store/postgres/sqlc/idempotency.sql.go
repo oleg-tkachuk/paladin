@@ -54,15 +54,17 @@ func (q *Queries) GetIdempotencyKey(ctx context.Context, tenantID pgtype.UUID, m
 
 const purgeExpiredIdempotencyKeys = `-- name: PurgeExpiredIdempotencyKeys :execrows
 DELETE FROM idempotency_keys
-WHERE ctid IN (
-    SELECT ik.ctid FROM idempotency_keys AS ik
+WHERE idempotency_keys.expires_at < now()
+  AND (tableoid, ctid) IN (
+    SELECT ik.tableoid, ik.ctid FROM idempotency_keys AS ik
     WHERE ik.expires_at < now()
     ORDER BY ik.expires_at
     LIMIT 10000
 )
 `
 
-// Bounded batch (10k). Worker loops until result is 0.
+// Bounded batch (10k). Worker loops until result is 0. Partitioned, so a row is
+// matched by (tableoid, ctid), as in PurgeAuditOlderThan.
 func (q *Queries) PurgeExpiredIdempotencyKeys(ctx context.Context) (int64, error) {
 	result, err := q.db.Exec(ctx, purgeExpiredIdempotencyKeys)
 	if err != nil {

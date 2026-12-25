@@ -929,6 +929,10 @@ type Querier interface {
 	// references. Postgres parses the unaliased form fine — the column
 	// unambiguously belongs to the inner FROM scope — but sqlc's parser
 	// treats it as ambiguous and errors out at codegen.
+	// The table is partitioned and a ctid is unique only within one partition, so
+	// a row is matched by (tableoid, ctid): ctid alone also deletes the current
+	// row at the same position of another partition. The outer cutoff lets Postgres
+	// prune the partitions that hold only current rows.
 	PurgeAuditOlderThan(ctx context.Context, at pgtype.Timestamptz) (int64, error)
 	// Bounded batch (10k), drained in a loop like PurgeTerminalOperations, whose
 	// cutoff it shares: a tombstone serves a reissue of an operation, and is kept
@@ -936,7 +940,8 @@ type Querier interface {
 	PurgeErasedObjects(ctx context.Context, erasedAt pgtype.Timestamptz) (int64, error)
 	// Deletes tokens expired for longer than expired_for_us microseconds.
 	PurgeExpiredAPITokens(ctx context.Context, expiredForUs int64) (int64, error)
-	// Bounded batch (10k). Worker loops until result is 0.
+	// Bounded batch (10k). Worker loops until result is 0. Partitioned, so a row is
+	// matched by (tableoid, ctid), as in PurgeAuditOlderThan.
 	PurgeExpiredIdempotencyKeys(ctx context.Context) (int64, error)
 	// Bounded batch (10k). Worker loops until result is 0.
 	PurgeExpiredRefreshTokens(ctx context.Context, expiresAt pgtype.Timestamptz) (int64, error)
