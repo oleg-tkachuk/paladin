@@ -255,21 +255,23 @@ var File_paladin_data_v1_presign_service_proto protoreflect.FileDescriptor
 
 const file_paladin_data_v1_presign_service_proto_rawDesc = "" +
 	"\n" +
-	"%paladin/data/v1/presign_service.proto\x12\x0fpaladin.data.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\x1a paladin/common/v1/resource.proto\"f\n" +
-	"\x1aRegenerateUploadUrlRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x12+\n" +
+	"%paladin/data/v1/presign_service.proto\x12\x0fpaladin.data.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\x1a paladin/common/v1/resource.proto\"i\n" +
+	"\x1aRegenerateUploadUrlRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x12+\n" +
 	"\x03ttl\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\x03ttl\"\xa9\x01\n" +
 	"\x1bRegenerateUploadUrlResponse\x12>\n" +
 	"\n" +
 	"upload_url\x18\x01 \x01(\v2\x1f.paladin.common.v1.PresignedUrlR\tuploadUrl\x12J\n" +
-	"\x0fcompletion_mode\x18\x02 \x01(\x0e2!.paladin.common.v1.CompletionModeR\x0ecompletionMode\"\xe0\x01\n" +
-	"\x16PresignDownloadRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x12+\n" +
-	"\x03ttl\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\x03ttl\x12/\n" +
-	"\x13content_disposition\x18\x03 \x01(\tR\x12contentDisposition\x12,\n" +
-	"\x12require_etag_match\x18\x04 \x01(\bR\x10requireEtagMatch\x12\x1d\n" +
+	"\x0fcompletion_mode\x18\x02 \x01(\x0e2!.paladin.common.v1.CompletionModeR\x0ecompletionMode\"\xf7\x01\n" +
+	"\x16PresignDownloadRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x12+\n" +
+	"\x03ttl\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\x03ttl\x129\n" +
+	"\x13content_disposition\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\x12contentDisposition\x12,\n" +
+	"\x12require_etag_match\x18\x04 \x01(\bR\x10requireEtagMatch\x12'\n" +
 	"\n" +
-	"version_id\x18\x05 \x01(\tR\tversionId\"]\n" +
+	"version_id\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\tversionId\"]\n" +
 	"\x17PresignDownloadResponse\x12B\n" +
 	"\fdownload_url\x18\x01 \x01(\v2\x1f.paladin.common.v1.PresignedUrlR\vdownloadUrl2\xed\x01\n" +
 	"\x0ePresignService\x12u\n" +

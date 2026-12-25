@@ -29,11 +29,11 @@ message ValidateCELRequest {
   // Schema the expression is validated against. One of:
   //   "Object" | "Collection" | "AuditLogEntry" | "EventEnvelope"
   // Unknown names return InvalidArgument.
-  string schema = 1 [(buf.validate.field).string.min_len = 1];
+  string schema = 1 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
 
   // CEL source. Empty is treated as valid (the match-all sentinel — same
   // semantics as cel.Validate / cel.Compile in internal/filter/cel).
-  string expression = 2;
+  string expression = 2 [(buf.validate.field).string.max_bytes = 16384];
 }
 
 message ValidateCELResponse {

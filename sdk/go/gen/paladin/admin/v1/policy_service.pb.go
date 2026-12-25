@@ -1361,9 +1361,9 @@ var File_paladin_admin_v1_policy_service_proto protoreflect.FileDescriptor
 
 const file_paladin_admin_v1_policy_service_proto_rawDesc = "" +
 	"\n" +
-	"%paladin/admin/v1/policy_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"paladin/common/v1/pagination.proto\"=\n" +
-	"\x0fValidateRequest\x12*\n" +
-	"\fcedar_policy\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\vcedarPolicy\"h\n" +
+	"%paladin/admin/v1/policy_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"paladin/common/v1/pagination.proto\"A\n" +
+	"\x0fValidateRequest\x12.\n" +
+	"\fcedar_policy\x18\x01 \x01(\tB\v\xbaH\br\x06\x10\x01(\x80\x80\x10R\vcedarPolicy\"h\n" +
 	"\x10ValidateResponse\x12\x0e\n" +
 	"\x02ok\x18\x01 \x01(\bR\x02ok\x12D\n" +
 	"\vdiagnostics\x18\x02 \x03(\v2\".paladin.admin.v1.PolicyDiagnosticR\vdiagnostics\"t\n" +
@@ -1371,20 +1371,24 @@ const file_paladin_admin_v1_policy_service_proto_rawDesc = "" +
 	"\bseverity\x18\x01 \x01(\tR\bseverity\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12\x12\n" +
 	"\x04line\x18\x03 \x01(\x05R\x04line\x12\x16\n" +
-	"\x06column\x18\x04 \x01(\x05R\x06column\"\x9b\x02\n" +
-	"\x14SimulateAuthzRequest\x124\n" +
-	"\x11principal_subject\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x10principalSubject\x12.\n" +
-	"\x13principal_tenant_id\x18\x02 \x01(\tR\x11principalTenantId\x12'\n" +
-	"\x0fprincipal_roles\x18\x03 \x03(\tR\x0eprincipalRoles\x12\x1f\n" +
-	"\x06action\x18\x04 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06action\x12,\n" +
-	"\rresource_name\x18\x05 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\fresourceName\x12%\n" +
-	"\x0eprincipal_kind\x18\x06 \x01(\tR\rprincipalKind\"~\n" +
+	"\x06column\x18\x04 \x01(\x05R\x06column\"\xc9\x02\n" +
+	"\x14SimulateAuthzRequest\x127\n" +
+	"\x11principal_subject\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x10principalSubject\x128\n" +
+	"\x13principal_tenant_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\x11principalTenantId\x128\n" +
+	"\x0fprincipal_roles\x18\x03 \x03(\tB\x0f\xbaH\f\x92\x01\t\x10d\"\x05r\x03\x18\xff\x01R\x0eprincipalRoles\x12\"\n" +
+	"\x06action\x18\x04 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x06action\x12/\n" +
+	"\rresource_name\x18\x05 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\x10R\fresourceName\x12/\n" +
+	"\x0eprincipal_kind\x18\x06 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\rprincipalKind\"~\n" +
 	"\x15SimulateAuthzResponse\x12\x18\n" +
 	"\aallowed\x18\x01 \x01(\bR\aallowed\x12)\n" +
 	"\x10matched_policies\x18\x02 \x03(\tR\x0fmatchedPolicies\x12 \n" +
-	"\vexplanation\x18\x03 \x01(\tR\vexplanation\"I\n" +
-	"\x19GetEffectivePolicyRequest\x12,\n" +
-	"\rresource_name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\fresourceName\"\x83\x01\n" +
+	"\vexplanation\x18\x03 \x01(\tR\vexplanation\"L\n" +
+	"\x19GetEffectivePolicyRequest\x12/\n" +
+	"\rresource_name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\x10R\fresourceName\"\x83\x01\n" +
 	"\x1aGetEffectivePolicyResponse\x12.\n" +
 	"\x13merged_cedar_policy\x18\x01 \x01(\tR\x11mergedCedarPolicy\x125\n" +
 	"\x06layers\x18\x02 \x03(\v2\x1d.paladin.admin.v1.PolicyLayerR\x06layers\"\x96\x01\n" +
@@ -1392,9 +1396,10 @@ const file_paladin_admin_v1_policy_service_proto_rawDesc = "" +
 	"\x06source\x18\x01 \x01(\tR\x06source\x12!\n" +
 	"\fcedar_policy\x18\x02 \x01(\tR\vcedarPolicy\x12\x16\n" +
 	"\x06frozen\x18\x03 \x01(\bR\x06frozen\x124\n" +
-	"\x16evaluated_cedar_policy\x18\x04 \x01(\tR\x14evaluatedCedarPolicy\"}\n" +
-	"\x19ListPolicyVersionsRequest\x12,\n" +
-	"\rresource_name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\fresourceName\x122\n" +
+	"\x16evaluated_cedar_policy\x18\x04 \x01(\tR\x14evaluatedCedarPolicy\"\x80\x01\n" +
+	"\x19ListPolicyVersionsRequest\x12/\n" +
+	"\rresource_name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\x10R\fresourceName\x122\n" +
 	"\x04page\x18\x02 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04page\"\x8e\x01\n" +
 	"\x1aListPolicyVersionsResponse\x12;\n" +
 	"\bversions\x18\x01 \x03(\v2\x1f.paladin.admin.v1.PolicyVersionR\bversions\x123\n" +
@@ -1408,10 +1413,11 @@ const file_paladin_admin_v1_policy_service_proto_rawDesc = "" +
 	"written_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\twrittenAt\x124\n" +
 	"\x14written_by_tenant_id\x18\x05 \x01(\tH\x01R\x11writtenByTenantId\x88\x01\x01B\r\n" +
 	"\v_written_byB\x17\n" +
-	"\x15_written_by_tenant_id\"\xd8\x01\n" +
-	"\x13ReplayPolicyRequest\x12,\n" +
-	"\rresource_name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\fresourceName\x12!\n" +
-	"\fcedar_policy\x18\x02 \x01(\tR\vcedarPolicy\x129\n" +
+	"\x15_written_by_tenant_id\"\xe6\x01\n" +
+	"\x13ReplayPolicyRequest\x12/\n" +
+	"\rresource_name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\x10R\fresourceName\x12,\n" +
+	"\fcedar_policy\x18\x02 \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x10R\vcedarPolicy\x129\n" +
 	"\n" +
 	"start_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tstartTime\x125\n" +
 	"\bend_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\"\x81\x02\n" +

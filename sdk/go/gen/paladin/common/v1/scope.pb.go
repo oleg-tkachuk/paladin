@@ -142,11 +142,12 @@ var File_paladin_common_v1_scope_proto protoreflect.FileDescriptor
 
 const file_paladin_common_v1_scope_proto_rawDesc = "" +
 	"\n" +
-	"\x1dpaladin/common/v1/scope.proto\x12\x11paladin.common.v1\x1a\x1bbuf/validate/validate.proto\"d\n" +
+	"\x1dpaladin/common/v1/scope.proto\x12\x11paladin.common.v1\x1a\x1bbuf/validate/validate.proto\"g\n" +
 	"\x05Scope\x12<\n" +
 	"\x04type\x18\x01 \x01(\x0e2\x1c.paladin.common.v1.ScopeTypeB\n" +
-	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x04type\x12\x1d\n" +
-	"\x05value\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x05value*\x88\x01\n" +
+	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x04type\x12 \n" +
+	"\x05value\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x05value*\x88\x01\n" +
 	"\tScopeType\x12\x1a\n" +
 	"\x16SCOPE_TYPE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11SCOPE_TYPE_TENANT\x10\x01\x12\x16\n" +

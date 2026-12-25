@@ -53,7 +53,7 @@ service PolicyService {
 }
 
 message ValidateRequest {
-  string cedar_policy = 1 [(buf.validate.field).string.min_len = 1];
+  string cedar_policy = 1 [(buf.validate.field).string = {min_len: 1, max_bytes: 262144}];
 }
 
 message ValidateResponse {
@@ -70,22 +70,25 @@ message PolicyDiagnostic {
 
 message SimulateAuthzRequest {
   // Subject of the simulated principal (does not need to match a real user).
-  string principal_subject = 1 [(buf.validate.field).string.min_len = 1];
+  string principal_subject = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // Tenant UUID of the simulated principal. Empty is a member of the
   // resource's tenant. A principal of another tenant is denied unless its
   // roles include platform.admin, as the data plane refuses it.
-  string principal_tenant_id = 2;
-  repeated string principal_roles = 3;
-  string action = 4 [(buf.validate.field).string.min_len = 1];
+  string principal_tenant_id = 2 [(buf.validate.field).string.max_len = 255];
+  repeated string principal_roles = 3 [
+    (buf.validate.field).repeated.max_items = 100,
+    (buf.validate.field).repeated.items.string.max_len = 255
+  ];
+  string action = 4 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
   // Resource name to authorize against.
-  string resource_name = 5 [(buf.validate.field).string.min_len = 1];
+  string resource_name = 5 [(buf.validate.field).string = {min_len: 1, max_len: 2048}];
   // Credential type behind the simulated principal: "user" | "api_key" |
   // "service_account" | "capability" (auth.PrincipalKind). Without it a
   // simulation cannot reproduce a decision from a policy that reads
   // `principal.kind` — the built-in permit letting a machine delete its own
   // objects is one — and would answer "denied" for a call that succeeds.
   // Empty simulates a principal whose kind is unknown, which matches no kind.
-  string principal_kind = 6;
+  string principal_kind = 6 [(buf.validate.field).string.max_len = 255];
 }
 
 message SimulateAuthzResponse {
@@ -96,7 +99,7 @@ message SimulateAuthzResponse {
 }
 
 message GetEffectivePolicyRequest {
-  string resource_name = 1 [(buf.validate.field).string.min_len = 1];
+  string resource_name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 2048}];
 }
 
 message GetEffectivePolicyResponse {
@@ -122,7 +125,7 @@ message PolicyLayer {
 }
 
 message ListPolicyVersionsRequest {
-  string resource_name = 1 [(buf.validate.field).string.min_len = 1];
+  string resource_name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 2048}];
   // page_size 0 is the server's default; above its cap, the cap. page_token
   // is page.next_page_token from the previous response.
   paladin.common.v1.PageRequest page = 2;
@@ -152,9 +155,9 @@ message PolicyVersion {
 message ReplayPolicyRequest {
   // The layer the candidate replaces: tenants/{id},
   // tenants/{id}/collections/{name} or storageBackends/{id}/buckets/{name}.
-  string resource_name = 1 [(buf.validate.field).string.min_len = 1];
+  string resource_name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 2048}];
   // The candidate text. Empty replays clearing the layer.
-  string cedar_policy = 2;
+  string cedar_policy = 2 [(buf.validate.field).string.max_bytes = 262144];
   // The interval, widened to whole hours. Unset: the 7 days before end_time,
   // and now.
   google.protobuf.Timestamp start_time = 3;

@@ -11,6 +11,7 @@ import (
 	sync "sync"
 	unsafe "unsafe"
 
+	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 )
@@ -250,7 +251,7 @@ var File_paladin_common_v1_operation_proto protoreflect.FileDescriptor
 
 const file_paladin_common_v1_operation_proto_rawDesc = "" +
 	"\n" +
-	"!paladin/common/v1/operation.proto\x12\x11paladin.common.v1\"\xdf\x02\n" +
+	"!paladin/common/v1/operation.proto\x12\x11paladin.common.v1\x1a\x1bbuf/validate/validate.proto\"\xdf\x02\n" +
 	"\x0fOperationTarget\x12\x1e\n" +
 	"\n" +
 	"collection\x18\x01 \x01(\tR\n" +
@@ -263,10 +264,10 @@ const file_paladin_common_v1_operation_proto_rawDesc = "" +
 	"\x04tags\x18\a \x03(\v2,.paladin.common.v1.OperationTarget.TagsEntryR\x04tags\x1a7\n" +
 	"\tTagsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"b\n" +
-	"\x0fOperationFacets\x129\n" +
-	"\x06states\x18\x01 \x03(\x0e2!.paladin.common.v1.OperationStateR\x06states\x12\x14\n" +
-	"\x05types\x18\x02 \x03(\tR\x05types*\xc5\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"}\n" +
+	"\x0fOperationFacets\x12C\n" +
+	"\x06states\x18\x01 \x03(\x0e2!.paladin.common.v1.OperationStateB\b\xbaH\x05\x92\x01\x02\x10dR\x06states\x12%\n" +
+	"\x05types\x18\x02 \x03(\tB\x0f\xbaH\f\x92\x01\t\x10d\"\x05r\x03\x18\xff\x01R\x05types*\xc5\x01\n" +
 	"\x0eOperationState\x12\x1f\n" +
 	"\x1bOPERATION_STATE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17OPERATION_STATE_PENDING\x10\x01\x12\x1b\n" +

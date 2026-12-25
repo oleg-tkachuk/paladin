@@ -60,14 +60,20 @@ service AuthService {
 
 message LoginRequest {
   // The user's username or email; Paladin signs in with its own IAM alone.
-  string subject = 1 [(buf.validate.field).string.min_len = 1];
-  string password = 2 [debug_redact = true];
+  string subject = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
+  string password = 2 [
+    debug_redact = true,
+    (buf.validate.field).string.max_len = 1024
+  ];
   // An upstream IdP's authorization code. No upstream IdP signs anyone in:
   // a non-empty value is refused with INVALID_ARGUMENT.
-  string upstream_code = 3 [debug_redact = true, deprecated = true];
+  string upstream_code = 3 [
+    debug_redact = true, deprecated = true,
+    (buf.validate.field).string.max_len = 65536
+  ];
   // Audience the caller wants the access token for. Server-side ACL still
   // applies — caller cannot escalate beyond their roles.
-  string requested_audience = 4; // default: "paladin-data"
+  string requested_audience = 4 [(buf.validate.field).string.max_len = 255]; // default: "paladin-data"
 }
 
 message LoginResponse {
@@ -76,12 +82,15 @@ message LoginResponse {
 }
 
 message RefreshTokenRequest {
-  string refresh_token = 1 [(buf.validate.field).string.min_len = 1, debug_redact = true];
+  string refresh_token = 1 [
+    (buf.validate.field).string.min_len = 1, debug_redact = true,
+    (buf.validate.field).string.max_len = 65536
+  ];
   // Audience the caller wants on the new access token. Empty defaults to
   // `paladin-data` server-side; a client that pins a refresh chain to a
   // particular plane (the console's session role pins it to paladin-iam)
   // MUST set this explicitly.
-  string requested_audience = 2;
+  string requested_audience = 2 [(buf.validate.field).string.max_len = 255];
 }
 
 message RefreshTokenResponse {
@@ -90,7 +99,10 @@ message RefreshTokenResponse {
 
 message RevokeRequest {
   // Either an access or refresh token; server identifies which.
-  string token = 1 [(buf.validate.field).string.min_len = 1, debug_redact = true];
+  string token = 1 [
+    (buf.validate.field).string.min_len = 1, debug_redact = true,
+    (buf.validate.field).string.max_len = 65536
+  ];
 }
 
 message RevokeResponse {}
@@ -100,7 +112,7 @@ message WhoAmIRequest {
   // = first page; pass back the previous response's `next_page_token` to fetch
   // the next page. Only the route table is paged — identity fields are always
   // returned in full.
-  string route_page_token = 1;
+  string route_page_token = 1 [(buf.validate.field).string.max_len = 8192];
 }
 
 message WhoAmIResponse {
@@ -150,17 +162,26 @@ message CollectionRoute {
 }
 
 message ChangePasswordRequest {
-  string old_password = 1 [(buf.validate.field).string.min_len = 1, debug_redact = true];
-  string new_password = 2 [(buf.validate.field).string.min_len = 12, debug_redact = true];
+  string old_password = 1 [
+    (buf.validate.field).string.min_len = 1, debug_redact = true,
+    (buf.validate.field).string.max_len = 1024
+  ];
+  string new_password = 2 [
+    (buf.validate.field).string.min_len = 12, debug_redact = true,
+    (buf.validate.field).string.max_len = 1024
+  ];
 }
 
 message ChangePasswordResponse {}
 
 message ExchangeAudienceRequest {
   // Refresh token from the active session. Validated but NOT consumed.
-  string refresh_token = 1 [(buf.validate.field).string.min_len = 1, debug_redact = true];
+  string refresh_token = 1 [
+    (buf.validate.field).string.min_len = 1, debug_redact = true,
+    (buf.validate.field).string.max_len = 65536
+  ];
   // Target audience: "paladin-data" | "paladin-admin" | "paladin-iam".
-  string target_audience = 2 [(buf.validate.field).string.min_len = 1];
+  string target_audience = 2 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
 }
 
 message ExchangeAudienceResponse {
@@ -206,10 +227,10 @@ message ListMyMembershipsResponse {
 message SwitchTenantRequest {
   // The tenant to switch into. The caller MUST have a (non-disabled) user row
   // there or the call is PermissionDenied.
-  string target_tenant_id = 1 [(buf.validate.field).string.min_len = 1];
+  string target_tenant_id = 1 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
   // Audience for the new access token. Empty keeps the caller's current
   // audience (so a switch preserves the plane they were working in).
-  string requested_audience = 2;
+  string requested_audience = 2 [(buf.validate.field).string.max_len = 255];
 }
 
 message SwitchTenantResponse {

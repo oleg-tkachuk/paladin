@@ -420,29 +420,31 @@ var File_paladin_admin_v1_audit_service_proto protoreflect.FileDescriptor
 
 const file_paladin_admin_v1_audit_service_proto_rawDesc = "" +
 	"\n" +
-	"$paladin/admin/v1/audit_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a(paladin/admin/v1/operation_service.proto\x1a\x1cpaladin/admin/v1/types.proto\x1a\x1dpaladin/common/v1/facet.proto\x1a\"paladin/common/v1/pagination.proto\"\xbd\x02\n" +
+	"$paladin/admin/v1/audit_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a(paladin/admin/v1/operation_service.proto\x1a\x1cpaladin/admin/v1/types.proto\x1a\x1dpaladin/common/v1/facet.proto\x1a\"paladin/common/v1/pagination.proto\"\xd2\x02\n" +
 	"\x13ListAuditLogRequest\x122\n" +
-	"\x04page\x18\x01 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04page\x12\x16\n" +
-	"\x06filter\x18\x02 \x01(\tR\x06filter\x12(\n" +
-	"\ttenant_id\x18\x03 \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\xb0\x01\x01R\btenantId\x12\x19\n" +
-	"\border_by\x18\x04 \x01(\tR\aorderBy\x12;\n" +
+	"\x04page\x18\x01 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04page\x12!\n" +
+	"\x06filter\x18\x02 \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x01R\x06filter\x12(\n" +
+	"\ttenant_id\x18\x03 \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\xb0\x01\x01R\btenantId\x12#\n" +
+	"\border_by\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\aorderBy\x12;\n" +
 	"\n" +
 	"sort_order\x18\x05 \x01(\x0e2\x1c.paladin.common.v1.SortOrderR\tsortOrder\x125\n" +
 	"\x06facets\x18\x06 \x01(\v2\x1d.paladin.admin.v1.AuditFacetsR\x06facets\x12!\n" +
-	"\fcount_facets\x18\a \x01(\bR\vcountFacets\"}\n" +
-	"\vAuditFacets\x12\x16\n" +
-	"\x06planes\x18\x01 \x03(\tR\x06planes\x12:\n" +
-	"\boutcomes\x18\x02 \x03(\x0e2\x1e.paladin.admin.v1.AuditOutcomeR\boutcomes\x12\x1a\n" +
-	"\bservices\x18\x03 \x03(\tR\bservices\"\xc8\x01\n" +
+	"\fcount_facets\x18\a \x01(\bR\vcountFacets\"\xa9\x01\n" +
+	"\vAuditFacets\x12'\n" +
+	"\x06planes\x18\x01 \x03(\tB\x0f\xbaH\f\x92\x01\t\x10d\"\x05r\x03\x18\xff\x01R\x06planes\x12D\n" +
+	"\boutcomes\x18\x02 \x03(\x0e2\x1e.paladin.admin.v1.AuditOutcomeB\b\xbaH\x05\x92\x01\x02\x10dR\boutcomes\x12+\n" +
+	"\bservices\x18\x03 \x03(\tB\x0f\xbaH\f\x92\x01\t\x10d\"\x05r\x03\x18\xff\x01R\bservices\"\xc8\x01\n" +
 	"\x14ListAuditLogResponse\x129\n" +
 	"\aentries\x18\x01 \x03(\v2\x1f.paladin.admin.v1.AuditLogEntryR\aentries\x123\n" +
 	"\x04page\x18\x02 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04page\x12@\n" +
-	"\ffacet_counts\x18\x03 \x03(\v2\x1d.paladin.common.v1.FacetCountR\vfacetCounts\"=\n" +
-	"\x17GetAuditLogEntryRequest\x12\"\n" +
-	"\bentry_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\aentryId\"Z\n" +
-	"\x15ExportAuditLogRequest\x12\x16\n" +
-	"\x06filter\x18\x01 \x01(\tR\x06filter\x12)\n" +
-	"\vdestination\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\vdestination*\\\n" +
+	"\ffacet_counts\x18\x03 \x03(\v2\x1d.paladin.common.v1.FacetCountR\vfacetCounts\"@\n" +
+	"\x17GetAuditLogEntryRequest\x12%\n" +
+	"\bentry_id\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\aentryId\"h\n" +
+	"\x15ExportAuditLogRequest\x12!\n" +
+	"\x06filter\x18\x01 \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x01R\x06filter\x12,\n" +
+	"\vdestination\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\vdestination*\\\n" +
 	"\fAuditOutcome\x12\x1d\n" +
 	"\x19AUDIT_OUTCOME_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10AUDIT_OUTCOME_OK\x10\x01\x12\x17\n" +

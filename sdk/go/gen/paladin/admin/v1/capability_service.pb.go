@@ -2843,28 +2843,29 @@ var File_paladin_admin_v1_capability_service_proto protoreflect.FileDescriptor
 
 const file_paladin_admin_v1_capability_service_proto_rawDesc = "" +
 	"\n" +
-	")paladin/admin/v1/capability_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x17google/type/money.proto\x1a\x1cpaladin/admin/v1/types.proto\x1a\"paladin/common/v1/pagination.proto\"\xd4\x02\n" +
+	")paladin/admin/v1/capability_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x17google/type/money.proto\x1a\x1cpaladin/admin/v1/types.proto\x1a\"paladin/common/v1/pagination.proto\"\x93\x03\n" +
 	"\x13CapabilityPrincipal\x12?\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1f.paladin.admin.v1.PrincipalKindB\n" +
 	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x04kind\x12%\n" +
-	"\ttenant_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\btenantId\x12!\n" +
-	"\asubject\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\asubject\x12\x1d\n" +
+	"\ttenant_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\btenantId\x12$\n" +
+	"\asubject\x18\x03 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\asubject\x12'\n" +
 	"\n" +
 	"agent_type\x18\n" +
-	" \x01(\tR\tagentType\x12#\n" +
-	"\ragent_version\x18\v \x01(\tR\fagentVersion\x12\x15\n" +
-	"\x06run_id\x18\f \x01(\tR\x05runId\x12\"\n" +
-	"\rparent_run_id\x18\r \x01(\tR\vparentRunId\x12\x14\n" +
-	"\x05model\x18\x0e \x01(\tR\x05model\x12\x1d\n" +
+	" \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\tagentType\x12-\n" +
+	"\ragent_version\x18\v \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\fagentVersion\x12\x1f\n" +
+	"\x06run_id\x18\f \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\x05runId\x12,\n" +
+	"\rparent_run_id\x18\r \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\vparentRunId\x12\x1e\n" +
+	"\x05model\x18\x0e \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\x05model\x12'\n" +
 	"\n" +
-	"mcp_client\x18\x0f \x01(\tR\tmcpClient\"\xf6\x06\n" +
-	"\x11CapabilityCaveats\x12\x1a\n" +
-	"\x03ops\x18\x01 \x03(\tB\b\xbaH\x05\x92\x01\x02\b\x01R\x03ops\x12+\n" +
-	"\x11resource_prefixes\x18\x02 \x03(\tR\x10resourcePrefixes\x12#\n" +
-	"\rresource_uris\x18\x03 \x03(\tR\fresourceUris\x12,\n" +
+	"mcp_client\x18\x0f \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\tmcpClient\"\xb2\a\n" +
+	"\x11CapabilityCaveats\x12#\n" +
+	"\x03ops\x18\x01 \x03(\tB\x11\xbaH\x0e\x92\x01\v\b\x01\x10d\"\x05r\x03\x18\xff\x01R\x03ops\x12<\n" +
+	"\x11resource_prefixes\x18\x02 \x03(\tB\x0f\xbaH\f\x92\x01\t\x10d\"\x05r\x03\x18\x80\x10R\x10resourcePrefixes\x124\n" +
+	"\rresource_uris\x18\x03 \x03(\tB\x0f\xbaH\f\x92\x01\t\x10d\"\x05r\x03\x18\x80\x10R\fresourceUris\x12,\n" +
 	"\x12allow_tainted_read\x18\x06 \x01(\bR\x10allowTaintedRead\x128\n" +
-	"\x18idempotency_key_required\x18\a \x01(\bR\x16idempotencyKeyRequired\x12$\n" +
-	"\x0esource_ip_cidr\x18\b \x03(\tR\fsourceIpCidr\x12,\n" +
+	"\x18idempotency_key_required\x18\a \x01(\bR\x16idempotencyKeyRequired\x125\n" +
+	"\x0esource_ip_cidr\x18\b \x03(\tB\x0f\xbaH\f\x92\x01\t\x10d\"\x05r\x03\x18\xff\x01R\fsourceIpCidr\x12,\n" +
 	"\fmax_requests\x18\f \x01(\x03B\a\xbaH\x04\"\x02(\x01H\x00R\vmaxRequests\x128\n" +
 	"\x12unlimited_requests\x18\r \x01(\bB\a\xbaH\x04j\x02\b\x01H\x00R\x11unlimitedRequests\x12\xce\x01\n" +
 	"\n" +
@@ -2899,10 +2900,10 @@ const file_paladin_admin_v1_capability_service_proto_rawDesc = "" +
 	"onBehalfOf\x12 \n" +
 	"\tclient_id\x18\x0f \x01(\tB\x03\xe0A\x03R\bclientIdJ\x04\b\n" +
 	"\x10\vR\n" +
-	"generation\"\xad\x03\n" +
+	"generation\"\xb6\x03\n" +
 	"\x1dCapabilityServiceIssueRequest\x12G\n" +
-	"\asubject\x18\x01 \x01(\v2%.paladin.admin.v1.CapabilityPrincipalB\x06\xbaH\x03\xc8\x01\x01R\asubject\x12$\n" +
-	"\baudience\x18\x02 \x03(\tB\b\xbaH\x05\x92\x01\x02\b\x01R\baudience\x12E\n" +
+	"\asubject\x18\x01 \x01(\v2%.paladin.admin.v1.CapabilityPrincipalB\x06\xbaH\x03\xc8\x01\x01R\asubject\x12-\n" +
+	"\baudience\x18\x02 \x03(\tB\x11\xbaH\x0e\x92\x01\v\b\x01\x10d\"\x05r\x03\x18\xff\x01R\baudience\x12E\n" +
 	"\acaveats\x18\x03 \x01(\v2#.paladin.admin.v1.CapabilityCaveatsB\x06\xbaH\x03\xc8\x01\x01R\acaveats\x12(\n" +
 	"\vttl_seconds\x18\x04 \x01(\x03B\a\xbaH\x04\"\x02(\x00R\n" +
 	"ttlSeconds\x129\n" +
@@ -2916,26 +2917,26 @@ const file_paladin_admin_v1_capability_service_proto_rawDesc = "" +
 	"capability\x12\x19\n" +
 	"\x05token\x18\x02 \x01(\tB\x03\x80\x01\x01R\x05token\x12\x1d\n" +
 	"\abiscuit\x18\x03 \x01(\tB\x03\x80\x01\x01R\abiscuit\x12K\n" +
-	"\x0ebiscuit_status\x18\x04 \x01(\x0e2\x1f.paladin.admin.v1.BiscuitStatusB\x03\xe0A\x03R\rbiscuitStatus\"\xbd\x03\n" +
+	"\x0ebiscuit_status\x18\x04 \x01(\x0e2\x1f.paladin.admin.v1.BiscuitStatusB\x03\xe0A\x03R\rbiscuitStatus\"\xce\x03\n" +
 	" CapabilityServiceDelegateRequest\x12%\n" +
 	"\tparent_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\bparentId\x12?\n" +
-	"\asubject\x18\x02 \x01(\v2%.paladin.admin.v1.CapabilityPrincipalR\asubject\x12\x1a\n" +
-	"\baudience\x18\x03 \x03(\tR\baudience\x12=\n" +
+	"\asubject\x18\x02 \x01(\v2%.paladin.admin.v1.CapabilityPrincipalR\asubject\x12+\n" +
+	"\baudience\x18\x03 \x03(\tB\x0f\xbaH\f\x92\x01\t\x10d\"\x05r\x03\x18\xff\x01R\baudience\x12=\n" +
 	"\acaveats\x18\x04 \x01(\v2#.paladin.admin.v1.CapabilityCaveatsR\acaveats\x12(\n" +
 	"\vttl_seconds\x18\x05 \x01(\x03B\a\xbaH\x04\"\x02(\x00R\n" +
 	"ttlSeconds\x129\n" +
 	"\n" +
 	"not_before\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tnotBefore\x12H\n" +
 	"\x10confirmation_jkt\x18\a \x01(\tB\x1d\xbaH\x1a\xd8\x01\x01r\x152\x13^[A-Za-z0-9_-]{43}$R\x0fconfirmationJkt\x12'\n" +
-	"\x0frequire_biscuit\x18\b \x01(\bR\x0erequireBiscuit\"}\n" +
+	"\x0frequire_biscuit\x18\b \x01(\bR\x0erequireBiscuit\"\x87\x01\n" +
 	"\x1eCapabilityServiceRevokeRequest\x12\x18\n" +
-	"\x02id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason\x12)\n" +
-	"\x10cascade_children\x18\x03 \x01(\bR\x0fcascadeChildren\"\x83\x01\n" +
+	"\x02id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\x12 \n" +
+	"\x06reason\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\x06reason\x12)\n" +
+	"\x10cascade_children\x18\x03 \x01(\bR\x0fcascadeChildren\"\x8d\x01\n" +
 	"!CapabilityServiceRevokeRunRequest\x12%\n" +
 	"\ttenant_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\btenantId\x12\x1f\n" +
-	"\x06run_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x05runId\x12\x16\n" +
-	"\x06reason\x18\x03 \x01(\tR\x06reason\"C\n" +
+	"\x06run_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x05runId\x12 \n" +
+	"\x06reason\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\x06reason\"C\n" +
 	"\"CapabilityServiceRevokeRunResponse\x12\x1d\n" +
 	"\arevoked\x18\x01 \x01(\x03B\x03\xe0A\x03R\arevoked\"\xe2\x01\n" +
 	"\x1fCapabilityServiceRevokeResponse\x12,\n" +
@@ -2943,20 +2944,18 @@ const file_paladin_admin_v1_capability_service_proto_rawDesc = "" +
 	"\n" +
 	"revocation\x18\x02 \x01(\v2&.paladin.admin.v1.CapabilityRevocationB\x03\xe0A\x03R\n" +
 	"revocation\x12D\n" +
-	"\x06before\x18\x03 \x01(\x0e2'.paladin.admin.v1.CapabilityDispositionB\x03\xe0A\x03R\x06before\"a\n" +
-	"%CapabilityServiceRevokeBiscuitRequest\x12 \n" +
-	"\x05token\x18\x01 \x01(\tB\n" +
-	"\xbaH\x04r\x02\x10\x01\x80\x01\x01R\x05token\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason\"\xc8\x01\n" +
+	"\x06before\x18\x03 \x01(\x0e2'.paladin.admin.v1.CapabilityDispositionB\x03\xe0A\x03R\x06before\"o\n" +
+	"%CapabilityServiceRevokeBiscuitRequest\x12$\n" +
+	"\x05token\x18\x01 \x01(\tB\x0e\xbaH\br\x06\x10\x01\x18\x80\x80\x04\x80\x01\x01R\x05token\x12 \n" +
+	"\x06reason\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\x06reason\"\xc8\x01\n" +
 	"&CapabilityServiceRevokeBiscuitResponse\x12#\n" +
 	"\rcapability_id\x18\x01 \x01(\tR\fcapabilityId\x12,\n" +
 	"\x0falready_revoked\x18\x02 \x01(\bB\x03\xe0A\x03R\x0ealreadyRevoked\x12K\n" +
 	"\n" +
 	"revocation\x18\x03 \x01(\v2&.paladin.admin.v1.CapabilityRevocationB\x03\xe0A\x03R\n" +
-	"revocation\"K\n" +
-	"'CapabilityServiceGetBiscuitUsageRequest\x12 \n" +
-	"\x05token\x18\x01 \x01(\tB\n" +
-	"\xbaH\x04r\x02\x10\x01\x80\x01\x01R\x05token\"\xf0\x02\n" +
+	"revocation\"O\n" +
+	"'CapabilityServiceGetBiscuitUsageRequest\x12$\n" +
+	"\x05token\x18\x01 \x01(\tB\x0e\xbaH\br\x06\x10\x01\x18\x80\x80\x04\x80\x01\x01R\x05token\"\xf0\x02\n" +
 	"\x1aCapabilityBiscuitCopyUsage\x12#\n" +
 	"\rrevocation_id\x18\x01 \x01(\fR\frevocationId\x12&\n" +
 	"\fmax_requests\x18\x02 \x01(\x03H\x00R\vmaxRequests\x88\x01\x01\x121\n" +
@@ -2968,21 +2967,21 @@ const file_paladin_admin_v1_capability_service_proto_rawDesc = "" +
 	"\r_max_requestsJ\x04\b\x03\x10\x04J\x04\b\x05\x10\x06J\x04\b\x06\x10\aR\x11max_budget_microsR\fspent_microsR\x0freserved_micros\"\xa6\x01\n" +
 	"(CapabilityServiceGetBiscuitUsageResponse\x12#\n" +
 	"\rcapability_id\x18\x01 \x01(\tR\fcapabilityId\x12D\n" +
-	"\x06copies\x18\x03 \x03(\v2,.paladin.admin.v1.CapabilityBiscuitCopyUsageR\x06copiesJ\x04\b\x02\x10\x03R\tunit_code\"\xac\x04\n" +
+	"\x06copies\x18\x03 \x03(\v2,.paladin.admin.v1.CapabilityBiscuitCopyUsageR\x06copiesJ\x04\b\x02\x10\x03R\tunit_code\"\xcc\x04\n" +
 	"\x1cCapabilityServiceListRequest\x12(\n" +
 	"\ttenant_id\x18\x01 \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\xb0\x01\x01R\btenantId\x12P\n" +
-	"\x0eprincipal_kind\x18\x02 \x01(\x0e2\x1f.paladin.admin.v1.PrincipalKindB\b\xbaH\x05\x82\x01\x02\x10\x01R\rprincipalKind\x12\x18\n" +
-	"\asubject\x18\x03 \x01(\tR\asubject\x12+\n" +
+	"\x0eprincipal_kind\x18\x02 \x01(\x0e2\x1f.paladin.admin.v1.PrincipalKindB\b\xbaH\x05\x82\x01\x02\x10\x01R\rprincipalKind\x12\"\n" +
+	"\asubject\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\asubject\x12+\n" +
 	"\x0finclude_expired\x18\x04 \x01(\bB\x02\x18\x01R\x0eincludeExpired\x12+\n" +
 	"\x0finclude_revoked\x18\x05 \x01(\bB\x02\x18\x01R\x0eincludeRevoked\x12$\n" +
-	"\tpage_size\x18\x06 \x01(\x05B\a\xbaH\x04\x1a\x02(\x00R\bpageSize\x12\x1d\n" +
+	"\tpage_size\x18\x06 \x01(\x05B\a\xbaH\x04\x1a\x02(\x00R\bpageSize\x12'\n" +
 	"\n" +
-	"page_token\x18\a \x01(\tR\tpageToken\x12\\\n" +
-	"\fdispositions\x18\b \x03(\x0e2'.paladin.admin.v1.CapabilityDispositionB\x0f\xbaH\f\x92\x01\t\"\a\x82\x01\x04\x10\x01 \x00R\fdispositions\x12;\n" +
+	"page_token\x18\a \x01(\tB\b\xbaH\x05r\x03\x18\x80@R\tpageToken\x12^\n" +
+	"\fdispositions\x18\b \x03(\x0e2'.paladin.admin.v1.CapabilityDispositionB\x11\xbaH\x0e\x92\x01\v\x10d\"\a\x82\x01\x04\x10\x01 \x00R\fdispositions\x12;\n" +
 	"\n" +
-	"sort_order\x18\t \x01(\x0e2\x1c.paladin.common.v1.SortOrderR\tsortOrder\x12\x18\n" +
+	"sort_order\x18\t \x01(\x0e2\x1c.paladin.common.v1.SortOrderR\tsortOrder\x12\"\n" +
 	"\asession\x18\n" +
-	" \x01(\tR\asession\x12\"\n" +
+	" \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\asession\x12\"\n" +
 	"\x06run_id\x18\v \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\xb0\x01\x01R\x05runId\"\x89\x01\n" +
 	"\x1dCapabilityServiceListResponse\x12@\n" +
 	"\fcapabilities\x18\x01 \x03(\v2\x1c.paladin.admin.v1.CapabilityR\fcapabilities\x12&\n" +

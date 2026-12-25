@@ -71,29 +71,29 @@ service BackendService {
 }
 
 message CreateBackendRequest {
-  string backend_id = 1 [(buf.validate.field).string.min_len = 1];
+  string backend_id = 1 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
   StorageBackend backend = 2 [(buf.validate.field).required = true];
 }
 
 message GetBackendRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 message UpdateBackendRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // OCC, required: an absent guard would silently become a blind overwrite
   //   (expected_version=0 disables the check in SQL). Read the current version
   //   first; there is no bypass on this RPC by design.
-  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
+  string resource_version = 2 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
   google.protobuf.FieldMask update_mask = 3 [(buf.validate.field).required = true];
   StorageBackend backend = 4;
 }
 
 message DeleteBackendRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // Required, and required by the schema rather than by a handler branch:
   // with the bypass flag gone there is nothing left to make it optional for.
-  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
+  string resource_version = 2 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
   // Field 3 was `force`, documented as "delete even if buckets still
   // reference it" — a promise the schema does not keep. buckets.backend_id is
   // ON DELETE RESTRICT, so the database refuses regardless; all the flag did
@@ -110,7 +110,7 @@ message ListBackendsRequest {
   // CEL filter, evaluated against the StorageBackendSchema (see internal/filter/cel).
   // Applied to each fetched page; the page cursor is unaffected, so a page
   // whose rows all fail the predicate still returns next_page_token.
-  string filter = 2; // CEL over StorageBackend
+  string filter = 2 [(buf.validate.field).string.max_bytes = 16384]; // CEL over StorageBackend
 }
 
 message ListBackendsResponse {
@@ -119,14 +119,14 @@ message ListBackendsResponse {
 }
 
 message RotateCredentialsRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
-  string new_secret_ref = 2 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
+  string new_secret_ref = 2 [(buf.validate.field).string = {min_len: 1, max_len: 2048}];
   // After this period the old secret is removed from cache.
-  string grace_period = 3; // duration as RFC3339-style or "30m"
+  string grace_period = 3 [(buf.validate.field).string.max_len = 255]; // duration as RFC3339-style or "30m"
 }
 
 message TestBackendRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 message TestBackendResponse {
@@ -140,19 +140,19 @@ message TestBackendResponse {
 }
 
 message SetBackendEnabledRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1]; // "storageBackends/{backend_id}"
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}]; // "storageBackends/{backend_id}"
   bool enabled = 2;
-  string resource_version = 3 [(buf.validate.field).string.min_len = 1]; // OCC, required
+  string resource_version = 3 [(buf.validate.field).string = {min_len: 1, max_len: 255}]; // OCC, required
 }
 
 message SetBackendReadOnlyRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1]; // "storageBackends/{backend_id}"
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}]; // "storageBackends/{backend_id}"
   bool read_only = 2;
-  string resource_version = 3 [(buf.validate.field).string.min_len = 1]; // OCC, required
+  string resource_version = 3 [(buf.validate.field).string = {min_len: 1, max_len: 255}]; // OCC, required
 }
 
 message SetBackendMaintenanceRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1]; // "storageBackends/{backend_id}"
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}]; // "storageBackends/{backend_id}"
   bool maintenance = 2;
-  string resource_version = 3 [(buf.validate.field).string.min_len = 1]; // OCC, required
+  string resource_version = 3 [(buf.validate.field).string = {min_len: 1, max_len: 255}]; // OCC, required
 }

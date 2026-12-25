@@ -157,12 +157,14 @@ var File_paladin_data_v1_storage_bootstrap_service_proto protoreflect.FileDescri
 
 const file_paladin_data_v1_storage_bootstrap_service_proto_rawDesc = "" +
 	"\n" +
-	"/paladin/data/v1/storage_bootstrap_service.proto\x12\x0fpaladin.data.v1\x1a\x1bbuf/validate/validate.proto\"\x89\x01\n" +
-	"\x1aEnsureTenantStorageRequest\x12&\n" +
+	"/paladin/data/v1/storage_bootstrap_service.proto\x12\x0fpaladin.data.v1\x1a\x1bbuf/validate/validate.proto\"\x9e\x01\n" +
+	"\x1aEnsureTenantStorageRequest\x12)\n" +
 	"\n" +
-	"backend_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\tbackendId\x12!\n" +
-	"\x06bucket\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x03\x18?R\x06bucket\x12 \n" +
-	"\vcollections\x18\x03 \x03(\tR\vcollections\"\xa8\x01\n" +
+	"backend_id\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\tbackendId\x12!\n" +
+	"\x06bucket\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x03\x18?R\x06bucket\x122\n" +
+	"\vcollections\x18\x03 \x03(\tB\x10\xbaH\r\x92\x01\n" +
+	"\x10\xe8\a\"\x05r\x03\x18\x80\bR\vcollections\"\xa8\x01\n" +
 	"\x1bEnsureTenantStorageResponse\x12%\n" +
 	"\x0ebucket_created\x18\x01 \x01(\bR\rbucketCreated\x12/\n" +
 	"\x13collections_created\x18\x02 \x03(\tR\x12collectionsCreated\x121\n" +

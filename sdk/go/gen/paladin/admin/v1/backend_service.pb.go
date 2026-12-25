@@ -756,54 +756,69 @@ var File_paladin_admin_v1_backend_service_proto protoreflect.FileDescriptor
 
 const file_paladin_admin_v1_backend_service_proto_rawDesc = "" +
 	"\n" +
-	"&paladin/admin/v1/backend_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a google/protobuf/field_mask.proto\x1a\x1cpaladin/admin/v1/types.proto\x1a\"paladin/common/v1/pagination.proto\"\x82\x01\n" +
-	"\x14CreateBackendRequest\x12&\n" +
+	"&paladin/admin/v1/backend_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a google/protobuf/field_mask.proto\x1a\x1cpaladin/admin/v1/types.proto\x1a\"paladin/common/v1/pagination.proto\"\x85\x01\n" +
+	"\x14CreateBackendRequest\x12)\n" +
 	"\n" +
-	"backend_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\tbackendId\x12B\n" +
-	"\abackend\x18\x02 \x01(\v2 .paladin.admin.v1.StorageBackendB\x06\xbaH\x03\xc8\x01\x01R\abackend\"0\n" +
-	"\x11GetBackendRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"\xe8\x01\n" +
-	"\x14UpdateBackendRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x122\n" +
-	"\x10resource_version\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fresourceVersion\x12C\n" +
+	"backend_id\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\tbackendId\x12B\n" +
+	"\abackend\x18\x02 \x01(\v2 .paladin.admin.v1.StorageBackendB\x06\xbaH\x03\xc8\x01\x01R\abackend\"3\n" +
+	"\x11GetBackendRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"\xee\x01\n" +
+	"\x14UpdateBackendRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x125\n" +
+	"\x10resource_version\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x0fresourceVersion\x12C\n" +
 	"\vupdate_mask\x18\x03 \x01(\v2\x1a.google.protobuf.FieldMaskB\x06\xbaH\x03\xc8\x01\x01R\n" +
 	"updateMask\x12:\n" +
-	"\abackend\x18\x04 \x01(\v2 .paladin.admin.v1.StorageBackendR\abackend\"t\n" +
-	"\x14DeleteBackendRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x122\n" +
-	"\x10resource_version\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fresourceVersionJ\x04\b\x03\x10\x04R\x05force\"\x17\n" +
-	"\x15DeleteBackendResponse\"a\n" +
+	"\abackend\x18\x04 \x01(\v2 .paladin.admin.v1.StorageBackendR\abackend\"z\n" +
+	"\x14DeleteBackendRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x125\n" +
+	"\x10resource_version\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x0fresourceVersionJ\x04\b\x03\x10\x04R\x05force\"\x17\n" +
+	"\x15DeleteBackendResponse\"l\n" +
 	"\x13ListBackendsRequest\x122\n" +
-	"\x04page\x18\x01 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04page\x12\x16\n" +
-	"\x06filter\x18\x02 \x01(\tR\x06filter\"\x89\x01\n" +
+	"\x04page\x18\x01 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04page\x12!\n" +
+	"\x06filter\x18\x02 \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x01R\x06filter\"\x89\x01\n" +
 	"\x14ListBackendsResponse\x12<\n" +
 	"\bbackends\x18\x01 \x03(\v2 .paladin.admin.v1.StorageBackendR\bbackends\x123\n" +
-	"\x04page\x18\x02 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04page\"\x89\x01\n" +
-	"\x18RotateCredentialsRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x12-\n" +
-	"\x0enew_secret_ref\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\fnewSecretRef\x12!\n" +
-	"\fgrace_period\x18\x03 \x01(\tR\vgracePeriod\"1\n" +
-	"\x12TestBackendRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"\x8a\x02\n" +
+	"\x04page\x18\x02 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04page\"\x99\x01\n" +
+	"\x18RotateCredentialsRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x120\n" +
+	"\x0enew_secret_ref\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\x10R\fnewSecretRef\x12+\n" +
+	"\fgrace_period\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\vgracePeriod\"4\n" +
+	"\x12TestBackendRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"\x8a\x02\n" +
 	"\x13TestBackendResponse\x12\x1c\n" +
 	"\treachable\x18\x01 \x01(\bR\treachable\x12#\n" +
 	"\rerror_message\x18\x02 \x01(\tR\ferrorMessage\x12\x1d\n" +
 	"\n" +
 	"latency_ms\x18\x03 \x01(\x05R\tlatencyMs\x12C\n" +
 	"\bfeatures\x18\x04 \x03(\v2'.paladin.admin.v1.StorageFeatureSupportR\bfeatures\x12L\n" +
-	"\rcompatibility\x18\x05 \x01(\x0e2&.paladin.admin.v1.StorageCompatibilityR\rcompatibility\"\x85\x01\n" +
-	"\x18SetBackendEnabledRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x12\x18\n" +
-	"\aenabled\x18\x02 \x01(\bR\aenabled\x122\n" +
-	"\x10resource_version\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fresourceVersion\"\x89\x01\n" +
-	"\x19SetBackendReadOnlyRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x12\x1b\n" +
-	"\tread_only\x18\x02 \x01(\bR\breadOnly\x122\n" +
-	"\x10resource_version\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fresourceVersion\"\x91\x01\n" +
-	"\x1cSetBackendMaintenanceRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x12 \n" +
-	"\vmaintenance\x18\x02 \x01(\bR\vmaintenance\x122\n" +
-	"\x10resource_version\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fresourceVersion2\xf6\a\n" +
+	"\rcompatibility\x18\x05 \x01(\x0e2&.paladin.admin.v1.StorageCompatibilityR\rcompatibility\"\x8b\x01\n" +
+	"\x18SetBackendEnabledRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x12\x18\n" +
+	"\aenabled\x18\x02 \x01(\bR\aenabled\x125\n" +
+	"\x10resource_version\x18\x03 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x0fresourceVersion\"\x8f\x01\n" +
+	"\x19SetBackendReadOnlyRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x12\x1b\n" +
+	"\tread_only\x18\x02 \x01(\bR\breadOnly\x125\n" +
+	"\x10resource_version\x18\x03 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x0fresourceVersion\"\x97\x01\n" +
+	"\x1cSetBackendMaintenanceRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x12 \n" +
+	"\vmaintenance\x18\x02 \x01(\bR\vmaintenance\x125\n" +
+	"\x10resource_version\x18\x03 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x0fresourceVersion2\xf6\a\n" +
 	"\x0eBackendService\x12Y\n" +
 	"\rCreateBackend\x12&.paladin.admin.v1.CreateBackendRequest\x1a .paladin.admin.v1.StorageBackend\x12X\n" +
 	"\n" +

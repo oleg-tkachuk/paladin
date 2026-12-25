@@ -29,7 +29,7 @@ from google.protobuf import timestamp_pb2 as google_dot_protobuf_dot_timestamp__
 from paladin.common.v1 import pagination_pb2 as paladin_dot_common_dot_v1_dot_pagination__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n(paladin/data/v1/share_link_service.proto\x12\x0fpaladin.data.v1\x1a\x1b\x62uf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"paladin/common/v1/pagination.proto\"\xb2\x04\n\tShareLink\x12\x11\n\x04name\x18\x01 \x01(\tB\x03\xe0\x41\x08\x12\x13\n\x06object\x18\x02 \x01(\tB\x03\xe0\x41\x03\x12\x17\n\nversion_id\x18\x03 \x01(\tB\x03\xe0\x41\x03\x12\x17\n\ncreated_by\x18\x04 \x01(\tB\x03\xe0\x41\x03\x12\x34\n\x0b\x63reate_time\x18\x05 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x34\n\x0b\x65xpire_time\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x1f\n\rmax_downloads\x18\x07 \x01(\x03\x42\x03\xe0\x41\x03H\x00\x88\x01\x01\x12\x16\n\tdownloads\x18\x08 \x01(\x03\x42\x03\xe0\x41\x03\x12\x33\n\x05state\x18\t \x01(\x0e\x32\x1f.paladin.data.v1.ShareLinkStateB\x03\xe0\x41\x03\x12\x34\n\x0brevoke_time\x18\n \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x1a\n\rrevoke_reason\x18\x0b \x01(\tB\x03\xe0\x41\x03\x12\x0c\n\x04note\x18\x0c \x01(\t\x12I\n\x13\x63ontent_disposition\x18\r \x01(\x0e\x32,.paladin.data.v1.ShareLinkContentDisposition\x12\x16\n\x0esource_ip_cidr\x18\x0e \x03(\t\x12\x1c\n\x0fversion_current\x18\x0f \x01(\x08\x42\x03\xe0\x41\x03\x42\x10\n\x0e_max_downloads\"\xcb\x02\n\x16\x43reateShareLinkRequest\x12\x17\n\x06object\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\x12.\n\x03ttl\x18\x02 \x01(\x0b\x32\x19.google.protobuf.DurationB\x06\xbaH\x03\xc8\x01\x01\x12 \n\rmax_downloads\x18\x03 \x01(\x03\x42\x07\xbaH\x04\"\x02(\x01H\x00\x12&\n\x13unlimited_downloads\x18\x04 \x01(\x08\x42\x07\xbaH\x04j\x02\x08\x01H\x00\x12 \n\x0esource_ip_cidr\x18\x05 \x03(\tB\x08\xbaH\x05\x92\x01\x02\x10\x10\x12I\n\x13\x63ontent_disposition\x18\x06 \x01(\x0e\x32,.paladin.data.v1.ShareLinkContentDisposition\x12\x16\n\x04note\x18\x07 \x01(\tB\x08\xbaH\x05r\x03\x18\x80\x02\x42\x19\n\x10\x64ownload_ceiling\x12\x05\xbaH\x02\x08\x01\"[\n\x17\x43reateShareLinkResponse\x12.\n\nshare_link\x18\x01 \x01(\x0b\x32\x1a.paladin.data.v1.ShareLink\x12\x10\n\x03url\x18\x02 \x01(\tB\x03\x80\x01\x01\",\n\x13GetShareLinkRequest\x12\x15\n\x04name\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\"\xb3\x01\n\x15ListShareLinksRequest\x12\x17\n\x06parent\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\x12,\n\x04page\x18\x02 \x01(\x0b\x32\x1e.paladin.common.v1.PageRequest\x12\x12\n\ncollection\x18\x03 \x01(\t\x12\x0e\n\x06object\x18\x04 \x01(\t\x12/\n\x06states\x18\x05 \x03(\x0e\x32\x1f.paladin.data.v1.ShareLinkState\"x\n\x16ListShareLinksResponse\x12/\n\x0bshare_links\x18\x01 \x03(\x0b\x32\x1a.paladin.data.v1.ShareLink\x12-\n\x04page\x18\x02 \x01(\x0b\x32\x1f.paladin.common.v1.PageResponse\"/\n\x16RevokeShareLinkRequest\x12\x15\n\x04name\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01*\xca\x01\n\x0eShareLinkState\x12 \n\x1cSHARE_LINK_STATE_UNSPECIFIED\x10\x00\x12\x1b\n\x17SHARE_LINK_STATE_ACTIVE\x10\x01\x12\x1c\n\x18SHARE_LINK_STATE_EXPIRED\x10\x02\x12\x1e\n\x1aSHARE_LINK_STATE_EXHAUSTED\x10\x03\x12\x1c\n\x18SHARE_LINK_STATE_REVOKED\x10\x04\x12\x1d\n\x19SHARE_LINK_STATE_ORPHANED\x10\x05*\xa7\x01\n\x1bShareLinkContentDisposition\x12.\n*SHARE_LINK_CONTENT_DISPOSITION_UNSPECIFIED\x10\x00\x12-\n)SHARE_LINK_CONTENT_DISPOSITION_ATTACHMENT\x10\x01\x12)\n%SHARE_LINK_CONTENT_DISPOSITION_INLINE\x10\x02\x32\x94\x03\n\x10ShareLinkService\x12\x64\n\x0f\x43reateShareLink\x12\'.paladin.data.v1.CreateShareLinkRequest\x1a(.paladin.data.v1.CreateShareLinkResponse\x12U\n\x0cGetShareLink\x12$.paladin.data.v1.GetShareLinkRequest\x1a\x1a.paladin.data.v1.ShareLink\"\x03\x90\x02\x01\x12\x66\n\x0eListShareLinks\x12&.paladin.data.v1.ListShareLinksRequest\x1a\'.paladin.data.v1.ListShareLinksResponse\"\x03\x90\x02\x01\x12[\n\x0fRevokeShareLink\x12\'.paladin.data.v1.RevokeShareLinkRequest\x1a\x1a.paladin.data.v1.ShareLink\"\x03\x90\x02\x02\x42JZHgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1;paladindatav1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n(paladin/data/v1/share_link_service.proto\x12\x0fpaladin.data.v1\x1a\x1b\x62uf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"paladin/common/v1/pagination.proto\"\xb2\x04\n\tShareLink\x12\x11\n\x04name\x18\x01 \x01(\tB\x03\xe0\x41\x08\x12\x13\n\x06object\x18\x02 \x01(\tB\x03\xe0\x41\x03\x12\x17\n\nversion_id\x18\x03 \x01(\tB\x03\xe0\x41\x03\x12\x17\n\ncreated_by\x18\x04 \x01(\tB\x03\xe0\x41\x03\x12\x34\n\x0b\x63reate_time\x18\x05 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x34\n\x0b\x65xpire_time\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x1f\n\rmax_downloads\x18\x07 \x01(\x03\x42\x03\xe0\x41\x03H\x00\x88\x01\x01\x12\x16\n\tdownloads\x18\x08 \x01(\x03\x42\x03\xe0\x41\x03\x12\x33\n\x05state\x18\t \x01(\x0e\x32\x1f.paladin.data.v1.ShareLinkStateB\x03\xe0\x41\x03\x12\x34\n\x0brevoke_time\x18\n \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x1a\n\rrevoke_reason\x18\x0b \x01(\tB\x03\xe0\x41\x03\x12\x0c\n\x04note\x18\x0c \x01(\t\x12I\n\x13\x63ontent_disposition\x18\r \x01(\x0e\x32,.paladin.data.v1.ShareLinkContentDisposition\x12\x16\n\x0esource_ip_cidr\x18\x0e \x03(\t\x12\x1c\n\x0fversion_current\x18\x0f \x01(\x08\x42\x03\xe0\x41\x03\x42\x10\n\x0e_max_downloads\"\xd5\x02\n\x16\x43reateShareLinkRequest\x12\x1a\n\x06object\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12.\n\x03ttl\x18\x02 \x01(\x0b\x32\x19.google.protobuf.DurationB\x06\xbaH\x03\xc8\x01\x01\x12 \n\rmax_downloads\x18\x03 \x01(\x03\x42\x07\xbaH\x04\"\x02(\x01H\x00\x12&\n\x13unlimited_downloads\x18\x04 \x01(\x08\x42\x07\xbaH\x04j\x02\x08\x01H\x00\x12\'\n\x0esource_ip_cidr\x18\x05 \x03(\tB\x0f\xbaH\x0c\x92\x01\t\x10\x10\"\x05r\x03\x18\xff\x01\x12I\n\x13\x63ontent_disposition\x18\x06 \x01(\x0e\x32,.paladin.data.v1.ShareLinkContentDisposition\x12\x16\n\x04note\x18\x07 \x01(\tB\x08\xbaH\x05r\x03\x18\x80\x02\x42\x19\n\x10\x64ownload_ceiling\x12\x05\xbaH\x02\x08\x01\"[\n\x17\x43reateShareLinkResponse\x12.\n\nshare_link\x18\x01 \x01(\x0b\x32\x1a.paladin.data.v1.ShareLink\x12\x10\n\x03url\x18\x02 \x01(\tB\x03\x80\x01\x01\"/\n\x13GetShareLinkRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\"\xd4\x01\n\x15ListShareLinksRequest\x12\x1a\n\x06parent\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12,\n\x04page\x18\x02 \x01(\x0b\x32\x1e.paladin.common.v1.PageRequest\x12\x1c\n\ncollection\x18\x03 \x01(\tB\x08\xbaH\x05r\x03\x18\x80\x08\x12\x18\n\x06object\x18\x04 \x01(\tB\x08\xbaH\x05r\x03\x18\x80\x08\x12\x39\n\x06states\x18\x05 \x03(\x0e\x32\x1f.paladin.data.v1.ShareLinkStateB\x08\xbaH\x05\x92\x01\x02\x10\x64\"x\n\x16ListShareLinksResponse\x12/\n\x0bshare_links\x18\x01 \x03(\x0b\x32\x1a.paladin.data.v1.ShareLink\x12-\n\x04page\x18\x02 \x01(\x0b\x32\x1f.paladin.common.v1.PageResponse\"2\n\x16RevokeShareLinkRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08*\xca\x01\n\x0eShareLinkState\x12 \n\x1cSHARE_LINK_STATE_UNSPECIFIED\x10\x00\x12\x1b\n\x17SHARE_LINK_STATE_ACTIVE\x10\x01\x12\x1c\n\x18SHARE_LINK_STATE_EXPIRED\x10\x02\x12\x1e\n\x1aSHARE_LINK_STATE_EXHAUSTED\x10\x03\x12\x1c\n\x18SHARE_LINK_STATE_REVOKED\x10\x04\x12\x1d\n\x19SHARE_LINK_STATE_ORPHANED\x10\x05*\xa7\x01\n\x1bShareLinkContentDisposition\x12.\n*SHARE_LINK_CONTENT_DISPOSITION_UNSPECIFIED\x10\x00\x12-\n)SHARE_LINK_CONTENT_DISPOSITION_ATTACHMENT\x10\x01\x12)\n%SHARE_LINK_CONTENT_DISPOSITION_INLINE\x10\x02\x32\x94\x03\n\x10ShareLinkService\x12\x64\n\x0f\x43reateShareLink\x12\'.paladin.data.v1.CreateShareLinkRequest\x1a(.paladin.data.v1.CreateShareLinkResponse\x12U\n\x0cGetShareLink\x12$.paladin.data.v1.GetShareLinkRequest\x1a\x1a.paladin.data.v1.ShareLink\"\x03\x90\x02\x01\x12\x66\n\x0eListShareLinks\x12&.paladin.data.v1.ListShareLinksRequest\x1a\'.paladin.data.v1.ListShareLinksResponse\"\x03\x90\x02\x01\x12[\n\x0fRevokeShareLink\x12\'.paladin.data.v1.RevokeShareLinkRequest\x1a\x1a.paladin.data.v1.ShareLink\"\x03\x90\x02\x02\x42JZHgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1;paladindatav1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -64,7 +64,7 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_CREATESHARELINKREQUEST'].oneofs_by_name['download_ceiling']._loaded_options = None
   _globals['_CREATESHARELINKREQUEST'].oneofs_by_name['download_ceiling']._serialized_options = b'\272H\002\010\001'
   _globals['_CREATESHARELINKREQUEST'].fields_by_name['object']._loaded_options = None
-  _globals['_CREATESHARELINKREQUEST'].fields_by_name['object']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_CREATESHARELINKREQUEST'].fields_by_name['object']._serialized_options = b'\272H\007r\005\020\001\030\200\010'
   _globals['_CREATESHARELINKREQUEST'].fields_by_name['ttl']._loaded_options = None
   _globals['_CREATESHARELINKREQUEST'].fields_by_name['ttl']._serialized_options = b'\272H\003\310\001\001'
   _globals['_CREATESHARELINKREQUEST'].fields_by_name['max_downloads']._loaded_options = None
@@ -72,41 +72,47 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_CREATESHARELINKREQUEST'].fields_by_name['unlimited_downloads']._loaded_options = None
   _globals['_CREATESHARELINKREQUEST'].fields_by_name['unlimited_downloads']._serialized_options = b'\272H\004j\002\010\001'
   _globals['_CREATESHARELINKREQUEST'].fields_by_name['source_ip_cidr']._loaded_options = None
-  _globals['_CREATESHARELINKREQUEST'].fields_by_name['source_ip_cidr']._serialized_options = b'\272H\005\222\001\002\020\020'
+  _globals['_CREATESHARELINKREQUEST'].fields_by_name['source_ip_cidr']._serialized_options = b'\272H\014\222\001\t\020\020\"\005r\003\030\377\001'
   _globals['_CREATESHARELINKREQUEST'].fields_by_name['note']._loaded_options = None
   _globals['_CREATESHARELINKREQUEST'].fields_by_name['note']._serialized_options = b'\272H\005r\003\030\200\002'
   _globals['_CREATESHARELINKRESPONSE'].fields_by_name['url']._loaded_options = None
   _globals['_CREATESHARELINKRESPONSE'].fields_by_name['url']._serialized_options = b'\200\001\001'
   _globals['_GETSHARELINKREQUEST'].fields_by_name['name']._loaded_options = None
-  _globals['_GETSHARELINKREQUEST'].fields_by_name['name']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_GETSHARELINKREQUEST'].fields_by_name['name']._serialized_options = b'\272H\007r\005\020\001\030\200\010'
   _globals['_LISTSHARELINKSREQUEST'].fields_by_name['parent']._loaded_options = None
-  _globals['_LISTSHARELINKSREQUEST'].fields_by_name['parent']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_LISTSHARELINKSREQUEST'].fields_by_name['parent']._serialized_options = b'\272H\007r\005\020\001\030\200\010'
+  _globals['_LISTSHARELINKSREQUEST'].fields_by_name['collection']._loaded_options = None
+  _globals['_LISTSHARELINKSREQUEST'].fields_by_name['collection']._serialized_options = b'\272H\005r\003\030\200\010'
+  _globals['_LISTSHARELINKSREQUEST'].fields_by_name['object']._loaded_options = None
+  _globals['_LISTSHARELINKSREQUEST'].fields_by_name['object']._serialized_options = b'\272H\005r\003\030\200\010'
+  _globals['_LISTSHARELINKSREQUEST'].fields_by_name['states']._loaded_options = None
+  _globals['_LISTSHARELINKSREQUEST'].fields_by_name['states']._serialized_options = b'\272H\005\222\001\002\020d'
   _globals['_REVOKESHARELINKREQUEST'].fields_by_name['name']._loaded_options = None
-  _globals['_REVOKESHARELINKREQUEST'].fields_by_name['name']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_REVOKESHARELINKREQUEST'].fields_by_name['name']._serialized_options = b'\272H\007r\005\020\001\030\200\010'
   _globals['_SHARELINKSERVICE'].methods_by_name['GetShareLink']._loaded_options = None
   _globals['_SHARELINKSERVICE'].methods_by_name['GetShareLink']._serialized_options = b'\220\002\001'
   _globals['_SHARELINKSERVICE'].methods_by_name['ListShareLinks']._loaded_options = None
   _globals['_SHARELINKSERVICE'].methods_by_name['ListShareLinks']._serialized_options = b'\220\002\001'
   _globals['_SHARELINKSERVICE'].methods_by_name['RevokeShareLink']._loaded_options = None
   _globals['_SHARELINKSERVICE'].methods_by_name['RevokeShareLink']._serialized_options = b'\220\002\002'
-  _globals['_SHARELINKSTATE']._serialized_start=1616
-  _globals['_SHARELINKSTATE']._serialized_end=1818
-  _globals['_SHARELINKCONTENTDISPOSITION']._serialized_start=1821
-  _globals['_SHARELINKCONTENTDISPOSITION']._serialized_end=1988
+  _globals['_SHARELINKSTATE']._serialized_start=1665
+  _globals['_SHARELINKSTATE']._serialized_end=1867
+  _globals['_SHARELINKCONTENTDISPOSITION']._serialized_start=1870
+  _globals['_SHARELINKCONTENTDISPOSITION']._serialized_end=2037
   _globals['_SHARELINK']._serialized_start=225
   _globals['_SHARELINK']._serialized_end=787
   _globals['_CREATESHARELINKREQUEST']._serialized_start=790
-  _globals['_CREATESHARELINKREQUEST']._serialized_end=1121
-  _globals['_CREATESHARELINKRESPONSE']._serialized_start=1123
-  _globals['_CREATESHARELINKRESPONSE']._serialized_end=1214
-  _globals['_GETSHARELINKREQUEST']._serialized_start=1216
-  _globals['_GETSHARELINKREQUEST']._serialized_end=1260
-  _globals['_LISTSHARELINKSREQUEST']._serialized_start=1263
-  _globals['_LISTSHARELINKSREQUEST']._serialized_end=1442
-  _globals['_LISTSHARELINKSRESPONSE']._serialized_start=1444
-  _globals['_LISTSHARELINKSRESPONSE']._serialized_end=1564
-  _globals['_REVOKESHARELINKREQUEST']._serialized_start=1566
-  _globals['_REVOKESHARELINKREQUEST']._serialized_end=1613
-  _globals['_SHARELINKSERVICE']._serialized_start=1991
-  _globals['_SHARELINKSERVICE']._serialized_end=2395
+  _globals['_CREATESHARELINKREQUEST']._serialized_end=1131
+  _globals['_CREATESHARELINKRESPONSE']._serialized_start=1133
+  _globals['_CREATESHARELINKRESPONSE']._serialized_end=1224
+  _globals['_GETSHARELINKREQUEST']._serialized_start=1226
+  _globals['_GETSHARELINKREQUEST']._serialized_end=1273
+  _globals['_LISTSHARELINKSREQUEST']._serialized_start=1276
+  _globals['_LISTSHARELINKSREQUEST']._serialized_end=1488
+  _globals['_LISTSHARELINKSRESPONSE']._serialized_start=1490
+  _globals['_LISTSHARELINKSRESPONSE']._serialized_end=1610
+  _globals['_REVOKESHARELINKREQUEST']._serialized_start=1612
+  _globals['_REVOKESHARELINKREQUEST']._serialized_end=1662
+  _globals['_SHARELINKSERVICE']._serialized_start=2040
+  _globals['_SHARELINKSERVICE']._serialized_end=2444
 # @@protoc_insertion_point(module_scope)

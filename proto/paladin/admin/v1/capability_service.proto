@@ -162,18 +162,18 @@ enum PrincipalKind {
 message CapabilityPrincipal {
   PrincipalKind kind = 1 [(buf.validate.field).enum = {defined_only: true, not_in: [0]}];
   string tenant_id = 2 [(buf.validate.field).string.uuid = true];
-  string subject = 3 [(buf.validate.field).string.min_len = 1];
+  string subject = 3 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 
   // Optional agent context — populated for kind=PRINCIPAL_KIND_AGENT.
-  string agent_type = 10;
-  string agent_version = 11;
-  string run_id = 12;
+  string agent_type = 10 [(buf.validate.field).string.max_len = 255];
+  string agent_version = 11 [(buf.validate.field).string.max_len = 255];
+  string run_id = 12 [(buf.validate.field).string.max_len = 255];
   // parent_run_id is the run_id of the agent a delegated agent capability
   // was delegated from. The server sets it on Delegate; a request naming
   // another run is refused.
-  string parent_run_id = 13;
-  string model = 14;
-  string mcp_client = 15;
+  string parent_run_id = 13 [(buf.validate.field).string.max_len = 255];
+  string model = 14 [(buf.validate.field).string.max_len = 255];
+  string mcp_client = 15 [(buf.validate.field).string.max_len = 255];
 }
 
 // CapabilityCaveats mirrors the in-process capability.Caveats struct.
@@ -185,10 +185,20 @@ message CapabilityCaveats {
   // ops is the set of authorised operations: get / put / list / delete /
   // share / manage, and the data plane's own object:presign and object:tag.
   // Required.
-  repeated string ops = 1 [(buf.validate.field).repeated.min_items = 1];
+  repeated string ops = 1 [
+    (buf.validate.field).repeated.min_items = 1,
+    (buf.validate.field).repeated.max_items = 100,
+    (buf.validate.field).repeated.items.string.max_len = 255
+  ];
 
-  repeated string resource_prefixes = 2;
-  repeated string resource_uris = 3;
+  repeated string resource_prefixes = 2 [
+    (buf.validate.field).repeated.max_items = 100,
+    (buf.validate.field).repeated.items.string.max_len = 2048
+  ];
+  repeated string resource_uris = 3 [
+    (buf.validate.field).repeated.max_items = 100,
+    (buf.validate.field).repeated.items.string.max_len = 2048
+  ];
   // The int32 max_requests, where 0 set no limit; replaced by the
   // request_ceiling oneof.
   reserved 4;
@@ -199,7 +209,10 @@ message CapabilityCaveats {
   reserved "max_budget_amount";
   bool allow_tainted_read = 6;
   bool idempotency_key_required = 7;
-  repeated string source_ip_cidr = 8;
+  repeated string source_ip_cidr = 8 [
+    (buf.validate.field).repeated.max_items = 100,
+    (buf.validate.field).repeated.items.string.max_len = 255
+  ];
   // unit_code and max_budget_micros, replaced by max_budget.
   reserved 9, 10;
   reserved "unit_code", "max_budget_micros";
@@ -290,7 +303,11 @@ enum CapabilityDisposition {
 
 message CapabilityServiceIssueRequest {
   CapabilityPrincipal subject = 1 [(buf.validate.field).required = true];
-  repeated string audience = 2 [(buf.validate.field).repeated.min_items = 1];
+  repeated string audience = 2 [
+    (buf.validate.field).repeated.min_items = 1,
+    (buf.validate.field).repeated.max_items = 100,
+    (buf.validate.field).repeated.items.string.max_len = 255
+  ];
   CapabilityCaveats caveats = 3 [(buf.validate.field).required = true];
   // ttl_seconds caps the capability lifetime. 0 → server default.
   int64 ttl_seconds = 4 [(buf.validate.field).int64.gte = 0];
@@ -347,7 +364,10 @@ message CapabilityServiceDelegateRequest {
   // full token around to delegate.
   string parent_id = 1 [(buf.validate.field).string.uuid = true];
   CapabilityPrincipal subject = 2;
-  repeated string audience = 3;
+  repeated string audience = 3 [
+    (buf.validate.field).repeated.max_items = 100,
+    (buf.validate.field).repeated.items.string.max_len = 255
+  ];
   CapabilityCaveats caveats = 4;
   int64 ttl_seconds = 5 [(buf.validate.field).int64.gte = 0];
   google.protobuf.Timestamp not_before = 6;
@@ -365,7 +385,7 @@ message CapabilityServiceDelegateRequest {
 
 message CapabilityServiceRevokeRequest {
   string id = 1 [(buf.validate.field).string.uuid = true];
-  string reason = 2;
+  string reason = 2 [(buf.validate.field).string.max_len = 1024];
   bool cascade_children = 3;
 }
 
@@ -374,7 +394,7 @@ message CapabilityServiceRevokeRunRequest {
   string tenant_id = 1 [(buf.validate.field).string.uuid = true];
   // run_id is the agent run, as its capabilities' subject.run_id names it.
   string run_id = 2 [(buf.validate.field).string.uuid = true];
-  string reason = 3;
+  string reason = 3 [(buf.validate.field).string.max_len = 1024];
 }
 
 message CapabilityServiceRevokeRunResponse {
@@ -402,9 +422,10 @@ message CapabilityServiceRevokeBiscuitRequest {
   // token is the Biscuit copy to revoke, exactly as its holder presents it.
   string token = 1 [
     (buf.validate.field).string.min_len = 1,
-    debug_redact = true
+    debug_redact = true,
+    (buf.validate.field).string.max_len = 65536
   ];
-  string reason = 2;
+  string reason = 2 [(buf.validate.field).string.max_len = 1024];
 }
 
 message CapabilityServiceRevokeBiscuitResponse {
@@ -423,7 +444,8 @@ message CapabilityServiceGetBiscuitUsageRequest {
   // token is the Biscuit copy, exactly as its holder presents it.
   string token = 1 [
     (buf.validate.field).string.min_len = 1,
-    debug_redact = true
+    debug_redact = true,
+    (buf.validate.field).string.max_len = 65536
   ];
 }
 
@@ -471,16 +493,19 @@ message CapabilityServiceListRequest {
   PrincipalKind principal_kind = 2 [(buf.validate.field).enum.defined_only = true];
   // subject lists the capabilities issued to that subject exactly; empty,
   // to every subject.
-  string subject = 3;
+  string subject = 3 [(buf.validate.field).string.max_len = 1024];
   // include_expired and include_revoked widen a listing that names no
   // dispositions from the active capabilities. Use dispositions.
   bool include_expired = 4 [deprecated = true];
   bool include_revoked = 5 [deprecated = true];
   int32 page_size = 6 [(buf.validate.field).int32.gte = 0];
-  string page_token = 7;
+  string page_token = 7 [(buf.validate.field).string.max_len = 8192];
   // dispositions lists the capabilities of any of these. Empty, the active
   // ones, and those include_expired and include_revoked add.
-  repeated CapabilityDisposition dispositions = 8 [(buf.validate.field).repeated.items.enum = {defined_only: true, not_in: [0]}];
+  repeated CapabilityDisposition dispositions = 8 [
+    (buf.validate.field).repeated.items.enum = {defined_only: true, not_in: [0]},
+    (buf.validate.field).repeated.max_items = 100
+  ];
   // sort_order is by id, which is by issue time: ascending, oldest first,
   // when unspecified; descending, newest first. A page token holds the
   // order it was handed out for.
@@ -488,7 +513,7 @@ message CapabilityServiceListRequest {
   // session lists the capabilities exchanged under that OAuth session — a
   // grant's id — exactly: what revoking the grant revokes. Empty, every
   // session's and none.
-  string session = 10;
+  string session = 10 [(buf.validate.field).string.max_len = 1024];
   // run_id lists the capabilities of that agent run: what RevokeRun
   // revokes. Empty, every run's and none.
   string run_id = 11 [

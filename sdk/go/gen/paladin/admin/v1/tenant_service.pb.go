@@ -1781,42 +1781,52 @@ var File_paladin_admin_v1_tenant_service_proto protoreflect.FileDescriptor
 
 const file_paladin_admin_v1_tenant_service_proto_rawDesc = "" +
 	"\n" +
-	"%paladin/admin/v1/tenant_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cpaladin/admin/v1/types.proto\x1a\"paladin/common/v1/pagination.proto\x1a\x1fgoogle/api/field_behavior.proto\"\x93\x01\n" +
-	"\x13CreateTenantRequest\x12\x1b\n" +
-	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x128\n" +
-	"\x06tenant\x18\x02 \x01(\v2\x18.paladin.admin.v1.TenantB\x06\xbaH\x03\xc8\x01\x01R\x06tenant\x12%\n" +
-	"\x0edefault_bucket\x18\x03 \x01(\tR\rdefaultBucket\"/\n" +
-	"\x10GetTenantRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"\xdd\x01\n" +
-	"\x13UpdateTenantRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x122\n" +
-	"\x10resource_version\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fresourceVersion\x12C\n" +
+	"%paladin/admin/v1/tenant_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cpaladin/admin/v1/types.proto\x1a\"paladin/common/v1/pagination.proto\x1a\x1fgoogle/api/field_behavior.proto\"\xa7\x01\n" +
+	"\x13CreateTenantRequest\x12%\n" +
+	"\ttenant_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\btenantId\x128\n" +
+	"\x06tenant\x18\x02 \x01(\v2\x18.paladin.admin.v1.TenantB\x06\xbaH\x03\xc8\x01\x01R\x06tenant\x12/\n" +
+	"\x0edefault_bucket\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\rdefaultBucket\"2\n" +
+	"\x10GetTenantRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"\xe3\x01\n" +
+	"\x13UpdateTenantRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x125\n" +
+	"\x10resource_version\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x0fresourceVersion\x12C\n" +
 	"\vupdate_mask\x18\x03 \x01(\v2\x1a.google.protobuf.FieldMaskB\x06\xbaH\x03\xc8\x01\x01R\n" +
 	"updateMask\x120\n" +
-	"\x06tenant\x18\x04 \x01(\v2\x18.paladin.admin.v1.TenantR\x06tenant\"s\n" +
-	"\x13DeleteTenantRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x122\n" +
-	"\x10resource_version\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fresourceVersionJ\x04\b\x03\x10\x04R\x05force\"\x16\n" +
-	"\x14DeleteTenantResponse\"\xac\x01\n" +
+	"\x06tenant\x18\x04 \x01(\v2\x18.paladin.admin.v1.TenantR\x06tenant\"y\n" +
+	"\x13DeleteTenantRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x125\n" +
+	"\x10resource_version\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x0fresourceVersionJ\x04\b\x03\x10\x04R\x05force\"\x16\n" +
+	"\x14DeleteTenantResponse\"\xb7\x01\n" +
 	"\x12ListTenantsRequest\x122\n" +
-	"\x04page\x18\x01 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04page\x12\x16\n" +
-	"\x06filter\x18\x02 \x01(\tR\x06filter\x12'\n" +
+	"\x04page\x18\x01 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04page\x12!\n" +
+	"\x06filter\x18\x02 \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x01R\x06filter\x12'\n" +
 	"\x0finclude_trashed\x18\x03 \x01(\bR\x0eincludeTrashed\x12!\n" +
 	"\fonly_trashed\x18\x04 \x01(\bR\vonlyTrashed\"~\n" +
 	"\x13ListTenantsResponse\x122\n" +
 	"\atenants\x18\x01 \x03(\v2\x18.paladin.admin.v1.TenantR\atenants\x123\n" +
-	"\x04page\x18\x02 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04page\"\x8f\x01\n" +
-	"\x19SetInheritedPolicyRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x122\n" +
-	"\x10resource_version\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fresourceVersion\x12!\n" +
-	"\fcedar_policy\x18\x03 \x01(\tR\vcedarPolicy\"3\n" +
-	"\x14RestoreTenantRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"1\n" +
-	"\x12PurgeTenantRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"\x15\n" +
-	"\x13PurgeTenantResponse\"8\n" +
-	"\x19PreviewPurgeTenantRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"\xf9\x02\n" +
+	"\x04page\x18\x02 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04page\"\xa0\x01\n" +
+	"\x19SetInheritedPolicyRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x125\n" +
+	"\x10resource_version\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x0fresourceVersion\x12,\n" +
+	"\fcedar_policy\x18\x03 \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x10R\vcedarPolicy\"6\n" +
+	"\x14RestoreTenantRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"4\n" +
+	"\x12PurgeTenantRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"\x15\n" +
+	"\x13PurgeTenantResponse\";\n" +
+	"\x19PreviewPurgeTenantRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"\xf9\x02\n" +
 	"\x1aPreviewPurgeTenantResponse\x12?\n" +
 	"\n" +
 	"api_tokens\x18\x01 \x03(\v2 .paladin.admin.v1.PurgedResourceR\tapiTokens\x12&\n" +
@@ -1830,16 +1840,20 @@ const file_paladin_admin_v1_tenant_service_proto_rawDesc = "" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\"\\\n" +
 	"\fPurgeBlocker\x126\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\".paladin.admin.v1.PurgeBlockerKindR\x04kind\x12\x14\n" +
-	"\x05count\x18\x02 \x01(\x03R\x05count\"\xa8\x01\n" +
-	"!MigrateTenantStorageLayoutRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x12*\n" +
-	"\x11target_backend_id\x18\x02 \x01(\tR\x0ftargetBackendId\x12:\n" +
-	"\x19cleanup_retention_seconds\x18\x03 \x01(\x03R\x17cleanupRetentionSeconds\"?\n" +
-	" GetTenantStorageMigrationRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"v\n" +
-	"#CancelTenantStorageMigrationRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x122\n" +
-	"\x10resource_version\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fresourceVersion\"\xe2\x02\n" +
+	"\x05count\x18\x02 \x01(\x03R\x05count\"\xb5\x01\n" +
+	"!MigrateTenantStorageLayoutRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x124\n" +
+	"\x11target_backend_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\x0ftargetBackendId\x12:\n" +
+	"\x19cleanup_retention_seconds\x18\x03 \x01(\x03R\x17cleanupRetentionSeconds\"B\n" +
+	" GetTenantStorageMigrationRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"|\n" +
+	"#CancelTenantStorageMigrationRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x125\n" +
+	"\x10resource_version\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x0fresourceVersion\"\xe2\x02\n" +
 	"\x16StorageMigrationStatus\x12\x16\n" +
 	"\x06tenant\x18\x01 \x01(\tR\x06tenant\x12\x14\n" +
 	"\x05state\x18\x02 \x01(\tR\x05state\x12#\n" +
@@ -1855,14 +1869,18 @@ const file_paladin_admin_v1_tenant_service_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tB\x03\xe0A\bR\x04name\x12\x16\n" +
 	"\x06bucket\x18\x02 \x01(\tR\x06bucket\x126\n" +
 	"\x06set_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x05setAt\x12\x15\n" +
-	"\x06set_by\x18\x05 \x01(\tR\x05setBy\"=\n" +
-	"\x1eGetTenantDefaultBindingRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"^\n" +
-	"\x1eSetTenantDefaultBindingRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x12\x1f\n" +
-	"\x06bucket\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06bucket\"?\n" +
-	" ClearTenantDefaultBindingRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"#\n" +
+	"\x06set_by\x18\x05 \x01(\tR\x05setBy\"@\n" +
+	"\x1eGetTenantDefaultBindingRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"d\n" +
+	"\x1eSetTenantDefaultBindingRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x12\"\n" +
+	"\x06bucket\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x06bucket\"B\n" +
+	" ClearTenantDefaultBindingRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"#\n" +
 	"!ClearTenantDefaultBindingResponse\"\xfa\x01\n" +
 	"\x11RetiredTenantSlug\x12\x17\n" +
 	"\x04name\x18\x01 \x01(\tB\x03\xe0A\x03R\x04name\x12\x17\n" +
@@ -1876,9 +1894,10 @@ const file_paladin_admin_v1_tenant_service_proto_rawDesc = "" +
 	"\x1eListRetiredTenantSlugsResponse\x12H\n" +
 	"\rretired_slugs\x18\x01 \x03(\v2#.paladin.admin.v1.RetiredTenantSlugR\fretiredSlugs\x123\n" +
 	"\x04page\x18\x02 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04page\x121\n" +
-	"\x14reservation_enforced\x18\x03 \x01(\bR\x13reservationEnforced\"7\n" +
-	"\x18ReleaseTenantSlugRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"\x1b\n" +
+	"\x14reservation_enforced\x18\x03 \x01(\bR\x13reservationEnforced\":\n" +
+	"\x18ReleaseTenantSlugRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"\x1b\n" +
 	"\x19ReleaseTenantSlugResponse*\xeb\x01\n" +
 	"\x10PurgeBlockerKind\x12\"\n" +
 	"\x1ePURGE_BLOCKER_KIND_UNSPECIFIED\x10\x00\x12\"\n" +

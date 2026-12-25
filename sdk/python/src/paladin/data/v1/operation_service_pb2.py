@@ -29,7 +29,7 @@ from paladin.common.v1 import pagination_pb2 as paladin_dot_common_dot_v1_dot_pa
 from paladin.data.v1 import batch_service_pb2 as paladin_dot_data_dot_v1_dot_batch__service__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\'paladin/data/v1/operation_service.proto\x12\x0fpaladin.data.v1\x1a\x1b\x62uf/validate/validate.proto\x1a\x1dpaladin/common/v1/facet.proto\x1a!paladin/common/v1/operation.proto\x1a\"paladin/common/v1/pagination.proto\x1a#paladin/data/v1/batch_service.proto\",\n\x13GetOperationRequest\x12\x15\n\x04name\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\"\xfa\x01\n\x15ListOperationsRequest\x12,\n\x04page\x18\x01 \x01(\x0b\x32\x1e.paladin.common.v1.PageRequest\x12\x0e\n\x06\x66ilter\x18\x02 \x01(\t\x12\x30\n\nsort_order\x18\x03 \x01(\x0e\x32\x1c.paladin.common.v1.SortOrder\x12\x0c\n\x04mine\x18\x04 \x01(\x08\x12\x19\n\x11include_dismissed\x18\x05 \x01(\x08\x12\x32\n\x06\x66\x61\x63\x65ts\x18\x06 \x01(\x0b\x32\".paladin.common.v1.OperationFacets\x12\x14\n\x0c\x63ount_facets\x18\x07 \x01(\x08\"\xac\x01\n\x16ListOperationsResponse\x12.\n\noperations\x18\x01 \x03(\x0b\x32\x1a.paladin.data.v1.Operation\x12-\n\x04page\x18\x02 \x01(\x0b\x32\x1f.paladin.common.v1.PageResponse\x12\x33\n\x0c\x66\x61\x63\x65t_counts\x18\x03 \x03(\x0b\x32\x1d.paladin.common.v1.FacetCount\"/\n\x16\x43\x61ncelOperationRequest\x12\x15\n\x04name\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\":\n\x18\x44ismissOperationsRequest\x12\x1e\n\x05names\x18\x01 \x03(\tB\x0f\xbaH\x0c\x92\x01\t\x10\xe8\x07\"\x04r\x02\x10\x01\"4\n\x19\x44ismissOperationsResponse\x12\x17\n\x0f\x64ismissed_count\x18\x01 \x01(\x05\x32\x9f\x03\n\x10OperationService\x12U\n\x0cGetOperation\x12$.paladin.data.v1.GetOperationRequest\x1a\x1a.paladin.data.v1.Operation\"\x03\x90\x02\x01\x12\x66\n\x0eListOperations\x12&.paladin.data.v1.ListOperationsRequest\x1a\'.paladin.data.v1.ListOperationsResponse\"\x03\x90\x02\x01\x12[\n\x0f\x43\x61ncelOperation\x12\'.paladin.data.v1.CancelOperationRequest\x1a\x1a.paladin.data.v1.Operation\"\x03\x90\x02\x02\x12o\n\x11\x44ismissOperations\x12).paladin.data.v1.DismissOperationsRequest\x1a*.paladin.data.v1.DismissOperationsResponse\"\x03\x90\x02\x02\x42JZHgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1;paladindatav1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\'paladin/data/v1/operation_service.proto\x12\x0fpaladin.data.v1\x1a\x1b\x62uf/validate/validate.proto\x1a\x1dpaladin/common/v1/facet.proto\x1a!paladin/common/v1/operation.proto\x1a\"paladin/common/v1/pagination.proto\x1a#paladin/data/v1/batch_service.proto\"/\n\x13GetOperationRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\"\x85\x02\n\x15ListOperationsRequest\x12,\n\x04page\x18\x01 \x01(\x0b\x32\x1e.paladin.common.v1.PageRequest\x12\x19\n\x06\x66ilter\x18\x02 \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x01\x12\x30\n\nsort_order\x18\x03 \x01(\x0e\x32\x1c.paladin.common.v1.SortOrder\x12\x0c\n\x04mine\x18\x04 \x01(\x08\x12\x19\n\x11include_dismissed\x18\x05 \x01(\x08\x12\x32\n\x06\x66\x61\x63\x65ts\x18\x06 \x01(\x0b\x32\".paladin.common.v1.OperationFacets\x12\x14\n\x0c\x63ount_facets\x18\x07 \x01(\x08\"\xac\x01\n\x16ListOperationsResponse\x12.\n\noperations\x18\x01 \x03(\x0b\x32\x1a.paladin.data.v1.Operation\x12-\n\x04page\x18\x02 \x01(\x0b\x32\x1f.paladin.common.v1.PageResponse\x12\x33\n\x0c\x66\x61\x63\x65t_counts\x18\x03 \x03(\x0b\x32\x1d.paladin.common.v1.FacetCount\"2\n\x16\x43\x61ncelOperationRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\"=\n\x18\x44ismissOperationsRequest\x12!\n\x05names\x18\x01 \x03(\tB\x12\xbaH\x0f\x92\x01\x0c\x10\xe8\x07\"\x07r\x05\x10\x01\x18\x80\x08\"4\n\x19\x44ismissOperationsResponse\x12\x17\n\x0f\x64ismissed_count\x18\x01 \x01(\x05\x32\x9f\x03\n\x10OperationService\x12U\n\x0cGetOperation\x12$.paladin.data.v1.GetOperationRequest\x1a\x1a.paladin.data.v1.Operation\"\x03\x90\x02\x01\x12\x66\n\x0eListOperations\x12&.paladin.data.v1.ListOperationsRequest\x1a\'.paladin.data.v1.ListOperationsResponse\"\x03\x90\x02\x01\x12[\n\x0f\x43\x61ncelOperation\x12\'.paladin.data.v1.CancelOperationRequest\x1a\x1a.paladin.data.v1.Operation\"\x03\x90\x02\x02\x12o\n\x11\x44ismissOperations\x12).paladin.data.v1.DismissOperationsRequest\x1a*.paladin.data.v1.DismissOperationsResponse\"\x03\x90\x02\x02\x42JZHgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1;paladindatav1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -38,11 +38,13 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'ZHgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1;paladindatav1'
   _globals['_GETOPERATIONREQUEST'].fields_by_name['name']._loaded_options = None
-  _globals['_GETOPERATIONREQUEST'].fields_by_name['name']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_GETOPERATIONREQUEST'].fields_by_name['name']._serialized_options = b'\272H\007r\005\020\001\030\200\010'
+  _globals['_LISTOPERATIONSREQUEST'].fields_by_name['filter']._loaded_options = None
+  _globals['_LISTOPERATIONSREQUEST'].fields_by_name['filter']._serialized_options = b'\272H\006r\004(\200\200\001'
   _globals['_CANCELOPERATIONREQUEST'].fields_by_name['name']._loaded_options = None
-  _globals['_CANCELOPERATIONREQUEST'].fields_by_name['name']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_CANCELOPERATIONREQUEST'].fields_by_name['name']._serialized_options = b'\272H\007r\005\020\001\030\200\010'
   _globals['_DISMISSOPERATIONSREQUEST'].fields_by_name['names']._loaded_options = None
-  _globals['_DISMISSOPERATIONSREQUEST'].fields_by_name['names']._serialized_options = b'\272H\014\222\001\t\020\350\007\"\004r\002\020\001'
+  _globals['_DISMISSOPERATIONSREQUEST'].fields_by_name['names']._serialized_options = b'\272H\017\222\001\014\020\350\007\"\007r\005\020\001\030\200\010'
   _globals['_OPERATIONSERVICE'].methods_by_name['GetOperation']._loaded_options = None
   _globals['_OPERATIONSERVICE'].methods_by_name['GetOperation']._serialized_options = b'\220\002\001'
   _globals['_OPERATIONSERVICE'].methods_by_name['ListOperations']._loaded_options = None
@@ -52,17 +54,17 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_OPERATIONSERVICE'].methods_by_name['DismissOperations']._loaded_options = None
   _globals['_OPERATIONSERVICE'].methods_by_name['DismissOperations']._serialized_options = b'\220\002\002'
   _globals['_GETOPERATIONREQUEST']._serialized_start=228
-  _globals['_GETOPERATIONREQUEST']._serialized_end=272
-  _globals['_LISTOPERATIONSREQUEST']._serialized_start=275
-  _globals['_LISTOPERATIONSREQUEST']._serialized_end=525
-  _globals['_LISTOPERATIONSRESPONSE']._serialized_start=528
-  _globals['_LISTOPERATIONSRESPONSE']._serialized_end=700
-  _globals['_CANCELOPERATIONREQUEST']._serialized_start=702
-  _globals['_CANCELOPERATIONREQUEST']._serialized_end=749
-  _globals['_DISMISSOPERATIONSREQUEST']._serialized_start=751
-  _globals['_DISMISSOPERATIONSREQUEST']._serialized_end=809
-  _globals['_DISMISSOPERATIONSRESPONSE']._serialized_start=811
-  _globals['_DISMISSOPERATIONSRESPONSE']._serialized_end=863
-  _globals['_OPERATIONSERVICE']._serialized_start=866
-  _globals['_OPERATIONSERVICE']._serialized_end=1281
+  _globals['_GETOPERATIONREQUEST']._serialized_end=275
+  _globals['_LISTOPERATIONSREQUEST']._serialized_start=278
+  _globals['_LISTOPERATIONSREQUEST']._serialized_end=539
+  _globals['_LISTOPERATIONSRESPONSE']._serialized_start=542
+  _globals['_LISTOPERATIONSRESPONSE']._serialized_end=714
+  _globals['_CANCELOPERATIONREQUEST']._serialized_start=716
+  _globals['_CANCELOPERATIONREQUEST']._serialized_end=766
+  _globals['_DISMISSOPERATIONSREQUEST']._serialized_start=768
+  _globals['_DISMISSOPERATIONSREQUEST']._serialized_end=829
+  _globals['_DISMISSOPERATIONSRESPONSE']._serialized_start=831
+  _globals['_DISMISSOPERATIONSRESPONSE']._serialized_end=883
+  _globals['_OPERATIONSERVICE']._serialized_start=886
+  _globals['_OPERATIONSERVICE']._serialized_end=1301
 # @@protoc_insertion_point(module_scope)

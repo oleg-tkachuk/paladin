@@ -25,7 +25,7 @@ _sym_db = _symbol_database.Default()
 from buf.validate import validate_pb2 as buf_dot_validate_dot_validate__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n/paladin/data/v1/storage_bootstrap_service.proto\x12\x0fpaladin.data.v1\x1a\x1b\x62uf/validate/validate.proto\"i\n\x1a\x45nsureTenantStorageRequest\x12\x1b\n\nbackend_id\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\x12\x19\n\x06\x62ucket\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x03\x18?\x12\x13\n\x0b\x63ollections\x18\x03 \x03(\t\"p\n\x1b\x45nsureTenantStorageResponse\x12\x16\n\x0e\x62ucket_created\x18\x01 \x01(\x08\x12\x1b\n\x13\x63ollections_created\x18\x02 \x03(\t\x12\x1c\n\x14\x63ollections_existing\x18\x03 \x03(\t2\x90\x01\n\x17StorageBootstrapService\x12u\n\x13\x45nsureTenantStorage\x12+.paladin.data.v1.EnsureTenantStorageRequest\x1a,.paladin.data.v1.EnsureTenantStorageResponse\"\x03\x90\x02\x02\x42JZHgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1;paladindatav1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n/paladin/data/v1/storage_bootstrap_service.proto\x12\x0fpaladin.data.v1\x1a\x1b\x62uf/validate/validate.proto\"~\n\x1a\x45nsureTenantStorageRequest\x12\x1e\n\nbackend_id\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\xff\x01\x12\x19\n\x06\x62ucket\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x03\x18?\x12%\n\x0b\x63ollections\x18\x03 \x03(\tB\x10\xbaH\r\x92\x01\n\x10\xe8\x07\"\x05r\x03\x18\x80\x08\"p\n\x1b\x45nsureTenantStorageResponse\x12\x16\n\x0e\x62ucket_created\x18\x01 \x01(\x08\x12\x1b\n\x13\x63ollections_created\x18\x02 \x03(\t\x12\x1c\n\x14\x63ollections_existing\x18\x03 \x03(\t2\x90\x01\n\x17StorageBootstrapService\x12u\n\x13\x45nsureTenantStorage\x12+.paladin.data.v1.EnsureTenantStorageRequest\x1a,.paladin.data.v1.EnsureTenantStorageResponse\"\x03\x90\x02\x02\x42JZHgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1;paladindatav1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -34,15 +34,17 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'ZHgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1;paladindatav1'
   _globals['_ENSURETENANTSTORAGEREQUEST'].fields_by_name['backend_id']._loaded_options = None
-  _globals['_ENSURETENANTSTORAGEREQUEST'].fields_by_name['backend_id']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_ENSURETENANTSTORAGEREQUEST'].fields_by_name['backend_id']._serialized_options = b'\272H\007r\005\020\001\030\377\001'
   _globals['_ENSURETENANTSTORAGEREQUEST'].fields_by_name['bucket']._loaded_options = None
   _globals['_ENSURETENANTSTORAGEREQUEST'].fields_by_name['bucket']._serialized_options = b'\272H\006r\004\020\003\030?'
+  _globals['_ENSURETENANTSTORAGEREQUEST'].fields_by_name['collections']._loaded_options = None
+  _globals['_ENSURETENANTSTORAGEREQUEST'].fields_by_name['collections']._serialized_options = b'\272H\r\222\001\n\020\350\007\"\005r\003\030\200\010'
   _globals['_STORAGEBOOTSTRAPSERVICE'].methods_by_name['EnsureTenantStorage']._loaded_options = None
   _globals['_STORAGEBOOTSTRAPSERVICE'].methods_by_name['EnsureTenantStorage']._serialized_options = b'\220\002\002'
   _globals['_ENSURETENANTSTORAGEREQUEST']._serialized_start=97
-  _globals['_ENSURETENANTSTORAGEREQUEST']._serialized_end=202
-  _globals['_ENSURETENANTSTORAGERESPONSE']._serialized_start=204
-  _globals['_ENSURETENANTSTORAGERESPONSE']._serialized_end=316
-  _globals['_STORAGEBOOTSTRAPSERVICE']._serialized_start=319
-  _globals['_STORAGEBOOTSTRAPSERVICE']._serialized_end=463
+  _globals['_ENSURETENANTSTORAGEREQUEST']._serialized_end=223
+  _globals['_ENSURETENANTSTORAGERESPONSE']._serialized_start=225
+  _globals['_ENSURETENANTSTORAGERESPONSE']._serialized_end=337
+  _globals['_STORAGEBOOTSTRAPSERVICE']._serialized_start=340
+  _globals['_STORAGEBOOTSTRAPSERVICE']._serialized_end=484
 # @@protoc_insertion_point(module_scope)

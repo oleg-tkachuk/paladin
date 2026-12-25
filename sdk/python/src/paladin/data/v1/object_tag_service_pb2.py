@@ -26,7 +26,7 @@ from buf.validate import validate_pb2 as buf_dot_validate_dot_validate__pb2
 from paladin.common.v1 import pagination_pb2 as paladin_dot_common_dot_v1_dot_pagination__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n(paladin/data/v1/object_tag_service.proto\x12\x0fpaladin.data.v1\x1a\x1b\x62uf/validate/validate.proto\x1a\"paladin/common/v1/pagination.proto\"`\n\x17ListDistinctTagsRequest\x12\x17\n\x06parent\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\x12,\n\x04page\x18\x02 \x01(\x0b\x32\x1e.paladin.common.v1.PageRequest\"\xd5\x01\n\x18ListDistinctTagsResponse\x12\x41\n\x04tags\x18\x01 \x03(\x0b\x32\x33.paladin.data.v1.ListDistinctTagsResponse.TagsEntry\x12-\n\x04page\x18\x02 \x01(\x0b\x32\x1f.paladin.common.v1.PageResponse\x1aG\n\tTagsEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12)\n\x05value\x18\x02 \x01(\x0b\x32\x1a.paladin.data.v1.TagValues:\x02\x38\x01\".\n\tTagValues\x12\x0e\n\x06values\x18\x01 \x03(\t\x12\x11\n\ttruncated\x18\x02 \x01(\x08\"-\n\x14GetObjectTagsRequest\x12\x15\n\x04name\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\"\x84\x01\n\x15GetObjectTagsResponse\x12>\n\x04tags\x18\x01 \x03(\x0b\x32\x30.paladin.data.v1.GetObjectTagsResponse.TagsEntry\x1a+\n\tTagsEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\t:\x02\x38\x01\"\xbc\x01\n\x14PutObjectTagsRequest\x12\x15\n\x04name\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\x12!\n\x10resource_version\x18\x02 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\x12=\n\x04tags\x18\x03 \x03(\x0b\x32/.paladin.data.v1.PutObjectTagsRequest.TagsEntry\x1a+\n\tTagsEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\t:\x02\x38\x01\"\x84\x01\n\x15PutObjectTagsResponse\x12>\n\x04tags\x18\x01 \x03(\x0b\x32\x30.paladin.data.v1.PutObjectTagsResponse.TagsEntry\x1a+\n\tTagsEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\t:\x02\x38\x01\"a\n\x17\x44\x65leteObjectTagsRequest\x12\x15\n\x04name\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\x12!\n\x10resource_version\x18\x02 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\x12\x0c\n\x04keys\x18\x03 \x03(\t\"\x8a\x01\n\x18\x44\x65leteObjectTagsResponse\x12\x41\n\x04tags\x18\x01 \x03(\x0b\x32\x33.paladin.data.v1.DeleteObjectTagsResponse.TagsEntry\x1a+\n\tTagsEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\t:\x02\x38\x01\x32\xb8\x03\n\x10ObjectTagService\x12\x63\n\rGetObjectTags\x12%.paladin.data.v1.GetObjectTagsRequest\x1a&.paladin.data.v1.GetObjectTagsResponse\"\x03\x90\x02\x01\x12\x63\n\rPutObjectTags\x12%.paladin.data.v1.PutObjectTagsRequest\x1a&.paladin.data.v1.PutObjectTagsResponse\"\x03\x90\x02\x02\x12l\n\x10\x44\x65leteObjectTags\x12(.paladin.data.v1.DeleteObjectTagsRequest\x1a).paladin.data.v1.DeleteObjectTagsResponse\"\x03\x90\x02\x02\x12l\n\x10ListDistinctTags\x12(.paladin.data.v1.ListDistinctTagsRequest\x1a).paladin.data.v1.ListDistinctTagsResponse\"\x03\x90\x02\x01\x42JZHgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1;paladindatav1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n(paladin/data/v1/object_tag_service.proto\x12\x0fpaladin.data.v1\x1a\x1b\x62uf/validate/validate.proto\x1a\"paladin/common/v1/pagination.proto\"c\n\x17ListDistinctTagsRequest\x12\x1a\n\x06parent\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12,\n\x04page\x18\x02 \x01(\x0b\x32\x1e.paladin.common.v1.PageRequest\"\xd5\x01\n\x18ListDistinctTagsResponse\x12\x41\n\x04tags\x18\x01 \x03(\x0b\x32\x33.paladin.data.v1.ListDistinctTagsResponse.TagsEntry\x12-\n\x04page\x18\x02 \x01(\x0b\x32\x1f.paladin.common.v1.PageResponse\x1aG\n\tTagsEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12)\n\x05value\x18\x02 \x01(\x0b\x32\x1a.paladin.data.v1.TagValues:\x02\x38\x01\".\n\tTagValues\x12\x0e\n\x06values\x18\x01 \x03(\t\x12\x11\n\ttruncated\x18\x02 \x01(\x08\"0\n\x14GetObjectTagsRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\"\x84\x01\n\x15GetObjectTagsResponse\x12>\n\x04tags\x18\x01 \x03(\x0b\x32\x30.paladin.data.v1.GetObjectTagsResponse.TagsEntry\x1a+\n\tTagsEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\t:\x02\x38\x01\"\xdb\x01\n\x14PutObjectTagsRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12$\n\x10resource_version\x18\x02 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\xff\x01\x12V\n\x04tags\x18\x03 \x03(\x0b\x32/.paladin.data.v1.PutObjectTagsRequest.TagsEntryB\x17\xbaH\x14\x9a\x01\x11\x10\x80\x02\"\x05r\x03\x18\xff\x01*\x05r\x03\x18\x80 \x1a+\n\tTagsEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\t:\x02\x38\x01\"\x84\x01\n\x15PutObjectTagsResponse\x12>\n\x04tags\x18\x01 \x03(\x0b\x32\x30.paladin.data.v1.PutObjectTagsResponse.TagsEntry\x1a+\n\tTagsEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\t:\x02\x38\x01\"y\n\x17\x44\x65leteObjectTagsRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12$\n\x10resource_version\x18\x02 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\xff\x01\x12\x1e\n\x04keys\x18\x03 \x03(\tB\x10\xbaH\r\x92\x01\n\x10\x80\x02\"\x05r\x03\x18\xff\x01\"\x8a\x01\n\x18\x44\x65leteObjectTagsResponse\x12\x41\n\x04tags\x18\x01 \x03(\x0b\x32\x33.paladin.data.v1.DeleteObjectTagsResponse.TagsEntry\x1a+\n\tTagsEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\t:\x02\x38\x01\x32\xb8\x03\n\x10ObjectTagService\x12\x63\n\rGetObjectTags\x12%.paladin.data.v1.GetObjectTagsRequest\x1a&.paladin.data.v1.GetObjectTagsResponse\"\x03\x90\x02\x01\x12\x63\n\rPutObjectTags\x12%.paladin.data.v1.PutObjectTagsRequest\x1a&.paladin.data.v1.PutObjectTagsResponse\"\x03\x90\x02\x02\x12l\n\x10\x44\x65leteObjectTags\x12(.paladin.data.v1.DeleteObjectTagsRequest\x1a).paladin.data.v1.DeleteObjectTagsResponse\"\x03\x90\x02\x02\x12l\n\x10ListDistinctTags\x12(.paladin.data.v1.ListDistinctTagsRequest\x1a).paladin.data.v1.ListDistinctTagsResponse\"\x03\x90\x02\x01\x42JZHgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1;paladindatav1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -35,25 +35,29 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'ZHgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1;paladindatav1'
   _globals['_LISTDISTINCTTAGSREQUEST'].fields_by_name['parent']._loaded_options = None
-  _globals['_LISTDISTINCTTAGSREQUEST'].fields_by_name['parent']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_LISTDISTINCTTAGSREQUEST'].fields_by_name['parent']._serialized_options = b'\272H\007r\005\020\001\030\200\010'
   _globals['_LISTDISTINCTTAGSRESPONSE_TAGSENTRY']._loaded_options = None
   _globals['_LISTDISTINCTTAGSRESPONSE_TAGSENTRY']._serialized_options = b'8\001'
   _globals['_GETOBJECTTAGSREQUEST'].fields_by_name['name']._loaded_options = None
-  _globals['_GETOBJECTTAGSREQUEST'].fields_by_name['name']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_GETOBJECTTAGSREQUEST'].fields_by_name['name']._serialized_options = b'\272H\007r\005\020\001\030\200\010'
   _globals['_GETOBJECTTAGSRESPONSE_TAGSENTRY']._loaded_options = None
   _globals['_GETOBJECTTAGSRESPONSE_TAGSENTRY']._serialized_options = b'8\001'
   _globals['_PUTOBJECTTAGSREQUEST_TAGSENTRY']._loaded_options = None
   _globals['_PUTOBJECTTAGSREQUEST_TAGSENTRY']._serialized_options = b'8\001'
   _globals['_PUTOBJECTTAGSREQUEST'].fields_by_name['name']._loaded_options = None
-  _globals['_PUTOBJECTTAGSREQUEST'].fields_by_name['name']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_PUTOBJECTTAGSREQUEST'].fields_by_name['name']._serialized_options = b'\272H\007r\005\020\001\030\200\010'
   _globals['_PUTOBJECTTAGSREQUEST'].fields_by_name['resource_version']._loaded_options = None
-  _globals['_PUTOBJECTTAGSREQUEST'].fields_by_name['resource_version']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_PUTOBJECTTAGSREQUEST'].fields_by_name['resource_version']._serialized_options = b'\272H\007r\005\020\001\030\377\001'
+  _globals['_PUTOBJECTTAGSREQUEST'].fields_by_name['tags']._loaded_options = None
+  _globals['_PUTOBJECTTAGSREQUEST'].fields_by_name['tags']._serialized_options = b'\272H\024\232\001\021\020\200\002\"\005r\003\030\377\001*\005r\003\030\200 '
   _globals['_PUTOBJECTTAGSRESPONSE_TAGSENTRY']._loaded_options = None
   _globals['_PUTOBJECTTAGSRESPONSE_TAGSENTRY']._serialized_options = b'8\001'
   _globals['_DELETEOBJECTTAGSREQUEST'].fields_by_name['name']._loaded_options = None
-  _globals['_DELETEOBJECTTAGSREQUEST'].fields_by_name['name']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_DELETEOBJECTTAGSREQUEST'].fields_by_name['name']._serialized_options = b'\272H\007r\005\020\001\030\200\010'
   _globals['_DELETEOBJECTTAGSREQUEST'].fields_by_name['resource_version']._loaded_options = None
-  _globals['_DELETEOBJECTTAGSREQUEST'].fields_by_name['resource_version']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_DELETEOBJECTTAGSREQUEST'].fields_by_name['resource_version']._serialized_options = b'\272H\007r\005\020\001\030\377\001'
+  _globals['_DELETEOBJECTTAGSREQUEST'].fields_by_name['keys']._loaded_options = None
+  _globals['_DELETEOBJECTTAGSREQUEST'].fields_by_name['keys']._serialized_options = b'\272H\r\222\001\n\020\200\002\"\005r\003\030\377\001'
   _globals['_DELETEOBJECTTAGSRESPONSE_TAGSENTRY']._loaded_options = None
   _globals['_DELETEOBJECTTAGSRESPONSE_TAGSENTRY']._serialized_options = b'8\001'
   _globals['_OBJECTTAGSERVICE'].methods_by_name['GetObjectTags']._loaded_options = None
@@ -65,33 +69,33 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_OBJECTTAGSERVICE'].methods_by_name['ListDistinctTags']._loaded_options = None
   _globals['_OBJECTTAGSERVICE'].methods_by_name['ListDistinctTags']._serialized_options = b'\220\002\001'
   _globals['_LISTDISTINCTTAGSREQUEST']._serialized_start=126
-  _globals['_LISTDISTINCTTAGSREQUEST']._serialized_end=222
-  _globals['_LISTDISTINCTTAGSRESPONSE']._serialized_start=225
-  _globals['_LISTDISTINCTTAGSRESPONSE']._serialized_end=438
-  _globals['_LISTDISTINCTTAGSRESPONSE_TAGSENTRY']._serialized_start=367
-  _globals['_LISTDISTINCTTAGSRESPONSE_TAGSENTRY']._serialized_end=438
-  _globals['_TAGVALUES']._serialized_start=440
-  _globals['_TAGVALUES']._serialized_end=486
-  _globals['_GETOBJECTTAGSREQUEST']._serialized_start=488
-  _globals['_GETOBJECTTAGSREQUEST']._serialized_end=533
-  _globals['_GETOBJECTTAGSRESPONSE']._serialized_start=536
-  _globals['_GETOBJECTTAGSRESPONSE']._serialized_end=668
-  _globals['_GETOBJECTTAGSRESPONSE_TAGSENTRY']._serialized_start=625
-  _globals['_GETOBJECTTAGSRESPONSE_TAGSENTRY']._serialized_end=668
-  _globals['_PUTOBJECTTAGSREQUEST']._serialized_start=671
-  _globals['_PUTOBJECTTAGSREQUEST']._serialized_end=859
-  _globals['_PUTOBJECTTAGSREQUEST_TAGSENTRY']._serialized_start=625
-  _globals['_PUTOBJECTTAGSREQUEST_TAGSENTRY']._serialized_end=668
-  _globals['_PUTOBJECTTAGSRESPONSE']._serialized_start=862
-  _globals['_PUTOBJECTTAGSRESPONSE']._serialized_end=994
-  _globals['_PUTOBJECTTAGSRESPONSE_TAGSENTRY']._serialized_start=625
-  _globals['_PUTOBJECTTAGSRESPONSE_TAGSENTRY']._serialized_end=668
-  _globals['_DELETEOBJECTTAGSREQUEST']._serialized_start=996
-  _globals['_DELETEOBJECTTAGSREQUEST']._serialized_end=1093
-  _globals['_DELETEOBJECTTAGSRESPONSE']._serialized_start=1096
-  _globals['_DELETEOBJECTTAGSRESPONSE']._serialized_end=1234
-  _globals['_DELETEOBJECTTAGSRESPONSE_TAGSENTRY']._serialized_start=625
-  _globals['_DELETEOBJECTTAGSRESPONSE_TAGSENTRY']._serialized_end=668
-  _globals['_OBJECTTAGSERVICE']._serialized_start=1237
-  _globals['_OBJECTTAGSERVICE']._serialized_end=1677
+  _globals['_LISTDISTINCTTAGSREQUEST']._serialized_end=225
+  _globals['_LISTDISTINCTTAGSRESPONSE']._serialized_start=228
+  _globals['_LISTDISTINCTTAGSRESPONSE']._serialized_end=441
+  _globals['_LISTDISTINCTTAGSRESPONSE_TAGSENTRY']._serialized_start=370
+  _globals['_LISTDISTINCTTAGSRESPONSE_TAGSENTRY']._serialized_end=441
+  _globals['_TAGVALUES']._serialized_start=443
+  _globals['_TAGVALUES']._serialized_end=489
+  _globals['_GETOBJECTTAGSREQUEST']._serialized_start=491
+  _globals['_GETOBJECTTAGSREQUEST']._serialized_end=539
+  _globals['_GETOBJECTTAGSRESPONSE']._serialized_start=542
+  _globals['_GETOBJECTTAGSRESPONSE']._serialized_end=674
+  _globals['_GETOBJECTTAGSRESPONSE_TAGSENTRY']._serialized_start=631
+  _globals['_GETOBJECTTAGSRESPONSE_TAGSENTRY']._serialized_end=674
+  _globals['_PUTOBJECTTAGSREQUEST']._serialized_start=677
+  _globals['_PUTOBJECTTAGSREQUEST']._serialized_end=896
+  _globals['_PUTOBJECTTAGSREQUEST_TAGSENTRY']._serialized_start=631
+  _globals['_PUTOBJECTTAGSREQUEST_TAGSENTRY']._serialized_end=674
+  _globals['_PUTOBJECTTAGSRESPONSE']._serialized_start=899
+  _globals['_PUTOBJECTTAGSRESPONSE']._serialized_end=1031
+  _globals['_PUTOBJECTTAGSRESPONSE_TAGSENTRY']._serialized_start=631
+  _globals['_PUTOBJECTTAGSRESPONSE_TAGSENTRY']._serialized_end=674
+  _globals['_DELETEOBJECTTAGSREQUEST']._serialized_start=1033
+  _globals['_DELETEOBJECTTAGSREQUEST']._serialized_end=1154
+  _globals['_DELETEOBJECTTAGSRESPONSE']._serialized_start=1157
+  _globals['_DELETEOBJECTTAGSRESPONSE']._serialized_end=1295
+  _globals['_DELETEOBJECTTAGSRESPONSE_TAGSENTRY']._serialized_start=631
+  _globals['_DELETEOBJECTTAGSRESPONSE_TAGSENTRY']._serialized_end=674
+  _globals['_OBJECTTAGSERVICE']._serialized_start=1298
+  _globals['_OBJECTTAGSERVICE']._serialized_end=1738
 # @@protoc_insertion_point(module_scope)

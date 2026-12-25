@@ -112,7 +112,7 @@ message TenantBudgetServiceSetRequest {
   //   last-write-wins and neither was told; the loser's change vanished while
   //   its UI reported success. Pass the version from a prior Get; "0" asserts
   //   no budget row exists yet, and is itself a conflict if one does.
-  string resource_version = 6 [(buf.validate.field).string.min_len = 1];
+  string resource_version = 6 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
 
   // The double max_budget_amount, replaced by max_budget_micros. The server
   // refuses a request that still sends it rather than lift the cap.
@@ -189,7 +189,7 @@ message TenantBudgetServiceSummarizeRequest {
   // page_token — the next_page_token of the previous page; empty for the
   // first. Rows come most at risk first, then by tenant id. Spend moves
   // between pages, so a tenant may show on two of them or on none.
-  string page_token = 5;
+  string page_token = 5 [(buf.validate.field).string.max_len = 8192];
 }
 
 message TenantBudgetServiceSummarizeResponse {
@@ -204,7 +204,7 @@ message TenantBudgetServiceListReservationsRequest {
   int32 page_size = 2 [(buf.validate.field).int32.gte = 0];
   // page_token — the next_page_token of the previous page; empty for the
   // first. Each page is read on its own: the pages of a walk are no snapshot.
-  string page_token = 3;
+  string page_token = 3 [(buf.validate.field).string.max_len = 8192];
 }
 
 message TenantBudgetServiceListReservationsResponse {

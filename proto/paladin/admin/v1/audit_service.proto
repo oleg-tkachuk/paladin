@@ -36,7 +36,7 @@ message ListAuditLogRequest {
   paladin.common.v1.PageRequest page = 1;
   // CEL filter: actor_subject == "x", action prefix, resource_name pattern,
   // time range via at >= ts && at < ts.
-  string filter = 2;
+  string filter = 2 [(buf.validate.field).string.max_bytes = 16384];
   // tenant_id narrows the log to one tenant's trail: entries its principals
   // made, and entries on its resources — a platform admin's work inside the
   // tenant included. Applied in the query, so every page holds up to
@@ -51,7 +51,7 @@ message ListAuditLogRequest {
   // refused. Empty is newest first. Text sorts
   // bytewise. The page_token of a sorted list resumes only that order and
   // direction.
-  string order_by = 4;
+  string order_by = 4 [(buf.validate.field).string.max_len = 255];
   // sort_order is the direction of a named order_by; unspecified is
   // ascending. With no order_by, only ascending turns newest-first around.
   paladin.common.v1.SortOrder sort_order = 5;
@@ -82,9 +82,15 @@ enum AuditOutcome {
 // ("paladin.admin.v1.BucketService"), or the action itself for one of the
 // server's own ("iam.bootstrap_admin").
 message AuditFacets {
-  repeated string planes = 1;
-  repeated AuditOutcome outcomes = 2;
-  repeated string services = 3;
+  repeated string planes = 1 [
+    (buf.validate.field).repeated.max_items = 100,
+    (buf.validate.field).repeated.items.string.max_len = 255
+  ];
+  repeated AuditOutcome outcomes = 2 [(buf.validate.field).repeated.max_items = 100];
+  repeated string services = 3 [
+    (buf.validate.field).repeated.max_items = 100,
+    (buf.validate.field).repeated.items.string.max_len = 255
+  ];
 }
 
 message ListAuditLogResponse {
@@ -97,12 +103,12 @@ message ListAuditLogResponse {
 }
 
 message GetAuditLogEntryRequest {
-  string entry_id = 1 [(buf.validate.field).string.min_len = 1];
+  string entry_id = 1 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
 }
 
 message ExportAuditLogRequest {
-  string filter = 1;
+  string filter = 1 [(buf.validate.field).string.max_bytes = 16384];
   // "object_name" of the destination object inside a Paladin bucket, OR an
   // EventSubscription resource name to fan-out to.
-  string destination = 2 [(buf.validate.field).string.min_len = 1];
+  string destination = 2 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }

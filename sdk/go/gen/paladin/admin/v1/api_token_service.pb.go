@@ -997,45 +997,51 @@ const file_paladin_admin_v1_api_token_service_proto_rawDesc = "" +
 	"\x0erate_limit_rpm\x18\f \x01(\x05H\x00R\frateLimitRpm\x12'\n" +
 	"\x0eunlimited_rate\x18\x0f \x01(\bH\x00R\runlimitedRateB\f\n" +
 	"\n" +
-	"rate_limit\"\xda\x02\n" +
-	"\x1cAPITokenServiceCreateRequest\x12\x1f\n" +
-	"\x06parent\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06parent\x12*\n" +
-	"\fdisplay_name\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\vdisplayName\x12(\n" +
+	"rate_limit\"\x8b\x03\n" +
+	"\x1cAPITokenServiceCreateRequest\x12\"\n" +
+	"\x06parent\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x06parent\x12-\n" +
+	"\fdisplay_name\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\vdisplayName\x12(\n" +
 	"\vttl_seconds\x18\x03 \x01(\x03B\a\xbaH\x04\"\x02(\x00R\n" +
-	"ttlSeconds\x12\x16\n" +
-	"\x06scopes\x18\x04 \x03(\tR\x06scopes\x12$\n" +
-	"\baudience\x18\x05 \x03(\tB\b\xbaH\x05\x92\x01\x02\b\x01R\baudience\x12/\n" +
+	"ttlSeconds\x12'\n" +
+	"\x06scopes\x18\x04 \x03(\tB\x0f\xbaH\f\x92\x01\t\x10d\"\x05r\x03\x18\xff\x01R\x06scopes\x12-\n" +
+	"\baudience\x18\x05 \x03(\tB\x11\xbaH\x0e\x92\x01\v\b\x01\x10d\"\x05r\x03\x18\xff\x01R\baudience\x12/\n" +
 	"\x0erate_limit_rpm\x18\x06 \x01(\x05B\a\xbaH\x04\x1a\x02(\x00H\x00R\frateLimitRpm\x120\n" +
-	"\x0eunlimited_rate\x18\b \x01(\bB\a\xbaH\x04j\x02\b\x01H\x00R\runlimitedRate\x12\x14\n" +
-	"\x05roles\x18\a \x03(\tR\x05rolesB\f\n" +
+	"\x0eunlimited_rate\x18\b \x01(\bB\a\xbaH\x04j\x02\b\x01H\x00R\runlimitedRate\x12%\n" +
+	"\x05roles\x18\a \x03(\tB\x0f\xbaH\f\x92\x01\t\x10d\"\x05r\x03\x18\xff\x01R\x05rolesB\f\n" +
 	"\n" +
 	"rate_limit\"s\n" +
 	"\x1dAPITokenServiceCreateResponse\x127\n" +
 	"\tapi_token\x18\x01 \x01(\v2\x1a.paladin.admin.v1.APITokenR\bapiToken\x12\x19\n" +
-	"\x05token\x18\x02 \x01(\tB\x03\x80\x01\x01R\x05token\";\n" +
-	"\x1cAPITokenServiceRevokeRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"\x1f\n" +
-	"\x1dAPITokenServiceRevokeResponse\"\xd4\x01\n" +
-	"\x1aAPITokenServiceListRequest\x12\x1f\n" +
-	"\x06parent\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06parent\x12'\n" +
+	"\x05token\x18\x02 \x01(\tB\x03\x80\x01\x01R\x05token\">\n" +
+	"\x1cAPITokenServiceRevokeRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"\x1f\n" +
+	"\x1dAPITokenServiceRevokeResponse\"\xe1\x01\n" +
+	"\x1aAPITokenServiceListRequest\x12\"\n" +
+	"\x06parent\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x06parent\x12'\n" +
 	"\x0finclude_revoked\x18\x02 \x01(\bR\x0eincludeRevoked\x12'\n" +
 	"\x0finclude_expired\x18\x03 \x01(\bR\x0eincludeExpired\x12$\n" +
-	"\tpage_size\x18\x04 \x01(\x05B\a\xbaH\x04\x1a\x02(\x00R\bpageSize\x12\x1d\n" +
+	"\tpage_size\x18\x04 \x01(\x05B\a\xbaH\x04\x1a\x02(\x00R\bpageSize\x12'\n" +
 	"\n" +
-	"page_token\x18\x05 \x01(\tR\tpageToken\"\x80\x01\n" +
+	"page_token\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\x80@R\tpageToken\"\x80\x01\n" +
 	"\x1bAPITokenServiceListResponse\x129\n" +
 	"\n" +
 	"api_tokens\x18\x01 \x03(\v2\x1a.paladin.admin.v1.APITokenR\tapiTokens\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x1f\n" +
 	"\x1dAPITokenServiceGetSelfRequest\"Y\n" +
 	"\x1eAPITokenServiceGetSelfResponse\x127\n" +
-	"\tapi_token\x18\x01 \x01(\v2\x1a.paladin.admin.v1.APITokenR\bapiToken\"8\n" +
-	"\x19APITokenServiceGetRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"U\n" +
+	"\tapi_token\x18\x01 \x01(\v2\x1a.paladin.admin.v1.APITokenR\bapiToken\";\n" +
+	"\x19APITokenServiceGetRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"U\n" +
 	"\x1aAPITokenServiceGetResponse\x127\n" +
-	"\tapi_token\x18\x01 \x01(\v2\x1a.paladin.admin.v1.APITokenR\bapiToken\"=\n" +
-	"\x1eAPITokenServiceGetUsageRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"\xf6\x02\n" +
+	"\tapi_token\x18\x01 \x01(\v2\x1a.paladin.admin.v1.APITokenR\bapiToken\"@\n" +
+	"\x1eAPITokenServiceGetUsageRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"\xf6\x02\n" +
 	"\x1fAPITokenServiceGetUsageResponse\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\tlimit_rpm\x18\x02 \x01(\x05H\x00R\blimitRpm\x88\x01\x01\x120\n" +

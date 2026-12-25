@@ -85,7 +85,7 @@ message Operation {
 }
 
 message GetOperationRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 message ListOperationsRequest {
@@ -94,7 +94,7 @@ message ListOperationsRequest {
   // SQL-expressible conjuncts are pushed into the query; the full expression
   // is then evaluated over the fetched page, so a page whose rows all fail the
   // predicate still returns next_page_token and the caller keeps paging.
-  string filter = 2;
+  string filter = 2 [(buf.validate.field).string.max_bytes = 16384];
   // Order on the operation id, which is a UUIDv7 and therefore ordered by
   // creation time. Unspecified means ASC, the original behaviour.
   //
@@ -137,14 +137,14 @@ message ListOperationsResponse {
 }
 
 message CancelOperationRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 message DismissOperationsRequest {
   // Operation resource names; empty clears every finished one of the caller's.
   repeated string names = 1 [(buf.validate.field).repeated = {
     max_items: 1000
-    items: {string: {min_len: 1}}
+    items: {string: {min_len: 1, max_len: 1024}}
   }];
 }
 

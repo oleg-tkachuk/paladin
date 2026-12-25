@@ -379,12 +379,13 @@ var File_paladin_data_v1_operation_service_proto protoreflect.FileDescriptor
 
 const file_paladin_data_v1_operation_service_proto_rawDesc = "" +
 	"\n" +
-	"'paladin/data/v1/operation_service.proto\x12\x0fpaladin.data.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1dpaladin/common/v1/facet.proto\x1a!paladin/common/v1/operation.proto\x1a\"paladin/common/v1/pagination.proto\x1a#paladin/data/v1/batch_service.proto\"2\n" +
-	"\x13GetOperationRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"\xc0\x02\n" +
+	"'paladin/data/v1/operation_service.proto\x12\x0fpaladin.data.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1dpaladin/common/v1/facet.proto\x1a!paladin/common/v1/operation.proto\x1a\"paladin/common/v1/pagination.proto\x1a#paladin/data/v1/batch_service.proto\"5\n" +
+	"\x13GetOperationRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"\xcb\x02\n" +
 	"\x15ListOperationsRequest\x122\n" +
-	"\x04page\x18\x01 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04page\x12\x16\n" +
-	"\x06filter\x18\x02 \x01(\tR\x06filter\x12;\n" +
+	"\x04page\x18\x01 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04page\x12!\n" +
+	"\x06filter\x18\x02 \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x01R\x06filter\x12;\n" +
 	"\n" +
 	"sort_order\x18\x03 \x01(\x0e2\x1c.paladin.common.v1.SortOrderR\tsortOrder\x12\x12\n" +
 	"\x04mine\x18\x04 \x01(\bR\x04mine\x12+\n" +
@@ -396,11 +397,12 @@ const file_paladin_data_v1_operation_service_proto_rawDesc = "" +
 	"operations\x18\x01 \x03(\v2\x1a.paladin.data.v1.OperationR\n" +
 	"operations\x123\n" +
 	"\x04page\x18\x02 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04page\x12@\n" +
-	"\ffacet_counts\x18\x03 \x03(\v2\x1d.paladin.common.v1.FacetCountR\vfacetCounts\"5\n" +
-	"\x16CancelOperationRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"A\n" +
-	"\x18DismissOperationsRequest\x12%\n" +
-	"\x05names\x18\x01 \x03(\tB\x0f\xbaH\f\x92\x01\t\x10\xe8\a\"\x04r\x02\x10\x01R\x05names\"D\n" +
+	"\ffacet_counts\x18\x03 \x03(\v2\x1d.paladin.common.v1.FacetCountR\vfacetCounts\"8\n" +
+	"\x16CancelOperationRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"D\n" +
+	"\x18DismissOperationsRequest\x12(\n" +
+	"\x05names\x18\x01 \x03(\tB\x12\xbaH\x0f\x92\x01\f\x10\xe8\a\"\ar\x05\x10\x01\x18\x80\bR\x05names\"D\n" +
 	"\x19DismissOperationsResponse\x12'\n" +
 	"\x0fdismissed_count\x18\x01 \x01(\x05R\x0edismissedCount2\x9f\x03\n" +
 	"\x10OperationService\x12U\n" +

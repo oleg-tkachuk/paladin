@@ -22,7 +22,7 @@ service OAuthClientService {
 
 message DeleteOAuthClientRequest {
   // client_id is the client's OAuth client_id, as MCPOAuthClient names it.
-  string client_id = 1 [(buf.validate.field).string.min_len = 1];
+  string client_id = 1 [(buf.validate.field).string = {min_len: 1, max_len: 2048}];
 }
 
 message DeleteOAuthClientResponse {}

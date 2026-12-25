@@ -25,7 +25,7 @@ _sym_db = _symbol_database.Default()
 from buf.validate import validate_pb2 as buf_dot_validate_dot_validate__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\"paladin/admin/v1/cel_service.proto\x12\x10paladin.admin.v1\x1a\x1b\x62uf/validate/validate.proto\"A\n\x12ValidateCELRequest\x12\x17\n\x06schema\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\x12\x12\n\nexpression\x18\x02 \x01(\t\"S\n\x13ValidateCELResponse\x12\r\n\x05valid\x18\x01 \x01(\x08\x12\x0f\n\x07message\x18\x02 \x01(\t\x12\x0c\n\x04line\x18\x03 \x01(\x05\x12\x0e\n\x06\x63olumn\x18\x04 \x01(\x05\x32j\n\nCELService\x12\\\n\x08Validate\x12$.paladin.admin.v1.ValidateCELRequest\x1a%.paladin.admin.v1.ValidateCELResponse\"\x03\x90\x02\x01\x42LZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\"paladin/admin/v1/cel_service.proto\x12\x10paladin.admin.v1\x1a\x1b\x62uf/validate/validate.proto\"O\n\x12ValidateCELRequest\x12\x1a\n\x06schema\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\xff\x01\x12\x1d\n\nexpression\x18\x02 \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x01\"S\n\x13ValidateCELResponse\x12\r\n\x05valid\x18\x01 \x01(\x08\x12\x0f\n\x07message\x18\x02 \x01(\t\x12\x0c\n\x04line\x18\x03 \x01(\x05\x12\x0e\n\x06\x63olumn\x18\x04 \x01(\x05\x32j\n\nCELService\x12\\\n\x08Validate\x12$.paladin.admin.v1.ValidateCELRequest\x1a%.paladin.admin.v1.ValidateCELResponse\"\x03\x90\x02\x01\x42LZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -34,13 +34,15 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'ZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1'
   _globals['_VALIDATECELREQUEST'].fields_by_name['schema']._loaded_options = None
-  _globals['_VALIDATECELREQUEST'].fields_by_name['schema']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_VALIDATECELREQUEST'].fields_by_name['schema']._serialized_options = b'\272H\007r\005\020\001\030\377\001'
+  _globals['_VALIDATECELREQUEST'].fields_by_name['expression']._loaded_options = None
+  _globals['_VALIDATECELREQUEST'].fields_by_name['expression']._serialized_options = b'\272H\006r\004(\200\200\001'
   _globals['_CELSERVICE'].methods_by_name['Validate']._loaded_options = None
   _globals['_CELSERVICE'].methods_by_name['Validate']._serialized_options = b'\220\002\001'
   _globals['_VALIDATECELREQUEST']._serialized_start=85
-  _globals['_VALIDATECELREQUEST']._serialized_end=150
-  _globals['_VALIDATECELRESPONSE']._serialized_start=152
-  _globals['_VALIDATECELRESPONSE']._serialized_end=235
-  _globals['_CELSERVICE']._serialized_start=237
-  _globals['_CELSERVICE']._serialized_end=343
+  _globals['_VALIDATECELREQUEST']._serialized_end=164
+  _globals['_VALIDATECELRESPONSE']._serialized_start=166
+  _globals['_VALIDATECELRESPONSE']._serialized_end=249
+  _globals['_CELSERVICE']._serialized_start=251
+  _globals['_CELSERVICE']._serialized_end=357
 # @@protoc_insertion_point(module_scope)

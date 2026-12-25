@@ -31,11 +31,11 @@ service QuotaService {
 
 message GetQuotaRequest {
   // Quota resource name (see Quota.name docstring for forms).
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 message SetQuotaRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // OCC, required. Checked in the upsert's DO UPDATE clause: a stored
 
   //   version that differs updates nothing and the call is Aborted. Pass the
@@ -44,7 +44,7 @@ message SetQuotaRequest {
 
   //   itself a conflict if one does.
 
-  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
+  string resource_version = 2 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
   // update_mask names the caps to change: max_total_bytes, max_object_count,
   // max_bytes_per_day, max_objects_per_day, and on a tenant's quota
   // max_share_links_active. A named cap takes quota's value, and a named cap
@@ -57,5 +57,5 @@ message ResetUsageRequest {
   // Quota resource name (see Quota.name docstring for forms). The daily
   // roll at the UTC day boundary does this on its own; the RPC is for an
   // operator who needs it sooner.
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
