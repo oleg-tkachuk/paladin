@@ -1,4 +1,4 @@
-## Unreleased — request text holding a control character is refused on every RPC
+## sdk/python/v0.169.0, sdk/go/v0.169.0 — request text holding a control character is refused on every RPC
 
 - Every RPC on the data, admin and IAM planes refuses a request whose
   strings hold a control character — Unicode category Cc: U+0000–U+001F,
