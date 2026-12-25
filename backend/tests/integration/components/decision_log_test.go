@@ -92,7 +92,7 @@ func TestDecisionLogWritesUnderRowLevelSecurity(t *testing.T) {
 	}
 
 	// Purging a tenant leaves none of its rows, and one gone before its
-	// window was written costs the others nothing.
+	// window was written costs the others nothing: their replays miss no call.
 	mustExec(t, ctx, admin, `DELETE FROM tenants WHERE id = $1`, a)
 	record(pool, 1, recordedDecision(a, "k", now), recordedDecision(b, "k", now))
 	assertCount(ctx, t, admin, fmt.Sprintf(`SELECT (SELECT count(*) FROM authz_decision_groups WHERE tenant_id = '%[1]s')
@@ -103,7 +103,7 @@ func TestDecisionLogWritesUnderRowLevelSecurity(t *testing.T) {
 	assert.EqualValues(t, 2, calls)
 	require.NoError(t, admin.QueryRow(ctx,
 		`SELECT sum(not_recorded) FROM authz_recorder_coverage WHERE tenant_id IS NULL`).Scan(&notRecorded))
-	assert.EqualValues(t, 1, notRecorded)
+	assert.Zero(t, notRecorded)
 }
 
 func TestDecisionLogRetention(t *testing.T) {
