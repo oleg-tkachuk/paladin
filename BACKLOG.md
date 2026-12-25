@@ -403,6 +403,19 @@ the same commit. Treat this file like a runtime invariant.
     the share host.
 - **Blockers:** none.
 
+### Policy replay: acceptance criteria without a test
+
+- **Status:** Deferred.
+- **Reason:** ADR-0055 is implemented behind `features.authz_decision_log`;
+  a few of its criteria are met by design but pinned by no test.
+- **Definition of Done:** tests pin the acceptance criteria left unticked in
+  [specs/006](specs/006-policy-replay/spec.md#acceptance-criteria): an
+  unchanged policy replaying clean over the integration suites' traffic, the
+  default read permit removed, a rare caller beside a busy one, an hour
+  without recording, and a full buffer or an unreachable database changing no
+  decision.
+- **Blockers:** none.
+
 ### Public collections on a store without bucket policies
 
 - **Status:** Aspirational
