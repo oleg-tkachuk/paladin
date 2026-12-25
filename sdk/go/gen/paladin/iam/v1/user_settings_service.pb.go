@@ -510,24 +510,27 @@ const file_paladin_iam_v1_user_settings_service_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\tupdatedAt\"\x10\n" +
-	"\x0eGetMineRequest\"\xd5\x01\n" +
+	"\x0eGetMineRequest\"\xf3\x01\n" +
 	"\x11UpdateMineRequest\x12;\n" +
 	"\vupdate_mask\x18\x01 \x01(\v2\x1a.google.protobuf.FieldMaskR\n" +
-	"updateMask\x12\x1a\n" +
-	"\btimezone\x18\x02 \x01(\tR\btimezone\x12\x16\n" +
-	"\x06locale\x18\x03 \x01(\tR\x06locale\x12\x14\n" +
-	"\x05theme\x18\x04 \x01(\tR\x05theme\x129\n" +
-	"\vpreferences\x18\x05 \x01(\v2\x17.google.protobuf.StructR\vpreferences\"0\n" +
-	"\x11GetForUserRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"j\n" +
-	"\x13ListByTenantRequest\x12\x1f\n" +
-	"\x06parent\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06parent\x122\n" +
+	"updateMask\x12$\n" +
+	"\btimezone\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\btimezone\x12 \n" +
+	"\x06locale\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\x06locale\x12\x1e\n" +
+	"\x05theme\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\x05theme\x129\n" +
+	"\vpreferences\x18\x05 \x01(\v2\x17.google.protobuf.StructR\vpreferences\"3\n" +
+	"\x11GetForUserRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"m\n" +
+	"\x13ListByTenantRequest\x12\"\n" +
+	"\x06parent\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x06parent\x122\n" +
 	"\x04page\x18\x02 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04page\"\x85\x01\n" +
 	"\x14ListByTenantResponse\x128\n" +
 	"\bsettings\x18\x01 \x03(\v2\x1c.paladin.iam.v1.UserSettingsR\bsettings\x123\n" +
-	"\x04page\x18\x02 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04page\"3\n" +
-	"\x14DeleteForUserRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"\x17\n" +
+	"\x04page\x18\x02 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04page\"6\n" +
+	"\x14DeleteForUserRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"\x17\n" +
 	"\x15DeleteForUserResponse2\xce\x03\n" +
 	"\x13UserSettingsService\x12L\n" +
 	"\aGetMine\x12\x1e.paladin.iam.v1.GetMineRequest\x1a\x1c.paladin.iam.v1.UserSettings\"\x03\x90\x02\x01\x12R\n" +

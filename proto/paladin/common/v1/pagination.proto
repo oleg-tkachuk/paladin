@@ -11,7 +11,7 @@ message PageRequest {
   // Server caps page_size at a per-RPC max; 0 means use the server default.
   int32 page_size = 1 [(buf.validate.field).int32 = {gte: 0, lte: 1000}];
   // Opaque cursor returned in the previous PageResponse.next_page_token.
-  string page_token = 2;
+  string page_token = 2 [(buf.validate.field).string.max_len = 8192];
 }
 
 message PageResponse {

@@ -25,7 +25,7 @@ _sym_db = _symbol_database.Default()
 from buf.validate import validate_pb2 as buf_dot_validate_dot_validate__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x1dpaladin/common/v1/scope.proto\x12\x11paladin.common.v1\x1a\x1b\x62uf/validate/validate.proto\"W\n\x05Scope\x12\x36\n\x04type\x18\x01 \x01(\x0e\x32\x1c.paladin.common.v1.ScopeTypeB\n\xbaH\x07\x82\x01\x04\x10\x01 \x00\x12\x16\n\x05value\x18\x02 \x01(\tB\x07\xbaH\x04r\x02\x10\x01*\x88\x01\n\tScopeType\x12\x1a\n\x16SCOPE_TYPE_UNSPECIFIED\x10\x00\x12\x15\n\x11SCOPE_TYPE_TENANT\x10\x01\x12\x16\n\x12SCOPE_TYPE_BACKEND\x10\x02\x12\x15\n\x11SCOPE_TYPE_BUCKET\x10\x03\x12\x19\n\x15SCOPE_TYPE_OBJECT_KEY\x10\x04\x42NZLgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1;paladincommonv1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x1dpaladin/common/v1/scope.proto\x12\x11paladin.common.v1\x1a\x1b\x62uf/validate/validate.proto\"Z\n\x05Scope\x12\x36\n\x04type\x18\x01 \x01(\x0e\x32\x1c.paladin.common.v1.ScopeTypeB\n\xbaH\x07\x82\x01\x04\x10\x01 \x00\x12\x19\n\x05value\x18\x02 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08*\x88\x01\n\tScopeType\x12\x1a\n\x16SCOPE_TYPE_UNSPECIFIED\x10\x00\x12\x15\n\x11SCOPE_TYPE_TENANT\x10\x01\x12\x16\n\x12SCOPE_TYPE_BACKEND\x10\x02\x12\x15\n\x11SCOPE_TYPE_BUCKET\x10\x03\x12\x19\n\x15SCOPE_TYPE_OBJECT_KEY\x10\x04\x42NZLgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1;paladincommonv1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -36,9 +36,9 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_SCOPE'].fields_by_name['type']._loaded_options = None
   _globals['_SCOPE'].fields_by_name['type']._serialized_options = b'\272H\007\202\001\004\020\001 \000'
   _globals['_SCOPE'].fields_by_name['value']._loaded_options = None
-  _globals['_SCOPE'].fields_by_name['value']._serialized_options = b'\272H\004r\002\020\001'
-  _globals['_SCOPETYPE']._serialized_start=171
-  _globals['_SCOPETYPE']._serialized_end=307
+  _globals['_SCOPE'].fields_by_name['value']._serialized_options = b'\272H\007r\005\020\001\030\200\010'
+  _globals['_SCOPETYPE']._serialized_start=174
+  _globals['_SCOPETYPE']._serialized_end=310
   _globals['_SCOPE']._serialized_start=81
-  _globals['_SCOPE']._serialized_end=168
+  _globals['_SCOPE']._serialized_end=171
 # @@protoc_insertion_point(module_scope)

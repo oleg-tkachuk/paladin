@@ -30,7 +30,7 @@ from paladin.common.v1 import pagination_pb2 as paladin_dot_common_dot_v1_dot_pa
 from google.api import field_behavior_pb2 as google_dot_api_dot_field__behavior__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n*paladin/iam/v1/user_settings_service.proto\x12\x0epaladin.iam.v1\x1a\x1b\x62uf/validate/validate.proto\x1a google/protobuf/field_mask.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"paladin/common/v1/pagination.proto\x1a\x1fgoogle/api/field_behavior.proto\"\xad\x02\n\x0cUserSettings\x12\x11\n\x04name\x18\x01 \x01(\tB\x03\xe0\x41\x08\x12\x0f\n\x07user_id\x18\x02 \x01(\t\x12\x11\n\ttenant_id\x18\x03 \x01(\t\x12\x10\n\x08timezone\x18\x04 \x01(\t\x12\x0e\n\x06locale\x18\x05 \x01(\t\x12\r\n\x05theme\x18\x06 \x01(\t\x12,\n\x0bpreferences\x18\x07 \x01(\x0b\x32\x17.google.protobuf.Struct\x12\x1d\n\x10resource_version\x18\x08 \x01(\tB\x03\xe0\x41\x03\x12\x33\n\ncreated_at\x18\t \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x33\n\nupdated_at\x18\n \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\"\x10\n\x0eGetMineRequest\"\xa3\x01\n\x11UpdateMineRequest\x12/\n\x0bupdate_mask\x18\x01 \x01(\x0b\x32\x1a.google.protobuf.FieldMask\x12\x10\n\x08timezone\x18\x02 \x01(\t\x12\x0e\n\x06locale\x18\x03 \x01(\t\x12\r\n\x05theme\x18\x04 \x01(\t\x12,\n\x0bpreferences\x18\x05 \x01(\x0b\x32\x17.google.protobuf.Struct\"*\n\x11GetForUserRequest\x12\x15\n\x04name\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\"\\\n\x13ListByTenantRequest\x12\x17\n\x06parent\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\x12,\n\x04page\x18\x02 \x01(\x0b\x32\x1e.paladin.common.v1.PageRequest\"u\n\x14ListByTenantResponse\x12.\n\x08settings\x18\x01 \x03(\x0b\x32\x1c.paladin.iam.v1.UserSettings\x12-\n\x04page\x18\x02 \x01(\x0b\x32\x1f.paladin.common.v1.PageResponse\"-\n\x14\x44\x65leteForUserRequest\x12\x15\n\x04name\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\"\x17\n\x15\x44\x65leteForUserResponse2\xce\x03\n\x13UserSettingsService\x12L\n\x07GetMine\x12\x1e.paladin.iam.v1.GetMineRequest\x1a\x1c.paladin.iam.v1.UserSettings\"\x03\x90\x02\x01\x12R\n\nUpdateMine\x12!.paladin.iam.v1.UpdateMineRequest\x1a\x1c.paladin.iam.v1.UserSettings\"\x03\x90\x02\x02\x12R\n\nGetForUser\x12!.paladin.iam.v1.GetForUserRequest\x1a\x1c.paladin.iam.v1.UserSettings\"\x03\x90\x02\x01\x12^\n\x0cListByTenant\x12#.paladin.iam.v1.ListByTenantRequest\x1a$.paladin.iam.v1.ListByTenantResponse\"\x03\x90\x02\x01\x12\x61\n\rDeleteForUser\x12$.paladin.iam.v1.DeleteForUserRequest\x1a%.paladin.iam.v1.DeleteForUserResponse\"\x03\x90\x02\x02\x42HZFgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/iam/v1;paladiniamv1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n*paladin/iam/v1/user_settings_service.proto\x12\x0epaladin.iam.v1\x1a\x1b\x62uf/validate/validate.proto\x1a google/protobuf/field_mask.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"paladin/common/v1/pagination.proto\x1a\x1fgoogle/api/field_behavior.proto\"\xad\x02\n\x0cUserSettings\x12\x11\n\x04name\x18\x01 \x01(\tB\x03\xe0\x41\x08\x12\x0f\n\x07user_id\x18\x02 \x01(\t\x12\x11\n\ttenant_id\x18\x03 \x01(\t\x12\x10\n\x08timezone\x18\x04 \x01(\t\x12\x0e\n\x06locale\x18\x05 \x01(\t\x12\r\n\x05theme\x18\x06 \x01(\t\x12,\n\x0bpreferences\x18\x07 \x01(\x0b\x32\x17.google.protobuf.Struct\x12\x1d\n\x10resource_version\x18\x08 \x01(\tB\x03\xe0\x41\x03\x12\x33\n\ncreated_at\x18\t \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x33\n\nupdated_at\x18\n \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\"\x10\n\x0eGetMineRequest\"\xc1\x01\n\x11UpdateMineRequest\x12/\n\x0bupdate_mask\x18\x01 \x01(\x0b\x32\x1a.google.protobuf.FieldMask\x12\x1a\n\x08timezone\x18\x02 \x01(\tB\x08\xbaH\x05r\x03\x18\xff\x01\x12\x18\n\x06locale\x18\x03 \x01(\tB\x08\xbaH\x05r\x03\x18\xff\x01\x12\x17\n\x05theme\x18\x04 \x01(\tB\x08\xbaH\x05r\x03\x18\xff\x01\x12,\n\x0bpreferences\x18\x05 \x01(\x0b\x32\x17.google.protobuf.Struct\"-\n\x11GetForUserRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\"_\n\x13ListByTenantRequest\x12\x1a\n\x06parent\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12,\n\x04page\x18\x02 \x01(\x0b\x32\x1e.paladin.common.v1.PageRequest\"u\n\x14ListByTenantResponse\x12.\n\x08settings\x18\x01 \x03(\x0b\x32\x1c.paladin.iam.v1.UserSettings\x12-\n\x04page\x18\x02 \x01(\x0b\x32\x1f.paladin.common.v1.PageResponse\"0\n\x14\x44\x65leteForUserRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\"\x17\n\x15\x44\x65leteForUserResponse2\xce\x03\n\x13UserSettingsService\x12L\n\x07GetMine\x12\x1e.paladin.iam.v1.GetMineRequest\x1a\x1c.paladin.iam.v1.UserSettings\"\x03\x90\x02\x01\x12R\n\nUpdateMine\x12!.paladin.iam.v1.UpdateMineRequest\x1a\x1c.paladin.iam.v1.UserSettings\"\x03\x90\x02\x02\x12R\n\nGetForUser\x12!.paladin.iam.v1.GetForUserRequest\x1a\x1c.paladin.iam.v1.UserSettings\"\x03\x90\x02\x01\x12^\n\x0cListByTenant\x12#.paladin.iam.v1.ListByTenantRequest\x1a$.paladin.iam.v1.ListByTenantResponse\"\x03\x90\x02\x01\x12\x61\n\rDeleteForUser\x12$.paladin.iam.v1.DeleteForUserRequest\x1a%.paladin.iam.v1.DeleteForUserResponse\"\x03\x90\x02\x02\x42HZFgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/iam/v1;paladiniamv1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -46,12 +46,18 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_USERSETTINGS'].fields_by_name['created_at']._serialized_options = b'\340A\003'
   _globals['_USERSETTINGS'].fields_by_name['updated_at']._loaded_options = None
   _globals['_USERSETTINGS'].fields_by_name['updated_at']._serialized_options = b'\340A\003'
+  _globals['_UPDATEMINEREQUEST'].fields_by_name['timezone']._loaded_options = None
+  _globals['_UPDATEMINEREQUEST'].fields_by_name['timezone']._serialized_options = b'\272H\005r\003\030\377\001'
+  _globals['_UPDATEMINEREQUEST'].fields_by_name['locale']._loaded_options = None
+  _globals['_UPDATEMINEREQUEST'].fields_by_name['locale']._serialized_options = b'\272H\005r\003\030\377\001'
+  _globals['_UPDATEMINEREQUEST'].fields_by_name['theme']._loaded_options = None
+  _globals['_UPDATEMINEREQUEST'].fields_by_name['theme']._serialized_options = b'\272H\005r\003\030\377\001'
   _globals['_GETFORUSERREQUEST'].fields_by_name['name']._loaded_options = None
-  _globals['_GETFORUSERREQUEST'].fields_by_name['name']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_GETFORUSERREQUEST'].fields_by_name['name']._serialized_options = b'\272H\007r\005\020\001\030\200\010'
   _globals['_LISTBYTENANTREQUEST'].fields_by_name['parent']._loaded_options = None
-  _globals['_LISTBYTENANTREQUEST'].fields_by_name['parent']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_LISTBYTENANTREQUEST'].fields_by_name['parent']._serialized_options = b'\272H\007r\005\020\001\030\200\010'
   _globals['_DELETEFORUSERREQUEST'].fields_by_name['name']._loaded_options = None
-  _globals['_DELETEFORUSERREQUEST'].fields_by_name['name']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_DELETEFORUSERREQUEST'].fields_by_name['name']._serialized_options = b'\272H\007r\005\020\001\030\200\010'
   _globals['_USERSETTINGSSERVICE'].methods_by_name['GetMine']._loaded_options = None
   _globals['_USERSETTINGSSERVICE'].methods_by_name['GetMine']._serialized_options = b'\220\002\001'
   _globals['_USERSETTINGSSERVICE'].methods_by_name['UpdateMine']._loaded_options = None
@@ -67,17 +73,17 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_GETMINEREQUEST']._serialized_start=561
   _globals['_GETMINEREQUEST']._serialized_end=577
   _globals['_UPDATEMINEREQUEST']._serialized_start=580
-  _globals['_UPDATEMINEREQUEST']._serialized_end=743
-  _globals['_GETFORUSERREQUEST']._serialized_start=745
-  _globals['_GETFORUSERREQUEST']._serialized_end=787
-  _globals['_LISTBYTENANTREQUEST']._serialized_start=789
-  _globals['_LISTBYTENANTREQUEST']._serialized_end=881
-  _globals['_LISTBYTENANTRESPONSE']._serialized_start=883
-  _globals['_LISTBYTENANTRESPONSE']._serialized_end=1000
-  _globals['_DELETEFORUSERREQUEST']._serialized_start=1002
-  _globals['_DELETEFORUSERREQUEST']._serialized_end=1047
-  _globals['_DELETEFORUSERRESPONSE']._serialized_start=1049
-  _globals['_DELETEFORUSERRESPONSE']._serialized_end=1072
-  _globals['_USERSETTINGSSERVICE']._serialized_start=1075
-  _globals['_USERSETTINGSSERVICE']._serialized_end=1537
+  _globals['_UPDATEMINEREQUEST']._serialized_end=773
+  _globals['_GETFORUSERREQUEST']._serialized_start=775
+  _globals['_GETFORUSERREQUEST']._serialized_end=820
+  _globals['_LISTBYTENANTREQUEST']._serialized_start=822
+  _globals['_LISTBYTENANTREQUEST']._serialized_end=917
+  _globals['_LISTBYTENANTRESPONSE']._serialized_start=919
+  _globals['_LISTBYTENANTRESPONSE']._serialized_end=1036
+  _globals['_DELETEFORUSERREQUEST']._serialized_start=1038
+  _globals['_DELETEFORUSERREQUEST']._serialized_end=1086
+  _globals['_DELETEFORUSERRESPONSE']._serialized_start=1088
+  _globals['_DELETEFORUSERRESPONSE']._serialized_end=1111
+  _globals['_USERSETTINGSSERVICE']._serialized_start=1114
+  _globals['_USERSETTINGSSERVICE']._serialized_end=1576
 # @@protoc_insertion_point(module_scope)

@@ -769,12 +769,13 @@ const file_paladin_data_v1_types_proto_rawDesc = "" +
 	"\n" +
 	"backend_id\x18\x01 \x01(\tR\tbackendId\x12\x1b\n" +
 	"\tbucket_id\x18\x02 \x01(\tR\bbucketId\x12!\n" +
-	"\fstorage_path\x18\x03 \x01(\tR\vstoragePath\"t\n" +
+	"\fstorage_path\x18\x03 \x01(\tR\vstoragePath\"\x81\x01\n" +
 	"\rCompletedPart\x12\x1f\n" +
 	"\vpart_number\x18\x01 \x01(\x05R\n" +
-	"partNumber\x12\x12\n" +
-	"\x04etag\x18\x02 \x01(\tR\x04etag\x12.\n" +
-	"\x0echecksum_value\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\rchecksumValue\"\xa0\x01\n" +
+	"partNumber\x12\x1c\n" +
+	"\x04etag\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\x04etag\x121\n" +
+	"\x0echecksum_value\x18\x03 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\rchecksumValue\"\xa0\x01\n" +
 	"\bPartInfo\x12\x1f\n" +
 	"\vpart_number\x18\x01 \x01(\x05R\n" +
 	"partNumber\x12\x1d\n" +

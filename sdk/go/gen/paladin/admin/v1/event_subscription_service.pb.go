@@ -584,37 +584,45 @@ var File_paladin_admin_v1_event_subscription_service_proto protoreflect.FileDesc
 
 const file_paladin_admin_v1_event_subscription_service_proto_rawDesc = "" +
 	"\n" +
-	"1paladin/admin/v1/event_subscription_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a google/protobuf/field_mask.proto\x1a\x1cpaladin/admin/v1/types.proto\x1a\"paladin/common/v1/pagination.proto\"\x8d\x01\n" +
-	"\x19CreateSubscriptionRequest\x12\x1f\n" +
-	"\x06parent\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06parent\x12O\n" +
-	"\fsubscription\x18\x02 \x01(\v2#.paladin.admin.v1.EventSubscriptionB\x06\xbaH\x03\xc8\x01\x01R\fsubscription\"5\n" +
-	"\x16GetSubscriptionRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"\xfa\x01\n" +
-	"\x19UpdateSubscriptionRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x122\n" +
-	"\x10resource_version\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fresourceVersion\x12C\n" +
+	"1paladin/admin/v1/event_subscription_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a google/protobuf/field_mask.proto\x1a\x1cpaladin/admin/v1/types.proto\x1a\"paladin/common/v1/pagination.proto\"\x90\x01\n" +
+	"\x19CreateSubscriptionRequest\x12\"\n" +
+	"\x06parent\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x06parent\x12O\n" +
+	"\fsubscription\x18\x02 \x01(\v2#.paladin.admin.v1.EventSubscriptionB\x06\xbaH\x03\xc8\x01\x01R\fsubscription\"8\n" +
+	"\x16GetSubscriptionRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"\x80\x02\n" +
+	"\x19UpdateSubscriptionRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x125\n" +
+	"\x10resource_version\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x0fresourceVersion\x12C\n" +
 	"\vupdate_mask\x18\x03 \x01(\v2\x1a.google.protobuf.FieldMaskB\x06\xbaH\x03\xc8\x01\x01R\n" +
 	"updateMask\x12G\n" +
-	"\fsubscription\x18\x04 \x01(\v2#.paladin.admin.v1.EventSubscriptionR\fsubscription\"l\n" +
-	"\x19DeleteSubscriptionRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x122\n" +
-	"\x10resource_version\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fresourceVersion\"\x1c\n" +
-	"\x1aDeleteSubscriptionResponse\"f\n" +
-	"\x18ListSubscriptionsRequest\x12\x16\n" +
-	"\x06parent\x18\x01 \x01(\tR\x06parent\x122\n" +
+	"\fsubscription\x18\x04 \x01(\v2#.paladin.admin.v1.EventSubscriptionR\fsubscription\"r\n" +
+	"\x19DeleteSubscriptionRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x125\n" +
+	"\x10resource_version\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x0fresourceVersion\"\x1c\n" +
+	"\x1aDeleteSubscriptionResponse\"p\n" +
+	"\x18ListSubscriptionsRequest\x12 \n" +
+	"\x06parent\x18\x01 \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\x06parent\x122\n" +
 	"\x04page\x18\x02 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04page\"\x9b\x01\n" +
 	"\x19ListSubscriptionsResponse\x12I\n" +
 	"\rsubscriptions\x18\x01 \x03(\v2#.paladin.admin.v1.EventSubscriptionR\rsubscriptions\x123\n" +
-	"\x04page\x18\x02 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04page\"6\n" +
-	"\x17TestSubscriptionRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"~\n" +
+	"\x04page\x18\x02 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04page\"9\n" +
+	"\x17TestSubscriptionRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"~\n" +
 	"\x18TestSubscriptionResponse\x12\x1c\n" +
 	"\tdelivered\x18\x01 \x01(\bR\tdelivered\x12\x1f\n" +
 	"\vstatus_code\x18\x02 \x01(\x05R\n" +
 	"statusCode\x12#\n" +
-	"\rerror_message\x18\x03 \x01(\tR\ferrorMessage\"=\n" +
-	"\x1eRedriveFailedDeliveriesRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"=\n" +
+	"\rerror_message\x18\x03 \x01(\tR\ferrorMessage\"@\n" +
+	"\x1eRedriveFailedDeliveriesRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"=\n" +
 	"\x1fRedriveFailedDeliveriesResponse\x12\x1a\n" +
 	"\brequeued\x18\x01 \x01(\x03R\brequeued2\xb0\x06\n" +
 	"\x18EventSubscriptionService\x12f\n" +

@@ -186,12 +186,12 @@ var File_paladin_common_v1_pagination_proto protoreflect.FileDescriptor
 
 const file_paladin_common_v1_pagination_proto_rawDesc = "" +
 	"\n" +
-	"\"paladin/common/v1/pagination.proto\x12\x11paladin.common.v1\x1a\x1bbuf/validate/validate.proto\"U\n" +
+	"\"paladin/common/v1/pagination.proto\x12\x11paladin.common.v1\x1a\x1bbuf/validate/validate.proto\"_\n" +
 	"\vPageRequest\x12'\n" +
 	"\tpage_size\x18\x01 \x01(\x05B\n" +
-	"\xbaH\a\x1a\x05\x18\xe8\a(\x00R\bpageSize\x12\x1d\n" +
+	"\xbaH\a\x1a\x05\x18\xe8\a(\x00R\bpageSize\x12'\n" +
 	"\n" +
-	"page_token\x18\x02 \x01(\tR\tpageToken\"U\n" +
+	"page_token\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80@R\tpageToken\"U\n" +
 	"\fPageResponse\x12&\n" +
 	"\x0fnext_page_token\x18\x01 \x01(\tR\rnextPageToken\x12\x1d\n" +
 	"\n" +

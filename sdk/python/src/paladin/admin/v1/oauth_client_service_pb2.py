@@ -25,7 +25,7 @@ _sym_db = _symbol_database.Default()
 from buf.validate import validate_pb2 as buf_dot_validate_dot_validate__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n+paladin/admin/v1/oauth_client_service.proto\x12\x10paladin.admin.v1\x1a\x1b\x62uf/validate/validate.proto\"6\n\x18\x44\x65leteOAuthClientRequest\x12\x1a\n\tclient_id\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\"\x1b\n\x19\x44\x65leteOAuthClientResponse2\x87\x01\n\x12OAuthClientService\x12q\n\x11\x44\x65leteOAuthClient\x12*.paladin.admin.v1.DeleteOAuthClientRequest\x1a+.paladin.admin.v1.DeleteOAuthClientResponse\"\x03\x90\x02\x02\x42LZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n+paladin/admin/v1/oauth_client_service.proto\x12\x10paladin.admin.v1\x1a\x1b\x62uf/validate/validate.proto\"9\n\x18\x44\x65leteOAuthClientRequest\x12\x1d\n\tclient_id\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x10\"\x1b\n\x19\x44\x65leteOAuthClientResponse2\x87\x01\n\x12OAuthClientService\x12q\n\x11\x44\x65leteOAuthClient\x12*.paladin.admin.v1.DeleteOAuthClientRequest\x1a+.paladin.admin.v1.DeleteOAuthClientResponse\"\x03\x90\x02\x02\x42LZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -34,13 +34,13 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'ZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1'
   _globals['_DELETEOAUTHCLIENTREQUEST'].fields_by_name['client_id']._loaded_options = None
-  _globals['_DELETEOAUTHCLIENTREQUEST'].fields_by_name['client_id']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_DELETEOAUTHCLIENTREQUEST'].fields_by_name['client_id']._serialized_options = b'\272H\007r\005\020\001\030\200\020'
   _globals['_OAUTHCLIENTSERVICE'].methods_by_name['DeleteOAuthClient']._loaded_options = None
   _globals['_OAUTHCLIENTSERVICE'].methods_by_name['DeleteOAuthClient']._serialized_options = b'\220\002\002'
   _globals['_DELETEOAUTHCLIENTREQUEST']._serialized_start=94
-  _globals['_DELETEOAUTHCLIENTREQUEST']._serialized_end=148
-  _globals['_DELETEOAUTHCLIENTRESPONSE']._serialized_start=150
-  _globals['_DELETEOAUTHCLIENTRESPONSE']._serialized_end=177
-  _globals['_OAUTHCLIENTSERVICE']._serialized_start=180
-  _globals['_OAUTHCLIENTSERVICE']._serialized_end=315
+  _globals['_DELETEOAUTHCLIENTREQUEST']._serialized_end=151
+  _globals['_DELETEOAUTHCLIENTRESPONSE']._serialized_start=153
+  _globals['_DELETEOAUTHCLIENTRESPONSE']._serialized_end=180
+  _globals['_OAUTHCLIENTSERVICE']._serialized_start=183
+  _globals['_OAUTHCLIENTSERVICE']._serialized_end=318
 # @@protoc_insertion_point(module_scope)

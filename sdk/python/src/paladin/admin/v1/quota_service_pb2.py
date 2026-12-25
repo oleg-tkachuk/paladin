@@ -27,7 +27,7 @@ from google.protobuf import field_mask_pb2 as google_dot_protobuf_dot_field__mas
 from paladin.admin.v1 import types_pb2 as paladin_dot_admin_dot_v1_dot_types__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n$paladin/admin/v1/quota_service.proto\x12\x10paladin.admin.v1\x1a\x1b\x62uf/validate/validate.proto\x1a google/protobuf/field_mask.proto\x1a\x1cpaladin/admin/v1/types.proto\"(\n\x0fGetQuotaRequest\x12\x15\n\x04name\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\"\xb4\x01\n\x0fSetQuotaRequest\x12\x15\n\x04name\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\x12!\n\x10resource_version\x18\x02 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\x12\x37\n\x0bupdate_mask\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.FieldMaskB\x06\xbaH\x03\xc8\x01\x01\x12.\n\x05quota\x18\x04 \x01(\x0b\x32\x17.paladin.admin.v1.QuotaB\x06\xbaH\x03\xc8\x01\x01\"*\n\x11ResetUsageRequest\x12\x15\n\x04name\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\x32\xf9\x01\n\x0cQuotaService\x12K\n\x08GetQuota\x12!.paladin.admin.v1.GetQuotaRequest\x1a\x17.paladin.admin.v1.Quota\"\x03\x90\x02\x01\x12K\n\x08SetQuota\x12!.paladin.admin.v1.SetQuotaRequest\x1a\x17.paladin.admin.v1.Quota\"\x03\x90\x02\x02\x12O\n\nResetUsage\x12#.paladin.admin.v1.ResetUsageRequest\x1a\x17.paladin.admin.v1.Quota\"\x03\x90\x02\x02\x42LZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n$paladin/admin/v1/quota_service.proto\x12\x10paladin.admin.v1\x1a\x1b\x62uf/validate/validate.proto\x1a google/protobuf/field_mask.proto\x1a\x1cpaladin/admin/v1/types.proto\"+\n\x0fGetQuotaRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\"\xba\x01\n\x0fSetQuotaRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12$\n\x10resource_version\x18\x02 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\xff\x01\x12\x37\n\x0bupdate_mask\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.FieldMaskB\x06\xbaH\x03\xc8\x01\x01\x12.\n\x05quota\x18\x04 \x01(\x0b\x32\x17.paladin.admin.v1.QuotaB\x06\xbaH\x03\xc8\x01\x01\"-\n\x11ResetUsageRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x32\xf9\x01\n\x0cQuotaService\x12K\n\x08GetQuota\x12!.paladin.admin.v1.GetQuotaRequest\x1a\x17.paladin.admin.v1.Quota\"\x03\x90\x02\x01\x12K\n\x08SetQuota\x12!.paladin.admin.v1.SetQuotaRequest\x1a\x17.paladin.admin.v1.Quota\"\x03\x90\x02\x02\x12O\n\nResetUsage\x12#.paladin.admin.v1.ResetUsageRequest\x1a\x17.paladin.admin.v1.Quota\"\x03\x90\x02\x02\x42LZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -36,17 +36,17 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'ZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1'
   _globals['_GETQUOTAREQUEST'].fields_by_name['name']._loaded_options = None
-  _globals['_GETQUOTAREQUEST'].fields_by_name['name']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_GETQUOTAREQUEST'].fields_by_name['name']._serialized_options = b'\272H\007r\005\020\001\030\200\010'
   _globals['_SETQUOTAREQUEST'].fields_by_name['name']._loaded_options = None
-  _globals['_SETQUOTAREQUEST'].fields_by_name['name']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_SETQUOTAREQUEST'].fields_by_name['name']._serialized_options = b'\272H\007r\005\020\001\030\200\010'
   _globals['_SETQUOTAREQUEST'].fields_by_name['resource_version']._loaded_options = None
-  _globals['_SETQUOTAREQUEST'].fields_by_name['resource_version']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_SETQUOTAREQUEST'].fields_by_name['resource_version']._serialized_options = b'\272H\007r\005\020\001\030\377\001'
   _globals['_SETQUOTAREQUEST'].fields_by_name['update_mask']._loaded_options = None
   _globals['_SETQUOTAREQUEST'].fields_by_name['update_mask']._serialized_options = b'\272H\003\310\001\001'
   _globals['_SETQUOTAREQUEST'].fields_by_name['quota']._loaded_options = None
   _globals['_SETQUOTAREQUEST'].fields_by_name['quota']._serialized_options = b'\272H\003\310\001\001'
   _globals['_RESETUSAGEREQUEST'].fields_by_name['name']._loaded_options = None
-  _globals['_RESETUSAGEREQUEST'].fields_by_name['name']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_RESETUSAGEREQUEST'].fields_by_name['name']._serialized_options = b'\272H\007r\005\020\001\030\200\010'
   _globals['_QUOTASERVICE'].methods_by_name['GetQuota']._loaded_options = None
   _globals['_QUOTASERVICE'].methods_by_name['GetQuota']._serialized_options = b'\220\002\001'
   _globals['_QUOTASERVICE'].methods_by_name['SetQuota']._loaded_options = None
@@ -54,11 +54,11 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_QUOTASERVICE'].methods_by_name['ResetUsage']._loaded_options = None
   _globals['_QUOTASERVICE'].methods_by_name['ResetUsage']._serialized_options = b'\220\002\002'
   _globals['_GETQUOTAREQUEST']._serialized_start=151
-  _globals['_GETQUOTAREQUEST']._serialized_end=191
-  _globals['_SETQUOTAREQUEST']._serialized_start=194
-  _globals['_SETQUOTAREQUEST']._serialized_end=374
-  _globals['_RESETUSAGEREQUEST']._serialized_start=376
-  _globals['_RESETUSAGEREQUEST']._serialized_end=418
-  _globals['_QUOTASERVICE']._serialized_start=421
-  _globals['_QUOTASERVICE']._serialized_end=670
+  _globals['_GETQUOTAREQUEST']._serialized_end=194
+  _globals['_SETQUOTAREQUEST']._serialized_start=197
+  _globals['_SETQUOTAREQUEST']._serialized_end=383
+  _globals['_RESETUSAGEREQUEST']._serialized_start=385
+  _globals['_RESETUSAGEREQUEST']._serialized_end=430
+  _globals['_QUOTASERVICE']._serialized_start=433
+  _globals['_QUOTASERVICE']._serialized_end=682
 # @@protoc_insertion_point(module_scope)

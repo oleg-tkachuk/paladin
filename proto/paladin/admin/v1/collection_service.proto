@@ -54,28 +54,28 @@ service CollectionService {
 
 message CreateCollectionRequest {
   // Parent: "tenants/{tenant_id_or_slug}".
-  string parent = 1 [(buf.validate.field).string.min_len = 1];
+  string parent = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   string collection = 2 [(buf.validate.field).string = {min_len: 1, max_len: 63}];
   Collection collection_resource = 3 [(buf.validate.field).required = true];
 }
 
 message GetCollectionRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 message UpdateCollectionRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // OCC, required: an absent guard would silently become a blind overwrite
   //   (expected_version=0 disables the check in SQL). Read the current version
   //   first; there is no bypass on this RPC by design.
-  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
+  string resource_version = 2 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
   google.protobuf.FieldMask update_mask = 3 [(buf.validate.field).required = true];
   Collection collection_resource = 4;
 }
 
 message DeleteCollectionRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
-  string resource_version = 2;
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
+  string resource_version = 2 [(buf.validate.field).string.max_len = 255];
   // Waives the OCC guard, and nothing else — renamed from `force` so it says
   // so. The previous comment here claimed it also deleted a collection that
   // still held objects; the handler never read the flag for that, and could
@@ -89,12 +89,12 @@ message DeleteCollectionResponse {}
 message ListCollectionsRequest {
   // "tenants/{tenant_id_or_slug}", or empty: every tenant's Collections for a
   // platform admin, the caller's own tenant's for anyone else.
-  string parent = 1;
+  string parent = 1 [(buf.validate.field).string.max_len = 1024];
   paladin.common.v1.PageRequest page = 2;
   // CEL filter, evaluated against the Collection schema (see internal/filter/cel).
   // Applied to each fetched page; the page cursor is unaffected, so a page
   // whose rows all fail the predicate still returns next_page_token.
-  string filter = 3;
+  string filter = 3 [(buf.validate.field).string.max_bytes = 16384];
   // bucket — optional server-side narrow to Collections bound to a
   // specific (backend, bucket) pair. Resource-name form
   // "storageBackends/{backend_id}/buckets/{bucket_id}". When set
@@ -102,7 +102,7 @@ message ListCollectionsRequest {
   // over that bucket — gated to platform.admin server-side. Used by
   // the storage-first UI browser to avoid pulling every OK
   // platform-wide just to client-filter a handful per bucket.
-  string bucket = 4;
+  string bucket = 4 [(buf.validate.field).string.max_len = 1024];
 }
 
 message ListCollectionsResponse {
@@ -111,20 +111,20 @@ message ListCollectionsResponse {
 }
 
 message SetCollectionPolicyRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // OCC, required: an absent guard would silently become a blind overwrite
   //   (expected_version=0 disables the check in SQL). Read the current version
   //   first; there is no bypass on this RPC by design.
-  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
-  string cedar_policy = 3;
+  string resource_version = 2 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
+  string cedar_policy = 3 [(buf.validate.field).string.max_bytes = 262144];
 }
 
 message BindCollectionToBucketRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // OCC, required: an absent guard would silently become a blind overwrite
   //   (expected_version=0 disables the check in SQL). Read the current version
   //   first; there is no bypass on this RPC by design.
-  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
+  string resource_version = 2 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
   // Target bucket resource name.
-  string bucket = 3 [(buf.validate.field).string.min_len = 1];
+  string bucket = 3 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }

@@ -508,9 +508,10 @@ var File_paladin_data_v1_object_tag_service_proto protoreflect.FileDescriptor
 
 const file_paladin_data_v1_object_tag_service_proto_rawDesc = "" +
 	"\n" +
-	"(paladin/data/v1/object_tag_service.proto\x12\x0fpaladin.data.v1\x1a\x1bbuf/validate/validate.proto\x1a\"paladin/common/v1/pagination.proto\"n\n" +
-	"\x17ListDistinctTagsRequest\x12\x1f\n" +
-	"\x06parent\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06parent\x122\n" +
+	"(paladin/data/v1/object_tag_service.proto\x12\x0fpaladin.data.v1\x1a\x1bbuf/validate/validate.proto\x1a\"paladin/common/v1/pagination.proto\"q\n" +
+	"\x17ListDistinctTagsRequest\x12\"\n" +
+	"\x06parent\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x06parent\x122\n" +
 	"\x04page\x18\x02 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04page\"\xed\x01\n" +
 	"\x18ListDistinctTagsResponse\x12G\n" +
 	"\x04tags\x18\x01 \x03(\v23.paladin.data.v1.ListDistinctTagsResponse.TagsEntryR\x04tags\x123\n" +
@@ -520,18 +521,21 @@ const file_paladin_data_v1_object_tag_service_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\v2\x1a.paladin.data.v1.TagValuesR\x05value:\x028\x01\"A\n" +
 	"\tTagValues\x12\x16\n" +
 	"\x06values\x18\x01 \x03(\tR\x06values\x12\x1c\n" +
-	"\ttruncated\x18\x02 \x01(\bR\ttruncated\"3\n" +
-	"\x14GetObjectTagsRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"\x96\x01\n" +
+	"\ttruncated\x18\x02 \x01(\bR\ttruncated\"6\n" +
+	"\x14GetObjectTagsRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"\x96\x01\n" +
 	"\x15GetObjectTagsResponse\x12D\n" +
 	"\x04tags\x18\x01 \x03(\v20.paladin.data.v1.GetObjectTagsResponse.TagsEntryR\x04tags\x1a7\n" +
 	"\tTagsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe5\x01\n" +
-	"\x14PutObjectTagsRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x122\n" +
-	"\x10resource_version\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fresourceVersion\x12C\n" +
-	"\x04tags\x18\x03 \x03(\v2/.paladin.data.v1.PutObjectTagsRequest.TagsEntryR\x04tags\x1a7\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x84\x02\n" +
+	"\x14PutObjectTagsRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x125\n" +
+	"\x10resource_version\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x0fresourceVersion\x12\\\n" +
+	"\x04tags\x18\x03 \x03(\v2/.paladin.data.v1.PutObjectTagsRequest.TagsEntryB\x17\xbaH\x14\x9a\x01\x11\x10\x80\x02\"\x05r\x03\x18\xff\x01*\x05r\x03\x18\x80 R\x04tags\x1a7\n" +
 	"\tTagsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x96\x01\n" +
@@ -539,11 +543,14 @@ const file_paladin_data_v1_object_tag_service_proto_rawDesc = "" +
 	"\x04tags\x18\x01 \x03(\v20.paladin.data.v1.PutObjectTagsResponse.TagsEntryR\x04tags\x1a7\n" +
 	"\tTagsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"~\n" +
-	"\x17DeleteObjectTagsRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x122\n" +
-	"\x10resource_version\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fresourceVersion\x12\x12\n" +
-	"\x04keys\x18\x03 \x03(\tR\x04keys\"\x9c\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x96\x01\n" +
+	"\x17DeleteObjectTagsRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x125\n" +
+	"\x10resource_version\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x0fresourceVersion\x12$\n" +
+	"\x04keys\x18\x03 \x03(\tB\x10\xbaH\r\x92\x01\n" +
+	"\x10\x80\x02\"\x05r\x03\x18\xff\x01R\x04keys\"\x9c\x01\n" +
 	"\x18DeleteObjectTagsResponse\x12G\n" +
 	"\x04tags\x18\x01 \x03(\v23.paladin.data.v1.DeleteObjectTagsResponse.TagsEntryR\x04tags\x1a7\n" +
 	"\tTagsEntry\x12\x10\n" +

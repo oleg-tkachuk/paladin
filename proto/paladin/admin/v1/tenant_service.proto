@@ -146,7 +146,7 @@ message CreateTenantRequest {
   // UUIDv7. When non-empty it must be a valid RFC 4122 UUID and not
   // the zero UUID. Immutable post-create (enforced by the
   // tenants_block_immutable_columns trigger in `003_triggers.sql`).
-  string tenant_id = 1;
+  string tenant_id = 1 [(buf.validate.field).string.max_len = 255];
   // tenant.slug is required and validated against ValidateTenantSlug.
   // tenant.display_name is optional; defaults to slug at create time.
   // Both are unique across tenants. tenant_id, slug — immutable;
@@ -158,28 +158,28 @@ message CreateTenantRequest {
   // when empty the tenant has no default binding (legacy shape); when
   // set, the server inserts a matching tenant_default_bindings row in
   // the same tx as the tenant insert.
-  string default_bucket = 3;
+  string default_bucket = 3 [(buf.validate.field).string.max_len = 1024];
 }
 
 message GetTenantRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 message UpdateTenantRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // OCC, required: an absent guard would silently become a blind overwrite
   //   (expected_version=0 disables the check in SQL). Read the current version
   //   first; there is no bypass on this RPC by design.
-  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
+  string resource_version = 2 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
   google.protobuf.FieldMask update_mask = 3 [(buf.validate.field).required = true];
   Tenant tenant = 4;
 }
 
 message DeleteTenantRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // Required, and required by the schema rather than by a handler branch:
   // with the bypass flag gone there is nothing left to make it optional for.
-  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
+  string resource_version = 2 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
 
   // Field 3 was `force`, which meant "skip the trash and hard-delete". It is
   // gone: a flag that changes which state the tenant lands in is a different
@@ -203,7 +203,7 @@ message ListTenantsRequest {
   // whose rows all fail the predicate still returns next_page_token.
   // `purge_eligible`, with only_trashed, lists the trashed tenants past
   // admin.tenants.trash_retention — those with purge_eligible_at passed.
-  string filter = 2;
+  string filter = 2 [(buf.validate.field).string.max_bytes = 16384];
   // include_trashed — when true, return both active and soft-deleted
   // rows; default (false) hides trashed tenants from the active list.
   // The /trash UI sets this to true; everywhere else defaults to the
@@ -221,32 +221,32 @@ message ListTenantsResponse {
 }
 
 message SetInheritedPolicyRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // OCC, required: an absent guard would silently become a blind overwrite
   //   (expected_version=0 disables the check in SQL). Read the current version
   //   first; there is no bypass on this RPC by design.
-  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
-  string cedar_policy = 3;
+  string resource_version = 2 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
+  string cedar_policy = 3 [(buf.validate.field).string.max_bytes = 262144];
 }
 
 message RestoreTenantRequest {
   // name — "tenants/{tenant_id_or_slug}"; the tenant MUST currently be
   // soft-deleted, otherwise the server returns FAILED_PRECONDITION.
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 message PurgeTenantRequest {
   // name — "tenants/{tenant_id_or_slug}"; the tenant MUST currently be
   // soft-deleted, otherwise FAILED_PRECONDITION. There is no one-call
   // path past the trash: DeleteTenant first, then this.
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 message PurgeTenantResponse {}
 
 message PreviewPurgeTenantRequest {
   // name — "tenants/{tenant_id_or_slug}".
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 // What a purge of the tenant would take and what would stop it, read in one
@@ -309,12 +309,12 @@ enum PurgeBlockerKind {
 
 message MigrateTenantStorageLayoutRequest {
   // name — "tenants/{tenant_id_or_slug}". The tenant MUST currently be shared.
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // target_backend_id — backend the dedicated bucket is provisioned on.
   // Optional; empty reuses the tenant's current (shared) backend. Slice 1
   // supports same-backend only, so a different backend is rejected by the copy
   // job until the cross-backend stream-through path lands.
-  string target_backend_id = 2;
+  string target_backend_id = 2 [(buf.validate.field).string.max_len = 255];
   // cleanup_retention_seconds — how long the old (shared) copies are kept after
   // the migration completes before they are deleted. Optional; 0 uses the
   // server default (24h). Never less than
@@ -326,16 +326,16 @@ message MigrateTenantStorageLayoutRequest {
 
 message GetTenantStorageMigrationRequest {
   // name — "tenants/{tenant_id_or_slug}".
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 message CancelTenantStorageMigrationRequest {
   // name — "tenants/{tenant_id_or_slug}".
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // OCC, required: the StorageMigrationStatus.resource_version the cancel was
   // decided on. A migration the worker moved to another state since is
   // ABORTED; one that only made progress is not.
-  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
+  string resource_version = 2 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
 }
 
 // StorageMigrationStatus mirrors a tenant_storage_migrations row (ADR-0015
@@ -386,19 +386,19 @@ message TenantDefaultBinding {
 
 message GetTenantDefaultBindingRequest {
   // name — "tenants/{tenant_id_or_slug}".
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 message SetTenantDefaultBindingRequest {
   // name — "tenants/{tenant_id_or_slug}".
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // "storageBackends/{backend_id}/buckets/{bucket_id}".
-  string bucket = 2 [(buf.validate.field).string.min_len = 1];
+  string bucket = 2 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 message ClearTenantDefaultBindingRequest {
   // name — "tenants/{tenant_id_or_slug}".
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 message ClearTenantDefaultBindingResponse {}
@@ -434,7 +434,7 @@ message ListRetiredTenantSlugsResponse {
 
 message ReleaseTenantSlugRequest {
   // name — "retiredTenantSlugs/{slug}".
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 message ReleaseTenantSlugResponse {}

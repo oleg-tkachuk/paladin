@@ -23,7 +23,7 @@ service PresignService {
 }
 
 message RegenerateUploadUrlRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   google.protobuf.Duration ttl = 2;
 }
 
@@ -33,13 +33,13 @@ message RegenerateUploadUrlResponse {
 }
 
 message PresignDownloadRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   google.protobuf.Duration ttl = 2;
-  string content_disposition = 3;
+  string content_disposition = 3 [(buf.validate.field).string.max_len = 1024];
   // As DownloadObjectRequest.require_etag_match.
   bool require_etag_match = 4;
   // As DownloadObjectRequest.version_id.
-  string version_id = 5;
+  string version_id = 5 [(buf.validate.field).string.max_len = 255];
 }
 
 message PresignDownloadResponse {

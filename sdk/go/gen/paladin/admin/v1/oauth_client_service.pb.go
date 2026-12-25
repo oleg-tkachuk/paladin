@@ -108,9 +108,10 @@ var File_paladin_admin_v1_oauth_client_service_proto protoreflect.FileDescriptor
 
 const file_paladin_admin_v1_oauth_client_service_proto_rawDesc = "" +
 	"\n" +
-	"+paladin/admin/v1/oauth_client_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\"@\n" +
-	"\x18DeleteOAuthClientRequest\x12$\n" +
-	"\tclient_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\bclientId\"\x1b\n" +
+	"+paladin/admin/v1/oauth_client_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\"C\n" +
+	"\x18DeleteOAuthClientRequest\x12'\n" +
+	"\tclient_id\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\x10R\bclientId\"\x1b\n" +
 	"\x19DeleteOAuthClientResponse2\x87\x01\n" +
 	"\x12OAuthClientService\x12q\n" +
 	"\x11DeleteOAuthClient\x12*.paladin.admin.v1.DeleteOAuthClientRequest\x1a+.paladin.admin.v1.DeleteOAuthClientResponse\"\x03\x90\x02\x02BLZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1b\x06proto3"

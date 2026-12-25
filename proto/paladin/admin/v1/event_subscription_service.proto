@@ -52,36 +52,36 @@ service EventSubscriptionService {
 }
 
 message CreateSubscriptionRequest {
-  string parent = 1 [(buf.validate.field).string.min_len = 1]; // "tenants/{tenant_id_or_slug}"
+  string parent = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}]; // "tenants/{tenant_id_or_slug}"
   EventSubscription subscription = 2 [(buf.validate.field).required = true];
 }
 
 message GetSubscriptionRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 message UpdateSubscriptionRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // OCC, required: an absent guard would silently become a blind overwrite
   //   (expected_version=0 disables the check in SQL). Read the current version
   //   first; there is no bypass on this RPC by design.
-  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
+  string resource_version = 2 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
   google.protobuf.FieldMask update_mask = 3 [(buf.validate.field).required = true];
   EventSubscription subscription = 4;
 }
 
 message DeleteSubscriptionRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // OCC, required: an absent guard would silently become a blind overwrite
   //   (expected_version=0 disables the check in SQL). Read the current version
   //   first; there is no bypass on this RPC by design.
-  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
+  string resource_version = 2 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
 }
 
 message DeleteSubscriptionResponse {}
 
 message ListSubscriptionsRequest {
-  string parent = 1;
+  string parent = 1 [(buf.validate.field).string.max_len = 1024];
   paladin.common.v1.PageRequest page = 2;
 }
 
@@ -91,7 +91,7 @@ message ListSubscriptionsResponse {
 }
 
 message TestSubscriptionRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 message TestSubscriptionResponse {
@@ -101,7 +101,7 @@ message TestSubscriptionResponse {
 }
 
 message RedriveFailedDeliveriesRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 message RedriveFailedDeliveriesResponse {

@@ -117,10 +117,10 @@ message PhysicalPlacement {
 // CompletedPart / PartInfo for multipart.
 message CompletedPart {
   int32 part_number = 1;
-  string etag = 2;
+  string etag = 2 [(buf.validate.field).string.max_len = 1024];
   // Required: the checksum this part was presigned with; the object store
   // checks each against the part it stored.
-  string checksum_value = 3 [(buf.validate.field).string.min_len = 1];
+  string checksum_value = 3 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 message PartInfo {

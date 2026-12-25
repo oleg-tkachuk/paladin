@@ -1148,29 +1148,29 @@ const file_paladin_admin_v1_billing_service_proto_rawDesc = "" +
 	"\bTopEntry\x12\x14\n" +
 	"\x05label\x18\x01 \x01(\tR\x05label\x12!\n" +
 	"\fcharge_count\x18\x03 \x01(\x03R\vchargeCount\x12(\n" +
-	"\x05spent\x18\x05 \x01(\v2\x12.google.type.MoneyR\x05spentJ\x04\b\x02\x10\x03J\x04\b\x04\x10\x05R\x06amountR\ramount_micros\"\xdf\x01\n" +
+	"\x05spent\x18\x05 \x01(\v2\x12.google.type.MoneyR\x05spentJ\x04\b\x02\x10\x03J\x04\b\x04\x10\x05R\x06amountR\ramount_micros\"\xe9\x01\n" +
 	"\x1aGetTenantTimeSeriesRequest\x12%\n" +
 	"\ttenant_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\btenantId\x12=\n" +
 	"\fperiod_start\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\vperiodStart\x129\n" +
 	"\n" +
-	"period_end\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tperiodEnd\x12 \n" +
-	"\vgranularity\x18\x04 \x01(\tR\vgranularity\"f\n" +
+	"period_end\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tperiodEnd\x12*\n" +
+	"\vgranularity\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\vgranularity\"f\n" +
 	"\x1bGetTenantTimeSeriesResponse\x126\n" +
-	"\abuckets\x18\x01 \x03(\v2\x1c.paladin.admin.v1.TimeBucketR\abucketsJ\x04\b\x02\x10\x03R\tunit_code\"\xba\x01\n" +
+	"\abuckets\x18\x01 \x03(\v2\x1c.paladin.admin.v1.TimeBucketR\abucketsJ\x04\b\x02\x10\x03R\tunit_code\"\xc4\x01\n" +
 	"\x1cGetPlatformTimeSeriesRequest\x12=\n" +
 	"\fperiod_start\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\vperiodStart\x129\n" +
 	"\n" +
-	"period_end\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tperiodEnd\x12 \n" +
-	"\vgranularity\x18\x03 \x01(\tR\vgranularity\"W\n" +
+	"period_end\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tperiodEnd\x12*\n" +
+	"\vgranularity\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\vgranularity\"W\n" +
 	"\x1dGetPlatformTimeSeriesResponse\x126\n" +
-	"\abuckets\x18\x01 \x03(\v2\x1c.paladin.admin.v1.TimeBucketR\abuckets\"\xed\x01\n" +
+	"\abuckets\x18\x01 \x03(\v2\x1c.paladin.admin.v1.TimeBucketR\abuckets\"\xf7\x01\n" +
 	"\x1bListTenantTimeSeriesRequest\x122\n" +
 	"\n" +
 	"tenant_ids\x18\x01 \x03(\tB\x13\xbaH\x10\x92\x01\r\b\x01\x102\x18\x01\"\x05r\x03\xb0\x01\x01R\ttenantIds\x12=\n" +
 	"\fperiod_start\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\vperiodStart\x129\n" +
 	"\n" +
-	"period_end\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tperiodEnd\x12 \n" +
-	"\vgranularity\x18\x04 \x01(\tR\vgranularity\"Z\n" +
+	"period_end\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tperiodEnd\x12*\n" +
+	"\vgranularity\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\vgranularity\"Z\n" +
 	"\x1cListTenantTimeSeriesResponse\x12:\n" +
 	"\x06series\x18\x01 \x03(\v2\".paladin.admin.v1.TenantTimeSeriesR\x06series\"q\n" +
 	"\x10TenantTimeSeries\x12 \n" +

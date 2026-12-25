@@ -604,19 +604,21 @@ var File_paladin_data_v1_multipart_service_proto protoreflect.FileDescriptor
 
 const file_paladin_data_v1_multipart_service_proto_rawDesc = "" +
 	"\n" +
-	"'paladin/data/v1/multipart_service.proto\x12\x0fpaladin.data.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\"paladin/common/v1/pagination.proto\x1a paladin/common/v1/resource.proto\x1a\x1bpaladin/data/v1/types.proto\"\x9f\x05\n" +
-	"\x1eInitiateMultipartUploadRequest\x12\x1f\n" +
-	"\x06parent\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06parent\x12\x10\n" +
-	"\x03key\x18\x02 \x01(\tR\x03key\x12*\n" +
-	"\fcontent_type\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\vcontentType\x12&\n" +
+	"'paladin/data/v1/multipart_service.proto\x12\x0fpaladin.data.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\"paladin/common/v1/pagination.proto\x1a paladin/common/v1/resource.proto\x1a\x1bpaladin/data/v1/types.proto\"\xf5\x05\n" +
+	"\x1eInitiateMultipartUploadRequest\x12\"\n" +
+	"\x06parent\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x06parent\x12\x1a\n" +
+	"\x03key\x18\x02 \x01(\tB\b\xbaH\x05r\x03(\x80\bR\x03key\x12-\n" +
+	"\fcontent_type\x18\x03 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\vcontentType\x12&\n" +
 	"\n" +
 	"size_bytes\x18\x04 \x01(\x03B\a\xbaH\x04\"\x02 \x00R\tsizeBytes\x12_\n" +
 	"\x12checksum_algorithm\x18\x05 \x01(\x0e2$.paladin.common.v1.ChecksumAlgorithmB\n" +
-	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x11checksumAlgorithm\x12Y\n" +
-	"\bmetadata\x18\x06 \x03(\v2=.paladin.data.v1.InitiateMultipartUploadRequest.MetadataEntryR\bmetadata\x12M\n" +
-	"\x04tags\x18\a \x03(\v29.paladin.data.v1.InitiateMultipartUploadRequest.TagsEntryR\x04tags\x12!\n" +
-	"\fexternal_ref\x18\b \x01(\tR\vexternalRef\x12'\n" +
-	"\x0fidempotency_key\x18\t \x01(\tR\x0eidempotencyKey\x12)\n" +
+	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x11checksumAlgorithm\x12r\n" +
+	"\bmetadata\x18\x06 \x03(\v2=.paladin.data.v1.InitiateMultipartUploadRequest.MetadataEntryB\x17\xbaH\x14\x9a\x01\x11\x10\x80\x02\"\x05r\x03\x18\xff\x01*\x05r\x03\x18\x80 R\bmetadata\x12f\n" +
+	"\x04tags\x18\a \x03(\v29.paladin.data.v1.InitiateMultipartUploadRequest.TagsEntryB\x17\xbaH\x14\x9a\x01\x11\x10\x80\x02\"\x05r\x03\x18\xff\x01*\x05r\x03\x18\x80 R\x04tags\x12+\n" +
+	"\fexternal_ref\x18\b \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\vexternalRef\x121\n" +
+	"\x0fidempotency_key\x18\t \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\x0eidempotencyKey\x12)\n" +
 	"\x10replace_existing\x18\n" +
 	" \x01(\bR\x0freplaceExisting\x1a;\n" +
 	"\rMetadataEntry\x12\x10\n" +
@@ -630,33 +632,42 @@ const file_paladin_data_v1_multipart_service_proto_rawDesc = "" +
 	"\tupload_id\x18\x02 \x01(\tR\buploadId\x122\n" +
 	"\x15recommended_part_size\x18\x03 \x01(\x03R\x13recommendedPartSize\x12\x1f\n" +
 	"\vtotal_parts\x18\x04 \x01(\x05R\n" +
-	"totalParts\"\xee\x01\n" +
-	"\x12PresignPartRequest\x12(\n" +
-	"\vobject_name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\n" +
-	"objectName\x12$\n" +
-	"\tupload_id\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\buploadId\x12+\n" +
+	"totalParts\"\xf7\x01\n" +
+	"\x12PresignPartRequest\x12+\n" +
+	"\vobject_name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\n" +
+	"objectName\x12'\n" +
+	"\tupload_id\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\buploadId\x12+\n" +
 	"\vpart_number\x18\x03 \x01(\x05B\n" +
 	"\xbaH\a\x1a\x05\x18\x90N(\x01R\n" +
 	"partNumber\x12+\n" +
-	"\x03ttl\x18\x04 \x01(\v2\x19.google.protobuf.DurationR\x03ttl\x12.\n" +
-	"\x0echecksum_value\x18\x05 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\rchecksumValue\"U\n" +
+	"\x03ttl\x18\x04 \x01(\v2\x19.google.protobuf.DurationR\x03ttl\x121\n" +
+	"\x0echecksum_value\x18\x05 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\rchecksumValue\"U\n" +
 	"\x13PresignPartResponse\x12>\n" +
 	"\n" +
-	"upload_url\x18\x01 \x01(\v2\x1f.paladin.common.v1.PresignedUrlR\tuploadUrl\"\xb0\x01\n" +
-	"\x1eCompleteMultipartUploadRequest\x12(\n" +
-	"\vobject_name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\n" +
-	"objectName\x12$\n" +
-	"\tupload_id\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\buploadId\x12>\n" +
-	"\x05parts\x18\x03 \x03(\v2\x1e.paladin.data.v1.CompletedPartB\b\xbaH\x05\x92\x01\x02\b\x01R\x05parts\"m\n" +
-	"\x1bAbortMultipartUploadRequest\x12(\n" +
-	"\vobject_name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\n" +
-	"objectName\x12$\n" +
-	"\tupload_id\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\buploadId\"\x1e\n" +
-	"\x1cAbortMultipartUploadResponse\"\x96\x01\n" +
-	"\x10ListPartsRequest\x12(\n" +
-	"\vobject_name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\n" +
-	"objectName\x12$\n" +
-	"\tupload_id\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\buploadId\x122\n" +
+	"upload_url\x18\x01 \x01(\v2\x1f.paladin.common.v1.PresignedUrlR\tuploadUrl\"\xb9\x01\n" +
+	"\x1eCompleteMultipartUploadRequest\x12+\n" +
+	"\vobject_name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\n" +
+	"objectName\x12'\n" +
+	"\tupload_id\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\buploadId\x12A\n" +
+	"\x05parts\x18\x03 \x03(\v2\x1e.paladin.data.v1.CompletedPartB\v\xbaH\b\x92\x01\x05\b\x01\x10\x90NR\x05parts\"s\n" +
+	"\x1bAbortMultipartUploadRequest\x12+\n" +
+	"\vobject_name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\n" +
+	"objectName\x12'\n" +
+	"\tupload_id\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\buploadId\"\x1e\n" +
+	"\x1cAbortMultipartUploadResponse\"\x9c\x01\n" +
+	"\x10ListPartsRequest\x12+\n" +
+	"\vobject_name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\n" +
+	"objectName\x12'\n" +
+	"\tupload_id\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\buploadId\x122\n" +
 	"\x04page\x18\x03 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04page\"y\n" +
 	"\x11ListPartsResponse\x12/\n" +
 	"\x05parts\x18\x01 \x03(\v2\x19.paladin.data.v1.PartInfoR\x05parts\x123\n" +

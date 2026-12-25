@@ -156,11 +156,12 @@ var File_paladin_admin_v1_cel_service_proto protoreflect.FileDescriptor
 
 const file_paladin_admin_v1_cel_service_proto_rawDesc = "" +
 	"\n" +
-	"\"paladin/admin/v1/cel_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\"U\n" +
-	"\x12ValidateCELRequest\x12\x1f\n" +
-	"\x06schema\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06schema\x12\x1e\n" +
+	"\"paladin/admin/v1/cel_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\"c\n" +
+	"\x12ValidateCELRequest\x12\"\n" +
+	"\x06schema\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x06schema\x12)\n" +
 	"\n" +
-	"expression\x18\x02 \x01(\tR\n" +
+	"expression\x18\x02 \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x01R\n" +
 	"expression\"q\n" +
 	"\x13ValidateCELResponse\x12\x14\n" +
 	"\x05valid\x18\x01 \x01(\bR\x05valid\x12\x18\n" +

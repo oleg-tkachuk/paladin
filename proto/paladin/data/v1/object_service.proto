@@ -190,7 +190,7 @@ message ObjectVersion {
 
 message ListObjectVersionsRequest {
   // Object resource name (parent of the versions collection).
-  string parent = 1 [(buf.validate.field).string.min_len = 1];
+  string parent = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   paladin.common.v1.PageRequest page = 2;
 }
 
@@ -201,24 +201,24 @@ message ListObjectVersionsResponse {
 
 message GetObjectVersionRequest {
   // Resource name: "tenants/{tenant_id}/collections/{ok}/objects/{id}/versions/{ver}".
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 message RestoreObjectVersionRequest {
   // Resource name: "tenants/{tenant_id}/collections/{ok}/objects/{id}/versions/{ver}".
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // OCC, required: the resource_version of the OBJECT, not of the version
   //   restored, since the restore rewrites what the object reads as. A
   //   stale one is ABORTED.
-  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
+  string resource_version = 2 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
 }
 
 message DeleteObjectVersionRequest {
   // Resource name: "tenants/{tenant_id}/collections/{ok}/objects/{id}/versions/{ver}".
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // OCC, required: the resource_version of the OBJECT, as for
   //   RestoreObjectVersionRequest. A stale one is ABORTED.
-  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
+  string resource_version = 2 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
   // As DeleteObjectRequest.bypass_governance_retention: lets the delete
   // through the version's GOVERNANCE retention for a caller holding the
   // bypass role; a COMPLIANCE retention and a legal hold refuse it always.
@@ -234,9 +234,9 @@ message DeleteObjectVersionResponse {
 // ─── Upload ─────────────────────────────────────────────────────────────────
 message UploadObjectRequest {
   // Parent Collection: "tenants/{tenant_id}/collections/{ok}".
-  string parent = 1 [(buf.validate.field).string.min_len = 1];
-  string key = 2; // empty → server uses object_id as key
-  string content_type = 3 [(buf.validate.field).string.min_len = 1];
+  string parent = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
+  string key = 2 [(buf.validate.field).string.max_bytes = 1024]; // empty → server uses object_id as key
+  string content_type = 3 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
   // The object's exact size in bytes; 0 is an empty object. The upload URL
   // is signed for exactly this many bytes (Content-Length for PUT, a
   // content-length-range of [size, size] for POST), so the object store
@@ -249,20 +249,28 @@ message UploadObjectRequest {
   // enum-zero on the wire, including stale browser bundles.
   paladin.common.v1.ChecksumAlgorithm checksum_algorithm = 5
       [(buf.validate.field).enum = {defined_only: true}];
-  map<string, string> metadata = 6;
-  map<string, string> tags = 7;
-  string external_ref = 8;
+  map<string, string> metadata = 6 [
+    (buf.validate.field).map.max_pairs = 256,
+    (buf.validate.field).map.keys.string.max_len = 255,
+    (buf.validate.field).map.values.string.max_len = 4096
+  ];
+  map<string, string> tags = 7 [
+    (buf.validate.field).map.max_pairs = 256,
+    (buf.validate.field).map.keys.string.max_len = 255,
+    (buf.validate.field).map.values.string.max_len = 4096
+  ];
+  string external_ref = 8 [(buf.validate.field).string.max_len = 1024];
   PresignTransport transport = 9;
   // Optional idempotency key. Equivalent to the `Idempotency-Key` HTTP
   // header — the interceptor reads whichever is present, and rejects the
   // request if both are set and disagree. A repeat with the same key
   // replays the first response instead of re-executing.
-  string idempotency_key = 10;
+  string idempotency_key = 10 [(buf.validate.field).string.max_len = 1024];
   // Required: the object's checksum under checksum_algorithm, base64 of the
   // digest as S3 writes it (SHA256: 32 bytes, CRC32C: 4, MD5: 16). It is
   // signed into the upload URL, so the object store refuses any body that
   // does not match and the URL cannot be used to upload anything else.
-  string checksum_value = 11 [(buf.validate.field).string.min_len = 1];
+  string checksum_value = 11 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // Replace the object at key, in a bucket with versioning off: the upload
   // becomes the object's bytes, and the ones it had are deleted once the
   // new ones are confirmed. Without it such an upload answers
@@ -300,9 +308,9 @@ message UploadObjectResponse {
 
 // ─── Download ───────────────────────────────────────────────────────────────
 message DownloadObjectRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   google.protobuf.Duration ttl = 2;
-  string content_disposition = 3;
+  string content_disposition = 3 [(buf.validate.field).string.max_len = 1024];
   // Sign If-Match with the object's current ETag: the URL then serves only
   // these bytes, and answers 412 once the object at the key has changed. The
   // caller must send If-Match from required_headers, which a browser
@@ -312,7 +320,7 @@ message DownloadObjectRequest {
   // marker, a version with no bytes of its own (ObjectVersion.has_bytes
   // false), or one that is not this object's answers NOT_FOUND. The URL is
   // authorized as a read of the object.
-  string version_id = 5;
+  string version_id = 5 [(buf.validate.field).string.max_len = 255];
 }
 
 message DownloadObjectResponse {
@@ -322,44 +330,52 @@ message DownloadObjectResponse {
 
 // ─── Get / Lookup ───────────────────────────────────────────────────────────
 message GetObjectRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 message LookupObjectRequest {
   // Parent Collection — required to disambiguate `key` lookups.
-  string parent = 1 [(buf.validate.field).string.min_len = 1];
-  string key = 2 [(buf.validate.field).string.min_len = 1];
+  string parent = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
+  string key = 2 [(buf.validate.field).string = {min_len: 1, max_bytes: 1024}];
 }
 
 // ─── Update ─────────────────────────────────────────────────────────────────
 message UpdateObjectRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
-  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
+  string resource_version = 2 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
   google.protobuf.FieldMask update_mask = 3 [(buf.validate.field).required = true];
-  map<string, string> metadata = 4;
-  map<string, string> tags = 5;
-  string content_type = 6;
-  string external_ref = 7;
+  map<string, string> metadata = 4 [
+    (buf.validate.field).map.max_pairs = 256,
+    (buf.validate.field).map.keys.string.max_len = 255,
+    (buf.validate.field).map.values.string.max_len = 4096
+  ];
+  map<string, string> tags = 5 [
+    (buf.validate.field).map.max_pairs = 256,
+    (buf.validate.field).map.keys.string.max_len = 255,
+    (buf.validate.field).map.values.string.max_len = 4096
+  ];
+  string content_type = 6 [(buf.validate.field).string.max_len = 255];
+  string external_ref = 7 [(buf.validate.field).string.max_len = 1024];
 }
 
 // ─── Complete ───────────────────────────────────────────────────────────────
 message CompleteObjectRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
-  string etag = 2;
-  string checksum_value = 3;
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
+  string etag = 2 [(buf.validate.field).string.max_len = 1024];
+  string checksum_value = 3 [(buf.validate.field).string.max_len = 1024];
   // The version UploadObject returned, to complete the upload of a new
   // version of the object; empty completes the object's own first upload.
-  string version_id = 4;
+  string version_id = 4 [(buf.validate.field).string.max_len = 255];
 }
 
 // ─── Delete / Restore ───────────────────────────────────────────────────────
 message DeleteObjectRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // OCC, required: an absent guard would silently become a blind delete
   //   (expected_version=0 disables the check in SQL). permanent and
   //   bypass_governance_retention widen what is destroyed; neither is an
   //   opt-out of the concurrency check.
-  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
+  string resource_version = 2 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
   bool permanent = 3;
   // Only honored when the caller has GOVERNANCE bypass (role
   // `lock.governance.bypass` or `platform.admin`), and only against a
@@ -377,7 +393,7 @@ message DeleteObjectResponse {
 // ─── Object Lock ────────────────────────────────────────────────────────────
 message SetObjectRetentionRequest {
   // Object resource name: "tenants/{tenant_id}/collections/{ok}/objects/{id}".
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 
   // GOVERNANCE | COMPLIANCE. Required.
   //
@@ -403,13 +419,14 @@ message SetObjectRetentionRequest {
 }
 
 message SetObjectLegalHoldRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   bool legal_hold = 2;
 }
 
 message SetObjectTaintRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   repeated TaintSignal signals = 2 [(buf.validate.field).repeated = {
+    max_items: 100
     unique: true
     items: {
       enum: {
@@ -421,44 +438,56 @@ message SetObjectTaintRequest {
 }
 
 message GetObjectLockRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 message RestoreObjectRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // OCC, required: expected_version=0 disables the check in SQL, so an
   //   absent guard would restore over a concurrent change instead of
   //   failing. The console reads the version from the trash listing,
   //   which shows it in a Version column.
-  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
+  string resource_version = 2 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
 }
 
 // ─── Copy ───────────────────────────────────────────────────────────────────
 message CopyObjectRequest {
-  string source_name = 1 [(buf.validate.field).string.min_len = 1];
+  string source_name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // Destination Collection resource name.
-  string destination_collection = 2 [(buf.validate.field).string.min_len = 1];
+  string destination_collection = 2 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // Empty keeps the source's key. A PUBLIC_READ destination names the copy
   // itself and refuses one (ADR-0027).
-  string destination_key = 3;
+  string destination_key = 3 [(buf.validate.field).string.max_bytes = 1024];
   optional MetadataOverride metadata_override = 4;
   optional TagsOverride tags_override = 5;
 }
 
-message MetadataOverride { map<string, string> metadata = 1; }
-message TagsOverride     { map<string, string> tags = 1; }
+message MetadataOverride {
+  map<string, string> metadata = 1 [
+    (buf.validate.field).map.max_pairs = 256,
+    (buf.validate.field).map.keys.string.max_len = 255,
+    (buf.validate.field).map.values.string.max_len = 4096
+  ];
+}
+message TagsOverride {
+  map<string, string> tags = 1 [
+    (buf.validate.field).map.max_pairs = 256,
+    (buf.validate.field).map.keys.string.max_len = 255,
+    (buf.validate.field).map.values.string.max_len = 4096
+  ];
+}
 
 // ─── List / Count ───────────────────────────────────────────────────────────
 message ListObjectsRequest {
   // Parent Collection: "tenants/{tenant_id}/collections/{ok}".
-  string parent = 1 [(buf.validate.field).string.min_len = 1];
+  string parent = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   paladin.common.v1.PageRequest page = 2;
-  string filter = 3;
+  string filter = 3 [(buf.validate.field).string.max_bytes = 16384];
   // order_by is the field the list sorts by: key, content_type, size_bytes,
   // state, created_at or terminated_at; any other is refused. Empty lists in
   // id order, the oldest object first. Keys sort bytewise. The page_token of
   // a sorted list resumes only that order and direction.
-  string order_by = 4;
+  string order_by = 4 [(buf.validate.field).string.max_len = 255];
   // sort_order is the direction; unspecified is ascending.
   paladin.common.v1.SortOrder sort_order = 5;
   // prefix keeps the keys that start with it, as a conjunct of filter. No
@@ -514,16 +543,22 @@ message ListObjectsResponse {
 
 // ObjectFacets narrows an object listing by the facets it counts.
 message ObjectFacets {
-  repeated ObjectState states = 1 [(buf.validate.field).repeated.items.enum = {defined_only: true, not_in: [0]}];
-  repeated ObjectContentCategory content_categories = 2 [(buf.validate.field).repeated.items.enum = {defined_only: true, not_in: [0]}];
+  repeated ObjectState states = 1 [
+    (buf.validate.field).repeated.items.enum = {defined_only: true, not_in: [0]},
+    (buf.validate.field).repeated.max_items = 100
+  ];
+  repeated ObjectContentCategory content_categories = 2 [
+    (buf.validate.field).repeated.items.enum = {defined_only: true, not_in: [0]},
+    (buf.validate.field).repeated.max_items = 100
+  ];
   // tags keeps the objects that carry any of these tags.
   repeated ObjectTag tags = 3 [(buf.validate.field).repeated.max_items = 100];
 }
 
 // ObjectTag is one tag: a key and its value.
 message ObjectTag {
-  string key = 1 [(buf.validate.field).string.min_len = 1];
-  string value = 2;
+  string key = 1 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
+  string value = 2 [(buf.validate.field).string.max_len = 4096];
 }
 
 // ObjectTagCount is how many of a listing's objects carry one tag.
@@ -554,8 +589,8 @@ enum ObjectContentCategory {
 }
 
 message CountObjectsRequest {
-  string parent = 1 [(buf.validate.field).string.min_len = 1];
-  string filter = 2;
+  string parent = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
+  string filter = 2 [(buf.validate.field).string.max_bytes = 16384];
 }
 
 message CountObjectsResponse {

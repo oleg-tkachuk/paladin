@@ -37,7 +37,7 @@ message ListDistinctTagsRequest {
   // Parent Collection scope: "tenants/{tenant_id}/collections/{collection}".
   // The tenant is enforced from the auth context; this narrows the distinct
   // scan to one Collection's objects.
-  string parent = 1 [(buf.validate.field).string.min_len = 1];
+  string parent = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // Pages over tag KEYS, ordered ascending; page_token is the last key of the
   // previous page. Values within a key are capped separately — see
   // TagValues.truncated — because a single key can hold far more values than
@@ -69,7 +69,7 @@ message TagValues {
 }
 
 message GetObjectTagsRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 message GetObjectTagsResponse {
@@ -77,13 +77,17 @@ message GetObjectTagsResponse {
 }
 
 message PutObjectTagsRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // OCC, required: an absent guard would silently become a blind overwrite
   //   (expected_version=0 disables the check in SQL). Read the current version
   //   first; there is no bypass on this RPC by design.
-  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
+  string resource_version = 2 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
   // Replaces the entire tag set.
-  map<string, string> tags = 3;
+  map<string, string> tags = 3 [
+    (buf.validate.field).map.max_pairs = 256,
+    (buf.validate.field).map.keys.string.max_len = 255,
+    (buf.validate.field).map.values.string.max_len = 4096
+  ];
 }
 
 message PutObjectTagsResponse {
@@ -91,13 +95,16 @@ message PutObjectTagsResponse {
 }
 
 message DeleteObjectTagsRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // OCC, required: an absent guard would silently become a blind overwrite
   //   (expected_version=0 disables the check in SQL). Read the current version
   //   first; there is no bypass on this RPC by design.
-  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
+  string resource_version = 2 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
   // If empty, all tags are removed; otherwise only the listed keys.
-  repeated string keys = 3;
+  repeated string keys = 3 [
+    (buf.validate.field).repeated.max_items = 256,
+    (buf.validate.field).repeated.items.string.max_len = 255
+  ];
 }
 
 message DeleteObjectTagsResponse {

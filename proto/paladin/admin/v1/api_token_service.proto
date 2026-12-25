@@ -108,16 +108,23 @@ message APIToken {
 
 message APITokenServiceCreateRequest {
   // Parent: "tenants/{tenant}". Was a bare tenant_id uuid.
-  string parent = 1 [(buf.validate.field).string.min_len = 1];
+  string parent = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // display_name is the operator's label for the token, not a resource name.
-  string display_name = 2 [(buf.validate.field).string.min_len = 1];
+  string display_name = 2 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
   // ttl_seconds caps lifetime. 0 → server default (1 year).
   // Application clamps to MaxTTL configured on the issuer.
   int64 ttl_seconds = 3 [(buf.validate.field).int64.gte = 0];
-  repeated string scopes = 4;
+  repeated string scopes = 4 [
+    (buf.validate.field).repeated.max_items = 100,
+    (buf.validate.field).repeated.items.string.max_len = 255
+  ];
   // audience must include at least one plane the token is presented
   // to. Subset of {data, admin, iam, mcp}.
-  repeated string audience = 5 [(buf.validate.field).repeated.min_items = 1];
+  repeated string audience = 5 [
+    (buf.validate.field).repeated.min_items = 1,
+    (buf.validate.field).repeated.max_items = 100,
+    (buf.validate.field).repeated.items.string.max_len = 255
+  ];
   // rate_limit is the per-token request rate. Required: a request that sets
   // neither arm is refused. A cap is recommended for any token whose blast
   // radius matters: a leaked token capped at 60 rpm does far less harm
@@ -137,7 +144,10 @@ message APITokenServiceCreateRequest {
   // that does the job — `platform.capability-issuer` mints capabilities for any
   // tenant and can neither create tenants nor mint further tokens — over
   // `platform.admin`, whose leak is unbounded.
-  repeated string roles = 7;
+  repeated string roles = 7 [
+    (buf.validate.field).repeated.max_items = 100,
+    (buf.validate.field).repeated.items.string.max_len = 255
+  ];
 }
 
 message APITokenServiceCreateResponse {
@@ -151,7 +161,7 @@ message APITokenServiceRevokeRequest {
   // "tenants/{tenant}/apiTokens/{id}". The tenant segment is what lets the
   // handler authorise the crossing and then scope the query; a bare id could
   // do neither.
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 message APITokenServiceRevokeResponse {
@@ -160,11 +170,11 @@ message APITokenServiceRevokeResponse {
 
 message APITokenServiceListRequest {
   // Parent: "tenants/{tenant}".
-  string parent = 1 [(buf.validate.field).string.min_len = 1];
+  string parent = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   bool include_revoked = 2;
   bool include_expired = 3;
   int32 page_size = 4 [(buf.validate.field).int32.gte = 0];
-  string page_token = 5;
+  string page_token = 5 [(buf.validate.field).string.max_len = 8192];
 }
 
 message APITokenServiceListResponse {
@@ -182,7 +192,7 @@ message APITokenServiceGetSelfResponse {
 
 message APITokenServiceGetRequest {
   // "tenants/{tenant}/apiTokens/{id}".
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 message APITokenServiceGetResponse {
@@ -191,7 +201,7 @@ message APITokenServiceGetResponse {
 
 message APITokenServiceGetUsageRequest {
   // "tenants/{tenant}/apiTokens/{id}".
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 message APITokenServiceGetUsageResponse {

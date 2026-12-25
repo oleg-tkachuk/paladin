@@ -3365,39 +3365,38 @@ var File_paladin_admin_v1_types_proto protoreflect.FileDescriptor
 
 const file_paladin_admin_v1_types_proto_rawDesc = "" +
 	"\n" +
-	"\x1cpaladin/admin/v1/types.proto\x12\x10paladin.admin.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a paladin/common/v1/resource.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bbuf/validate/validate.proto\"6\n" +
-	"\x0fUnlimitedBudget\x12#\n" +
-	"\rcurrency_code\x18\x01 \x01(\tR\fcurrencyCode\"\xa2\n" +
+	"\x1cpaladin/admin/v1/types.proto\x12\x10paladin.admin.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a paladin/common/v1/resource.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bbuf/validate/validate.proto\"@\n" +
+	"\x0fUnlimitedBudget\x12-\n" +
+	"\rcurrency_code\x18\x01 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\fcurrencyCode\"\x99\v\n" +
+	"\x0eStorageBackend\x12\x1f\n" +
+	"\x04name\x18\x01 \x01(\tB\v\xe0A\b\xbaH\x05r\x03\x18\x80\bR\x04name\x12'\n" +
 	"\n" +
-	"\x0eStorageBackend\x12\x17\n" +
-	"\x04name\x18\x01 \x01(\tB\x03\xe0A\bR\x04name\x12\x1d\n" +
-	"\n" +
-	"backend_id\x18\x02 \x01(\tR\tbackendId\x12!\n" +
-	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\x121\n" +
-	"\x04kind\x18\x04 \x01(\x0e2\x1d.paladin.admin.v1.StorageKindR\x04kind\x12\x1a\n" +
-	"\bendpoint\x18\x05 \x01(\tR\bendpoint\x12'\n" +
-	"\x0fpublic_endpoint\x18\x06 \x01(\tR\x0epublicEndpoint\x12\x16\n" +
-	"\x06region\x18\a \x01(\tR\x06region\x12(\n" +
-	"\x10force_path_style\x18\b \x01(\bR\x0eforcePathStyle\x124\n" +
-	"\x16credentials_secret_ref\x18\t \x01(\tR\x14credentialsSecretRef\x128\n" +
+	"backend_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\tbackendId\x12+\n" +
+	"\fdisplay_name\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\vdisplayName\x121\n" +
+	"\x04kind\x18\x04 \x01(\x0e2\x1d.paladin.admin.v1.StorageKindR\x04kind\x12$\n" +
+	"\bendpoint\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x10R\bendpoint\x121\n" +
+	"\x0fpublic_endpoint\x18\x06 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x10R\x0epublicEndpoint\x12 \n" +
+	"\x06region\x18\a \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\x06region\x12(\n" +
+	"\x10force_path_style\x18\b \x01(\bR\x0eforcePathStyle\x12>\n" +
+	"\x16credentials_secret_ref\x18\t \x01(\tB\b\xbaH\x05r\x03\x18\x80\x10R\x14credentialsSecretRef\x128\n" +
 	"\x03sse\x18\n" +
 	" \x01(\v2&.paladin.admin.v1.ServerSideEncryptionR\x03sse\x12;\n" +
-	"\x06events\x18\v \x01(\v2#.paladin.admin.v1.EventSourceConfigR\x06events\x12!\n" +
-	"\fcedar_policy\x18\f \x01(\tR\vcedarPolicy\x12.\n" +
+	"\x06events\x18\v \x01(\v2#.paladin.admin.v1.EventSourceConfigR\x06events\x12,\n" +
+	"\fcedar_policy\x18\f \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x10R\vcedarPolicy\x12.\n" +
 	"\x10resource_version\x18\r \x01(\tB\x03\xe0A\x03R\x0fresourceVersion\x12>\n" +
 	"\n" +
 	"created_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\tcreatedAt\x12>\n" +
 	"\n" +
 	"updated_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\tupdatedAt\x12\x18\n" +
-	"\aenabled\x18\x10 \x01(\bR\aenabled\x12E\n" +
-	"\x1fprevious_credentials_secret_ref\x18\x11 \x01(\tR\x1cpreviousCredentialsSecretRef\x12h\n" +
+	"\aenabled\x18\x10 \x01(\bR\aenabled\x12O\n" +
+	"\x1fprevious_credentials_secret_ref\x18\x11 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x10R\x1cpreviousCredentialsSecretRef\x12h\n" +
 	" previous_credentials_valid_until\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x1dpreviousCredentialsValidUntil\x12\x1b\n" +
-	"\tread_only\x18\x13 \x01(\bR\breadOnly\x12#\n" +
-	"\rhealth_status\x18\x14 \x01(\tR\fhealthStatus\x12%\n" +
-	"\x0ehealth_message\x18\x15 \x01(\tR\rhealthMessage\x12K\n" +
+	"\tread_only\x18\x13 \x01(\bR\breadOnly\x12-\n" +
+	"\rhealth_status\x18\x14 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\fhealthStatus\x12/\n" +
+	"\x0ehealth_message\x18\x15 \x01(\tB\b\xbaH\x05r\x03\x18\x80 R\rhealthMessage\x12K\n" +
 	"\x11health_checked_at\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x0fhealthCheckedAt\x12 \n" +
-	"\vmaintenance\x18\x17 \x01(\bR\vmaintenance\x12\x1a\n" +
-	"\bprovider\x18\x18 \x01(\tR\bprovider\x12H\n" +
+	"\vmaintenance\x18\x17 \x01(\bR\vmaintenance\x12$\n" +
+	"\bprovider\x18\x18 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\bprovider\x12H\n" +
 	"\bfeatures\x18\x19 \x03(\v2'.paladin.admin.v1.StorageFeatureSupportB\x03\xe0A\x03R\bfeatures\x12Q\n" +
 	"\rcompatibility\x18\x1a \x01(\x0e2&.paladin.admin.v1.StorageCompatibilityB\x03\xe0A\x03R\rcompatibility\x12\x1f\n" +
 	"\bdeclared\x18\x1b \x01(\bB\x03\xe0A\x03R\bdeclared\"\x9a\x02\n" +
@@ -3408,61 +3407,61 @@ const file_paladin_admin_v1_types_proto_rawDesc = "" +
 	"\aenables\x18\x04 \x01(\tR\aenables\x12\x18\n" +
 	"\amessage\x18\x05 \x01(\tR\amessage\x129\n" +
 	"\n" +
-	"checked_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcheckedAt\"\\\n" +
+	"checked_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcheckedAt\"f\n" +
 	"\x14ServerSideEncryption\x12-\n" +
-	"\x04type\x18\x01 \x01(\x0e2\x19.paladin.admin.v1.SseTypeR\x04type\x12\x15\n" +
-	"\x06key_id\x18\x02 \x01(\tR\x05keyId\"\xc1\x01\n" +
+	"\x04type\x18\x01 \x01(\x0e2\x19.paladin.admin.v1.SseTypeR\x04type\x12\x1f\n" +
+	"\x06key_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\x05keyId\"\xcb\x01\n" +
 	"\x11EventSourceConfig\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x125\n" +
-	"\x06target\x18\x02 \x01(\x0e2\x1d.paladin.admin.v1.EventTargetR\x06target\x12\x1b\n" +
-	"\tqueue_url\x18\x03 \x01(\tR\bqueueUrl\x12>\n" +
-	"\rpoll_interval\x18\x04 \x01(\v2\x19.google.protobuf.DurationR\fpollInterval\"\xd9\b\n" +
-	"\x06Bucket\x12\x17\n" +
-	"\x04name\x18\x01 \x01(\tB\x03\xe0A\bR\x04name\x12\"\n" +
+	"\x06target\x18\x02 \x01(\x0e2\x1d.paladin.admin.v1.EventTargetR\x06target\x12%\n" +
+	"\tqueue_url\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x10R\bqueueUrl\x12>\n" +
+	"\rpoll_interval\x18\x04 \x01(\v2\x19.google.protobuf.DurationR\fpollInterval\"\xd0\t\n" +
+	"\x06Bucket\x12\x1f\n" +
+	"\x04name\x18\x01 \x01(\tB\v\xe0A\b\xbaH\x05r\x03\x18\x80\bR\x04name\x12*\n" +
 	"\n" +
-	"backend_id\x18\x02 \x01(\tB\x03\xe0A\x05R\tbackendId\x12 \n" +
-	"\tbucket_id\x18\x03 \x01(\tB\x03\xe0A\x05R\bbucketId\x12!\n" +
-	"\fdisplay_name\x18\x04 \x01(\tR\vdisplayName\x12\x16\n" +
-	"\x06region\x18\x05 \x01(\tR\x06region\x12&\n" +
-	"\x0fowner_tenant_id\x18\x06 \x01(\tR\rownerTenantId\x12!\n" +
-	"\fcedar_policy\x18\a \x01(\tR\vcedarPolicy\x12E\n" +
-	"\vconstraints\x18\b \x01(\v2#.paladin.admin.v1.BucketConstraintsR\vconstraints\x12H\n" +
-	"\x0flifecycle_rules\x18\t \x03(\v2\x1f.paladin.admin.v1.LifecycleRuleR\x0elifecycleRules\x12C\n" +
+	"backend_id\x18\x02 \x01(\tB\v\xe0A\x05\xbaH\x05r\x03\x18\xff\x01R\tbackendId\x12(\n" +
+	"\tbucket_id\x18\x03 \x01(\tB\v\xe0A\x05\xbaH\x05r\x03\x18\xff\x01R\bbucketId\x12+\n" +
+	"\fdisplay_name\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\vdisplayName\x12 \n" +
+	"\x06region\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\x06region\x120\n" +
+	"\x0fowner_tenant_id\x18\x06 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\rownerTenantId\x12,\n" +
+	"\fcedar_policy\x18\a \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x10R\vcedarPolicy\x12E\n" +
+	"\vconstraints\x18\b \x01(\v2#.paladin.admin.v1.BucketConstraintsR\vconstraints\x12S\n" +
+	"\x0flifecycle_rules\x18\t \x03(\v2\x1f.paladin.admin.v1.LifecycleRuleB\t\xbaH\x06\x92\x01\x03\x10\xe8\aR\x0elifecycleRules\x12C\n" +
 	"\vobject_lock\x18\n" +
 	" \x01(\v2\".paladin.admin.v1.ObjectLockConfigR\n" +
 	"objectLock\x12B\n" +
 	"\n" +
 	"versioning\x18\v \x01(\v2\".paladin.admin.v1.BucketVersioningR\n" +
 	"versioning\x12E\n" +
-	"\vreplication\x18\f \x01(\v2#.paladin.admin.v1.BucketReplicationR\vreplication\x12<\n" +
-	"\x06labels\x18\r \x03(\v2$.paladin.admin.v1.Bucket.LabelsEntryR\x06labels\x12.\n" +
+	"\vreplication\x18\f \x01(\v2#.paladin.admin.v1.BucketReplicationR\vreplication\x12U\n" +
+	"\x06labels\x18\r \x03(\v2$.paladin.admin.v1.Bucket.LabelsEntryB\x17\xbaH\x14\x9a\x01\x11\x10\x80\x02\"\x05r\x03\x18\xff\x01*\x05r\x03\x18\x80 R\x06labels\x12.\n" +
 	"\x10resource_version\x18\x0e \x01(\tB\x03\xe0A\x03R\x0fresourceVersion\x12>\n" +
 	"\n" +
 	"created_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\tcreatedAt\x12>\n" +
 	"\n" +
-	"updated_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\tupdatedAt\x12'\n" +
-	"\x0fprovision_state\x18\x11 \x01(\tR\x0eprovisionState\x12$\n" +
+	"updated_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\tupdatedAt\x121\n" +
+	"\x0fprovision_state\x18\x11 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\x0eprovisionState\x12$\n" +
 	"\vpublic_read\x18\x12 \x01(\bB\x03\xe0A\x05R\n" +
-	"publicRead\x12+\n" +
-	"\x0fpublic_base_url\x18\x13 \x01(\tB\x03\xe0A\x05R\rpublicBaseUrl\x121\n" +
+	"publicRead\x123\n" +
+	"\x0fpublic_base_url\x18\x13 \x01(\tB\v\xe0A\x05\xbaH\x05r\x03\x18\x80\x10R\rpublicBaseUrl\x121\n" +
 	"\x12created_on_backend\x18\x14 \x01(\bB\x03\xe0A\x03R\x10createdOnBackend\x121\n" +
 	"\x12granted_tenant_ids\x18\x15 \x03(\tB\x03\xe0A\x03R\x10grantedTenantIds\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xef\x03\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x80\x04\n" +
 	"\x11BucketConstraints\x121\n" +
 	"\x15max_object_size_bytes\x18\x01 \x01(\x03R\x12maxObjectSizeBytes\x12-\n" +
 	"\x13min_part_size_bytes\x18\x02 \x01(\x03R\x10minPartSizeBytes\x12-\n" +
 	"\x13max_part_size_bytes\x18\x03 \x01(\x03R\x10maxPartSizeBytes\x12\x1b\n" +
-	"\tmax_parts\x18\x04 \x01(\x05R\bmaxParts\x122\n" +
-	"\x15allowed_content_types\x18\x05 \x03(\tR\x13allowedContentTypes\x12H\n" +
+	"\tmax_parts\x18\x04 \x01(\x05R\bmaxParts\x12C\n" +
+	"\x15allowed_content_types\x18\x05 \x03(\tB\x0f\xbaH\f\x92\x01\t\x10d\"\x05r\x03\x18\xff\x01R\x13allowedContentTypes\x12H\n" +
 	"\x13max_presign_put_ttl\x18\x06 \x01(\v2\x19.google.protobuf.DurationR\x10maxPresignPutTtl\x12H\n" +
 	"\x13max_presign_get_ttl\x18\a \x01(\v2\x19.google.protobuf.DurationR\x10maxPresignGetTtl\x12d\n" +
-	"\x1brequired_checksum_algorithm\x18\b \x01(\x0e2$.paladin.common.v1.ChecksumAlgorithmR\x19requiredChecksumAlgorithm\"\xd3\x02\n" +
-	"\rLifecycleRule\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
-	"\aenabled\x18\x02 \x01(\bR\aenabled\x12\x14\n" +
-	"\x05match\x18\x03 \x01(\tR\x05match\x12G\n" +
+	"\x1brequired_checksum_algorithm\x18\b \x01(\x0e2$.paladin.common.v1.ChecksumAlgorithmR\x19requiredChecksumAlgorithm\"\xe8\x02\n" +
+	"\rLifecycleRule\x12\x18\n" +
+	"\x02id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\x02id\x12\x18\n" +
+	"\aenabled\x18\x02 \x01(\bR\aenabled\x12\x1f\n" +
+	"\x05match\x18\x03 \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x01R\x05match\x12G\n" +
 	"\n" +
 	"transition\x18\x04 \x01(\v2%.paladin.admin.v1.LifecycleTransitionH\x00R\n" +
 	"transition\x12G\n" +
@@ -3470,10 +3469,10 @@ const file_paladin_admin_v1_types_proto_rawDesc = "" +
 	"expiration\x18\x05 \x01(\v2%.paladin.admin.v1.LifecycleExpirationH\x00R\n" +
 	"expiration\x12f\n" +
 	"\x15noncurrent_expiration\x18\x06 \x01(\v2/.paladin.admin.v1.LifecycleNoncurrentExpirationH\x00R\x14noncurrentExpirationB\b\n" +
-	"\x06action\"k\n" +
+	"\x06action\"u\n" +
 	"\x13LifecycleTransition\x12/\n" +
-	"\x05after\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\x05after\x12#\n" +
-	"\rstorage_class\x18\x02 \x01(\tR\fstorageClass\"F\n" +
+	"\x05after\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\x05after\x12-\n" +
+	"\rstorage_class\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\fstorageClass\"F\n" +
 	"\x13LifecycleExpiration\x12/\n" +
 	"\x05after\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\x05after\"q\n" +
 	"\x1dLifecycleNoncurrentExpiration\x12/\n" +
@@ -3486,43 +3485,43 @@ const file_paladin_admin_v1_types_proto_rawDesc = "" +
 	"\x11default_retention\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\x10defaultRetention\"^\n" +
 	"\x10BucketVersioning\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x120\n" +
-	"\x14keep_deletes_forever\x18\x02 \x01(\bR\x12keepDeletesForever\"t\n" +
+	"\x14keep_deletes_forever\x18\x02 \x01(\bR\x12keepDeletesForever\"\x89\x01\n" +
 	"\x11BucketReplication\x12\x18\n" +
-	"\aenabled\x18\x01 \x01(\bR\aenabled\x12-\n" +
-	"\x12destination_bucket\x18\x02 \x01(\tR\x11destinationBucket\x12\x16\n" +
-	"\x06filter\x18\x03 \x01(\tR\x06filter\"\xc3\x05\n" +
-	"\x06Tenant\x12\x17\n" +
-	"\x04name\x18\x01 \x01(\tB\x03\xe0A\bR\x04name\x12 \n" +
-	"\ttenant_id\x18\x02 \x01(\tB\x03\xe0A\x05R\btenantId\x12!\n" +
-	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\x12<\n" +
-	"\x06labels\x18\x04 \x03(\v2$.paladin.admin.v1.Tenant.LabelsEntryR\x06labels\x124\n" +
-	"\x16inherited_cedar_policy\x18\x05 \x01(\tR\x14inheritedCedarPolicy\x12.\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\x127\n" +
+	"\x12destination_bucket\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\x11destinationBucket\x12!\n" +
+	"\x06filter\x18\x03 \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x01R\x06filter\"\x91\x06\n" +
+	"\x06Tenant\x12\x1f\n" +
+	"\x04name\x18\x01 \x01(\tB\v\xe0A\b\xbaH\x05r\x03\x18\x80\bR\x04name\x12(\n" +
+	"\ttenant_id\x18\x02 \x01(\tB\v\xe0A\x05\xbaH\x05r\x03\x18\xff\x01R\btenantId\x12+\n" +
+	"\fdisplay_name\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\vdisplayName\x12U\n" +
+	"\x06labels\x18\x04 \x03(\v2$.paladin.admin.v1.Tenant.LabelsEntryB\x17\xbaH\x14\x9a\x01\x11\x10\x80\x02\"\x05r\x03\x18\xff\x01*\x05r\x03\x18\x80 R\x06labels\x12?\n" +
+	"\x16inherited_cedar_policy\x18\x05 \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x10R\x14inheritedCedarPolicy\x12.\n" +
 	"\x10resource_version\x18\x06 \x01(\tB\x03\xe0A\x03R\x0fresourceVersion\x12>\n" +
 	"\n" +
 	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\tcreatedAt\x12>\n" +
 	"\n" +
-	"updated_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\tupdatedAt\x12\x17\n" +
-	"\x04slug\x18\t \x01(\tB\x03\xe0A\x05R\x04slug\x12>\n" +
+	"updated_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\tupdatedAt\x12\x1f\n" +
+	"\x04slug\x18\t \x01(\tB\v\xe0A\x05\xbaH\x05r\x03\x18\xff\x01R\x04slug\x12>\n" +
 	"\n" +
 	"deleted_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\tdeletedAt\x12*\n" +
-	"\x0edefault_bucket\x18\v \x01(\tB\x03\xe0A\x03R\rdefaultBucket\x12*\n" +
-	"\x0estorage_layout\x18\f \x01(\tB\x03\xe0A\x05R\rstorageLayout\x12K\n" +
+	"\x0edefault_bucket\x18\v \x01(\tB\x03\xe0A\x03R\rdefaultBucket\x122\n" +
+	"\x0estorage_layout\x18\f \x01(\tB\v\xe0A\x05\xbaH\x05r\x03\x18\xff\x01R\rstorageLayout\x12K\n" +
 	"\x11purge_eligible_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x0fpurgeEligibleAt\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xb6\x05\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xf5\x05\n" +
 	"\n" +
-	"Collection\x12\x17\n" +
-	"\x04name\x18\x01 \x01(\tB\x03\xe0A\bR\x04name\x12 \n" +
-	"\ttenant_id\x18\x02 \x01(\tB\x03\xe0A\x05R\btenantId\x12#\n" +
+	"Collection\x12\x1f\n" +
+	"\x04name\x18\x01 \x01(\tB\v\xe0A\b\xbaH\x05r\x03\x18\x80\bR\x04name\x12(\n" +
+	"\ttenant_id\x18\x02 \x01(\tB\v\xe0A\x05\xbaH\x05r\x03\x18\xff\x01R\btenantId\x12+\n" +
 	"\n" +
-	"collection\x18\x03 \x01(\tB\x03\xe0A\x05R\n" +
-	"collection\x12!\n" +
-	"\fdisplay_name\x18\x04 \x01(\tR\vdisplayName\x12\x16\n" +
-	"\x06bucket\x18\x05 \x01(\tR\x06bucket\x12J\n" +
-	"\x0fcompletion_mode\x18\x06 \x01(\x0e2!.paladin.common.v1.CompletionModeR\x0ecompletionMode\x12!\n" +
-	"\fcedar_policy\x18\a \x01(\tR\vcedarPolicy\x12E\n" +
+	"collection\x18\x03 \x01(\tB\v\xe0A\x05\xbaH\x05r\x03\x18\x80\bR\n" +
+	"collection\x12+\n" +
+	"\fdisplay_name\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\vdisplayName\x12 \n" +
+	"\x06bucket\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\x06bucket\x12J\n" +
+	"\x0fcompletion_mode\x18\x06 \x01(\x0e2!.paladin.common.v1.CompletionModeR\x0ecompletionMode\x12,\n" +
+	"\fcedar_policy\x18\a \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x10R\vcedarPolicy\x12E\n" +
 	"\vconstraints\x18\b \x01(\v2#.paladin.admin.v1.BucketConstraintsR\vconstraints\x12.\n" +
 	"\x10resource_version\x18\t \x01(\tB\x03\xe0A\x03R\x0fresourceVersion\x12>\n" +
 	"\n" +
@@ -3530,16 +3529,16 @@ const file_paladin_admin_v1_types_proto_rawDesc = "" +
 	" \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\tcreatedAt\x12>\n" +
 	"\n" +
 	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\tupdatedAt\x12?\n" +
-	"\x06access\x18\f \x01(\x0e2\".paladin.admin.v1.CollectionAccessB\x03\xe0A\x05R\x06access\x12(\n" +
-	"\rcache_control\x18\r \x01(\tB\x03\xe0A\x05R\fcacheControl\x12<\n" +
+	"\x06access\x18\f \x01(\x0e2\".paladin.admin.v1.CollectionAccessB\x03\xe0A\x05R\x06access\x120\n" +
+	"\rcache_control\x18\r \x01(\tB\v\xe0A\x05\xbaH\x05r\x03\x18\x80\bR\fcacheControl\x12<\n" +
 	"\x05usage\x18\x0e \x01(\v2!.paladin.admin.v1.CollectionUsageB\x03\xe0A\x03R\x05usage\"\x9d\x01\n" +
 	"\x0fCollectionUsage\x12!\n" +
 	"\fobject_count\x18\x01 \x01(\x03R\vobjectCount\x12\x1f\n" +
 	"\vtotal_bytes\x18\x02 \x01(\x03R\n" +
 	"totalBytes\x12F\n" +
-	"\x11last_committed_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x0flastCommittedAt\"\xdd\x04\n" +
-	"\x05Quota\x12\x17\n" +
-	"\x04name\x18\x01 \x01(\tB\x03\xe0A\bR\x04name\x124\n" +
+	"\x11last_committed_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x0flastCommittedAt\"\xe5\x04\n" +
+	"\x05Quota\x12\x1f\n" +
+	"\x04name\x18\x01 \x01(\tB\v\xe0A\b\xbaH\x05r\x03\x18\x80\bR\x04name\x124\n" +
 	"\x0fmax_total_bytes\x18\x02 \x01(\x03B\a\xbaH\x04\"\x02(\x00H\x00R\rmaxTotalBytes\x88\x01\x01\x126\n" +
 	"\x10max_object_count\x18\x03 \x01(\x03B\a\xbaH\x04\"\x02(\x00H\x01R\x0emaxObjectCount\x88\x01\x01\x127\n" +
 	"\x11max_bytes_per_day\x18\x04 \x01(\x03B\a\xbaH\x04\"\x02(\x00H\x02R\x0emaxBytesPerDay\x88\x01\x01\x12;\n" +
@@ -3587,11 +3586,11 @@ const file_paladin_admin_v1_types_proto_rawDesc = "" +
 	"user_agent\x18\x0f \x01(\tR\tuserAgent\x12!\n" +
 	"\frequest_json\x18\x10 \x01(\fR\vrequestJson\x12*\n" +
 	"\x11state_before_json\x18\x11 \x01(\fR\x0fstateBeforeJson\x12(\n" +
-	"\x10state_after_json\x18\x12 \x01(\fR\x0estateAfterJson\"\xde\x02\n" +
-	"\x11EventSubscription\x12\x17\n" +
-	"\x04name\x18\x01 \x01(\tB\x03\xe0A\bR\x04name\x12\x1b\n" +
-	"\ttenant_id\x18\x02 \x01(\tR\btenantId\x12\x16\n" +
-	"\x06filter\x18\x03 \x01(\tR\x06filter\x12/\n" +
+	"\x10state_after_json\x18\x12 \x01(\fR\x0estateAfterJson\"\xfb\x02\n" +
+	"\x11EventSubscription\x12\x1f\n" +
+	"\x04name\x18\x01 \x01(\tB\v\xe0A\b\xbaH\x05r\x03\x18\x80\bR\x04name\x12%\n" +
+	"\ttenant_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\btenantId\x12!\n" +
+	"\x06filter\x18\x03 \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x01R\x06filter\x12/\n" +
 	"\x04sink\x18\x04 \x01(\v2\x1b.paladin.admin.v1.EventSinkR\x04sink\x12\x1a\n" +
 	"\bdisabled\x18\x05 \x01(\bR\bdisabled\x12.\n" +
 	"\x10resource_version\x18\x06 \x01(\tB\x03\xe0A\x03R\x0fresourceVersion\x12>\n" +
@@ -3605,39 +3604,39 @@ const file_paladin_admin_v1_types_proto_rawDesc = "" +
 	"\x03sqs\x18\x03 \x01(\v2\x19.paladin.admin.v1.SqsSinkH\x00R\x03sqs\x120\n" +
 	"\x04nats\x18\x04 \x01(\v2\x1a.paladin.admin.v1.NatsSinkH\x00R\x04nats\x12<\n" +
 	"\brabbitmq\x18\x05 \x01(\v2\x1e.paladin.admin.v1.RabbitMqSinkH\x00R\brabbitmqB\b\n" +
-	"\x06target\"\x85\x01\n" +
-	"\bHttpSink\x12\x10\n" +
-	"\x03url\x18\x01 \x01(\tR\x03url\x12,\n" +
-	"\x12signing_secret_ref\x18\x02 \x01(\tR\x10signingSecretRef\x12!\n" +
-	"\fmax_attempts\x18\x03 \x01(\x05R\vmaxAttempts\x12\x16\n" +
-	"\x06format\x18\x04 \x01(\tR\x06format\"\xc5\x02\n" +
-	"\tKafkaSink\x12\x18\n" +
-	"\abrokers\x18\x01 \x01(\tR\abrokers\x12\x14\n" +
-	"\x05topic\x18\x02 \x01(\tR\x05topic\x12%\n" +
-	"\x0esasl_mechanism\x18\x03 \x01(\tR\rsaslMechanism\x12#\n" +
-	"\rsasl_username\x18\x04 \x01(\tR\fsaslUsername\x12(\n" +
-	"\rsasl_password\x18\x05 \x01(\tB\x03\x80\x01\x01R\fsaslPassword\x12\x1f\n" +
+	"\x06target\"\xa3\x01\n" +
+	"\bHttpSink\x12\x1a\n" +
+	"\x03url\x18\x01 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x10R\x03url\x126\n" +
+	"\x12signing_secret_ref\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x10R\x10signingSecretRef\x12!\n" +
+	"\fmax_attempts\x18\x03 \x01(\x05R\vmaxAttempts\x12 \n" +
+	"\x06format\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\x06format\"\x94\x03\n" +
+	"\tKafkaSink\x12\"\n" +
+	"\abrokers\x18\x01 \x01(\tB\b\xbaH\x05r\x03\x18\x80@R\abrokers\x12\x1e\n" +
+	"\x05topic\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\x05topic\x12/\n" +
+	"\x0esasl_mechanism\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\rsaslMechanism\x12-\n" +
+	"\rsasl_username\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\fsaslUsername\x120\n" +
+	"\rsasl_password\x18\x05 \x01(\tB\v\xbaH\x05r\x03\x18\x80\x10\x80\x01\x01R\fsaslPassword\x12\x1f\n" +
 	"\vtls_enabled\x18\x06 \x01(\bR\n" +
-	"tlsEnabled\x12&\n" +
-	"\x0ftls_client_cert\x18\a \x01(\tR\rtlsClientCert\x12)\n" +
-	"\x0etls_client_key\x18\b \x01(\tB\x03\x80\x01\x01R\ftlsClientKey\x12\x1e\n" +
-	"\vtls_ca_cert\x18\t \x01(\tR\ttlsCaCert\"Y\n" +
-	"\aSqsSink\x12\x1b\n" +
-	"\tqueue_url\x18\x01 \x01(\tR\bqueueUrl\x12\x16\n" +
-	"\x06region\x18\x02 \x01(\tR\x06region\x12\x19\n" +
-	"\brole_arn\x18\x03 \x01(\tR\aroleArn\"\xd5\x01\n" +
-	"\fRabbitMqSink\x12\x15\n" +
-	"\x03url\x18\x01 \x01(\tB\x03\x80\x01\x01R\x03url\x12\x1a\n" +
-	"\bexchange\x18\x02 \x01(\tR\bexchange\x12\x1f\n" +
-	"\vrouting_key\x18\x03 \x01(\tR\n" +
-	"routingKey\x12&\n" +
-	"\x0ftls_client_cert\x18\x04 \x01(\tR\rtlsClientCert\x12)\n" +
-	"\x0etls_client_key\x18\x05 \x01(\tB\x03\x80\x01\x01R\ftlsClientKey\x12\x1e\n" +
-	"\vtls_ca_cert\x18\x06 \x01(\tR\ttlsCaCert\"}\n" +
-	"\bNatsSink\x12\x10\n" +
-	"\x03url\x18\x01 \x01(\tR\x03url\x12\x18\n" +
-	"\asubject\x18\x02 \x01(\tR\asubject\x12'\n" +
-	"\x0fcredentials_ref\x18\x03 \x01(\tR\x0ecredentialsRef\x12\x1c\n" +
+	"tlsEnabled\x121\n" +
+	"\x0ftls_client_cert\x18\a \x01(\tB\t\xbaH\x06r\x04\x18\x80\x80\x04R\rtlsClientCert\x122\n" +
+	"\x0etls_client_key\x18\b \x01(\tB\f\xbaH\x06r\x04\x18\x80\x80\x04\x80\x01\x01R\ftlsClientKey\x12)\n" +
+	"\vtls_ca_cert\x18\t \x01(\tB\t\xbaH\x06r\x04\x18\x80\x80\x04R\ttlsCaCert\"w\n" +
+	"\aSqsSink\x12%\n" +
+	"\tqueue_url\x18\x01 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x10R\bqueueUrl\x12 \n" +
+	"\x06region\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\x06region\x12#\n" +
+	"\brole_arn\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x10R\aroleArn\"\x90\x02\n" +
+	"\fRabbitMqSink\x12\x1d\n" +
+	"\x03url\x18\x01 \x01(\tB\v\xbaH\x05r\x03\x18\x80\x10\x80\x01\x01R\x03url\x12$\n" +
+	"\bexchange\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\bexchange\x12)\n" +
+	"\vrouting_key\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\n" +
+	"routingKey\x121\n" +
+	"\x0ftls_client_cert\x18\x04 \x01(\tB\t\xbaH\x06r\x04\x18\x80\x80\x04R\rtlsClientCert\x122\n" +
+	"\x0etls_client_key\x18\x05 \x01(\tB\f\xbaH\x06r\x04\x18\x80\x80\x04\x80\x01\x01R\ftlsClientKey\x12)\n" +
+	"\vtls_ca_cert\x18\x06 \x01(\tB\t\xbaH\x06r\x04\x18\x80\x80\x04R\ttlsCaCert\"\x9b\x01\n" +
+	"\bNatsSink\x12\x1a\n" +
+	"\x03url\x18\x01 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x10R\x03url\x12\"\n" +
+	"\asubject\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\asubject\x121\n" +
+	"\x0fcredentials_ref\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x10R\x0ecredentialsRef\x12\x1c\n" +
 	"\tjetstream\x18\x04 \x01(\bR\tjetstream*\xb9\x02\n" +
 	"\x0eStorageFeature\x12\x1f\n" +
 	"\x1bSTORAGE_FEATURE_UNSPECIFIED\x10\x00\x12#\n" +

@@ -74,17 +74,20 @@ message Operation {
 message ObjectSelector {
   // Explicit object resource names. Capped at 100 for synchronous validation;
   // larger sets must use `filter`.
-  repeated string names = 1 [(buf.validate.field).repeated.max_items = 100];
+  repeated string names = 1 [
+    (buf.validate.field).repeated.max_items = 100,
+    (buf.validate.field).repeated.items.string.max_len = 1024
+  ];
   // CEL filter over the collection's objects, instead of `names`. It is
   // expanded when the batch is accepted into the objects it matches in the
   // state the batch acts on — live ones, or trashed ones for a restore — and
   // a selection larger than one batch takes is refused.
-  string filter = 2;
+  string filter = 2 [(buf.validate.field).string.max_bytes = 16384];
 }
 
 message BatchDeleteObjectsRequest {
   // Parent Collection: "tenants/{tenant_id}/collections/{ok}".
-  string parent = 1 [(buf.validate.field).string.min_len = 1];
+  string parent = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   ObjectSelector selector = 2 [(buf.validate.field).required = true];
   // Hard-delete the selected objects — storage bytes and row — instead of
   // moving them to the trash. Each object's lock is honoured exactly as
@@ -98,10 +101,10 @@ message BatchDeleteObjectsRequest {
 
 message BatchCopyObjectsRequest {
   // Source parent Collection.
-  string source_parent = 1 [(buf.validate.field).string.min_len = 1];
+  string source_parent = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   ObjectSelector selector = 2 [(buf.validate.field).required = true];
   // Destination Collection resource name.
-  string destination_collection = 3 [(buf.validate.field).string.min_len = 1];
+  string destination_collection = 3 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // Each copy is written at this prefix followed by its source's key; empty
   // keeps the source's key. A literal, not an expression. No longer than S3
   // allows a key to be.
@@ -109,14 +112,18 @@ message BatchCopyObjectsRequest {
 }
 
 message BatchRestoreObjectsRequest {
-  string parent = 1 [(buf.validate.field).string.min_len = 1];
+  string parent = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   ObjectSelector selector = 2 [(buf.validate.field).required = true];
 }
 
 message BatchUpdateTagsRequest {
-  string parent = 1 [(buf.validate.field).string.min_len = 1];
+  string parent = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   ObjectSelector selector = 2 [(buf.validate.field).required = true];
-  map<string, string> tags = 3;
+  map<string, string> tags = 3 [
+    (buf.validate.field).map.max_pairs = 256,
+    (buf.validate.field).map.keys.string.max_len = 255,
+    (buf.validate.field).map.values.string.max_len = 4096
+  ];
   // When true, replace the existing tag set wholesale — an empty `tags` then
   // clears the object's tags. When false (the default) the supplied keys are
   // merged in: keys the caller does not mention are left as they are.

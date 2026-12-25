@@ -1571,63 +1571,80 @@ var File_paladin_admin_v1_bucket_service_proto protoreflect.FileDescriptor
 
 const file_paladin_admin_v1_bucket_service_proto_rawDesc = "" +
 	"\n" +
-	"%paladin/admin/v1/bucket_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cpaladin/admin/v1/types.proto\x1a\"paladin/common/v1/pagination.proto\"\xe9\x01\n" +
-	"\x13CreateBucketRequest\x12\x1f\n" +
-	"\x06parent\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06parent\x12E\n" +
+	"%paladin/admin/v1/bucket_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cpaladin/admin/v1/types.proto\x1a\"paladin/common/v1/pagination.proto\"\xec\x01\n" +
+	"\x13CreateBucketRequest\x12\"\n" +
+	"\x06parent\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x06parent\x12E\n" +
 	"\tbucket_id\x18\x02 \x01(\tB(\xbaH%r#\x10\x03\x18?2\x1d^[a-z0-9][a-z0-9.-]*[a-z0-9]$R\bbucketId\x128\n" +
 	"\x06bucket\x18\x03 \x01(\v2\x18.paladin.admin.v1.BucketB\x06\xbaH\x03\xc8\x01\x01R\x06bucket\x120\n" +
-	"\x14provision_on_backend\x18\x04 \x01(\bR\x12provisionOnBackend\"/\n" +
-	"\x10GetBucketRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"\xdd\x01\n" +
-	"\x13UpdateBucketRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x122\n" +
-	"\x10resource_version\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fresourceVersion\x12C\n" +
+	"\x14provision_on_backend\x18\x04 \x01(\bR\x12provisionOnBackend\"2\n" +
+	"\x10GetBucketRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"\xe3\x01\n" +
+	"\x13UpdateBucketRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x125\n" +
+	"\x10resource_version\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x0fresourceVersion\x12C\n" +
 	"\vupdate_mask\x18\x03 \x01(\v2\x1a.google.protobuf.FieldMaskB\x06\xbaH\x03\xc8\x01\x01R\n" +
 	"updateMask\x120\n" +
-	"\x06bucket\x18\x04 \x01(\v2\x18.paladin.admin.v1.BucketR\x06bucket\"\xb7\x01\n" +
-	"\x13DeleteBucketRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x12)\n" +
-	"\x10resource_version\x18\x02 \x01(\tR\x0fresourceVersion\x12*\n" +
+	"\x06bucket\x18\x04 \x01(\v2\x18.paladin.admin.v1.BucketR\x06bucket\"\xc4\x01\n" +
+	"\x13DeleteBucketRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x123\n" +
+	"\x10resource_version\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\x0fresourceVersion\x12*\n" +
 	"\x11delete_on_backend\x18\x03 \x01(\bR\x0fdeleteOnBackend\x12,\n" +
 	"\x12skip_version_check\x18\x04 \x01(\bR\x10skipVersionCheck\"\x16\n" +
-	"\x14DeleteBucketResponse\"\xcb\x01\n" +
-	"\x12ListBucketsRequest\x12\x16\n" +
-	"\x06parent\x18\x01 \x01(\tR\x06parent\x122\n" +
-	"\x04page\x18\x02 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04page\x12\x16\n" +
-	"\x06filter\x18\x03 \x01(\tR\x06filter\x12&\n" +
-	"\x0fowner_tenant_id\x18\x04 \x01(\tR\rownerTenantId\x12)\n" +
-	"\x11used_by_tenant_id\x18\x05 \x01(\tR\x0eusedByTenantId\"~\n" +
+	"\x14DeleteBucketResponse\"\xf4\x01\n" +
+	"\x12ListBucketsRequest\x12 \n" +
+	"\x06parent\x18\x01 \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\x06parent\x122\n" +
+	"\x04page\x18\x02 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04page\x12!\n" +
+	"\x06filter\x18\x03 \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x01R\x06filter\x120\n" +
+	"\x0fowner_tenant_id\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\rownerTenantId\x123\n" +
+	"\x11used_by_tenant_id\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\x0eusedByTenantId\"~\n" +
 	"\x13ListBucketsResponse\x122\n" +
 	"\abuckets\x18\x01 \x03(\v2\x18.paladin.admin.v1.BucketR\abuckets\x123\n" +
-	"\x04page\x18\x02 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04page\"\x8c\x01\n" +
-	"\x16SetBucketPolicyRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x122\n" +
-	"\x10resource_version\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fresourceVersion\x12!\n" +
-	"\fcedar_policy\x18\x03 \x01(\tR\vcedarPolicy\"\xa2\x01\n" +
-	"\x18SetLifecycleRulesRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x122\n" +
-	"\x10resource_version\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fresourceVersion\x125\n" +
-	"\x05rules\x18\x03 \x03(\v2\x1f.paladin.admin.v1.LifecycleRuleR\x05rules\"\xab\x01\n" +
-	"\x14SetObjectLockRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x122\n" +
-	"\x10resource_version\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fresourceVersion\x12B\n" +
-	"\x06config\x18\x03 \x01(\v2\".paladin.admin.v1.ObjectLockConfigB\x06\xbaH\x03\xc8\x01\x01R\x06config\"\xb3\x01\n" +
-	"\x14SetVersioningRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x122\n" +
-	"\x10resource_version\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fresourceVersion\x12J\n" +
+	"\x04page\x18\x02 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04page\"\x9d\x01\n" +
+	"\x16SetBucketPolicyRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x125\n" +
+	"\x10resource_version\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x0fresourceVersion\x12,\n" +
+	"\fcedar_policy\x18\x03 \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x10R\vcedarPolicy\"\xb3\x01\n" +
+	"\x18SetLifecycleRulesRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x125\n" +
+	"\x10resource_version\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x0fresourceVersion\x12@\n" +
+	"\x05rules\x18\x03 \x03(\v2\x1f.paladin.admin.v1.LifecycleRuleB\t\xbaH\x06\x92\x01\x03\x10\xe8\aR\x05rules\"\xb1\x01\n" +
+	"\x14SetObjectLockRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x125\n" +
+	"\x10resource_version\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x0fresourceVersion\x12B\n" +
+	"\x06config\x18\x03 \x01(\v2\".paladin.admin.v1.ObjectLockConfigB\x06\xbaH\x03\xc8\x01\x01R\x06config\"\xb9\x01\n" +
+	"\x14SetVersioningRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x125\n" +
+	"\x10resource_version\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x0fresourceVersion\x12J\n" +
 	"\n" +
 	"versioning\x18\x03 \x01(\v2\".paladin.admin.v1.BucketVersioningB\x06\xbaH\x03\xc8\x01\x01R\n" +
-	"versioning\"\xb7\x01\n" +
-	"\x15SetReplicationRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x122\n" +
-	"\x10resource_version\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fresourceVersion\x12M\n" +
-	"\vreplication\x18\x03 \x01(\v2#.paladin.admin.v1.BucketReplicationB\x06\xbaH\x03\xc8\x01\x01R\vreplication\"|\n" +
+	"versioning\"\xbd\x01\n" +
+	"\x15SetReplicationRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x125\n" +
+	"\x10resource_version\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x0fresourceVersion\x12M\n" +
+	"\vreplication\x18\x03 \x01(\v2#.paladin.admin.v1.BucketReplicationB\x06\xbaH\x03\xc8\x01\x01R\vreplication\"\x82\x01\n" +
 	"\x0fReplicaLocation\x12%\n" +
-	"\ttenant_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\btenantId\x12'\n" +
+	"\ttenant_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\btenantId\x12*\n" +
 	"\n" +
-	"collection\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\n" +
-	"collection\x12\x19\n" +
-	"\x03key\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x03key\"\xa5\x02\n" +
+	"collection\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\n" +
+	"collection\x12\x1c\n" +
+	"\x03key\x18\x03 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01(\x80\bR\x03key\"\xa5\x02\n" +
 	"\rFailedReplica\x12=\n" +
 	"\blocation\x18\x01 \x01(\v2!.paladin.admin.v1.ReplicaLocationR\blocation\x12\x1a\n" +
 	"\battempts\x18\x02 \x01(\x05R\battempts\x12\x1d\n" +
@@ -1636,25 +1653,28 @@ const file_paladin_admin_v1_bucket_service_proto_rawDesc = "" +
 	"\x0fnext_attempt_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\rnextAttemptAt\x129\n" +
 	"\n" +
 	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1b\n" +
-	"\tin_flight\x18\x06 \x01(\bR\binFlight\"\xa1\x01\n" +
-	"\x19ListFailedReplicasRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x122\n" +
-	"\x04page\x18\x02 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04page\x12\x16\n" +
-	"\x06filter\x18\x03 \x01(\tR\x06filter\x12\x1b\n" +
-	"\ttenant_id\x18\x04 \x01(\tR\btenantId\"\x8e\x01\n" +
+	"\tin_flight\x18\x06 \x01(\bR\binFlight\"\xb9\x01\n" +
+	"\x19ListFailedReplicasRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x122\n" +
+	"\x04page\x18\x02 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04page\x12!\n" +
+	"\x06filter\x18\x03 \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x01R\x06filter\x12%\n" +
+	"\ttenant_id\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\btenantId\"\x8e\x01\n" +
 	"\x1aListFailedReplicasResponse\x12;\n" +
 	"\breplicas\x18\x01 \x03(\v2\x1f.paladin.admin.v1.FailedReplicaR\breplicas\x123\n" +
-	"\x04page\x18\x02 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04page\"\xaf\x01\n" +
-	"\x16RedriveReplicasRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x12=\n" +
+	"\x04page\x18\x02 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04page\"\xb2\x01\n" +
+	"\x16RedriveReplicasRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x12=\n" +
 	"\areplica\x18\x02 \x01(\v2!.paladin.admin.v1.ReplicaLocationH\x00R\areplica\x12(\n" +
 	"\n" +
 	"all_failed\x18\x03 \x01(\bB\a\xbaH\x04j\x02\b\x01H\x00R\tallFailedB\x0f\n" +
 	"\x06target\x12\x05\xbaH\x02\b\x01\"5\n" +
 	"\x17RedriveReplicasResponse\x12\x1a\n" +
-	"\bredriven\x18\x01 \x01(\x03R\bredriven\"s\n" +
-	"\x1cListAccessibleBucketsRequest\x12\x1f\n" +
-	"\x06tenant\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06tenant\x122\n" +
+	"\bredriven\x18\x01 \x01(\x03R\bredriven\"v\n" +
+	"\x1cListAccessibleBucketsRequest\x12\"\n" +
+	"\x06tenant\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x06tenant\x122\n" +
 	"\x04page\x18\x02 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04page\"\x9c\x01\n" +
 	"\vBucketGrant\x12\x16\n" +
 	"\x06bucket\x18\x01 \x01(\tR\x06bucket\x12\x1b\n" +
@@ -1662,16 +1682,19 @@ const file_paladin_admin_v1_bucket_service_proto_rawDesc = "" +
 	"\n" +
 	"granted_by\x18\x03 \x01(\tR\tgrantedBy\x129\n" +
 	"\n" +
-	"granted_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tgrantedAt\"X\n" +
-	"\x12GrantBucketRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x12%\n" +
-	"\ttenant_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\btenantId\"^\n" +
-	"\x18RevokeBucketGrantRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x12%\n" +
+	"granted_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tgrantedAt\"[\n" +
+	"\x12GrantBucketRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x12%\n" +
+	"\ttenant_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\btenantId\"a\n" +
+	"\x18RevokeBucketGrantRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x12%\n" +
 	"\ttenant_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\btenantId\"\x1b\n" +
-	"\x19RevokeBucketGrantResponse\"6\n" +
-	"\x17ListBucketGrantsRequest\x12\x1b\n" +
-	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"Q\n" +
+	"\x19RevokeBucketGrantResponse\"9\n" +
+	"\x17ListBucketGrantsRequest\x12\x1e\n" +
+	"\x04name\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"Q\n" +
 	"\x18ListBucketGrantsResponse\x125\n" +
 	"\x06grants\x18\x01 \x03(\v2\x1d.paladin.admin.v1.BucketGrantR\x06grants2\xa5\f\n" +
 	"\rBucketService\x12O\n" +

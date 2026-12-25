@@ -28,7 +28,7 @@ from paladin.admin.v1 import types_pb2 as paladin_dot_admin_dot_v1_dot_types__pb
 from paladin.common.v1 import pagination_pb2 as paladin_dot_common_dot_v1_dot_pagination__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n1paladin/admin/v1/event_subscription_service.proto\x12\x10paladin.admin.v1\x1a\x1b\x62uf/validate/validate.proto\x1a google/protobuf/field_mask.proto\x1a\x1cpaladin/admin/v1/types.proto\x1a\"paladin/common/v1/pagination.proto\"w\n\x19\x43reateSubscriptionRequest\x12\x17\n\x06parent\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\x12\x41\n\x0csubscription\x18\x02 \x01(\x0b\x32#.paladin.admin.v1.EventSubscriptionB\x06\xbaH\x03\xc8\x01\x01\"/\n\x16GetSubscriptionRequest\x12\x15\n\x04name\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\"\xc9\x01\n\x19UpdateSubscriptionRequest\x12\x15\n\x04name\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\x12!\n\x10resource_version\x18\x02 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\x12\x37\n\x0bupdate_mask\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.FieldMaskB\x06\xbaH\x03\xc8\x01\x01\x12\x39\n\x0csubscription\x18\x04 \x01(\x0b\x32#.paladin.admin.v1.EventSubscription\"U\n\x19\x44\x65leteSubscriptionRequest\x12\x15\n\x04name\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\x12!\n\x10resource_version\x18\x02 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\"\x1c\n\x1a\x44\x65leteSubscriptionResponse\"X\n\x18ListSubscriptionsRequest\x12\x0e\n\x06parent\x18\x01 \x01(\t\x12,\n\x04page\x18\x02 \x01(\x0b\x32\x1e.paladin.common.v1.PageRequest\"\x86\x01\n\x19ListSubscriptionsResponse\x12:\n\rsubscriptions\x18\x01 \x03(\x0b\x32#.paladin.admin.v1.EventSubscription\x12-\n\x04page\x18\x02 \x01(\x0b\x32\x1f.paladin.common.v1.PageResponse\"0\n\x17TestSubscriptionRequest\x12\x15\n\x04name\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\"Y\n\x18TestSubscriptionResponse\x12\x11\n\tdelivered\x18\x01 \x01(\x08\x12\x13\n\x0bstatus_code\x18\x02 \x01(\x05\x12\x15\n\rerror_message\x18\x03 \x01(\t\"7\n\x1eRedriveFailedDeliveriesRequest\x12\x15\n\x04name\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01\"3\n\x1fRedriveFailedDeliveriesResponse\x12\x10\n\x08requeued\x18\x01 \x01(\x03\x32\xb0\x06\n\x18\x45ventSubscriptionService\x12\x66\n\x12\x43reateSubscription\x12+.paladin.admin.v1.CreateSubscriptionRequest\x1a#.paladin.admin.v1.EventSubscription\x12\x65\n\x0fGetSubscription\x12(.paladin.admin.v1.GetSubscriptionRequest\x1a#.paladin.admin.v1.EventSubscription\"\x03\x90\x02\x01\x12k\n\x12UpdateSubscription\x12+.paladin.admin.v1.UpdateSubscriptionRequest\x1a#.paladin.admin.v1.EventSubscription\"\x03\x90\x02\x02\x12t\n\x12\x44\x65leteSubscription\x12+.paladin.admin.v1.DeleteSubscriptionRequest\x1a,.paladin.admin.v1.DeleteSubscriptionResponse\"\x03\x90\x02\x02\x12q\n\x11ListSubscriptions\x12*.paladin.admin.v1.ListSubscriptionsRequest\x1a+.paladin.admin.v1.ListSubscriptionsResponse\"\x03\x90\x02\x01\x12i\n\x10TestSubscription\x12).paladin.admin.v1.TestSubscriptionRequest\x1a*.paladin.admin.v1.TestSubscriptionResponse\x12\x83\x01\n\x17RedriveFailedDeliveries\x12\x30.paladin.admin.v1.RedriveFailedDeliveriesRequest\x1a\x31.paladin.admin.v1.RedriveFailedDeliveriesResponse\"\x03\x90\x02\x02\x42LZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n1paladin/admin/v1/event_subscription_service.proto\x12\x10paladin.admin.v1\x1a\x1b\x62uf/validate/validate.proto\x1a google/protobuf/field_mask.proto\x1a\x1cpaladin/admin/v1/types.proto\x1a\"paladin/common/v1/pagination.proto\"z\n\x19\x43reateSubscriptionRequest\x12\x1a\n\x06parent\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12\x41\n\x0csubscription\x18\x02 \x01(\x0b\x32#.paladin.admin.v1.EventSubscriptionB\x06\xbaH\x03\xc8\x01\x01\"2\n\x16GetSubscriptionRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\"\xcf\x01\n\x19UpdateSubscriptionRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12$\n\x10resource_version\x18\x02 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\xff\x01\x12\x37\n\x0bupdate_mask\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.FieldMaskB\x06\xbaH\x03\xc8\x01\x01\x12\x39\n\x0csubscription\x18\x04 \x01(\x0b\x32#.paladin.admin.v1.EventSubscription\"[\n\x19\x44\x65leteSubscriptionRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12$\n\x10resource_version\x18\x02 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\xff\x01\"\x1c\n\x1a\x44\x65leteSubscriptionResponse\"b\n\x18ListSubscriptionsRequest\x12\x18\n\x06parent\x18\x01 \x01(\tB\x08\xbaH\x05r\x03\x18\x80\x08\x12,\n\x04page\x18\x02 \x01(\x0b\x32\x1e.paladin.common.v1.PageRequest\"\x86\x01\n\x19ListSubscriptionsResponse\x12:\n\rsubscriptions\x18\x01 \x03(\x0b\x32#.paladin.admin.v1.EventSubscription\x12-\n\x04page\x18\x02 \x01(\x0b\x32\x1f.paladin.common.v1.PageResponse\"3\n\x17TestSubscriptionRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\"Y\n\x18TestSubscriptionResponse\x12\x11\n\tdelivered\x18\x01 \x01(\x08\x12\x13\n\x0bstatus_code\x18\x02 \x01(\x05\x12\x15\n\rerror_message\x18\x03 \x01(\t\":\n\x1eRedriveFailedDeliveriesRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\"3\n\x1fRedriveFailedDeliveriesResponse\x12\x10\n\x08requeued\x18\x01 \x01(\x03\x32\xb0\x06\n\x18\x45ventSubscriptionService\x12\x66\n\x12\x43reateSubscription\x12+.paladin.admin.v1.CreateSubscriptionRequest\x1a#.paladin.admin.v1.EventSubscription\x12\x65\n\x0fGetSubscription\x12(.paladin.admin.v1.GetSubscriptionRequest\x1a#.paladin.admin.v1.EventSubscription\"\x03\x90\x02\x01\x12k\n\x12UpdateSubscription\x12+.paladin.admin.v1.UpdateSubscriptionRequest\x1a#.paladin.admin.v1.EventSubscription\"\x03\x90\x02\x02\x12t\n\x12\x44\x65leteSubscription\x12+.paladin.admin.v1.DeleteSubscriptionRequest\x1a,.paladin.admin.v1.DeleteSubscriptionResponse\"\x03\x90\x02\x02\x12q\n\x11ListSubscriptions\x12*.paladin.admin.v1.ListSubscriptionsRequest\x1a+.paladin.admin.v1.ListSubscriptionsResponse\"\x03\x90\x02\x01\x12i\n\x10TestSubscription\x12).paladin.admin.v1.TestSubscriptionRequest\x1a*.paladin.admin.v1.TestSubscriptionResponse\x12\x83\x01\n\x17RedriveFailedDeliveries\x12\x30.paladin.admin.v1.RedriveFailedDeliveriesRequest\x1a\x31.paladin.admin.v1.RedriveFailedDeliveriesResponse\"\x03\x90\x02\x02\x42LZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -37,25 +37,27 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'ZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1'
   _globals['_CREATESUBSCRIPTIONREQUEST'].fields_by_name['parent']._loaded_options = None
-  _globals['_CREATESUBSCRIPTIONREQUEST'].fields_by_name['parent']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_CREATESUBSCRIPTIONREQUEST'].fields_by_name['parent']._serialized_options = b'\272H\007r\005\020\001\030\200\010'
   _globals['_CREATESUBSCRIPTIONREQUEST'].fields_by_name['subscription']._loaded_options = None
   _globals['_CREATESUBSCRIPTIONREQUEST'].fields_by_name['subscription']._serialized_options = b'\272H\003\310\001\001'
   _globals['_GETSUBSCRIPTIONREQUEST'].fields_by_name['name']._loaded_options = None
-  _globals['_GETSUBSCRIPTIONREQUEST'].fields_by_name['name']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_GETSUBSCRIPTIONREQUEST'].fields_by_name['name']._serialized_options = b'\272H\007r\005\020\001\030\200\010'
   _globals['_UPDATESUBSCRIPTIONREQUEST'].fields_by_name['name']._loaded_options = None
-  _globals['_UPDATESUBSCRIPTIONREQUEST'].fields_by_name['name']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_UPDATESUBSCRIPTIONREQUEST'].fields_by_name['name']._serialized_options = b'\272H\007r\005\020\001\030\200\010'
   _globals['_UPDATESUBSCRIPTIONREQUEST'].fields_by_name['resource_version']._loaded_options = None
-  _globals['_UPDATESUBSCRIPTIONREQUEST'].fields_by_name['resource_version']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_UPDATESUBSCRIPTIONREQUEST'].fields_by_name['resource_version']._serialized_options = b'\272H\007r\005\020\001\030\377\001'
   _globals['_UPDATESUBSCRIPTIONREQUEST'].fields_by_name['update_mask']._loaded_options = None
   _globals['_UPDATESUBSCRIPTIONREQUEST'].fields_by_name['update_mask']._serialized_options = b'\272H\003\310\001\001'
   _globals['_DELETESUBSCRIPTIONREQUEST'].fields_by_name['name']._loaded_options = None
-  _globals['_DELETESUBSCRIPTIONREQUEST'].fields_by_name['name']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_DELETESUBSCRIPTIONREQUEST'].fields_by_name['name']._serialized_options = b'\272H\007r\005\020\001\030\200\010'
   _globals['_DELETESUBSCRIPTIONREQUEST'].fields_by_name['resource_version']._loaded_options = None
-  _globals['_DELETESUBSCRIPTIONREQUEST'].fields_by_name['resource_version']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_DELETESUBSCRIPTIONREQUEST'].fields_by_name['resource_version']._serialized_options = b'\272H\007r\005\020\001\030\377\001'
+  _globals['_LISTSUBSCRIPTIONSREQUEST'].fields_by_name['parent']._loaded_options = None
+  _globals['_LISTSUBSCRIPTIONSREQUEST'].fields_by_name['parent']._serialized_options = b'\272H\005r\003\030\200\010'
   _globals['_TESTSUBSCRIPTIONREQUEST'].fields_by_name['name']._loaded_options = None
-  _globals['_TESTSUBSCRIPTIONREQUEST'].fields_by_name['name']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_TESTSUBSCRIPTIONREQUEST'].fields_by_name['name']._serialized_options = b'\272H\007r\005\020\001\030\200\010'
   _globals['_REDRIVEFAILEDDELIVERIESREQUEST'].fields_by_name['name']._loaded_options = None
-  _globals['_REDRIVEFAILEDDELIVERIESREQUEST'].fields_by_name['name']._serialized_options = b'\272H\004r\002\020\001'
+  _globals['_REDRIVEFAILEDDELIVERIESREQUEST'].fields_by_name['name']._serialized_options = b'\272H\007r\005\020\001\030\200\010'
   _globals['_EVENTSUBSCRIPTIONSERVICE'].methods_by_name['GetSubscription']._loaded_options = None
   _globals['_EVENTSUBSCRIPTIONSERVICE'].methods_by_name['GetSubscription']._serialized_options = b'\220\002\001'
   _globals['_EVENTSUBSCRIPTIONSERVICE'].methods_by_name['UpdateSubscription']._loaded_options = None
@@ -67,27 +69,27 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_EVENTSUBSCRIPTIONSERVICE'].methods_by_name['RedriveFailedDeliveries']._loaded_options = None
   _globals['_EVENTSUBSCRIPTIONSERVICE'].methods_by_name['RedriveFailedDeliveries']._serialized_options = b'\220\002\002'
   _globals['_CREATESUBSCRIPTIONREQUEST']._serialized_start=200
-  _globals['_CREATESUBSCRIPTIONREQUEST']._serialized_end=319
-  _globals['_GETSUBSCRIPTIONREQUEST']._serialized_start=321
-  _globals['_GETSUBSCRIPTIONREQUEST']._serialized_end=368
-  _globals['_UPDATESUBSCRIPTIONREQUEST']._serialized_start=371
-  _globals['_UPDATESUBSCRIPTIONREQUEST']._serialized_end=572
-  _globals['_DELETESUBSCRIPTIONREQUEST']._serialized_start=574
-  _globals['_DELETESUBSCRIPTIONREQUEST']._serialized_end=659
-  _globals['_DELETESUBSCRIPTIONRESPONSE']._serialized_start=661
-  _globals['_DELETESUBSCRIPTIONRESPONSE']._serialized_end=689
-  _globals['_LISTSUBSCRIPTIONSREQUEST']._serialized_start=691
-  _globals['_LISTSUBSCRIPTIONSREQUEST']._serialized_end=779
-  _globals['_LISTSUBSCRIPTIONSRESPONSE']._serialized_start=782
-  _globals['_LISTSUBSCRIPTIONSRESPONSE']._serialized_end=916
-  _globals['_TESTSUBSCRIPTIONREQUEST']._serialized_start=918
-  _globals['_TESTSUBSCRIPTIONREQUEST']._serialized_end=966
-  _globals['_TESTSUBSCRIPTIONRESPONSE']._serialized_start=968
-  _globals['_TESTSUBSCRIPTIONRESPONSE']._serialized_end=1057
-  _globals['_REDRIVEFAILEDDELIVERIESREQUEST']._serialized_start=1059
-  _globals['_REDRIVEFAILEDDELIVERIESREQUEST']._serialized_end=1114
-  _globals['_REDRIVEFAILEDDELIVERIESRESPONSE']._serialized_start=1116
-  _globals['_REDRIVEFAILEDDELIVERIESRESPONSE']._serialized_end=1167
-  _globals['_EVENTSUBSCRIPTIONSERVICE']._serialized_start=1170
-  _globals['_EVENTSUBSCRIPTIONSERVICE']._serialized_end=1986
+  _globals['_CREATESUBSCRIPTIONREQUEST']._serialized_end=322
+  _globals['_GETSUBSCRIPTIONREQUEST']._serialized_start=324
+  _globals['_GETSUBSCRIPTIONREQUEST']._serialized_end=374
+  _globals['_UPDATESUBSCRIPTIONREQUEST']._serialized_start=377
+  _globals['_UPDATESUBSCRIPTIONREQUEST']._serialized_end=584
+  _globals['_DELETESUBSCRIPTIONREQUEST']._serialized_start=586
+  _globals['_DELETESUBSCRIPTIONREQUEST']._serialized_end=677
+  _globals['_DELETESUBSCRIPTIONRESPONSE']._serialized_start=679
+  _globals['_DELETESUBSCRIPTIONRESPONSE']._serialized_end=707
+  _globals['_LISTSUBSCRIPTIONSREQUEST']._serialized_start=709
+  _globals['_LISTSUBSCRIPTIONSREQUEST']._serialized_end=807
+  _globals['_LISTSUBSCRIPTIONSRESPONSE']._serialized_start=810
+  _globals['_LISTSUBSCRIPTIONSRESPONSE']._serialized_end=944
+  _globals['_TESTSUBSCRIPTIONREQUEST']._serialized_start=946
+  _globals['_TESTSUBSCRIPTIONREQUEST']._serialized_end=997
+  _globals['_TESTSUBSCRIPTIONRESPONSE']._serialized_start=999
+  _globals['_TESTSUBSCRIPTIONRESPONSE']._serialized_end=1088
+  _globals['_REDRIVEFAILEDDELIVERIESREQUEST']._serialized_start=1090
+  _globals['_REDRIVEFAILEDDELIVERIESREQUEST']._serialized_end=1148
+  _globals['_REDRIVEFAILEDDELIVERIESRESPONSE']._serialized_start=1150
+  _globals['_REDRIVEFAILEDDELIVERIESRESPONSE']._serialized_end=1201
+  _globals['_EVENTSUBSCRIPTIONSERVICE']._serialized_start=1204
+  _globals['_EVENTSUBSCRIPTIONSERVICE']._serialized_end=2020
 # @@protoc_insertion_point(module_scope)

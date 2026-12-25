@@ -1073,27 +1073,26 @@ var File_paladin_iam_v1_auth_service_proto protoreflect.FileDescriptor
 
 const file_paladin_iam_v1_auth_service_proto_rawDesc = "" +
 	"\n" +
-	"!paladin/iam/v1/auth_service.proto\x12\x0epaladin.iam.v1\x1a\x1bbuf/validate/validate.proto\x1a\"paladin/common/v1/pagination.proto\x1a\x1apaladin/iam/v1/types.proto\"\xad\x01\n" +
-	"\fLoginRequest\x12!\n" +
-	"\asubject\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\asubject\x12\x1f\n" +
-	"\bpassword\x18\x02 \x01(\tB\x03\x80\x01\x01R\bpassword\x12*\n" +
-	"\rupstream_code\x18\x03 \x01(\tB\x05\x18\x01\x80\x01\x01R\fupstreamCode\x12-\n" +
-	"\x12requested_audience\x18\x04 \x01(\tR\x11requestedAudience\"l\n" +
+	"!paladin/iam/v1/auth_service.proto\x12\x0epaladin.iam.v1\x1a\x1bbuf/validate/validate.proto\x1a\"paladin/common/v1/pagination.proto\x1a\x1apaladin/iam/v1/types.proto\"\xcb\x01\n" +
+	"\fLoginRequest\x12$\n" +
+	"\asubject\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\asubject\x12'\n" +
+	"\bpassword\x18\x02 \x01(\tB\v\xbaH\x05r\x03\x18\x80\b\x80\x01\x01R\bpassword\x123\n" +
+	"\rupstream_code\x18\x03 \x01(\tB\x0e\xbaH\x06r\x04\x18\x80\x80\x04\x18\x01\x80\x01\x01R\fupstreamCode\x127\n" +
+	"\x12requested_audience\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\x11requestedAudience\"l\n" +
 	"\rLoginResponse\x121\n" +
 	"\x06tokens\x18\x01 \x01(\v2\x19.paladin.iam.v1.TokenPairR\x06tokens\x12(\n" +
-	"\x04user\x18\x02 \x01(\v2\x14.paladin.iam.v1.UserR\x04user\"u\n" +
-	"\x13RefreshTokenRequest\x12/\n" +
-	"\rrefresh_token\x18\x01 \x01(\tB\n" +
-	"\xbaH\x04r\x02\x10\x01\x80\x01\x01R\frefreshToken\x12-\n" +
-	"\x12requested_audience\x18\x02 \x01(\tR\x11requestedAudience\"I\n" +
+	"\x04user\x18\x02 \x01(\v2\x14.paladin.iam.v1.UserR\x04user\"\x83\x01\n" +
+	"\x13RefreshTokenRequest\x123\n" +
+	"\rrefresh_token\x18\x01 \x01(\tB\x0e\xbaH\br\x06\x10\x01\x18\x80\x80\x04\x80\x01\x01R\frefreshToken\x127\n" +
+	"\x12requested_audience\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\x11requestedAudience\"I\n" +
 	"\x14RefreshTokenResponse\x121\n" +
-	"\x06tokens\x18\x01 \x01(\v2\x19.paladin.iam.v1.TokenPairR\x06tokens\"1\n" +
-	"\rRevokeRequest\x12 \n" +
-	"\x05token\x18\x01 \x01(\tB\n" +
-	"\xbaH\x04r\x02\x10\x01\x80\x01\x01R\x05token\"\x10\n" +
-	"\x0eRevokeResponse\"9\n" +
-	"\rWhoAmIRequest\x12(\n" +
-	"\x10route_page_token\x18\x01 \x01(\tR\x0eroutePageToken\"\x83\x02\n" +
+	"\x06tokens\x18\x01 \x01(\v2\x19.paladin.iam.v1.TokenPairR\x06tokens\"5\n" +
+	"\rRevokeRequest\x12$\n" +
+	"\x05token\x18\x01 \x01(\tB\x0e\xbaH\br\x06\x10\x01\x18\x80\x80\x04\x80\x01\x01R\x05token\"\x10\n" +
+	"\x0eRevokeResponse\"C\n" +
+	"\rWhoAmIRequest\x122\n" +
+	"\x10route_page_token\x18\x01 \x01(\tB\b\xbaH\x05r\x03\x18\x80@R\x0eroutePageToken\"\x83\x02\n" +
 	"\x0eWhoAmIResponse\x12(\n" +
 	"\x04user\x18\x01 \x01(\v2\x14.paladin.iam.v1.UserR\x04user\x12\x1a\n" +
 	"\baudience\x18\x02 \x01(\tR\baudience\x12\x1f\n" +
@@ -1109,17 +1108,15 @@ const file_paladin_iam_v1_auth_service_proto_rawDesc = "" +
 	"\n" +
 	"bare_alias\x18\x03 \x01(\tR\tbareAlias\x12\x18\n" +
 	"\abackend\x18\x04 \x01(\tR\abackend\x12\x16\n" +
-	"\x06bucket\x18\x05 \x01(\tR\x06bucket\"u\n" +
-	"\x15ChangePasswordRequest\x12-\n" +
-	"\fold_password\x18\x01 \x01(\tB\n" +
-	"\xbaH\x04r\x02\x10\x01\x80\x01\x01R\voldPassword\x12-\n" +
-	"\fnew_password\x18\x02 \x01(\tB\n" +
-	"\xbaH\x04r\x02\x10\f\x80\x01\x01R\vnewPassword\"\x18\n" +
-	"\x16ChangePasswordResponse\"|\n" +
-	"\x17ExchangeAudienceRequest\x12/\n" +
-	"\rrefresh_token\x18\x01 \x01(\tB\n" +
-	"\xbaH\x04r\x02\x10\x01\x80\x01\x01R\frefreshToken\x120\n" +
-	"\x0ftarget_audience\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0etargetAudience\"\x9c\x01\n" +
+	"\x06bucket\x18\x05 \x01(\tR\x06bucket\"{\n" +
+	"\x15ChangePasswordRequest\x120\n" +
+	"\fold_password\x18\x01 \x01(\tB\r\xbaH\ar\x05\x10\x01\x18\x80\b\x80\x01\x01R\voldPassword\x120\n" +
+	"\fnew_password\x18\x02 \x01(\tB\r\xbaH\ar\x05\x10\f\x18\x80\b\x80\x01\x01R\vnewPassword\"\x18\n" +
+	"\x16ChangePasswordResponse\"\x83\x01\n" +
+	"\x17ExchangeAudienceRequest\x123\n" +
+	"\rrefresh_token\x18\x01 \x01(\tB\x0e\xbaH\br\x06\x10\x01\x18\x80\x80\x04\x80\x01\x01R\frefreshToken\x123\n" +
+	"\x0ftarget_audience\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x0etargetAudience\"\x9c\x01\n" +
 	"\x18ExchangeAudienceResponse\x12&\n" +
 	"\faccess_token\x18\x01 \x01(\tB\x03\x80\x01\x01R\vaccessToken\x129\n" +
 	"\x19access_expires_in_seconds\x18\x02 \x01(\x05R\x16accessExpiresInSeconds\x12\x1d\n" +
@@ -1137,10 +1134,11 @@ const file_paladin_iam_v1_auth_service_proto_rawDesc = "" +
 	"\acurrent\x18\x05 \x01(\bR\acurrent\"\x8e\x01\n" +
 	"\x19ListMyMembershipsResponse\x12<\n" +
 	"\vmemberships\x18\x01 \x03(\v2\x1a.paladin.iam.v1.MembershipR\vmemberships\x123\n" +
-	"\x04page\x18\x02 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04page\"w\n" +
-	"\x13SwitchTenantRequest\x121\n" +
-	"\x10target_tenant_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0etargetTenantId\x12-\n" +
-	"\x12requested_audience\x18\x02 \x01(\tR\x11requestedAudience\"s\n" +
+	"\x04page\x18\x02 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04page\"\x84\x01\n" +
+	"\x13SwitchTenantRequest\x124\n" +
+	"\x10target_tenant_id\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x0etargetTenantId\x127\n" +
+	"\x12requested_audience\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\x11requestedAudience\"s\n" +
 	"\x14SwitchTenantResponse\x121\n" +
 	"\x06tokens\x18\x01 \x01(\v2\x19.paladin.iam.v1.TokenPairR\x06tokens\x12(\n" +
 	"\x04user\x18\x02 \x01(\v2\x14.paladin.iam.v1.UserR\x04user2\xdc\x05\n" +

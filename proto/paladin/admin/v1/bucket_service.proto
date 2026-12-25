@@ -111,7 +111,7 @@ service BucketService {
 
 message CreateBucketRequest {
   // Parent: "storageBackends/{backend_id}".
-  string parent = 1 [(buf.validate.field).string.min_len = 1];
+  string parent = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // The S3 bucket name: lowercase letters, digits, dots and hyphens, starting
   // and ending with a letter or digit. Checked here rather than by the
   // backend, which refuses it only after the bucket row exists.
@@ -131,24 +131,24 @@ message CreateBucketRequest {
 }
 
 message GetBucketRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 message UpdateBucketRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // OCC, required: an absent guard would silently become a blind overwrite
   //   (expected_version=0 disables the check in SQL). Read the current version
   //   first; there is no bypass on this RPC by design.
-  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
+  string resource_version = 2 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
   google.protobuf.FieldMask update_mask = 3 [(buf.validate.field).required = true];
   Bucket bucket = 4;
 }
 
 message DeleteBucketRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // OCC guard. Required unless skip_version_check is set — see the note
   // on that field.
-  string resource_version = 2;
+  string resource_version = 2 [(buf.validate.field).string.max_len = 255];
   // When true, also removes the physical bucket (and is a destructive op).
   bool delete_on_backend = 3;
   // Explicit opt-out of the OCC guard, and nothing else. Renamed from `force`:
@@ -165,24 +165,24 @@ message DeleteBucketResponse {}
 
 message ListBucketsRequest {
   // Parent: "storageBackends/{backend_id}" or empty for cross-backend.
-  string parent = 1;
+  string parent = 1 [(buf.validate.field).string.max_len = 1024];
   paladin.common.v1.PageRequest page = 2;
   // CEL filter, evaluated against the Bucket schema (see internal/filter/cel).
   // Applied to each fetched page; the page cursor is unaffected, so a page
   // whose rows all fail the predicate still returns next_page_token.
-  string filter = 3; // CEL over Bucket (reserved — not yet evaluated)
+  string filter = 3 [(buf.validate.field).string.max_bytes = 16384]; // CEL over Bucket (reserved — not yet evaluated)
   // owner_tenant_id narrows the listing to buckets owned by exactly
   // this tenant (matches buckets.owner_tenant_id). Tenant UUID only —
   // a slug is INVALID_ARGUMENT; empty = no tenant filter (cross-tenant listing for platform-
   // admin). Backed by the index on buckets(owner_tenant_id)
   // (`001_initial_schema.sql`), so per-tenant lookups are cheap.
-  string owner_tenant_id = 4;
+  string owner_tenant_id = 4 [(buf.validate.field).string.max_len = 255];
   // used_by_tenant_id narrows the listing to the buckets this tenant
   // stores in: the ones it owns, the one it is bound to by default, and
   // every one holding a collection of it. A shared-layout tenant owns no
   // bucket, so owner_tenant_id alone lists nothing for it. UUID only;
   // empty = no such filter. Combines with owner_tenant_id by AND.
-  string used_by_tenant_id = 5;
+  string used_by_tenant_id = 5 [(buf.validate.field).string.max_len = 255];
 }
 
 message ListBucketsResponse {
@@ -191,47 +191,47 @@ message ListBucketsResponse {
 }
 
 message SetBucketPolicyRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // OCC, required: an absent guard would silently become a blind overwrite
   //   (expected_version=0 disables the check in SQL). Read the current version
   //   first; there is no bypass on this RPC by design.
-  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
-  string cedar_policy = 3;
+  string resource_version = 2 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
+  string cedar_policy = 3 [(buf.validate.field).string.max_bytes = 262144];
 }
 
 message SetLifecycleRulesRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // OCC, required: an absent guard would silently become a blind overwrite
   //   (expected_version=0 disables the check in SQL). Read the current version
   //   first; there is no bypass on this RPC by design.
-  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
-  repeated LifecycleRule rules = 3;
+  string resource_version = 2 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
+  repeated LifecycleRule rules = 3 [(buf.validate.field).repeated.max_items = 1000];
 }
 
 message SetObjectLockRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // OCC, required: an absent guard would silently become a blind overwrite
   //   (expected_version=0 disables the check in SQL). Read the current version
   //   first; there is no bypass on this RPC by design.
-  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
+  string resource_version = 2 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
   ObjectLockConfig config = 3 [(buf.validate.field).required = true];
 }
 
 message SetVersioningRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // OCC, required: an absent guard would silently become a blind overwrite
   //   (expected_version=0 disables the check in SQL). Read the current version
   //   first; there is no bypass on this RPC by design.
-  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
+  string resource_version = 2 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
   BucketVersioning versioning = 3 [(buf.validate.field).required = true];
 }
 
 message SetReplicationRequest {
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // OCC, required: an absent guard would silently become a blind overwrite
   //   (expected_version=0 disables the check in SQL). Read the current version
   //   first; there is no bypass on this RPC by design.
-  string resource_version = 2 [(buf.validate.field).string.min_len = 1];
+  string resource_version = 2 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
   BucketReplication replication = 3 [(buf.validate.field).required = true];
 }
 
@@ -240,8 +240,8 @@ message SetReplicationRequest {
 message ReplicaLocation {
   // The object's tenant, by UUID.
   string tenant_id = 1 [(buf.validate.field).string.uuid = true];
-  string collection = 2 [(buf.validate.field).string.min_len = 1];
-  string key = 3 [(buf.validate.field).string.min_len = 1];
+  string collection = 2 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
+  string key = 3 [(buf.validate.field).string = {min_len: 1, max_bytes: 1024}];
 }
 
 // A replica the worker failed to write, or to delete for a purged object.
@@ -262,16 +262,16 @@ message FailedReplica {
 
 message ListFailedReplicasRequest {
   // The bucket: "storageBackends/{backend_id}/buckets/{bucket_id}".
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   paladin.common.v1.PageRequest page = 2;
   // CEL over FailedReplica: tenant_id, collection, key, attempts, last_error,
   // next_attempt_at, updated_at, in_flight. Applied to each fetched page; the
   // page cursor is unaffected, so a page whose rows all fail the predicate
   // still returns next_page_token.
-  string filter = 3;
+  string filter = 3 [(buf.validate.field).string.max_bytes = 16384];
   // Narrows the listing to one tenant's objects, by UUID; empty lists every
   // tenant's.
-  string tenant_id = 4;
+  string tenant_id = 4 [(buf.validate.field).string.max_len = 255];
 }
 
 message ListFailedReplicasResponse {
@@ -281,7 +281,7 @@ message ListFailedReplicasResponse {
 
 message RedriveReplicasRequest {
   // The bucket: "storageBackends/{backend_id}/buckets/{bucket_id}".
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   oneof target {
     option (buf.validate.oneof).required = true;
     // One replica, by its location.
@@ -298,7 +298,7 @@ message RedriveReplicasResponse {
 
 message ListAccessibleBucketsRequest {
   // Tenant: "tenants/{tenant_id_or_slug}". Required.
-  string tenant = 1 [(buf.validate.field).string.min_len = 1];
+  string tenant = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   paladin.common.v1.PageRequest page = 2;
 }
 
@@ -315,14 +315,14 @@ message BucketGrant {
 
 message GrantBucketRequest {
   // The bucket: "storageBackends/{backend_id}/buckets/{bucket_id}".
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // The tenant to grant, by UUID.
   string tenant_id = 2 [(buf.validate.field).string.uuid = true];
 }
 
 message RevokeBucketGrantRequest {
   // The bucket: "storageBackends/{backend_id}/buckets/{bucket_id}".
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // The tenant whose grant is revoked, by UUID.
   string tenant_id = 2 [(buf.validate.field).string.uuid = true];
 }
@@ -331,7 +331,7 @@ message RevokeBucketGrantResponse {}
 
 message ListBucketGrantsRequest {
   // The bucket: "storageBackends/{backend_id}/buckets/{bucket_id}".
-  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
 message ListBucketGrantsResponse {

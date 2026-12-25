@@ -29,13 +29,16 @@ service StorageBootstrapService {
 message EnsureTenantStorageRequest {
   // backend_id names an EXISTING storage backend. A tenant may not create
   // backends — an unknown id is rejected with FAILED_PRECONDITION.
-  string backend_id = 1 [(buf.validate.field).string.min_len = 1];
+  string backend_id = 1 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
   // bucket is the physical bucket to ensure. Same 3–63 char rule as
   // admin CreateBucket.
   string bucket = 2 [(buf.validate.field).string = {min_len: 3, max_len: 63}];
   // collections are the logical namespaces to ensure under this tenant/bucket.
   // May be empty to ensure only the bucket.
-  repeated string collections = 3;
+  repeated string collections = 3 [
+    (buf.validate.field).repeated.max_items = 1000,
+    (buf.validate.field).repeated.items.string.max_len = 1024
+  ];
 }
 
 message EnsureTenantStorageResponse {

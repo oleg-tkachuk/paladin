@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package paladin.common.v1;
 
+import "buf/validate/validate.proto";
+
 option go_package = "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1;paladincommonv1";
 
 // OperationState is where a long-running operation stands. done says only
@@ -46,6 +48,9 @@ message OperationTarget {
 // operation passes when its state is one of states and its type one of
 // types, either left empty for any.
 message OperationFacets {
-  repeated OperationState states = 1;
-  repeated string types = 2;
+  repeated OperationState states = 1 [(buf.validate.field).repeated.max_items = 100];
+  repeated string types = 2 [
+    (buf.validate.field).repeated.max_items = 100,
+    (buf.validate.field).repeated.items.string.max_len = 255
+  ];
 }
