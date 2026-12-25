@@ -73,7 +73,7 @@ frontend/
 │   ├── app/              routes — one directory per console surface
 │   │   ├── tenants/      tenants and everything scoped under one
 │   │   ├── buckets/  collections/  upload/  trash/
-│   │   ├── policies/     Cedar policy editing and simulation
+│   │   ├── policies/     Cedar policy editing, simulation and replay
 │   │   ├── mcp/          MCP upstream inspection
 │   │   ├── audit/  billing/  stats/  operations/  health/
 │   │   ├── oauth/        consent page; server/ relays its form to iam

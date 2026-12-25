@@ -420,7 +420,7 @@ cedar:
 # LLM-facing entry points. Each transport flips off independently. The
 # tool catalog exposed to the LLM is gated by a named `profile`:
 #
-#   read_only   — list/get/query + audit + simulate_authz; no mutations
+#   read_only   — list/get/query + audit + simulate_authz + replay_policy; no mutations
 #   agent_safe  — read_only + presign get/put + complete_object + tag mutations
 #   admin       — every registered tool, except items in mcp.always_deny
 #

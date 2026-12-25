@@ -1,6 +1,9 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within } from "@/test/utils";
 import userEvent from "@testing-library/user-event";
+import { create } from "@bufbuild/protobuf";
+
+import { ReplayPolicyResponseSchema } from "@/gen/paladin/admin/v1/policy_service_pb";
 
 // Characterization net for the policies page. It orchestrates four admin
 // clients + three list hooks + live Cedar validation + a Tabs/TestSuite UI, so
@@ -18,6 +21,7 @@ const h = vi.hoisted(() => ({
   tenants: [] as Array<{ tenantId: string; displayName: string }>,
   getTenant: vi.fn(),
   setInheritedPolicy: vi.fn(),
+  replayPolicy: vi.fn(),
   invalidatePolicyVersions: vi.fn(),
   history: [] as Array<{ resourceName: string; draft?: string }>,
 }));
@@ -54,7 +58,11 @@ vi.mock("@/hooks/useCedarValidation", () => ({
 vi.mock("@/lib/connect/client", () => ({
   bucketClient: { getBucket: vi.fn() },
   collectionClient: { getCollection: vi.fn() },
-  policyClient: { getEffectivePolicy: vi.fn(), validatePolicy: vi.fn() },
+  policyClient: {
+    getEffectivePolicy: vi.fn(),
+    validatePolicy: vi.fn(),
+    replayPolicy: h.replayPolicy,
+  },
   tenantClient: {
     getTenant: h.getTenant,
     setInheritedPolicy: h.setInheritedPolicy,
@@ -69,6 +77,9 @@ vi.mock("@/components/features/policy/PolicyHistory", () => ({
 vi.mock("@/lib/queries/policyVersions", () => ({
   invalidatePolicyVersions: h.invalidatePolicyVersions,
 }));
+vi.mock("@/context/ScopeContext", () => ({
+  useScope: () => ({ tenantId: "acme" }),
+}));
 vi.mock("@/components/ui/Notification", () => ({
   useNotification: () => ({ showNotification: h.showNotification }),
 }));
@@ -78,7 +89,10 @@ vi.mock("@/components/layout/PageHeader", () => ({
 vi.mock("@/components/ui/CedarIndicator", () => ({
   CedarIndicator: () => null,
 }));
-vi.mock("./_TestSuite", () => ({ TestSuite: () => null }));
+vi.mock("./_TestSuite", () => ({
+  TestSuite: () => null,
+  saveTestCase: vi.fn(),
+}));
 
 import PoliciesPage from "./page";
 
@@ -99,11 +113,12 @@ describe("PoliciesPage", () => {
     expect(screen.getByText("Target")).toBeInTheDocument();
   });
 
-  it("renders the editor / effective / simulate tabs", () => {
+  it("renders the editor / effective / simulate / replay tabs", () => {
     render(<PoliciesPage />);
     expect(screen.getByRole("tab", { name: /Editor/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /Effective/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /Simulate/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Replay/i })).toBeInTheDocument();
   });
 
   it("shows the Cedar editor textarea and a disabled reload until a target is picked", () => {
@@ -264,6 +279,45 @@ describe("PoliciesPage policy history", () => {
         "tenants/acme",
       ),
     );
+    h.tenants = [];
+  });
+});
+
+// A replay is of the text in the editor, against what is saved, and its report
+// is still there after the author goes back to the editor.
+describe("PoliciesPage replay", () => {
+  it("replays the draft, and keeps the report while the draft is edited", async () => {
+    h.tenants = [{ tenantId: "acme", displayName: "Acme" }];
+    h.getTenant.mockResolvedValue({
+      inheritedCedarPolicy: "permit (principal, action, resource);",
+      resourceVersion: "7",
+    });
+    h.replayPolicy.mockResolvedValue(create(ReplayPolicyResponseSchema));
+    const user = userEvent.setup();
+    render(<PoliciesPage />);
+    await user.click(screen.getByLabelText("Target"));
+    await user.click(screen.getByRole("option", { name: /Acme/ }));
+    await user.type(await screen.findByDisplayValue(/permit \(/), "// a");
+
+    await user.click(screen.getByRole("tab", { name: /Replay/ }));
+    await user.click(screen.getByRole("button", { name: "Run replay" }));
+    const coverage = await screen.findByRole("status", { name: "Coverage" });
+    expect(coverage).not.toHaveTextContent(/has changed since/);
+    expect(h.replayPolicy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        resourceName: "tenants/acme",
+        cedarPolicy: "permit (principal, action, resource);// a",
+      }),
+      expect.anything(),
+    );
+
+    await user.click(screen.getByRole("tab", { name: /Editor/ }));
+    await user.type(screen.getByDisplayValue(/permit \(/), "b");
+    await user.click(screen.getByRole("tab", { name: /Replay/ }));
+    expect(screen.getByRole("status", { name: "Coverage" })).toHaveTextContent(
+      /has changed since/,
+    );
+    expect(h.replayPolicy).toHaveBeenCalledTimes(1);
     h.tenants = [];
   });
 });

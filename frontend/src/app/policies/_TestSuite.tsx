@@ -104,6 +104,9 @@ interface CaseResult {
 
 const STORAGE_PREFIX = "paladin:policies:testSuite";
 
+const storageKeyOf = (tenantId: string | null) =>
+  `${STORAGE_PREFIX}:${tenantId || "_"}`;
+
 // DEFAULT_ACTION seeds a new case. It has to be an action the Cedar schema
 // declares (backend/policies/schema.cedarschema): the server refuses any other
 // name, so a seed that drifts from the schema makes every fresh case fail.
@@ -127,6 +130,33 @@ function defaultCase(seed?: TestCase, defaultResource?: string): TestCase {
   };
 }
 
+/**
+ * Adds a case to the suite saved for a tenant, for a tab that is open while
+ * the suite is not. False when there is no tenant to save it for, or the
+ * browser keeps nothing.
+ */
+export function saveTestCase(
+  tenantId: string | null,
+  tc: Omit<TestCase, "id">,
+): boolean {
+  if (!tenantId) return false;
+  const key = storageKeyOf(tenantId);
+  try {
+    const saved =
+      safeParseJson(
+        z.array(TestCaseSchema),
+        window.localStorage.getItem(key),
+      ) ?? [];
+    window.localStorage.setItem(
+      key,
+      JSON.stringify([...saved, { id: newId(), ...tc }]),
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function caseStatus(
   c: TestCase,
   r: CaseResult | undefined,
@@ -147,7 +177,7 @@ export function TestSuite({
   const { tenantId } = useScope();
   const { showNotification } = useNotification();
 
-  const storageKey = `${STORAGE_PREFIX}:${tenantId || "_"}`;
+  const storageKey = storageKeyOf(tenantId);
   const [cases, setCases] = useState<TestCase[]>([]);
   const [results, setResults] = useState<Map<string, CaseResult>>(new Map());
   const [running, setRunning] = useState<Set<string>>(new Set());

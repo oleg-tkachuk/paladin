@@ -4,8 +4,8 @@
 
 **Created**: 2026-12-24
 
-**Status**: Approved 2026-12-24. Phases 1 (recording) and 2 (the RPC) are
-implemented; the console and MCP parts are not.
+**Status**: Approved 2026-12-24. Implemented; the unticked acceptance criteria
+have no test yet and are tracked in [BACKLOG.md](../../BACKLOG.md).
 
 **Decision record**: [ADR-0055](../../docs/adr/0055-policy-replay-reads-recorded-decisions.md)
 

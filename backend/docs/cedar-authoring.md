@@ -307,7 +307,9 @@ inside a policy; compare against `resource.scope_keys` instead.
    and `features.authz_decision_log` on, from when on there is history. Read
    `coverage` with it: a caller that made no call in the interval is not
    listed, and `inputs_changed` below `inputs_replayed` means the change
-   depends on more than the caller, action and collection.
+   depends on more than the caller, action and collection. The console runs
+   it on the editor's draft in the **Replay** tab of `/policies`; an agent
+   calls the MCP tool `paladin_replay_policy`.
 4. Store it with `TenantService.SetInheritedPolicy`,
    `BucketService.SetBucketPolicy` or `CollectionService.SetCollectionPolicy`.
 5. `PolicyService.SimulateAuthz` asks the engine whether a hypothetical
