@@ -125,6 +125,7 @@ type policyHandler interface {
 	SimulateAuthz(ctx context.Context, in policyh.SimulateAuthzInput) (*policyh.SimulateAuthzOutput, error)
 	ValidatePolicy(ctx context.Context, text string) (*policyh.ValidateOutput, error)
 	ListPolicyVersions(ctx context.Context, resourceName string, pageSize int32, pageToken string) (policyh.VersionsPage, error)
+	ReplayPolicy(ctx context.Context, in policyh.ReplayInput) (*policyh.ReplayOutput, error)
 }
 
 var _ policyHandler = (*policyh.Handler)(nil)

@@ -253,6 +253,12 @@ limits: {
     max_active:       int & >=1 | *1000
     charge_per_download?: number & >=0
   }
+  // PolicyService.ReplayPolicy (ADR-0055): the recorded inputs one replay
+  // evaluates, about 0.1 ms each, and the replays a process runs at once.
+  policy_replay: {
+    max_inputs:     int & >=1 & <=1000000 | *100000
+    max_concurrent: int & >=1 & <=64 | *2
+  }
 }
 
 // Opt-in features. Off is the shipped state.

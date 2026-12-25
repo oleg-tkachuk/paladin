@@ -20,6 +20,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/health"
 	"github.com/oleg-tkachuk/paladin/backend/internal/platformstats"
+	"github.com/oleg-tkachuk/paladin/backend/internal/policy/replay"
 	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
 )
 
@@ -240,6 +241,13 @@ func (answeringPolicy) ListPolicyVersions(context.Context, string, int32, string
 	return policyh.VersionsPage{Versions: []policyh.Version{{Version: 23, CedarPolicy: "old-policy"}}, NextPageToken: nextPage}, nil
 }
 
+func (answeringPolicy) ReplayPolicy(context.Context, policyh.ReplayInput) (*policyh.ReplayOutput, error) {
+	return &policyh.ReplayOutput{Report: replay.Report{
+		Changes:  []replay.Change{{TenantID: reqTenant, Principal: "nightly-export", Calls: 4242}},
+		Coverage: replay.Coverage{InputsReplayed: 23},
+	}}, nil
+}
+
 type answeringQuota struct{}
 
 func (answeringQuota) quota() (*admindomain.Quota, error) {
@@ -425,6 +433,7 @@ func TestAdminShimsCarryTheHandlersAnswer(t *testing.T) {
 			"SimulateAuthz":      {"true", "because"},
 			"GetEffectivePolicy": {"merged-policy", "tenant-layer", "layer-policy"},
 			"ListPolicyVersions": {"23", "old-policy", nextPage},
+			"ReplayPolicy":       {"nightly-export", "4242", "23"},
 		}},
 		"Quota": {&QuotaServer{H: answeringQuota{}}, shimtest.Answers{
 			"GetQuota":   {"4242"},

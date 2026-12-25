@@ -300,11 +300,19 @@ inside a policy; compare against `resource.scope_keys` instead.
    diagnostic. A schema finding — an unknown action, an attribute the entity lacks, a read that
    needs `has` — is a warning: the policy can still be saved, because the
    schema cannot declare `tag_values`.
-3. Store it with `TenantService.SetInheritedPolicy`,
+3. `PolicyService.ReplayPolicy` evaluates the text, for the layer it is meant
+   for, over the calls recorded in the last days, and lists the callers that
+   would lose or gain access with the statement responsible. It needs
+   `InspectPolicy` and `ReadAuditLog`, `platform.admin` for a bucket's layer,
+   and `features.authz_decision_log` on, from when on there is history. Read
+   `coverage` with it: a caller that made no call in the interval is not
+   listed, and `inputs_changed` below `inputs_replayed` means the change
+   depends on more than the caller, action and collection.
+4. Store it with `TenantService.SetInheritedPolicy`,
    `BucketService.SetBucketPolicy` or `CollectionService.SetCollectionPolicy`.
-4. `PolicyService.SimulateAuthz` asks the engine whether a hypothetical
+5. `PolicyService.SimulateAuthz` asks the engine whether a hypothetical
    principal (subject, tenant, roles, kind) may take an action on a resource
    under the stored policies, without performing it;
    `PolicyService.GetEffectivePolicy` returns the merged text and the layers,
    built-in first, for a tenant or collection.
-5. Running replicas pick it up on the `policy_changed` notification.
+6. Running replicas pick it up on the `policy_changed` notification.

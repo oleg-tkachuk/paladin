@@ -36,6 +36,8 @@ const (
 	// PolicyServiceListPolicyVersionsProcedure is the procedure name of the PolicyService's
 	// ListPolicyVersions RPC.
 	PolicyServiceListPolicyVersionsProcedure = "/paladin.admin.v1.PolicyService/ListPolicyVersions"
+	// PolicyServiceReplayPolicyProcedure is the procedure name of the PolicyService's ReplayPolicy RPC.
+	PolicyServiceReplayPolicyProcedure = "/paladin.admin.v1.PolicyService/ReplayPolicy"
 )
 
 var (
@@ -71,6 +73,14 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
+	policyServiceReplayPolicySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_paladin_admin_v1_policy_service_proto.Services().ByName("PolicyService").Methods().ByName("ReplayPolicy"),
+			Procedure:        PolicyServiceReplayPolicyProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
 )
 
 // PolicyServiceClient is a client for the paladin.admin.v1.PolicyService service.
@@ -91,6 +101,16 @@ type PolicyServiceClient interface {
 	// GetEffectivePolicy is. NOT_FOUND for a bucket or collection that does
 	// not exist, or one the caller's tenant cannot see.
 	ListPolicyVersions(context.Context, *v1.ListPolicyVersionsRequest) (*v1.ListPolicyVersionsResponse, error)
+	// ReplayPolicy evaluates a candidate policy for one layer against recorded
+	// authorization decisions (ADR-0055) and reports the calls whose answer
+	// would change from what the policy stored now gives. Stores nothing.
+	//
+	// Needs InspectPolicy and ReadAuditLog on the tenant; a bucket's layer
+	// needs platform.admin. FAILED_PRECONDITION while the server does not record
+	// decisions (features.authz_decision_log), INVALID_ARGUMENT for a candidate
+	// that does not compile, RESOURCE_EXHAUSTED while as many replays run as
+	// the server allows, DEADLINE_EXCEEDED for an interval too long to finish.
+	ReplayPolicy(context.Context, *v1.ReplayPolicyRequest) (*v1.ReplayPolicyResponse, error)
 }
 
 // NewPolicyServiceClient constructs a client for the paladin.admin.v1.PolicyService service.
@@ -117,6 +137,16 @@ type PolicyServiceHandler interface {
 	// GetEffectivePolicy is. NOT_FOUND for a bucket or collection that does
 	// not exist, or one the caller's tenant cannot see.
 	ListPolicyVersions(context.Context, *v1.ListPolicyVersionsRequest) (*v1.ListPolicyVersionsResponse, error)
+	// ReplayPolicy evaluates a candidate policy for one layer against recorded
+	// authorization decisions (ADR-0055) and reports the calls whose answer
+	// would change from what the policy stored now gives. Stores nothing.
+	//
+	// Needs InspectPolicy and ReadAuditLog on the tenant; a bucket's layer
+	// needs platform.admin. FAILED_PRECONDITION while the server does not record
+	// decisions (features.authz_decision_log), INVALID_ARGUMENT for a candidate
+	// that does not compile, RESOURCE_EXHAUSTED while as many replays run as
+	// the server allows, DEADLINE_EXCEEDED for an interval too long to finish.
+	ReplayPolicy(context.Context, *v1.ReplayPolicyRequest) (*v1.ReplayPolicyResponse, error)
 }
 
 // RegisterPolicyServiceHandler registers svc as the paladin.admin.v1.PolicyService implementation
@@ -128,6 +158,7 @@ func RegisterPolicyServiceHandler(server *connect.Server, svc PolicyServiceHandl
 		connect.Method{Spec: policyServiceSimulateAuthzSpec(), Handler: adapter.simulateAuthz},
 		connect.Method{Spec: policyServiceGetEffectivePolicySpec(), Handler: adapter.getEffectivePolicy},
 		connect.Method{Spec: policyServiceListPolicyVersionsSpec(), Handler: adapter.listPolicyVersions},
+		connect.Method{Spec: policyServiceReplayPolicySpec(), Handler: adapter.replayPolicy},
 	)
 }
 
@@ -148,6 +179,10 @@ func (UnimplementedPolicyServiceHandler) GetEffectivePolicy(context.Context, *v1
 
 func (UnimplementedPolicyServiceHandler) ListPolicyVersions(context.Context, *v1.ListPolicyVersionsRequest) (*v1.ListPolicyVersionsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.PolicyService.ListPolicyVersions is not implemented")
+}
+
+func (UnimplementedPolicyServiceHandler) ReplayPolicy(context.Context, *v1.ReplayPolicyRequest) (*v1.ReplayPolicyResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.PolicyService.ReplayPolicy is not implemented")
 }
 
 type policyServiceClient struct {
@@ -181,6 +216,14 @@ func (c *policyServiceClient) GetEffectivePolicy(ctx context.Context, req *v1.Ge
 func (c *policyServiceClient) ListPolicyVersions(ctx context.Context, req *v1.ListPolicyVersionsRequest) (*v1.ListPolicyVersionsResponse, error) {
 	var res v1.ListPolicyVersionsResponse
 	if err := c.client.CallUnary(ctx, policyServiceListPolicyVersionsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *policyServiceClient) ReplayPolicy(ctx context.Context, req *v1.ReplayPolicyRequest) (*v1.ReplayPolicyResponse, error) {
+	var res v1.ReplayPolicyResponse
+	if err := c.client.CallUnary(ctx, policyServiceReplayPolicySpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -230,6 +273,18 @@ func (h policyServiceHandler) listPolicyVersions(ctx context.Context, _ connect.
 		return err
 	}
 	res, err := h.svc.ListPolicyVersions(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h policyServiceHandler) replayPolicy(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReplayPolicyRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReplayPolicy(ctx, &req)
 	if err != nil {
 		return err
 	}

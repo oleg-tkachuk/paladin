@@ -23,7 +23,7 @@ from connectrpc.server import ConnectASGIApplication, ConnectWSGIApplication, DE
 from protobuf import DescService
 from pyqwest import Client, SyncClient
 
-from .policy_service_pb2 import DESCRIPTOR, GetEffectivePolicyRequest, GetEffectivePolicyResponse, ListPolicyVersionsRequest, ListPolicyVersionsResponse, SimulateAuthzRequest, SimulateAuthzResponse, ValidateRequest, ValidateResponse
+from .policy_service_pb2 import DESCRIPTOR, GetEffectivePolicyRequest, GetEffectivePolicyResponse, ListPolicyVersionsRequest, ListPolicyVersionsResponse, ReplayPolicyRequest, ReplayPolicyResponse, SimulateAuthzRequest, SimulateAuthzResponse, ValidateRequest, ValidateResponse
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Iterable, Mapping
@@ -74,6 +74,20 @@ class PolicyService(Protocol):
         tenants/{id} or tenants/{id}/collections/{name}. Gated as
         GetEffectivePolicy is. NOT_FOUND for a bucket or collection that does
         not exist, or one the caller's tenant cannot see.
+        """
+        raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
+
+    async def replay_policy(self, request: ReplayPolicyRequest, ctx: RequestContext[ReplayPolicyRequest, ReplayPolicyResponse], /) -> ReplayPolicyResponse:
+        """
+        ReplayPolicy evaluates a candidate policy for one layer against recorded
+        authorization decisions (ADR-0055) and reports the calls whose answer
+        would change from what the policy stored now gives. Stores nothing.
+
+        Needs InspectPolicy and ReadAuditLog on the tenant; a bucket's layer
+        needs platform.admin. FAILED_PRECONDITION while the server does not record
+        decisions (features.authz_decision_log), INVALID_ARGUMENT for a candidate
+        that does not compile, RESOURCE_EXHAUSTED while as many replays run as
+        the server allows, DEADLINE_EXCEEDED for an interval too long to finish.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -154,6 +168,17 @@ class PolicyServiceASGIApplication(ConnectASGIApplication[PolicyService]):
                     stream_type=StreamType.UNARY,
                 ),
                 function=service.list_policy_versions,
+            ),
+            "/paladin.admin.v1.PolicyService/ReplayPolicy": Endpoint.unary(
+                method=MethodInfo(
+                    name="ReplayPolicy",
+                    service_name="paladin.admin.v1.PolicyService",
+                    input=ReplayPolicyRequest,
+                    output=ReplayPolicyResponse,
+                    idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
+                    stream_type=StreamType.UNARY,
+                ),
+                function=service.replay_policy,
             ),
         }
 
@@ -296,6 +321,39 @@ class PolicyServiceClient(ConnectClient):
             timeout_ms=timeout_ms,
             use_get=use_get,
         )
+    async def replay_policy(
+        self,
+        request: ReplayPolicyRequest,
+        *,
+        headers: Headers | Mapping[str, str] | None = None, 
+        timeout_ms: int | None = None,
+        use_get: bool = False,
+    ) -> ReplayPolicyResponse:
+        """
+        ReplayPolicy evaluates a candidate policy for one layer against recorded
+        authorization decisions (ADR-0055) and reports the calls whose answer
+        would change from what the policy stored now gives. Stores nothing.
+
+        Needs InspectPolicy and ReadAuditLog on the tenant; a bucket's layer
+        needs platform.admin. FAILED_PRECONDITION while the server does not record
+        decisions (features.authz_decision_log), INVALID_ARGUMENT for a candidate
+        that does not compile, RESOURCE_EXHAUSTED while as many replays run as
+        the server allows, DEADLINE_EXCEEDED for an interval too long to finish.
+        """
+        return await self.execute_unary(
+            request=request,
+            method=MethodInfo(
+                name="ReplayPolicy",
+                service_name="paladin.admin.v1.PolicyService",
+                input=ReplayPolicyRequest,
+                output=ReplayPolicyResponse,
+                idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
+                stream_type=StreamType.UNARY,
+            ),
+            headers=headers,
+            timeout_ms=timeout_ms,
+            use_get=use_get,
+        )
 
 class PolicyServiceSync(Protocol):
     """
@@ -332,6 +390,20 @@ class PolicyServiceSync(Protocol):
         tenants/{id} or tenants/{id}/collections/{name}. Gated as
         GetEffectivePolicy is. NOT_FOUND for a bucket or collection that does
         not exist, or one the caller's tenant cannot see.
+        """
+        raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
+
+    def replay_policy(self, request: ReplayPolicyRequest, ctx: RequestContext[ReplayPolicyRequest, ReplayPolicyResponse], /) -> ReplayPolicyResponse:
+        """
+        ReplayPolicy evaluates a candidate policy for one layer against recorded
+        authorization decisions (ADR-0055) and reports the calls whose answer
+        would change from what the policy stored now gives. Stores nothing.
+
+        Needs InspectPolicy and ReadAuditLog on the tenant; a bucket's layer
+        needs platform.admin. FAILED_PRECONDITION while the server does not record
+        decisions (features.authz_decision_log), INVALID_ARGUMENT for a candidate
+        that does not compile, RESOURCE_EXHAUSTED while as many replays run as
+        the server allows, DEADLINE_EXCEEDED for an interval too long to finish.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -406,6 +478,17 @@ class PolicyServiceWSGIApplication(ConnectWSGIApplication[PolicyServiceSync]):
                     stream_type=StreamType.UNARY,
                 ),
                 function=service.list_policy_versions,
+            ),
+            "/paladin.admin.v1.PolicyService/ReplayPolicy": EndpointSync.unary(
+                method=MethodInfo(
+                    name="ReplayPolicy",
+                    service_name="paladin.admin.v1.PolicyService",
+                    input=ReplayPolicyRequest,
+                    output=ReplayPolicyResponse,
+                    idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
+                    stream_type=StreamType.UNARY,
+                ),
+                function=service.replay_policy,
             ),
         }
 
@@ -541,6 +624,39 @@ class PolicyServiceClientSync(ConnectClientSync):
                 service_name="paladin.admin.v1.PolicyService",
                 input=ListPolicyVersionsRequest,
                 output=ListPolicyVersionsResponse,
+                idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
+                stream_type=StreamType.UNARY,
+            ),
+            headers=headers,
+            timeout_ms=timeout_ms,
+            use_get=use_get,
+        )
+    def replay_policy(
+        self,
+        request: ReplayPolicyRequest,
+        *,
+        headers: Headers | Mapping[str, str] | None = None, 
+        timeout_ms: int | None = None,
+        use_get: bool = False,
+    ) -> ReplayPolicyResponse:
+        """
+        ReplayPolicy evaluates a candidate policy for one layer against recorded
+        authorization decisions (ADR-0055) and reports the calls whose answer
+        would change from what the policy stored now gives. Stores nothing.
+
+        Needs InspectPolicy and ReadAuditLog on the tenant; a bucket's layer
+        needs platform.admin. FAILED_PRECONDITION while the server does not record
+        decisions (features.authz_decision_log), INVALID_ARGUMENT for a candidate
+        that does not compile, RESOURCE_EXHAUSTED while as many replays run as
+        the server allows, DEADLINE_EXCEEDED for an interval too long to finish.
+        """
+        return self.execute_unary(
+            request=request,
+            method=MethodInfo(
+                name="ReplayPolicy",
+                service_name="paladin.admin.v1.PolicyService",
+                input=ReplayPolicyRequest,
+                output=ReplayPolicyResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),

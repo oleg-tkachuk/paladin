@@ -3,11 +3,13 @@
 /* eslint-disable */
 
 import type {
+  GenEnum,
   GenFile,
   GenMessage,
   GenService,
 } from "@bufbuild/protobuf/codegenv2";
 import {
+  enumDesc,
   fileDesc,
   messageDesc,
   serviceDesc,
@@ -25,7 +27,7 @@ import type { Message } from "@bufbuild/protobuf";
 export const file_paladin_admin_v1_policy_service: GenFile =
   /*@__PURE__*/
   fileDesc(
-    "CiVwYWxhZGluL2FkbWluL3YxL3BvbGljeV9zZXJ2aWNlLnByb3RvEhBwYWxhZGluLmFkbWluLnYxIjAKD1ZhbGlkYXRlUmVxdWVzdBIdCgxjZWRhcl9wb2xpY3kYASABKAlCB7pIBHICEAEiVwoQVmFsaWRhdGVSZXNwb25zZRIKCgJvaxgBIAEoCBI3CgtkaWFnbm9zdGljcxgCIAMoCzIiLnBhbGFkaW4uYWRtaW4udjEuUG9saWN5RGlhZ25vc3RpYyJTChBQb2xpY3lEaWFnbm9zdGljEhAKCHNldmVyaXR5GAEgASgJEg8KB21lc3NhZ2UYAiABKAkSDAoEbGluZRgDIAEoBRIOCgZjb2x1bW4YBCABKAUiwQEKFFNpbXVsYXRlQXV0aHpSZXF1ZXN0EiIKEXByaW5jaXBhbF9zdWJqZWN0GAEgASgJQge6SARyAhABEhsKE3ByaW5jaXBhbF90ZW5hbnRfaWQYAiABKAkSFwoPcHJpbmNpcGFsX3JvbGVzGAMgAygJEhcKBmFjdGlvbhgEIAEoCUIHukgEcgIQARIeCg1yZXNvdXJjZV9uYW1lGAUgASgJQge6SARyAhABEhYKDnByaW5jaXBhbF9raW5kGAYgASgJIlcKFVNpbXVsYXRlQXV0aHpSZXNwb25zZRIPCgdhbGxvd2VkGAEgASgIEhgKEG1hdGNoZWRfcG9saWNpZXMYAiADKAkSEwoLZXhwbGFuYXRpb24YAyABKAkiOwoZR2V0RWZmZWN0aXZlUG9saWN5UmVxdWVzdBIeCg1yZXNvdXJjZV9uYW1lGAEgASgJQge6SARyAhABImgKGkdldEVmZmVjdGl2ZVBvbGljeVJlc3BvbnNlEhsKE21lcmdlZF9jZWRhcl9wb2xpY3kYASABKAkSLQoGbGF5ZXJzGAIgAygLMh0ucGFsYWRpbi5hZG1pbi52MS5Qb2xpY3lMYXllciJjCgtQb2xpY3lMYXllchIOCgZzb3VyY2UYASABKAkSFAoMY2VkYXJfcG9saWN5GAIgASgJEg4KBmZyb3plbhgDIAEoCBIeChZldmFsdWF0ZWRfY2VkYXJfcG9saWN5GAQgASgJImkKGUxpc3RQb2xpY3lWZXJzaW9uc1JlcXVlc3QSHgoNcmVzb3VyY2VfbmFtZRgBIAEoCUIHukgEcgIQARIsCgRwYWdlGAIgASgLMh4ucGFsYWRpbi5jb21tb24udjEuUGFnZVJlcXVlc3QifgoaTGlzdFBvbGljeVZlcnNpb25zUmVzcG9uc2USMQoIdmVyc2lvbnMYASADKAsyHy5wYWxhZGluLmFkbWluLnYxLlBvbGljeVZlcnNpb24SLQoEcGFnZRgCIAEoCzIfLnBhbGFkaW4uY29tbW9uLnYxLlBhZ2VSZXNwb25zZSLKAQoNUG9saWN5VmVyc2lvbhIPCgd2ZXJzaW9uGAEgASgFEhQKDGNlZGFyX3BvbGljeRgCIAEoCRIXCgp3cml0dGVuX2J5GAMgASgJSACIAQESLgoKd3JpdHRlbl9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIQoUd3JpdHRlbl9ieV90ZW5hbnRfaWQYBSABKAlIAYgBAUINCgtfd3JpdHRlbl9ieUIXChVfd3JpdHRlbl9ieV90ZW5hbnRfaWQyugMKDVBvbGljeVNlcnZpY2USVgoIVmFsaWRhdGUSIS5wYWxhZGluLmFkbWluLnYxLlZhbGlkYXRlUmVxdWVzdBoiLnBhbGFkaW4uYWRtaW4udjEuVmFsaWRhdGVSZXNwb25zZSIDkAIBEmUKDVNpbXVsYXRlQXV0aHoSJi5wYWxhZGluLmFkbWluLnYxLlNpbXVsYXRlQXV0aHpSZXF1ZXN0GicucGFsYWRpbi5hZG1pbi52MS5TaW11bGF0ZUF1dGh6UmVzcG9uc2UiA5ACARJ0ChJHZXRFZmZlY3RpdmVQb2xpY3kSKy5wYWxhZGluLmFkbWluLnYxLkdldEVmZmVjdGl2ZVBvbGljeVJlcXVlc3QaLC5wYWxhZGluLmFkbWluLnYxLkdldEVmZmVjdGl2ZVBvbGljeVJlc3BvbnNlIgOQAgESdAoSTGlzdFBvbGljeVZlcnNpb25zEisucGFsYWRpbi5hZG1pbi52MS5MaXN0UG9saWN5VmVyc2lvbnNSZXF1ZXN0GiwucGFsYWRpbi5hZG1pbi52MS5MaXN0UG9saWN5VmVyc2lvbnNSZXNwb25zZSIDkAIBQkxaSmdpdGh1Yi5jb20vb2xlZy10a2FjaHVrL3BhbGFkaW4vc2RrL2dvL2dlbi9wYWxhZGluL2FkbWluL3YxO3BhbGFkaW5hZG1pbnYxYgZwcm90bzM",
+    "CiVwYWxhZGluL2FkbWluL3YxL3BvbGljeV9zZXJ2aWNlLnByb3RvEhBwYWxhZGluLmFkbWluLnYxIjAKD1ZhbGlkYXRlUmVxdWVzdBIdCgxjZWRhcl9wb2xpY3kYASABKAlCB7pIBHICEAEiVwoQVmFsaWRhdGVSZXNwb25zZRIKCgJvaxgBIAEoCBI3CgtkaWFnbm9zdGljcxgCIAMoCzIiLnBhbGFkaW4uYWRtaW4udjEuUG9saWN5RGlhZ25vc3RpYyJTChBQb2xpY3lEaWFnbm9zdGljEhAKCHNldmVyaXR5GAEgASgJEg8KB21lc3NhZ2UYAiABKAkSDAoEbGluZRgDIAEoBRIOCgZjb2x1bW4YBCABKAUiwQEKFFNpbXVsYXRlQXV0aHpSZXF1ZXN0EiIKEXByaW5jaXBhbF9zdWJqZWN0GAEgASgJQge6SARyAhABEhsKE3ByaW5jaXBhbF90ZW5hbnRfaWQYAiABKAkSFwoPcHJpbmNpcGFsX3JvbGVzGAMgAygJEhcKBmFjdGlvbhgEIAEoCUIHukgEcgIQARIeCg1yZXNvdXJjZV9uYW1lGAUgASgJQge6SARyAhABEhYKDnByaW5jaXBhbF9raW5kGAYgASgJIlcKFVNpbXVsYXRlQXV0aHpSZXNwb25zZRIPCgdhbGxvd2VkGAEgASgIEhgKEG1hdGNoZWRfcG9saWNpZXMYAiADKAkSEwoLZXhwbGFuYXRpb24YAyABKAkiOwoZR2V0RWZmZWN0aXZlUG9saWN5UmVxdWVzdBIeCg1yZXNvdXJjZV9uYW1lGAEgASgJQge6SARyAhABImgKGkdldEVmZmVjdGl2ZVBvbGljeVJlc3BvbnNlEhsKE21lcmdlZF9jZWRhcl9wb2xpY3kYASABKAkSLQoGbGF5ZXJzGAIgAygLMh0ucGFsYWRpbi5hZG1pbi52MS5Qb2xpY3lMYXllciJjCgtQb2xpY3lMYXllchIOCgZzb3VyY2UYASABKAkSFAoMY2VkYXJfcG9saWN5GAIgASgJEg4KBmZyb3plbhgDIAEoCBIeChZldmFsdWF0ZWRfY2VkYXJfcG9saWN5GAQgASgJImkKGUxpc3RQb2xpY3lWZXJzaW9uc1JlcXVlc3QSHgoNcmVzb3VyY2VfbmFtZRgBIAEoCUIHukgEcgIQARIsCgRwYWdlGAIgASgLMh4ucGFsYWRpbi5jb21tb24udjEuUGFnZVJlcXVlc3QifgoaTGlzdFBvbGljeVZlcnNpb25zUmVzcG9uc2USMQoIdmVyc2lvbnMYASADKAsyHy5wYWxhZGluLmFkbWluLnYxLlBvbGljeVZlcnNpb24SLQoEcGFnZRgCIAEoCzIfLnBhbGFkaW4uY29tbW9uLnYxLlBhZ2VSZXNwb25zZSLKAQoNUG9saWN5VmVyc2lvbhIPCgd2ZXJzaW9uGAEgASgFEhQKDGNlZGFyX3BvbGljeRgCIAEoCRIXCgp3cml0dGVuX2J5GAMgASgJSACIAQESLgoKd3JpdHRlbl9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIQoUd3JpdHRlbl9ieV90ZW5hbnRfaWQYBSABKAlIAYgBAUINCgtfd3JpdHRlbl9ieUIXChVfd3JpdHRlbl9ieV90ZW5hbnRfaWQiqQEKE1JlcGxheVBvbGljeVJlcXVlc3QSHgoNcmVzb3VyY2VfbmFtZRgBIAEoCUIHukgEcgIQARIUCgxjZWRhcl9wb2xpY3kYAiABKAkSLgoKc3RhcnRfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIZW5kX3RpbWUYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIs8BChRSZXBsYXlQb2xpY3lSZXNwb25zZRIvCgdjaGFuZ2VzGAEgAygLMh4ucGFsYWRpbi5hZG1pbi52MS5Qb2xpY3lDaGFuZ2USMgoIY292ZXJhZ2UYAiABKAsyIC5wYWxhZGluLmFkbWluLnYxLlJlcGxheUNvdmVyYWdlEjcKC2RpYWdub3N0aWNzGAMgAygLMiIucGFsYWRpbi5hZG1pbi52MS5Qb2xpY3lEaWFnbm9zdGljEhkKEXRydW5jYXRlZF9jaGFuZ2VzGAQgASgFIoYDCgxQb2xpY3lDaGFuZ2USMAoEa2luZBgBIAEoDjIiLnBhbGFkaW4uYWRtaW4udjEuUG9saWN5Q2hhbmdlS2luZBIRCgl0ZW5hbnRfaWQYAiABKAkSGQoRcHJpbmNpcGFsX3N1YmplY3QYAyABKAkSFgoOcHJpbmNpcGFsX2tpbmQYBCABKAkSDgoGYWN0aW9uGAUgASgJEhIKCmNvbGxlY3Rpb24YBiABKAkSDQoFY2FsbHMYByABKAMSFwoPaW5wdXRzX3JlcGxheWVkGAggASgFEhYKDmlucHV0c19jaGFuZ2VkGAkgASgFEi0KCWxhc3Rfc2VlbhgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASOAoKZGVjaWRlZF9ieRgLIAMoCzIkLnBhbGFkaW4uYWRtaW4udjEuUG9saWN5U3RhdGVtZW50UmVmEjEKCGV4YW1wbGVzGAwgAygLMh8ucGFsYWRpbi5hZG1pbi52MS5SZXBsYXlFeGFtcGxlImcKElBvbGljeVN0YXRlbWVudFJlZhIOCgZzb3VyY2UYASABKAkSDAoEbGluZRgCIAEoBRIUCgxjZWRhcl9wb2xpY3kYAyABKAkSDQoFZXJyb3IYBCABKAkSDgoGc3RvcmVkGAUgASgIIqcBCg1SZXBsYXlFeGFtcGxlEgsKA2tleRgBIAEoCRIRCglvYmplY3RfaWQYAiABKAkSEQoJY2xpZW50X2lwGAMgASgJEhsKE3ByaW5jaXBhbF90ZW5hbnRfaWQYBCABKAkSFwoPcHJpbmNpcGFsX3JvbGVzGAUgAygJEi0KCWxhc3Rfc2VlbhgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiygIKDlJlcGxheUNvdmVyYWdlEjEKDXJlY29yZGVkX2Zyb20YASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBWNhbGxzGAIgASgDEhoKEmNhbGxzX25vdF9yZWNvcmRlZBgDIAEoAxIfChdob3Vyc193aXRob3V0X3JlY29yZGluZxgEIAEoBRIOCgZncm91cHMYBSABKAUSGwoTZ3JvdXBzX25vdF9yZXBsYXllZBgGIAEoBRIXCg9pbnB1dHNfcmVwbGF5ZWQYByABKAUSGwoTaW5wdXRzX3VuZGV0ZXJtaW5lZBgIIAEoBRIhChlncm91cHNfd2l0aG91dF9jb2xsZWN0aW9uGAkgASgFEhkKEWlucHV0c191bmZhaXRoZnVsGAogASgFEhgKEGZpbHRlcnNfbGlzdGluZ3MYCyABKAgqgQEKEFBvbGljeUNoYW5nZUtpbmQSIgoeUE9MSUNZX0NIQU5HRV9LSU5EX1VOU1BFQ0lGSUVEEAASIwofUE9MSUNZX0NIQU5HRV9LSU5EX05FV0xZX0RFTklFRBABEiQKIFBPTElDWV9DSEFOR0VfS0lORF9ORVdMWV9BTExPV0VEEAIyngQKDVBvbGljeVNlcnZpY2USVgoIVmFsaWRhdGUSIS5wYWxhZGluLmFkbWluLnYxLlZhbGlkYXRlUmVxdWVzdBoiLnBhbGFkaW4uYWRtaW4udjEuVmFsaWRhdGVSZXNwb25zZSIDkAIBEmUKDVNpbXVsYXRlQXV0aHoSJi5wYWxhZGluLmFkbWluLnYxLlNpbXVsYXRlQXV0aHpSZXF1ZXN0GicucGFsYWRpbi5hZG1pbi52MS5TaW11bGF0ZUF1dGh6UmVzcG9uc2UiA5ACARJ0ChJHZXRFZmZlY3RpdmVQb2xpY3kSKy5wYWxhZGluLmFkbWluLnYxLkdldEVmZmVjdGl2ZVBvbGljeVJlcXVlc3QaLC5wYWxhZGluLmFkbWluLnYxLkdldEVmZmVjdGl2ZVBvbGljeVJlc3BvbnNlIgOQAgESdAoSTGlzdFBvbGljeVZlcnNpb25zEisucGFsYWRpbi5hZG1pbi52MS5MaXN0UG9saWN5VmVyc2lvbnNSZXF1ZXN0GiwucGFsYWRpbi5hZG1pbi52MS5MaXN0UG9saWN5VmVyc2lvbnNSZXNwb25zZSIDkAIBEmIKDFJlcGxheVBvbGljeRIlLnBhbGFkaW4uYWRtaW4udjEuUmVwbGF5UG9saWN5UmVxdWVzdBomLnBhbGFkaW4uYWRtaW4udjEuUmVwbGF5UG9saWN5UmVzcG9uc2UiA5ACAUJMWkpnaXRodWIuY29tL29sZWctdGthY2h1ay9wYWxhZGluL3Nkay9nby9nZW4vcGFsYWRpbi9hZG1pbi92MTtwYWxhZGluYWRtaW52MWIGcHJvdG8z",
     [
       file_buf_validate_validate,
       file_google_protobuf_timestamp,
@@ -394,6 +396,403 @@ export const PolicyVersionSchema: GenMessage<PolicyVersion> =
   messageDesc(file_paladin_admin_v1_policy_service, 10);
 
 /**
+ * @generated from message paladin.admin.v1.ReplayPolicyRequest
+ */
+export type ReplayPolicyRequest =
+  Message<"paladin.admin.v1.ReplayPolicyRequest"> & {
+    /**
+     * The layer the candidate replaces: tenants/{id},
+     * tenants/{id}/collections/{name} or storageBackends/{id}/buckets/{name}.
+     *
+     * @generated from field: string resource_name = 1;
+     */
+    resourceName: string;
+
+    /**
+     * The candidate text. Empty replays clearing the layer.
+     *
+     * @generated from field: string cedar_policy = 2;
+     */
+    cedarPolicy: string;
+
+    /**
+     * The interval, widened to whole hours. Unset: the 7 days before end_time,
+     * and now.
+     *
+     * @generated from field: google.protobuf.Timestamp start_time = 3;
+     */
+    startTime?: Timestamp | undefined;
+
+    /**
+     * @generated from field: google.protobuf.Timestamp end_time = 4;
+     */
+    endTime?: Timestamp | undefined;
+  };
+
+/**
+ * Describes the message paladin.admin.v1.ReplayPolicyRequest.
+ * Use `create(ReplayPolicyRequestSchema)` to create a new message.
+ */
+export const ReplayPolicyRequestSchema: GenMessage<ReplayPolicyRequest> =
+  /*@__PURE__*/
+  messageDesc(file_paladin_admin_v1_policy_service, 11);
+
+/**
+ * @generated from message paladin.admin.v1.ReplayPolicyResponse
+ */
+export type ReplayPolicyResponse =
+  Message<"paladin.admin.v1.ReplayPolicyResponse"> & {
+    /**
+     * Newly denied calls first, then by calls, most first.
+     *
+     * @generated from field: repeated paladin.admin.v1.PolicyChange changes = 1;
+     */
+    changes: PolicyChange[];
+
+    /**
+     * What the answer rests on. A replay that found no change because it saw
+     * little is not a safe one.
+     *
+     * @generated from field: paladin.admin.v1.ReplayCoverage coverage = 2;
+     */
+    coverage?: ReplayCoverage | undefined;
+
+    /**
+     * Schema findings on the candidate, as Validate returns them.
+     *
+     * @generated from field: repeated paladin.admin.v1.PolicyDiagnostic diagnostics = 3;
+     */
+    diagnostics: PolicyDiagnostic[];
+
+    /**
+     * Changes left out of changes, which is capped.
+     *
+     * @generated from field: int32 truncated_changes = 4;
+     */
+    truncatedChanges: number;
+  };
+
+/**
+ * Describes the message paladin.admin.v1.ReplayPolicyResponse.
+ * Use `create(ReplayPolicyResponseSchema)` to create a new message.
+ */
+export const ReplayPolicyResponseSchema: GenMessage<ReplayPolicyResponse> =
+  /*@__PURE__*/
+  messageDesc(file_paladin_admin_v1_policy_service, 12);
+
+/**
+ * PolicyChange is one principal's calls of one action on one collection that
+ * the candidate answers differently.
+ *
+ * @generated from message paladin.admin.v1.PolicyChange
+ */
+export type PolicyChange = Message<"paladin.admin.v1.PolicyChange"> & {
+  /**
+   * @generated from field: paladin.admin.v1.PolicyChangeKind kind = 1;
+   */
+  kind: PolicyChangeKind;
+
+  /**
+   * The tenant whose resources were called.
+   *
+   * @generated from field: string tenant_id = 2;
+   */
+  tenantId: string;
+
+  /**
+   * @generated from field: string principal_subject = 3;
+   */
+  principalSubject: string;
+
+  /**
+   * @generated from field: string principal_kind = 4;
+   */
+  principalKind: string;
+
+  /**
+   * @generated from field: string action = 5;
+   */
+  action: string;
+
+  /**
+   * Empty for a call on the tenant itself.
+   *
+   * @generated from field: string collection = 6;
+   */
+  collection: string;
+
+  /**
+   * Every such call in the interval, whether its answer changes or not.
+   *
+   * @generated from field: int64 calls = 7;
+   */
+  calls: bigint;
+
+  /**
+   * Of the inputs recorded of those calls, how many were replayed and how
+   * many of them changed this way. Fewer changed than replayed: it depends on more
+   * than the principal, action and collection.
+   *
+   * @generated from field: int32 inputs_replayed = 8;
+   */
+  inputsReplayed: number;
+
+  /**
+   * @generated from field: int32 inputs_changed = 9;
+   */
+  inputsChanged: number;
+
+  /**
+   * When a changed call was last seen.
+   *
+   * @generated from field: google.protobuf.Timestamp last_seen = 10;
+   */
+  lastSeen?: Timestamp | undefined;
+
+  /**
+   * @generated from field: repeated paladin.admin.v1.PolicyStatementRef decided_by = 11;
+   */
+  decidedBy: PolicyStatementRef[];
+
+  /**
+   * At most 3 of the changed calls, newest first.
+   *
+   * @generated from field: repeated paladin.admin.v1.ReplayExample examples = 12;
+   */
+  examples: ReplayExample[];
+};
+
+/**
+ * Describes the message paladin.admin.v1.PolicyChange.
+ * Use `create(PolicyChangeSchema)` to create a new message.
+ */
+export const PolicyChangeSchema: GenMessage<PolicyChange> =
+  /*@__PURE__*/
+  messageDesc(file_paladin_admin_v1_policy_service, 13);
+
+/**
+ * PolicyStatementRef is a statement responsible for a change.
+ *
+ * @generated from message paladin.admin.v1.PolicyStatementRef
+ */
+export type PolicyStatementRef =
+  Message<"paladin.admin.v1.PolicyStatementRef"> & {
+    /**
+     * Resource name owning the layer, or "built-in" for the platform's own.
+     *
+     * @generated from field: string source = 1;
+     */
+    source: string;
+
+    /**
+     * Where the statement starts in the layer's text, from 1.
+     *
+     * @generated from field: int32 line = 2;
+     */
+    line: number;
+
+    /**
+     * @generated from field: string cedar_policy = 3;
+     */
+    cedarPolicy: string;
+
+    /**
+     * Set when the statement failed to evaluate, which denies the call.
+     *
+     * @generated from field: string error = 4;
+     */
+    error: string;
+
+    /**
+     * The statement decided under the stored policy and no longer does: a
+     * permit that does not match any more, a forbid that is gone. Otherwise it
+     * decides under the candidate.
+     *
+     * @generated from field: bool stored = 5;
+     */
+    stored: boolean;
+  };
+
+/**
+ * Describes the message paladin.admin.v1.PolicyStatementRef.
+ * Use `create(PolicyStatementRefSchema)` to create a new message.
+ */
+export const PolicyStatementRefSchema: GenMessage<PolicyStatementRef> =
+  /*@__PURE__*/
+  messageDesc(file_paladin_admin_v1_policy_service, 14);
+
+/**
+ * ReplayExample is one recorded call.
+ *
+ * @generated from message paladin.admin.v1.ReplayExample
+ */
+export type ReplayExample = Message<"paladin.admin.v1.ReplayExample"> & {
+  /**
+   * The object's key; empty for a call on no object.
+   *
+   * @generated from field: string key = 1;
+   */
+  key: string;
+
+  /**
+   * @generated from field: string object_id = 2;
+   */
+  objectId: string;
+
+  /**
+   * @generated from field: string client_ip = 3;
+   */
+  clientIp: string;
+
+  /**
+   * As they were at the call.
+   *
+   * @generated from field: string principal_tenant_id = 4;
+   */
+  principalTenantId: string;
+
+  /**
+   * @generated from field: repeated string principal_roles = 5;
+   */
+  principalRoles: string[];
+
+  /**
+   * @generated from field: google.protobuf.Timestamp last_seen = 6;
+   */
+  lastSeen?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message paladin.admin.v1.ReplayExample.
+ * Use `create(ReplayExampleSchema)` to create a new message.
+ */
+export const ReplayExampleSchema: GenMessage<ReplayExample> =
+  /*@__PURE__*/
+  messageDesc(file_paladin_admin_v1_policy_service, 15);
+
+/**
+ * ReplayCoverage is what a replay rests on.
+ *
+ * @generated from message paladin.admin.v1.ReplayCoverage
+ */
+export type ReplayCoverage = Message<"paladin.admin.v1.ReplayCoverage"> & {
+  /**
+   * The hour of the earliest decision recorded in the interval. Unset: none.
+   *
+   * @generated from field: google.protobuf.Timestamp recorded_from = 1;
+   */
+  recordedFrom?: Timestamp | undefined;
+
+  /**
+   * Decisions recorded in the interval that the layer governs.
+   *
+   * @generated from field: int64 calls = 2;
+   */
+  calls: bigint;
+
+  /**
+   * Decisions lost in the interval: the tenant's, and those lost without
+   * knowing whose they were. Not only ones the layer governs.
+   *
+   * @generated from field: int64 calls_not_recorded = 3;
+   */
+  callsNotRecorded: bigint;
+
+  /**
+   * Hours of the interval in which a role of the server did not record.
+   *
+   * @generated from field: int32 hours_without_recording = 4;
+   */
+  hoursWithoutRecording: number;
+
+  /**
+   * Principal, action, collection and answer combinations among calls, and
+   * how many of them no input was replayed of.
+   *
+   * @generated from field: int32 groups = 5;
+   */
+  groups: number;
+
+  /**
+   * @generated from field: int32 groups_not_replayed = 6;
+   */
+  groupsNotReplayed: number;
+
+  /**
+   * @generated from field: int32 inputs_replayed = 7;
+   */
+  inputsReplayed: number;
+
+  /**
+   * Inputs that cannot tell: the answer depends on the time of day within the
+   * input's calls, or the input was recorded by a version that knew less.
+   *
+   * @generated from field: int32 inputs_undetermined = 8;
+   */
+  inputsUndetermined: number;
+
+  /**
+   * Groups left out since their collection does not exist now, so there is
+   * no policy to compare with. Counted in groups_not_replayed too.
+   *
+   * @generated from field: int32 groups_without_collection = 9;
+   */
+  groupsWithoutCollection: number;
+
+  /**
+   * Inputs decided by the very policy stored now that the replay answers
+   * differently. Anything but 0 is a fault in the server: do not rely on the
+   * report.
+   *
+   * @generated from field: int32 inputs_unfaithful = 10;
+   */
+  inputsUnfaithful: number;
+
+  /**
+   * The candidate reads attributes of single objects, so listings would also
+   * leave out objects, which a replay does not show.
+   *
+   * @generated from field: bool filters_listings = 11;
+   */
+  filtersListings: boolean;
+};
+
+/**
+ * Describes the message paladin.admin.v1.ReplayCoverage.
+ * Use `create(ReplayCoverageSchema)` to create a new message.
+ */
+export const ReplayCoverageSchema: GenMessage<ReplayCoverage> =
+  /*@__PURE__*/
+  messageDesc(file_paladin_admin_v1_policy_service, 16);
+
+/**
+ * @generated from enum paladin.admin.v1.PolicyChangeKind
+ */
+export enum PolicyChangeKind {
+  /**
+   * @generated from enum value: POLICY_CHANGE_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: POLICY_CHANGE_KIND_NEWLY_DENIED = 1;
+   */
+  NEWLY_DENIED = 1,
+
+  /**
+   * @generated from enum value: POLICY_CHANGE_KIND_NEWLY_ALLOWED = 2;
+   */
+  NEWLY_ALLOWED = 2,
+}
+
+/**
+ * Describes the enum paladin.admin.v1.PolicyChangeKind.
+ */
+export const PolicyChangeKindSchema: GenEnum<PolicyChangeKind> =
+  /*@__PURE__*/
+  enumDesc(file_paladin_admin_v1_policy_service, 0);
+
+/**
  * PolicyService offers Cedar policy authoring helpers — validation,
  * dry-run evaluation, and inspection of effective (merged) policies.
  * Used heavily by the MCP server and the admin UI.
@@ -448,5 +847,23 @@ export const PolicyService: GenService<{
     methodKind: "unary";
     input: typeof ListPolicyVersionsRequestSchema;
     output: typeof ListPolicyVersionsResponseSchema;
+  };
+  /**
+   * ReplayPolicy evaluates a candidate policy for one layer against recorded
+   * authorization decisions (ADR-0055) and reports the calls whose answer
+   * would change from what the policy stored now gives. Stores nothing.
+   *
+   * Needs InspectPolicy and ReadAuditLog on the tenant; a bucket's layer
+   * needs platform.admin. FAILED_PRECONDITION while the server does not record
+   * decisions (features.authz_decision_log), INVALID_ARGUMENT for a candidate
+   * that does not compile, RESOURCE_EXHAUSTED while as many replays run as
+   * the server allows, DEADLINE_EXCEEDED for an interval too long to finish.
+   *
+   * @generated from rpc paladin.admin.v1.PolicyService.ReplayPolicy
+   */
+  replayPolicy: {
+    methodKind: "unary";
+    input: typeof ReplayPolicyRequestSchema;
+    output: typeof ReplayPolicyResponseSchema;
   };
 }> = /*@__PURE__*/ serviceDesc(file_paladin_admin_v1_policy_service, 0);
