@@ -12,7 +12,7 @@ import (
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
-	"github.com/oleg-tkachuk/paladin/backend/internal/protonul"
+	"github.com/oleg-tkachuk/paladin/backend/internal/controltext"
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 )
 
@@ -63,14 +63,14 @@ func TestADependencyFailureStaysAServerFault(t *testing.T) {
 }
 
 // A client mistake is logged at Info, unless the server refused it by a rule
-// of the whole API: a request string holding NUL is a refusal, at Warn.
+// of the whole API: a request string holding a control character is a refusal, at Warn.
 func TestAnInvalidArgumentRefusalIsLoggedAsARefusal(t *testing.T) {
 	for name, tc := range map[string]struct {
 		err   error
 		msg   string
 		level zapcore.Level
 	}{
-		"a refusal":      {rpcerr.New(connect.CodeInvalidArgument, &protonul.Error{Path: "key"}), msgRPCRefused, zapcore.WarnLevel},
+		"a refusal":      {rpcerr.New(connect.CodeInvalidArgument, &controltext.Error{Path: "key"}), msgRPCRefused, zapcore.WarnLevel},
 		"a plain reject": {connect.NewError(connect.CodeInvalidArgument, "key: not canonical"), msgRPCRejected, zapcore.InfoLevel},
 	} {
 		t.Run(name, func(t *testing.T) {

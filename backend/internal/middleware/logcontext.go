@@ -239,8 +239,8 @@ func outcomeOf(code connect.Code, err error) (string, zapcore.Level) {
 	// token that expired. Info because these are normal traffic and an
 	// operator still has to be able to find them; Warn would cry wolf on every
 	// browser that probes an endpoint without a token. A refusal the server
-	// decided on as a rule of the whole API — a request string holding NUL —
-	// is logged as a refusal all the same.
+	// decided on as a rule of the whole API — a request string holding a
+	// control character — is logged as a refusal all the same.
 	//
 	// A handler may mark such an error as the answer to what was asked
 	// (rpcerr.Answer) — a lookup's "nothing at that key" — which is routine

@@ -50,14 +50,14 @@ type BuildMeta struct {
 // tenant-state watcher and one health handler, so a SIGTERM flips both
 // /readyz to 503 at once.
 type planeShared struct {
-	validate     connect.ServerInterceptor
-	refuseNUL    connect.ServerInterceptor
-	idempotency  connect.ServerInterceptor
-	otel         connect.ServerInterceptor
-	tenantGate   connect.ServerInterceptor
-	tenantFreeze connect.ServerInterceptor
-	tenantRL     *middleware.TenantRateLimitInterceptor
-	health       *health.Handler
+	validate          connect.ServerInterceptor
+	refuseControlText connect.ServerInterceptor
+	idempotency       connect.ServerInterceptor
+	otel              connect.ServerInterceptor
+	tenantGate        connect.ServerInterceptor
+	tenantFreeze      connect.ServerInterceptor
+	tenantRL          *middleware.TenantRateLimitInterceptor
+	health            *health.Handler
 	// role labels the health handler and the HealthService answers.
 	role config.Role
 }
@@ -201,15 +201,15 @@ func newPlaneShared(deps *SharedDeps, role config.Role) (planeShared, error) {
 	AddComponent(healthH, valkeyComponent(cfg.Datastores.Valkey.Addr, deps.RateLimits().Shared))
 
 	return planeShared{
-		validate:     validateInterceptor,
-		refuseNUL:    middleware.RefuseNUL(),
-		idempotency:  idempotencyInterceptor,
-		otel:         otelInt,
-		tenantGate:   tenantGate,
-		tenantFreeze: tenantFreeze,
-		tenantRL:     tenantRL,
-		health:       healthH,
-		role:         role,
+		validate:          validateInterceptor,
+		refuseControlText: middleware.RefuseControlText(),
+		idempotency:       idempotencyInterceptor,
+		otel:              otelInt,
+		tenantGate:        tenantGate,
+		tenantFreeze:      tenantFreeze,
+		tenantRL:          tenantRL,
+		health:            healthH,
+		role:              role,
 	}, nil
 }
 
@@ -397,10 +397,11 @@ func assembleDataMux(ctx context.Context, deps *SharedDeps, shared planeShared) 
 		auth.RequireAudience(auth.AudienceData),
 		// After the principal, which carries the OAuth grant (ADR-0035).
 		auth.RequireOAuthWriteScope(),
-		// Refuses request text holding NUL, which Postgres cannot store; as
+		// Refuses request text holding a control character, of which Postgres
+		// cannot store NUL and a terminal would run the others; as
 		// soon as the principal is known, ahead of every layer that reads the
 		// request — the tenant freeze and the quota check look its names up.
-		shared.refuseNUL,
+		shared.refuseControlText,
 		// Refuses a trashed or purged tenant's credentials; after every
 		// interceptor that establishes a principal, before validation and
 		// idempotency, so a refused call is never answered from memo.
@@ -581,7 +582,7 @@ func assembleIAMMux(ctx context.Context, deps *SharedDeps, meta BuildMeta, share
 		auth.RequireOAuthWriteScope(),
 		// See the data plane; here also ahead of the audit, which stores the
 		// request — a failed Login's included — in jsonb.
-		shared.refuseNUL,
+		shared.refuseControlText,
 		// Refuses a trashed or purged tenant's credentials; after every
 		// interceptor that establishes a principal, before validation and
 		// idempotency, so a refused call is never answered from memo.

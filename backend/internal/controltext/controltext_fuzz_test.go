@@ -1,4 +1,4 @@
-package protonul
+package controltext
 
 import (
 	"fmt"
@@ -16,7 +16,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/tests/fuzzassert"
 )
 
-// longSeedBytes is the length of the seed whose NUL comes after a long run of
+// longSeedBytes is the length of the seed whose control character comes after a long run of
 // clean text.
 const longSeedBytes = 1 << 10
 
@@ -43,19 +43,19 @@ var slots = []slot{
 	{func(s string) proto.Message { return &anypb.Any{TypeUrl: "type.googleapis.com/x", Value: []byte(s)} }, ""},
 }
 
-// Find refuses a string exactly when it holds NUL and sits where text goes,
+// Find refuses a string exactly when it holds a control character and sits where text goes,
 // and its refusal is the fixed sentence naming that place — printable, and
 // never the string itself.
 func FuzzFind(f *testing.F) {
 	for i := range slots {
-		for _, s := range []string{"", "clean", withNUL, string(NUL), "key", "\xff", "a\u202eb", strings.Repeat("x", longSeedBytes) + string(NUL)} {
+		for _, s := range []string{"", "clean", withControl, "\x00", "a\tb\r\nc", "\u0085", "key", "\xff", "a\u202eb", strings.Repeat("x", longSeedBytes) + "\x7f"} {
 			f.Add(s, uint8(i))
 		}
 	}
 	f.Fuzz(func(t *testing.T, s string, which uint8) {
 		sl := slots[int(which)%len(slots)]
 		got := Find(sl.build(s).ProtoReflect())
-		refuse := sl.path != "" && strings.ContainsRune(s, NUL)
+		refuse := sl.path != "" && Holds(s)
 		switch {
 		case !refuse && got != nil:
 			t.Fatalf("Find(%q in %q) = %q, want none", s, sl.path, got.Path)

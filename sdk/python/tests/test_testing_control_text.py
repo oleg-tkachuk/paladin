@@ -1,4 +1,4 @@
-"""The fake refuses request text holding NUL (U+0000) as the server does:
+"""The fake refuses request text holding a control character as the server does:
 INVALID_ARGUMENT naming the field, before any handler and before validation.
 It ran protovalidate alone, so a test passed on a call the server refuses."""
 
@@ -15,8 +15,8 @@ from paladin.testing import FakePaladin
 CONTENT_TYPE = "application/octet-stream"
 ONE_BYTE_SHA256 = "LXEWQrcmsEQBYnyp+6wy9chTD7GQPMTbAiWHF5IaSIE="
 """The base64 SHA-256 of a one-byte upload."""
-WITH_NUL = "a\x00b"
-"""Request text holding NUL between printable characters."""
+WITH_CONTROL = "a\x1bb"
+"""Request text holding a control character, ESC, between printable characters."""
 
 
 @pytest.fixture
@@ -45,15 +45,15 @@ def _upload(fake: FakePaladin, **fields: object) -> object_service_pb2.UploadObj
 @pytest.mark.parametrize(
     ("fields", "want"),
     [
-        ({"key": WITH_NUL}, "key: holds a NUL character"),
-        ({"metadata": {"m": WITH_NUL}}, "metadata.value: holds a NUL character"),
+        ({"key": WITH_CONTROL}, "key: holds a control character"),
+        ({"metadata": {"m": WITH_CONTROL}}, "metadata.value: holds a control character"),
         # Ahead of validation, as on the server: the missing content type is
         # not what the caller is told.
-        ({"key": WITH_NUL, "content_type": ""}, "key: holds a NUL character"),
+        ({"key": WITH_CONTROL, "content_type": ""}, "key: holds a control character"),
     ],
     ids=["a key", "a metadata value", "a request validation also refuses"],
 )
-def test_the_fake_refuses_request_text_holding_nul(
+def test_the_fake_refuses_request_text_holding_control_characters(
     fake: FakePaladin, fields: dict[str, object], want: str
 ) -> None:
     data = fake.connect().data

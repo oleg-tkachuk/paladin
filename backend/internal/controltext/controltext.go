@@ -1,9 +1,13 @@
-// Package protonul finds a NUL character (U+0000) in the strings of a
-// protobuf message.
+// Package controltext finds a control character in the strings of a protobuf
+// message.
 //
 // PostgreSQL stores no NUL in a text column, and jsonb refuses \u0000 in a
 // string, so a request string holding one fails at the store, long after the
-// request was accepted. Find walks a message as the wire decoded it, so the
+// request was accepted. The others are stored and come back later as what they
+// are to whoever reads them: an escape sequence recolors, moves or rewrites
+// the terminal an audit record or an object's metadata is printed on. No text
+// needs them, so all are refused but tab, line feed and carriage return. Find
+// walks a message as the wire decoded it, so the
 // server can refuse such a request once, before anything reads it.
 //
 // Every string is checked: singular and repeated fields, map keys and map
@@ -14,23 +18,30 @@
 //
 // The package imports nothing but the protobuf runtime, so the interceptor
 // that uses it, and anything else that wants the rule, stays light.
-package protonul
+package controltext
 
 import (
 	"fmt"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
-// NUL is the character no request string may hold.
-const NUL = '\x00'
+// RefusalFormat is the refusal's text: the path of the field that holds a
+// control character. The value itself is never part of it.
+const RefusalFormat = "%s: holds a control character"
 
-// RefusalFormat is the refusal's text: the path of the field that holds NUL.
-// The value itself is never part of it.
-const RefusalFormat = "%s: holds a NUL character"
+// Holds reports whether s holds a control character no request string may
+// hold: any of Unicode category Cc (U+0000–U+001F, U+007F, U+0080–U+009F) but
+// the tab, line feed and carriage return people type into a longer text.
+func Holds(s string) bool { return strings.ContainsFunc(s, refused) }
+
+func refused(r rune) bool {
+	return unicode.IsControl(r) && r != '\t' && r != '\n' && r != '\r'
+}
 
 // The path elements a map entry's two halves are named by, after the map
 // field: the names protobuf gives a map entry's fields.
@@ -49,7 +60,7 @@ const (
 	extensionClose = ")"
 )
 
-// Error is a message holding NUL in the string at Path.
+// Error is a message holding a control character in the string at Path.
 type Error struct {
 	// Path names the field from the top of the message: field names joined by
 	// dots, a list element's index in brackets, a map entry's key or value as
@@ -64,7 +75,7 @@ func (e *Error) Error() string { return fmt.Sprintf(RefusalFormat, e.Path) }
 // server decided and said no, which the failure log records as a refusal.
 func (*Error) Refuses() {}
 
-// Find returns the first string in m holding NUL — fields in declaration
+// Find returns the first string in m holding a control character — fields in declaration
 // order, a map's entries in no fixed one — or nil when there is none. It
 // allocates nothing of its own but the name of what it found.
 func Find(m protoreflect.Message) *Error {
@@ -76,9 +87,9 @@ func Find(m protoreflect.Message) *Error {
 	return &Error{Path: strings.Join(path, "")}
 }
 
-// findMessage reports whether m holds NUL, and the path to it in reverse:
-// each level adds its own element on the way back up, so a message without
-// NUL builds no path.
+// findMessage reports whether m holds a control character, and the path to it in reverse:
+// each level adds its own element on the way back up, so a clean
+// message builds no path.
 func findMessage(m protoreflect.Message) ([]string, bool) {
 	if !m.IsValid() {
 		return nil, false
@@ -113,7 +124,7 @@ func findMessage(m protoreflect.Message) ([]string, bool) {
 	return path, found
 }
 
-// findField reports whether the value v of fd holds NUL.
+// findField reports whether the value v of fd holds a control character.
 func findField(fd protoreflect.FieldDescriptor, v protoreflect.Value) ([]string, bool) {
 	switch {
 	case fd.IsMap():
@@ -131,15 +142,15 @@ func findField(fd protoreflect.FieldDescriptor, v protoreflect.Value) ([]string,
 	}
 }
 
-// findMap reports whether a key or a value of the map field fd holds NUL. It
+// findMap reports whether a key or a value of the map field fd holds a control character. It
 // names which, never the key itself: the key is the client's own text, and
-// may be the very string that holds NUL.
+// may be the very string that holds the character.
 func findMap(fd protoreflect.FieldDescriptor, m protoreflect.Map) ([]string, bool) {
 	var path []string
 	var found bool
 	keyIsString := fd.MapKey().Kind() == protoreflect.StringKind
 	m.Range(func(k protoreflect.MapKey, v protoreflect.Value) bool {
-		if keyIsString && strings.ContainsRune(k.String(), NUL) {
+		if keyIsString && Holds(k.String()) {
 			path, found = []string{MapKeySegment}, true
 			return false
 		}
@@ -151,13 +162,13 @@ func findMap(fd protoreflect.FieldDescriptor, m protoreflect.Map) ([]string, boo
 	return path, found
 }
 
-// findSingular reports whether one value of fd's kind holds NUL: a string
+// findSingular reports whether one value of fd's kind holds a control character: a string
 // itself, or a message's fields. Every other kind, bytes included, holds no
 // text.
 func findSingular(fd protoreflect.FieldDescriptor, v protoreflect.Value) ([]string, bool) {
 	switch fd.Kind() {
 	case protoreflect.StringKind:
-		return nil, strings.ContainsRune(v.String(), NUL)
+		return nil, Holds(v.String())
 	case protoreflect.MessageKind, protoreflect.GroupKind:
 		return findMessage(v.Message())
 	default:
