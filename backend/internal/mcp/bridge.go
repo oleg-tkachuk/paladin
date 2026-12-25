@@ -463,6 +463,12 @@ type simulateAuthzArgs struct {
 	Action            string   `json:"action" jsonschema:"Cedar action name (e.g. PutObject, ManageBucket)"`
 	ResourceName      string   `json:"resource_name" jsonschema:"Resource name to authorize against"`
 }
+type replayPolicyArgs struct {
+	ResourceName string `json:"resource_name" jsonschema:"the policy layer the text would replace: tenants/{t}, tenants/{t}/collections/{c} or storageBackends/{b}/buckets/{n}"`
+	CedarPolicy  string `json:"cedar_policy" jsonschema:"the candidate Cedar policy text of the whole layer; empty replays clearing it"`
+	StartTime    string `json:"start_time,omitempty" jsonschema:"RFC 3339 start of the interval; empty is 7 days before its end"`
+	EndTime      string `json:"end_time,omitempty" jsonschema:"RFC 3339 end of the interval; empty is now"`
+}
 type auditRecentArgs struct {
 	PageSize int32  `json:"page_size,omitempty" jsonschema:"page size; default 50, max 200"`
 	Filter   string `json:"filter,omitempty" jsonschema:"CEL filter over AuditLogEntry — fields: actor_subject, actor_tenant_id, actor_audience, action, resource_name, request_id, source_ip, relayed_by, user_agent, at, is_error"`
@@ -659,6 +665,26 @@ func registerReadTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 			PrincipalRoles:    in.PrincipalRoles,
 			Action:            in.Action,
 			ResourceName:      in.ResourceName,
+		}))
+	})
+
+	addTool(s, filter, &mcpsdk.Tool{
+		Name:        "paladin_replay_policy",
+		Description: "Dry-run a policy change over the calls recorded in the last days: which callers would lose or gain access if `cedar_policy` replaced the layer, and which statement decides. Stores nothing. Read `coverage` before calling a change safe: a caller that made no recorded call is not listed.",
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in replayPolicyArgs) (*mcpsdk.CallToolResult, any, error) {
+		start, err := optionalTimestamp("start_time", in.StartTime)
+		if err != nil {
+			return nil, nil, err
+		}
+		end, err := optionalTimestamp("end_time", in.EndTime)
+		if err != nil {
+			return nil, nil, err
+		}
+		return jsonResult(c.Policy.ReplayPolicy(ctx, &adminv1.ReplayPolicyRequest{
+			ResourceName: in.ResourceName,
+			CedarPolicy:  in.CedarPolicy,
+			StartTime:    start,
+			EndTime:      end,
 		}))
 	})
 

@@ -74,6 +74,7 @@ var DefaultCatalog = []ToolMeta{
 	{Name: "paladin_get_effective_policy", Audience: "admin", Description: "Read the merged tenant + collection policy text."},
 	{Name: "paladin_list_policy_versions", Audience: "admin", Description: "Read the texts one policy layer has held, with their writers."},
 	{Name: "paladin_simulate_authz", Audience: "admin", Description: "Run a Cedar authz check without performing the call."},
+	{Name: "paladin_replay_policy", Audience: "admin", Description: "Replay a candidate policy over recorded calls without applying."},
 	{Name: "paladin_audit_recent", Audience: "admin", Description: "Tail the audit log; supports CEL filter."},
 	{Name: "paladin_audit_export", Audience: "admin", Description: "Materialise an audit-log dump for compliance."},
 	{Name: "paladin_list_subscriptions", Audience: "admin", Description: "List event subscriptions per tenant."},
@@ -175,6 +176,7 @@ var DefaultProfiles = map[string][]string{
 		"paladin_validate_policy",
 		"paladin_validate_cel",
 		"paladin_simulate_authz",
+		"paladin_replay_policy",
 	},
 	"agent_safe": {
 		"paladin_list_*",
@@ -184,6 +186,7 @@ var DefaultProfiles = map[string][]string{
 		"paladin_validate_policy",
 		"paladin_validate_cel",
 		"paladin_simulate_authz",
+		"paladin_replay_policy",
 		"paladin_presign_download",
 		"paladin_upload_object",
 		"paladin_complete_object",

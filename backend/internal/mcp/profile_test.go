@@ -19,11 +19,13 @@ func TestToolFilter_BuiltinProfiles(t *testing.T) {
 		{"read_only", "paladin_query_objects", true},
 		{"read_only", "paladin_audit_recent", true},
 		{"read_only", "paladin_simulate_authz", true},
+		{"read_only", "paladin_replay_policy", true},
 		{"read_only", "paladin_create_collection", false},
 		{"read_only", "paladin_set_quota", false},
 
 		// agent_safe adds presign + tag mutations.
 		{"agent_safe", "paladin_list_buckets", true},
+		{"agent_safe", "paladin_replay_policy", true},
 		{"agent_safe", "paladin_presign_download", true},
 		{"agent_safe", "paladin_upload_object", true},
 		{"agent_safe", "paladin_complete_object", true},
