@@ -89,7 +89,7 @@ here.
 
 <!-- sections: written by the release from docs/upgrading/, newest first; add a file there instead -->
 
-## sdk/python/v0.170.0, sdk/go/v0.170.0 — every text, list and map of a request has a largest size
+## release/v0.10.0, sdk/python/v0.170.0, sdk/go/v0.170.0 — every text, list and map of a request has a largest size
 
 - Every string, list and map a caller fills in a request declares its largest
   size in the contract. A larger one is refused as `INVALID_ARGUMENT` before
@@ -120,7 +120,7 @@ here.
 - Both SDKs' fakes (`paladintest`, `paladin.testing`) refuse the same
   requests, since they validate against the same contract.
 
-## sdk/python/v0.169.0, sdk/go/v0.169.0 — request text holding a control character is refused on every RPC
+## release/v0.10.0, sdk/python/v0.169.0, sdk/go/v0.169.0 — request text holding a control character is refused on every RPC
 
 - Every RPC on the data, admin and IAM planes refuses a request whose
   strings hold a control character — Unicode category Cc: U+0000–U+001F,
@@ -147,7 +147,7 @@ here.
 - Both SDKs' fakes (`paladintest`, `paladin.testing`) refuse the same
   requests with the same text.
 
-## Unreleased — ListSubscriptions refuses a malformed page_token
+## release/v0.10.0 — ListSubscriptions refuses a malformed page_token
 
 `ListSubscriptions` on the admin plane answers `INVALID_ARGUMENT` when
 `page_token` is set and is not one the list returned as `next_page_token`. It
