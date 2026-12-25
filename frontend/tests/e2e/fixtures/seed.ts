@@ -49,6 +49,10 @@ import {
   StorageKind,
   type LifecycleRule,
 } from "@/gen/paladin/admin/v1/types_pb";
+import {
+  PolicyChangeKind,
+  PolicyService,
+} from "@/gen/paladin/admin/v1/policy_service_pb";
 import { BucketService } from "@/gen/paladin/admin/v1/bucket_service_pb";
 import {
   CapabilityService,
@@ -1713,6 +1717,34 @@ export async function deleteUsersBySubject(subjects: string[]): Promise<void> {
  * ended up with — a collection made through the console's own dialog counts
  * against the purge exactly the same way.
  */
+/**
+ * The actions a draft of a collection's policy would newly refuse, by the
+ * calls recorded so far; null where the target records none.
+ */
+export async function replayedDenials(
+  tenantId: string,
+  collection: string,
+  cedarPolicy: string,
+): Promise<string[] | null> {
+  try {
+    const { changes } = await createClient(
+      PolicyService,
+      adminTransport(),
+    ).replayPolicy({
+      resourceName: `tenants/${tenantId}/collections/${collection}`,
+      cedarPolicy,
+    });
+    return changes
+      .filter((c) => c.kind === PolicyChangeKind.NEWLY_DENIED)
+      .map((c) => c.action);
+  } catch (err) {
+    if (err instanceof ConnectError && err.code === Code.FailedPrecondition) {
+      return null;
+    }
+    throw err;
+  }
+}
+
 /**
  * Read a Collection's stored Cedar policy and its current version.
  *

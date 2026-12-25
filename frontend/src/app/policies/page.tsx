@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowPathIcon,
   CheckCircleIcon,
-  ExclamationTriangleIcon,
+  ClockIcon,
   PlayIcon,
   ShieldCheckIcon,
 } from "@heroicons/react/24/outline";
@@ -56,6 +56,9 @@ import { invalidatePolicyVersions } from "@/lib/queries/policyVersions";
 import type { PolicyDiagnostic } from "@/gen/paladin/admin/v1/policy_service_pb";
 import type { PolicyLayer } from "@/gen/paladin/admin/v1/policy_service_pb";
 import { isAbortError, errorMessage } from "@/hooks/errorContract";
+import type { ReplayRun } from "@/lib/policyReplay";
+import { DiagnosticRow } from "./_DiagnosticRow";
+import { Replay } from "./_Replay";
 import { TestSuite } from "./_TestSuite";
 import { POLICY_TEMPLATES } from "./templates";
 
@@ -179,6 +182,8 @@ export default function PoliciesPage() {
 
   const [layers, setLayers] = useState<PolicyLayer[]>([]);
   const [merged, setMerged] = useState<string>("");
+  // Kept here, so the report is still there after an edit in another tab.
+  const [replayRun, setReplayRun] = useState<ReplayRun | null>(null);
   const [loadingEffective, setLoadingEffective] = useState(false);
 
   const policyQuery = useQuery({
@@ -517,6 +522,10 @@ export default function PoliciesPage() {
             <PlayIcon className="size-4" />
             Simulate
           </TabsTrigger>
+          <TabsTrigger value="replay">
+            <ClockIcon className="size-4" />
+            Replay
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="editor" className="space-y-4">
@@ -673,6 +682,18 @@ export default function PoliciesPage() {
         <TabsContent value="simulate" className="space-y-4">
           <TestSuite defaultResource={target} />
         </TabsContent>
+
+        <TabsContent value="replay" className="space-y-4">
+          <Replay
+            resourceName={target}
+            draft={policyText}
+            saved={serverSnapshot}
+            resourceVersion={resourceVersion}
+            ready={!loadingPolicy && !policyFailed}
+            run={replayRun}
+            onRun={setReplayRun}
+          />
+        </TabsContent>
       </Tabs>
 
       {/* ─── Load-template confirmation ───────────────────────────────
@@ -710,33 +731,6 @@ export default function PoliciesPage() {
         confirmText="Reload saved policy"
         cancelText="Keep editing"
       />
-    </div>
-  );
-}
-
-// ─── Diagnostic row ────────────────────────────────────────────────────────
-
-function DiagnosticRow({ diag }: { diag: PolicyDiagnostic }) {
-  const isError = diag.severity.toLowerCase() === "error";
-  const Icon = isError ? ExclamationTriangleIcon : CheckCircleIcon;
-  return (
-    <div
-      className={cn(
-        "flex items-start gap-2 rounded-md border p-2 text-sm",
-        isError
-          ? "border-destructive/40 bg-destructive/10 text-destructive"
-          : "border-warning/40 bg-warning/10 text-warning",
-      )}
-    >
-      <Icon className="mt-0.5 size-4 shrink-0" />
-      <div className="space-y-0.5">
-        <p>{diag.message}</p>
-        {(diag.line > 0 || diag.column > 0) && (
-          <p className="font-mono text-xs opacity-70">
-            line {diag.line}, col {diag.column}
-          </p>
-        )}
-      </div>
     </div>
   );
 }

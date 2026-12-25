@@ -13,9 +13,17 @@
 import { test, expect } from "./fixtures/resources";
 import { loginAsAdmin } from "./fixtures/auth";
 import { gotoSettled } from "./fixtures/navigate";
-import { seedAdminTenantID } from "./fixtures/seed";
+import { reviewShot } from "./fixtures/screenshots";
+import {
+  collectionPolicy,
+  replayedDenials,
+  seedAdminTenantID,
+  seedObject,
+  seedPhysicalBucket,
+} from "./fixtures/seed";
 
 const VALID_POLICY = `permit(principal, action, resource);`;
+const FORBID_UPLOADS = `forbid(principal, action == Action::"PutObject", resource);`;
 
 /**
  * Select the first available target so the editor unlocks.
@@ -99,5 +107,60 @@ test.describe("Cedar policy editor", () => {
     // everything is as useless as one that flags nothing.
     await page.waitForTimeout(3_000);
     await expect(page.getByText(/unexpected|syntax error/i)).toHaveCount(0);
+  });
+});
+
+/**
+ * How long a call takes to reach the record: the server writes each window of
+ * a minute once it has closed.
+ */
+const RECORDED_MS = 150_000;
+const REPLAY_TEST_MS = RECORDED_MS + 60_000;
+
+test.describe("Policy replay", () => {
+  test("a draft that forbids an upload names the caller it would refuse, and saves nothing", async ({
+    page,
+    makeCollection,
+  }) => {
+    test.setTimeout(REPLAY_TEST_MS);
+    await loginAsAdmin(page);
+    const tenantId = await seedAdminTenantID();
+    const bucket = await seedPhysicalBucket();
+    const { collection } = await makeCollection({ tenantId, bucket });
+    await seedObject({ tenantId, collection });
+    const denials = () => replayedDenials(tenantId, collection, FORBID_UPLOADS);
+    test.skip(
+      (await denials()) === null,
+      "the target does not record decisions (features.authz_decision_log)",
+    );
+    await expect
+      .poll(denials, { timeout: RECORDED_MS, intervals: [5_000] })
+      .toContain("PutObject");
+
+    await gotoSettled(page, "/policies");
+    await page.getByRole("combobox", { name: "Scope" }).click();
+    await page.getByRole("option", { name: "Collection" }).click();
+    await page.getByRole("combobox", { name: "Target" }).click();
+    await page.getByRole("option", { name: collection }).click();
+    const editor = page.getByLabel("Cedar policy");
+    await expect(editor).toBeEnabled();
+    await editor.fill(FORBID_UPLOADS);
+
+    await page.getByRole("tab", { name: "Replay" }).click();
+    await page.getByRole("button", { name: "Run replay" }).click();
+    await expect(page.getByRole("status", { name: "Coverage" })).toContainText(
+      /Rests on .* recorded call/,
+    );
+    const denied = page.getByRole("region", { name: "Would be denied" });
+    await denied.getByRole("button", { name: /PutObject/ }).click();
+    await expect(denied.getByText(/^forbid\(principal/)).toBeVisible();
+    await reviewShot(page, "policy-replay");
+
+    await denied.getByRole("button", { name: "Add to test suite" }).click();
+    await page.getByRole("tab", { name: "Simulate" }).click();
+    await expect(page.getByText("expects allow")).toBeVisible();
+
+    const stored = await collectionPolicy(tenantId, collection);
+    expect(stored.cedarPolicy).toBe("");
   });
 });
