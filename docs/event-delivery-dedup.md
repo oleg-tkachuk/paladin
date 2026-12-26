@@ -50,6 +50,38 @@ subscription with an empty filter does not receive them, so turning them on
 floods no sink that did not ask. Name them in the filter —
 `kind == "capability"` — to receive them.
 
+### Quota threshold events
+
+A tenant is told that a quota is running out by
+`paladin.quota.threshold_reached`: one event when usage reaches 80, 90 and
+100 % of a cap (`worker.jobs.quota_alerts.thresholds`). A tenant's quota is
+announced to the tenant, a bucket's to the tenant that owns the bucket.
+`data` carries:
+
+| Field | Value |
+|---|---|
+| `tenant_id` | the tenant told |
+| `scope` | `tenant` or `bucket`; for a bucket, `backend_id` and `bucket_name` too |
+| `cap` | `max_total_bytes`, `max_object_count`, `max_bytes_per_day` or `max_objects_per_day` |
+| `threshold_percent` | the threshold reached |
+| `used`, `limit` | the usage and the cap when it was checked |
+| `day` | for a per-day cap, the UTC day |
+| `severity` | `critical` at 100, `warning` below |
+
+A jump over several thresholds is one event, for the highest. A threshold is
+announced again only after usage has fallen 5 points below it, or on a new day
+for a per-day cap. No event says that usage fell: read `GetQuota`.
+
+It warns; it is not the moment of refusal. An upload is refused when usage plus
+its own size passes the cap, and byte caps allow 10 % over, so a large upload
+can be refused before 100 % and small ones still pass at it. Usage itself lags
+by up to `worker.jobs.quota_reconcile.interval` for uploads a storage event
+completed and for deletes.
+
+A subscription with an empty filter receives these events.
+`type == "paladin.quota.threshold_reached"` selects them, and adding
+`severity_level >= 50` only those of a cap reached.
+
 A subscription's CEL filter sees `type`, `tenant_id`, `resource_name`,
 `actor_subject`, `kind` (the class alone: `object`, `capability`),
 `severity_level` and the other envelope fields as bare names —

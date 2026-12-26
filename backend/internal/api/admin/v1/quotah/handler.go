@@ -16,33 +16,13 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/admindomain"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/apiutil"
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
+	"github.com/oleg-tkachuk/paladin/backend/internal/eventtype"
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
 	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
 )
 
 // EventQuotaSet is the event a quota write records.
 const EventQuotaSet = "paladin.quota.set"
-
-// The scope a quota event's payload names.
-const (
-	scopeTenant = "tenant"
-	scopeBucket = "bucket"
-)
-
-// The keys of a quota event's payload beside the caps, which are spelled as
-// the mask spells them.
-const (
-	payloadTenantID   = "tenant_id"
-	payloadScope      = "scope"
-	payloadBackendID  = "backend_id"
-	payloadBucketName = "bucket_name"
-)
-
-// The resource names a quota event carries.
-const (
-	tenantQuotaResource = "tenants/%s/quota"
-	bucketQuotaResource = "tenants/%s/buckets/%s/%s/quota"
-)
 
 // The operations a log line names.
 const (
@@ -329,8 +309,8 @@ func (h *Handler) setTenantQuota(ctx context.Context, q admindomain.Quota) (admi
 			return e
 		}
 		return h.dispatchEventTx(ctx, tx, q.TenantID, EventQuotaSet,
-			fmt.Sprintf(tenantQuotaResource, q.TenantID),
-			capsPayload(q, map[string]any{payloadTenantID: q.TenantID.String(), payloadScope: scopeTenant}))
+			fmt.Sprintf(eventtype.TenantQuotaResource, q.TenantID),
+			capsPayload(q, map[string]any{eventtype.PayloadTenantID: q.TenantID.String(), eventtype.PayloadQuotaScope: eventtype.QuotaScopeTenant}))
 	}); err != nil {
 		return admindomain.Quota{}, err
 	}
@@ -367,12 +347,12 @@ func (h *Handler) setBucketQuota(ctx context.Context, q admindomain.Quota) (admi
 		}
 		// A shared bucket has no owner, so its quota has nobody to tell.
 		return h.dispatchEventTx(ctx, tx, got.OwnerTenantID, EventQuotaSet,
-			fmt.Sprintf(bucketQuotaResource, got.OwnerTenantID, got.BackendID, got.BucketName),
+			fmt.Sprintf(eventtype.BucketQuotaResource, got.OwnerTenantID, got.BackendID, got.BucketName),
 			capsPayload(got, map[string]any{
-				payloadTenantID:   got.OwnerTenantID.String(),
-				payloadScope:      scopeBucket,
-				payloadBackendID:  got.BackendID,
-				payloadBucketName: got.BucketName,
+				eventtype.PayloadTenantID:   got.OwnerTenantID.String(),
+				eventtype.PayloadQuotaScope: eventtype.QuotaScopeBucket,
+				eventtype.PayloadBackendID:  got.BackendID,
+				eventtype.PayloadBucketName: got.BucketName,
 			}))
 	})
 	return got, err

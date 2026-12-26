@@ -309,6 +309,9 @@ func (c *Config) Validate() error {
 	if err := c.validateShare(); err != nil {
 		return err
 	}
+	if err := c.validateQuotaAlerts(); err != nil {
+		return err
+	}
 	if err := c.validateAuthzDecisionLog(); err != nil {
 		return err
 	}

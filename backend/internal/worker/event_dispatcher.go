@@ -259,8 +259,8 @@ type severityInfo struct {
 
 var (
 	sevInfo     = severityInfo{"info", 10}
-	sevWarning  = severityInfo{"warning", 30}
-	sevCritical = severityInfo{"critical", 50}
+	sevWarning  = severityInfo{eventtype.SeverityWarning, 30}
+	sevCritical = severityInfo{eventtype.SeverityCritical, 50}
 )
 
 // eventSeverityByType is the static classification. It holds only the types the
@@ -280,7 +280,7 @@ var eventSeverityByType = map[string]severityInfo{
 //  4. the destructive-verb safety net;
 //  5. else info.
 func classifyEvent(evt Event) severityInfo {
-	if s := payloadString(evt.Payload, "severity"); s != "" {
+	if s := payloadString(evt.Payload, eventtype.PayloadSeverity); s != "" {
 		return severityForLabel(s)
 	}
 	if payloadString(evt.Payload, "mode") == "permanent" {

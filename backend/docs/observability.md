@@ -47,6 +47,7 @@ Instruments defined in `internal/metrics`:
 | `paladin_storage_calls_total` | counter | S3 calls the planes make, by operation and outcome |
 | `paladin_storage_call_duration_seconds` | histogram | S3 call latency |
 | `paladin_quota_decisions_total` | counter | quota checks, by scope and outcome |
+| `paladin_quota_thresholds_reached_total` | counter | `paladin.quota.threshold_reached` events recorded, by scope, cap and threshold |
 | `paladin_capability_charges_total` | counter | capability charges, by outcome |
 | `paladin_capability_charge_amount` | histogram | amount charged per call |
 | `paladin_login_attempts_total` | counter | sign-ins, by method and outcome |

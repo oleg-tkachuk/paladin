@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-26
 
-**Status**: Approved 2026-12-26. Implementation follows in its own pull request.
+**Status**: Approved 2026-12-26. Implemented.
 
 **Input**: "A tenant learns that a quota is running out before uploads are
 refused."
@@ -177,24 +177,24 @@ announced once. The upgrade note says so.
 
 ## Acceptance criteria
 
-- [ ] Usage passing 80, 90 and 100 % on separate ticks gives exactly three
+- [x] Usage passing 80, 90 and 100 % on separate ticks gives exactly three
   events, for each of the four caps, in both scopes.
-- [ ] Usage passing all three between two ticks gives one event, for 100.
-- [ ] Ticks with unchanged usage, and two workers running the same tick, emit
+- [x] Usage passing all three between two ticks gives one event, for 100.
+- [x] Ticks with unchanged usage, and two workers running the same tick, emit
   nothing more.
-- [ ] Usage that moves between 78 and 81 % is announced once; falling to 75 %
+- [x] Usage that moves between 78 and 81 % is announced once; falling to 75 %
   and returning to 80 % is announced twice.
-- [ ] Lowering a cap announces the threshold it crosses; raising it allows a
+- [x] Lowering a cap announces the threshold it crosses; raising it allows a
   later climb to be announced.
-- [ ] A per-day cap announced yesterday is announced again today, and
+- [x] A per-day cap announced yesterday is announced again today, and
   yesterday's counter, not yet reset, announces nothing after midnight.
-- [ ] An absent cap and a cap of 0 never emit.
-- [ ] A bucket's event reaches the bucket's owner and no other tenant.
-- [ ] If recording the event fails, the record is not kept, and the next tick
+- [x] An absent cap and a cap of 0 never emit.
+- [x] A bucket's event reaches the bucket's owner and no other tenant.
+- [x] If recording the event fails, the record is not kept, and the next tick
   emits it.
-- [ ] A trashed tenant gets no event; purging it leaves no `quota_alerts` row.
-- [ ] `resource_version` of a quota does not change when an event is emitted.
-- [ ] A subscription filtered on `severity_level >= 50` receives only the
+- [x] A trashed tenant gets no event; purging it leaves no `quota_alerts` row.
+- [x] `resource_version` of a quota does not change when an event is emitted.
+- [x] A subscription filtered on `severity_level >= 50` receives only the
   100 % event.
 
 ## Rollout

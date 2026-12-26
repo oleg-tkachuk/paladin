@@ -687,6 +687,7 @@ type WorkerJobs struct {
 	OAuthClientReap  OAuthClientReap  `yaml:"oauth_client_reap" json:"oauth_client_reap"`
 	Operations       OperationsWorker `yaml:"operations" json:"operations"`
 	QuotaReconcile   QuotaReconcile   `yaml:"quota_reconcile" json:"quota_reconcile"`
+	QuotaAlerts      QuotaAlerts      `yaml:"quota_alerts" json:"quota_alerts"`
 	PurgeDrain       PurgeDrain       `yaml:"purge_drain" json:"purge_drain"`
 	StorageMigration StorageMigration `yaml:"storage_migration" json:"storage_migration"`
 }
@@ -729,6 +730,14 @@ type PurgeDrain struct {
 // deployment that sets no quotas at all.
 type QuotaReconcile struct {
 	Interval time.Duration `yaml:"interval" json:"interval"`
+}
+
+// QuotaAlerts tunes the job that emits paladin.quota.threshold_reached when a
+// quota's usage reaches a percent of a cap. interval=0 disables it.
+type QuotaAlerts struct {
+	Interval time.Duration `yaml:"interval" json:"interval"`
+	// Thresholds are whole percents of a cap, 1 to 100, ascending.
+	Thresholds []int `yaml:"thresholds" json:"thresholds"`
 }
 
 // Dispatcher is the per-role config block for the `serve dispatcher`

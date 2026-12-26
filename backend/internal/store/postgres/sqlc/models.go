@@ -800,6 +800,15 @@ type Quota struct {
 	MaxShareLinksActive *int64             `json:"max_share_links_active"`
 }
 
+type QuotaAlert struct {
+	QuotaID          pgtype.UUID        `json:"quota_id"`
+	Cap              string             `json:"cap"`
+	TenantID         pgtype.UUID        `json:"tenant_id"`
+	ThresholdPercent int16              `json:"threshold_percent"`
+	Day              pgtype.Date        `json:"day"`
+	AnnouncedAt      pgtype.Timestamptz `json:"announced_at"`
+}
+
 type RateLimitBucket struct {
 	Key         string             `json:"key"`
 	BucketStart pgtype.Timestamptz `json:"bucket_start"`

@@ -90,7 +90,8 @@ var (
 	storageCalls   metric.Int64Counter
 	storageSeconds metric.Float64Histogram
 
-	quotaDecisions metric.Int64Counter
+	quotaDecisions         metric.Int64Counter
+	quotaThresholdsReached metric.Int64Counter
 
 	loginAttempts metric.Int64Counter
 
@@ -158,6 +159,14 @@ func init() {
 		otel.Handle(err)
 	}
 	if storageSeconds, err = newStorageCallDuration(meterDomain); err != nil {
+		otel.Handle(err)
+	}
+	if quotaThresholdsReached, err = meterDomain.Int64Counter(
+		"paladin_quota_thresholds_reached_total",
+		metric.WithDescription(
+			"paladin.quota.threshold_reached events recorded, by scope "+
+				"(tenant|bucket), cap and threshold percent."),
+	); err != nil {
 		otel.Handle(err)
 	}
 	if quotaDecisions, err = meterDomain.Int64Counter(
@@ -342,6 +351,19 @@ func RecordQuotaDecision(ctx context.Context, tenantID, scope, outcome string) {
 		attrs = append(attrs, attribute.String("tenant_id", tenantID))
 	}
 	quotaDecisions.Add(ctx, 1, metric.WithAttributes(attrs...))
+}
+
+// RecordQuotaThresholdReached counts one announced threshold. It names no
+// tenant: the event does, and a tenant label would add a series per tenant.
+func RecordQuotaThresholdReached(ctx context.Context, scope, quotaCap string, threshold int) {
+	if quotaThresholdsReached == nil {
+		return
+	}
+	quotaThresholdsReached.Add(ctx, 1, metric.WithAttributes(
+		attribute.String("scope", scope),
+		attribute.String("cap", quotaCap),
+		attribute.Int("threshold", threshold),
+	))
 }
 
 // RecordLoginAttempt counts one login by outcome.

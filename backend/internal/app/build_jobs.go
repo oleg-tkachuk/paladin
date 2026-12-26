@@ -405,6 +405,18 @@ func BuildBackgroundJobs(deps *SharedDeps) []BackgroundJob {
 		})
 	}
 
+	// Quota alerts — announces a cap whose usage reached a threshold. On the
+	// BYPASSRLS pool, as the reconciler above: it reads every tenant's quota.
+	if cfg.Worker.Jobs.QuotaAlerts.Interval > 0 {
+		out = append(out, &worker.QuotaAlerter{
+			Store:      adapters.NewQuotaAlertRepo(reaperPool),
+			Events:     worker.NewEventRecorder(l.Named("quota-alert-events")),
+			Interval:   cfg.Worker.Jobs.QuotaAlerts.Interval,
+			Thresholds: cfg.Worker.Jobs.QuotaAlerts.Thresholds,
+			Logger:     l.Named("quota-alerter"),
+		})
+	}
+
 	// Operations runner — dequeues PENDING rows from the operations
 	// table and dispatches to per-type Executors. Without this every
 	// BatchXxx RPC stages a row that never reaches a terminal state.
