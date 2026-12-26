@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-26
 
-**Status**: Draft, awaiting approval. No code yet.
+**Status**: Approved 2026-12-26. Implementation follows in its own pull request.
 
 **Input**: "A tenant learns that a quota is running out before uploads are
 refused."
@@ -206,7 +206,7 @@ the console's subscription dialog). No proto or SDK change.
 
 ## Decisions
 
-For approval with this specification:
+Approved with the specification:
 
 - **On by default, at 80, 90 and 100 %, for the whole deployment.** Per-tenant
   thresholds would need a proto field and console controls; they can be added
