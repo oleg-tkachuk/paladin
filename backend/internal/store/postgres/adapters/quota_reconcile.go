@@ -67,6 +67,8 @@ func NewQuotaReconcileRepo(pool *pgxpool.Pool) *QuotaReconcileRepo {
 // AVAILABLE version with a key other than the one the object reads as. A
 // correlated subquery, not a join, so the count over objects stays one per
 // object.
+// UpsertTenantQuota and UpsertBucketQuota (queries/quotas.sql) repeat it to
+// seed a new quota's usage; keep the three the same.
 const olderVersionBytesSQL = `(
     SELECT COALESCE(sum(v.size_bytes), 0)
       FROM object_versions v

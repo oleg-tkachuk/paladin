@@ -272,7 +272,13 @@ WITH target AS (
       JOIN storage_backends sb ON sb.id = b.backend_id
      WHERE sb.name = $2 AND b.name = $3
 ), stored AS (
-    SELECT COALESCE(sum(o.size_bytes), 0)::bigint AS bytes, count(o.id)::bigint AS cnt
+    SELECT COALESCE(sum(o.size_bytes + (
+           SELECT COALESCE(sum(v.size_bytes), 0)
+             FROM object_versions v
+            WHERE v.object_id = o.id
+              AND v.state = 'AVAILABLE'
+              AND v.storage_key IS NOT NULL
+              AND v.storage_key IS DISTINCT FROM o.storage_key)), 0)::bigint AS bytes, count(o.id)::bigint AS cnt
       FROM objects o
       JOIN collections c ON c.id = o.collection_id
      WHERE c.bucket_id = (SELECT id FROM target) AND o.state = 'AVAILABLE'
@@ -318,7 +324,13 @@ const upsertTenantQuota = `-- name: UpsertTenantQuota :one
 INSERT INTO quotas (id, tenant_id, max_total_bytes, max_object_count, max_bytes_per_day, max_objects_per_day,
                     max_share_links_active, usage_total_bytes, usage_object_count)
 SELECT $1, $2, $3, $4, $5, $6, $7::bigint,
-       COALESCE(sum(o.size_bytes), 0)::bigint, count(o.id)::bigint
+       COALESCE(sum(o.size_bytes + (
+           SELECT COALESCE(sum(v.size_bytes), 0)
+             FROM object_versions v
+            WHERE v.object_id = o.id
+              AND v.state = 'AVAILABLE'
+              AND v.storage_key IS NOT NULL
+              AND v.storage_key IS DISTINCT FROM o.storage_key)), 0)::bigint, count(o.id)::bigint
   FROM objects o
  WHERE o.tenant_id = $2 AND o.state = 'AVAILABLE'
 ON CONFLICT (tenant_id) DO UPDATE SET
@@ -342,9 +354,9 @@ RETURNING resource_version
 // blind last-writer-wins overwrite of another operator's limits.
 //
 // A new row starts at the usage the tenant already stores, counted as the
-// reconciler counts it (quota_reconcile.go: AVAILABLE objects); an update
-// keeps the stored usage. Without the seed a new quota read 0 and enforced
-// against 0 until the reconciler's next tick.
+// reconciler counts it (quota_reconcile.go: AVAILABLE objects, with the bytes
+// of their older versions); an update keeps the stored usage. Without the seed
+// a new quota read 0 and enforced against 0 until the reconciler's next tick.
 func (q *Queries) UpsertTenantQuota(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, maxTotalBytes *int64, maxObjectCount *int64, maxBytesPerDay *int64, maxObjectsPerDay *int64, maxShareLinksActive *int64, expectedVersion int64) (int64, error) {
 	row := q.db.QueryRow(ctx, upsertTenantQuota,
 		iD,

@@ -1388,9 +1388,9 @@ type Querier interface {
 	// blind last-writer-wins overwrite of another operator's limits.
 	//
 	// A new row starts at the usage the tenant already stores, counted as the
-	// reconciler counts it (quota_reconcile.go: AVAILABLE objects); an update
-	// keeps the stored usage. Without the seed a new quota read 0 and enforced
-	// against 0 until the reconciler's next tick.
+	// reconciler counts it (quota_reconcile.go: AVAILABLE objects, with the bytes
+	// of their older versions); an update keeps the stored usage. Without the seed
+	// a new quota read 0 and enforced against 0 until the reconciler's next tick.
 	UpsertTenantQuota(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID, maxTotalBytes *int64, maxObjectCount *int64, maxBytesPerDay *int64, maxObjectsPerDay *int64, maxShareLinksActive *int64, expectedVersion int64) (int64, error)
 	// Insert-or-update with a single round trip. Returns the post-write row so
 	// the handler can echo the bumped resource_version back to the caller.
