@@ -370,12 +370,12 @@ github.com/ncruces/julianday v1.0.0 h1:fH0OKwa7NWvniGQtxdJRxAgkBMolni2BjDHaWTxqt
 github.com/ncruces/julianday v1.0.0/go.mod h1:Dusn2KvZrrovOMJuOt0TNXL6tB7U2E8kvza5fFc9G7g=
 github.com/oasdiff/yaml3 v0.0.16 h1:NlDF/1oIOhmOvrEb9eH6Sbuubp3gZNS4A+MKST5/p0Q=
 github.com/oasdiff/yaml3 v0.0.16/go.mod h1:csto2xfDjYccdUn/yw/bPjj/cYTdp6HtFA0J4TWG+gg=
-github.com/oleg-tkachuk/limes v1.0.0-rc.83 h1:EK2go1i3Bkh1tRfx+heK9iUGa1r994C48Pi/fb8Mr38=
-github.com/oleg-tkachuk/limes v1.0.0-rc.83/go.mod h1:8F+mU6M2fJTgpOnzONJqqp0rafvz438Hzq1XOljuIrQ=
+github.com/oleg-tkachuk/limes v1.0.0-rc.84 h1:HUWGSceCESFwBBLI0rYeKHedahteySZdZlDMwwLaJ9I=
+github.com/oleg-tkachuk/limes v1.0.0-rc.84/go.mod h1:8F+mU6M2fJTgpOnzONJqqp0rafvz438Hzq1XOljuIrQ=
 github.com/oleg-tkachuk/limes/biscuit v0.2.4 h1:NW5Sdt9WSwn14zy0GMxQPrgUTBelEGnRGM/CYLBjfQM=
 github.com/oleg-tkachuk/limes/biscuit v0.2.4/go.mod h1:CgSW9T1HQ63Rjc/y7wm+Y3EZPC5W/CJhbINDP0PwgBU=
-github.com/oleg-tkachuk/limes/exchange v0.28.7 h1:/q2bQvdxAcfZmtDgcRxuueeezsfazbIwmQWmj0f7hFg=
-github.com/oleg-tkachuk/limes/exchange v0.28.7/go.mod h1:K/1P9M6FkWNncoea65A5ZJb8nyV/TM17/cBMZYdkSvc=
+github.com/oleg-tkachuk/limes/exchange v0.28.8 h1:G9khg7F25KDF6wMUMBtyN6QwhZyUitoh8pKnLiOH4AQ=
+github.com/oleg-tkachuk/limes/exchange v0.28.8/go.mod h1:jfjXQ/ZO/3Y9L/9HvDD+6ZsuBORw3S6klwxVTeXL41Y=
 github.com/oleg-tkachuk/limes/otelmetric v0.23.4 h1:tdNiR1h1OrgVGPkWZZ0Fue746g9mf6KNMlhvBEonLE8=
 github.com/oleg-tkachuk/limes/otelmetric v0.23.4/go.mod h1:98cRDfoYwZS9fjyebUKN5bY4UEcWfKa+BtVKJeyUrok=
 github.com/oleg-tkachuk/limes/pgstore v0.85.19 h1:8MwLkuO73NfBiPIyi/FTyHZAywmLXG0Q1PMT3/hSqFk=
