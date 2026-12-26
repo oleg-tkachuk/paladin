@@ -498,6 +498,9 @@ worker.jobs.purge_drain
 worker.jobs.purge_drain.batch_size
 worker.jobs.purge_drain.interval
 worker.jobs.purge_drain.max_backoff
+worker.jobs.quota_alerts
+worker.jobs.quota_alerts.interval
+worker.jobs.quota_alerts.thresholds
 worker.jobs.quota_reconcile
 worker.jobs.quota_reconcile.interval
 worker.jobs.reconciler

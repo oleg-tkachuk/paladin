@@ -322,6 +322,11 @@ worker:
       # cannot write at all. 0 disables; only appropriate for a
       # deployment that configures no quotas.
       interval: 15m
+    quota_alerts:                       # warns a tenant before its quota is full
+      # Emits paladin.quota.threshold_reached once usage reaches each of
+      # these whole percents of a cap, ascending. 0 disables.
+      interval: 1m
+      thresholds: [80, 90, 100]
     # Storage migration (ADR-0051): a migration completes once nothing of
     # the tenant is placed in or anchored to its source. The source copies
     # are kept at least source_copy_retention after, for presigned GET URLs

@@ -148,6 +148,11 @@ func TestBuildBackgroundJobs_ConfigGates(t *testing.T) {
 			want: []string{"*worker.QuotaReconciler"},
 		},
 		{
+			name: "quota alerts interval",
+			set:  func(c *config.Config) { c.Worker.Jobs.QuotaAlerts.Interval = time.Second },
+			want: []string{"*worker.QuotaAlerter"},
+		},
+		{
 			name: "oauth client reap interval",
 			set:  func(c *config.Config) { c.Worker.Jobs.OAuthClientReap.Interval = time.Hour },
 			want: []string{"*worker.OAuthClientReaper"},

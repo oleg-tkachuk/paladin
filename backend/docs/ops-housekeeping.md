@@ -16,6 +16,7 @@ defaults come from `internal/config/schema.cue`. A job whose interval or TTL is
 | `lifecycle` | applies per-bucket CEL expiration rules | `lifecycle.enabled`, `.interval` | `true`, `30m` |
 | `lifecycle_hard_delete` | after the cooling-off window, deletes the row, then the bytes (a failure stays queued for `purge_drainer`) | `housekeeping.hard_delete_after` | `0` (off) |
 | `quota_reconciler` | recomputes quota usage from live objects; resets daily counters | `quota_reconcile.interval` | `15m` |
+| `quota_alerts` | emits `paladin.quota.threshold_reached` when usage reaches a threshold of a cap ([event-delivery-dedup.md](../../docs/event-delivery-dedup.md#quota-threshold-events)) | `quota_alerts.interval`, `.thresholds` | `1m`, `[80, 90, 100]` |
 | `audit_purger` | deletes `audit_log` rows older than the TTL | `housekeeping.audit_log_ttl` | `8760h` |
 | `operations_purger` | deletes terminal `operations` rows, and the `erased_objects` tombstones, older than the TTL | `housekeeping.operations_ttl` | `336h` |
 | `event_delivery_purger` | deletes delivered and failed `event_deliveries` rows whose last attempt is older than the TTL | `housekeeping.event_deliveries_ttl` | `336h` |

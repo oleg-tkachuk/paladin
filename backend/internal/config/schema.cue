@@ -476,6 +476,13 @@ worker: {
   quota_reconcile: {
     interval: =~"^[0-9]+(ns|us|ms|s|m|h)$" | *"15m"
   }
+  // Quota alerts: emits paladin.quota.threshold_reached once usage reaches
+  // each of thresholds, whole percents of a cap in ascending order.
+  // interval=0 disables.
+  quota_alerts: {
+    interval:   =~"^[0-9]+(ns|us|ms|s|m|h)$" | *"1m"
+    thresholds: [...int & >=1 & <=100] | *[80, 90, 100]
+  }
   // Purge drainer: retries byte-reclaim for permanent deletes whose
   // synchronous storage delete failed, and emits paladin.object.purged.
   // The objects row is already gone when the debt is written, so this
