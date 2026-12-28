@@ -134,6 +134,7 @@ func BuildBackgroundJobs(deps *SharedDeps) []BackgroundJob {
 		bucketRec := worker.NewBucketReconciler(
 			adapters.NewBucketRepoV2(reaperQ, reaperPool),
 			s3adapter.NewProvisionerRouter(deps.Registry),
+			s3adapter.NewObjectRouter(deps.Registry),
 			worker.BucketReconcilerConfig{
 				Interval:  cfg.Worker.Jobs.Reconciler.Interval,
 				BatchSize: safecast.Int32(cfg.Worker.Jobs.Reconciler.BatchSize),

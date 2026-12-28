@@ -7,6 +7,8 @@ package sqlc
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const countBucketReferences = `-- name: CountBucketReferences :many
@@ -274,6 +276,55 @@ func (q *Queries) ListBuckets(ctx context.Context, backendID *string, afterName 
 			&i.Bucket.CreatedOnBackend,
 			&i.BackendName,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDeletingBucketUploadURLDebts = `-- name: ListDeletingBucketUploadURLDebts :many
+SELECT p.id, p.tenant_id, p.storage_key
+  FROM pending_purges p
+  JOIN buckets b           ON b.id = p.bucket_id
+  JOIN storage_backends sb ON sb.id = b.backend_id
+ WHERE sb.name = $1 AND b.name = $2
+   AND b.provision_state IN ('deleting', 'deletion_failed')
+   AND p.writable_until IS NOT NULL
+   AND p.id > $3::uuid
+ ORDER BY p.id
+ LIMIT $4::int
+`
+
+type ListDeletingBucketUploadURLDebtsRow struct {
+	ID         pgtype.UUID `json:"id"`
+	TenantID   pgtype.UUID `json:"tenant_id"`
+	StorageKey string      `json:"storage_key"`
+}
+
+// The keys a bucket marked for deletion still owes with writable_until set
+// (migrations 139 and 155): what a deleted object's upload URL could write, and
+// the bytes of its older versions. They hold no delete of the bucket, and the
+// purge drainer pays nothing in a bucket being deleted, so the reconciler
+// deletes them before the backend bucket. Paged by id.
+func (q *Queries) ListDeletingBucketUploadURLDebts(ctx context.Context, backendName string, bucketName string, afterID pgtype.UUID, limitCount int32) ([]ListDeletingBucketUploadURLDebtsRow, error) {
+	rows, err := q.db.Query(ctx, listDeletingBucketUploadURLDebts,
+		backendName,
+		bucketName,
+		afterID,
+		limitCount,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDeletingBucketUploadURLDebtsRow
+	for rows.Next() {
+		var i ListDeletingBucketUploadURLDebtsRow
+		if err := rows.Scan(&i.ID, &i.TenantID, &i.StorageKey); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

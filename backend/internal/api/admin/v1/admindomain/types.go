@@ -346,3 +346,12 @@ type EventSubscription struct {
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
 }
+
+// UploadURLDebt is a key a bucket marked for deletion still owes though it does
+// not hold the delete (pending_purges.writable_until): what a deleted object's
+// upload URL could write, or the bytes of one of its older versions.
+type UploadURLDebt struct {
+	ID         uuid.UUID
+	TenantID   uuid.UUID
+	StorageKey string
+}

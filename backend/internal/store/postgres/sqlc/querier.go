@@ -572,6 +572,12 @@ type Querier interface {
 	// cursor run in (tenant_id, name) order, so a page boundary between two
 	// tenants loses nothing; within one tenant that is the name order.
 	ListCollections(ctx context.Context, tenantID pgtype.UUID, onBackend *string, onBucket *string, afterID *string, afterTenant pgtype.UUID, nameIn []string, nameLike *string, nameExclude []string, displayNameIn []string, displayNameLike *string, displayNameExclude []string, searchLike *string, searchExclude []string, backendIn []string, backendExclude []string, createdAtGte pgtype.Timestamptz, createdAtLte pgtype.Timestamptz, pageSize int32) ([]ListCollectionsRow, error)
+	// The keys a bucket marked for deletion still owes with writable_until set
+	// (migrations 139 and 155): what a deleted object's upload URL could write, and
+	// the bytes of its older versions. They hold no delete of the bucket, and the
+	// purge drainer pays nothing in a bucket being deleted, so the reconciler
+	// deletes them before the backend bucket. Paged by id.
+	ListDeletingBucketUploadURLDebts(ctx context.Context, backendName string, bucketName string, afterID pgtype.UUID, limitCount int32) ([]ListDeletingBucketUploadURLDebtsRow, error)
 	// ListDuePurges claims work for one drainer tick. FOR UPDATE SKIP LOCKED so
 	// concurrent worker replicas divide the backlog instead of colliding on it —
 	// the same claim discipline the event-delivery outbox uses.

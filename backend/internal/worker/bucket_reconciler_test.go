@@ -3,6 +3,7 @@ package worker
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"uuid"
 
@@ -12,6 +13,7 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/admindomain"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 )
 
 // BucketReconciler already takes interfaces for everything it touches — the
@@ -52,6 +54,30 @@ type fakeBucketRepo struct {
 	// instead of being swallowed inside the closure.
 	closureErr error
 	ranClosure bool
+	// debts are the owed keys, in id order; debtsErr fails their read.
+	debts    []admindomain.UploadURLDebt
+	debtsErr error
+}
+
+func (f *fakeBucketRepo) ListUploadURLDebts(_ context.Context, _, _ string, after uuid.UUID, limit int32) ([]admindomain.UploadURLDebt, error) {
+	from := 0
+	for i, d := range f.debts {
+		if d.ID == after {
+			from = i + 1
+		}
+	}
+	return f.debts[from:min(from+int(limit), len(f.debts))], f.debtsErr
+}
+
+// fakeKeyDeleter records the keys it was asked to delete.
+type fakeKeyDeleter struct {
+	deleted []string
+	err     error
+}
+
+func (f *fakeKeyDeleter) DeleteObject(_ context.Context, _, _ string, path storagepath.Path) error {
+	f.deleted = append(f.deleted, path.String())
+	return f.err
 }
 
 type markFailure struct {
@@ -155,7 +181,7 @@ var (
 )
 
 func newReconciler(repo *fakeBucketRepo, prov *fakeProvisioner) *BucketReconciler {
-	return NewBucketReconciler(repo, prov, BucketReconcilerConfig{}, nil)
+	return NewBucketReconciler(repo, prov, &fakeKeyDeleter{}, BucketReconcilerConfig{}, nil)
 }
 
 func provisionRow(owner uuid.UUID) admindomain.BucketProvisionRow {
@@ -268,7 +294,7 @@ func TestBucketReconciler_ClassifiesProvisionErrors(t *testing.T) {
 // dead-letter every pending bucket in a dev process.
 func TestBucketReconciler_NoProvisionerKeepsTheRowRetryable(t *testing.T) {
 	repo := &fakeBucketRepo{}
-	r := NewBucketReconciler(repo, nil, BucketReconcilerConfig{}, nil)
+	r := NewBucketReconciler(repo, nil, nil, BucketReconcilerConfig{}, nil)
 
 	if err := r.reconcileOne(context.Background(), provisionRow(uuid.Nil())); err != nil {
 		t.Errorf("reconcile = %v, want nil", err)
@@ -434,7 +460,7 @@ func TestBucketReconciler_LogsTerminalAndTransientDifferently(t *testing.T) {
 			} else {
 				prov.createErr = tc.err
 			}
-			r := NewBucketReconciler(repo, prov, BucketReconcilerConfig{}, zap.New(core))
+			r := NewBucketReconciler(repo, prov, &fakeKeyDeleter{}, BucketReconcilerConfig{}, zap.New(core))
 
 			if tc.del {
 				if err := r.reconcileDeleteOne(context.Background(), provisionRow(uuid.Nil())); !errors.Is(err, tc.err) {
@@ -486,7 +512,7 @@ func TestBucketReconciler_DiscardFailedWriteFailureStopsThere(t *testing.T) {
 				repo.provFailErr = errBackend
 				prov.createErr = errors.New("AccessDenied")
 			}
-			r := NewBucketReconciler(repo, prov, BucketReconcilerConfig{}, zap.New(core))
+			r := NewBucketReconciler(repo, prov, &fakeKeyDeleter{}, BucketReconcilerConfig{}, zap.New(core))
 
 			if tc.del {
 				if err := r.reconcileDeleteOne(context.Background(), provisionRow(uuid.Nil())); err == nil {
@@ -636,5 +662,86 @@ func TestBucketReconciler_CleanTickSucceeds(t *testing.T) {
 	repo := &fakeBucketRepo{provisions: []admindomain.BucketProvisionRow{provisionRow(uuid.Nil())}}
 	if err := newReconciler(repo, &fakeProvisioner{}).tick(context.Background()); err != nil {
 		t.Errorf("tick = %v, want nil", err)
+	}
+}
+
+// owedKeys is n debts of one tenant, each for a key of its own.
+func owedKeys(n int) []admindomain.UploadURLDebt {
+	tenant := uuid.New()
+	out := make([]admindomain.UploadURLDebt, n)
+	for i := range out {
+		out[i] = admindomain.UploadURLDebt{
+			ID: uuid.NewV7(), TenantID: tenant, StorageKey: fmt.Sprintf("%s/k-%d", tenant, i),
+		}
+	}
+	return out
+}
+
+// Every key the bucket owes goes before the backend bucket, over as many pages
+// as there are: one left behind makes the backend refuse the bucket.
+func TestBucketReconciler_DeletesTheOwedKeysBeforeTheBucket(t *testing.T) {
+	repo := &fakeBucketRepo{getResult: markedBucket(), debts: owedKeys(uploadURLDebtPage + 1)}
+	keys := &fakeKeyDeleter{}
+	prov := &fakeProvisioner{}
+	r := NewBucketReconciler(repo, prov, keys, BucketReconcilerConfig{}, nil)
+
+	if err := r.reconcileDeleteOne(context.Background(), provisionRow(uuid.New())); err != nil {
+		t.Fatalf("reconcile = %v, want nil", err)
+	}
+	if len(keys.deleted) != len(repo.debts) {
+		t.Fatalf("keys deleted = %d, want %d", len(keys.deleted), len(repo.debts))
+	}
+	for i, d := range repo.debts {
+		if keys.deleted[i] != d.StorageKey {
+			t.Fatalf("key %d = %q, want %q", i, keys.deleted[i], d.StorageKey)
+		}
+	}
+	if prov.removed != 1 || repo.deleteTxN != 1 {
+		t.Errorf("backend deletes = %d, row deletes = %d, want 1 and 1", prov.removed, repo.deleteTxN)
+	}
+}
+
+// An owed key that could not be read or deleted keeps the bucket for the next
+// attempt, on the backend and as a row.
+func TestBucketReconciler_AnOwedKeyThatStaysKeepsTheBucket(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		repo *fakeBucketRepo
+		keys *fakeKeyDeleter
+	}{
+		{"the debts are unreadable", &fakeBucketRepo{debtsErr: errBackend}, &fakeKeyDeleter{}},
+		{"the store refuses the key", &fakeBucketRepo{debts: owedKeys(1)}, &fakeKeyDeleter{err: errBackend}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.repo.getResult = markedBucket()
+			prov := &fakeProvisioner{}
+			r := NewBucketReconciler(tc.repo, prov, tc.keys, BucketReconcilerConfig{}, nil)
+
+			if err := r.reconcileDeleteOne(context.Background(), provisionRow(uuid.New())); !errors.Is(err, errBackend) {
+				t.Errorf("reconcile = %v, want %v", err, errBackend)
+			}
+			if prov.removed != 0 || tc.repo.deleteTxN != 0 {
+				t.Errorf("backend deletes = %d, row deletes = %d, want none", prov.removed, tc.repo.deleteTxN)
+			}
+			if len(tc.repo.delFailCalls) != 1 || tc.repo.delFailCalls[0].terminal {
+				t.Errorf("failure calls %v, want one transient", tc.repo.delFailCalls)
+			}
+		})
+	}
+}
+
+// A key that names no bytes of its own cannot hold the bucket.
+func TestBucketReconciler_SkipsAnOwedKeyOutsideItsTenant(t *testing.T) {
+	debts := owedKeys(1)
+	debts[0].StorageKey = "elsewhere/k"
+	repo := &fakeBucketRepo{getResult: markedBucket(), debts: debts}
+	keys := &fakeKeyDeleter{}
+	r := NewBucketReconciler(repo, &fakeProvisioner{}, keys, BucketReconcilerConfig{}, nil)
+
+	if err := r.reconcileDeleteOne(context.Background(), provisionRow(uuid.New())); err != nil {
+		t.Fatalf("reconcile = %v, want nil", err)
+	}
+	if len(keys.deleted) != 0 || repo.deleteTxN != 1 {
+		t.Errorf("keys deleted %v, row deletes %d, want none and 1", keys.deleted, repo.deleteTxN)
 	}
 }
