@@ -89,6 +89,30 @@ here.
 
 <!-- sections: written by the release from docs/upgrading/, newest first; add a file there instead -->
 
+## Unreleased — a bucket deleted soon after its objects no longer gets stuck
+
+- `DeleteBucket` with `delete_on_backend` is accepted while the bucket still
+  owes keys that hold no delete of it: what a deleted object's upload URL could
+  write, and the bytes of its older versions. A store that refuses to delete a
+  bucket with contents, as S3 does, answered `BucketNotEmpty`; the purge drainer
+  pays nothing in a bucket being deleted, so the bucket stayed in
+  `deletion_failed`. The bucket reconciler now deletes those keys before it
+  deletes the bucket, without waiting for the upload URLs to expire.
+- A bucket already stuck this way goes once `DeleteBucket` is called on it
+  again, which starts its attempts over.
+
+## Unreleased — a tenant is told when a quota is running out
+
+- A new worker job, `quota_alerts`, emits `paladin.quota.threshold_reached`
+  when a tenant's or a bucket's usage reaches 80, 90 or 100 % of a cap. It is
+  on by default. Event subscriptions with an empty filter receive the event;
+  one that should not can filter on `type`.
+- The first run after the upgrade announces every quota already past a
+  threshold, once.
+- `worker.jobs.quota_alerts.thresholds` changes the percents, and
+  `worker.jobs.quota_alerts.interval: 0` turns the job off. Migration 167 adds
+  its table, `quota_alerts`.
+
 ## release/v0.10.0, sdk/python/v0.170.0, sdk/go/v0.170.0 — every text, list and map of a request has a largest size
 
 - Every string, list and map a caller fills in a request declares its largest
