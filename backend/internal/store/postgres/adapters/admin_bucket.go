@@ -253,6 +253,22 @@ func (r *BucketRepoV2) ListPendingDeletions(ctx context.Context, maxAttempts, li
 	return out, nil
 }
 
+// ListUploadURLDebts pages the keys a bucket marked for deletion still owes
+// with writable_until set (ListDeletingBucketUploadURLDebts).
+func (r *BucketRepoV2) ListUploadURLDebts(ctx context.Context, backendID, bucketName string, after uuid.UUID, limit int32) ([]admindomain.UploadURLDebt, error) {
+	rows, err := r.q.ListDeletingBucketUploadURLDebts(ctx, backendID, bucketName, pgtype.UUID{Bytes: after, Valid: true}, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]admindomain.UploadURLDebt, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, admindomain.UploadURLDebt{
+			ID: uuid.UUID(row.ID.Bytes), TenantID: uuid.UUID(row.TenantID.Bytes), StorageKey: row.StorageKey,
+		})
+	}
+	return out, nil
+}
+
 func (r *BucketRepoV2) MarkDeletionFailed(ctx context.Context, backendID, bucketName string, terminal bool, errMsg string) error {
 	rows, err := r.q.MarkBucketDeletionFailed(ctx, backendID, bucketName, terminal, errMsg)
 	if err != nil {

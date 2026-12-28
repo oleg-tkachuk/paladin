@@ -63,6 +63,23 @@ WHERE (sqlc.narg('backend_id')::text IS NULL OR sb.name = sqlc.narg('backend_id'
 ORDER BY sb.name, b.name
 LIMIT sqlc.arg('page_size');
 
+-- name: ListDeletingBucketUploadURLDebts :many
+-- The keys a bucket marked for deletion still owes with writable_until set
+-- (migrations 139 and 155): what a deleted object's upload URL could write, and
+-- the bytes of its older versions. They hold no delete of the bucket, and the
+-- purge drainer pays nothing in a bucket being deleted, so the reconciler
+-- deletes them before the backend bucket. Paged by id.
+SELECT p.id, p.tenant_id, p.storage_key
+  FROM pending_purges p
+  JOIN buckets b           ON b.id = p.bucket_id
+  JOIN storage_backends sb ON sb.id = b.backend_id
+ WHERE sb.name = sqlc.arg('backend_name') AND b.name = sqlc.arg('bucket_name')
+   AND b.provision_state IN ('deleting', 'deletion_failed')
+   AND p.writable_until IS NOT NULL
+   AND p.id > sqlc.arg('after_id')::uuid
+ ORDER BY p.id
+ LIMIT sqlc.arg('limit_count')::int;
+
 -- name: CountBucketReferences :many
 --
 -- Every relation that holds a bucket under ON DELETE RESTRICT, counted in one

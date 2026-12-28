@@ -35,6 +35,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/admindomain"
+	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 )
 
 // BucketProvisioner is the subset of bucketh.Provisioner the reconciler
@@ -73,7 +74,13 @@ type BucketProvisionRepo interface {
 	GetTx(ctx context.Context, tx pgx.Tx, backendID, bucketName string) (admindomain.Bucket, error)
 	DeleteTx(ctx context.Context, tx pgx.Tx, backendID, bucketName string, expectedVersion int64) error
 	MarkDeletionFailed(ctx context.Context, backendID, bucketName string, terminal bool, errMsg string) error
+	// ListUploadURLDebts pages, by id after the given one, the keys a bucket
+	// marked for deletion still owes though they do not hold its delete.
+	ListUploadURLDebts(ctx context.Context, backendID, bucketName string, after uuid.UUID, limit int32) ([]admindomain.UploadURLDebt, error)
 }
+
+// uploadURLDebtPage is how many owed keys one read of the debts returns.
+const uploadURLDebtPage = 500
 
 // BucketEventProducer is the event-recording seam the reconciler uses to
 // enqueue the terminal paladin.bucket.deleted on the row-removal tx. nil-safe:
@@ -95,6 +102,7 @@ type BucketReconcilerConfig struct {
 type BucketReconciler struct {
 	repo   BucketProvisionRepo
 	prov   BucketProvisioner
+	keys   StorageDeleter
 	cfg    BucketReconcilerConfig
 	events BucketEventProducer // nil-safe
 	log    *zap.Logger
@@ -111,6 +119,7 @@ func (r *BucketReconciler) SetEventProducer(p BucketEventProducer) { r.events = 
 func NewBucketReconciler(
 	repo BucketProvisionRepo,
 	prov BucketProvisioner,
+	keys StorageDeleter,
 	cfg BucketReconcilerConfig,
 	log *zap.Logger,
 ) *BucketReconciler {
@@ -126,7 +135,7 @@ func NewBucketReconciler(
 	if log == nil {
 		log = zap.NewNop()
 	}
-	return &BucketReconciler{repo: repo, prov: prov, cfg: cfg, log: log}
+	return &BucketReconciler{repo: repo, prov: prov, keys: keys, cfg: cfg, log: log}
 }
 
 // Run blocks until ctx is cancelled. Errors from individual rows are
@@ -238,7 +247,9 @@ func (r *BucketReconciler) reconcileOne(ctx context.Context, row admindomain.Buc
 
 // reconcileDeleteOne is the delete-path twin of reconcileOne. On one tx,
 // with the row locked: re-check it is still marked for deletion, delete the
-// backend bucket, then the row. Both deletes are idempotent: the backend
+// backend bucket, then the row. The keys the bucket owes go first, outside that
+// tx: they belong to this row's debts, never to a bucket created again under
+// the name. Both deletes are idempotent: the backend
 // swallows NoSuchBucket, and a row already gone is a replica that finished.
 //
 // It returns the failure it logged. A row another replica finished, or one no
@@ -257,6 +268,10 @@ func (r *BucketReconciler) reconcileDeleteOne(ctx context.Context, row admindoma
 			false, "no provisioner wired")
 		log.Debug("no provisioner wired, leaving row deleting")
 		return nil
+	}
+
+	if err := r.deleteOwedKeys(ctx, row, log); err != nil {
+		return r.deletionFailed(ctx, row, log, err)
 	}
 
 	// The backend delete runs under the row lock, after re-reading the state:
@@ -301,24 +316,65 @@ func (r *BucketReconciler) reconcileDeleteOne(ctx context.Context, row admindoma
 		return err
 	}
 	if backendErr != nil {
-		terminal := isTerminalDeletionError(backendErr)
-		if mErr := r.repo.MarkDeletionFailed(ctx, row.BackendID, row.BucketName, terminal, backendErr.Error()); mErr != nil {
-			log.Warn("mark-deletion-failed write failed",
-				zap.Bool("terminal", terminal), zap.Error(mErr), zap.NamedError("backend_err", backendErr))
-			return backendErr
-		}
-		if terminal {
-			log.Error("bucket deletion failed permanently", zap.Error(backendErr))
-		} else {
-			log.Warn("bucket deletion failed (transient)", zap.Error(backendErr))
-		}
-		return backendErr
+		return r.deletionFailed(ctx, row, log, backendErr)
 	}
 	if !deleted {
 		return nil
 	}
 	log.Info("bucket deleted")
 	return nil
+}
+
+// deleteOwedKeys deletes the keys the bucket owes that do not hold its delete:
+// what a deleted object's upload URL wrote, and the bytes of its older
+// versions. The backend refuses to delete a bucket that still holds them, and
+// the purge drainer pays nothing in a bucket being deleted, so left alone they
+// would strand it in 'deletion_failed'. There is no wait for the URLs to
+// expire: none can write once the bucket is gone, and a PUT that lands before
+// that is deleted on the next attempt.
+//
+// The debts stay: they go with the bucket's row (DeleteTx), so an attempt that
+// fails after this deletes the same keys again, which is free.
+func (r *BucketReconciler) deleteOwedKeys(ctx context.Context, row admindomain.BucketProvisionRow, log *zap.Logger) error {
+	var after uuid.UUID
+	for {
+		debts, err := r.repo.ListUploadURLDebts(ctx, row.BackendID, row.BucketName, after, uploadURLDebtPage)
+		if err != nil {
+			return fmt.Errorf("list the keys the bucket owes: %w", err)
+		}
+		for _, d := range debts {
+			after = d.ID
+			path, err := storagepath.StoredPath(d.TenantID, d.StorageKey)
+			if err != nil {
+				// Names no bytes of its own, as in PurgeDrainer.drainOne.
+				log.Warn("the owed key names no bytes of its own; skipped",
+					zap.String("purge_id", d.ID.String()), zap.Error(err))
+				continue
+			}
+			if err := r.keys.DeleteObject(ctx, row.BackendID, row.BucketName, path); err != nil {
+				return fmt.Errorf("delete a key the bucket owes: %w", err)
+			}
+		}
+		if len(debts) < uploadURLDebtPage {
+			return nil
+		}
+	}
+}
+
+// deletionFailed records a failed attempt on the row and returns its cause.
+func (r *BucketReconciler) deletionFailed(ctx context.Context, row admindomain.BucketProvisionRow, log *zap.Logger, cause error) error {
+	terminal := isTerminalDeletionError(cause)
+	if err := r.repo.MarkDeletionFailed(ctx, row.BackendID, row.BucketName, terminal, cause.Error()); err != nil {
+		log.Warn("mark-deletion-failed write failed",
+			zap.Bool("terminal", terminal), zap.Error(err), zap.NamedError("backend_err", cause))
+		return cause
+	}
+	if terminal {
+		log.Error("bucket deletion failed permanently", zap.Error(cause))
+	} else {
+		log.Warn("bucket deletion failed (transient)", zap.Error(cause))
+	}
+	return cause
 }
 
 // markedForDeletion reports whether a row is in the deletion outbox.
