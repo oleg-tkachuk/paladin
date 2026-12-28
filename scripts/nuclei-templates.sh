@@ -13,7 +13,7 @@
 set -euo pipefail
 
 # renovate: datasource=github-tags depName=projectdiscovery/nuclei-templates
-readonly NUCLEI_TEMPLATES_VERSION=v10.5.4
+readonly NUCLEI_TEMPLATES_VERSION=v10.5.5
 readonly REPO=https://github.com/projectdiscovery/nuclei-templates
 readonly DIRS=(http/exposures http/misconfiguration)
 
