@@ -107,12 +107,12 @@ func (r *ShareLinkRepo) InsertLink(ctx context.Context, l sharelink.Link, onTx s
 	})
 }
 
-// shareLinkFrom is the link row holds; objectCurrent is the version its
-// object reads as, for whether the link still serves that one.
-func shareLinkFrom(row sqlc.ShareLink, collection, key string, objectCurrent pgtype.UUID) sharelink.Link {
+// shareLinkFrom is the link row holds. ListShareLinks selects the same
+// columns, so its rows convert to this type.
+func shareLinkFrom(row sqlc.GetShareLinkRow) sharelink.Link {
 	l := sharelink.Link{
 		ID: uuidFrom(row.ID), TenantID: uuidFrom(row.TenantID), CollectionID: uuidFrom(row.CollectionID),
-		Collection: collection, ObjectID: uuidFrom(row.ObjectID), ObjectKey: key,
+		Collection: row.CollectionName, ObjectID: uuidFrom(row.ObjectID), ObjectKey: row.ObjectPath,
 		VersionID: uuidFrom(row.VersionID), BytesWrittenAt: timeFrom(row.BytesWrittenAt),
 		CapabilityID: uuidFrom(row.CapabilityID), RootCapabilityID: uuidFrom(row.RootCapabilityID),
 		ParentCapabilityID: uuidFrom(row.ParentCapabilityID), SecretHash: row.SecretHash,
@@ -120,7 +120,7 @@ func shareLinkFrom(row sqlc.ShareLink, collection, key string, objectCurrent pgt
 		SourceIPCIDR: slices.Clone(row.SourceIpCidr), Disposition: row.ContentDisposition, Note: row.Note,
 		RevokeReason: derefStr(row.RevokeReason),
 		// A link with no version of its own serves only the current bytes.
-		VersionCurrent: !row.VersionID.Valid || uuidFrom(row.VersionID) == uuidFrom(objectCurrent),
+		VersionCurrent: !row.VersionID.Valid || uuidFrom(row.VersionID) == uuidFrom(row.ObjectCurrentVersionID),
 		Marks: sharelink.Marks{
 			ExpiresAt: timeFrom(row.ExpiresAt), RevokedAt: timeFrom(row.RevokedAt),
 			OrphanedAt: timeFrom(row.OrphanedAt), ExhaustedAt: timeFrom(row.ExhaustedAt),
@@ -140,15 +140,7 @@ func (r *ShareLinkRepo) GetLink(ctx context.Context, id uuid.UUID) (sharelink.Li
 	if err != nil {
 		return sharelink.Link{}, err
 	}
-	return shareLinkFrom(sqlc.ShareLink{
-		ID: row.ID, TenantID: row.TenantID, CollectionID: row.CollectionID, ObjectID: row.ObjectID,
-		VersionID: row.VersionID, BytesWrittenAt: row.BytesWrittenAt, CapabilityID: row.CapabilityID,
-		RootCapabilityID: row.RootCapabilityID, ParentCapabilityID: row.ParentCapabilityID,
-		SecretHash: row.SecretHash, CreatedBy: row.CreatedBy, CreatedAt: row.CreatedAt, ExpiresAt: row.ExpiresAt,
-		MaxDownloads: row.MaxDownloads, SourceIpCidr: row.SourceIpCidr, ContentDisposition: row.ContentDisposition,
-		Note: row.Note, RevokedAt: row.RevokedAt, RevokeReason: row.RevokeReason, OrphanedAt: row.OrphanedAt,
-		ExhaustedAt: row.ExhaustedAt,
-	}, row.CollectionName, row.ObjectPath, row.ObjectCurrentVersionID), nil
+	return shareLinkFrom(row), nil
 }
 
 func (r *ShareLinkRepo) ListLinks(ctx context.Context, lq sharelink.ListQuery) ([]sharelink.Link, error) {
@@ -171,15 +163,7 @@ func (r *ShareLinkRepo) ListLinks(ctx context.Context, lq sharelink.ListQuery) (
 	}
 	out := make([]sharelink.Link, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, shareLinkFrom(sqlc.ShareLink{
-			ID: row.ID, TenantID: row.TenantID, CollectionID: row.CollectionID, ObjectID: row.ObjectID,
-			VersionID: row.VersionID, BytesWrittenAt: row.BytesWrittenAt, CapabilityID: row.CapabilityID,
-			RootCapabilityID: row.RootCapabilityID, ParentCapabilityID: row.ParentCapabilityID,
-			SecretHash: row.SecretHash, CreatedBy: row.CreatedBy, CreatedAt: row.CreatedAt, ExpiresAt: row.ExpiresAt,
-			MaxDownloads: row.MaxDownloads, SourceIpCidr: row.SourceIpCidr, ContentDisposition: row.ContentDisposition,
-			Note: row.Note, RevokedAt: row.RevokedAt, RevokeReason: row.RevokeReason, OrphanedAt: row.OrphanedAt,
-			ExhaustedAt: row.ExhaustedAt,
-		}, row.CollectionName, row.ObjectPath, row.ObjectCurrentVersionID))
+		out = append(out, shareLinkFrom(sqlc.GetShareLinkRow(row)))
 	}
 	return out, nil
 }
@@ -208,15 +192,7 @@ func (r *ShareLinkRepo) RevokeLink(ctx context.Context, id uuid.UUID, reason str
 		if err != nil {
 			return err
 		}
-		out = shareLinkFrom(sqlc.ShareLink{
-			ID: full.ID, TenantID: full.TenantID, CollectionID: full.CollectionID, ObjectID: full.ObjectID,
-			VersionID: full.VersionID, BytesWrittenAt: full.BytesWrittenAt, CapabilityID: full.CapabilityID,
-			RootCapabilityID: full.RootCapabilityID, ParentCapabilityID: full.ParentCapabilityID,
-			SecretHash: full.SecretHash, CreatedBy: full.CreatedBy, CreatedAt: full.CreatedAt, ExpiresAt: full.ExpiresAt,
-			MaxDownloads: full.MaxDownloads, SourceIpCidr: full.SourceIpCidr, ContentDisposition: full.ContentDisposition,
-			Note: full.Note, RevokedAt: full.RevokedAt, RevokeReason: full.RevokeReason, OrphanedAt: full.OrphanedAt,
-			ExhaustedAt: full.ExhaustedAt,
-		}, full.CollectionName, full.ObjectPath, full.ObjectCurrentVersionID)
+		out = shareLinkFrom(full)
 		// Revoked by this call: its revoked_at is the one it set.
 		if onRevoked != nil && out.RevokedAt.Equal(now) {
 			return onRevoked(ctx, tx, out)
