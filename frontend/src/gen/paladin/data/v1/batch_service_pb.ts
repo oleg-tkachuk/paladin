@@ -394,8 +394,9 @@ export const BatchService: GenService<{
     output: typeof OperationSchema;
   };
   /**
-   * BatchUpdateTags starts an asynchronous tag merge across the named objects.
-   * Same merge semantics as PutObjectTags, applied per object.
+   * BatchUpdateTags starts an asynchronous tag update across the named
+   * objects. Each object keeps the keys the request does not name, unless
+   * replace is set; PutObjectTags always replaces the whole map.
    *
    * @generated from rpc paladin.data.v1.BatchService.BatchUpdateTags
    */

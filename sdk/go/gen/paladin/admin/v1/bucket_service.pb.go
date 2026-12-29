@@ -341,7 +341,7 @@ type ListBucketsRequest struct {
 	// CEL filter, evaluated against the Bucket schema (see internal/filter/cel).
 	// Applied to each fetched page; the page cursor is unaffected, so a page
 	// whose rows all fail the predicate still returns next_page_token.
-	Filter string `protobuf:"bytes,3,opt,name=filter,proto3" json:"filter,omitempty"` // CEL over Bucket (reserved — not yet evaluated)
+	Filter string `protobuf:"bytes,3,opt,name=filter,proto3" json:"filter,omitempty"`
 	// owner_tenant_id narrows the listing to buckets owned by exactly
 	// this tenant (matches buckets.owner_tenant_id). Tenant UUID only —
 	// a slug is INVALID_ARGUMENT; empty = no tenant filter (cross-tenant listing for platform-

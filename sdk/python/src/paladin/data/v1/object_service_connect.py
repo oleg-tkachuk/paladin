@@ -124,8 +124,9 @@ class ObjectService(Protocol):
 
     async def list_objects(self, request: ListObjectsRequest, ctx: RequestContext[ListObjectsRequest, ListObjectsResponse], /) -> ListObjectsResponse:
         """
-        ListObjects pages a collection newest-first. Soft-deleted objects are
-        excluded unless the request asks for them.
+        ListObjects pages a collection, oldest first unless order_by and
+        sort_order say otherwise. Soft-deleted objects are excluded unless the
+        request asks for them.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -735,8 +736,9 @@ class ObjectServiceClient(ConnectClient):
         use_get: bool = False,
     ) -> ListObjectsResponse:
         """
-        ListObjects pages a collection newest-first. Soft-deleted objects are
-        excluded unless the request asks for them.
+        ListObjects pages a collection, oldest first unless order_by and
+        sort_order say otherwise. Soft-deleted objects are excluded unless the
+        request asks for them.
         """
         return await self.execute_unary(
             request=request,
@@ -1086,8 +1088,9 @@ class ObjectServiceSync(Protocol):
 
     def list_objects(self, request: ListObjectsRequest, ctx: RequestContext[ListObjectsRequest, ListObjectsResponse], /) -> ListObjectsResponse:
         """
-        ListObjects pages a collection newest-first. Soft-deleted objects are
-        excluded unless the request asks for them.
+        ListObjects pages a collection, oldest first unless order_by and
+        sort_order say otherwise. Soft-deleted objects are excluded unless the
+        request asks for them.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -1691,8 +1694,9 @@ class ObjectServiceClientSync(ConnectClientSync):
         use_get: bool = False,
     ) -> ListObjectsResponse:
         """
-        ListObjects pages a collection newest-first. Soft-deleted objects are
-        excluded unless the request asks for them.
+        ListObjects pages a collection, oldest first unless order_by and
+        sort_order say otherwise. Soft-deleted objects are excluded unless the
+        request asks for them.
         """
         return self.execute_unary(
             request=request,

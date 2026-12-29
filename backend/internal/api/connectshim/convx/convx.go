@@ -22,6 +22,7 @@ import (
 
 	"time"
 
+	"connectrpc.com/connect/v2"
 	commonpb "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -41,6 +42,25 @@ func ParseRV(s string) (int64, error) {
 		return 0, fmt.Errorf("invalid resource_version %q: %w", s, err)
 	}
 	return n, nil
+}
+
+// RequireRV is ParseRV for a call that changes an existing resource: the
+// version is the one the caller read, so anything below 1 is refused.
+//
+// The schema's min_len lets "0" through, and expected_version=0 disables the
+// check in SQL, so a zero that reached the store was a blind write answered
+// with success. SetQuota and TenantBudgetService/Set use ParseRV instead:
+// there "0" asserts that no row exists yet.
+func RequireRV(s string) (int64, error) {
+	rv, err := ParseRV(s)
+	if err != nil {
+		return 0, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+	}
+	if rv < 1 {
+		return 0, connect.NewError(connect.CodeInvalidArgument,
+			"resource_version is required: read the resource first and pass the version it carries")
+	}
+	return rv, nil
 }
 
 // ResourceVersion renders a version for the wire. Zero becomes "" — the

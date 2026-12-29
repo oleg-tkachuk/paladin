@@ -715,10 +715,15 @@ func bump(o *object) {
 }
 
 // checkVersion refuses a resource_version that is not the object's, as the
-// server does: not a number is InvalidArgument, another one Aborted.
+// server does: not a number, or one below 1, is InvalidArgument, another one
+// Aborted.
 func checkVersion(o *object, version string) error {
-	if _, err := strconv.ParseInt(version, 10, 64); err != nil {
+	n, err := strconv.ParseInt(version, 10, 64)
+	if err != nil {
 		return withReason(connect.Errorf(connect.CodeInvalidArgument, "invalid resource_version: %v", err).WithCause(err))
+	}
+	if n < 1 {
+		return withReason(connect.NewError(connect.CodeInvalidArgument, msgRVRequired))
 	}
 	if version != o.msg.GetResourceVersion() {
 		return withReason(connect.NewError(connect.CodeAborted, "resource_version mismatch"))

@@ -80,9 +80,9 @@ func (s *BackendServer) UpdateBackend(ctx context.Context, req *pb.UpdateBackend
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
-	rv, err := convx.ParseRV(m.GetResourceVersion())
+	rv, err := convx.RequireRV(m.GetResourceVersion())
 	if err != nil {
-		return nil, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid resource_version: %w", err))
+		return nil, err
 	}
 	if err := convx.CheckMask(m.GetUpdateMask().GetPaths(), updateBackendPaths); err != nil {
 		return nil, err
@@ -101,17 +101,13 @@ func (s *BackendServer) DeleteBackend(ctx context.Context, req *pb.DeleteBackend
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
-	rv, err := convx.ParseRV(req.GetResourceVersion())
+	rv, err := convx.RequireRV(req.GetResourceVersion())
 	if err != nil {
-		return nil, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid resource_version: %w", err))
+		return nil, err
 	}
 	// OCC contract. There is no opt-out on this RPC: the old `force` claimed
 	// to delete a backend buckets still reference, which the RESTRICT foreign
 	// key refuses anyway, so the flag bought nothing and cost the guard.
-	if rv == 0 {
-		return nil, connect.Errorf(connect.CodeInvalidArgument,
-			"resource_version is required")
-	}
 	if err := s.H.DeleteBackend(ctx, id, rv); err != nil {
 		return nil, err
 	}
@@ -123,17 +119,13 @@ func (s *BackendServer) SetBackendEnabled(ctx context.Context, req *pb.SetBacken
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
-	rv, err := convx.ParseRV(req.GetResourceVersion())
+	rv, err := convx.RequireRV(req.GetResourceVersion())
 	if err != nil {
-		return nil, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid resource_version: %w", err))
+		return nil, err
 	}
 	// OCC contract: a state flip must carry the current version. Unlike
 	// DeleteBackend there is no force escape — rv=0 is rejected so the
 	// flip can never silently clobber a concurrent change.
-	if rv == 0 {
-		return nil, connect.Errorf(connect.CodeInvalidArgument,
-			"resource_version required")
-	}
 	out, err := s.H.SetBackendEnabled(ctx, id, req.GetEnabled(), rv)
 	if err != nil {
 		return nil, err
@@ -146,16 +138,12 @@ func (s *BackendServer) SetBackendReadOnly(ctx context.Context, req *pb.SetBacke
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
-	rv, err := convx.ParseRV(req.GetResourceVersion())
+	rv, err := convx.RequireRV(req.GetResourceVersion())
 	if err != nil {
-		return nil, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid resource_version: %w", err))
+		return nil, err
 	}
 	// Same OCC contract as SetBackendEnabled: rv=0 is rejected so a drain
 	// flip can never clobber a concurrent change.
-	if rv == 0 {
-		return nil, connect.Errorf(connect.CodeInvalidArgument,
-			"resource_version required")
-	}
 	out, err := s.H.SetBackendReadOnly(ctx, id, req.GetReadOnly(), rv)
 	if err != nil {
 		return nil, err
@@ -168,13 +156,9 @@ func (s *BackendServer) SetBackendMaintenance(ctx context.Context, req *pb.SetBa
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
-	rv, err := convx.ParseRV(req.GetResourceVersion())
+	rv, err := convx.RequireRV(req.GetResourceVersion())
 	if err != nil {
-		return nil, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid resource_version: %w", err))
-	}
-	if rv == 0 {
-		return nil, connect.Errorf(connect.CodeInvalidArgument,
-			"resource_version required")
+		return nil, err
 	}
 	out, err := s.H.SetBackendMaintenance(ctx, id, req.GetMaintenance(), rv)
 	if err != nil {

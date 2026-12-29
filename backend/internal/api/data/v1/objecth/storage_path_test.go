@@ -70,7 +70,7 @@ func TestPermanentDeleteOwesTheRecordedPath(t *testing.T) {
 	repo := &purgeRepo{obj: recorded(Object{ObjectID: uuid.New(), TenantID: tenantID, Collection: "docs", Key: "a.txt"})}
 	storage := &pathDeleteStorage{}
 	h := newPurgeHandler(t, repo, storage)
-	if err := h.DeleteObject(purgeCtx(tenantID), "docs", repo.obj.ObjectID.String(), "", true, false); err != nil {
+	if err := h.DeleteObject(purgeCtx(tenantID), "docs", repo.obj.ObjectID.String(), "1", true, false); err != nil {
 		t.Fatalf("DeleteObject: %v", err)
 	}
 	if len(repo.enqueued) != 1 || repo.enqueued[0].StorageKey != repo.obj.StorageKey {

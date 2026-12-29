@@ -25,8 +25,9 @@ service BatchService {
   // BatchRestoreObjects starts an asynchronous restore of soft-deleted objects.
   // Objects that are not in the trash are reported as skipped, not failed.
   rpc BatchRestoreObjects(BatchRestoreObjectsRequest) returns (Operation);
-  // BatchUpdateTags starts an asynchronous tag merge across the named objects.
-  // Same merge semantics as PutObjectTags, applied per object.
+  // BatchUpdateTags starts an asynchronous tag update across the named
+  // objects. Each object keeps the keys the request does not name, unless
+  // replace is set; PutObjectTags always replaces the whole map.
   rpc BatchUpdateTags(BatchUpdateTagsRequest) returns (Operation);
 }
 

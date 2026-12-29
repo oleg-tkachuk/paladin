@@ -288,8 +288,10 @@ export const ObjectTagService: GenService<{
     output: typeof GetObjectTagsResponseSchema;
   };
   /**
-   * PutObjectTags merges the supplied keys into the object's tags; keys absent
-   * from the request are left alone. resource_version is required.
+   * PutObjectTags replaces the object's whole tag map: a key absent from the
+   * request is removed, and an empty map clears every tag. To change one key,
+   * send the map GetObjectTags returned with that key changed.
+   * resource_version is required.
    *
    * @generated from rpc paladin.data.v1.ObjectTagService.PutObjectTags
    */

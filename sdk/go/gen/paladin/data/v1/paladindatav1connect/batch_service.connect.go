@@ -83,8 +83,9 @@ type BatchServiceClient interface {
 	// BatchRestoreObjects starts an asynchronous restore of soft-deleted objects.
 	// Objects that are not in the trash are reported as skipped, not failed.
 	BatchRestoreObjects(context.Context, *v1.BatchRestoreObjectsRequest) (*v1.Operation, error)
-	// BatchUpdateTags starts an asynchronous tag merge across the named objects.
-	// Same merge semantics as PutObjectTags, applied per object.
+	// BatchUpdateTags starts an asynchronous tag update across the named
+	// objects. Each object keeps the keys the request does not name, unless
+	// replace is set; PutObjectTags always replaces the whole map.
 	BatchUpdateTags(context.Context, *v1.BatchUpdateTagsRequest) (*v1.Operation, error)
 }
 
@@ -107,8 +108,9 @@ type BatchServiceHandler interface {
 	// BatchRestoreObjects starts an asynchronous restore of soft-deleted objects.
 	// Objects that are not in the trash are reported as skipped, not failed.
 	BatchRestoreObjects(context.Context, *v1.BatchRestoreObjectsRequest) (*v1.Operation, error)
-	// BatchUpdateTags starts an asynchronous tag merge across the named objects.
-	// Same merge semantics as PutObjectTags, applied per object.
+	// BatchUpdateTags starts an asynchronous tag update across the named
+	// objects. Each object keeps the keys the request does not name, unless
+	// replace is set; PutObjectTags always replaces the whole map.
 	BatchUpdateTags(context.Context, *v1.BatchUpdateTagsRequest) (*v1.Operation, error)
 }
 

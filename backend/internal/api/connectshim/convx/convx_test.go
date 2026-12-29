@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect/v2"
+
 	commonpb "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/batchh"
@@ -77,6 +79,21 @@ func TestParseRV(t *testing.T) {
 				t.Errorf("ParseRV(%q) = %d, want %d", tc.in, got, tc.want)
 			}
 		})
+	}
+}
+
+// "0" passes the schema's min_len and disables the check in SQL, so a call
+// that changes an existing resource refuses it.
+func TestRequireRV(t *testing.T) {
+	t.Parallel()
+
+	if got, err := RequireRV("7"); err != nil || got != 7 {
+		t.Errorf("RequireRV(7) = %d, %v", got, err)
+	}
+	for _, in := range []string{"", "0", "-1", "abc"} {
+		if _, err := RequireRV(in); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("RequireRV(%q) = %v, want InvalidArgument", in, err)
+		}
 	}
 }
 

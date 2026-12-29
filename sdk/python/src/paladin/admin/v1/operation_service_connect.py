@@ -56,7 +56,8 @@ class PlatformOperationService(Protocol):
 
     async def list_operations(self, request: ListOperationsRequest, ctx: RequestContext[ListOperationsRequest, ListOperationsResponse], /) -> ListOperationsResponse:
         """
-        ListOperations pages the caller's operations, most recent first.
+        ListOperations pages the caller's operations, oldest first unless
+        sort_order is descending.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -226,7 +227,8 @@ class PlatformOperationServiceClient(ConnectClient):
         use_get: bool = False,
     ) -> ListOperationsResponse:
         """
-        ListOperations pages the caller's operations, most recent first.
+        ListOperations pages the caller's operations, oldest first unless
+        sort_order is descending.
         """
         return await self.execute_unary(
             request=request,
@@ -312,7 +314,8 @@ class PlatformOperationServiceSync(Protocol):
 
     def list_operations(self, request: ListOperationsRequest, ctx: RequestContext[ListOperationsRequest, ListOperationsResponse], /) -> ListOperationsResponse:
         """
-        ListOperations pages the caller's operations, most recent first.
+        ListOperations pages the caller's operations, oldest first unless
+        sort_order is descending.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -476,7 +479,8 @@ class PlatformOperationServiceClientSync(ConnectClientSync):
         use_get: bool = False,
     ) -> ListOperationsResponse:
         """
-        ListOperations pages the caller's operations, most recent first.
+        ListOperations pages the caller's operations, oldest first unless
+        sort_order is descending.
         """
         return self.execute_unary(
             request=request,

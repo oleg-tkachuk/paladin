@@ -216,6 +216,14 @@ func TestRestoreAndDeleteAVersion(t *testing.T) {
 		Name: oldest.GetName(), ResourceVersion: rv + "0",
 	})
 	wantCode(t, err, connect.CodeAborted, "")
+	_, err = e.data.Object.RestoreObjectVersion(context.Background(), &datav1.RestoreObjectVersionRequest{
+		Name: oldest.GetName(), ResourceVersion: "0",
+	})
+	wantCode(t, err, connect.CodeInvalidArgument, "resource_version is required")
+	_, err = e.data.Object.DeleteObject(context.Background(), &datav1.DeleteObjectRequest{
+		Name: obj.GetName(), ResourceVersion: "0",
+	})
+	wantCode(t, err, connect.CodeInvalidArgument, "resource_version is required")
 	restored, err := e.data.Object.RestoreObjectVersion(context.Background(), &datav1.RestoreObjectVersionRequest{
 		Name: oldest.GetName(), ResourceVersion: rv,
 	})

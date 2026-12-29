@@ -196,9 +196,9 @@ func (s *CollectionServer) UpdateCollection(ctx context.Context, req *pb.UpdateC
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
-	rv, err := convx.ParseRV(m.GetResourceVersion())
+	rv, err := convx.RequireRV(m.GetResourceVersion())
 	if err != nil {
-		return nil, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid resource_version: %w", err))
+		return nil, err
 	}
 	src := m.GetCollectionResource()
 	args := objectkey.UpdateCollectionArgs{
@@ -238,9 +238,9 @@ func (s *CollectionServer) DeleteCollection(ctx context.Context, req *pb.DeleteC
 	// unless the caller explicitly opts out. Without this the request had a
 	// force flag but no guard to force past — an omitted resource_version
 	// simply skipped the check (expected_version=0 disables it in SQL).
-	if rv == 0 && !req.GetSkipVersionCheck() {
+	if rv < 1 && !req.GetSkipVersionCheck() {
 		return nil, connect.Errorf(connect.CodeInvalidArgument,
-			"resource_version is required; pass force=true to bypass")
+			"resource_version is required; pass skip_version_check=true to bypass")
 	}
 	// ref.TenantID, not the caller's: a C-shape name says which tenant's
 	// collection this is, and Get and List have always read it. Delete used to
@@ -287,9 +287,9 @@ func (s *CollectionServer) SetCollectionPolicy(ctx context.Context, req *pb.SetC
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
-	rv, err := convx.ParseRV(req.GetResourceVersion())
+	rv, err := convx.RequireRV(req.GetResourceVersion())
 	if err != nil {
-		return nil, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid resource_version: %w", err))
+		return nil, err
 	}
 	policy := req.GetCedarPolicy()
 	if err := requireCompilablePolicy(policy); err != nil {
@@ -313,9 +313,9 @@ func (s *CollectionServer) BindCollectionToBucket(ctx context.Context, req *pb.B
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
-	rv, err := convx.ParseRV(m.GetResourceVersion())
+	rv, err := convx.RequireRV(m.GetResourceVersion())
 	if err != nil {
-		return nil, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid resource_version: %w", err))
+		return nil, err
 	}
 	out, err := s.H.BindCollectionToBucket(ctx, ref.TenantID, ref.Collection, m.GetBucket(), rv)
 	if err != nil {

@@ -407,7 +407,8 @@ export const PlatformOperationService: GenService<{
     output: typeof OperationSchema;
   };
   /**
-   * ListOperations pages the caller's operations, most recent first.
+   * ListOperations pages the caller's operations, oldest first unless
+   * sort_order is descending.
    *
    * @generated from rpc paladin.admin.v1.PlatformOperationService.ListOperations
    */

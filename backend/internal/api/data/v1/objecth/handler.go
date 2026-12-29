@@ -2071,9 +2071,9 @@ func (h *Handler) deleteAuthorized(
 	ctx context.Context, tenantID uuid.UUID, principal *auth.Principal, objectID uuid.UUID, obj Object,
 	resourceVersion string, permanent, bypassGovernance bool,
 ) error {
-	rv, err := parseInt64(resourceVersion)
+	rv, err := requiredResourceVersion(resourceVersion)
 	if err != nil {
-		return rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid resource_version: %w", err))
+		return err
 	}
 	if !permanent {
 		return h.softDelete(ctx, tenantID, obj.Collection, objectID, rv, obj)
@@ -2403,19 +2403,26 @@ func (h *Handler) RestoreObject(ctx context.Context, collection, objectIDStr, re
 	return h.restoreTrashed(ctx, tenantID, collection, objectID, obj)
 }
 
-// requiredResourceVersion parses a restore's resource_version, which is
-// mandatory: an empty one is refused rather than skipping the check.
+// requiredResourceVersion parses a resource_version that is mandatory. One
+// below 1 is refused like an empty one: the store reads a zero as "no check",
+// so it would delete or restore over a concurrent change.
 func requiredResourceVersion(resourceVersion string) (int64, error) {
 	if resourceVersion == "" {
 		return 0, connect.NewError(connect.CodeInvalidArgument,
-			"resource_version is required")
+			msgResourceVersionRequired)
 	}
-	expected, err := parseInt64(resourceVersion)
+	expected, err := strconv.ParseInt(resourceVersion, 10, 64)
 	if err != nil {
 		return 0, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid resource_version: %w", err))
 	}
+	if expected < 1 {
+		return 0, connect.NewError(connect.CodeInvalidArgument, msgResourceVersionRequired)
+	}
 	return expected, nil
 }
+
+// msgResourceVersionRequired refuses a write that names no version.
+const msgResourceVersionRequired = "resource_version is required"
 
 // checkRestorable refuses to restore an object that is not in the trash, has
 // moved on since the caller read it, would land on a live object, or has no
@@ -2705,13 +2712,6 @@ func (h *Handler) authorize(
 ) error {
 	return apiutil.Decide(ctx, h.policy, apiutil.CedarPrincipal(principal), action, res,
 		cedar.RequestContext{SizeBytes: sizeBytes, ContentType: contentType})
-}
-
-func parseInt64(s string) (int64, error) {
-	if s == "" {
-		return 0, nil
-	}
-	return strconv.ParseInt(s, 10, 64)
 }
 
 func coalesceMap(primary, fallback map[string]string) map[string]string {

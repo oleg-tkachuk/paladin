@@ -8,7 +8,6 @@ import (
 	"uuid"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/connectshim/convx"
-	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"connectrpc.com/connect/v2"
@@ -143,9 +142,9 @@ func (s *UserServer) UpdateUser(ctx context.Context, req *pb.UpdateUserRequest) 
 	if err != nil {
 		return nil, err
 	}
-	rv, err := convx.ParseRV(m.GetResourceVersion())
+	rv, err := convx.RequireRV(m.GetResourceVersion())
 	if err != nil {
-		return nil, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid resource_version: %w", err))
+		return nil, err
 	}
 	if err := convx.CheckMask(m.GetUpdateMask().GetPaths(), updateUserPaths); err != nil {
 		return nil, err
@@ -169,9 +168,9 @@ func (s *UserServer) DeleteUser(ctx context.Context, req *pb.DeleteUserRequest) 
 	if err != nil {
 		return nil, err
 	}
-	rv, err := convx.ParseRV(req.GetResourceVersion())
+	rv, err := convx.RequireRV(req.GetResourceVersion())
 	if err != nil {
-		return nil, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid resource_version: %w", err))
+		return nil, err
 	}
 	if err := s.H.DeleteUser(ctx, ref, rv); err != nil {
 		return nil, err

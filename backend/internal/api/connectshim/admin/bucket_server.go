@@ -166,9 +166,9 @@ func (s *BucketServer) UpdateBucket(ctx context.Context, req *pb.UpdateBucketReq
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
-	rv, err := convx.ParseRV(m.GetResourceVersion())
+	rv, err := convx.RequireRV(m.GetResourceVersion())
 	if err != nil {
-		return nil, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid resource_version: %w", err))
+		return nil, err
 	}
 	if err := convx.CheckMask(m.GetUpdateMask().GetPaths(), updateBucketPaths); err != nil {
 		return nil, err
@@ -210,7 +210,7 @@ func (s *BucketServer) DeleteBucket(ctx context.Context, req *pb.DeleteBucketReq
 	// bucket was the only one exempt from the concurrency check. Whether the
 	// physical bucket goes and whether the caller holds a current version are
 	// independent decisions.
-	if rv == 0 && !req.GetSkipVersionCheck() {
+	if rv < 1 && !req.GetSkipVersionCheck() {
 		return nil, connect.Errorf(connect.CodeInvalidArgument,
 			"resource_version is required; pass skip_version_check=true to bypass")
 	}
@@ -233,9 +233,9 @@ func (s *BucketServer) SetBucketPolicy(ctx context.Context, req *pb.SetBucketPol
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
-	rv, err := convx.ParseRV(req.GetResourceVersion())
+	rv, err := convx.RequireRV(req.GetResourceVersion())
 	if err != nil {
-		return nil, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid resource_version: %w", err))
+		return nil, err
 	}
 	out, err := s.H.SetPolicy(ctx, backend, name, req.GetCedarPolicy(), rv)
 	if err != nil {
@@ -249,9 +249,9 @@ func (s *BucketServer) SetLifecycleRules(ctx context.Context, req *pb.SetLifecyc
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
-	rv, err := convx.ParseRV(req.GetResourceVersion())
+	rv, err := convx.RequireRV(req.GetResourceVersion())
 	if err != nil {
-		return nil, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid resource_version: %w", err))
+		return nil, err
 	}
 	out, err := s.H.SetLifecycleRules(ctx, backend, name, lifecycleFromProto(req.GetRules()), rv)
 	if err != nil {
@@ -265,9 +265,9 @@ func (s *BucketServer) SetObjectLock(ctx context.Context, req *pb.SetObjectLockR
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
-	rv, err := convx.ParseRV(req.GetResourceVersion())
+	rv, err := convx.RequireRV(req.GetResourceVersion())
 	if err != nil {
-		return nil, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid resource_version: %w", err))
+		return nil, err
 	}
 	out, err := s.H.SetObjectLock(ctx, backend, name, lockFromProto(req.GetConfig()), rv)
 	if err != nil {
@@ -281,9 +281,9 @@ func (s *BucketServer) SetVersioning(ctx context.Context, req *pb.SetVersioningR
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
-	rv, err := convx.ParseRV(req.GetResourceVersion())
+	rv, err := convx.RequireRV(req.GetResourceVersion())
 	if err != nil {
-		return nil, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid resource_version: %w", err))
+		return nil, err
 	}
 	out, err := s.H.SetVersioning(ctx, backend, name, versioningFromProto(req.GetVersioning()), rv)
 	if err != nil {
@@ -297,9 +297,9 @@ func (s *BucketServer) SetReplication(ctx context.Context, req *pb.SetReplicatio
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
-	rv, err := convx.ParseRV(req.GetResourceVersion())
+	rv, err := convx.RequireRV(req.GetResourceVersion())
 	if err != nil {
-		return nil, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid resource_version: %w", err))
+		return nil, err
 	}
 	out, err := s.H.SetReplication(ctx, backend, name, replicationFromProto(req.GetReplication()), rv)
 	if err != nil {

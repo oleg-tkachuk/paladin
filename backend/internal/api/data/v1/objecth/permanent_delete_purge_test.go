@@ -133,7 +133,7 @@ func TestPermanentDeleteQueuesPurgeDebtWhenStorageFails(t *testing.T) {
 	storage := &failingDeleteStorage{err: errors.New("backend unreachable")}
 	h := newPurgeHandler(t, repo, storage)
 
-	err := h.DeleteObject(purgeCtx(tenantID), "docs", objectID.String(), "", true, false)
+	err := h.DeleteObject(purgeCtx(tenantID), "docs", objectID.String(), "1", true, false)
 	if err != nil {
 		t.Fatalf("DeleteObject = %v; the row delete committed, so the call must "+
 			"report success — a retry would get NotFound", err)
@@ -166,7 +166,7 @@ func TestPermanentDeleteSettlesDebtWhenStorageSucceeds(t *testing.T) {
 	repo := &purgeRepo{obj: Object{ObjectID: uuid.New(), TenantID: tenantID, Collection: "docs", Key: "a.txt"}}
 	h := newPurgeHandler(t, repo, &failingDeleteStorage{err: nil})
 
-	if err := h.DeleteObject(purgeCtx(tenantID), "docs", repo.obj.ObjectID.String(), "", true, false); err != nil {
+	if err := h.DeleteObject(purgeCtx(tenantID), "docs", repo.obj.ObjectID.String(), "1", true, false); err != nil {
 		t.Fatalf("DeleteObject: %v", err)
 	}
 

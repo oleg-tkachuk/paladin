@@ -269,8 +269,9 @@ type ObjectServiceClient interface {
 	// collections. Server-side where the backend supports it; the bytes do not
 	// travel through the control plane either way.
 	CopyObject(context.Context, *v1.CopyObjectRequest) (*v1.Object, error)
-	// ListObjects pages a collection newest-first. Soft-deleted objects are
-	// excluded unless the request asks for them.
+	// ListObjects pages a collection, oldest first unless order_by and
+	// sort_order say otherwise. Soft-deleted objects are excluded unless the
+	// request asks for them.
 	ListObjects(context.Context, *v1.ListObjectsRequest) (*v1.ListObjectsResponse, error)
 	// CountObjects returns a count matching the same filters ListObjects
 	// accepts, without paging the rows.
@@ -374,8 +375,9 @@ type ObjectServiceHandler interface {
 	// collections. Server-side where the backend supports it; the bytes do not
 	// travel through the control plane either way.
 	CopyObject(context.Context, *v1.CopyObjectRequest) (*v1.Object, error)
-	// ListObjects pages a collection newest-first. Soft-deleted objects are
-	// excluded unless the request asks for them.
+	// ListObjects pages a collection, oldest first unless order_by and
+	// sort_order say otherwise. Soft-deleted objects are excluded unless the
+	// request asks for them.
 	ListObjects(context.Context, *v1.ListObjectsRequest) (*v1.ListObjectsResponse, error)
 	// CountObjects returns a count matching the same filters ListObjects
 	// accepts, without paging the rows.

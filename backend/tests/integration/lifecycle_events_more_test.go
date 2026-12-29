@@ -160,17 +160,20 @@ func TestObjectHandler_RestoreDispatches(t *testing.T) {
 	handler.SetEventProducer(probe.events)
 	ctx := ctxAdmin(t, tenant)
 
-	if err := handler.DeleteObject(ctx, "docs", objID.String(), "", false, false); err != nil {
+	version := func() string {
+		t.Helper()
+		var v int64
+		if err := f.h.PoolMigrate.QueryRow(context.Background(),
+			`SELECT resource_version FROM objects WHERE id = $1`, objID).Scan(&v); err != nil {
+			t.Fatalf("read the object's version: %v", err)
+		}
+		return strconv.FormatInt(v, 10)
+	}
+	if err := handler.DeleteObject(ctx, "docs", objID.String(), version(), false, false); err != nil {
 		t.Fatalf("DeleteObject: %v", err)
 	}
 	probe.expect(t, f, tenant.String(), "paladin.object.deleted")
-
-	var version int64
-	if err := f.h.PoolMigrate.QueryRow(context.Background(),
-		`SELECT resource_version FROM objects WHERE id = $1`, objID).Scan(&version); err != nil {
-		t.Fatalf("read the trashed object's version: %v", err)
-	}
-	if _, err := handler.RestoreObject(ctx, "docs", objID.String(), strconv.FormatInt(version, 10)); err != nil {
+	if _, err := handler.RestoreObject(ctx, "docs", objID.String(), version()); err != nil {
 		t.Fatalf("RestoreObject: %v", err)
 	}
 	probe.expect(t, f, tenant.String(), "paladin.object.restored")
