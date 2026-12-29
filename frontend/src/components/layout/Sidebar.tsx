@@ -46,6 +46,7 @@ import {
 
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
+import { STORAGE_KEYS } from "@/constants";
 import { canUseAdminPlane } from "@/constants/roles";
 import { routeNeedsAdminPlane } from "@/lib/adminPlaneRoutes";
 import { BuildVersion } from "@/components/layout/BuildVersion";
@@ -291,7 +292,7 @@ export const BRAND_NAME_CLASS = "block text-base font-semibold tracking-tight";
 // dropped as a colour clash with text-muted-foreground, and the label
 // rendered at the inherited 16px, above its own items.
 export const GROUP_LABEL_CLASS =
-  "px-2 pb-2 text-xs font-medium uppercase tracking-widest text-muted-foreground/80";
+  "px-2 pb-2 text-xs font-medium uppercase tracking-widest text-muted-foreground";
 
 export function visibleNavigationGroups(roles: readonly string[] | null) {
   if (roles === null || canUseAdminPlane(roles)) return navigationGroups;
@@ -309,6 +310,26 @@ interface SidebarProps {
   onClose: () => void;
 }
 
+// Read once, as the sidebar mounts: AuthGate holds the shell back until the
+// session is known, so this never runs while the page hydrates. Storage a
+// browser refuses leaves the sidebar expanded.
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEYS.sidebarCollapsed) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeCollapsed(collapsed: boolean) {
+  try {
+    if (collapsed) localStorage.setItem(STORAGE_KEYS.sidebarCollapsed, "1");
+    else localStorage.removeItem(STORAGE_KEYS.sidebarCollapsed);
+  } catch {
+    // The choice then lasts until the page is reloaded.
+  }
+}
+
 /**
  * Sidebar — desktop fixed nav + Sheet on mobile.
  *
@@ -316,7 +337,11 @@ interface SidebarProps {
  * gives us the mobile slide-in & overlay for free.
  */
 export function Sidebar({ isOpen, onClose }: SidebarProps) {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const toggleCollapsed = () => {
+    setCollapsed(!collapsed);
+    writeCollapsed(!collapsed);
+  };
 
   return (
     <>
@@ -332,7 +357,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
       >
         <SidebarBody
           collapsed={collapsed}
-          onToggleCollapse={() => setCollapsed((v) => !v)}
+          onToggleCollapse={toggleCollapsed}
           onNavigate={() => {}}
         />
       </aside>
