@@ -7,8 +7,10 @@ vi.mock("next/navigation", () => ({
   notFound: vi.fn(),
   usePathname: () => h.pathname,
   useRouter: () => ({ replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("../../tenant-context", () => ({
+  useTenantOptional: () => null,
   useTenant: () => ({ tenantId: "t-1", slug: "acme", displayName: "Acme" }),
 }));
 vi.mock("@/lib/navigation/routeParams", () => ({
