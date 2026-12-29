@@ -7,7 +7,7 @@ dynamic = ["version"]
 description = "Python client for the Paladin API: generated Connect stubs, sessions, and workflows."
 readme = "README.md"
 license = "Apache-2.0"
-requires-python = ">=3.13"
+requires-python = ">=3.14"
 dependencies = [
     # Pre-1.0: a minor may change the API the generated clients call, so the
     # range stops at the next one. CI tests the floor. connect-python's
@@ -135,7 +135,7 @@ exclude = [
     "src/paladin/iam",
 ]
 typeCheckingMode = "strict"
-pythonVersion = "3.13"
+pythonVersion = "3.14"
 # The package's modules share underscore helpers among themselves; what a
 # caller may use is what paladin/__init__.py exports.
 reportPrivateUsage = false

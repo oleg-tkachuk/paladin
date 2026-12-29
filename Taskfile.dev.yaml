@@ -359,7 +359,7 @@ tasks:
 
   verify-py-sdk-compat:
     desc: "Install the Python SDK's wheel beside each protobuf and Python it supports, and run its tests (CI's compatibility matrix)"
-    # Not in verify-all: it builds a dozen environments, ~5 min. CI runs the
+    # Not in verify-all: it builds an environment per cell, ~5 min. CI runs the
     # same cells (sdk/python/compat.json) as parallel jobs.
     cmds:
       - ./scripts/py-sdk-compat.sh --matrix

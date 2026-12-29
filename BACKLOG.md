@@ -32,19 +32,6 @@ the same commit. Treat this file like a runtime invariant.
 ---
 ## SDKs
 
-### The Python SDK still supports Python 3.13
-
-- **Status:** Open.
-- **Reason:** only 3.14 and 3.15 should be supported. 3.13 stayed for the
-  `biscuit` extra alone; since `biscuit-python` 0.5 it installs on 3.14 and
-  3.15 too, so nothing holds 3.13 any more.
-- **Definition of Done:** `requires-python = ">=3.14"`; 3.13 is gone from
-  `sdk/python/compat.json`, `PY_SDK_PYTHON` in `.github/workflows/ci.yaml`
-  (or the variable itself, the SDK job then following the runner) and the
-  README's compatibility table; `docs/upgrading.md` names the break.
-- **Blockers:** none.
-
-
 ### The SDKs are pre-1.0 and the Python SDK is not published (ADR-0043, step 7)
 
 - **Status:** Blocked.
