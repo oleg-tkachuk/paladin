@@ -2,15 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowPathIcon } from "@heroicons/react/24/outline";
 
-import { Button } from "@/components/ui/button";
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { Count } from "@/components/ui/Count";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { usePlatformCurrency } from "@/hooks/usePlatformCurrency";
 import { ABSTRACT_UNIT_CODE, formatMoney } from "@/lib/format/money";
 import { platformSeriesQuery, tenantSpendQuery } from "@/lib/queries/billing";
-import { cn } from "@/lib/utils";
 
 import { BillingPeriodBar } from "./BillingPeriodBar";
 import { KPI_TILE_HEIGHT, KPITile } from "./KPITile";
@@ -78,17 +76,11 @@ export function PlatformBilling({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <BillingPeriodBar state={state} />
-        <Button
-          variant="outline"
-          size="sm"
+        <RefreshButton
           onClick={state.refresh}
-          disabled={refreshing || !range}
-        >
-          <ArrowPathIcon
-            className={cn("size-4", refreshing && "animate-spin")}
-          />
-          Refresh
-        </Button>
+          busy={refreshing}
+          disabled={!range}
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">

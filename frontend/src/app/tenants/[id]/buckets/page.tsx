@@ -17,6 +17,7 @@
 // so it lands on this list. A shared tenant binds to buckets it is granted:
 // the page sends the operator to /buckets, where a bucket's page grants it.
 
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { usePageAction } from "@/context/ActionsContext";
 import { CREATE_ACTION } from "@/lib/paletteActions";
 import { useTenantChangesBlocked } from "../tenant-context";
@@ -28,7 +29,6 @@ import Link from "next/link";
 
 import {
   ArchiveBoxIcon,
-  ArrowPathIcon,
   ClockIcon,
   EllipsisHorizontalIcon,
   PlusIcon,
@@ -241,16 +241,7 @@ export default function TenantBucketsPage() {
         )}
         actions={
           <>
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => void refetch()}
-              aria-label="Refresh"
-            >
-              <ArrowPathIcon
-                className={cn("size-4", loading && "animate-spin")}
-              />
-            </Button>
+            <RefreshButton onClick={() => void refetch()} busy={loading} />
           </>
         }
       />

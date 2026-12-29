@@ -1,5 +1,6 @@
 "use client";
 
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { EmptyTableRow } from "@/components/ui/EmptyState";
 import { emptyReason } from "@/lib/emptyState";
 import { useCallback, useMemo, useState } from "react";
@@ -8,7 +9,6 @@ import { useTableQuery } from "@/hooks/useTableUrl";
 import { useServerFacets } from "@/hooks/useTableFacets";
 import { PAGE_TABLE } from "@/lib/table/urlState";
 import {
-  ArrowPathIcon,
   ExclamationTriangleIcon,
   QueueListIcon,
   XMarkIcon,
@@ -182,17 +182,7 @@ export default function OperationsPage() {
                   onToggle={() => setLive((v) => !v)}
                   intervalMs={OPERATIONS_POLL_MS}
                 />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void refresh()}
-                  disabled={loading}
-                >
-                  <ArrowPathIcon
-                    className={cn("size-4", loading && "animate-spin")}
-                  />
-                  Refresh
-                </Button>
+                <RefreshButton onClick={() => void refresh()} busy={loading} />
                 {mine ? (
                   <Button
                     variant="outline"

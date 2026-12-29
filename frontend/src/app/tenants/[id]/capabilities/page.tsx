@@ -1,5 +1,6 @@
 "use client";
 
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { usePageAction } from "@/context/ActionsContext";
 import { CREATE_ACTION } from "@/lib/paletteActions";
 import { HelpTip } from "@/components/ui/HelpTip";
@@ -7,7 +8,6 @@ import { useTenantChangesBlocked } from "../tenant-context";
 import { Fragment, useMemo, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import {
-  ArrowPathIcon,
   EllipsisVerticalIcon,
   EyeIcon,
   KeyIcon,
@@ -364,17 +364,7 @@ export default function CapabilitiesPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void fetchList()}
-            disabled={loading}
-          >
-            <ArrowPathIcon
-              className={cn("size-4", loading && "animate-spin")}
-            />
-            Refresh
-          </Button>
+          <RefreshButton onClick={() => void fetchList()} busy={loading} />
           <Button
             variant="outline"
             size="sm"

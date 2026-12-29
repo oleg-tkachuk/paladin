@@ -18,7 +18,7 @@ import { EmptyTableRow } from "@/components/ui/EmptyState";
 import { LifecycleBadge } from "@/components/ui/LifecycleBadge";
 import { ListLoadError } from "@/components/ui/ListLoadError";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { SortableHead, StaticHead } from "@/components/ui/SortHeader";
+import { SortableHead } from "@/components/ui/SortHeader";
 import { TableToolbar } from "@/components/ui/TableToolbar";
 import {
   Table,
@@ -26,6 +26,7 @@ import {
   TableCell,
   TableHeader,
   TableRow,
+  TableHead,
 } from "@/components/ui/table";
 import { RelativeTime } from "@/components/RelativeTime";
 import type { Capability } from "@/gen/paladin/admin/v1/capability_service_pb";
@@ -197,9 +198,9 @@ export default function PlatformCapabilitiesPage() {
                     column="principal"
                     {...sortProps}
                   />
-                  <StaticHead className={COL_CLIENT}>
+                  <TableHead className={COL_CLIENT}>
                     {columns.client.header}
-                  </StaticHead>
+                  </TableHead>
                   <SortableHead
                     label={columns.state.header}
                     column="state"

@@ -8,7 +8,6 @@ import React, { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import {
-  ArrowPathIcon,
   BuildingOfficeIcon,
   ChevronRightIcon,
   FolderIcon,
@@ -16,6 +15,7 @@ import {
   TagIcon,
 } from "@heroicons/react/24/outline";
 
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { useTenants } from "@/hooks/useTenants";
 import { listAllCollections } from "@/lib/listAllCollections";
 import type { Collection } from "@/gen/paladin/admin/v1/types_pb";
@@ -26,7 +26,7 @@ import {
   UsageHeads,
 } from "@/components/features/collections/CollectionUsage";
 import { USAGE_SORT_COLUMNS, collectionSortValue } from "@/lib/collectionSort";
-import { SortableHead, StaticHead } from "@/components/ui/SortHeader";
+import { SortableHead } from "@/components/ui/SortHeader";
 import { TableToolbar } from "@/components/ui/TableToolbar";
 import { useTableSort } from "@/hooks/useTableSort";
 import { useTableQuery } from "@/hooks/useTableUrl";
@@ -40,9 +40,9 @@ import {
   TableCell,
   TableHeader,
   TableRow,
+  TableHead,
 } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { cn } from "@/lib/utils";
 import { T } from "@/lib/ui/typography";
 import { errorMessage } from "@/hooks/errorContract";
 import {
@@ -185,16 +185,11 @@ export default function BucketCollectionsPage() {
         )}
         actions={
           <>
-            <Button
-              variant="outline"
-              size="icon"
+            <RefreshButton
               onClick={() => void collectionsQuery.refetch()}
-              aria-label="Refresh collections"
-            >
-              <ArrowPathIcon
-                className={cn("size-4", loading && "animate-spin")}
-              />
-            </Button>
+              busy={loading}
+              label="Refresh collections"
+            />
           </>
         }
       />
@@ -267,9 +262,9 @@ export default function BucketCollectionsPage() {
                       {...sortProps}
                     />
                     <UsageHeads {...sortProps} />
-                    <StaticHead className="@md:w-45 text-right">
+                    <TableHead className="@md:w-45 text-right">
                       Browse
-                    </StaticHead>
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -293,11 +288,7 @@ export default function BucketCollectionsPage() {
                         </TableCell>
                         <UsageCells collection={c} />
                         <TableCell className="text-right">
-                          <Button
-                            variant="ghost"
-                            size="xs"
-                            asChild
-                          >
+                          <Button variant="ghost" size="xs" asChild>
                             <Link href={`${page}/objects`}>
                               <TagIcon className="size-3" />
                               Objects

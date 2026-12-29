@@ -10,19 +10,17 @@
 // tenant, bounce to the canonical path so the address bar tells
 // the truth.
 
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { collectionDetailQuery } from "@/lib/queries/details";
 import { useEffect, type Dispatch, type SetStateAction } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { notFound, usePathname, useRouter } from "next/navigation";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { ArrowPathIcon } from "@heroicons/react/24/outline";
 
 import { PageHeader } from "@/components/layout/PageHeader";
 import { CollectionTabs } from "@/components/layout/CollectionTabs";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { Button } from "@/components/ui/button";
 import type { Collection } from "@/gen/paladin/admin/v1/types_pb";
-import { cn } from "@/lib/utils";
 import { useRouteParams } from "@/lib/navigation/routeParams";
 import { collectionPageOf } from "@/lib/navigation/sections";
 
@@ -98,17 +96,7 @@ export default function CollectionDetailLayout({
               collection?.displayName || `Collection of ${tenant.displayName}`
             }
             actions={
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() => void refetch()}
-                aria-label="Refresh"
-                disabled={loading}
-              >
-                <ArrowPathIcon
-                  className={cn("size-4", loading && "animate-spin")}
-                />
-              </Button>
+              <RefreshButton onClick={() => void refetch()} busy={loading} />
             }
           />
           <CollectionTabs tenantId={tenant.slug} collection={collectionName} />

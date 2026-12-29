@@ -5,13 +5,14 @@ import { ClipboardDocumentListIcon } from "@heroicons/react/24/outline";
 
 import { ListBody } from "@/components/layout/templates/ListPage";
 import { openableRow } from "@/components/ui/RecordDialog";
-import { SortableHead, StaticHead } from "@/components/ui/SortHeader";
+import { SortableHead } from "@/components/ui/SortHeader";
 import {
   SHOWN_IN_CARD,
   Table,
   TableCell,
   TableHeader,
   TableRow,
+  TableHead,
 } from "@/components/ui/table";
 import { Timestamp } from "@/components/Timestamp";
 import {
@@ -100,8 +101,8 @@ export function AuditLogTable({
             className="hidden @2xl:table-cell"
             {...sortProps}
           />
-          <StaticHead className="hidden @5xl:table-cell">Request</StaticHead>
-          <StaticHead className="hidden @6xl:table-cell">Capability</StaticHead>
+          <TableHead className="hidden @5xl:table-cell">Request</TableHead>
+          <TableHead className="hidden @6xl:table-cell">Capability</TableHead>
         </TableRow>
       </TableHeader>
       <ListBody

@@ -3,8 +3,8 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowPathIcon } from "@heroicons/react/24/outline";
 
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/Card";
 import { Count } from "@/components/ui/Count";
@@ -184,17 +184,11 @@ export function TenantBilling({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <BillingPeriodBar state={state} />
-        <Button
-          variant="outline"
-          size="sm"
+        <RefreshButton
           onClick={state.refresh}
-          disabled={refreshing || !range}
-        >
-          <ArrowPathIcon
-            className={cn("size-4", refreshing && "animate-spin")}
-          />
-          Refresh
-        </Button>
+          busy={refreshing}
+          disabled={!range}
+        />
       </div>
 
       {loadError && !summary ? (

@@ -8,11 +8,11 @@
 
 import Link from "next/link";
 import {
-  ArrowPathIcon,
   ClockIcon,
   ExclamationTriangleIcon,
 } from "@heroicons/react/24/outline";
 
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { ActorName } from "@/components/features/audit/ActorName";
 import { RelativeTime } from "@/components/RelativeTime";
 import { Timestamp } from "@/components/Timestamp";
@@ -128,15 +128,7 @@ export function HistoryTimeline({
           <CardTitle icon={ClockIcon}>History</CardTitle>
           <p className={T.hint}>{description}</p>
         </div>
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="Refresh"
-          onClick={() => void history.refresh()}
-          disabled={loading}
-        >
-          <ArrowPathIcon className="size-4" />
-        </Button>
+        <RefreshButton onClick={() => void history.refresh()} busy={loading} />
       </CardHeader>
       <CardContent className="space-y-4">
         {operationsError && (

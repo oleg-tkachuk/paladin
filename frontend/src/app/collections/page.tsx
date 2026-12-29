@@ -1,5 +1,6 @@
 "use client";
 
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { usePageAction } from "@/context/ActionsContext";
 import { CREATE_ACTION } from "@/lib/paletteActions";
 import { ListBody, ListPage } from "@/components/layout/templates/ListPage";
@@ -15,7 +16,6 @@ import { useTableQuery } from "@/hooks/useTableUrl";
 import { PAGE_TABLE } from "@/lib/table/urlState";
 import Link from "next/link";
 import {
-  ArrowPathIcon,
   EllipsisHorizontalIcon,
   PlusIcon,
   ServerStackIcon,
@@ -53,7 +53,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { failedRead } from "@/components/ui/ListLoadError";
-import { cn } from "@/lib/utils";
 import { searchFilter } from "@/lib/cel";
 import { CollectionCreateDialog } from "@/components/features/collections/CollectionCreateDialog";
 import { CollectionDeleteDialog } from "@/components/features/collections/CollectionDeleteDialog";
@@ -63,7 +62,7 @@ import {
   USAGE_COLUMNS,
 } from "@/components/features/collections/CollectionUsage";
 import { COLLECTION_SORT_COLUMNS, sortCollections } from "@/lib/collectionSort";
-import { SortableHead, StaticHead } from "@/components/ui/SortHeader";
+import { SortableHead } from "@/components/ui/SortHeader";
 import { TableScope } from "@/components/ui/TableScope";
 import { collectionColumns } from "@/components/features/collections/collectionColumns";
 import { exportColumns } from "@/lib/table/columns";
@@ -219,16 +218,10 @@ export default function CollectionsPage() {
             count={{ shown: sorted.length, total: collections.length }}
             actions={
               <>
-                <Button
-                  variant="outline"
-                  size="icon"
+                <RefreshButton
                   onClick={() => refetchCollections()}
-                  aria-label="Refresh"
-                >
-                  <ArrowPathIcon
-                    className={cn("size-4", loading && "animate-spin")}
-                  />
-                </Button>
+                  busy={loading}
+                />
               </>
             }
           />
@@ -243,7 +236,7 @@ export default function CollectionsPage() {
                 current={sort}
                 onSort={handleSort}
               />
-              <StaticHead>{columns.tenant.header}</StaticHead>
+              <TableHead>{columns.tenant.header}</TableHead>
               <SortableHead
                 className="hidden @3xl:table-cell"
                 label={columns.displayName.header}

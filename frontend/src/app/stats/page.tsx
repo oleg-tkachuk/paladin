@@ -13,11 +13,11 @@
 // second leg can be absent while the first is fine, so every card fed by
 // it says "unavailable" rather than rendering a misleading all-zero view.
 
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { IconChip } from "@/components/ui/IconChip";
 import { useMemo } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import {
-  ArrowPathIcon,
   ArchiveBoxIcon,
   BoltIcon,
   ChartPieIcon,
@@ -477,16 +477,7 @@ export default function StatsPage() {
         actions={
           <div className="flex items-center gap-3">
             {collectedAt && <span className={T.hint}>As of {collectedAt}</span>}
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => void refetch()}
-              aria-label="Refresh"
-            >
-              <ArrowPathIcon
-                className={cn("size-4", isFetching && "animate-spin")}
-              />
-            </Button>
+            <RefreshButton onClick={() => void refetch()} busy={isFetching} />
           </div>
         }
       />

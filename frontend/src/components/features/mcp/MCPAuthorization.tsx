@@ -16,7 +16,7 @@ import {
   openableRow,
 } from "@/components/ui/RecordDialog";
 import { Timestamp } from "@/components/Timestamp";
-import { SortableHead, StaticHead } from "@/components/ui/SortHeader";
+import { SortableHead } from "@/components/ui/SortHeader";
 import { TableToolbar } from "@/components/ui/TableToolbar";
 import { useDetailPanel } from "@/hooks/useDetailPanel";
 import { useTableView } from "@/hooks/useTableView";
@@ -39,6 +39,7 @@ import {
   TableCell,
   TableHeader,
   TableRow,
+  TableHead,
 } from "@/components/ui/table";
 import type {
   MCPInspectResponse,
@@ -333,12 +334,12 @@ export function MCPAuthorization({ inspect }: { inspect: MCPInspectResponse }) {
                 className="hidden @sm:table-cell"
                 {...sortProps}
               />
-              <StaticHead className="hidden @md:table-cell">
+              <TableHead className="hidden @md:table-cell">
                 {CLIENT_TABLE.scopes.header}
-              </StaticHead>
-              <StaticHead className="hidden @md:table-cell">
+              </TableHead>
+              <TableHead className="hidden @md:table-cell">
                 {CLIENT_TABLE.audiences.header}
-              </StaticHead>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

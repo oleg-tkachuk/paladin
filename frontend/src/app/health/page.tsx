@@ -1,9 +1,9 @@
 "use client";
 
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { IconChip, IconTone } from "@/components/ui/IconChip";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowPathIcon,
   CheckCircleIcon,
   ChevronRightIcon,
   ExclamationTriangleIcon,
@@ -27,7 +27,6 @@ import { STATUS_TONE, StatusTone } from "@/lib/ui/status";
 import { StatusDot, StatusLabel } from "@/components/ui/StatusIcon";
 import { StatusBar, type StatusSegment } from "@/components/ui/StatusBar";
 
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -670,16 +669,7 @@ export default function HealthPage() {
               onToggle={() => setLive((v) => !v)}
               intervalMs={HEALTH_POLL_MS}
             />
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={refresh}
-              aria-label="Refresh"
-            >
-              <ArrowPathIcon
-                className={cn("size-4", loading && "animate-spin")}
-              />
-            </Button>
+            <RefreshButton onClick={refresh} busy={loading} />
           </>
         }
       />
