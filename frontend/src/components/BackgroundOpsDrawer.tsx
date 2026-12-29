@@ -154,6 +154,9 @@ export function BackgroundOpsDrawer() {
       : counts.failed > 0
         ? `${counts.failed} failed`
         : "Operations";
+  // Work under way is not a failure: only with nothing running does an old
+  // failure colour the whole button.
+  const onlyFailed = counts.failed > 0 && counts.active === 0;
   const standing =
     counts.active + counts.failed === 0
       ? "nothing running"
@@ -170,28 +173,37 @@ export function BackgroundOpsDrawer() {
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <Button
-          variant={counts.failed > 0 ? "outline" : "ghost"}
+          variant={onlyFailed ? "outline" : "ghost"}
           size="sm"
           className={cn(
             "gap-1.5 text-xs",
-            counts.failed > 0 && "border-destructive/40 text-destructive",
+            onlyFailed && "border-destructive/40 text-destructive",
             error && "text-muted-foreground",
           )}
-          aria-label="Background operations"
+          aria-label={`Background operations: ${standing}`}
           title="Background operations"
         >
           <ArrowPathIcon
             className={cn("size-4", counts.active > 0 && "animate-spin")}
           />
           <span className="hidden sm:inline">{triggerLabel}</span>
-          {counts.active + counts.failed > 0 && (
+          {counts.failed > 0 ? (
+            // Beside the running count it says what it counts; where the
+            // label already does, it is the phone's stand-in for it.
             <Badge
-              variant={counts.failed > 0 ? "destructive" : "secondary"}
-              className="ml-1 px-1"
+              variant="destructive"
+              className={cn("px-1.5", onlyFailed && "sm:hidden")}
             >
-              {counts.active + counts.failed}
+              {counts.failed}
+              {onlyFailed ? null : (
+                <span className="hidden sm:inline">&nbsp;failed</span>
+              )}
             </Badge>
-          )}
+          ) : counts.active > 0 ? (
+            <Badge variant="secondary" className="px-1.5 sm:hidden">
+              {counts.active}
+            </Badge>
+          ) : null}
         </Button>
       </SheetTrigger>
       <SheetContent
