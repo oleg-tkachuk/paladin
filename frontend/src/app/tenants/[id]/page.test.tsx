@@ -19,7 +19,7 @@ vi.mock("@/lib/connect/client", () => ({
   collectionClient: {
     listCollections: vi.fn(async () => ({ collections: [] })),
   },
-  tenantBudgetClient: { get: vi.fn(async () => ({})) },
+  tenantBudgetClient: { getTenantBudget: vi.fn(async () => ({})) },
   auditClient: { listAuditLog: h.listAuditLog },
   quotaClient: { getQuota: h.getQuota },
   policyClient: { getEffectivePolicy: h.getEffectivePolicy },

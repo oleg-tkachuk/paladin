@@ -5,7 +5,7 @@
 //
 // Authorisation:
 //
-//   - Issue / Revoke / List / GetUsage are gated by Cedar (IssueCapability,
+//   - Issue / Revoke / List / GetCapabilityUsage are gated by Cedar (IssueCapability,
 //     RevokeCapability, ReadCapability). The built-in policy grants them to
 //     platform.admin and platform.capability-issuer.
 //   - Delegate narrows the capability the caller presents, whose own
@@ -105,7 +105,7 @@ func (h *Handler) WithCurrency(unit string) *Handler {
 // NewHandler builds the Handler. issuer / verifier / store / policy are
 // required; passing nil panics — wiring bugs should fail loud at boot. usage
 // may be nil when the operator hasn't wired the runtime-counter store —
-// GetUsage then returns CodeUnavailable so the misconfig is visible.
+// GetCapabilityUsage then returns CodeUnavailable so the misconfig is visible.
 func NewHandler(
 	issuer *limes.Issuer,
 	verifier TokenVerifier,
@@ -190,7 +190,7 @@ func spansTenants(caller *auth.Principal) bool {
 }
 
 // actOnCapabilitysTenant scopes ctx to the tenant that owns capability id, for
-// a caller that spans tenants. Revoke and GetUsage name a capability by id
+// a caller that spans tenants. Revoke and GetCapabilityUsage name a capability by id
 // alone, and its rows are RLS-isolated by its own tenant, so on the caller's
 // connection a platform admin saw nothing and every call answered NotFound.
 //
@@ -215,9 +215,9 @@ func (h *Handler) actOnCapabilitysTenant(ctx context.Context, caller *auth.Princ
 	return auth.WithActingTenant(ctx, rec.Capability.Subject.TenantID), nil
 }
 
-// Issue mints a top-level capability. Gated by IssueCapability; issuing for
+// IssueCapability mints a top-level capability. Gated by IssueCapability; issuing for
 // another tenant additionally requires a role that spans tenants.
-func (h *Handler) Issue(ctx context.Context, req *adminv1.CapabilityServiceIssueRequest) (*adminv1.CapabilityServiceIssueResponse, error) {
+func (h *Handler) IssueCapability(ctx context.Context, req *adminv1.IssueCapabilityRequest) (*adminv1.IssueCapabilityResponse, error) {
 	caller, err := h.authorize(ctx, cedar.ActionIssueCapability)
 	if err != nil {
 		return nil, err
@@ -261,7 +261,7 @@ func (h *Handler) Issue(ctx context.Context, req *adminv1.CapabilityServiceIssue
 	return h.issued(ctx, res)
 }
 
-// Delegate narrows the capability the caller presents. Only a presented
+// DelegateCapability narrows the capability the caller presents. Only a presented
 // capability can be delegated from: Issuer.Delegate takes the parent as the
 // verifier accepted it, never as a record reads, so the token that grants
 // what is narrowed is the one checked — signature, expiry, revocation and
@@ -273,7 +273,7 @@ func (h *Handler) Issue(ctx context.Context, req *adminv1.CapabilityServiceIssue
 //
 // Caveat narrowing is enforced downstream by Issuer.Delegate
 // (ErrDelegationTooWide); this handler only gates *who* may delegate.
-func (h *Handler) Delegate(ctx context.Context, req *adminv1.CapabilityServiceDelegateRequest) (*adminv1.CapabilityServiceIssueResponse, error) {
+func (h *Handler) DelegateCapability(ctx context.Context, req *adminv1.DelegateCapabilityRequest) (*adminv1.IssueCapabilityResponse, error) {
 	verified, err := presentedParent(ctx, req.GetParentId())
 	if err != nil {
 		return nil, err
@@ -322,9 +322,9 @@ func (h *Handler) Delegate(ctx context.Context, req *adminv1.CapabilityServiceDe
 	return h.issued(ctx, res)
 }
 
-// Revoke adds the capability ID to the revocation list. Idempotent for a
+// RevokeCapability adds the capability ID to the revocation list. Idempotent for a
 // capability the caller can see; NotFound for one it cannot.
-func (h *Handler) Revoke(ctx context.Context, req *adminv1.CapabilityServiceRevokeRequest) (*adminv1.CapabilityServiceRevokeResponse, error) {
+func (h *Handler) RevokeCapability(ctx context.Context, req *adminv1.RevokeCapabilityRequest) (*adminv1.RevokeCapabilityResponse, error) {
 	caller, err := h.authorize(ctx, cedar.ActionRevokeCapability)
 	if err != nil {
 		return nil, err
@@ -355,7 +355,7 @@ func (h *Handler) Revoke(ctx context.Context, req *adminv1.CapabilityServiceRevo
 		return nil, err
 	}
 	stashCapabilityInScope(ctx, id)
-	return &adminv1.CapabilityServiceRevokeResponse{
+	return &adminv1.RevokeCapabilityResponse{
 		AlreadyRevoked: res.AlreadyRevoked,
 		Revocation:     revocationToProto(res.Revocation),
 		Before:         dispositionToProto(res.PriorDisposition),
@@ -386,9 +386,9 @@ func revocationToProto(r limes.Revocation) *adminv1.CapabilityRevocation {
 	}
 }
 
-// Get returns one capability as it is on record. Gated as List and GetUsage
-// are, and scoped to the capability's tenant the way GetUsage is.
-func (h *Handler) Get(ctx context.Context, req *adminv1.CapabilityServiceGetRequest) (*adminv1.CapabilityServiceGetResponse, error) {
+// GetCapability returns one capability as it is on record. Gated as List and GetCapabilityUsage
+// are, and scoped to the capability's tenant the way GetCapabilityUsage is.
+func (h *Handler) GetCapability(ctx context.Context, req *adminv1.GetCapabilityRequest) (*adminv1.GetCapabilityResponse, error) {
 	caller, err := h.authorize(ctx, cedar.ActionReadCapability)
 	if err != nil {
 		return nil, err
@@ -411,7 +411,7 @@ func (h *Handler) Get(ctx context.Context, req *adminv1.CapabilityServiceGetRequ
 		return nil, h.answer("get", err, recordExceptions)
 	}
 	rec := listed.Record
-	out := &adminv1.CapabilityServiceGetResponse{
+	out := &adminv1.GetCapabilityResponse{
 		Capability: recordToProto(&rec),
 		IssuedBy:   principalToProto(rec.IssuedBy),
 	}
@@ -428,7 +428,7 @@ func (h *Handler) Get(ctx context.Context, req *adminv1.CapabilityServiceGetRequ
 	return out, nil
 }
 
-// GetUsage returns the runtime counters (request_count, spent_usd)
+// GetCapabilityUsage returns the runtime counters (request_count, spent_usd)
 // for a capability. NOT_FOUND when the cap has never been used —
 // distinct from "exists but unused" (the caller's List having
 // returned the cap proves it exists; an absent usage row just
@@ -437,7 +437,7 @@ func (h *Handler) Get(ctx context.Context, req *adminv1.CapabilityServiceGetRequ
 // Authorization: same Cedar action as List (read-side admin), so
 // the operator who can List a tenant's caps can also see their
 // usage.
-func (h *Handler) GetUsage(ctx context.Context, req *adminv1.CapabilityServiceGetUsageRequest) (*adminv1.CapabilityServiceGetUsageResponse, error) {
+func (h *Handler) GetCapabilityUsage(ctx context.Context, req *adminv1.GetCapabilityUsageRequest) (*adminv1.GetCapabilityUsageResponse, error) {
 	caller, err := h.authorize(ctx, cedar.ActionReadCapability)
 	if err != nil {
 		return nil, err
@@ -460,8 +460,8 @@ func (h *Handler) GetUsage(ctx context.Context, req *adminv1.CapabilityServiceGe
 	return usageToProto(u), nil
 }
 
-func usageToProto(u meter.Usage) *adminv1.CapabilityServiceGetUsageResponse {
-	return &adminv1.CapabilityServiceGetUsageResponse{
+func usageToProto(u meter.Usage) *adminv1.GetCapabilityUsageResponse {
+	return &adminv1.GetCapabilityUsageResponse{
 		CapabilityId: u.CapabilityID.String(),
 		RequestCount: u.RequestCount,
 		Spent:        apiutil.MoneyOf(u.UnitCode, u.SpentAmount),
@@ -546,7 +546,7 @@ func stashCapabilityInScope(ctx context.Context, id uuid.UUID) {
 
 // issued answers Issue and Delegate: the capability, its JWT, and the same
 // capability as a Biscuit its holder can narrow offline — or why not.
-func (h *Handler) issued(ctx context.Context, res limes.IssueResult) (*adminv1.CapabilityServiceIssueResponse, error) {
+func (h *Handler) issued(ctx context.Context, res limes.IssueResult) (*adminv1.IssueCapabilityResponse, error) {
 	fields := []zap.Field{
 		zap.String("capability_id", res.Capability.ID.String()),
 		zap.String("tenant_id", res.Capability.Subject.TenantID.String()),
@@ -557,7 +557,7 @@ func (h *Handler) issued(ctx context.Context, res limes.IssueResult) (*adminv1.C
 		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
 	h.log.Info("capability issued", fields...)
-	return &adminv1.CapabilityServiceIssueResponse{
+	return &adminv1.IssueCapabilityResponse{
 		Capability:    capabilityToProto(&res.Capability),
 		Token:         res.Token,
 		Biscuit:       bisc,
@@ -678,7 +678,7 @@ type issuance struct {
 // issuanceTerms reads and checks an Issue request: a subject in the caller's
 // tenant unless the caller spans tenants, the ceilings every issue must set,
 // the caveats, and a Biscuit only when one can be sealed.
-func issuanceTerms(req *adminv1.CapabilityServiceIssueRequest, caller *auth.Principal, currency string) (issuance, error) {
+func issuanceTerms(req *adminv1.IssueCapabilityRequest, caller *auth.Principal, currency string) (issuance, error) {
 	subj, err := protoToPrincipal(req.GetSubject())
 	if err != nil {
 		return issuance{}, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
@@ -805,7 +805,7 @@ type delegation struct {
 // ARE sent are never silently replaced; a ceiling left unset keeps the
 // parent's, in the parent's unit. The audience and the subject are the
 // request's when it names them, else the parent's.
-func delegationTerms(req *adminv1.CapabilityServiceDelegateRequest, parent limes.Capability, currency string) (delegation, error) {
+func delegationTerms(req *adminv1.DelegateCapabilityRequest, parent limes.Capability, currency string) (delegation, error) {
 	d := delegation{inherit: req.GetCaveats() == nil, audience: parent.Audience, subject: parent.Subject}
 	ttl, err := ttlOf(req.GetTtlSeconds())
 	if err != nil {

@@ -7,7 +7,7 @@ const h = vi.hoisted(() => ({
   showNotification: vi.fn(),
 }));
 vi.mock("@/lib/connect/client", () => ({
-  apiTokenClient: { revoke: h.revoke },
+  apiTokenClient: { revokeAPIToken: h.revoke },
 }));
 vi.mock("@/components/ui/Notification", () => ({
   useNotification: () => ({ showNotification: h.showNotification }),

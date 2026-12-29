@@ -49,7 +49,7 @@ def _issue(
     prefixes: list[str] | None = None,
     max_requests: int = 0,
     idempotency_key_required: bool = False,
-) -> pb.CapabilityServiceIssueResponse:
+) -> pb.IssueCapabilityResponse:
     caveats = pb.CapabilityCaveats(
         ops=ops or list(_DEFAULT_OPS),
         resource_prefixes=prefixes or [],
@@ -61,8 +61,8 @@ def _issue(
     else:
         caveats.unlimited_requests = True
     admin = fake.connect(bearer_token=fake.issue_bearer_token(fake.tenant)).admin.capability
-    return admin.issue(
-        pb.CapabilityServiceIssueRequest(
+    return admin.issue_capability(
+        pb.IssueCapabilityRequest(
             subject=pb.CapabilityPrincipal(
                 kind=pb.PRINCIPAL_KIND_AGENT, tenant_id=fake.tenant, subject="agent:worker"
             ),
@@ -147,8 +147,8 @@ def test_an_ancestors_request_ceiling_counts(strict: FakePaladin) -> None:
         ops=[str(Op.GET), str(Op.SHARE)],
         max_requests=2,
     )
-    child = strict.connect(capability=parent.token).admin.capability.delegate(
-        pb.CapabilityServiceDelegateRequest(
+    child = strict.connect(capability=parent.token).admin.capability.delegate_capability(
+        pb.DelegateCapabilityRequest(
             parent_id=parent.capability.id, caveats=pb.CapabilityCaveats(ops=[str(Op.GET)])
         )
     )
@@ -220,15 +220,15 @@ def test_a_request_under_a_lease_is_spent_from_it(strict: FakePaladin) -> None:
     obj = strict.put(strict.collection(), "k", "text/plain", b"x")
     issued = _issue(strict)
     admin = strict.connect(bearer_token=strict.issue_bearer_token(strict.tenant)).admin.capability
-    admin.lease(pb.CapabilityServiceLeaseRequest(id=issued.capability.id, requests=1))
+    admin.lease_capability(pb.LeaseCapabilityRequest(id=issued.capability.id, requests=1))
     get = lambda: strict.connect(capability=issued.token).data.object.get_object(
         object_service_pb2.GetObjectRequest(name=obj.name)
     )
     assert _answer(get) == ("", "", "", "")
-    held = admin.get_lease(pb.CapabilityServiceGetLeaseRequest(id=issued.capability.id)).lease
+    held = admin.get_lease(pb.GetLeaseRequest(id=issued.capability.id)).lease
     assert (held.requests, held.requests_spent) == (1, 1)
-    listed = admin.list(
-        pb.CapabilityServiceListRequest(tenant_id=strict.tenant, include_leases=True)
+    listed = admin.list_capabilities(
+        pb.ListCapabilitiesRequest(tenant_id=strict.tenant, include_leases=True)
     )
     assert list(listed.leases) == [held]
     assert _answer(get)[:3] == (

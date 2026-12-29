@@ -16,6 +16,6 @@ import (
 func TestCursorOfAnotherListingIsInvalidArgument(t *testing.T) {
 	store := &recordingStore{listErr: limes.ErrCursorMismatch}
 	h := mkHandler(t, store, nil, &allowAuthorizer{})
-	_, err := h.List(adminCtx(), &adminv1.CapabilityServiceListRequest{TenantId: uuid.New().String()})
+	_, err := h.ListCapabilities(adminCtx(), &adminv1.ListCapabilitiesRequest{TenantId: uuid.New().String()})
 	assertKind(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_INVALID_ARGUMENT)
 }

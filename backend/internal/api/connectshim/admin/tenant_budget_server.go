@@ -92,9 +92,9 @@ func NewTenantBudgetServer(usage TenantBudgetStore, tenants tenanth.Names, polic
 
 // The operations a log line names.
 const (
-	opBudgetGet              = "TenantBudgetService.Get"
-	opBudgetSet              = "TenantBudgetService.Set"
-	opBudgetSummarize        = "TenantBudgetService.Summarize"
+	opBudgetGet              = "TenantBudgetService.GetTenantBudget"
+	opBudgetSet              = "TenantBudgetService.SetTenantBudget"
+	opBudgetSummarize        = "TenantBudgetService.SummarizeTenantBudgets"
 	opBudgetListReservations = "TenantBudgetService.ListReservations"
 )
 
@@ -189,10 +189,10 @@ func budgetFault(err error) bool {
 	return false
 }
 
-func (s *TenantBudgetServer) Get(
+func (s *TenantBudgetServer) GetTenantBudget(
 	ctx context.Context,
-	req *pb.TenantBudgetServiceGetRequest,
-) (_ *pb.TenantBudgetServiceGetResponse, err error) {
+	req *pb.GetTenantBudgetRequest,
+) (_ *pb.GetTenantBudgetResponse, err error) {
 	defer func() { logOutcome(ctx, opBudgetGet, req.GetTenantId(), err) }()
 	tenantID, err := uuid.Parse(req.GetTenantId())
 	if err != nil {
@@ -209,15 +209,15 @@ func (s *TenantBudgetServer) Get(
 	if err != nil {
 		return nil, auth.AnswerCapabilityError(err, tenantBudgetReadExceptions)
 	}
-	return &pb.TenantBudgetServiceGetResponse{
+	return &pb.GetTenantBudgetResponse{
 		Budget: tenantBudgetToProto(tb),
 	}, nil
 }
 
-func (s *TenantBudgetServer) Set(
+func (s *TenantBudgetServer) SetTenantBudget(
 	ctx context.Context,
-	req *pb.TenantBudgetServiceSetRequest,
-) (_ *pb.TenantBudgetServiceSetResponse, err error) {
+	req *pb.SetTenantBudgetRequest,
+) (_ *pb.SetTenantBudgetResponse, err error) {
 	defer func() { logOutcome(ctx, opBudgetSet, req.GetTenantId(), err) }()
 	tenantID, err := uuid.Parse(req.GetTenantId())
 	if err != nil {
@@ -244,14 +244,14 @@ func (s *TenantBudgetServer) Set(
 		// in its unit is FailedPrecondition until they are reset or released.
 		return nil, auth.AnswerCapabilityError(err, nil)
 	}
-	return &pb.TenantBudgetServiceSetResponse{
+	return &pb.SetTenantBudgetResponse{
 		Budget: tenantBudgetToProto(tb),
 	}, nil
 }
 
 // setBudgetRequest is the store's write for a Set request on tenantID, or the
 // InvalidArgument its fields earn.
-func setBudgetRequest(tenantID uuid.UUID, m *pb.TenantBudgetServiceSetRequest) (meter.SetTenantBudgetRequest, error) {
+func setBudgetRequest(tenantID uuid.UUID, m *pb.SetTenantBudgetRequest) (meter.SetTenantBudgetRequest, error) {
 	expected, err := convx.ParseRV(m.GetResourceVersion())
 	if err != nil {
 		return meter.SetTenantBudgetRequest{}, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("resource_version: %w", err))
@@ -282,7 +282,7 @@ func setBudgetRequest(tenantID uuid.UUID, m *pb.TenantBudgetServiceSetRequest) (
 	return args, nil
 }
 
-// Summarize returns one row per tenant joining the budget snapshot
+// SummarizeTenantBudgets returns one row per tenant joining the budget snapshot
 // with slug + display_name, for a platform admin alone (authorizeSummary):
 // a tenant admin reads its own tenant's budget with Get. unlimited_only and
 // threshold_pct are mutually exclusive (server-enforced).
@@ -290,10 +290,10 @@ func setBudgetRequest(tenantID uuid.UUID, m *pb.TenantBudgetServiceSetRequest) (
 // exclude_inactive drops the rows of tenants in the trash from each page
 // after it is read, so such a page can come back shorter than limit with
 // more to follow; next_page_token says whether there are.
-func (s *TenantBudgetServer) Summarize(
+func (s *TenantBudgetServer) SummarizeTenantBudgets(
 	ctx context.Context,
-	req *pb.TenantBudgetServiceSummarizeRequest,
-) (_ *pb.TenantBudgetServiceSummarizeResponse, err error) {
+	req *pb.SummarizeTenantBudgetsRequest,
+) (_ *pb.SummarizeTenantBudgetsResponse, err error) {
 	defer func() { logOutcome(ctx, opBudgetSummarize, "", err) }()
 	every, err := s.authorizeSummary(ctx)
 	if err != nil {
@@ -319,7 +319,7 @@ func (s *TenantBudgetServer) Summarize(
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
-	return &pb.TenantBudgetServiceSummarizeResponse{
+	return &pb.SummarizeTenantBudgetsResponse{
 		Summaries:     budgetSummaries(page.Items, names, m.GetExcludeInactive()),
 		NextPageToken: page.Next,
 	}, nil
@@ -351,8 +351,8 @@ func budgetSummaries(budgets []meter.TenantBudget, names map[uuid.UUID]tenanth.N
 // and reading them is reading the budget (authorizeRead).
 func (s *TenantBudgetServer) ListReservations(
 	ctx context.Context,
-	req *pb.TenantBudgetServiceListReservationsRequest,
-) (_ *pb.TenantBudgetServiceListReservationsResponse, err error) {
+	req *pb.ListReservationsRequest,
+) (_ *pb.ListReservationsResponse, err error) {
 	defer func() { logOutcome(ctx, opBudgetListReservations, req.GetTenantId(), err) }()
 	tenantID, err := uuid.Parse(req.GetTenantId())
 	if err != nil {
@@ -372,7 +372,7 @@ func (s *TenantBudgetServer) ListReservations(
 		// A page token the store cannot read is InvalidArgument, by the table.
 		return nil, auth.AnswerCapabilityError(err, nil)
 	}
-	out := &pb.TenantBudgetServiceListReservationsResponse{
+	out := &pb.ListReservationsResponse{
 		Reservations:  make([]*pb.TenantReservation, 0, len(page.Items)),
 		NextPageToken: page.Next,
 	}
@@ -397,7 +397,7 @@ func reservationToProto(r meter.Reservation) *pb.TenantReservation {
 // budgetListRequest is the store's listing for a summary request: the
 // unlimited tenants, the tenants at or past a threshold, or all of them —
 // threshold_pct 0 lists every tenant, as it always has.
-func budgetListRequest(m *pb.TenantBudgetServiceSummarizeRequest) meter.ListTenantBudgetsRequest {
+func budgetListRequest(m *pb.SummarizeTenantBudgetsRequest) meter.ListTenantBudgetsRequest {
 	req := meter.ListTenantBudgetsRequest{Filter: meter.TenantBudgetFilterAll, Limit: int(m.GetLimit()), Cursor: m.GetPageToken()}
 	switch {
 	case m.GetUnlimitedOnly():

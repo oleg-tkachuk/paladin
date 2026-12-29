@@ -118,19 +118,19 @@ func (s adminStateServers) fill(readers middleware.StateReaders) {
 		adminconnect.TenantServiceCreateTenantProcedure,
 		adminconnect.CollectionServiceCreateCollectionProcedure,
 		adminconnect.EventSubscriptionServiceCreateSubscriptionProcedure,
-		adminconnect.APITokenServiceCreateProcedure,
-		adminconnect.CapabilityServiceIssueProcedure,
-		adminconnect.CapabilityServiceDelegateProcedure,
+		adminconnect.APITokenServiceCreateAPITokenProcedure,
+		adminconnect.CapabilityServiceIssueCapabilityProcedure,
+		adminconnect.CapabilityServiceDelegateCapabilityProcedure,
 	} {
 		readers[p] = nil
 	}
 	if s.budget != nil {
-		readers[adminconnect.TenantBudgetServiceSetProcedure] = func(ctx context.Context, req proto.Message) (proto.Message, error) {
-			set, ok := req.(*adminv1.TenantBudgetServiceSetRequest)
+		readers[adminconnect.TenantBudgetServiceSetTenantBudgetProcedure] = func(ctx context.Context, req proto.Message) (proto.Message, error) {
+			set, ok := req.(*adminv1.SetTenantBudgetRequest)
 			if !ok || set.GetTenantId() == "" {
 				return nil, nil
 			}
-			return s.budget.Get(ctx, &adminv1.TenantBudgetServiceGetRequest{TenantId: set.GetTenantId()})
+			return s.budget.GetTenantBudget(ctx, &adminv1.GetTenantBudgetRequest{TenantId: set.GetTenantId()})
 		}
 	}
 }

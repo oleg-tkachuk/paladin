@@ -80,7 +80,7 @@ func registerBridgeKeyTool(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 	addTool(s, filter, &mcpsdk.Tool{
 		Name: "paladin_get_bridge_key",
 		Description: "The thumbprint of this bridge's DPoP key. To use a key-bound capability through the bridge, " +
-			"delegate it (CapabilityService.Delegate, which needs the share op) with confirmation_jkt set to this value " +
+			"delegate it (CapabilityService.DelegateCapability, which needs the share op) with confirmation_jkt set to this value " +
 			"and pass the child; the bridge proves possession for it.",
 	}, func(context.Context, *mcpsdk.CallToolRequest, struct{}) (*mcpsdk.CallToolResult, any, error) {
 		if c.BridgeKey == nil {

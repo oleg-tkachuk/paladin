@@ -28,7 +28,7 @@ type Store interface {
 	FindByDigest(ctx context.Context, digest []byte) (Token, error)
 
 	// Get loads one token row by id. Used by admin tooling
-	// (GetUsage RPC) to surface metadata + rate-limit cap without
+	// (GetAPITokenUsage RPC) to surface metadata + rate-limit cap without
 	// scanning the table. Returns ErrTokenNotFound when no row.
 	Get(ctx context.Context, id uuid.UUID) (Token, error)
 

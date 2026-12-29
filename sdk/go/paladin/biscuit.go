@@ -17,7 +17,7 @@ var ErrNoBiscuit = errors.New("paladin: the capability was issued without a Bisc
 // one fails where it asks, rather than passing an empty token on. To be
 // refused before anything is issued instead, set require_biscuit. A caller
 // that only presents the capability wants CredentialOf.
-func BiscuitOf(resp *adminv1.CapabilityServiceIssueResponse) (string, error) {
+func BiscuitOf(resp *adminv1.IssueCapabilityResponse) (string, error) {
 	if resp.GetBiscuitStatus() == adminv1.BiscuitStatus_BISCUIT_STATUS_ISSUED && resp.GetBiscuit() != "" {
 		return resp.GetBiscuit(), nil
 	}
@@ -89,7 +89,7 @@ var ErrNoCredential = errors.New("paladin: the answer carries no capability to p
 // answer carries: its Biscuit when the status is ISSUED, its token otherwise,
 // with the status that says why. A caller that only presents the capability
 // needs no more; one that must narrow it offline asks BiscuitOf.
-func CredentialOf(resp *adminv1.CapabilityServiceIssueResponse) (Credential, error) {
+func CredentialOf(resp *adminv1.IssueCapabilityResponse) (Credential, error) {
 	status := resp.GetBiscuitStatus()
 	if b := resp.GetBiscuit(); b != "" && status == adminv1.BiscuitStatus_BISCUIT_STATUS_ISSUED {
 		return Credential{Value: b, Form: FormBiscuit, BiscuitStatus: status}, nil
@@ -103,7 +103,7 @@ func CredentialOf(resp *adminv1.CapabilityServiceIssueResponse) (Credential, err
 // TokenOf is the token an Issue or Delegate answer carries, whatever Biscuit
 // comes beside it: for a caller that presents the capability as issued and
 // never narrows it offline. An answer without one wraps ErrNoCredential.
-func TokenOf(resp *adminv1.CapabilityServiceIssueResponse) (string, error) {
+func TokenOf(resp *adminv1.IssueCapabilityResponse) (string, error) {
 	if t := resp.GetToken(); t != "" {
 		return t, nil
 	}

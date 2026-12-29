@@ -24,7 +24,7 @@ import type { Message } from "@bufbuild/protobuf";
 export const file_paladin_admin_v1_api_token_service: GenFile =
   /*@__PURE__*/
   fileDesc(
-    "CihwYWxhZGluL2FkbWluL3YxL2FwaV90b2tlbl9zZXJ2aWNlLnByb3RvEhBwYWxhZGluLmFkbWluLnYxIs4DCghBUElUb2tlbhIRCgRuYW1lGA4gASgJQgPgQQgSDwoCaWQYASABKAlCA+BBAxIWCgl0ZW5hbnRfaWQYAiABKAlCA+BBBRIUCgxkaXNwbGF5X25hbWUYAyABKAkSEwoGcHJlZml4GAQgASgJQgPgQQMSDgoGc2NvcGVzGAUgAygJEhAKCGF1ZGllbmNlGAYgAygJEg0KBXJvbGVzGA0gAygJEjMKCmV4cGlyZXNfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSMwoKcmV2b2tlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxI1CgxsYXN0X3VzZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSMwoKY3JlYXRlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxISCgpjcmVhdGVkX2J5GAsgASgJEhgKDnJhdGVfbGltaXRfcnBtGAwgASgFSAASGAoOdW5saW1pdGVkX3JhdGUYDyABKAhIAEIMCgpyYXRlX2xpbWl0IrQCChxBUElUb2tlblNlcnZpY2VDcmVhdGVSZXF1ZXN0EhoKBnBhcmVudBgBIAEoCUIKukgHcgUQARiACBIgCgxkaXNwbGF5X25hbWUYAiABKAlCCrpIB3IFEAEY/wESHAoLdHRsX3NlY29uZHMYAyABKANCB7pIBCICKAASHwoGc2NvcGVzGAQgAygJQg+6SAySAQkQZCIFcgMY/wESIwoIYXVkaWVuY2UYBSADKAlCEbpIDpIBCwgBEGQiBXIDGP8BEiEKDnJhdGVfbGltaXRfcnBtGAYgASgFQge6SAQaAigASAASIQoOdW5saW1pdGVkX3JhdGUYCCABKAhCB7pIBGoCCAFIABIeCgVyb2xlcxgHIAMoCUIPukgMkgEJEGQiBXIDGP8BQgwKCnJhdGVfbGltaXQiYgodQVBJVG9rZW5TZXJ2aWNlQ3JlYXRlUmVzcG9uc2USLQoJYXBpX3Rva2VuGAEgASgLMhoucGFsYWRpbi5hZG1pbi52MS5BUElUb2tlbhISCgV0b2tlbhgCIAEoCUIDgAEBIjgKHEFQSVRva2VuU2VydmljZVJldm9rZVJlcXVlc3QSGAoEbmFtZRgBIAEoCUIKukgHcgUQARiACCIfCh1BUElUb2tlblNlcnZpY2VSZXZva2VSZXNwb25zZSK7AQoaQVBJVG9rZW5TZXJ2aWNlTGlzdFJlcXVlc3QSGgoGcGFyZW50GAEgASgJQgq6SAdyBRABGIAIEhcKD2luY2x1ZGVfcmV2b2tlZBgCIAEoCBIXCg9pbmNsdWRlX2V4cGlyZWQYAyABKAgSGgoJcGFnZV9zaXplGAQgASgFQge6SAQaAigAEhwKCnBhZ2VfdG9rZW4YBSABKAlCCLpIBXIDGIBAEhUKDWluY2x1ZGVfdXNhZ2UYBiABKAgiqAEKG0FQSVRva2VuU2VydmljZUxpc3RSZXNwb25zZRIuCgphcGlfdG9rZW5zGAEgAygLMhoucGFsYWRpbi5hZG1pbi52MS5BUElUb2tlbhIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSQAoFdXNhZ2UYAyADKAsyMS5wYWxhZGluLmFkbWluLnYxLkFQSVRva2VuU2VydmljZUdldFVzYWdlUmVzcG9uc2UiHwodQVBJVG9rZW5TZXJ2aWNlR2V0U2VsZlJlcXVlc3QiTwoeQVBJVG9rZW5TZXJ2aWNlR2V0U2VsZlJlc3BvbnNlEi0KCWFwaV90b2tlbhgBIAEoCzIaLnBhbGFkaW4uYWRtaW4udjEuQVBJVG9rZW4iNQoZQVBJVG9rZW5TZXJ2aWNlR2V0UmVxdWVzdBIYCgRuYW1lGAEgASgJQgq6SAdyBRABGIAIIksKGkFQSVRva2VuU2VydmljZUdldFJlc3BvbnNlEi0KCWFwaV90b2tlbhgBIAEoCzIaLnBhbGFkaW4uYWRtaW4udjEuQVBJVG9rZW4iOgoeQVBJVG9rZW5TZXJ2aWNlR2V0VXNhZ2VSZXF1ZXN0EhgKBG5hbWUYASABKAlCCrpIB3IFEAEYgAgikgIKH0FQSVRva2VuU2VydmljZUdldFVzYWdlUmVzcG9uc2USDAoEbmFtZRgBIAEoCRIWCglsaW1pdF9ycG0YAiABKAVIAIgBARIcChRjdXJyZW50X2J1Y2tldF9jb3VudBgDIAEoAxIdChVwcmV2aW91c19idWNrZXRfY291bnQYBCABKAMSFgoOd2VpZ2h0ZWRfY291bnQYBSABKAESNAoQd2luZG93X3Jlc2V0c19hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMbGFzdF91c2VkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIMCgpfbGltaXRfcnBtMqYFCg9BUElUb2tlblNlcnZpY2USaQoGQ3JlYXRlEi4ucGFsYWRpbi5hZG1pbi52MS5BUElUb2tlblNlcnZpY2VDcmVhdGVSZXF1ZXN0Gi8ucGFsYWRpbi5hZG1pbi52MS5BUElUb2tlblNlcnZpY2VDcmVhdGVSZXNwb25zZRJuCgZSZXZva2USLi5wYWxhZGluLmFkbWluLnYxLkFQSVRva2VuU2VydmljZVJldm9rZVJlcXVlc3QaLy5wYWxhZGluLmFkbWluLnYxLkFQSVRva2VuU2VydmljZVJldm9rZVJlc3BvbnNlIgOQAgISaAoETGlzdBIsLnBhbGFkaW4uYWRtaW4udjEuQVBJVG9rZW5TZXJ2aWNlTGlzdFJlcXVlc3QaLS5wYWxhZGluLmFkbWluLnYxLkFQSVRva2VuU2VydmljZUxpc3RSZXNwb25zZSIDkAIBEmUKA0dldBIrLnBhbGFkaW4uYWRtaW4udjEuQVBJVG9rZW5TZXJ2aWNlR2V0UmVxdWVzdBosLnBhbGFkaW4uYWRtaW4udjEuQVBJVG9rZW5TZXJ2aWNlR2V0UmVzcG9uc2UiA5ACARJxCgdHZXRTZWxmEi8ucGFsYWRpbi5hZG1pbi52MS5BUElUb2tlblNlcnZpY2VHZXRTZWxmUmVxdWVzdBowLnBhbGFkaW4uYWRtaW4udjEuQVBJVG9rZW5TZXJ2aWNlR2V0U2VsZlJlc3BvbnNlIgOQAgESdAoIR2V0VXNhZ2USMC5wYWxhZGluLmFkbWluLnYxLkFQSVRva2VuU2VydmljZUdldFVzYWdlUmVxdWVzdBoxLnBhbGFkaW4uYWRtaW4udjEuQVBJVG9rZW5TZXJ2aWNlR2V0VXNhZ2VSZXNwb25zZSIDkAIBQkxaSmdpdGh1Yi5jb20vb2xlZy10a2FjaHVrL3BhbGFkaW4vc2RrL2dvL2dlbi9wYWxhZGluL2FkbWluL3YxO3BhbGFkaW5hZG1pbnYxYgZwcm90bzM",
+    "CihwYWxhZGluL2FkbWluL3YxL2FwaV90b2tlbl9zZXJ2aWNlLnByb3RvEhBwYWxhZGluLmFkbWluLnYxIs4DCghBUElUb2tlbhIRCgRuYW1lGA4gASgJQgPgQQgSDwoCaWQYASABKAlCA+BBAxIWCgl0ZW5hbnRfaWQYAiABKAlCA+BBBRIUCgxkaXNwbGF5X25hbWUYAyABKAkSEwoGcHJlZml4GAQgASgJQgPgQQMSDgoGc2NvcGVzGAUgAygJEhAKCGF1ZGllbmNlGAYgAygJEg0KBXJvbGVzGA0gAygJEjMKCmV4cGlyZXNfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSMwoKcmV2b2tlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxI1CgxsYXN0X3VzZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSMwoKY3JlYXRlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxISCgpjcmVhdGVkX2J5GAsgASgJEhgKDnJhdGVfbGltaXRfcnBtGAwgASgFSAASGAoOdW5saW1pdGVkX3JhdGUYDyABKAhIAEIMCgpyYXRlX2xpbWl0Iq0CChVDcmVhdGVBUElUb2tlblJlcXVlc3QSGgoGcGFyZW50GAEgASgJQgq6SAdyBRABGIAIEiAKDGRpc3BsYXlfbmFtZRgCIAEoCUIKukgHcgUQARj/ARIcCgt0dGxfc2Vjb25kcxgDIAEoA0IHukgEIgIoABIfCgZzY29wZXMYBCADKAlCD7pIDJIBCRBkIgVyAxj/ARIjCghhdWRpZW5jZRgFIAMoCUIRukgOkgELCAEQZCIFcgMY/wESIQoOcmF0ZV9saW1pdF9ycG0YBiABKAVCB7pIBBoCKABIABIhCg51bmxpbWl0ZWRfcmF0ZRgIIAEoCEIHukgEagIIAUgAEh4KBXJvbGVzGAcgAygJQg+6SAySAQkQZCIFcgMY/wFCDAoKcmF0ZV9saW1pdCJbChZDcmVhdGVBUElUb2tlblJlc3BvbnNlEi0KCWFwaV90b2tlbhgBIAEoCzIaLnBhbGFkaW4uYWRtaW4udjEuQVBJVG9rZW4SEgoFdG9rZW4YAiABKAlCA4ABASIxChVSZXZva2VBUElUb2tlblJlcXVlc3QSGAoEbmFtZRgBIAEoCUIKukgHcgUQARiACCIYChZSZXZva2VBUElUb2tlblJlc3BvbnNlIrUBChRMaXN0QVBJVG9rZW5zUmVxdWVzdBIaCgZwYXJlbnQYASABKAlCCrpIB3IFEAEYgAgSFwoPaW5jbHVkZV9yZXZva2VkGAIgASgIEhcKD2luY2x1ZGVfZXhwaXJlZBgDIAEoCBIaCglwYWdlX3NpemUYBCABKAVCB7pIBBoCKAASHAoKcGFnZV90b2tlbhgFIAEoCUIIukgFcgMYgEASFQoNaW5jbHVkZV91c2FnZRgGIAEoCCKbAQoVTGlzdEFQSVRva2Vuc1Jlc3BvbnNlEi4KCmFwaV90b2tlbnMYASADKAsyGi5wYWxhZGluLmFkbWluLnYxLkFQSVRva2VuEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCRI5CgV1c2FnZRgDIAMoCzIqLnBhbGFkaW4uYWRtaW4udjEuR2V0QVBJVG9rZW5Vc2FnZVJlc3BvbnNlIhgKFkdldFNlbGZBUElUb2tlblJlcXVlc3QiSAoXR2V0U2VsZkFQSVRva2VuUmVzcG9uc2USLQoJYXBpX3Rva2VuGAEgASgLMhoucGFsYWRpbi5hZG1pbi52MS5BUElUb2tlbiIuChJHZXRBUElUb2tlblJlcXVlc3QSGAoEbmFtZRgBIAEoCUIKukgHcgUQARiACCJEChNHZXRBUElUb2tlblJlc3BvbnNlEi0KCWFwaV90b2tlbhgBIAEoCzIaLnBhbGFkaW4uYWRtaW4udjEuQVBJVG9rZW4iMwoXR2V0QVBJVG9rZW5Vc2FnZVJlcXVlc3QSGAoEbmFtZRgBIAEoCUIKukgHcgUQARiACCKLAgoYR2V0QVBJVG9rZW5Vc2FnZVJlc3BvbnNlEgwKBG5hbWUYASABKAkSFgoJbGltaXRfcnBtGAIgASgFSACIAQESHAoUY3VycmVudF9idWNrZXRfY291bnQYAyABKAMSHQoVcHJldmlvdXNfYnVja2V0X2NvdW50GAQgASgDEhYKDndlaWdodGVkX2NvdW50GAUgASgBEjQKEHdpbmRvd19yZXNldHNfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGxhc3RfdXNlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCDAoKX2xpbWl0X3JwbTKFBQoPQVBJVG9rZW5TZXJ2aWNlEmMKDkNyZWF0ZUFQSVRva2VuEicucGFsYWRpbi5hZG1pbi52MS5DcmVhdGVBUElUb2tlblJlcXVlc3QaKC5wYWxhZGluLmFkbWluLnYxLkNyZWF0ZUFQSVRva2VuUmVzcG9uc2USaAoOUmV2b2tlQVBJVG9rZW4SJy5wYWxhZGluLmFkbWluLnYxLlJldm9rZUFQSVRva2VuUmVxdWVzdBooLnBhbGFkaW4uYWRtaW4udjEuUmV2b2tlQVBJVG9rZW5SZXNwb25zZSIDkAICEmUKDUxpc3RBUElUb2tlbnMSJi5wYWxhZGluLmFkbWluLnYxLkxpc3RBUElUb2tlbnNSZXF1ZXN0GicucGFsYWRpbi5hZG1pbi52MS5MaXN0QVBJVG9rZW5zUmVzcG9uc2UiA5ACARJfCgtHZXRBUElUb2tlbhIkLnBhbGFkaW4uYWRtaW4udjEuR2V0QVBJVG9rZW5SZXF1ZXN0GiUucGFsYWRpbi5hZG1pbi52MS5HZXRBUElUb2tlblJlc3BvbnNlIgOQAgESawoPR2V0U2VsZkFQSVRva2VuEigucGFsYWRpbi5hZG1pbi52MS5HZXRTZWxmQVBJVG9rZW5SZXF1ZXN0GikucGFsYWRpbi5hZG1pbi52MS5HZXRTZWxmQVBJVG9rZW5SZXNwb25zZSIDkAIBEm4KEEdldEFQSVRva2VuVXNhZ2USKS5wYWxhZGluLmFkbWluLnYxLkdldEFQSVRva2VuVXNhZ2VSZXF1ZXN0GioucGFsYWRpbi5hZG1pbi52MS5HZXRBUElUb2tlblVzYWdlUmVzcG9uc2UiA5ACAUJMWkpnaXRodWIuY29tL29sZWctdGthY2h1ay9wYWxhZGluL3Nkay9nby9nZW4vcGFsYWRpbi9hZG1pbi92MTtwYWxhZGluYWRtaW52MWIGcHJvdG8z",
     [
       file_buf_validate_validate,
       file_google_protobuf_timestamp,
@@ -34,7 +34,7 @@ export const file_paladin_admin_v1_api_token_service: GenFile =
 
 /**
  * APIToken is the metadata view returned by every RPC. The plaintext
- * is delivered separately as `token` on Create and never elsewhere.
+ * is delivered separately as `token` on CreateAPIToken and never elsewhere.
  *
  * @generated from message paladin.admin.v1.APIToken
  */
@@ -44,7 +44,7 @@ export type APIToken = Message<"paladin.admin.v1.APIToken"> & {
    *
    * Field 3 used to be `name` meaning the operator's LABEL, which made this
    * service the only one in the API where `name` was not a resource name — and
-   * left Revoke / GetUsage addressed by a bare uuid that carries no tenant. An
+   * left RevokeAPIToken / GetAPITokenUsage addressed by a bare uuid that carries no tenant. An
    * id without its parent cannot be scoped, and under the row-level security on
    * api_tokens that is not a nuisance but a deadlock: to set the acting tenant
    * you must know whose token it is, and to learn that you must first read the
@@ -92,7 +92,7 @@ export type APIToken = Message<"paladin.admin.v1.APIToken"> & {
 
   /**
    * roles the token's principal carries — see
-   * APITokenServiceCreateRequest.roles. Returned so an operator listing tokens
+   * CreateAPITokenRequest.roles. Returned so an operator listing tokens
    * can see which ones carry authority beyond their tenant.
    *
    * @generated from field: repeated string roles = 13;
@@ -158,10 +158,10 @@ export const APITokenSchema: GenMessage<APIToken> =
   messageDesc(file_paladin_admin_v1_api_token_service, 0);
 
 /**
- * @generated from message paladin.admin.v1.APITokenServiceCreateRequest
+ * @generated from message paladin.admin.v1.CreateAPITokenRequest
  */
-export type APITokenServiceCreateRequest =
-  Message<"paladin.admin.v1.APITokenServiceCreateRequest"> & {
+export type CreateAPITokenRequest =
+  Message<"paladin.admin.v1.CreateAPITokenRequest"> & {
     /**
      * Parent: "tenants/{tenant}". Was a bare tenant_id uuid.
      *
@@ -203,7 +203,7 @@ export type APITokenServiceCreateRequest =
      * radius matters: a leaked token capped at 60 rpm does far less harm
      * before discovery than an uncapped one.
      *
-     * @generated from oneof paladin.admin.v1.APITokenServiceCreateRequest.rate_limit
+     * @generated from oneof paladin.admin.v1.CreateAPITokenRequest.rate_limit
      */
     rateLimit:
       | {
@@ -243,18 +243,18 @@ export type APITokenServiceCreateRequest =
   };
 
 /**
- * Describes the message paladin.admin.v1.APITokenServiceCreateRequest.
- * Use `create(APITokenServiceCreateRequestSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.CreateAPITokenRequest.
+ * Use `create(CreateAPITokenRequestSchema)` to create a new message.
  */
-export const APITokenServiceCreateRequestSchema: GenMessage<APITokenServiceCreateRequest> =
+export const CreateAPITokenRequestSchema: GenMessage<CreateAPITokenRequest> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_api_token_service, 1);
 
 /**
- * @generated from message paladin.admin.v1.APITokenServiceCreateResponse
+ * @generated from message paladin.admin.v1.CreateAPITokenResponse
  */
-export type APITokenServiceCreateResponse =
-  Message<"paladin.admin.v1.APITokenServiceCreateResponse"> & {
+export type CreateAPITokenResponse =
+  Message<"paladin.admin.v1.CreateAPITokenResponse"> & {
     /**
      * @generated from field: paladin.admin.v1.APIToken api_token = 1;
      */
@@ -270,18 +270,18 @@ export type APITokenServiceCreateResponse =
   };
 
 /**
- * Describes the message paladin.admin.v1.APITokenServiceCreateResponse.
- * Use `create(APITokenServiceCreateResponseSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.CreateAPITokenResponse.
+ * Use `create(CreateAPITokenResponseSchema)` to create a new message.
  */
-export const APITokenServiceCreateResponseSchema: GenMessage<APITokenServiceCreateResponse> =
+export const CreateAPITokenResponseSchema: GenMessage<CreateAPITokenResponse> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_api_token_service, 2);
 
 /**
- * @generated from message paladin.admin.v1.APITokenServiceRevokeRequest
+ * @generated from message paladin.admin.v1.RevokeAPITokenRequest
  */
-export type APITokenServiceRevokeRequest =
-  Message<"paladin.admin.v1.APITokenServiceRevokeRequest"> & {
+export type RevokeAPITokenRequest =
+  Message<"paladin.admin.v1.RevokeAPITokenRequest"> & {
     /**
      * "tenants/{tenant}/apiTokens/{id}". The tenant segment is what lets the
      * handler authorise the crossing and then scope the query; a bare id could
@@ -293,34 +293,34 @@ export type APITokenServiceRevokeRequest =
   };
 
 /**
- * Describes the message paladin.admin.v1.APITokenServiceRevokeRequest.
- * Use `create(APITokenServiceRevokeRequestSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.RevokeAPITokenRequest.
+ * Use `create(RevokeAPITokenRequestSchema)` to create a new message.
  */
-export const APITokenServiceRevokeRequestSchema: GenMessage<APITokenServiceRevokeRequest> =
+export const RevokeAPITokenRequestSchema: GenMessage<RevokeAPITokenRequest> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_api_token_service, 3);
 
 /**
  * Empty on success. Forward-compat slot for future fields.
  *
- * @generated from message paladin.admin.v1.APITokenServiceRevokeResponse
+ * @generated from message paladin.admin.v1.RevokeAPITokenResponse
  */
-export type APITokenServiceRevokeResponse =
-  Message<"paladin.admin.v1.APITokenServiceRevokeResponse"> & {};
+export type RevokeAPITokenResponse =
+  Message<"paladin.admin.v1.RevokeAPITokenResponse"> & {};
 
 /**
- * Describes the message paladin.admin.v1.APITokenServiceRevokeResponse.
- * Use `create(APITokenServiceRevokeResponseSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.RevokeAPITokenResponse.
+ * Use `create(RevokeAPITokenResponseSchema)` to create a new message.
  */
-export const APITokenServiceRevokeResponseSchema: GenMessage<APITokenServiceRevokeResponse> =
+export const RevokeAPITokenResponseSchema: GenMessage<RevokeAPITokenResponse> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_api_token_service, 4);
 
 /**
- * @generated from message paladin.admin.v1.APITokenServiceListRequest
+ * @generated from message paladin.admin.v1.ListAPITokensRequest
  */
-export type APITokenServiceListRequest =
-  Message<"paladin.admin.v1.APITokenServiceListRequest"> & {
+export type ListAPITokensRequest =
+  Message<"paladin.admin.v1.ListAPITokensRequest"> & {
     /**
      * Parent: "tenants/{tenant}".
      *
@@ -350,7 +350,8 @@ export type APITokenServiceListRequest =
 
     /**
      * include_usage answers with the usage of each listed token that is neither
-     * revoked nor expired, as GetUsage reads it, so that a list takes one call.
+     * revoked nor expired, as GetAPITokenUsage reads it, so that a list takes
+     * one call.
      *
      * @generated from field: bool include_usage = 6;
      */
@@ -358,18 +359,18 @@ export type APITokenServiceListRequest =
   };
 
 /**
- * Describes the message paladin.admin.v1.APITokenServiceListRequest.
- * Use `create(APITokenServiceListRequestSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.ListAPITokensRequest.
+ * Use `create(ListAPITokensRequestSchema)` to create a new message.
  */
-export const APITokenServiceListRequestSchema: GenMessage<APITokenServiceListRequest> =
+export const ListAPITokensRequestSchema: GenMessage<ListAPITokensRequest> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_api_token_service, 5);
 
 /**
- * @generated from message paladin.admin.v1.APITokenServiceListResponse
+ * @generated from message paladin.admin.v1.ListAPITokensResponse
  */
-export type APITokenServiceListResponse =
-  Message<"paladin.admin.v1.APITokenServiceListResponse"> & {
+export type ListAPITokensResponse =
+  Message<"paladin.admin.v1.ListAPITokensResponse"> & {
     /**
      * @generated from field: repeated paladin.admin.v1.APIToken api_tokens = 1;
      */
@@ -384,40 +385,40 @@ export type APITokenServiceListResponse =
      * usage, when include_usage asked for it. A live token without an entry is
      * one whose counters could not be read.
      *
-     * @generated from field: repeated paladin.admin.v1.APITokenServiceGetUsageResponse usage = 3;
+     * @generated from field: repeated paladin.admin.v1.GetAPITokenUsageResponse usage = 3;
      */
-    usage: APITokenServiceGetUsageResponse[];
+    usage: GetAPITokenUsageResponse[];
   };
 
 /**
- * Describes the message paladin.admin.v1.APITokenServiceListResponse.
- * Use `create(APITokenServiceListResponseSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.ListAPITokensResponse.
+ * Use `create(ListAPITokensResponseSchema)` to create a new message.
  */
-export const APITokenServiceListResponseSchema: GenMessage<APITokenServiceListResponse> =
+export const ListAPITokensResponseSchema: GenMessage<ListAPITokensResponse> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_api_token_service, 6);
 
 /**
  * Empty — the call's auth context identifies the token.
  *
- * @generated from message paladin.admin.v1.APITokenServiceGetSelfRequest
+ * @generated from message paladin.admin.v1.GetSelfAPITokenRequest
  */
-export type APITokenServiceGetSelfRequest =
-  Message<"paladin.admin.v1.APITokenServiceGetSelfRequest"> & {};
+export type GetSelfAPITokenRequest =
+  Message<"paladin.admin.v1.GetSelfAPITokenRequest"> & {};
 
 /**
- * Describes the message paladin.admin.v1.APITokenServiceGetSelfRequest.
- * Use `create(APITokenServiceGetSelfRequestSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.GetSelfAPITokenRequest.
+ * Use `create(GetSelfAPITokenRequestSchema)` to create a new message.
  */
-export const APITokenServiceGetSelfRequestSchema: GenMessage<APITokenServiceGetSelfRequest> =
+export const GetSelfAPITokenRequestSchema: GenMessage<GetSelfAPITokenRequest> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_api_token_service, 7);
 
 /**
- * @generated from message paladin.admin.v1.APITokenServiceGetSelfResponse
+ * @generated from message paladin.admin.v1.GetSelfAPITokenResponse
  */
-export type APITokenServiceGetSelfResponse =
-  Message<"paladin.admin.v1.APITokenServiceGetSelfResponse"> & {
+export type GetSelfAPITokenResponse =
+  Message<"paladin.admin.v1.GetSelfAPITokenResponse"> & {
     /**
      * @generated from field: paladin.admin.v1.APIToken api_token = 1;
      */
@@ -425,18 +426,18 @@ export type APITokenServiceGetSelfResponse =
   };
 
 /**
- * Describes the message paladin.admin.v1.APITokenServiceGetSelfResponse.
- * Use `create(APITokenServiceGetSelfResponseSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.GetSelfAPITokenResponse.
+ * Use `create(GetSelfAPITokenResponseSchema)` to create a new message.
  */
-export const APITokenServiceGetSelfResponseSchema: GenMessage<APITokenServiceGetSelfResponse> =
+export const GetSelfAPITokenResponseSchema: GenMessage<GetSelfAPITokenResponse> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_api_token_service, 8);
 
 /**
- * @generated from message paladin.admin.v1.APITokenServiceGetRequest
+ * @generated from message paladin.admin.v1.GetAPITokenRequest
  */
-export type APITokenServiceGetRequest =
-  Message<"paladin.admin.v1.APITokenServiceGetRequest"> & {
+export type GetAPITokenRequest =
+  Message<"paladin.admin.v1.GetAPITokenRequest"> & {
     /**
      * "tenants/{tenant}/apiTokens/{id}".
      *
@@ -446,18 +447,18 @@ export type APITokenServiceGetRequest =
   };
 
 /**
- * Describes the message paladin.admin.v1.APITokenServiceGetRequest.
- * Use `create(APITokenServiceGetRequestSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.GetAPITokenRequest.
+ * Use `create(GetAPITokenRequestSchema)` to create a new message.
  */
-export const APITokenServiceGetRequestSchema: GenMessage<APITokenServiceGetRequest> =
+export const GetAPITokenRequestSchema: GenMessage<GetAPITokenRequest> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_api_token_service, 9);
 
 /**
- * @generated from message paladin.admin.v1.APITokenServiceGetResponse
+ * @generated from message paladin.admin.v1.GetAPITokenResponse
  */
-export type APITokenServiceGetResponse =
-  Message<"paladin.admin.v1.APITokenServiceGetResponse"> & {
+export type GetAPITokenResponse =
+  Message<"paladin.admin.v1.GetAPITokenResponse"> & {
     /**
      * @generated from field: paladin.admin.v1.APIToken api_token = 1;
      */
@@ -465,18 +466,18 @@ export type APITokenServiceGetResponse =
   };
 
 /**
- * Describes the message paladin.admin.v1.APITokenServiceGetResponse.
- * Use `create(APITokenServiceGetResponseSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.GetAPITokenResponse.
+ * Use `create(GetAPITokenResponseSchema)` to create a new message.
  */
-export const APITokenServiceGetResponseSchema: GenMessage<APITokenServiceGetResponse> =
+export const GetAPITokenResponseSchema: GenMessage<GetAPITokenResponse> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_api_token_service, 10);
 
 /**
- * @generated from message paladin.admin.v1.APITokenServiceGetUsageRequest
+ * @generated from message paladin.admin.v1.GetAPITokenUsageRequest
  */
-export type APITokenServiceGetUsageRequest =
-  Message<"paladin.admin.v1.APITokenServiceGetUsageRequest"> & {
+export type GetAPITokenUsageRequest =
+  Message<"paladin.admin.v1.GetAPITokenUsageRequest"> & {
     /**
      * "tenants/{tenant}/apiTokens/{id}".
      *
@@ -486,18 +487,18 @@ export type APITokenServiceGetUsageRequest =
   };
 
 /**
- * Describes the message paladin.admin.v1.APITokenServiceGetUsageRequest.
- * Use `create(APITokenServiceGetUsageRequestSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.GetAPITokenUsageRequest.
+ * Use `create(GetAPITokenUsageRequestSchema)` to create a new message.
  */
-export const APITokenServiceGetUsageRequestSchema: GenMessage<APITokenServiceGetUsageRequest> =
+export const GetAPITokenUsageRequestSchema: GenMessage<GetAPITokenUsageRequest> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_api_token_service, 11);
 
 /**
- * @generated from message paladin.admin.v1.APITokenServiceGetUsageResponse
+ * @generated from message paladin.admin.v1.GetAPITokenUsageResponse
  */
-export type APITokenServiceGetUsageResponse =
-  Message<"paladin.admin.v1.APITokenServiceGetUsageResponse"> & {
+export type GetAPITokenUsageResponse =
+  Message<"paladin.admin.v1.GetAPITokenUsageResponse"> & {
     /**
      * Echoes the resource name the usage was read for.
      *
@@ -552,10 +553,10 @@ export type APITokenServiceGetUsageResponse =
   };
 
 /**
- * Describes the message paladin.admin.v1.APITokenServiceGetUsageResponse.
- * Use `create(APITokenServiceGetUsageResponseSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.GetAPITokenUsageResponse.
+ * Use `create(GetAPITokenUsageResponseSchema)` to create a new message.
  */
-export const APITokenServiceGetUsageResponseSchema: GenMessage<APITokenServiceGetUsageResponse> =
+export const GetAPITokenUsageResponseSchema: GenMessage<GetAPITokenUsageResponse> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_api_token_service, 12);
 
@@ -567,88 +568,84 @@ export const APITokenServiceGetUsageResponseSchema: GenMessage<APITokenServiceGe
  * pattern: stored as argon2id PHC hash, plaintext returned exactly
  * once at creation.
  *
- * Naming: request / response types use the `APITokenService<Method>`
- * prefix because the bare verbs (Create / Revoke / List) collide with
- * other admin services in the same proto package — buf STANDARD lint
- * requires the prefix when method names alone aren't unique.
- *
  * @generated from service paladin.admin.v1.APITokenService
  */
 export const APITokenService: GenService<{
   /**
-   * Create mints a new API token. Plaintext is returned exactly once
+   * CreateAPIToken mints a new API token. Plaintext is returned exactly once
    * in `token`; afterwards only the hash is persisted. Caller MUST
    * treat the returned `token` as a write-once secret — the service
    * can't recover it.
    *
-   * @generated from rpc paladin.admin.v1.APITokenService.Create
+   * @generated from rpc paladin.admin.v1.APITokenService.CreateAPIToken
    */
-  create: {
+  createAPIToken: {
     methodKind: "unary";
-    input: typeof APITokenServiceCreateRequestSchema;
-    output: typeof APITokenServiceCreateResponseSchema;
+    input: typeof CreateAPITokenRequestSchema;
+    output: typeof CreateAPITokenResponseSchema;
   };
   /**
-   * Revoke marks a token as revoked at NOW(). Idempotent — re-revoking
+   * RevokeAPIToken marks a token as revoked at NOW(). Idempotent — re-revoking
    * a revoked token is a no-op. Cannot be undone; caller mints a new
    * one to replace.
    *
-   * @generated from rpc paladin.admin.v1.APITokenService.Revoke
+   * @generated from rpc paladin.admin.v1.APITokenService.RevokeAPIToken
    */
-  revoke: {
+  revokeAPIToken: {
     methodKind: "unary";
-    input: typeof APITokenServiceRevokeRequestSchema;
-    output: typeof APITokenServiceRevokeResponseSchema;
+    input: typeof RevokeAPITokenRequestSchema;
+    output: typeof RevokeAPITokenResponseSchema;
   };
   /**
-   * List enumerates tokens for a tenant. Paginated cursor-style. The
+   * ListAPITokens enumerates tokens for a tenant. Paginated cursor-style. The
    * `token_hash` is never returned; callers see metadata only.
    *
-   * @generated from rpc paladin.admin.v1.APITokenService.List
+   * @generated from rpc paladin.admin.v1.APITokenService.ListAPITokens
    */
-  list: {
+  listAPITokens: {
     methodKind: "unary";
-    input: typeof APITokenServiceListRequestSchema;
-    output: typeof APITokenServiceListResponseSchema;
+    input: typeof ListAPITokensRequestSchema;
+    output: typeof ListAPITokensResponseSchema;
   };
   /**
-   * Get reads one token's metadata by its resource name, so a reader that
-   * holds only a token's id — an audit entry's apikey:<id> actor — can name
-   * it without listing its tenant's tokens. NOT_FOUND when it does not exist.
+   * GetAPIToken reads one token's metadata by its resource name, so a reader
+   * that holds only a token's id — an audit entry's apikey:<id> actor — can
+   * name it without listing its tenant's tokens. NOT_FOUND when it does not
+   * exist.
    *
-   * @generated from rpc paladin.admin.v1.APITokenService.Get
+   * @generated from rpc paladin.admin.v1.APITokenService.GetAPIToken
    */
-  get: {
+  getAPIToken: {
     methodKind: "unary";
-    input: typeof APITokenServiceGetRequestSchema;
-    output: typeof APITokenServiceGetResponseSchema;
+    input: typeof GetAPITokenRequestSchema;
+    output: typeof GetAPITokenResponseSchema;
   };
   /**
-   * GetSelf introspects the API token attached to the calling request,
+   * GetSelfAPIToken introspects the API token attached to the calling request,
    * if any. Returns NOT_FOUND when the request was authenticated via
    * JWT or capability instead of an API token. Used by clients that
    * want to display "you are authenticated as token X" without an
    * out-of-band lookup.
    *
-   * @generated from rpc paladin.admin.v1.APITokenService.GetSelf
+   * @generated from rpc paladin.admin.v1.APITokenService.GetSelfAPIToken
    */
-  getSelf: {
+  getSelfAPIToken: {
     methodKind: "unary";
-    input: typeof APITokenServiceGetSelfRequestSchema;
-    output: typeof APITokenServiceGetSelfResponseSchema;
+    input: typeof GetSelfAPITokenRequestSchema;
+    output: typeof GetSelfAPITokenResponseSchema;
   };
   /**
-   * GetUsage returns a readonly snapshot of a token's current rate-
+   * GetAPITokenUsage returns a readonly snapshot of a token's current rate-
    * limit consumption — current/previous bucket counters, the
    * weighted sliding-window count, and when the window rolls. Does
    * NOT bump the bucket; safe to poll from a Web UI dashboard.
    * Returns NOT_FOUND when the token id doesn't exist.
    *
-   * @generated from rpc paladin.admin.v1.APITokenService.GetUsage
+   * @generated from rpc paladin.admin.v1.APITokenService.GetAPITokenUsage
    */
-  getUsage: {
+  getAPITokenUsage: {
     methodKind: "unary";
-    input: typeof APITokenServiceGetUsageRequestSchema;
-    output: typeof APITokenServiceGetUsageResponseSchema;
+    input: typeof GetAPITokenUsageRequestSchema;
+    output: typeof GetAPITokenUsageResponseSchema;
   };
 }> = /*@__PURE__*/ serviceDesc(file_paladin_admin_v1_api_token_service, 0);

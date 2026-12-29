@@ -103,7 +103,7 @@ ignore `Retry-After`, and the first such error warns with a `RuntimeWarning`.
 
 | Member | Does |
 | --- | --- |
-| `Client(base_url, *, bearer_token=None, api_token=None, capability=None, capability_source=None, retry=None, headers=None, token_source=None, audience=None, user_agent_suffix=None, hooks=None, interceptors=(), dpop_key=None)` | A client for the plane at `base_url`. Raises `ValueError` unless it is an absolute `http`/`https` URL. A trailing `/` is dropped. `bearer_token` is sent as `Authorization: Bearer <token>` — an API token (`paladin_pat_…`) and an OIDC JWT are both accepted. `api_token` is sent in `X-Paladin-API-Token`, for a proxy that strips `Authorization`. `capability` is sent in `X-Paladin-Capability`: the JWT, or the `biscuit` that `CapabilityService.Issue` returns beside it. `capability_source` is called on every call — an async client awaits what it returns — and its capability sent there instead, for a client acting for many callers: read the caller from a `ContextVar`; one that returns nothing leaves `capability`'s. DPoP proofs sign over it. `dpop_key` — a `cryptography` Ed25519 or P-256 private key, with the `dpop` extra installed — proves possession of the key a capability is bound to: each call, each retry included, carries a fresh RFC 9449 proof in `DPoP`; issue the capability with `confirmation_jkt=dpop_thumbprint(key.public_key())`. A server that asks for nonces sends one with each response; the client keeps the latest and signs it into the next proof, and a unary call refused with `use_dpop_nonce` is sent once more with the nonce it carried. `headers` are sent on every call and replace what the SDK would send there — `User-Agent` included, which is `paladin-sdk-python/<version>` by default. |
+| `Client(base_url, *, bearer_token=None, api_token=None, capability=None, capability_source=None, retry=None, headers=None, token_source=None, audience=None, user_agent_suffix=None, hooks=None, interceptors=(), dpop_key=None)` | A client for the plane at `base_url`. Raises `ValueError` unless it is an absolute `http`/`https` URL. A trailing `/` is dropped. `bearer_token` is sent as `Authorization: Bearer <token>` — an API token (`paladin_pat_…`) and an OIDC JWT are both accepted. `api_token` is sent in `X-Paladin-API-Token`, for a proxy that strips `Authorization`. `capability` is sent in `X-Paladin-Capability`: the JWT, or the `biscuit` that `CapabilityService.IssueCapability` returns beside it. `capability_source` is called on every call — an async client awaits what it returns — and its capability sent there instead, for a client acting for many callers: read the caller from a `ContextVar`; one that returns nothing leaves `capability`'s. DPoP proofs sign over it. `dpop_key` — a `cryptography` Ed25519 or P-256 private key, with the `dpop` extra installed — proves possession of the key a capability is bound to: each call, each retry included, carries a fresh RFC 9449 proof in `DPoP`; issue the capability with `confirmation_jkt=dpop_thumbprint(key.public_key())`. A server that asks for nonces sends one with each response; the client keeps the latest and signs it into the next proof, and a unary call refused with `use_dpop_nonce` is sent once more with the nonce it carried. `headers` are sent on every call and replace what the SDK would send there — `User-Agent` included, which is `paladin-sdk-python/<version>` by default. |
 | `base_url` | First argument of every generated client. |
 | `interceptors()` | Interceptors for a generated `…ClientSync`. |
 | `async_interceptors()` | Interceptors for a generated async `…Client`. |
@@ -147,7 +147,7 @@ issues and delegations, uploads, copies, batches.
 
 ### Narrowing a capability offline
 
-`CapabilityService.Issue` and `Delegate` return `biscuit` beside `token`: the
+`CapabilityService.IssueCapability` and `DelegateCapability` return `biscuit` beside `token`: the
 same capability as a Biscuit v3 token, which whoever holds it can narrow with
 no key and no call to the server — to hand a sub-agent less than it was given.
 Install the `biscuit` extra (`uv add "paladin-sdk[biscuit] @ git+…"`).
@@ -191,7 +191,7 @@ raises `ValueError` for an op that is no member, such as a bare `"presign"`.
 
 `CapabilityService.revoke_biscuit` revokes one copy: the token sent and every
 copy attenuated from it. The copy it came from, its siblings and the
-capability's JWT keep working; `revoke` stops them all.
+capability's JWT keep working; `revoke_capability` stops them all.
 
 ### `connect`
 
@@ -455,7 +455,7 @@ with FakePaladin() as fake:
 It serves `ObjectService` (upload, complete, get, lookup, list, download,
 delete, and the object version RPCs), `MultipartUploadService`, `PresignService` (`regenerate_upload_url`,
 `presign_download`), `StorageBootstrapService` and `CapabilityService`
-(`issue`, `delegate`, `revoke`, `get`); every other RPC answers
+(`issue_capability`, `delegate_capability`, `revoke_capability`, `get_capability`); every other RPC answers
 `UNIMPLEMENTED`. Like the server it refuses a request any of whose strings
 holds a control character other than tab, line feed and carriage return with
 the server's text, `key: holds a control character`, then runs protovalidate
@@ -589,14 +589,14 @@ hold that fake to the same answers:
 | No request or no budget ceiling, or a `not_before` past the expiry | `INVALID_ARGUMENT` |
 | A key-bound capability, or one valid only from a later `not_before` | Its token alone, `biscuit_status` `KEY_BOUND` or `NOT_YET_VALID`; with `require_biscuit`, `FAILED_PRECONDITION` |
 | Any other, `share` or no `share` | Its token and its Biscuit, `ISSUED` |
-| `delegate` with no capability presented, or from a Biscuit copy | `FAILED_PRECONDITION` |
-| `delegate` from a parent without `share`, of another `parent_id`, or wider than the parent by limes's rule — an op, a plane, a resource, tainted reads or an idempotency key the parent does not allow | `PERMISSION_DENIED` |
-| `delegate` with a TTL past the parent's expiry | The child, ending when its parent does |
-| `list` of a tenant, alone or with a principal kind, a subject, dispositions and `sort_order` | Its capabilities in issue order, each with its `disposition`: revoked — itself or through a revoked ancestor — over expired over active; no dispositions named lists the active ones and those `include_expired` and `include_revoked` add |
-| `get` of a capability it issued | It, with its `disposition` as `list` gives it, its own `revocation`, and `stopped_by`: the entry that revokes it, its own or its nearest revoked ancestor's |
-| `revoke` of a capability revoked already | `already_revoked`, and the first entry, which stands |
-| `list` with a page token of the other order or of other filters, or one it did not hand out | `INVALID_ARGUMENT` |
-| `list` of another tenant with `strict_auth` | `PERMISSION_DENIED` |
+| `delegate_capability` with no capability presented, or from a Biscuit copy | `FAILED_PRECONDITION` |
+| `delegate_capability` from a parent without `share`, of another `parent_id`, or wider than the parent by limes's rule — an op, a plane, a resource, tainted reads or an idempotency key the parent does not allow | `PERMISSION_DENIED` |
+| `delegate_capability` with a TTL past the parent's expiry | The child, ending when its parent does |
+| `list_capabilities` of a tenant, alone or with a principal kind, a subject, dispositions and `sort_order` | Its capabilities in issue order, each with its `disposition`: revoked — itself or through a revoked ancestor — over expired over active; no dispositions named lists the active ones and those `include_expired` and `include_revoked` add |
+| `get_capability` of a capability it issued | It, with its `disposition` as `list_capabilities` gives it, its own `revocation`, and `stopped_by`: the entry that revokes it, its own or its nearest revoked ancestor's |
+| `revoke_capability` of a capability revoked already | `already_revoked`, and the first entry, which stands |
+| `list_capabilities` with a page token of the other order or of other filters, or one it did not hand out | `INVALID_ARGUMENT` |
+| `list_capabilities` of another tenant with `strict_auth` | `PERMISSION_DENIED` |
 
 The token is the fake's own credential. With the `biscuit` extra the
 Biscuit is a real one, sealed with `biscuit_auth` under a root key of the
@@ -606,17 +606,17 @@ widens it is refused, it stops when its capability is revoked, and it spends
 its capability's requests. A copy's own request and budget limits are read
 and not counted, and the fake counts no copy quota. Without the extra the
 Biscuit is a stand-in that `attenuate` cannot narrow. Both credentials are
-accepted until the capability is revoked; `revoke` with `cascade_children`
+accepted until the capability is revoked; `revoke_capability` with `cascade_children`
 revokes its children too.
 
-Where it is checked against the server: every `issue` and `delegate` case
+Where it is checked against the server: every `issue_capability` and `delegate_capability` case
 above is a row of `sdk/testdata/capability_issuance.json`, which the server's
 handler, the Go SDK's fake and this one all run in every CI run, each
 required to give the row's code, Biscuit status and Biscuit. Every
 narrowing of a copy is a row of `sdk/testdata/biscuit_attenuations.json`,
 which the server's interceptor chain, the Go SDK's fake and this one run
 alike, each required to give the row's code, reason and message. Who may
-lease for a capability (`lease`, `get_lease`, `settle_lease`) is a row of
+lease for a capability (`lease_capability`, `get_lease`, `settle_lease`) is a row of
 `sdk/testdata/capability_leases.json`, and how a lease's requests are held
 against the chain's request ceilings is a row of
 `sdk/testdata/capability_lease_ceilings.json`; the server's handler, the Go
@@ -706,13 +706,13 @@ under [`proto/paladin`](../../proto/paladin).
 
 | Service | Methods |
 | --- | --- |
-| `APITokenService` | `create`, `revoke`, `list`, `get`, `get_self`, `get_usage` |
+| `APITokenService` | `create_api_token`, `revoke_api_token`, `list_api_tokens`, `get_api_token`, `get_self_api_token`, `get_api_token_usage` |
 | `AuditLogService` | `list_audit_log`, `get_audit_log_entry`, `export_audit_log` |
 | `BackendService` | `create_backend`, `get_backend`, `update_backend`, `delete_backend`, `list_backends`, `rotate_credentials`, `test_backend`, `set_backend_enabled`, `set_backend_read_only`, `set_backend_maintenance` |
 | `BillingService` | `get_tenant_summary`, `get_tenant_time_series`, `get_platform_time_series`, `list_tenant_time_series`, `list_tenant_spend`, `get_billing_settings` |
 | `BucketService` | `create_bucket`, `get_bucket`, `update_bucket`, `delete_bucket`, `list_buckets`, `set_bucket_policy`, `set_lifecycle_rules`, `set_object_lock`, `set_versioning`, `set_replication`, `list_failed_replicas`, `redrive_replicas`, `grant_bucket`, `revoke_bucket_grant`, `list_bucket_grants`, `list_accessible_buckets` |
 | `CELService` | `validate` |
-| `CapabilityService` | `issue`, `delegate`, `revoke`, `revoke_run`, `revoke_biscuit`, `get_biscuit_usage`, `get`, `list`, `get_usage`, `lease`, `get_lease`, `settle_lease`, `list_operation_grants`, `get_defaults` |
+| `CapabilityService` | `issue_capability`, `delegate_capability`, `revoke_capability`, `revoke_run`, `revoke_biscuit`, `get_biscuit_usage`, `get_capability`, `list_capabilities`, `get_capability_usage`, `lease_capability`, `get_lease`, `settle_lease`, `list_operation_grants`, `get_capability_defaults` |
 | `CollectionService` | `create_collection`, `get_collection`, `update_collection`, `delete_collection`, `list_collections`, `set_collection_policy`, `bind_collection_to_bucket` |
 | `EventSubscriptionService` | `create_subscription`, `get_subscription`, `update_subscription`, `delete_subscription`, `list_subscriptions`, `test_subscription`, `redrive_failed_deliveries` |
 | `MCPInspectService` | `inspect`, `list_sessions`, `get_bridge_status` |
@@ -721,7 +721,7 @@ under [`proto/paladin`](../../proto/paladin).
 | `PolicyService` | `validate`, `simulate_authz`, `get_effective_policy`, `list_policy_versions`, `replay_policy` |
 | `QuotaService` | `get_quota`, `set_quota`, `reset_usage` |
 | `SystemService` | `get_config`, `get_dispatcher_stats`, `get_platform_stats`, `list_platform_stats_tenants`, `get_platform_health` |
-| `TenantBudgetService` | `get`, `set`, `summarize`, `list_reservations` |
+| `TenantBudgetService` | `get_tenant_budget`, `set_tenant_budget`, `summarize_tenant_budgets`, `list_reservations` |
 | `TenantService` | `create_tenant`, `get_tenant`, `update_tenant`, `delete_tenant`, `list_tenants`, `set_inherited_policy`, `restore_tenant`, `purge_tenant`, `preview_purge_tenant`, `migrate_tenant_storage_layout`, `get_tenant_storage_migration`, `cancel_tenant_storage_migration`, `get_tenant_default_binding`, `set_tenant_default_binding`, `list_retired_tenant_slugs`, `release_tenant_slug`, `clear_tenant_default_binding` |
 
 ### Data plane — `paladin.data.v1`

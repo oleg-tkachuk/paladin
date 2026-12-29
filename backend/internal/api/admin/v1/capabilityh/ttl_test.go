@@ -43,7 +43,7 @@ func TestIssueRefusesATTLPastWhatADurationHolds(t *testing.T) {
 		h := mkHandler(t, &fakeStore{}, nil, &allowAuthorizer{})
 		req := issueRequest(uuid.New())
 		req.TtlSeconds = ttl
-		_, err := h.Issue(adminCtx(), req)
+		_, err := h.IssueCapability(adminCtx(), req)
 		if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), strconv.FormatInt(apiutil.MaxTTLSeconds, 10)) {
 			t.Errorf("ttl %d: err = %v, want InvalidArgument naming the limit", ttl, err)
 		}
@@ -51,7 +51,7 @@ func TestIssueRefusesATTLPastWhatADurationHolds(t *testing.T) {
 }
 
 func TestDelegationRefusesATTLPastWhatADurationHolds(t *testing.T) {
-	req := &adminv1.CapabilityServiceDelegateRequest{TtlSeconds: apiutil.MaxTTLSeconds + 1}
+	req := &adminv1.DelegateCapabilityRequest{TtlSeconds: apiutil.MaxTTLSeconds + 1}
 	if _, err := delegationTerms(req, limes.Capability{}, limes.AbstractUnitCode); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("err = %v, want InvalidArgument", err)
 	}

@@ -43,7 +43,7 @@ request's `idempotency_key` field.
 
 | Plane | RPCs |
 | --- | --- |
-| admin | every `Create*`, `APITokenService.Create`, `CapabilityService.Issue`, `Delegate` and `Lease`, `BackendService.RotateCredentials` |
+| admin | every `Create*`, `APITokenService.CreateAPIToken`, `CapabilityService.IssueCapability`, `DelegateCapability` and `LeaseCapability`, `BackendService.RotateCredentials` |
 | data | `CreateShareLink`, `UploadObject`, `InitiateMultipartUpload`, `CopyObject`, `BatchDeleteObjects`, `BatchCopyObjects`, `BatchRestoreObjects`, `BatchUpdateTags` |
 | iam | `CreateUser` |
 
@@ -73,8 +73,8 @@ Three exceptions to the replay (`backend/internal/middleware/idempotency_skip.go
 are never memoized, whatever key is sent; nor are `DownloadObject`,
 `PresignDownload` and `PresignPart`, which sign a new URL on every call and
 charge for it; and a repeated key on an RPC whose
-response carries a credential (`CapabilityService.Issue`/`Delegate`,
-`APITokenService.Create`, `UserService.ResetPassword`) answers
+response carries a credential (`CapabilityService.IssueCapability`/`DelegateCapability`,
+`APITokenService.CreateAPIToken`, `UserService.ResetPassword`) answers
 `AlreadyExists` instead of replaying, because the credential was delivered
 once and never stored.
 
@@ -135,13 +135,13 @@ Every service and RPC in `proto/`, by plane.
 
 | service | rpcs | methods |
 | --- | --- | --- |
-| `APITokenService` | 6 | `Create`, `Revoke`, `List`, `Get`, `GetSelf`, `GetUsage` |
+| `APITokenService` | 6 | `CreateAPIToken`, `RevokeAPIToken`, `ListAPITokens`, `GetAPIToken`, `GetSelfAPIToken`, `GetAPITokenUsage` |
 | `AuditLogService` | 3 | `ListAuditLog`, `GetAuditLogEntry`, `ExportAuditLog` |
 | `BackendService` | 10 | `CreateBackend`, `GetBackend`, `UpdateBackend`, `DeleteBackend`, `ListBackends`, `RotateCredentials`, `TestBackend`, `SetBackendEnabled`, `SetBackendReadOnly`, `SetBackendMaintenance` |
 | `BillingService` | 4 | `GetTenantSummary`, `GetTenantTimeSeries`, `ListTenantSpend`, `GetBillingSettings` |
 | `BucketService` | 16 | `CreateBucket`, `GetBucket`, `UpdateBucket`, `DeleteBucket`, `ListBuckets`, `SetBucketPolicy`, `SetLifecycleRules`, `SetObjectLock`, `SetVersioning`, `SetReplication`, `ListFailedReplicas`, `RedriveReplicas`, `GrantBucket`, `RevokeBucketGrant`, `ListBucketGrants`, `ListAccessibleBuckets` |
 | `CELService` | 1 | `Validate` |
-| `CapabilityService` | 9 | `Issue`, `Delegate`, `Revoke`, `RevokeBiscuit`, `GetBiscuitUsage`, `Get`, `List`, `GetUsage`, `ListOperationGrants` |
+| `CapabilityService` | 9 | `IssueCapability`, `DelegateCapability`, `RevokeCapability`, `RevokeBiscuit`, `GetBiscuitUsage`, `GetCapability`, `ListCapabilities`, `GetCapabilityUsage`, `ListOperationGrants` |
 | `CollectionService` | 7 | `CreateCollection`, `GetCollection`, `UpdateCollection`, `DeleteCollection`, `ListCollections`, `SetCollectionPolicy`, `BindCollectionToBucket` |
 | `EventSubscriptionService` | 7 | `CreateSubscription`, `GetSubscription`, `UpdateSubscription`, `DeleteSubscription`, `ListSubscriptions`, `TestSubscription`, `RedriveFailedDeliveries` — deliveries are CloudEvents 1.0 envelopes ([event-delivery-dedup.md](../../docs/event-delivery-dedup.md)) |
 | `MCPInspectService` | 3 | `Inspect`, `ListSessions`, `GetBridgeStatus` |
@@ -150,7 +150,7 @@ Every service and RPC in `proto/`, by plane.
 | `PolicyService` | 5 | `Validate`, `SimulateAuthz`, `GetEffectivePolicy`, `ListPolicyVersions`, `ReplayPolicy` |
 | `QuotaService` | 3 | `GetQuota`, `SetQuota`, `ResetUsage` |
 | `SystemService` | 5 | `GetConfig`, `GetDispatcherStats`, `GetPlatformStats`, `ListPlatformStatsTenants`, `GetPlatformHealth` |
-| `TenantBudgetService` | 4 | `Get`, `Set`, `Summarize`, `ListReservations` |
+| `TenantBudgetService` | 4 | `GetTenantBudget`, `SetTenantBudget`, `SummarizeTenantBudgets`, `ListReservations` |
 | `TenantService` | 17 | `CreateTenant`, `GetTenant`, `UpdateTenant`, `DeleteTenant`, `ListTenants`, `SetInheritedPolicy`, `RestoreTenant`, `PurgeTenant`, `PreviewPurgeTenant`, `MigrateTenantStorageLayout`, `GetTenantStorageMigration`, `CancelTenantStorageMigration`, `GetTenantDefaultBinding`, `SetTenantDefaultBinding`, `ListRetiredTenantSlugs`, `ReleaseTenantSlug`, `ClearTenantDefaultBinding` |
 
 **data** (`:8080`, `paladin.data.v1`)

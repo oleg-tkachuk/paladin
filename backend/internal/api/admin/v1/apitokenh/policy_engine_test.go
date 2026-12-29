@@ -19,7 +19,7 @@ func TestCreate_PlatformAdminThroughTheRealEngine(t *testing.T) {
 	h := newHandler(iss, &fakeStore{}, cedartest.Engine(""))
 	target := uuid.New()
 
-	if _, err := h.Create(ctxAs("platform.admin"), &adminv1.APITokenServiceCreateRequest{RateLimit: unlimitedRate(),
+	if _, err := h.CreateAPIToken(ctxAs("platform.admin"), &adminv1.CreateAPITokenRequest{RateLimit: unlimitedRate(),
 		Parent: "tenants/" + target.String(), DisplayName: "acme-service",
 	}); err != nil {
 		t.Fatalf("Create as platform.admin: %v", err)
@@ -41,13 +41,13 @@ func TestTokenActions_CapabilityIssuerIsRefused(t *testing.T) {
 	h := newHandler(iss, store, cedartest.Engine(""))
 	tokenName := "tenants/" + own.String() + "/apiTokens/" + uuid.New().String()
 
-	_, createErr := h.Create(ctx, &adminv1.APITokenServiceCreateRequest{RateLimit: unlimitedRate(),
+	_, createErr := h.CreateAPIToken(ctx, &adminv1.CreateAPITokenRequest{RateLimit: unlimitedRate(),
 		Parent: "tenants/" + own.String(), DisplayName: "escalation",
 	})
-	_, revokeErr := h.Revoke(ctx, &adminv1.APITokenServiceRevokeRequest{Name: tokenName})
-	_, listErr := h.List(ctx, &adminv1.APITokenServiceListRequest{Parent: "tenants/" + own.String()})
-	_, usageErr := h.GetUsage(ctx, &adminv1.APITokenServiceGetUsageRequest{Name: tokenName})
-	_, getErr := h.Get(ctx, &adminv1.APITokenServiceGetRequest{Name: tokenName})
+	_, revokeErr := h.RevokeAPIToken(ctx, &adminv1.RevokeAPITokenRequest{Name: tokenName})
+	_, listErr := h.ListAPITokens(ctx, &adminv1.ListAPITokensRequest{Parent: "tenants/" + own.String()})
+	_, usageErr := h.GetAPITokenUsage(ctx, &adminv1.GetAPITokenUsageRequest{Name: tokenName})
+	_, getErr := h.GetAPIToken(ctx, &adminv1.GetAPITokenRequest{Name: tokenName})
 
 	for call, err := range map[string]error{
 		"Create": createErr, "Revoke": revokeErr, "List": listErr, "GetUsage": usageErr, "Get": getErr,

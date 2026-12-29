@@ -1,10 +1,10 @@
 // Package apitokenh implements the admin APITokenService — Create /
-// Revoke / List / GetSelf for hashed-bearer M2M tokens. Wraps
+// Revoke / List / GetSelfAPIToken for hashed-bearer M2M tokens. Wraps
 // internal/auth/api_token (the in-process types + Issuer + Store) into
 // a Connect handler suitable for mux registration.
 //
 // Authorisation: every mutating RPC currently requires platform.admin
-// (gated via Cedar). GetSelf is open to anyone presenting a valid API
+// (gated via Cedar). GetSelfAPIToken is open to anyone presenting a valid API
 // token — it just reads the context value the interceptor stamped.
 //
 // The plaintext token is returned exactly once on Create. The List
@@ -72,7 +72,7 @@ func (h *Handler) SetLogger(l *zap.Logger) { h.log = l }
 // required; passing nil panics — wiring bugs should fail loud at boot.
 //
 // limiter must be non-nil even on deploys that don't use rate limits;
-// pass ratelimit.NoopLimiter{} in that case so GetUsage degrades to an
+// pass ratelimit.NoopLimiter{} in that case so GetAPITokenUsage degrades to an
 // empty snapshot rather than a runtime nil-deref.
 func NewHandler(
 	issuer tokenIssuer,
@@ -93,8 +93,8 @@ func (h *Handler) authorize(ctx context.Context, action cedar.Action) (*auth.Pri
 	return apiutil.AuthorizeOwnTenant(ctx, h.policy, action)
 }
 
-// Create mints an API token and returns the plaintext exactly once.
-func (h *Handler) Create(ctx context.Context, req *adminv1.APITokenServiceCreateRequest) (*adminv1.APITokenServiceCreateResponse, error) {
+// CreateAPIToken mints an API token and returns the plaintext exactly once.
+func (h *Handler) CreateAPIToken(ctx context.Context, req *adminv1.CreateAPITokenRequest) (*adminv1.CreateAPITokenResponse, error) {
 	caller, err := h.authorize(ctx, cedar.ActionCreateAPIToken)
 	if err != nil {
 		return nil, err
@@ -134,7 +134,7 @@ func (h *Handler) Create(ctx context.Context, req *adminv1.APITokenServiceCreate
 		zap.Strings("roles", tok.Roles),
 		zap.Strings("audience", tok.Audience),
 		zap.String("actor", caller.Subject))
-	return &adminv1.APITokenServiceCreateResponse{
+	return &adminv1.CreateAPITokenResponse{
 		ApiToken: tokenToProto(*tok),
 		Token:    tok.Plaintext,
 	}, nil
@@ -153,7 +153,7 @@ func (h *Handler) issueFailed(caller *auth.Principal, tenantID uuid.UUID, err er
 }
 
 // checkCreate refuses what a caller may not mint, before anything is issued.
-func (h *Handler) checkCreate(caller *auth.Principal, tenantID uuid.UUID, req *adminv1.APITokenServiceCreateRequest) error {
+func (h *Handler) checkCreate(caller *auth.Principal, tenantID uuid.UUID, req *adminv1.CreateAPITokenRequest) error {
 	// Minting for somebody else's tenant is a platform operation.
 	//
 	// This check is the gate, and it has to live here: the store now sets the
@@ -272,8 +272,8 @@ func scopeToTenant(ctx context.Context, caller *auth.Principal, tenantID uuid.UU
 	return auth.WithActingTenant(ctx, tenantID), nil
 }
 
-// Revoke marks an API token as revoked. Idempotent.
-func (h *Handler) Revoke(ctx context.Context, req *adminv1.APITokenServiceRevokeRequest) (*adminv1.APITokenServiceRevokeResponse, error) {
+// RevokeAPIToken marks an API token as revoked. Idempotent.
+func (h *Handler) RevokeAPIToken(ctx context.Context, req *adminv1.RevokeAPITokenRequest) (*adminv1.RevokeAPITokenResponse, error) {
 	caller, err := h.authorize(ctx, cedar.ActionRevokeAPIToken)
 	if err != nil {
 		return nil, err
@@ -292,12 +292,12 @@ func (h *Handler) Revoke(ctx context.Context, req *adminv1.APITokenServiceRevoke
 		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
 	h.log.Info("api token revoked", fields...)
-	return &adminv1.APITokenServiceRevokeResponse{}, nil
+	return &adminv1.RevokeAPITokenResponse{}, nil
 }
 
-// List enumerates API tokens for a tenant. Token plaintext / hash are
+// ListAPITokens enumerates API tokens for a tenant. Token plaintext / hash are
 // never returned; callers see metadata only.
-func (h *Handler) List(ctx context.Context, req *adminv1.APITokenServiceListRequest) (*adminv1.APITokenServiceListResponse, error) {
+func (h *Handler) ListAPITokens(ctx context.Context, req *adminv1.ListAPITokensRequest) (*adminv1.ListAPITokensResponse, error) {
 	caller, err := h.authorize(ctx, cedar.ActionReadAPIToken)
 	if err != nil {
 		return nil, err
@@ -327,7 +327,7 @@ func (h *Handler) List(ctx context.Context, req *adminv1.APITokenServiceListRequ
 			zap.String("tenant_id", tenantID.String()), zap.String("actor", caller.Subject), zap.Error(err))
 		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
-	resp := &adminv1.APITokenServiceListResponse{
+	resp := &adminv1.ListAPITokensResponse{
 		ApiTokens:     make([]*adminv1.APIToken, 0, len(tokens)),
 		NextPageToken: next,
 	}
@@ -351,9 +351,9 @@ func (h *Handler) List(ctx context.Context, req *adminv1.APITokenServiceListRequ
 	return resp, nil
 }
 
-// Get reads one token's metadata by its resource name, under ReadAPIToken as
+// GetAPIToken reads one token's metadata by its resource name, under ReadAPIToken as
 // List is; another tenant's is platform.admin's alone.
-func (h *Handler) Get(ctx context.Context, req *adminv1.APITokenServiceGetRequest) (*adminv1.APITokenServiceGetResponse, error) {
+func (h *Handler) GetAPIToken(ctx context.Context, req *adminv1.GetAPITokenRequest) (*adminv1.GetAPITokenResponse, error) {
 	caller, err := h.authorize(ctx, cedar.ActionReadAPIToken)
 	if err != nil {
 		return nil, err
@@ -373,29 +373,29 @@ func (h *Handler) Get(ctx context.Context, req *adminv1.APITokenServiceGetReques
 		}
 		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
-	return &adminv1.APITokenServiceGetResponse{ApiToken: tokenToProto(tok)}, nil
+	return &adminv1.GetAPITokenResponse{ApiToken: tokenToProto(tok)}, nil
 }
 
-// GetSelf returns the API token attached to the calling context. NOT_FOUND
+// GetSelfAPIToken returns the API token attached to the calling context. NOT_FOUND
 // when the request was authenticated by something other than an API token.
 // No Cedar gate — the bearer of a token can always introspect what they
 // already hold.
-func (h *Handler) GetSelf(ctx context.Context, _ *adminv1.APITokenServiceGetSelfRequest) (*adminv1.APITokenServiceGetSelfResponse, error) {
+func (h *Handler) GetSelfAPIToken(ctx context.Context, _ *adminv1.GetSelfAPITokenRequest) (*adminv1.GetSelfAPITokenResponse, error) {
 	tok, ok := auth.APITokenFromContext(ctx)
 	if !ok {
 		return nil, connect.Errorf(connect.CodeNotFound,
 			"request not authenticated via API token")
 	}
-	return &adminv1.APITokenServiceGetSelfResponse{
+	return &adminv1.GetSelfAPITokenResponse{
 		ApiToken: tokenToProto(*tok),
 	}, nil
 }
 
-// GetUsage returns a readonly rate-limit snapshot for a token. Cedar-
+// GetAPITokenUsage returns a readonly rate-limit snapshot for a token. Cedar-
 // gated under ReadAPIToken so admin-tier callers can inspect any
 // tenant's tokens without a separate per-token authorisation rule.
 // Web UI consumes this from token-detail cards; safe to poll.
-func (h *Handler) GetUsage(ctx context.Context, req *adminv1.APITokenServiceGetUsageRequest) (*adminv1.APITokenServiceGetUsageResponse, error) {
+func (h *Handler) GetAPITokenUsage(ctx context.Context, req *adminv1.GetAPITokenUsageRequest) (*adminv1.GetAPITokenUsageResponse, error) {
 	caller, err := h.authorize(ctx, cedar.ActionReadAPIToken)
 	if err != nil {
 		return nil, err
@@ -423,12 +423,12 @@ func (h *Handler) GetUsage(ctx context.Context, req *adminv1.APITokenServiceGetU
 }
 
 // usageOf is the readonly rate-limit snapshot of tok, called name.
-func (h *Handler) usageOf(ctx context.Context, name string, tok api_token.Token) (*adminv1.APITokenServiceGetUsageResponse, error) {
+func (h *Handler) usageOf(ctx context.Context, name string, tok api_token.Token) (*adminv1.GetAPITokenUsageResponse, error) {
 	snap, err := h.limiter.Usage(ctx, tok.ID)
 	if err != nil {
 		return nil, err
 	}
-	resp := &adminv1.APITokenServiceGetUsageResponse{
+	resp := &adminv1.GetAPITokenUsageResponse{
 		Name:                name,
 		LimitRpm:            rpmProto(tok.RateLimitRPM),
 		CurrentBucketCount:  snap.CurrentBucketCount,
@@ -486,12 +486,12 @@ func tokenToProto(t api_token.Token) *adminv1.APIToken {
 // cap otherwise, where 0 admits no request. A request that sets neither is
 // refused: there is no default to fall back on, and either one picked silently
 // is a cap nobody chose.
-func rateLimitOf(req *adminv1.APITokenServiceCreateRequest) (*int, error) {
+func rateLimitOf(req *adminv1.CreateAPITokenRequest) (*int, error) {
 	switch r := req.GetRateLimit().(type) {
-	case *adminv1.APITokenServiceCreateRequest_RateLimitRpm:
+	case *adminv1.CreateAPITokenRequest_RateLimitRpm:
 		rpm := int(r.RateLimitRpm)
 		return &rpm, nil
-	case *adminv1.APITokenServiceCreateRequest_UnlimitedRate:
+	case *adminv1.CreateAPITokenRequest_UnlimitedRate:
 		return nil, nil
 	default:
 		return nil, connect.NewError(connect.CodeInvalidArgument,

@@ -104,7 +104,7 @@ func newHandler(iss tokenIssuer, store api_token.Store, authz cedar.Authorizer) 
 
 func TestCreate_CedarDenied(t *testing.T) {
 	h := newHandler(&stubIssuer{}, &fakeStore{}, denyAuthorizer{})
-	_, err := h.Create(ctxAs("platform.admin"), &adminv1.APITokenServiceCreateRequest{
+	_, err := h.CreateAPIToken(ctxAs("platform.admin"), &adminv1.CreateAPITokenRequest{
 		RateLimit: unlimitedRate(),
 		Parent:    "tenants/" + uuid.New().String(), DisplayName: "ci",
 	})
@@ -115,7 +115,7 @@ func TestCreate_CedarDenied(t *testing.T) {
 
 func TestCreate_InvalidTenant(t *testing.T) {
 	h := newHandler(&stubIssuer{}, &fakeStore{}, allowAuthorizer{})
-	_, err := h.Create(ctxAs("platform.admin"), &adminv1.APITokenServiceCreateRequest{
+	_, err := h.CreateAPIToken(ctxAs("platform.admin"), &adminv1.CreateAPITokenRequest{
 		RateLimit: unlimitedRate(),
 		Parent:    "not-a-tenant-name", DisplayName: "ci",
 	})
@@ -131,7 +131,7 @@ func TestCreate_SuccessReturnsPlaintextOnce(t *testing.T) {
 	// Valid resource scopes (tenant:/backend:/bucket:/collection:/*). These must
 	// pass the mint-time auth.ParseScope validation and reach the issuer verbatim.
 	scopes := []string{"bucket:ci-bucket", "collection:ci-bucket/artifacts"}
-	resp, err := h.Create(ctxAs("platform.admin"), &adminv1.APITokenServiceCreateRequest{
+	resp, err := h.CreateAPIToken(ctxAs("platform.admin"), &adminv1.CreateAPITokenRequest{
 		RateLimit: unlimitedRate(),
 		Parent:    "tenants/" + tid.String(), DisplayName: "ci-runner", Scopes: scopes,
 	})
@@ -171,7 +171,7 @@ func TestCreate_SuccessReturnsPlaintextOnce(t *testing.T) {
 func TestCreate_RejectsMalformedScope(t *testing.T) {
 	iss := &stubIssuer{}
 	h := newHandler(iss, &fakeStore{}, allowAuthorizer{})
-	_, err := h.Create(ctxAs("platform.admin"), &adminv1.APITokenServiceCreateRequest{
+	_, err := h.CreateAPIToken(ctxAs("platform.admin"), &adminv1.CreateAPITokenRequest{
 		RateLimit: unlimitedRate(),
 		Parent:    "tenants/" + uuid.New().String(), DisplayName: "bad", Scopes: []string{"api:read"}, // legacy vocab — no longer valid
 	})
@@ -185,7 +185,7 @@ func TestCreate_RejectsMalformedScope(t *testing.T) {
 
 // TestCreateThenList_ScopesRoundTrip proves scopes survive the row and come back
 // on the read path: a token stored WITH scopes surfaces them on List's proto
-// mapping (tokenToProto → APIToken.Scopes), the same mapping GetSelf/Get use.
+// mapping (tokenToProto → APIToken.Scopes), the same mapping GetSelfAPIToken/Get use.
 func TestCreateThenList_ScopesRoundTrip(t *testing.T) {
 	tid := uuid.New()
 	scopes := []string{"tenant:" + tid.String(), "bucket:reports"}
@@ -193,7 +193,7 @@ func TestCreateThenList_ScopesRoundTrip(t *testing.T) {
 		{ID: uuid.New(), TenantID: tid, Name: "scoped", Scopes: scopes},
 	}}
 	h := newHandler(&stubIssuer{}, store, allowAuthorizer{})
-	resp, err := h.List(ctxAs("platform.admin"), &adminv1.APITokenServiceListRequest{
+	resp, err := h.ListAPITokens(ctxAs("platform.admin"), &adminv1.ListAPITokensRequest{
 		Parent: "tenants/" + tid.String(),
 	})
 	if err != nil {
@@ -212,7 +212,7 @@ func TestCreateThenList_ScopesRoundTrip(t *testing.T) {
 
 func TestRevoke_InvalidID(t *testing.T) {
 	h := newHandler(&stubIssuer{}, &fakeStore{}, allowAuthorizer{})
-	_, err := h.Revoke(ctxAs("platform.admin"), &adminv1.APITokenServiceRevokeRequest{Name: "x"})
+	_, err := h.RevokeAPIToken(ctxAs("platform.admin"), &adminv1.RevokeAPITokenRequest{Name: "x"})
 	if code(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument", code(err))
 	}
@@ -221,7 +221,7 @@ func TestRevoke_InvalidID(t *testing.T) {
 func TestRevoke_Success(t *testing.T) {
 	store := &fakeStore{}
 	h := newHandler(&stubIssuer{}, store, allowAuthorizer{})
-	_, err := h.Revoke(ctxAs("platform.admin"), &adminv1.APITokenServiceRevokeRequest{
+	_, err := h.RevokeAPIToken(ctxAs("platform.admin"), &adminv1.RevokeAPITokenRequest{
 		Name: "tenants/" + uuid.New().String() + "/apiTokens/" + uuid.New().String(),
 	})
 	if err != nil {
@@ -236,7 +236,7 @@ func TestRevoke_Success(t *testing.T) {
 
 func TestList_InvalidTenant(t *testing.T) {
 	h := newHandler(&stubIssuer{}, &fakeStore{}, allowAuthorizer{})
-	_, err := h.List(ctxAs("platform.admin"), &adminv1.APITokenServiceListRequest{Parent: "x"})
+	_, err := h.ListAPITokens(ctxAs("platform.admin"), &adminv1.ListAPITokensRequest{Parent: "x"})
 	if code(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument", code(err))
 	}
@@ -247,7 +247,7 @@ func TestList_MapsRows(t *testing.T) {
 		{ID: uuid.New(), Name: "a"}, {ID: uuid.New(), Name: "b"},
 	}}
 	h := newHandler(&stubIssuer{}, store, allowAuthorizer{})
-	resp, err := h.List(ctxAs("platform.admin"), &adminv1.APITokenServiceListRequest{
+	resp, err := h.ListAPITokens(ctxAs("platform.admin"), &adminv1.ListAPITokensRequest{
 		Parent: "tenants/" + uuid.New().String(),
 	})
 	if err != nil {
@@ -258,11 +258,11 @@ func TestList_MapsRows(t *testing.T) {
 	}
 }
 
-// ─── GetSelf ─────────────────────────────────────────────────────────────────
+// ─── GetSelfAPIToken ─────────────────────────────────────────────────────────────────
 
 func TestGetSelf_NotTokenAuth(t *testing.T) {
 	h := newHandler(&stubIssuer{}, &fakeStore{}, allowAuthorizer{})
-	_, err := h.GetSelf(context.Background(), &adminv1.APITokenServiceGetSelfRequest{})
+	_, err := h.GetSelfAPIToken(context.Background(), &adminv1.GetSelfAPITokenRequest{})
 	if code(err) != connect.CodeNotFound {
 		t.Fatalf("code = %v, want NotFound (not token-authenticated)", code(err))
 	}
@@ -272,7 +272,7 @@ func TestGetSelf_ReturnsContextToken(t *testing.T) {
 	tok := &api_token.Token{ID: uuid.New(), Name: "self"}
 	ctx := auth.WithAPIToken(context.Background(), tok)
 	h := newHandler(&stubIssuer{}, &fakeStore{}, allowAuthorizer{})
-	resp, err := h.GetSelf(ctx, &adminv1.APITokenServiceGetSelfRequest{})
+	resp, err := h.GetSelfAPIToken(ctx, &adminv1.GetSelfAPITokenRequest{})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -289,7 +289,7 @@ func TestGet_Success(t *testing.T) {
 	store := &fakeStore{get: api_token.Token{ID: id, TenantID: tenantID, Name: "ci-uploader"}}
 	h := newHandler(&stubIssuer{}, store, allowAuthorizer{})
 	name := "tenants/" + tenantID.String() + "/apiTokens/" + id.String()
-	resp, err := h.Get(ctxAs("platform.admin"), &adminv1.APITokenServiceGetRequest{Name: name})
+	resp, err := h.GetAPIToken(ctxAs("platform.admin"), &adminv1.GetAPITokenRequest{Name: name})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -311,7 +311,7 @@ func TestGet_Refusals(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newHandler(&stubIssuer{}, tc.store, allowAuthorizer{})
-			_, err := h.Get(ctxAs(tc.role), &adminv1.APITokenServiceGetRequest{Name: tc.tokenName})
+			_, err := h.GetAPIToken(ctxAs(tc.role), &adminv1.GetAPITokenRequest{Name: tc.tokenName})
 			if code(err) != tc.want {
 				t.Fatalf("code = %v, want %v", code(err), tc.want)
 			}
@@ -319,12 +319,12 @@ func TestGet_Refusals(t *testing.T) {
 	}
 }
 
-// ─── GetUsage ────────────────────────────────────────────────────────────────
+// ─── GetAPITokenUsage ────────────────────────────────────────────────────────────────
 
 func TestGetUsage_NotFound(t *testing.T) {
 	store := &fakeStore{getErr: api_token.ErrTokenNotFound}
 	h := newHandler(&stubIssuer{}, store, allowAuthorizer{})
-	_, err := h.GetUsage(ctxAs("platform.admin"), &adminv1.APITokenServiceGetUsageRequest{
+	_, err := h.GetAPITokenUsage(ctxAs("platform.admin"), &adminv1.GetAPITokenUsageRequest{
 		Name: "tenants/" + uuid.New().String() + "/apiTokens/" + uuid.New().String(),
 	})
 	if code(err) != connect.CodeNotFound {
@@ -338,7 +338,7 @@ func TestGetUsage_Success(t *testing.T) {
 	h := NewHandler(&stubIssuer{}, store,
 		fakeLimiter{snap: ratelimit.Snapshot{CurrentBucketCount: 5, WeightedCount: 7}},
 		allowAuthorizer{})
-	resp, err := h.GetUsage(ctxAs("platform.admin"), &adminv1.APITokenServiceGetUsageRequest{
+	resp, err := h.GetAPITokenUsage(ctxAs("platform.admin"), &adminv1.GetAPITokenUsageRequest{
 		Name: "tenants/" + tenantID.String() + "/apiTokens/" + id.String(),
 	})
 	if err != nil {
@@ -373,7 +373,7 @@ func TestList_IncludesUsage(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			resp, err := NewHandler(&stubIssuer{}, store, tc.limiter, allowAuthorizer{}).
-				List(ctxAs("platform.admin"), &adminv1.APITokenServiceListRequest{
+				ListAPITokens(ctxAs("platform.admin"), &adminv1.ListAPITokensRequest{
 					Parent: "tenants/" + tenantID.String(), IncludeUsage: tc.include,
 				})
 			if err != nil || len(resp.GetApiTokens()) != len(store.list) {
@@ -415,7 +415,7 @@ func TestCreate_PlatformAdminMintsForAnotherTenant(t *testing.T) {
 	iss := &stubIssuer{}
 	h := newHandler(iss, &fakeStore{}, allowAuthorizer{})
 
-	_, err := h.Create(ctxAsTenant(caller, "platform.admin"), &adminv1.APITokenServiceCreateRequest{
+	_, err := h.CreateAPIToken(ctxAsTenant(caller, "platform.admin"), &adminv1.CreateAPITokenRequest{
 		RateLimit: unlimitedRate(),
 		Parent:    "tenants/" + target.String(), DisplayName: "acme-service", Audience: []string{"data"},
 	})
@@ -434,7 +434,7 @@ func TestCreate_NonPlatformAdminCannotMintForAnotherTenant(t *testing.T) {
 	iss := &stubIssuer{}
 	h := newHandler(iss, &fakeStore{}, allowAuthorizer{})
 
-	_, err := h.Create(ctxAsTenant(caller, "tenant.admin"), &adminv1.APITokenServiceCreateRequest{
+	_, err := h.CreateAPIToken(ctxAsTenant(caller, "tenant.admin"), &adminv1.CreateAPITokenRequest{
 		RateLimit: unlimitedRate(),
 		Parent:    "tenants/" + target.String(), DisplayName: "sneaky", Audience: []string{"data"},
 	})
@@ -453,7 +453,7 @@ func TestCreate_NonPlatformAdminMintsForOwnTenant(t *testing.T) {
 	own := uuid.New()
 	h := newHandler(&stubIssuer{}, &fakeStore{}, allowAuthorizer{})
 
-	_, err := h.Create(ctxAsTenant(own, "tenant.admin"), &adminv1.APITokenServiceCreateRequest{
+	_, err := h.CreateAPIToken(ctxAsTenant(own, "tenant.admin"), &adminv1.CreateAPITokenRequest{
 		RateLimit: unlimitedRate(),
 		Parent:    "tenants/" + own.String(), DisplayName: "own", Audience: []string{"data"},
 	})
@@ -472,7 +472,7 @@ func TestCreate_GrantingRolesRequiresPlatformAdmin(t *testing.T) {
 	iss := &stubIssuer{}
 	h := newHandler(iss, &fakeStore{}, allowAuthorizer{})
 
-	_, err := h.Create(ctxAsTenant(own, "tenant.admin"), &adminv1.APITokenServiceCreateRequest{
+	_, err := h.CreateAPIToken(ctxAsTenant(own, "tenant.admin"), &adminv1.CreateAPITokenRequest{
 		RateLimit: unlimitedRate(),
 		Parent:    "tenants/" + own.String(), DisplayName: "self-promotion", Audience: []string{"data"},
 		Roles: []string{"platform.admin"},
@@ -491,7 +491,7 @@ func TestCreate_PlatformAdminMayGrantTheNarrowRole(t *testing.T) {
 	iss := &stubIssuer{}
 	h := newHandler(iss, &fakeStore{}, allowAuthorizer{})
 
-	_, err := h.Create(ctxAs("platform.admin"), &adminv1.APITokenServiceCreateRequest{
+	_, err := h.CreateAPIToken(ctxAs("platform.admin"), &adminv1.CreateAPITokenRequest{
 		RateLimit: unlimitedRate(),
 		Parent:    "tenants/" + uuid.New().String(), DisplayName: "acme-issuer", Audience: []string{"admin"},
 		Roles: []string{"platform.capability-issuer"},
@@ -509,7 +509,7 @@ func TestCreate_NoRolesNeedsNoPlatformAdmin(t *testing.T) {
 	own := uuid.New()
 	h := newHandler(&stubIssuer{}, &fakeStore{}, allowAuthorizer{})
 
-	_, err := h.Create(ctxAsTenant(own, "tenant.admin"), &adminv1.APITokenServiceCreateRequest{
+	_, err := h.CreateAPIToken(ctxAsTenant(own, "tenant.admin"), &adminv1.CreateAPITokenRequest{
 		RateLimit: unlimitedRate(),
 		Parent:    "tenants/" + own.String(), DisplayName: "ordinary", Audience: []string{"data"},
 	})
@@ -538,7 +538,7 @@ func TestCreate_RefusesARolelessTokenForTheAdminPlane(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			iss := &stubIssuer{}
 			h := newHandler(iss, &fakeStore{}, allowAuthorizer{})
-			_, err := h.Create(ctxAsTenant(own, "platform.admin"), &adminv1.APITokenServiceCreateRequest{
+			_, err := h.CreateAPIToken(ctxAsTenant(own, "platform.admin"), &adminv1.CreateAPITokenRequest{
 				RateLimit: unlimitedRate(),
 				Parent:    "tenants/" + own.String(), DisplayName: "t", Audience: tc.audience, Roles: tc.roles,
 			})
@@ -559,23 +559,23 @@ func TestCreate_RefusesARolelessTokenForTheAdminPlane(t *testing.T) {
 }
 
 // unlimitedRate is a Create request's explicit "no cap".
-func unlimitedRate() *adminv1.APITokenServiceCreateRequest_UnlimitedRate {
-	return &adminv1.APITokenServiceCreateRequest_UnlimitedRate{UnlimitedRate: true}
+func unlimitedRate() *adminv1.CreateAPITokenRequest_UnlimitedRate {
+	return &adminv1.CreateAPITokenRequest_UnlimitedRate{UnlimitedRate: true}
 }
 
 // Create takes the cap it is given — 0 included, which admits no request —
 // or no cap when asked for none, and refuses a request that names neither.
 func TestRateLimitOf(t *testing.T) {
-	limit := func(n int32) *adminv1.APITokenServiceCreateRequest {
-		return &adminv1.APITokenServiceCreateRequest{RateLimit: &adminv1.APITokenServiceCreateRequest_RateLimitRpm{RateLimitRpm: n}}
+	limit := func(n int32) *adminv1.CreateAPITokenRequest {
+		return &adminv1.CreateAPITokenRequest{RateLimit: &adminv1.CreateAPITokenRequest_RateLimitRpm{RateLimitRpm: n}}
 	}
 	for name, tc := range map[string]struct {
-		req  *adminv1.APITokenServiceCreateRequest
+		req  *adminv1.CreateAPITokenRequest
 		want *int
 	}{
 		"a cap":     {limit(60), new(60)},
 		"zero":      {limit(0), new(0)},
-		"unlimited": {&adminv1.APITokenServiceCreateRequest{RateLimit: unlimitedRate()}, nil},
+		"unlimited": {&adminv1.CreateAPITokenRequest{RateLimit: unlimitedRate()}, nil},
 	} {
 		got, err := rateLimitOf(tc.req)
 		if err != nil {
@@ -585,7 +585,7 @@ func TestRateLimitOf(t *testing.T) {
 			t.Errorf("%s: rateLimitOf = %v, want %v", name, got, tc.want)
 		}
 	}
-	if _, err := rateLimitOf(&adminv1.APITokenServiceCreateRequest{}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := rateLimitOf(&adminv1.CreateAPITokenRequest{}); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("neither arm: err = %v, want InvalidArgument", err)
 	}
 }

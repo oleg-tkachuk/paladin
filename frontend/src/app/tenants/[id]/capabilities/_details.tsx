@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import type {
   Capability,
-  CapabilityServiceGetResponse,
+  GetCapabilityResponse,
 } from "@/gen/paladin/admin/v1/capability_service_pb";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,10 +37,9 @@ import {
 // "unavailable" when the read failed.
 export type UsageEntry = CapabilityUsage | "unavailable" | undefined;
 
-// RecordEntry is the capability's record as read by CapabilityService.Get:
+// RecordEntry is the capability's record as read by CapabilityService.GetCapability:
 // undefined while loading, "unavailable" when the read failed.
-export type RecordEntry =
-  CapabilityServiceGetResponse | "unavailable" | undefined;
+export type RecordEntry = GetCapabilityResponse | "unavailable" | undefined;
 
 // How much of an ancestor's id names it in a row; the whole is its tooltip.
 const ANCESTOR_ID_SHOWN = 8;

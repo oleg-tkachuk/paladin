@@ -151,7 +151,7 @@ func fakeCeilingSide(t *testing.T, tc leaseCeilingCase) ceilingSide {
 		c.RequestCeiling = &adminv1.CapabilityCaveats_MaxRequests{MaxRequests: max}
 		return c
 	}
-	parent, err := operator.Issue(ctx, &adminv1.CapabilityServiceIssueRequest{
+	parent, err := operator.IssueCapability(ctx, &adminv1.IssueCapabilityRequest{
 		Subject:  &adminv1.CapabilityPrincipal{Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_AGENT, TenantId: srv.Tenant(), Subject: captest.Subject},
 		Audience: paladin.PlaneNames(paladin.PlaneData, paladin.PlaneAdmin),
 		Caveats:  ceiling(tc.ParentMaxRequests),
@@ -159,7 +159,7 @@ func fakeCeilingSide(t *testing.T, tc leaseCeilingCase) ceilingSide {
 	if err != nil {
 		t.Fatal(err)
 	}
-	child, err := srv.Connect(paladin.WithCapability(parent.GetToken())).Admin.Capability.Delegate(ctx, &adminv1.CapabilityServiceDelegateRequest{
+	child, err := srv.Connect(paladin.WithCapability(parent.GetToken())).Admin.Capability.DelegateCapability(ctx, &adminv1.DelegateCapabilityRequest{
 		ParentId: parent.GetCapability().GetId(), TtlSeconds: delegateTTLSeconds, Caveats: ceiling(tc.ChildMaxRequests),
 	})
 	if err != nil {

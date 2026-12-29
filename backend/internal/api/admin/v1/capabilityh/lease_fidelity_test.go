@@ -145,10 +145,10 @@ func answerOfLease(l *adminv1.CapabilityLease, err error) leaseAnswer {
 // leaseCalls runs a step's call as a caller, on capability id; revoke runs
 // as an operator.
 type leaseCalls interface {
-	Revoke(ctx context.Context, req *adminv1.CapabilityServiceRevokeRequest) (*adminv1.CapabilityServiceRevokeResponse, error)
-	Lease(ctx context.Context, req *adminv1.CapabilityServiceLeaseRequest) (*adminv1.CapabilityServiceLeaseResponse, error)
-	GetLease(ctx context.Context, req *adminv1.CapabilityServiceGetLeaseRequest) (*adminv1.CapabilityServiceGetLeaseResponse, error)
-	SettleLease(ctx context.Context, req *adminv1.CapabilityServiceSettleLeaseRequest) (*adminv1.CapabilityServiceSettleLeaseResponse, error)
+	RevokeCapability(ctx context.Context, req *adminv1.RevokeCapabilityRequest) (*adminv1.RevokeCapabilityResponse, error)
+	LeaseCapability(ctx context.Context, req *adminv1.LeaseCapabilityRequest) (*adminv1.LeaseCapabilityResponse, error)
+	GetLease(ctx context.Context, req *adminv1.GetLeaseRequest) (*adminv1.GetLeaseResponse, error)
+	SettleLease(ctx context.Context, req *adminv1.SettleLeaseRequest) (*adminv1.SettleLeaseResponse, error)
 }
 
 // runLeaseStep runs s and returns its answer and the id of the lease it
@@ -156,19 +156,19 @@ type leaseCalls interface {
 func runLeaseStep(ctx context.Context, c, operator leaseCalls, operatorCtx context.Context, s leaseStep, id string) (leaseAnswer, string) {
 	switch s.Call {
 	case callRevoke:
-		_, err := operator.Revoke(operatorCtx, &adminv1.CapabilityServiceRevokeRequest{Id: id})
+		_, err := operator.RevokeCapability(operatorCtx, &adminv1.RevokeCapabilityRequest{Id: id})
 		if err != nil {
 			return leaseAnswer{Code: connect.CodeOf(err).String()}, ""
 		}
 		return leaseAnswer{}, ""
 	case callLease:
-		res, err := c.Lease(ctx, &adminv1.CapabilityServiceLeaseRequest{Id: id, Requests: s.Requests})
+		res, err := c.LeaseCapability(ctx, &adminv1.LeaseCapabilityRequest{Id: id, Requests: s.Requests})
 		return answerOfLease(res.GetLease(), err), res.GetLease().GetId()
 	case callGetLease:
-		res, err := c.GetLease(ctx, &adminv1.CapabilityServiceGetLeaseRequest{Id: id})
+		res, err := c.GetLease(ctx, &adminv1.GetLeaseRequest{Id: id})
 		return answerOfLease(res.GetLease(), err), res.GetLease().GetId()
 	case callSettleLease:
-		res, err := c.SettleLease(ctx, &adminv1.CapabilityServiceSettleLeaseRequest{Id: id})
+		res, err := c.SettleLease(ctx, &adminv1.SettleLeaseRequest{Id: id})
 		return answerOfLease(res.GetLease(), err), res.GetLease().GetId()
 	}
 	panic("lease table: unknown call " + s.Call)
@@ -233,8 +233,8 @@ func fakeLeaseChain(t *testing.T, srv *paladintest.Server) (ids, tokens map[stri
 	t.Helper()
 	ctx := context.Background()
 	admin := srv.Connect().Admin.Capability
-	root := func(ops ...limes.Op) *adminv1.CapabilityServiceIssueResponse {
-		res, err := admin.Issue(ctx, &adminv1.CapabilityServiceIssueRequest{
+	root := func(ops ...limes.Op) *adminv1.IssueCapabilityResponse {
+		res, err := admin.IssueCapability(ctx, &adminv1.IssueCapabilityRequest{
 			Subject:  &adminv1.CapabilityPrincipal{Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_AGENT, TenantId: srv.Tenant(), Subject: "agent:lease"},
 			Audience: paladin.PlaneNames(paladin.PlaneData, paladin.PlaneAdmin),
 			Caveats:  openCaveats(ops...),
@@ -244,8 +244,8 @@ func fakeLeaseChain(t *testing.T, srv *paladintest.Server) (ids, tokens map[stri
 		}
 		return res
 	}
-	delegate := func(parent *adminv1.CapabilityServiceIssueResponse, ops ...limes.Op) *adminv1.CapabilityServiceIssueResponse {
-		res, err := srv.Connect(paladin.WithCapability(parent.GetToken())).Admin.Capability.Delegate(ctx, &adminv1.CapabilityServiceDelegateRequest{
+	delegate := func(parent *adminv1.IssueCapabilityResponse, ops ...limes.Op) *adminv1.IssueCapabilityResponse {
+		res, err := srv.Connect(paladin.WithCapability(parent.GetToken())).Admin.Capability.DelegateCapability(ctx, &adminv1.DelegateCapabilityRequest{
 			ParentId: parent.GetCapability().GetId(), TtlSeconds: delegateTTLSeconds, Caveats: openCaveats(ops...),
 		})
 		if err != nil {
@@ -258,7 +258,7 @@ func fakeLeaseChain(t *testing.T, srv *paladintest.Server) (ids, tokens map[stri
 	sibling := delegate(holder, limes.OpGet, limes.OpShare)
 	grandchild := delegate(child, limes.OpGet)
 	revoked := delegate(holder, limes.OpGet)
-	if _, err := admin.Revoke(ctx, &adminv1.CapabilityServiceRevokeRequest{Id: revoked.GetCapability().GetId()}); err != nil {
+	if _, err := admin.RevokeCapability(ctx, &adminv1.RevokeCapabilityRequest{Id: revoked.GetCapability().GetId()}); err != nil {
 		t.Fatal(err)
 	}
 	stranger := root(limes.OpGet)
@@ -267,7 +267,7 @@ func fakeLeaseChain(t *testing.T, srv *paladintest.Server) (ids, tokens map[stri
 		t.Fatal(err)
 	}
 	ids, tokens = map[string]string{}, map[string]string{roleCopy: copied, roleBiscuit: holder.GetBiscuit()}
-	for role, r := range map[string]*adminv1.CapabilityServiceIssueResponse{
+	for role, r := range map[string]*adminv1.IssueCapabilityResponse{
 		roleHolder: holder, roleChild: child, roleSibling: sibling, roleGrandchild: grandchild, roleRevoked: revoked, roleStranger: stranger,
 	} {
 		ids[role], tokens[role] = r.GetCapability().GetId(), r.GetToken()

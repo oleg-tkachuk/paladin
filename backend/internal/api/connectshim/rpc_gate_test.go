@@ -54,7 +54,7 @@ var rpcGateAllowlist = map[string]string{
 	"connectshim/iam.SystemServer.GetHealth":           "this pod's health checks; no tenant data",
 	"connectshim/admin.SystemServer.GetPlatformHealth": "every role's health; no tenant data, open to any session as iam HealthService.GetHealth is",
 	"admin/v1/celh.Handler.Validate":                   "stateless CEL syntax check of the caller's own text; reads no tenant data",
-	"admin/v1/apitokenh.Handler.GetSelf":               "self-introspection: the API token the caller authenticated with",
+	"admin/v1/apitokenh.Handler.GetSelfAPIToken":       "self-introspection: the API token the caller authenticated with",
 	"unary/unarytest.Probe.GetVersion":                 "test probe; no listener registers it",
 }
 

@@ -30,7 +30,7 @@ func refused(t *testing.T, err error, code connect.Code, reason commonv1.ErrorRe
 
 // strictCapability issues, through the fake's CapabilityService, a capability
 // for the data plane that req's caveats narrow, and connects with it.
-func strictCapability(t *testing.T, srv *paladintest.Server, mutate func(*adminv1.CapabilityServiceIssueRequest)) (*paladin.Paladin, *adminv1.Capability) {
+func strictCapability(t *testing.T, srv *paladintest.Server, mutate func(*adminv1.IssueCapabilityRequest)) (*paladin.Paladin, *adminv1.Capability) {
 	t.Helper()
 	admin := srv.Connect(paladin.WithBearerToken(srv.IssueBearerToken(srv.Tenant()))).Admin.Capability
 	req := issueRequest(srv, paladin.OpGet, paladin.OpList, paladin.OpPut, paladin.OpDelete, paladin.OpManage, paladin.OpObjectPresign)
@@ -54,7 +54,7 @@ func TestStrictAuthHoldsACapabilityToItsPlanes(t *testing.T) {
 		"another plane":       {paladin.PlaneNames(paladin.PlaneAdmin), problemTitle(t, limes.CodeAudienceMismatch)},
 	} {
 		t.Run(name, func(t *testing.T) {
-			p, _ := strictCapability(t, srv, func(r *adminv1.CapabilityServiceIssueRequest) { r.Audience = tc.audience })
+			p, _ := strictCapability(t, srv, func(r *adminv1.IssueCapabilityRequest) { r.Audience = tc.audience })
 			refused(t, getObject(p, obj), connect.CodeUnauthenticated, commonv1.ErrorReason_ERROR_REASON_CAPABILITY_AUDIENCE_MISMATCH, tc.message)
 		})
 	}
@@ -69,13 +69,13 @@ func TestStrictAuthHoldsACallToTheCaveats(t *testing.T) {
 	elsewhere := paladin.ObjectResource(srv.Tenant(), "elsewhere", "")
 	ctx := context.Background()
 
-	listOnly, _ := strictCapability(t, srv, func(r *adminv1.CapabilityServiceIssueRequest) {
+	listOnly, _ := strictCapability(t, srv, func(r *adminv1.IssueCapabilityRequest) {
 		r.Caveats.Ops = paladin.OpNames(paladin.OpList)
 	})
 	refused(t, getObject(listOnly, obj), connect.CodePermissionDenied, commonv1.ErrorReason_ERROR_REASON_CAPABILITY_OP_NOT_ALLOWED,
 		problemTitle(t, limes.CodeOpNotAllowed))
 
-	restricted, _ := strictCapability(t, srv, func(r *adminv1.CapabilityServiceIssueRequest) {
+	restricted, _ := strictCapability(t, srv, func(r *adminv1.IssueCapabilityRequest) {
 		r.Caveats.ResourcePrefixes = []string{elsewhere}
 	})
 	refused(t, getObject(restricted, obj), connect.CodePermissionDenied, commonv1.ErrorReason_ERROR_REASON_CAPABILITY_RESOURCE_NOT_ALLOWED,
@@ -86,7 +86,7 @@ func TestStrictAuthHoldsACallToTheCaveats(t *testing.T) {
 
 	// A prefix that holds the object lets it through, and a listing is asked
 	// for by the collection's own prefix.
-	scoped, _ := strictCapability(t, srv, func(r *adminv1.CapabilityServiceIssueRequest) {
+	scoped, _ := strictCapability(t, srv, func(r *adminv1.IssueCapabilityRequest) {
 		r.Caveats.ResourcePrefixes = []string{paladin.ObjectResource(srv.Tenant(), paladintest.DefaultCollection, "")}
 	})
 	if err := getObject(scoped, obj); err != nil {
@@ -110,7 +110,7 @@ func TestStrictAuthCountsTheRequestCeiling(t *testing.T) {
 	srv := paladintest.New(t, paladintest.WithStrictAuth())
 	obj := srv.Put(srv.Collection(), "k", "text/plain", []byte("x"))
 	const limit = 2
-	p, _ := strictCapability(t, srv, func(r *adminv1.CapabilityServiceIssueRequest) {
+	p, _ := strictCapability(t, srv, func(r *adminv1.IssueCapabilityRequest) {
 		r.Caveats.RequestCeiling = &adminv1.CapabilityCaveats_MaxRequests{MaxRequests: limit}
 	})
 	for range limit {
@@ -124,11 +124,11 @@ func TestStrictAuthCountsTheRequestCeiling(t *testing.T) {
 	// A parent whose limit its Delegate does not spend: managing
 	// capabilities is not counted, so its child has the parent's whole
 	// limit.
-	parent, parentCap := strictCapability(t, srv, func(r *adminv1.CapabilityServiceIssueRequest) {
+	parent, parentCap := strictCapability(t, srv, func(r *adminv1.IssueCapabilityRequest) {
 		r.Caveats.Ops = append(r.Caveats.Ops, string(paladin.OpShare))
 		r.Caveats.RequestCeiling = &adminv1.CapabilityCaveats_MaxRequests{MaxRequests: limit}
 	})
-	child, err := parent.Admin.Capability.Delegate(context.Background(), &adminv1.CapabilityServiceDelegateRequest{
+	child, err := parent.Admin.Capability.DelegateCapability(context.Background(), &adminv1.DelegateCapabilityRequest{
 		ParentId: parentCap.GetId(),
 		Caveats:  &adminv1.CapabilityCaveats{Ops: paladin.OpNames(paladin.OpGet)},
 	})
@@ -149,7 +149,7 @@ func TestStrictAuthCountsTheRequestCeiling(t *testing.T) {
 func TestCaveatsAreCheckedOnlyUnderStrictAuth(t *testing.T) {
 	srv := paladintest.New(t)
 	obj := srv.Put(srv.Collection(), "k", "text/plain", []byte("x"))
-	p, _ := strictCapability(t, srv, func(r *adminv1.CapabilityServiceIssueRequest) {
+	p, _ := strictCapability(t, srv, func(r *adminv1.IssueCapabilityRequest) {
 		r.Audience = paladin.PlaneNames(paladin.PlaneAdmin)
 		r.Caveats.Ops = paladin.OpNames(paladin.OpList)
 	})

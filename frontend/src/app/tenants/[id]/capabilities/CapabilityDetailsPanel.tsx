@@ -35,7 +35,7 @@ import {
 /**
  * A capability's details, in a panel beside the list. Renders the row data
  * and the usage entry the page already fetched, and reads the record
- * (CapabilityService.Get) for who issued the capability and why it was
+ * (CapabilityService.GetCapability) for who issued the capability and why it was
  * revoked, which the list does not carry. A capability the list does not
  * hold — revoked, expired, or linked by id — has no usage from the page, so
  * the panel reads its own.

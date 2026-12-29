@@ -444,7 +444,7 @@ func AssembleAdminMux(ctx context.Context, deps *SharedDeps, meta BuildMeta) (*h
 		paladinadminv1connect.RegisterCapabilityServiceHandler(adminServer, disabledCapabilityServiceHandler{})
 	}
 
-	// APITokenService — Create / Revoke / List / GetSelf. GetSelf is
+	// APITokenService — Create / Revoke / List / GetSelfAPIToken. GetSelfAPIToken is
 	// gated only by the interceptor (caller must hold a valid token);
 	// the rest are platform-admin via Cedar. Mounted unconditionally —
 	// when the api_token subsystem is off we mount the Unimplemented

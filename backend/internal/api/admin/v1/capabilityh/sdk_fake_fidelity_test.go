@@ -109,7 +109,7 @@ func opsOf(names []string) []limes.Op {
 }
 
 // gotIssuance is what an Issue or a Delegate answered, as the table spells it.
-func gotIssuance(resp *adminv1.CapabilityServiceIssueResponse, err error) issuanceWant {
+func gotIssuance(resp *adminv1.IssueCapabilityResponse, err error) issuanceWant {
 	if err != nil {
 		return issuanceWant{Code: connect.CodeOf(err).String()}
 	}
@@ -128,7 +128,7 @@ func TestTheSDKFakeIssuesAsTheServerDoes(t *testing.T) {
 	h := mkHandler(t, &fakeStore{}, nil, &allowAuthorizer{})
 	for _, tc := range cases {
 		t.Run(tc.Name, func(t *testing.T) {
-			req := &adminv1.CapabilityServiceIssueRequest{
+			req := &adminv1.IssueCapabilityRequest{
 				Subject: &adminv1.CapabilityPrincipal{
 					Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_AGENT, TenantId: uuid.New().String(), Subject: "agent:worker",
 				},
@@ -155,10 +155,10 @@ func TestTheSDKFakeIssuesAsTheServerDoes(t *testing.T) {
 			if tc.NoBudgetCeiling {
 				req.Caveats.BudgetCeiling = nil
 			}
-			if got := gotIssuance(h.Issue(adminCtx(), proto.CloneOf(req))); got != tc.Want {
+			if got := gotIssuance(h.IssueCapability(adminCtx(), proto.CloneOf(req))); got != tc.Want {
 				t.Errorf("the server answers %+v, the table %+v", got, tc.Want)
 			}
-			if got := gotIssuance(fake.Issue(context.Background(), proto.CloneOf(req))); got != tc.Want {
+			if got := gotIssuance(fake.IssueCapability(context.Background(), proto.CloneOf(req))); got != tc.Want {
 				t.Errorf("the fake answers %+v, the table %+v", got, tc.Want)
 			}
 		})
@@ -173,7 +173,7 @@ func TestTheSDKFakeDelegatesAsTheServerDoes(t *testing.T) {
 	srv := paladintest.New(t)
 	m := captest.NewMinter(t)
 	h := delegateHandler(m, &allowAuthorizer{})
-	mutate := func(tc issuanceCase, r *adminv1.CapabilityServiceDelegateRequest) {
+	mutate := func(tc issuanceCase, r *adminv1.DelegateCapabilityRequest) {
 		if tc.ChildOps != nil {
 			r.Caveats = openCaveats(opsOf(*tc.ChildOps)...)
 			r.Caveats.ResourcePrefixes = tc.ChildPrefixes
@@ -195,13 +195,13 @@ func TestTheSDKFakeDelegatesAsTheServerDoes(t *testing.T) {
 			})
 			serverReq := delegateReq(parent)
 			mutate(tc, serverReq)
-			served, serverErr := h.Delegate(auth.WithCapability(context.Background(), parent), serverReq)
+			served, serverErr := h.DelegateCapability(auth.WithCapability(context.Background(), parent), serverReq)
 			if got := gotIssuance(served, serverErr); got != tc.Want {
 				t.Errorf("the server answers %+v, the table %+v", got, tc.Want)
 			}
 			tc.checkMessage(t, "the server", serverErr)
 
-			issueReq := &adminv1.CapabilityServiceIssueRequest{
+			issueReq := &adminv1.IssueCapabilityRequest{
 				Subject: &adminv1.CapabilityPrincipal{
 					Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_AGENT, TenantId: srv.Tenant(), Subject: "agent:parent",
 				},
@@ -210,13 +210,13 @@ func TestTheSDKFakeDelegatesAsTheServerDoes(t *testing.T) {
 			}
 			issueReq.Caveats.ResourcePrefixes = tc.ParentPrefixes
 			issueReq.Caveats.IdempotencyKeyRequired = tc.ParentIdempotencyKey
-			fakeParent, err := srv.Connect().Admin.Capability.Issue(context.Background(), issueReq)
+			fakeParent, err := srv.Connect().Admin.Capability.IssueCapability(context.Background(), issueReq)
 			if err != nil {
 				t.Fatal(err)
 			}
-			fakeReq := &adminv1.CapabilityServiceDelegateRequest{ParentId: fakeParent.GetCapability().GetId(), TtlSeconds: delegateTTLSeconds}
+			fakeReq := &adminv1.DelegateCapabilityRequest{ParentId: fakeParent.GetCapability().GetId(), TtlSeconds: delegateTTLSeconds}
 			mutate(tc, fakeReq)
-			faked, fakeErr := srv.Connect(paladin.WithCapability(fakeParent.GetToken())).Admin.Capability.Delegate(context.Background(), fakeReq)
+			faked, fakeErr := srv.Connect(paladin.WithCapability(fakeParent.GetToken())).Admin.Capability.DelegateCapability(context.Background(), fakeReq)
 			if got := gotIssuance(faked, fakeErr); got != tc.Want {
 				t.Errorf("the fake answers %+v, the table %+v", got, tc.Want)
 			}
@@ -261,17 +261,17 @@ func TestTheSDKFakeListsAsTheServerDoes(t *testing.T) {
 	tenant := srv.Tenant()
 	var expiry time.Time
 	for _, p := range scenario {
-		req := &adminv1.CapabilityServiceIssueRequest{
+		req := &adminv1.IssueCapabilityRequest{
 			Subject:    &adminv1.CapabilityPrincipal{Kind: p.kind, TenantId: tenant, Subject: p.subject},
 			Audience:   []string{"paladin-data"},
 			TtlSeconds: p.ttl,
 			Caveats:    openCaveats(limes.OpGet),
 		}
-		server, err := h.Issue(adminCtx(), proto.CloneOf(req))
+		server, err := h.IssueCapability(adminCtx(), proto.CloneOf(req))
 		if err != nil {
 			t.Fatalf("server Issue %s: %v", p.subject, err)
 		}
-		faked, err := fake.Issue(context.Background(), proto.CloneOf(req))
+		faked, err := fake.IssueCapability(context.Background(), proto.CloneOf(req))
 		if err != nil {
 			t.Fatalf("fake Issue %s: %v", p.subject, err)
 		}
@@ -281,10 +281,10 @@ func TestTheSDKFakeListsAsTheServerDoes(t *testing.T) {
 			}
 		}
 		if p.revoke {
-			if _, err := h.Revoke(adminCtx(), &adminv1.CapabilityServiceRevokeRequest{Id: server.GetCapability().GetId()}); err != nil {
+			if _, err := h.RevokeCapability(adminCtx(), &adminv1.RevokeCapabilityRequest{Id: server.GetCapability().GetId()}); err != nil {
 				t.Fatalf("server Revoke: %v", err)
 			}
-			if _, err := fake.Revoke(context.Background(), &adminv1.CapabilityServiceRevokeRequest{Id: faked.GetCapability().GetId()}); err != nil {
+			if _, err := fake.RevokeCapability(context.Background(), &adminv1.RevokeCapabilityRequest{Id: faked.GetCapability().GetId()}); err != nil {
 				t.Fatalf("fake Revoke: %v", err)
 			}
 		}
@@ -296,7 +296,7 @@ func TestTheSDKFakeListsAsTheServerDoes(t *testing.T) {
 		adminv1.CapabilityDisposition_CAPABILITY_DISPOSITION_EXPIRED,
 		adminv1.CapabilityDisposition_CAPABILITY_DISPOSITION_REVOKED,
 	}
-	cases := map[string]*adminv1.CapabilityServiceListRequest{
+	cases := map[string]*adminv1.ListCapabilitiesRequest{
 		"the tenant alone":                {},
 		"every disposition, newest first": {Dispositions: all, SortOrder: commonv1.SortOrder_SORT_ORDER_DESC},
 		"a kind":                          {PrincipalKind: agent, Dispositions: all},
@@ -309,11 +309,11 @@ func TestTheSDKFakeListsAsTheServerDoes(t *testing.T) {
 	for name, req := range cases {
 		t.Run(name, func(t *testing.T) {
 			req.TenantId = tenant
-			server := listAll(t, func(r *adminv1.CapabilityServiceListRequest) (*adminv1.CapabilityServiceListResponse, error) {
-				return h.List(adminCtx(), r)
+			server := listAll(t, func(r *adminv1.ListCapabilitiesRequest) (*adminv1.ListCapabilitiesResponse, error) {
+				return h.ListCapabilities(adminCtx(), r)
 			}, req)
-			faked := listAll(t, func(r *adminv1.CapabilityServiceListRequest) (*adminv1.CapabilityServiceListResponse, error) {
-				return fake.List(context.Background(), r)
+			faked := listAll(t, func(r *adminv1.ListCapabilitiesRequest) (*adminv1.ListCapabilitiesResponse, error) {
+				return fake.ListCapabilities(context.Background(), r)
 			}, req)
 			if diff := cmp.Diff(server, faked); diff != "" {
 				t.Errorf("listings differ (-server +fake):\n%s", diff)
@@ -324,12 +324,12 @@ func TestTheSDKFakeListsAsTheServerDoes(t *testing.T) {
 	// A page token for the other order, and one neither handed out.
 	for name, order := range map[string]commonv1.SortOrder{"ascending": commonv1.SortOrder_SORT_ORDER_ASC, "descending": commonv1.SortOrder_SORT_ORDER_DESC} {
 		t.Run("a token of the other order, "+name, func(t *testing.T) {
-			first := &adminv1.CapabilityServiceListRequest{TenantId: tenant, Dispositions: all, PageSize: 1, SortOrder: order}
-			serverPage, err := h.List(adminCtx(), proto.CloneOf(first))
+			first := &adminv1.ListCapabilitiesRequest{TenantId: tenant, Dispositions: all, PageSize: 1, SortOrder: order}
+			serverPage, err := h.ListCapabilities(adminCtx(), proto.CloneOf(first))
 			if err != nil {
 				t.Fatal(err)
 			}
-			fakePage, err := fake.List(context.Background(), proto.CloneOf(first))
+			fakePage, err := fake.ListCapabilities(context.Background(), proto.CloneOf(first))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -337,8 +337,8 @@ func TestTheSDKFakeListsAsTheServerDoes(t *testing.T) {
 			if order == other {
 				other = commonv1.SortOrder_SORT_ORDER_ASC
 			}
-			_, serverErr := h.List(adminCtx(), &adminv1.CapabilityServiceListRequest{TenantId: tenant, SortOrder: other, PageToken: serverPage.GetNextPageToken()})
-			_, fakeErr := fake.List(context.Background(), &adminv1.CapabilityServiceListRequest{TenantId: tenant, SortOrder: other, PageToken: fakePage.GetNextPageToken()})
+			_, serverErr := h.ListCapabilities(adminCtx(), &adminv1.ListCapabilitiesRequest{TenantId: tenant, SortOrder: other, PageToken: serverPage.GetNextPageToken()})
+			_, fakeErr := fake.ListCapabilities(context.Background(), &adminv1.ListCapabilitiesRequest{TenantId: tenant, SortOrder: other, PageToken: fakePage.GetNextPageToken()})
 			if connect.CodeOf(serverErr) != connect.CodeInvalidArgument || connect.CodeOf(fakeErr) != connect.CodeInvalidArgument {
 				t.Errorf("the server answers %v, the fake %v, want InvalidArgument", serverErr, fakeErr)
 			}
@@ -346,36 +346,36 @@ func TestTheSDKFakeListsAsTheServerDoes(t *testing.T) {
 	}
 	// A page token handed back with other filters, which limes refuses as it
 	// refuses one of the other order.
-	for name, mutate := range map[string]func(*adminv1.CapabilityServiceListRequest){
-		"another kind":       func(r *adminv1.CapabilityServiceListRequest) { r.PrincipalKind = user },
-		"another subject":    func(r *adminv1.CapabilityServiceListRequest) { r.Subject = "agent:one" },
-		"other dispositions": func(r *adminv1.CapabilityServiceListRequest) { r.Dispositions = all[:1] },
+	for name, mutate := range map[string]func(*adminv1.ListCapabilitiesRequest){
+		"another kind":       func(r *adminv1.ListCapabilitiesRequest) { r.PrincipalKind = user },
+		"another subject":    func(r *adminv1.ListCapabilitiesRequest) { r.Subject = "agent:one" },
+		"other dispositions": func(r *adminv1.ListCapabilitiesRequest) { r.Dispositions = all[:1] },
 	} {
 		t.Run("a token of "+name, func(t *testing.T) {
-			first := &adminv1.CapabilityServiceListRequest{TenantId: tenant, Dispositions: all, PageSize: 1}
-			serverPage, err := h.List(adminCtx(), proto.CloneOf(first))
+			first := &adminv1.ListCapabilitiesRequest{TenantId: tenant, Dispositions: all, PageSize: 1}
+			serverPage, err := h.ListCapabilities(adminCtx(), proto.CloneOf(first))
 			if err != nil {
 				t.Fatal(err)
 			}
-			fakePage, err := fake.List(context.Background(), proto.CloneOf(first))
+			fakePage, err := fake.ListCapabilities(context.Background(), proto.CloneOf(first))
 			if err != nil {
 				t.Fatal(err)
 			}
-			again := func(token string) *adminv1.CapabilityServiceListRequest {
+			again := func(token string) *adminv1.ListCapabilitiesRequest {
 				r := proto.CloneOf(first)
 				r.PageToken = token
 				mutate(r)
 				return r
 			}
-			_, serverErr := h.List(adminCtx(), again(serverPage.GetNextPageToken()))
-			_, fakeErr := fake.List(context.Background(), again(fakePage.GetNextPageToken()))
+			_, serverErr := h.ListCapabilities(adminCtx(), again(serverPage.GetNextPageToken()))
+			_, fakeErr := fake.ListCapabilities(context.Background(), again(fakePage.GetNextPageToken()))
 			if connect.CodeOf(serverErr) != connect.CodeInvalidArgument || connect.CodeOf(fakeErr) != connect.CodeInvalidArgument {
 				t.Errorf("the server answers %v, the fake %v, want InvalidArgument", serverErr, fakeErr)
 			}
 		})
 	}
-	_, serverErr := h.List(adminCtx(), &adminv1.CapabilityServiceListRequest{TenantId: tenant, PageToken: "garbage"})
-	_, fakeErr := fake.List(context.Background(), &adminv1.CapabilityServiceListRequest{TenantId: tenant, PageToken: "garbage"})
+	_, serverErr := h.ListCapabilities(adminCtx(), &adminv1.ListCapabilitiesRequest{TenantId: tenant, PageToken: "garbage"})
+	_, fakeErr := fake.ListCapabilities(context.Background(), &adminv1.ListCapabilitiesRequest{TenantId: tenant, PageToken: "garbage"})
 	if connect.CodeOf(serverErr) != connect.CodeInvalidArgument || connect.CodeOf(fakeErr) != connect.CodeInvalidArgument {
 		t.Errorf("a token neither handed out: the server answers %v, the fake %v, want InvalidArgument", serverErr, fakeErr)
 	}
@@ -390,7 +390,7 @@ type listedCapability struct {
 }
 
 // listAll is every page of req, as list answers it.
-func listAll(t *testing.T, list func(*adminv1.CapabilityServiceListRequest) (*adminv1.CapabilityServiceListResponse, error), req *adminv1.CapabilityServiceListRequest) []listedCapability {
+func listAll(t *testing.T, list func(*adminv1.ListCapabilitiesRequest) (*adminv1.ListCapabilitiesResponse, error), req *adminv1.ListCapabilitiesRequest) []listedCapability {
 	t.Helper()
 	out := []listedCapability{}
 	r := proto.CloneOf(req)
@@ -419,19 +419,19 @@ func TestTheSDKFakeGetsTheDispositionAsTheServerDoes(t *testing.T) {
 	h := NewHandler(m.Issuer, m.Verifier, m.Store, nil, &allowAuthorizer{}).WithRecords(memstore.NewCensus(m.Store))
 	active := mintParent(t, m, limes.OpGet)
 	parent := mintParent(t, m, limes.OpGet, limes.OpShare)
-	child, err := h.Delegate(auth.WithCapability(ctx, parent), delegateReq(parent))
+	child, err := h.DelegateCapability(auth.WithCapability(ctx, parent), delegateReq(parent))
 	if err != nil {
 		t.Fatalf("server Delegate: %v", err)
 	}
-	if first, err := h.Revoke(adminCtx(), &adminv1.CapabilityServiceRevokeRequest{Id: parent.Capability().ID.String()}); err != nil || first.GetAlreadyRevoked() ||
+	if first, err := h.RevokeCapability(adminCtx(), &adminv1.RevokeCapabilityRequest{Id: parent.Capability().ID.String()}); err != nil || first.GetAlreadyRevoked() ||
 		first.GetBefore() != adminv1.CapabilityDisposition_CAPABILITY_DISPOSITION_ACTIVE {
 		t.Fatalf("server Revoke: %v, already revoked %v, before %v", err, first.GetAlreadyRevoked(), first.GetBefore())
 	}
 
 	srv := paladintest.New(t)
 	fake := srv.Connect().Admin.Capability
-	issue := func(ops ...limes.Op) *adminv1.CapabilityServiceIssueResponse {
-		resp, err := fake.Issue(ctx, &adminv1.CapabilityServiceIssueRequest{
+	issue := func(ops ...limes.Op) *adminv1.IssueCapabilityResponse {
+		resp, err := fake.IssueCapability(ctx, &adminv1.IssueCapabilityRequest{
 			Subject:  &adminv1.CapabilityPrincipal{Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_AGENT, TenantId: srv.Tenant(), Subject: "agent:parent"},
 			Audience: []string{"paladin-data"},
 			Caveats:  openCaveats(ops...),
@@ -443,12 +443,12 @@ func TestTheSDKFakeGetsTheDispositionAsTheServerDoes(t *testing.T) {
 	}
 	fakeActive := issue(limes.OpGet)
 	fakeParent := issue(limes.OpGet, limes.OpShare)
-	fakeChild, err := srv.Connect(paladin.WithCapability(fakeParent.GetToken())).Admin.Capability.Delegate(ctx,
-		&adminv1.CapabilityServiceDelegateRequest{ParentId: fakeParent.GetCapability().GetId(), TtlSeconds: delegateTTLSeconds})
+	fakeChild, err := srv.Connect(paladin.WithCapability(fakeParent.GetToken())).Admin.Capability.DelegateCapability(ctx,
+		&adminv1.DelegateCapabilityRequest{ParentId: fakeParent.GetCapability().GetId(), TtlSeconds: delegateTTLSeconds})
 	if err != nil {
 		t.Fatalf("fake Delegate: %v", err)
 	}
-	if first, err := fake.Revoke(ctx, &adminv1.CapabilityServiceRevokeRequest{Id: fakeParent.GetCapability().GetId()}); err != nil || first.GetAlreadyRevoked() ||
+	if first, err := fake.RevokeCapability(ctx, &adminv1.RevokeCapabilityRequest{Id: fakeParent.GetCapability().GetId()}); err != nil || first.GetAlreadyRevoked() ||
 		first.GetBefore() != adminv1.CapabilityDisposition_CAPABILITY_DISPOSITION_ACTIVE {
 		t.Fatalf("fake Revoke: %v, already revoked %v, before %v", err, first.GetAlreadyRevoked(), first.GetBefore())
 	}
@@ -462,11 +462,11 @@ func TestTheSDKFakeGetsTheDispositionAsTheServerDoes(t *testing.T) {
 		"revoked through its parent": {child.GetCapability().GetId(), fakeChild.GetCapability().GetId(), serverParent, fakeParentID},
 	} {
 		t.Run(name, func(t *testing.T) {
-			server, err := h.Get(adminCtx(), &adminv1.CapabilityServiceGetRequest{Id: ids[0]})
+			server, err := h.GetCapability(adminCtx(), &adminv1.GetCapabilityRequest{Id: ids[0]})
 			if err != nil {
 				t.Fatalf("server Get: %v", err)
 			}
-			faked, err := fake.Get(ctx, &adminv1.CapabilityServiceGetRequest{Id: ids[1]})
+			faked, err := fake.GetCapability(ctx, &adminv1.GetCapabilityRequest{Id: ids[1]})
 			if err != nil {
 				t.Fatalf("fake Get: %v", err)
 			}
@@ -484,11 +484,11 @@ func TestTheSDKFakeGetsTheDispositionAsTheServerDoes(t *testing.T) {
 	}
 
 	// A second revoke keeps the first entry and says so, on both.
-	server, err := h.Revoke(adminCtx(), &adminv1.CapabilityServiceRevokeRequest{Id: serverParent, Reason: "again"})
+	server, err := h.RevokeCapability(adminCtx(), &adminv1.RevokeCapabilityRequest{Id: serverParent, Reason: "again"})
 	if err != nil {
 		t.Fatalf("server Revoke again: %v", err)
 	}
-	faked, err := fake.Revoke(ctx, &adminv1.CapabilityServiceRevokeRequest{Id: fakeParentID, Reason: "again"})
+	faked, err := fake.RevokeCapability(ctx, &adminv1.RevokeCapabilityRequest{Id: fakeParentID, Reason: "again"})
 	if err != nil {
 		t.Fatalf("fake Revoke again: %v", err)
 	}
@@ -504,11 +504,11 @@ func TestTheSDKFakeGetsTheDispositionAsTheServerDoes(t *testing.T) {
 
 	// The child, stopped only through its parent, has no entry of its own:
 	// its revoke writes one, but stops nothing new, and both say so.
-	server, err = h.Revoke(adminCtx(), &adminv1.CapabilityServiceRevokeRequest{Id: child.GetCapability().GetId()})
+	server, err = h.RevokeCapability(adminCtx(), &adminv1.RevokeCapabilityRequest{Id: child.GetCapability().GetId()})
 	if err != nil {
 		t.Fatalf("server Revoke child: %v", err)
 	}
-	faked, err = fake.Revoke(ctx, &adminv1.CapabilityServiceRevokeRequest{Id: fakeChild.GetCapability().GetId()})
+	faked, err = fake.RevokeCapability(ctx, &adminv1.RevokeCapabilityRequest{Id: fakeChild.GetCapability().GetId()})
 	if err != nil {
 		t.Fatalf("fake Revoke child: %v", err)
 	}

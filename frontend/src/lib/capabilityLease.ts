@@ -4,7 +4,7 @@ import { DurationSchema, timestampDate } from "@bufbuild/protobuf/wkt";
 import type { Money } from "@/gen/google/type/money_pb";
 import type {
   CapabilityLease,
-  CapabilityServiceLeaseRequestSchema,
+  LeaseCapabilityRequestSchema,
 } from "@/gen/paladin/admin/v1/capability_service_pb";
 import {
   formatMoney,
@@ -15,7 +15,7 @@ import {
 } from "@/lib/format/money";
 
 /**
- * A capability's budget lease (CapabilityService.Lease): budget and requests
+ * A capability's budget lease (CapabilityService.LeaseCapability): budget and requests
  * it holds of its chain in advance, so its charges stop at the lease rather
  * than locking every ancestor and the tenant.
  */
@@ -56,7 +56,7 @@ export function leaseRequestOf(
   form: LeaseForm,
 ):
   | {
-      request: MessageInitShape<typeof CapabilityServiceLeaseRequestSchema>;
+      request: MessageInitShape<typeof LeaseCapabilityRequestSchema>;
       error?: undefined;
     }
   | { error: string } {

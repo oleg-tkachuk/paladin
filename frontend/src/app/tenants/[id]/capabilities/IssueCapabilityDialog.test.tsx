@@ -11,9 +11,9 @@ const h = vi.hoisted(() => ({
 vi.mock("@/lib/connect/client", () => ({
   collectionClient: { listCollections: h.listCollections },
   capabilityClient: {
-    issue: h.issue,
+    issueCapability: h.issue,
     listOperationGrants: h.listOperationGrants,
-    getDefaults: h.getDefaults,
+    getCapabilityDefaults: h.getDefaults,
   },
 }));
 vi.mock("@/components/ui/Notification", () => ({

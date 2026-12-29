@@ -21,7 +21,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/components/layout/PageHeader", () => ({ PageHeader: () => null }));
 vi.mock("@/lib/connect/client", () => ({
-  capabilityClient: { list: h.list },
+  capabilityClient: { listCapabilities: h.list },
   tenantClient: { listTenants: h.tenants },
 }));
 

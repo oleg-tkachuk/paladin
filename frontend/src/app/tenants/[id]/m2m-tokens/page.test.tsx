@@ -24,12 +24,12 @@ const h = vi.hoisted(() => ({
 vi.mock("@/lib/connect/client", () => ({
   apiTokenClient: {
     // The message always carries its lists, empty ones included.
-    list: async (...args: unknown[]) => ({
+    listAPITokens: async (...args: unknown[]) => ({
       usage: [],
       ...(await h.list(...args)),
     }),
-    create: h.create,
-    revoke: h.revoke,
+    createAPIToken: h.create,
+    revokeAPIToken: h.revoke,
   },
 }));
 vi.mock("../tenant-context", () => ({
@@ -95,7 +95,7 @@ describe("M2MTokensPage", () => {
     expect(h.create).not.toHaveBeenCalled();
   });
 
-  it("calls apiTokenClient.create when a name is provided", async () => {
+  it("calls apiTokenClient.createAPIToken when a name is provided", async () => {
     // Reject so the reveal panel render is skipped; we only assert the submit
     // wires through to the client.
     h.create.mockRejectedValue(new Error("boom"));

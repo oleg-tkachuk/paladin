@@ -26,7 +26,7 @@ type BiscuitRevoker interface {
 }
 
 // WithBiscuitCopies wires RevokeBiscuit. Without it the RPC answers
-// Unavailable, as GetUsage does without a usage store.
+// Unavailable, as GetCapabilityUsage does without a usage store.
 func (h *Handler) WithBiscuitCopies(copier BiscuitCopier, copies BiscuitRevoker) *Handler {
 	h.copier, h.copies = copier, copies
 	return h
@@ -36,7 +36,7 @@ func (h *Handler) WithBiscuitCopies(copier BiscuitCopier, copies BiscuitRevoker)
 // permission as Revoke, scoped the same way: a caller confined to its own
 // tenant cannot revoke a copy of another tenant's capability, and learns
 // nothing about it either.
-func (h *Handler) RevokeBiscuit(ctx context.Context, req *adminv1.CapabilityServiceRevokeBiscuitRequest) (*adminv1.CapabilityServiceRevokeBiscuitResponse, error) {
+func (h *Handler) RevokeBiscuit(ctx context.Context, req *adminv1.RevokeBiscuitRequest) (*adminv1.RevokeBiscuitResponse, error) {
 	caller, err := h.authorize(ctx, cedar.ActionRevokeCapability)
 	if err != nil {
 		return nil, err
@@ -64,7 +64,7 @@ func (h *Handler) RevokeBiscuit(ctx context.Context, req *adminv1.CapabilityServ
 		return nil, h.answer("revoke biscuit", err, recordExceptions)
 	}
 	stashCapabilityInScope(ctx, c.CapabilityID())
-	return &adminv1.CapabilityServiceRevokeBiscuitResponse{
+	return &adminv1.RevokeBiscuitResponse{
 		CapabilityId:   c.CapabilityID().String(),
 		AlreadyRevoked: res.AlreadyRevoked,
 		Revocation:     biscuitRevocationToProto(res.Revocation),

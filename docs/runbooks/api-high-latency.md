@@ -52,7 +52,7 @@ millisecond. The series exist only with `otel.enabled: true`
      elsewhere.
    - A tenant with a ceiling: stripes do not apply. The client that charges
      in parallel takes a budget lease per capability
-     (`CapabilityService.Lease`, needs `capability.budget_leases`); a charge
+     (`CapabilityService.LeaseCapability`, needs `capability.budget_leases`); a charge
      under a lease locks none of the tenant's rows. On the dev cluster, 32
      parallel charges on a capped tenant ran at about 300/s through the
      tenant's row and about 2 800/s under leases.

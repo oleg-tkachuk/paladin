@@ -43,7 +43,7 @@ func TestRevokeReleasesTheCapabilitysHolds(t *testing.T) {
 			store := &lookupStore{recordingStore: recordingStore{fakeStore: fakeStore{cap: &target}, revokeResult: tc.result}}
 			holds := &fakeHoldReleaser{}
 			h := mkHandler(t, store, nil, &allowAuthorizer{}).WithHoldRelease(holds)
-			if _, err := h.Revoke(withSlot(tc.caller), &adminv1.CapabilityServiceRevokeRequest{Id: target.ID.String()}); err != nil {
+			if _, err := h.RevokeCapability(withSlot(tc.caller), &adminv1.RevokeCapabilityRequest{Id: target.ID.String()}); err != nil {
 				t.Fatalf("Revoke: %v", err)
 			}
 			if len(holds.capabilities) != 1 || holds.capabilities[0] != target.ID || holds.tenants[0] != owner {
@@ -59,7 +59,7 @@ func TestRevokeHoldReleaseFailures(t *testing.T) {
 	errStore := errors.New("pgstore: connection refused")
 	holds := &fakeHoldReleaser{err: errStore}
 	h := mkHandler(t, &recordingStore{}, nil, &allowAuthorizer{}).WithHoldRelease(holds)
-	if _, err := h.Revoke(adminCtx(), &adminv1.CapabilityServiceRevokeRequest{Id: uuid.New().String()}); !errors.Is(err, errStore) {
+	if _, err := h.RevokeCapability(adminCtx(), &adminv1.RevokeCapabilityRequest{Id: uuid.New().String()}); !errors.Is(err, errStore) {
 		t.Errorf("release failing: err = %v, want it", err)
 	}
 
@@ -69,7 +69,7 @@ func TestRevokeHoldReleaseFailures(t *testing.T) {
 	}
 	for name, h := range cases {
 		holds := &fakeHoldReleaser{}
-		if _, err := h.WithHoldRelease(holds).Revoke(adminCtx(), &adminv1.CapabilityServiceRevokeRequest{Id: uuid.New().String()}); connect.CodeOf(err) == 0 {
+		if _, err := h.WithHoldRelease(holds).RevokeCapability(adminCtx(), &adminv1.RevokeCapabilityRequest{Id: uuid.New().String()}); connect.CodeOf(err) == 0 {
 			t.Errorf("%s: no error", name)
 		}
 		if len(holds.capabilities) != 0 {
@@ -94,7 +94,7 @@ func TestRevokeGoesThroughTheRevoker(t *testing.T) {
 	store := &lookupStore{recordingStore: recordingStore{fakeStore: fakeStore{cap: &target}}}
 	revoker := &fakeRevoker{}
 	h := mkHandler(t, store, nil, &allowAuthorizer{}).WithRevoker(revoker)
-	if _, err := h.Revoke(withSlot(callerCtx(owner)), &adminv1.CapabilityServiceRevokeRequest{Id: target.ID.String()}); err != nil {
+	if _, err := h.RevokeCapability(withSlot(callerCtx(owner)), &adminv1.RevokeCapabilityRequest{Id: target.ID.String()}); err != nil {
 		t.Fatalf("Revoke: %v", err)
 	}
 	if len(revoker.revoked) != 1 || revoker.revoked[0] != target.ID {

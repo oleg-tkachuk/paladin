@@ -56,7 +56,7 @@ def _issue(
     ops: list[str] | None = None,
     prefixes: list[str] | None = None,
     max_requests: int = 0,
-) -> pb.CapabilityServiceIssueResponse:
+) -> pb.IssueCapabilityResponse:
     caveats = pb.CapabilityCaveats(
         ops=ops or list(_DEFAULT_OPS),
         resource_prefixes=prefixes or [],
@@ -67,8 +67,8 @@ def _issue(
     else:
         caveats.unlimited_requests = True
     admin = fake.connect(bearer_token=fake.issue_bearer_token(fake.tenant)).admin.capability
-    return admin.issue(
-        pb.CapabilityServiceIssueRequest(
+    return admin.issue_capability(
+        pb.IssueCapabilityRequest(
             subject=pb.CapabilityPrincipal(
                 kind=pb.PRINCIPAL_KIND_AGENT, tenant_id=fake.tenant, subject="agent:worker"
             ),
@@ -164,7 +164,7 @@ def test_a_copy_stops_with_its_capability(strict: FakePaladin) -> None:
     resp = _issue(strict, ops=[str(Op.GET)])
     copy = strict.connect(capability=attenuate(biscuit_of(resp), ops=[Op.GET]))
     admin = strict.connect(bearer_token=strict.issue_bearer_token(strict.tenant)).admin.capability
-    admin.revoke(pb.CapabilityServiceRevokeRequest(id=resp.capability.id))
+    admin.revoke_capability(pb.RevokeCapabilityRequest(id=resp.capability.id))
     with pytest.raises(ConnectError) as err:
         _get(copy, obj.name)()
     assert err.value.code == Code.UNAUTHENTICATED
@@ -188,8 +188,8 @@ def test_a_copy_cannot_delegate(strict: FakePaladin) -> None:
     )
     copy = attenuate(biscuit_of(resp), ops=[Op.GET, Op.SHARE])
     with pytest.raises(ConnectError) as err:
-        strict.connect(capability=copy).admin.capability.delegate(
-            pb.CapabilityServiceDelegateRequest(parent_id=resp.capability.id)
+        strict.connect(capability=copy).admin.capability.delegate_capability(
+            pb.DelegateCapabilityRequest(parent_id=resp.capability.id)
         )
     assert err.value.code == Code.FAILED_PRECONDITION
 

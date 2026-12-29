@@ -13,7 +13,7 @@ vi.mock("@/context/AuthContext", () => ({
 }));
 vi.mock("@/lib/connect/client", () => ({
   adminSystemClient: { listPlatformStatsTenants: h.listPlatformStatsTenants },
-  tenantBudgetClient: { summarize: h.summarize },
+  tenantBudgetClient: { summarizeTenantBudgets: h.summarize },
 }));
 
 import { PlatformStatsSignal } from "@/gen/paladin/admin/v1/system_service_pb";

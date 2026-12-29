@@ -33,7 +33,7 @@ func (p Plane) Audience() string {
 
 // PlaneNames is planes as a capability's audience spells them:
 //
-//	req := &adminv1.CapabilityServiceIssueRequest{Audience: paladin.PlaneNames(paladin.PlaneData)}
+//	req := &adminv1.IssueCapabilityRequest{Audience: paladin.PlaneNames(paladin.PlaneData)}
 func PlaneNames(planes ...Plane) []string {
 	names := make([]string, len(planes))
 	for i, p := range planes {

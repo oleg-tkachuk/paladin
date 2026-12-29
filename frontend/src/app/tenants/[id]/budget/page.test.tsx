@@ -19,8 +19,8 @@ vi.mock("@/context/AuthContext", () => ({
 }));
 vi.mock("@/lib/connect/client", () => ({
   tenantBudgetClient: {
-    get: h.get,
-    set: h.set,
+    getTenantBudget: h.get,
+    setTenantBudget: h.set,
     listReservations: h.listReservations,
   },
   // The platform's currency (capability.currency) is EUR here, so a form

@@ -28,7 +28,7 @@ import type { Message } from "@bufbuild/protobuf";
 export const file_paladin_admin_v1_tenant_budget_service: GenFile =
   /*@__PURE__*/
   fileDesc(
-    "CixwYWxhZGluL2FkbWluL3YxL3RlbmFudF9idWRnZXRfc2VydmljZS5wcm90bxIQcGFsYWRpbi5hZG1pbi52MSKpBAoMVGVuYW50QnVkZ2V0EhsKCXRlbmFudF9pZBgBIAEoCUIIukgFcgOwAQESGAoQcmVzb3VyY2VfdmVyc2lvbhgIIAEoCRI1CgxwZXJpb2Rfc3RhcnQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSMwoKcGVyaW9kX2VuZBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxIzCgp1cGRhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEi0KCm1heF9idWRnZXQYCyABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDSAASQgoQdW5saW1pdGVkX2J1ZGdldBgNIAEoCzIhLnBhbGFkaW4uYWRtaW4udjEuVW5saW1pdGVkQnVkZ2V0QgPgQQNIABImCgVzcGVudBgMIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSKQoIcmVzZXJ2ZWQYDiABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDQhAKDmJ1ZGdldF9jZWlsaW5nSgQIAhADSgQIAxAESgQIBxAISgQICRAKSgQIChALUhFtYXhfYnVkZ2V0X2Ftb3VudFIMc3BlbnRfYW1vdW50Ugl1bml0X2NvZGVSEW1heF9idWRnZXRfbWljcm9zUgxzcGVudF9taWNyb3MiPAodVGVuYW50QnVkZ2V0U2VydmljZUdldFJlcXVlc3QSGwoJdGVuYW50X2lkGAEgASgJQgi6SAVyA7ABASJQCh5UZW5hbnRCdWRnZXRTZXJ2aWNlR2V0UmVzcG9uc2USLgoGYnVkZ2V0GAEgASgLMh4ucGFsYWRpbi5hZG1pbi52MS5UZW5hbnRCdWRnZXQigQQKHVRlbmFudEJ1ZGdldFNlcnZpY2VTZXRSZXF1ZXN0EhsKCXRlbmFudF9pZBgBIAEoCUIIukgFcgOwAQESJAoQcmVzb3VyY2VfdmVyc2lvbhgGIAEoCUIKukgHcgUQARj/ARITCgtyZXNldF9zcGVuZBgDIAEoCBIuCgpwZXJpb2RfZW5kGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBLDAQoKbWF4X2J1ZGdldBgIIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QpgBukiUAboBkAEKEm1vbmV5Lm5vbl9uZWdhdGl2ZRI7YW4gYW1vdW50IGlzIG5vdCBuZWdhdGl2ZSwgYW5kIGl0cyBuYW5vcyBhcmUgMCB0byA5OTk5OTk5OTkaPXRoaXMudW5pdHMgPj0gMCAmJiB0aGlzLm5hbm9zID49IDAgJiYgdGhpcy5uYW5vcyA8PSA5OTk5OTk5OTlIABI9ChB1bmxpbWl0ZWRfYnVkZ2V0GAkgASgLMiEucGFsYWRpbi5hZG1pbi52MS5VbmxpbWl0ZWRCdWRnZXRIAEIQCg5idWRnZXRfY2VpbGluZ0oECAIQA0oECAUQBkoECAcQCFIRbWF4X2J1ZGdldF9hbW91bnRSCXVuaXRfY29kZVIRbWF4X2J1ZGdldF9taWNyb3MiUAoeVGVuYW50QnVkZ2V0U2VydmljZVNldFJlc3BvbnNlEi4KBmJ1ZGdldBgBIAEoCzIeLnBhbGFkaW4uYWRtaW4udjEuVGVuYW50QnVkZ2V0IpUBChNUZW5hbnRCdWRnZXRTdW1tYXJ5EhEKCXRlbmFudF9pZBgBIAEoCRIMCgRzbHVnGAIgASgJEhQKDGRpc3BsYXlfbmFtZRgDIAEoCRIuCgZidWRnZXQYBCABKAsyHi5wYWxhZGluLmFkbWluLnYxLlRlbmFudEJ1ZGdldBIXCg91dGlsaXNhdGlvbl9wY3QYBSABKAEiwAEKI1RlbmFudEJ1ZGdldFNlcnZpY2VTdW1tYXJpemVSZXF1ZXN0Ei4KDXRocmVzaG9sZF9wY3QYASABKAFCF7pIFBISGQAAAAAAAFlAKQAAAAAAAAAAEhYKDnVubGltaXRlZF9vbmx5GAIgASgIEhgKEGV4Y2x1ZGVfaW5hY3RpdmUYAyABKAgSGQoFbGltaXQYBCABKAVCCrpIBxoFGPQDKAASHAoKcGFnZV90b2tlbhgFIAEoCUIIukgFcgMYgEAieQokVGVuYW50QnVkZ2V0U2VydmljZVN1bW1hcml6ZVJlc3BvbnNlEjgKCXN1bW1hcmllcxgBIAMoCzIlLnBhbGFkaW4uYWRtaW4udjEuVGVuYW50QnVkZ2V0U3VtbWFyeRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkigwEKKlRlbmFudEJ1ZGdldFNlcnZpY2VMaXN0UmVzZXJ2YXRpb25zUmVxdWVzdBIbCgl0ZW5hbnRfaWQYASABKAlCCLpIBXIDsAEBEhoKCXBhZ2Vfc2l6ZRgCIAEoBUIHukgEGgIoABIcCgpwYWdlX3Rva2VuGAMgASgJQgi6SAVyAxiAQCKBAQorVGVuYW50QnVkZ2V0U2VydmljZUxpc3RSZXNlcnZhdGlvbnNSZXNwb25zZRI5CgxyZXNlcnZhdGlvbnMYASADKAsyIy5wYWxhZGluLmFkbWluLnYxLlRlbmFudFJlc2VydmF0aW9uEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSLDAQoRVGVuYW50UmVzZXJ2YXRpb24SDwoCaWQYASABKAlCA+BBAxIaCg1jYXBhYmlsaXR5X2lkGAIgASgJQgPgQQMSJwoGYW1vdW50GAMgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAxIPCgJvcBgEIAEoCUID4EEDEhIKBWFjdG9yGAUgASgJQgPgQQMSMwoKZXhwaXJlc19hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAzKLBAoTVGVuYW50QnVkZ2V0U2VydmljZRJtCgNHZXQSLy5wYWxhZGluLmFkbWluLnYxLlRlbmFudEJ1ZGdldFNlcnZpY2VHZXRSZXF1ZXN0GjAucGFsYWRpbi5hZG1pbi52MS5UZW5hbnRCdWRnZXRTZXJ2aWNlR2V0UmVzcG9uc2UiA5ACARJtCgNTZXQSLy5wYWxhZGluLmFkbWluLnYxLlRlbmFudEJ1ZGdldFNlcnZpY2VTZXRSZXF1ZXN0GjAucGFsYWRpbi5hZG1pbi52MS5UZW5hbnRCdWRnZXRTZXJ2aWNlU2V0UmVzcG9uc2UiA5ACAhJ/CglTdW1tYXJpemUSNS5wYWxhZGluLmFkbWluLnYxLlRlbmFudEJ1ZGdldFNlcnZpY2VTdW1tYXJpemVSZXF1ZXN0GjYucGFsYWRpbi5hZG1pbi52MS5UZW5hbnRCdWRnZXRTZXJ2aWNlU3VtbWFyaXplUmVzcG9uc2UiA5ACARKUAQoQTGlzdFJlc2VydmF0aW9ucxI8LnBhbGFkaW4uYWRtaW4udjEuVGVuYW50QnVkZ2V0U2VydmljZUxpc3RSZXNlcnZhdGlvbnNSZXF1ZXN0Gj0ucGFsYWRpbi5hZG1pbi52MS5UZW5hbnRCdWRnZXRTZXJ2aWNlTGlzdFJlc2VydmF0aW9uc1Jlc3BvbnNlIgOQAgFCTFpKZ2l0aHViLmNvbS9vbGVnLXRrYWNodWsvcGFsYWRpbi9zZGsvZ28vZ2VuL3BhbGFkaW4vYWRtaW4vdjE7cGFsYWRpbmFkbWludjFiBnByb3RvMw",
+    "CixwYWxhZGluL2FkbWluL3YxL3RlbmFudF9idWRnZXRfc2VydmljZS5wcm90bxIQcGFsYWRpbi5hZG1pbi52MSKpBAoMVGVuYW50QnVkZ2V0EhsKCXRlbmFudF9pZBgBIAEoCUIIukgFcgOwAQESGAoQcmVzb3VyY2VfdmVyc2lvbhgIIAEoCRI1CgxwZXJpb2Rfc3RhcnQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSMwoKcGVyaW9kX2VuZBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxIzCgp1cGRhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEi0KCm1heF9idWRnZXQYCyABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDSAASQgoQdW5saW1pdGVkX2J1ZGdldBgNIAEoCzIhLnBhbGFkaW4uYWRtaW4udjEuVW5saW1pdGVkQnVkZ2V0QgPgQQNIABImCgVzcGVudBgMIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSKQoIcmVzZXJ2ZWQYDiABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDQhAKDmJ1ZGdldF9jZWlsaW5nSgQIAhADSgQIAxAESgQIBxAISgQICRAKSgQIChALUhFtYXhfYnVkZ2V0X2Ftb3VudFIMc3BlbnRfYW1vdW50Ugl1bml0X2NvZGVSEW1heF9idWRnZXRfbWljcm9zUgxzcGVudF9taWNyb3MiNQoWR2V0VGVuYW50QnVkZ2V0UmVxdWVzdBIbCgl0ZW5hbnRfaWQYASABKAlCCLpIBXIDsAEBIkkKF0dldFRlbmFudEJ1ZGdldFJlc3BvbnNlEi4KBmJ1ZGdldBgBIAEoCzIeLnBhbGFkaW4uYWRtaW4udjEuVGVuYW50QnVkZ2V0IvoDChZTZXRUZW5hbnRCdWRnZXRSZXF1ZXN0EhsKCXRlbmFudF9pZBgBIAEoCUIIukgFcgOwAQESJAoQcmVzb3VyY2VfdmVyc2lvbhgGIAEoCUIKukgHcgUQARj/ARITCgtyZXNldF9zcGVuZBgDIAEoCBIuCgpwZXJpb2RfZW5kGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBLDAQoKbWF4X2J1ZGdldBgIIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QpgBukiUAboBkAEKEm1vbmV5Lm5vbl9uZWdhdGl2ZRI7YW4gYW1vdW50IGlzIG5vdCBuZWdhdGl2ZSwgYW5kIGl0cyBuYW5vcyBhcmUgMCB0byA5OTk5OTk5OTkaPXRoaXMudW5pdHMgPj0gMCAmJiB0aGlzLm5hbm9zID49IDAgJiYgdGhpcy5uYW5vcyA8PSA5OTk5OTk5OTlIABI9ChB1bmxpbWl0ZWRfYnVkZ2V0GAkgASgLMiEucGFsYWRpbi5hZG1pbi52MS5VbmxpbWl0ZWRCdWRnZXRIAEIQCg5idWRnZXRfY2VpbGluZ0oECAIQA0oECAUQBkoECAcQCFIRbWF4X2J1ZGdldF9hbW91bnRSCXVuaXRfY29kZVIRbWF4X2J1ZGdldF9taWNyb3MiSQoXU2V0VGVuYW50QnVkZ2V0UmVzcG9uc2USLgoGYnVkZ2V0GAEgASgLMh4ucGFsYWRpbi5hZG1pbi52MS5UZW5hbnRCdWRnZXQilQEKE1RlbmFudEJ1ZGdldFN1bW1hcnkSEQoJdGVuYW50X2lkGAEgASgJEgwKBHNsdWcYAiABKAkSFAoMZGlzcGxheV9uYW1lGAMgASgJEi4KBmJ1ZGdldBgEIAEoCzIeLnBhbGFkaW4uYWRtaW4udjEuVGVuYW50QnVkZ2V0EhcKD3V0aWxpc2F0aW9uX3BjdBgFIAEoASK6AQodU3VtbWFyaXplVGVuYW50QnVkZ2V0c1JlcXVlc3QSLgoNdGhyZXNob2xkX3BjdBgBIAEoAUIXukgUEhIZAAAAAAAAWUApAAAAAAAAAAASFgoOdW5saW1pdGVkX29ubHkYAiABKAgSGAoQZXhjbHVkZV9pbmFjdGl2ZRgDIAEoCBIZCgVsaW1pdBgEIAEoBUIKukgHGgUY9AMoABIcCgpwYWdlX3Rva2VuGAUgASgJQgi6SAVyAxiAQCJzCh5TdW1tYXJpemVUZW5hbnRCdWRnZXRzUmVzcG9uc2USOAoJc3VtbWFyaWVzGAEgAygLMiUucGFsYWRpbi5hZG1pbi52MS5UZW5hbnRCdWRnZXRTdW1tYXJ5EhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSJwChdMaXN0UmVzZXJ2YXRpb25zUmVxdWVzdBIbCgl0ZW5hbnRfaWQYASABKAlCCLpIBXIDsAEBEhoKCXBhZ2Vfc2l6ZRgCIAEoBUIHukgEGgIoABIcCgpwYWdlX3Rva2VuGAMgASgJQgi6SAVyAxiAQCJuChhMaXN0UmVzZXJ2YXRpb25zUmVzcG9uc2USOQoMcmVzZXJ2YXRpb25zGAEgAygLMiMucGFsYWRpbi5hZG1pbi52MS5UZW5hbnRSZXNlcnZhdGlvbhIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiwwEKEVRlbmFudFJlc2VydmF0aW9uEg8KAmlkGAEgASgJQgPgQQMSGgoNY2FwYWJpbGl0eV9pZBgCIAEoCUID4EEDEicKBmFtb3VudBgDIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSDwoCb3AYBCABKAlCA+BBAxISCgVhY3RvchgFIAEoCUID4EEDEjMKCmV4cGlyZXNfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMy4gMKE1RlbmFudEJ1ZGdldFNlcnZpY2USawoPR2V0VGVuYW50QnVkZ2V0EigucGFsYWRpbi5hZG1pbi52MS5HZXRUZW5hbnRCdWRnZXRSZXF1ZXN0GikucGFsYWRpbi5hZG1pbi52MS5HZXRUZW5hbnRCdWRnZXRSZXNwb25zZSIDkAIBEmsKD1NldFRlbmFudEJ1ZGdldBIoLnBhbGFkaW4uYWRtaW4udjEuU2V0VGVuYW50QnVkZ2V0UmVxdWVzdBopLnBhbGFkaW4uYWRtaW4udjEuU2V0VGVuYW50QnVkZ2V0UmVzcG9uc2UiA5ACAhKAAQoWU3VtbWFyaXplVGVuYW50QnVkZ2V0cxIvLnBhbGFkaW4uYWRtaW4udjEuU3VtbWFyaXplVGVuYW50QnVkZ2V0c1JlcXVlc3QaMC5wYWxhZGluLmFkbWluLnYxLlN1bW1hcml6ZVRlbmFudEJ1ZGdldHNSZXNwb25zZSIDkAIBEm4KEExpc3RSZXNlcnZhdGlvbnMSKS5wYWxhZGluLmFkbWluLnYxLkxpc3RSZXNlcnZhdGlvbnNSZXF1ZXN0GioucGFsYWRpbi5hZG1pbi52MS5MaXN0UmVzZXJ2YXRpb25zUmVzcG9uc2UiA5ACAUJMWkpnaXRodWIuY29tL29sZWctdGthY2h1ay9wYWxhZGluL3Nkay9nby9nZW4vcGFsYWRpbi9hZG1pbi92MTtwYWxhZGluYWRtaW52MWIGcHJvdG8z",
     [
       file_buf_validate_validate,
       file_google_protobuf_timestamp,
@@ -51,7 +51,7 @@ export type TenantBudget = Message<"paladin.admin.v1.TenantBudget"> & {
   tenantId: string;
 
   /**
-   * OCC token for Set. Empty means the row has never been written.
+   * OCC token for SetTenantBudget. Empty means the row has never been written.
    *
    * @generated from field: string resource_version = 8;
    */
@@ -129,10 +129,10 @@ export const TenantBudgetSchema: GenMessage<TenantBudget> =
   messageDesc(file_paladin_admin_v1_tenant_budget_service, 0);
 
 /**
- * @generated from message paladin.admin.v1.TenantBudgetServiceGetRequest
+ * @generated from message paladin.admin.v1.GetTenantBudgetRequest
  */
-export type TenantBudgetServiceGetRequest =
-  Message<"paladin.admin.v1.TenantBudgetServiceGetRequest"> & {
+export type GetTenantBudgetRequest =
+  Message<"paladin.admin.v1.GetTenantBudgetRequest"> & {
     /**
      * @generated from field: string tenant_id = 1;
      */
@@ -140,18 +140,18 @@ export type TenantBudgetServiceGetRequest =
   };
 
 /**
- * Describes the message paladin.admin.v1.TenantBudgetServiceGetRequest.
- * Use `create(TenantBudgetServiceGetRequestSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.GetTenantBudgetRequest.
+ * Use `create(GetTenantBudgetRequestSchema)` to create a new message.
  */
-export const TenantBudgetServiceGetRequestSchema: GenMessage<TenantBudgetServiceGetRequest> =
+export const GetTenantBudgetRequestSchema: GenMessage<GetTenantBudgetRequest> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_tenant_budget_service, 1);
 
 /**
- * @generated from message paladin.admin.v1.TenantBudgetServiceGetResponse
+ * @generated from message paladin.admin.v1.GetTenantBudgetResponse
  */
-export type TenantBudgetServiceGetResponse =
-  Message<"paladin.admin.v1.TenantBudgetServiceGetResponse"> & {
+export type GetTenantBudgetResponse =
+  Message<"paladin.admin.v1.GetTenantBudgetResponse"> & {
     /**
      * @generated from field: paladin.admin.v1.TenantBudget budget = 1;
      */
@@ -159,18 +159,18 @@ export type TenantBudgetServiceGetResponse =
   };
 
 /**
- * Describes the message paladin.admin.v1.TenantBudgetServiceGetResponse.
- * Use `create(TenantBudgetServiceGetResponseSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.GetTenantBudgetResponse.
+ * Use `create(GetTenantBudgetResponseSchema)` to create a new message.
  */
-export const TenantBudgetServiceGetResponseSchema: GenMessage<TenantBudgetServiceGetResponse> =
+export const GetTenantBudgetResponseSchema: GenMessage<GetTenantBudgetResponse> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_tenant_budget_service, 2);
 
 /**
- * @generated from message paladin.admin.v1.TenantBudgetServiceSetRequest
+ * @generated from message paladin.admin.v1.SetTenantBudgetRequest
  */
-export type TenantBudgetServiceSetRequest =
-  Message<"paladin.admin.v1.TenantBudgetServiceSetRequest"> & {
+export type SetTenantBudgetRequest =
+  Message<"paladin.admin.v1.SetTenantBudgetRequest"> & {
     /**
      * @generated from field: string tenant_id = 1;
      */
@@ -179,7 +179,7 @@ export type TenantBudgetServiceSetRequest =
     /**
      * OCC, required. Two operators editing the same cap used to race with
      *   last-write-wins and neither was told; the loser's change vanished while
-     *   its UI reported success. Pass the version from a prior Get; "0" asserts
+     *   its UI reported success. Pass the version from a prior GetTenantBudget; "0" asserts
      *   no budget row exists yet, and is itself a conflict if one does.
      *
      * @generated from field: string resource_version = 6;
@@ -209,7 +209,7 @@ export type TenantBudgetServiceSetRequest =
      * 4217's code for "no currency", for metering that is not money. Required:
      * a request that sets neither arm is refused.
      *
-     * @generated from oneof paladin.admin.v1.TenantBudgetServiceSetRequest.budget_ceiling
+     * @generated from oneof paladin.admin.v1.SetTenantBudgetRequest.budget_ceiling
      */
     budgetCeiling:
       | {
@@ -236,18 +236,18 @@ export type TenantBudgetServiceSetRequest =
   };
 
 /**
- * Describes the message paladin.admin.v1.TenantBudgetServiceSetRequest.
- * Use `create(TenantBudgetServiceSetRequestSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.SetTenantBudgetRequest.
+ * Use `create(SetTenantBudgetRequestSchema)` to create a new message.
  */
-export const TenantBudgetServiceSetRequestSchema: GenMessage<TenantBudgetServiceSetRequest> =
+export const SetTenantBudgetRequestSchema: GenMessage<SetTenantBudgetRequest> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_tenant_budget_service, 3);
 
 /**
- * @generated from message paladin.admin.v1.TenantBudgetServiceSetResponse
+ * @generated from message paladin.admin.v1.SetTenantBudgetResponse
  */
-export type TenantBudgetServiceSetResponse =
-  Message<"paladin.admin.v1.TenantBudgetServiceSetResponse"> & {
+export type SetTenantBudgetResponse =
+  Message<"paladin.admin.v1.SetTenantBudgetResponse"> & {
     /**
      * @generated from field: paladin.admin.v1.TenantBudget budget = 1;
      */
@@ -255,10 +255,10 @@ export type TenantBudgetServiceSetResponse =
   };
 
 /**
- * Describes the message paladin.admin.v1.TenantBudgetServiceSetResponse.
- * Use `create(TenantBudgetServiceSetResponseSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.SetTenantBudgetResponse.
+ * Use `create(SetTenantBudgetResponseSchema)` to create a new message.
  */
-export const TenantBudgetServiceSetResponseSchema: GenMessage<TenantBudgetServiceSetResponse> =
+export const SetTenantBudgetResponseSchema: GenMessage<SetTenantBudgetResponse> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_tenant_budget_service, 4);
 
@@ -309,10 +309,10 @@ export const TenantBudgetSummarySchema: GenMessage<TenantBudgetSummary> =
   messageDesc(file_paladin_admin_v1_tenant_budget_service, 5);
 
 /**
- * @generated from message paladin.admin.v1.TenantBudgetServiceSummarizeRequest
+ * @generated from message paladin.admin.v1.SummarizeTenantBudgetsRequest
  */
-export type TenantBudgetServiceSummarizeRequest =
-  Message<"paladin.admin.v1.TenantBudgetServiceSummarizeRequest"> & {
+export type SummarizeTenantBudgetsRequest =
+  Message<"paladin.admin.v1.SummarizeTenantBudgetsRequest"> & {
     /**
      * threshold_pct — include rows whose utilisation_pct >= threshold.
      * 0 = no threshold (return everything matching the other filters).
@@ -358,18 +358,18 @@ export type TenantBudgetServiceSummarizeRequest =
   };
 
 /**
- * Describes the message paladin.admin.v1.TenantBudgetServiceSummarizeRequest.
- * Use `create(TenantBudgetServiceSummarizeRequestSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.SummarizeTenantBudgetsRequest.
+ * Use `create(SummarizeTenantBudgetsRequestSchema)` to create a new message.
  */
-export const TenantBudgetServiceSummarizeRequestSchema: GenMessage<TenantBudgetServiceSummarizeRequest> =
+export const SummarizeTenantBudgetsRequestSchema: GenMessage<SummarizeTenantBudgetsRequest> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_tenant_budget_service, 6);
 
 /**
- * @generated from message paladin.admin.v1.TenantBudgetServiceSummarizeResponse
+ * @generated from message paladin.admin.v1.SummarizeTenantBudgetsResponse
  */
-export type TenantBudgetServiceSummarizeResponse =
-  Message<"paladin.admin.v1.TenantBudgetServiceSummarizeResponse"> & {
+export type SummarizeTenantBudgetsResponse =
+  Message<"paladin.admin.v1.SummarizeTenantBudgetsResponse"> & {
     /**
      * @generated from field: repeated paladin.admin.v1.TenantBudgetSummary summaries = 1;
      */
@@ -384,18 +384,18 @@ export type TenantBudgetServiceSummarizeResponse =
   };
 
 /**
- * Describes the message paladin.admin.v1.TenantBudgetServiceSummarizeResponse.
- * Use `create(TenantBudgetServiceSummarizeResponseSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.SummarizeTenantBudgetsResponse.
+ * Use `create(SummarizeTenantBudgetsResponseSchema)` to create a new message.
  */
-export const TenantBudgetServiceSummarizeResponseSchema: GenMessage<TenantBudgetServiceSummarizeResponse> =
+export const SummarizeTenantBudgetsResponseSchema: GenMessage<SummarizeTenantBudgetsResponse> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_tenant_budget_service, 7);
 
 /**
- * @generated from message paladin.admin.v1.TenantBudgetServiceListReservationsRequest
+ * @generated from message paladin.admin.v1.ListReservationsRequest
  */
-export type TenantBudgetServiceListReservationsRequest =
-  Message<"paladin.admin.v1.TenantBudgetServiceListReservationsRequest"> & {
+export type ListReservationsRequest =
+  Message<"paladin.admin.v1.ListReservationsRequest"> & {
     /**
      * @generated from field: string tenant_id = 1;
      */
@@ -418,18 +418,18 @@ export type TenantBudgetServiceListReservationsRequest =
   };
 
 /**
- * Describes the message paladin.admin.v1.TenantBudgetServiceListReservationsRequest.
- * Use `create(TenantBudgetServiceListReservationsRequestSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.ListReservationsRequest.
+ * Use `create(ListReservationsRequestSchema)` to create a new message.
  */
-export const TenantBudgetServiceListReservationsRequestSchema: GenMessage<TenantBudgetServiceListReservationsRequest> =
+export const ListReservationsRequestSchema: GenMessage<ListReservationsRequest> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_tenant_budget_service, 8);
 
 /**
- * @generated from message paladin.admin.v1.TenantBudgetServiceListReservationsResponse
+ * @generated from message paladin.admin.v1.ListReservationsResponse
  */
-export type TenantBudgetServiceListReservationsResponse =
-  Message<"paladin.admin.v1.TenantBudgetServiceListReservationsResponse"> & {
+export type ListReservationsResponse =
+  Message<"paladin.admin.v1.ListReservationsResponse"> & {
     /**
      * @generated from field: repeated paladin.admin.v1.TenantReservation reservations = 1;
      */
@@ -444,10 +444,10 @@ export type TenantBudgetServiceListReservationsResponse =
   };
 
 /**
- * Describes the message paladin.admin.v1.TenantBudgetServiceListReservationsResponse.
- * Use `create(TenantBudgetServiceListReservationsResponseSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.ListReservationsResponse.
+ * Use `create(ListReservationsResponseSchema)` to create a new message.
  */
-export const TenantBudgetServiceListReservationsResponseSchema: GenMessage<TenantBudgetServiceListReservationsResponse> =
+export const ListReservationsResponseSchema: GenMessage<ListReservationsResponse> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_tenant_budget_service, 9);
 
@@ -512,10 +512,6 @@ export const TenantReservationSchema: GenMessage<TenantReservation> =
  * `001_initial_schema.sql`). Distinct from QuotaService — quotas are bytes /
  * object counts; budgets are capability-spend dollars.
  *
- * Naming: methods carry the `TenantBudgetService` prefix on their
- * request types to satisfy buf STANDARD lint when bare verbs (Get /
- * Set / Reset) collide with other admin services.
- *
  * Authorization: platform-admin / tenant-admin only. The capability
  * path that emits charges goes through the regular Cedar gate; this
  * service is the operator surface for setting / inspecting the cap.
@@ -524,31 +520,31 @@ export const TenantReservationSchema: GenMessage<TenantReservation> =
  */
 export const TenantBudgetService: GenService<{
   /**
-   * Get returns the current snapshot for a tenant. Returns NOT_FOUND
-   * when the tenant has never had a budget configured AND has never
+   * GetTenantBudget returns the current snapshot for a tenant. Returns
+   * NOT_FOUND when the tenant has never had a budget configured AND has never
    * been charged — distinct from "configured but unlimited" (cap=0).
    *
-   * @generated from rpc paladin.admin.v1.TenantBudgetService.Get
+   * @generated from rpc paladin.admin.v1.TenantBudgetService.GetTenantBudget
    */
-  get: {
+  getTenantBudget: {
     methodKind: "unary";
-    input: typeof TenantBudgetServiceGetRequestSchema;
-    output: typeof TenantBudgetServiceGetResponseSchema;
+    input: typeof GetTenantBudgetRequestSchema;
+    output: typeof GetTenantBudgetResponseSchema;
   };
   /**
-   * Set upserts the cap. ResetSpend=true rolls the accounting period
-   * and zeros spent_usd (typical: monthly billing close). false
+   * SetTenantBudget upserts the cap. ResetSpend=true rolls the accounting
+   * period and zeros spent_usd (typical: monthly billing close). false
    * adjusts the cap mid-cycle without affecting accumulated spend.
    *
-   * @generated from rpc paladin.admin.v1.TenantBudgetService.Set
+   * @generated from rpc paladin.admin.v1.TenantBudgetService.SetTenantBudget
    */
-  set: {
+  setTenantBudget: {
     methodKind: "unary";
-    input: typeof TenantBudgetServiceSetRequestSchema;
-    output: typeof TenantBudgetServiceSetResponseSchema;
+    input: typeof SetTenantBudgetRequestSchema;
+    output: typeof SetTenantBudgetResponseSchema;
   };
   /**
-   * Summarize returns every tenant's budget snapshot joined with
+   * SummarizeTenantBudgets returns every tenant's budget snapshot joined with
    * tenant identity (slug, display_name) + a derived utilisation
    * percent. Drives the cross-tenant dashboard widget that surfaces
    * tenants approaching caps. Platform-admin only.
@@ -556,12 +552,12 @@ export const TenantBudgetService: GenService<{
    * Filters keep the wire payload small on platforms with many
    * tenants — typical operator query is "show me anyone over 80 %".
    *
-   * @generated from rpc paladin.admin.v1.TenantBudgetService.Summarize
+   * @generated from rpc paladin.admin.v1.TenantBudgetService.SummarizeTenantBudgets
    */
-  summarize: {
+  summarizeTenantBudgets: {
     methodKind: "unary";
-    input: typeof TenantBudgetServiceSummarizeRequestSchema;
-    output: typeof TenantBudgetServiceSummarizeResponseSchema;
+    input: typeof SummarizeTenantBudgetsRequestSchema;
+    output: typeof SummarizeTenantBudgetsResponseSchema;
   };
   /**
    * ListReservations pages through the holds that make up a tenant's
@@ -573,7 +569,7 @@ export const TenantBudgetService: GenService<{
    */
   listReservations: {
     methodKind: "unary";
-    input: typeof TenantBudgetServiceListReservationsRequestSchema;
-    output: typeof TenantBudgetServiceListReservationsResponseSchema;
+    input: typeof ListReservationsRequestSchema;
+    output: typeof ListReservationsResponseSchema;
   };
 }> = /*@__PURE__*/ serviceDesc(file_paladin_admin_v1_tenant_budget_service, 0);

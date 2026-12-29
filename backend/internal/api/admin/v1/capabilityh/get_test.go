@@ -53,8 +53,8 @@ func (s *recordStore) GetRecord(ctx context.Context, id uuid.UUID) (limes.Record
 	return s.rec, nil
 }
 
-func getReq(id string) *adminv1.CapabilityServiceGetRequest {
-	return &adminv1.CapabilityServiceGetRequest{Id: id}
+func getReq(id string) *adminv1.GetCapabilityRequest {
+	return &adminv1.GetCapabilityRequest{Id: id}
 }
 
 func TestGetReturnsTheRecord(t *testing.T) {
@@ -68,7 +68,7 @@ func TestGetReturnsTheRecord(t *testing.T) {
 	}}
 	h := mkHandler(t, store, nil, &allowAuthorizer{})
 
-	resp, err := h.Get(adminCtx(), getReq(c.ID.String()))
+	resp, err := h.GetCapability(adminCtx(), getReq(c.ID.String()))
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
@@ -83,7 +83,7 @@ func TestGetReturnsTheRecord(t *testing.T) {
 	}
 
 	store.rec.Revocation = nil
-	resp, err = h.Get(adminCtx(), getReq(c.ID.String()))
+	resp, err = h.GetCapability(adminCtx(), getReq(c.ID.String()))
 	if err != nil || resp.GetRevocation() != nil {
 		t.Errorf("a capability with no entry of its own = %v, %v; want no revocation", resp.GetRevocation(), err)
 	}
@@ -106,7 +106,7 @@ func TestGetErrors(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			h := mkHandler(t, tc.store, nil, tc.authz)
-			_, err := h.Get(adminCtx(), getReq(tc.id))
+			_, err := h.GetCapability(adminCtx(), getReq(tc.id))
 			if codeOf(err) != tc.want {
 				t.Fatalf("code = %v, want %v", codeOf(err), tc.want)
 			}
@@ -115,14 +115,14 @@ func TestGetErrors(t *testing.T) {
 }
 
 // A platform admin reads another tenant's capability on that tenant's
-// connection, as Revoke and GetUsage do; RLS would hide it otherwise.
+// connection, as Revoke and GetCapabilityUsage do; RLS would hide it otherwise.
 func TestGetActsOnTheCapabilitysTenant(t *testing.T) {
 	owner := uuid.New()
 	c := mkParent(owner, limes.OpGet)
 	store := &recordStore{fakeStore: fakeStore{cap: &c}, rec: limes.Record{Capability: c}}
 	h := mkHandler(t, store, nil, cedartest.Engine(""))
 
-	if _, err := h.Get(callerCtx(uuid.New(), "platform.admin"), getReq(c.ID.String())); err != nil {
+	if _, err := h.GetCapability(callerCtx(uuid.New(), "platform.admin"), getReq(c.ID.String())); err != nil {
 		t.Fatalf("Get: %v", err)
 	}
 	if acting, ok := auth.ActingTenant(store.getCtx); !ok || acting != owner {
@@ -141,7 +141,7 @@ func TestGetGivesTheDisposition(t *testing.T) {
 	} {
 		t.Run(string(d), func(t *testing.T) {
 			h := mkHandler(t, &recordStore{rec: limes.Record{Capability: c}, disposition: d}, nil, &allowAuthorizer{})
-			resp, err := h.Get(adminCtx(), getReq(c.ID.String()))
+			resp, err := h.GetCapability(adminCtx(), getReq(c.ID.String()))
 			if err != nil {
 				t.Fatalf("Get: %v", err)
 			}
@@ -159,7 +159,7 @@ func TestGetUnwiredIsUnavailable(t *testing.T) {
 	store := &fakeStore{cap: &c}
 	m := newMinter(t, store)
 	h := NewHandler(m.Issuer, m.Verifier, store, nil, &allowAuthorizer{})
-	if _, err := h.Get(adminCtx(), getReq(c.ID.String())); connect.CodeOf(err) != connect.CodeUnavailable {
+	if _, err := h.GetCapability(adminCtx(), getReq(c.ID.String())); connect.CodeOf(err) != connect.CodeUnavailable {
 		t.Fatalf("code = %v, want Unavailable", connect.CodeOf(err))
 	}
 }
@@ -179,7 +179,7 @@ func TestGetSaysWhatStoppedIt(t *testing.T) {
 		},
 	}
 	h := mkHandler(t, store, nil, &allowAuthorizer{})
-	resp, err := h.Get(adminCtx(), getReq(c.ID.String()))
+	resp, err := h.GetCapability(adminCtx(), getReq(c.ID.String()))
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
@@ -189,7 +189,7 @@ func TestGetSaysWhatStoppedIt(t *testing.T) {
 	}
 
 	store.disposition, store.stoppedBy = limes.RecordDispositionActive, nil
-	if resp, err := h.Get(adminCtx(), getReq(c.ID.String())); err != nil || resp.GetStoppedBy() != nil {
+	if resp, err := h.GetCapability(adminCtx(), getReq(c.ID.String())); err != nil || resp.GetStoppedBy() != nil {
 		t.Errorf("an active capability says it was stopped by %v (%v)", resp.GetStoppedBy(), err)
 	}
 }

@@ -29,8 +29,8 @@ func (f *fakeRuns) RevokeRun(ctx context.Context, tenant, run uuid.UUID, note, a
 	return f.revoked, f.err
 }
 
-func runRequest(tenant, run uuid.UUID) *adminv1.CapabilityServiceRevokeRunRequest {
-	return &adminv1.CapabilityServiceRevokeRunRequest{TenantId: tenant.String(), RunId: run.String(), Reason: "runaway agent"}
+func runRequest(tenant, run uuid.UUID) *adminv1.RevokeRunRequest {
+	return &adminv1.RevokeRunRequest{TenantId: tenant.String(), RunId: run.String(), Reason: "runaway agent"}
 }
 
 // The run is revoked in the tenant named, acting on it, as the caller, with
@@ -76,13 +76,13 @@ func TestRevokeRunRefusals(t *testing.T) {
 	tenant, run := uuid.New(), uuid.New()
 	cases := map[string]struct {
 		h    *Handler
-		req  *adminv1.CapabilityServiceRevokeRunRequest
+		req  *adminv1.RevokeRunRequest
 		want connect.Code
 	}{
 		"denied by policy":  {mkHandler(t, &fakeStore{}, nil, &denyAuthorizer{}).WithRunRevocation(&fakeRuns{}), runRequest(tenant, run), connect.CodePermissionDenied},
 		"not wired":         {mkHandler(t, &fakeStore{}, nil, &allowAuthorizer{}), runRequest(tenant, run), connect.CodeUnavailable},
-		"a bad run":         {mkHandler(t, &fakeStore{}, nil, &allowAuthorizer{}).WithRunRevocation(&fakeRuns{}), &adminv1.CapabilityServiceRevokeRunRequest{TenantId: tenant.String(), RunId: "nope"}, connect.CodeInvalidArgument},
-		"a bad tenant":      {mkHandler(t, &fakeStore{}, nil, &allowAuthorizer{}).WithRunRevocation(&fakeRuns{}), &adminv1.CapabilityServiceRevokeRunRequest{TenantId: "nope", RunId: run.String()}, connect.CodeInvalidArgument},
+		"a bad run":         {mkHandler(t, &fakeStore{}, nil, &allowAuthorizer{}).WithRunRevocation(&fakeRuns{}), &adminv1.RevokeRunRequest{TenantId: tenant.String(), RunId: "nope"}, connect.CodeInvalidArgument},
+		"a bad tenant":      {mkHandler(t, &fakeStore{}, nil, &allowAuthorizer{}).WithRunRevocation(&fakeRuns{}), &adminv1.RevokeRunRequest{TenantId: "nope", RunId: run.String()}, connect.CodeInvalidArgument},
 		"the store failing": {mkHandler(t, &fakeStore{}, nil, &allowAuthorizer{}).WithRunRevocation(&fakeRuns{err: errDBDown}), runRequest(tenant, run), connect.CodeUnavailable},
 	}
 	for name, tc := range cases {
@@ -99,16 +99,16 @@ func TestListNarrowsToARun(t *testing.T) {
 	store := &recordingStore{}
 	h := mkHandler(t, store, nil, &allowAuthorizer{})
 	run := uuid.New()
-	if _, err := h.List(adminCtx(), &adminv1.CapabilityServiceListRequest{TenantId: uuid.New().String(), RunId: run.String()}); err != nil {
+	if _, err := h.ListCapabilities(adminCtx(), &adminv1.ListCapabilitiesRequest{TenantId: uuid.New().String(), RunId: run.String()}); err != nil {
 		t.Fatal(err)
 	}
 	if store.listArgs.RunID != run {
 		t.Errorf("listed run %s, want %s", store.listArgs.RunID, run)
 	}
-	if _, err := h.List(adminCtx(), &adminv1.CapabilityServiceListRequest{TenantId: uuid.New().String(), RunId: "nope"}); codeOf(err) != connect.CodeInvalidArgument {
+	if _, err := h.ListCapabilities(adminCtx(), &adminv1.ListCapabilitiesRequest{TenantId: uuid.New().String(), RunId: "nope"}); codeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("a bad run: code = %v, want InvalidArgument", codeOf(err))
 	}
-	if _, err := h.List(adminCtx(), &adminv1.CapabilityServiceListRequest{TenantId: uuid.New().String()}); err != nil || store.listArgs.RunID != uuid.Nil() {
+	if _, err := h.ListCapabilities(adminCtx(), &adminv1.ListCapabilitiesRequest{TenantId: uuid.New().String()}); err != nil || store.listArgs.RunID != uuid.Nil() {
 		t.Errorf("no run: %v, listed run %s; want every run's", err, store.listArgs.RunID)
 	}
 }

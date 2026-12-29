@@ -5,7 +5,7 @@ import {
 import { lifecycleFacet, type Lifecycle } from "@/lib/table/lifecycle";
 
 /**
- * A capability's disposition (CapabilityService.List) in the lifecycle every
+ * A capability's disposition (CapabilityService.ListCapabilities) in the lifecycle every
  * credential-like table names, colours and filters alike, and back: the
  * facet's choices become the dispositions the server narrows to.
  */

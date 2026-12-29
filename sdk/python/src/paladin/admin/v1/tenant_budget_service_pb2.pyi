@@ -35,19 +35,19 @@ class TenantBudget(_message.Message):
     reserved: _money_pb2.Money
     def __init__(self, tenant_id: _Optional[str] = ..., resource_version: _Optional[str] = ..., period_start: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., period_end: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., max_budget: _Optional[_Union[_money_pb2.Money, _Mapping]] = ..., unlimited_budget: _Optional[_Union[_types_pb2.UnlimitedBudget, _Mapping]] = ..., spent: _Optional[_Union[_money_pb2.Money, _Mapping]] = ..., reserved: _Optional[_Union[_money_pb2.Money, _Mapping]] = ...) -> None: ...
 
-class TenantBudgetServiceGetRequest(_message.Message):
+class GetTenantBudgetRequest(_message.Message):
     __slots__ = ("tenant_id",)
     TENANT_ID_FIELD_NUMBER: _ClassVar[int]
     tenant_id: str
     def __init__(self, tenant_id: _Optional[str] = ...) -> None: ...
 
-class TenantBudgetServiceGetResponse(_message.Message):
+class GetTenantBudgetResponse(_message.Message):
     __slots__ = ("budget",)
     BUDGET_FIELD_NUMBER: _ClassVar[int]
     budget: TenantBudget
     def __init__(self, budget: _Optional[_Union[TenantBudget, _Mapping]] = ...) -> None: ...
 
-class TenantBudgetServiceSetRequest(_message.Message):
+class SetTenantBudgetRequest(_message.Message):
     __slots__ = ("tenant_id", "resource_version", "reset_spend", "period_end", "max_budget", "unlimited_budget")
     TENANT_ID_FIELD_NUMBER: _ClassVar[int]
     RESOURCE_VERSION_FIELD_NUMBER: _ClassVar[int]
@@ -63,7 +63,7 @@ class TenantBudgetServiceSetRequest(_message.Message):
     unlimited_budget: _types_pb2.UnlimitedBudget
     def __init__(self, tenant_id: _Optional[str] = ..., resource_version: _Optional[str] = ..., reset_spend: _Optional[bool] = ..., period_end: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., max_budget: _Optional[_Union[_money_pb2.Money, _Mapping]] = ..., unlimited_budget: _Optional[_Union[_types_pb2.UnlimitedBudget, _Mapping]] = ...) -> None: ...
 
-class TenantBudgetServiceSetResponse(_message.Message):
+class SetTenantBudgetResponse(_message.Message):
     __slots__ = ("budget",)
     BUDGET_FIELD_NUMBER: _ClassVar[int]
     budget: TenantBudget
@@ -83,7 +83,7 @@ class TenantBudgetSummary(_message.Message):
     utilisation_pct: float
     def __init__(self, tenant_id: _Optional[str] = ..., slug: _Optional[str] = ..., display_name: _Optional[str] = ..., budget: _Optional[_Union[TenantBudget, _Mapping]] = ..., utilisation_pct: _Optional[float] = ...) -> None: ...
 
-class TenantBudgetServiceSummarizeRequest(_message.Message):
+class SummarizeTenantBudgetsRequest(_message.Message):
     __slots__ = ("threshold_pct", "unlimited_only", "exclude_inactive", "limit", "page_token")
     THRESHOLD_PCT_FIELD_NUMBER: _ClassVar[int]
     UNLIMITED_ONLY_FIELD_NUMBER: _ClassVar[int]
@@ -97,7 +97,7 @@ class TenantBudgetServiceSummarizeRequest(_message.Message):
     page_token: str
     def __init__(self, threshold_pct: _Optional[float] = ..., unlimited_only: _Optional[bool] = ..., exclude_inactive: _Optional[bool] = ..., limit: _Optional[int] = ..., page_token: _Optional[str] = ...) -> None: ...
 
-class TenantBudgetServiceSummarizeResponse(_message.Message):
+class SummarizeTenantBudgetsResponse(_message.Message):
     __slots__ = ("summaries", "next_page_token")
     SUMMARIES_FIELD_NUMBER: _ClassVar[int]
     NEXT_PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
@@ -105,7 +105,7 @@ class TenantBudgetServiceSummarizeResponse(_message.Message):
     next_page_token: str
     def __init__(self, summaries: _Optional[_Iterable[_Union[TenantBudgetSummary, _Mapping]]] = ..., next_page_token: _Optional[str] = ...) -> None: ...
 
-class TenantBudgetServiceListReservationsRequest(_message.Message):
+class ListReservationsRequest(_message.Message):
     __slots__ = ("tenant_id", "page_size", "page_token")
     TENANT_ID_FIELD_NUMBER: _ClassVar[int]
     PAGE_SIZE_FIELD_NUMBER: _ClassVar[int]
@@ -115,7 +115,7 @@ class TenantBudgetServiceListReservationsRequest(_message.Message):
     page_token: str
     def __init__(self, tenant_id: _Optional[str] = ..., page_size: _Optional[int] = ..., page_token: _Optional[str] = ...) -> None: ...
 
-class TenantBudgetServiceListReservationsResponse(_message.Message):
+class ListReservationsResponse(_message.Message):
     __slots__ = ("reservations", "next_page_token")
     RESERVATIONS_FIELD_NUMBER: _ClassVar[int]
     NEXT_PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]

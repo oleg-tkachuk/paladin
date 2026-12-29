@@ -19,7 +19,7 @@ export const TTL_OPTIONS: {
 // the server refuses a roleless token naming it.
 export const AUDIENCE_CHOICES = ["data", "iam", "mcp"];
 
-// Resource-scope wire forms accepted by APITokenService.Create. A token
+// Resource-scope wire forms accepted by APITokenService.CreateAPIToken. A token
 // with NO scopes has full tenant access (unchanged); adding scopes
 // confines it to matching resources. Each scope is either the wildcard
 // "*" or "<prefix>:<value>" for one of these prefixes:

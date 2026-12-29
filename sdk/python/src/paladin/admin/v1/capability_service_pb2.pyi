@@ -146,7 +146,7 @@ class Capability(_message.Message):
     client_id: str
     def __init__(self, id: _Optional[str] = ..., issuer: _Optional[str] = ..., subject: _Optional[_Union[CapabilityPrincipal, _Mapping]] = ..., audience: _Optional[_Iterable[str]] = ..., caveats: _Optional[_Union[CapabilityCaveats, _Mapping]] = ..., issued_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., not_before: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., parent_id: _Optional[str] = ..., confirmation_jkt: _Optional[str] = ..., disposition: _Optional[_Union[CapabilityDisposition, str]] = ..., session: _Optional[str] = ..., on_behalf_of: _Optional[_Union[CapabilityPrincipal, _Mapping]] = ..., client_id: _Optional[str] = ...) -> None: ...
 
-class CapabilityServiceIssueRequest(_message.Message):
+class IssueCapabilityRequest(_message.Message):
     __slots__ = ("subject", "audience", "caveats", "ttl_seconds", "not_before", "confirmation_jkt", "require_biscuit")
     SUBJECT_FIELD_NUMBER: _ClassVar[int]
     AUDIENCE_FIELD_NUMBER: _ClassVar[int]
@@ -164,7 +164,7 @@ class CapabilityServiceIssueRequest(_message.Message):
     require_biscuit: bool
     def __init__(self, subject: _Optional[_Union[CapabilityPrincipal, _Mapping]] = ..., audience: _Optional[_Iterable[str]] = ..., caveats: _Optional[_Union[CapabilityCaveats, _Mapping]] = ..., ttl_seconds: _Optional[int] = ..., not_before: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., confirmation_jkt: _Optional[str] = ..., require_biscuit: _Optional[bool] = ...) -> None: ...
 
-class CapabilityServiceIssueResponse(_message.Message):
+class IssueCapabilityResponse(_message.Message):
     __slots__ = ("capability", "token", "biscuit", "biscuit_status")
     CAPABILITY_FIELD_NUMBER: _ClassVar[int]
     TOKEN_FIELD_NUMBER: _ClassVar[int]
@@ -176,7 +176,7 @@ class CapabilityServiceIssueResponse(_message.Message):
     biscuit_status: BiscuitStatus
     def __init__(self, capability: _Optional[_Union[Capability, _Mapping]] = ..., token: _Optional[str] = ..., biscuit: _Optional[str] = ..., biscuit_status: _Optional[_Union[BiscuitStatus, str]] = ...) -> None: ...
 
-class CapabilityServiceDelegateRequest(_message.Message):
+class DelegateCapabilityRequest(_message.Message):
     __slots__ = ("parent_id", "subject", "audience", "caveats", "ttl_seconds", "not_before", "confirmation_jkt", "require_biscuit")
     PARENT_ID_FIELD_NUMBER: _ClassVar[int]
     SUBJECT_FIELD_NUMBER: _ClassVar[int]
@@ -196,7 +196,7 @@ class CapabilityServiceDelegateRequest(_message.Message):
     require_biscuit: bool
     def __init__(self, parent_id: _Optional[str] = ..., subject: _Optional[_Union[CapabilityPrincipal, _Mapping]] = ..., audience: _Optional[_Iterable[str]] = ..., caveats: _Optional[_Union[CapabilityCaveats, _Mapping]] = ..., ttl_seconds: _Optional[int] = ..., not_before: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., confirmation_jkt: _Optional[str] = ..., require_biscuit: _Optional[bool] = ...) -> None: ...
 
-class CapabilityServiceRevokeRequest(_message.Message):
+class RevokeCapabilityRequest(_message.Message):
     __slots__ = ("id", "reason", "cascade_children")
     ID_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
@@ -206,7 +206,7 @@ class CapabilityServiceRevokeRequest(_message.Message):
     cascade_children: bool
     def __init__(self, id: _Optional[str] = ..., reason: _Optional[str] = ..., cascade_children: _Optional[bool] = ...) -> None: ...
 
-class CapabilityServiceRevokeRunRequest(_message.Message):
+class RevokeRunRequest(_message.Message):
     __slots__ = ("tenant_id", "run_id", "reason")
     TENANT_ID_FIELD_NUMBER: _ClassVar[int]
     RUN_ID_FIELD_NUMBER: _ClassVar[int]
@@ -216,13 +216,13 @@ class CapabilityServiceRevokeRunRequest(_message.Message):
     reason: str
     def __init__(self, tenant_id: _Optional[str] = ..., run_id: _Optional[str] = ..., reason: _Optional[str] = ...) -> None: ...
 
-class CapabilityServiceRevokeRunResponse(_message.Message):
+class RevokeRunResponse(_message.Message):
     __slots__ = ("revoked",)
     REVOKED_FIELD_NUMBER: _ClassVar[int]
     revoked: int
     def __init__(self, revoked: _Optional[int] = ...) -> None: ...
 
-class CapabilityServiceRevokeResponse(_message.Message):
+class RevokeCapabilityResponse(_message.Message):
     __slots__ = ("already_revoked", "revocation", "before")
     ALREADY_REVOKED_FIELD_NUMBER: _ClassVar[int]
     REVOCATION_FIELD_NUMBER: _ClassVar[int]
@@ -232,7 +232,7 @@ class CapabilityServiceRevokeResponse(_message.Message):
     before: CapabilityDisposition
     def __init__(self, already_revoked: _Optional[bool] = ..., revocation: _Optional[_Union[CapabilityRevocation, _Mapping]] = ..., before: _Optional[_Union[CapabilityDisposition, str]] = ...) -> None: ...
 
-class CapabilityServiceRevokeBiscuitRequest(_message.Message):
+class RevokeBiscuitRequest(_message.Message):
     __slots__ = ("token", "reason")
     TOKEN_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
@@ -240,7 +240,7 @@ class CapabilityServiceRevokeBiscuitRequest(_message.Message):
     reason: str
     def __init__(self, token: _Optional[str] = ..., reason: _Optional[str] = ...) -> None: ...
 
-class CapabilityServiceRevokeBiscuitResponse(_message.Message):
+class RevokeBiscuitResponse(_message.Message):
     __slots__ = ("capability_id", "already_revoked", "revocation")
     CAPABILITY_ID_FIELD_NUMBER: _ClassVar[int]
     ALREADY_REVOKED_FIELD_NUMBER: _ClassVar[int]
@@ -250,7 +250,7 @@ class CapabilityServiceRevokeBiscuitResponse(_message.Message):
     revocation: CapabilityRevocation
     def __init__(self, capability_id: _Optional[str] = ..., already_revoked: _Optional[bool] = ..., revocation: _Optional[_Union[CapabilityRevocation, _Mapping]] = ...) -> None: ...
 
-class CapabilityServiceGetBiscuitUsageRequest(_message.Message):
+class GetBiscuitUsageRequest(_message.Message):
     __slots__ = ("token",)
     TOKEN_FIELD_NUMBER: _ClassVar[int]
     token: str
@@ -272,7 +272,7 @@ class CapabilityBiscuitCopyUsage(_message.Message):
     reserved: _money_pb2.Money
     def __init__(self, revocation_id: _Optional[bytes] = ..., max_requests: _Optional[int] = ..., max_budget: _Optional[_Union[_money_pb2.Money, _Mapping]] = ..., request_count: _Optional[int] = ..., spent: _Optional[_Union[_money_pb2.Money, _Mapping]] = ..., reserved: _Optional[_Union[_money_pb2.Money, _Mapping]] = ...) -> None: ...
 
-class CapabilityServiceGetBiscuitUsageResponse(_message.Message):
+class GetBiscuitUsageResponse(_message.Message):
     __slots__ = ("capability_id", "copies")
     CAPABILITY_ID_FIELD_NUMBER: _ClassVar[int]
     COPIES_FIELD_NUMBER: _ClassVar[int]
@@ -280,7 +280,7 @@ class CapabilityServiceGetBiscuitUsageResponse(_message.Message):
     copies: _containers.RepeatedCompositeFieldContainer[CapabilityBiscuitCopyUsage]
     def __init__(self, capability_id: _Optional[str] = ..., copies: _Optional[_Iterable[_Union[CapabilityBiscuitCopyUsage, _Mapping]]] = ...) -> None: ...
 
-class CapabilityServiceListRequest(_message.Message):
+class ListCapabilitiesRequest(_message.Message):
     __slots__ = ("tenant_id", "principal_kind", "subject", "include_expired", "include_revoked", "page_size", "page_token", "dispositions", "sort_order", "session", "run_id", "include_usage", "include_leases")
     TENANT_ID_FIELD_NUMBER: _ClassVar[int]
     PRINCIPAL_KIND_FIELD_NUMBER: _ClassVar[int]
@@ -310,7 +310,7 @@ class CapabilityServiceListRequest(_message.Message):
     include_leases: bool
     def __init__(self, tenant_id: _Optional[str] = ..., principal_kind: _Optional[_Union[PrincipalKind, str]] = ..., subject: _Optional[str] = ..., include_expired: _Optional[bool] = ..., include_revoked: _Optional[bool] = ..., page_size: _Optional[int] = ..., page_token: _Optional[str] = ..., dispositions: _Optional[_Iterable[_Union[CapabilityDisposition, str]]] = ..., sort_order: _Optional[_Union[_pagination_pb2.SortOrder, str]] = ..., session: _Optional[str] = ..., run_id: _Optional[str] = ..., include_usage: _Optional[bool] = ..., include_leases: _Optional[bool] = ...) -> None: ...
 
-class CapabilityServiceListResponse(_message.Message):
+class ListCapabilitiesResponse(_message.Message):
     __slots__ = ("capabilities", "next_page_token", "usage", "leases")
     CAPABILITIES_FIELD_NUMBER: _ClassVar[int]
     NEXT_PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
@@ -318,11 +318,11 @@ class CapabilityServiceListResponse(_message.Message):
     LEASES_FIELD_NUMBER: _ClassVar[int]
     capabilities: _containers.RepeatedCompositeFieldContainer[Capability]
     next_page_token: str
-    usage: _containers.RepeatedCompositeFieldContainer[CapabilityServiceGetUsageResponse]
+    usage: _containers.RepeatedCompositeFieldContainer[GetCapabilityUsageResponse]
     leases: _containers.RepeatedCompositeFieldContainer[CapabilityLease]
-    def __init__(self, capabilities: _Optional[_Iterable[_Union[Capability, _Mapping]]] = ..., next_page_token: _Optional[str] = ..., usage: _Optional[_Iterable[_Union[CapabilityServiceGetUsageResponse, _Mapping]]] = ..., leases: _Optional[_Iterable[_Union[CapabilityLease, _Mapping]]] = ...) -> None: ...
+    def __init__(self, capabilities: _Optional[_Iterable[_Union[Capability, _Mapping]]] = ..., next_page_token: _Optional[str] = ..., usage: _Optional[_Iterable[_Union[GetCapabilityUsageResponse, _Mapping]]] = ..., leases: _Optional[_Iterable[_Union[CapabilityLease, _Mapping]]] = ...) -> None: ...
 
-class CapabilityServiceGetRequest(_message.Message):
+class GetCapabilityRequest(_message.Message):
     __slots__ = ("id",)
     ID_FIELD_NUMBER: _ClassVar[int]
     id: str
@@ -340,7 +340,7 @@ class CapabilityRevocation(_message.Message):
     cascade: bool
     def __init__(self, revoked_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., reason: _Optional[str] = ..., actor: _Optional[str] = ..., cascade: _Optional[bool] = ...) -> None: ...
 
-class CapabilityServiceGetResponse(_message.Message):
+class GetCapabilityResponse(_message.Message):
     __slots__ = ("capability", "issued_by", "revocation", "stopped_by")
     CAPABILITY_FIELD_NUMBER: _ClassVar[int]
     ISSUED_BY_FIELD_NUMBER: _ClassVar[int]
@@ -360,13 +360,13 @@ class CapabilityStoppedBy(_message.Message):
     revocation: CapabilityRevocation
     def __init__(self, capability_id: _Optional[str] = ..., revocation: _Optional[_Union[CapabilityRevocation, _Mapping]] = ...) -> None: ...
 
-class CapabilityServiceGetUsageRequest(_message.Message):
+class GetCapabilityUsageRequest(_message.Message):
     __slots__ = ("id",)
     ID_FIELD_NUMBER: _ClassVar[int]
     id: str
     def __init__(self, id: _Optional[str] = ...) -> None: ...
 
-class CapabilityServiceGetUsageResponse(_message.Message):
+class GetCapabilityUsageResponse(_message.Message):
     __slots__ = ("capability_id", "request_count", "updated_at", "spent")
     CAPABILITY_ID_FIELD_NUMBER: _ClassVar[int]
     REQUEST_COUNT_FIELD_NUMBER: _ClassVar[int]
@@ -378,7 +378,7 @@ class CapabilityServiceGetUsageResponse(_message.Message):
     spent: _money_pb2.Money
     def __init__(self, capability_id: _Optional[str] = ..., request_count: _Optional[int] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., spent: _Optional[_Union[_money_pb2.Money, _Mapping]] = ...) -> None: ...
 
-class CapabilityServiceLeaseRequest(_message.Message):
+class LeaseCapabilityRequest(_message.Message):
     __slots__ = ("id", "amount", "requests", "ttl")
     ID_FIELD_NUMBER: _ClassVar[int]
     AMOUNT_FIELD_NUMBER: _ClassVar[int]
@@ -390,31 +390,31 @@ class CapabilityServiceLeaseRequest(_message.Message):
     ttl: _duration_pb2.Duration
     def __init__(self, id: _Optional[str] = ..., amount: _Optional[_Union[_money_pb2.Money, _Mapping]] = ..., requests: _Optional[int] = ..., ttl: _Optional[_Union[datetime.timedelta, _duration_pb2.Duration, _Mapping]] = ...) -> None: ...
 
-class CapabilityServiceLeaseResponse(_message.Message):
+class LeaseCapabilityResponse(_message.Message):
     __slots__ = ("lease",)
     LEASE_FIELD_NUMBER: _ClassVar[int]
     lease: CapabilityLease
     def __init__(self, lease: _Optional[_Union[CapabilityLease, _Mapping]] = ...) -> None: ...
 
-class CapabilityServiceGetLeaseRequest(_message.Message):
+class GetLeaseRequest(_message.Message):
     __slots__ = ("id",)
     ID_FIELD_NUMBER: _ClassVar[int]
     id: str
     def __init__(self, id: _Optional[str] = ...) -> None: ...
 
-class CapabilityServiceGetLeaseResponse(_message.Message):
+class GetLeaseResponse(_message.Message):
     __slots__ = ("lease",)
     LEASE_FIELD_NUMBER: _ClassVar[int]
     lease: CapabilityLease
     def __init__(self, lease: _Optional[_Union[CapabilityLease, _Mapping]] = ...) -> None: ...
 
-class CapabilityServiceSettleLeaseRequest(_message.Message):
+class SettleLeaseRequest(_message.Message):
     __slots__ = ("id",)
     ID_FIELD_NUMBER: _ClassVar[int]
     id: str
     def __init__(self, id: _Optional[str] = ...) -> None: ...
 
-class CapabilityServiceSettleLeaseResponse(_message.Message):
+class SettleLeaseResponse(_message.Message):
     __slots__ = ("lease",)
     LEASE_FIELD_NUMBER: _ClassVar[int]
     lease: CapabilityLease
@@ -440,11 +440,11 @@ class CapabilityLease(_message.Message):
     expires_at: _timestamp_pb2.Timestamp
     def __init__(self, id: _Optional[str] = ..., capability_id: _Optional[str] = ..., tenant_id: _Optional[str] = ..., amount: _Optional[_Union[_money_pb2.Money, _Mapping]] = ..., spent: _Optional[_Union[_money_pb2.Money, _Mapping]] = ..., requests: _Optional[int] = ..., requests_spent: _Optional[int] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
-class CapabilityServiceListOperationGrantsRequest(_message.Message):
+class ListOperationGrantsRequest(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
 
-class CapabilityServiceListOperationGrantsResponse(_message.Message):
+class ListOperationGrantsResponse(_message.Message):
     __slots__ = ("grants",)
     GRANTS_FIELD_NUMBER: _ClassVar[int]
     grants: _containers.RepeatedCompositeFieldContainer[CapabilityOperationGrant]
@@ -464,11 +464,11 @@ class CapabilityOperationGrant(_message.Message):
     procedures: _containers.RepeatedScalarFieldContainer[str]
     def __init__(self, op: _Optional[str] = ..., actions: _Optional[_Iterable[str]] = ..., basis: _Optional[_Union[CapabilityGrantBasis, str]] = ..., paired_ops: _Optional[_Iterable[str]] = ..., procedures: _Optional[_Iterable[str]] = ...) -> None: ...
 
-class CapabilityServiceGetDefaultsRequest(_message.Message):
+class GetCapabilityDefaultsRequest(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
 
-class CapabilityServiceGetDefaultsResponse(_message.Message):
+class GetCapabilityDefaultsResponse(_message.Message):
     __slots__ = ("default_ttl",)
     DEFAULT_TTL_FIELD_NUMBER: _ClassVar[int]
     default_ttl: _duration_pb2.Duration

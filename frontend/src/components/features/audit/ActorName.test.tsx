@@ -9,8 +9,8 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/connect/client", () => ({
   userClient: { getUser: h.getUser },
-  apiTokenClient: { get: h.getToken },
-  capabilityClient: { get: h.getCapability },
+  apiTokenClient: { getAPIToken: h.getToken },
+  capabilityClient: { getCapability: h.getCapability },
 }));
 
 import { kNotFoundIsAnswer } from "@/lib/connect/expected";

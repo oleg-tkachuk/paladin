@@ -45,7 +45,7 @@ async function budgetSummaries(
   let token = "";
   let pages = 0;
   do {
-    const res = await tenantBudgetClient.summarize(
+    const res = await tenantBudgetClient.summarizeTenantBudgets(
       {
         thresholdPct,
         unlimitedOnly: false,

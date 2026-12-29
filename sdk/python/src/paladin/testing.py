@@ -1058,8 +1058,8 @@ def _require_biscuit(status: capability_service_pb2.BiscuitStatus) -> None:
 
 
 def _not_before(
-    request: capability_service_pb2.CapabilityServiceIssueRequest
-    | capability_service_pb2.CapabilityServiceDelegateRequest,
+    request: capability_service_pb2.IssueCapabilityRequest
+    | capability_service_pb2.DelegateCapabilityRequest,
 ) -> datetime | None:
     """The request's ``not_before``, None when it names none."""
     if not request.HasField("not_before"):
@@ -1142,9 +1142,9 @@ class _CapabilityService(CapabilityServiceSync):
     def __init__(self, fake: FakePaladin) -> None:
         self._fake = fake
 
-    def issue(
-        self, request: capability_service_pb2.CapabilityServiceIssueRequest, ctx: Any, /
-    ) -> capability_service_pb2.CapabilityServiceIssueResponse:
+    def issue_capability(
+        self, request: capability_service_pb2.IssueCapabilityRequest, ctx: Any, /
+    ) -> capability_service_pb2.IssueCapabilityResponse:
         fake = self._fake
         tenant = request.subject.tenant_id
         if fake.strict_auth:
@@ -1172,9 +1172,9 @@ class _CapabilityService(CapabilityServiceSync):
         )
         return fake._mint_capability(c, now, nbf, expires, status, "")
 
-    def delegate(
-        self, request: capability_service_pb2.CapabilityServiceDelegateRequest, ctx: Any, /
-    ) -> capability_service_pb2.CapabilityServiceIssueResponse:
+    def delegate_capability(
+        self, request: capability_service_pb2.DelegateCapabilityRequest, ctx: Any, /
+    ) -> capability_service_pb2.IssueCapabilityResponse:
         fake = self._fake
         headers = dict(ctx.request_headers.items())
         presented = _capability_token(
@@ -1247,9 +1247,9 @@ class _CapabilityService(CapabilityServiceSync):
             )
         return fake._mint_capability(c, now, nbf, expires, status, parent.msg.id)
 
-    def lease(
-        self, request: capability_service_pb2.CapabilityServiceLeaseRequest, ctx: Any, /
-    ) -> capability_service_pb2.CapabilityServiceLeaseResponse:
+    def lease_capability(
+        self, request: capability_service_pb2.LeaseCapabilityRequest, ctx: Any, /
+    ) -> capability_service_pb2.LeaseCapabilityResponse:
         """Open a lease on the capability named; on one it holds already,
         settle that and open a new one, under a new id, with what was left
         plus the request. The requests a lease holds are reserved against the
@@ -1338,11 +1338,11 @@ class _CapabilityService(CapabilityServiceSync):
             fake._leases[request.id] = held
             out = capability_service_pb2.CapabilityLease()
             out.CopyFrom(held)
-        return capability_service_pb2.CapabilityServiceLeaseResponse(lease=out)
+        return capability_service_pb2.LeaseCapabilityResponse(lease=out)
 
     def get_lease(
-        self, request: capability_service_pb2.CapabilityServiceGetLeaseRequest, ctx: Any, /
-    ) -> capability_service_pb2.CapabilityServiceGetLeaseResponse:
+        self, request: capability_service_pb2.GetLeaseRequest, ctx: Any, /
+    ) -> capability_service_pb2.GetLeaseResponse:
         """The lease a capability holds."""
         fake = self._fake
         with fake._lock:
@@ -1352,11 +1352,11 @@ class _CapabilityService(CapabilityServiceSync):
                 raise _limes_refusal(Code.NOT_FOUND, _LIMES_LEASE_NOT_FOUND, _TITLE_LEASE_NOT_FOUND)
             out = capability_service_pb2.CapabilityLease()
             out.CopyFrom(held)
-        return capability_service_pb2.CapabilityServiceGetLeaseResponse(lease=out)
+        return capability_service_pb2.GetLeaseResponse(lease=out)
 
     def settle_lease(
-        self, request: capability_service_pb2.CapabilityServiceSettleLeaseRequest, ctx: Any, /
-    ) -> capability_service_pb2.CapabilityServiceSettleLeaseResponse:
+        self, request: capability_service_pb2.SettleLeaseRequest, ctx: Any, /
+    ) -> capability_service_pb2.SettleLeaseResponse:
         """End a capability's lease, and answer it as it ended."""
         fake = self._fake
         with fake._lock:
@@ -1368,11 +1368,11 @@ class _CapabilityService(CapabilityServiceSync):
                 _LIMES_LEASE_NOT_FOUND,
                 _TITLE_LEASE_NOT_FOUND,
             )
-        return capability_service_pb2.CapabilityServiceSettleLeaseResponse(lease=held)
+        return capability_service_pb2.SettleLeaseResponse(lease=held)
 
-    def revoke(
-        self, request: capability_service_pb2.CapabilityServiceRevokeRequest, ctx: Any, /
-    ) -> capability_service_pb2.CapabilityServiceRevokeResponse:
+    def revoke_capability(
+        self, request: capability_service_pb2.RevokeCapabilityRequest, ctx: Any, /
+    ) -> capability_service_pb2.RevokeCapabilityResponse:
         fake = self._fake
         with fake._lock:
             record = fake._capabilities.get(request.id)
@@ -1391,13 +1391,13 @@ class _CapabilityService(CapabilityServiceSync):
             assert record.revocation is not None
             out = capability_service_pb2.CapabilityRevocation()
             out.CopyFrom(record.revocation)
-        return capability_service_pb2.CapabilityServiceRevokeResponse(
+        return capability_service_pb2.RevokeCapabilityResponse(
             already_revoked=already, revocation=out, before=before
         )
 
-    def get(
-        self, request: capability_service_pb2.CapabilityServiceGetRequest, ctx: Any, /
-    ) -> capability_service_pb2.CapabilityServiceGetResponse:
+    def get_capability(
+        self, request: capability_service_pb2.GetCapabilityRequest, ctx: Any, /
+    ) -> capability_service_pb2.GetCapabilityResponse:
         """A capability the fake issued, with its disposition as ``list``
         gives it; any other id is NOT_FOUND."""
         with self._fake._lock:
@@ -1407,7 +1407,7 @@ class _CapabilityService(CapabilityServiceSync):
             out = capability_service_pb2.Capability()
             out.CopyFrom(record.msg)
             out.disposition = self._fake._disposition(record, datetime.now(UTC))
-            response = capability_service_pb2.CapabilityServiceGetResponse(capability=out)
+            response = capability_service_pb2.GetCapabilityResponse(capability=out)
             if record.revocation is not None:
                 response.revocation.CopyFrom(record.revocation)
             if out.disposition == _REVOKED:
@@ -1416,9 +1416,9 @@ class _CapabilityService(CapabilityServiceSync):
                     response.stopped_by.CopyFrom(stopped)
         return response
 
-    def list(
-        self, request: capability_service_pb2.CapabilityServiceListRequest, ctx: Any, /
-    ) -> capability_service_pb2.CapabilityServiceListResponse:
+    def list_capabilities(
+        self, request: capability_service_pb2.ListCapabilitiesRequest, ctx: Any, /
+    ) -> capability_service_pb2.ListCapabilitiesResponse:
         """A tenant's capabilities as the server lists them: of a principal
         kind and a subject when the request names them, of the dispositions
         it names — the active ones and those the deprecated include flags add
@@ -1432,7 +1432,7 @@ class _CapabilityService(CapabilityServiceSync):
                 raise _with_reason(Code.PERMISSION_DENIED, _LIST_ELSEWHERE)
         if request.include_usage:
             raise ConnectError(
-                Code.UNIMPLEMENTED, "the fake answers no usage, as it serves no GetUsage"
+                Code.UNIMPLEMENTED, "the fake answers no usage, as it serves no GetCapabilityUsage"
             )
         descending = request.sort_order == pagination_pb2.SORT_ORDER_DESC
         wanted = _list_dispositions(request)
@@ -1476,7 +1476,7 @@ class _CapabilityService(CapabilityServiceSync):
                 out.disposition = disposition
                 listed.append(out)
         limit = min(request.page_size or DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT)
-        response = capability_service_pb2.CapabilityServiceListResponse(capabilities=listed[:limit])
+        response = capability_service_pb2.ListCapabilitiesResponse(capabilities=listed[:limit])
         if len(listed) > limit:
             response.next_page_token = prefix + listed[limit - 1].id
         if request.include_leases:
@@ -1490,7 +1490,7 @@ class _CapabilityService(CapabilityServiceSync):
 
 
 def _list_filters(
-    request: capability_service_pb2.CapabilityServiceListRequest,
+    request: capability_service_pb2.ListCapabilitiesRequest,
     wanted: set[capability_service_pb2.CapabilityDisposition],
 ) -> str:
     """What ``request`` lists, as the server's cursor holds it: the tenant
@@ -1504,7 +1504,7 @@ def _list_filters(
 
 
 def _list_dispositions(
-    request: capability_service_pb2.CapabilityServiceListRequest,
+    request: capability_service_pb2.ListCapabilitiesRequest,
 ) -> set[capability_service_pb2.CapabilityDisposition]:
     """What ``request`` lists: its dispositions, or, when it names none, the
     active capabilities and those its deprecated include flags add."""
@@ -1814,7 +1814,7 @@ class FakePaladin(
         expires: datetime,
         status: capability_service_pb2.BiscuitStatus,
         parent: str,
-    ) -> capability_service_pb2.CapabilityServiceIssueResponse:
+    ) -> capability_service_pb2.IssueCapabilityResponse:
         """Record ``c``, issued at ``now`` and valid from ``nbf`` until
         ``expires``, and answer it with its token and, when ``status`` is
         ISSUED, its Biscuit."""
@@ -1826,7 +1826,7 @@ class FakePaladin(
         if nbf is not None:
             c.not_before.CopyFrom(_timestamp(nbf))
         tenant = c.subject.tenant_id
-        res = capability_service_pb2.CapabilityServiceIssueResponse(biscuit_status=status)
+        res = capability_service_pb2.IssueCapabilityResponse(biscuit_status=status)
         res.token = self._issue(_CAPABILITY_PREFIX, tenant)
         tokens = [res.token]
         if status == capability_service_pb2.BISCUIT_STATUS_ISSUED:

@@ -156,7 +156,9 @@ def test_the_async_client_answers_a_nonce_challenge(server) -> None:  # type: ig
         HEADER_WWW_AUTHENTICATE: f'DPoP error="{NONCE_CHALLENGE}"',
         HEADER_DPOP_NONCE: challenged,
     }
-    client = Client(server.url, capability="cap-token", dpop_key=ed25519.Ed25519PrivateKey.generate())
+    client = Client(
+        server.url, capability="cap-token", dpop_key=ed25519.Ed25519PrivateKey.generate()
+    )
 
     async def call() -> None:
         async with HealthServiceClient(

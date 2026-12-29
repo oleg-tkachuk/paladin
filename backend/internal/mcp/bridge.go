@@ -853,14 +853,14 @@ func registerReadTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 		Name:        "paladin_get_tenant_budget",
 		Description: "Read a tenant's capability budget: the cap, what has been spent this period, and the unit.",
 	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in tenantIDArgs) (*mcpsdk.CallToolResult, any, error) {
-		return jsonResult(c.Budget.Get(ctx, &adminv1.TenantBudgetServiceGetRequest{TenantId: in.TenantID}))
+		return jsonResult(c.Budget.GetTenantBudget(ctx, &adminv1.GetTenantBudgetRequest{TenantId: in.TenantID}))
 	})
 
 	addTool(s, filter, &mcpsdk.Tool{
 		Name:        "paladin_budget_summary",
 		Description: "Summarise capability budgets across tenants, optionally only those near or over their cap (admin profile only).",
 	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in budgetSummaryArgs) (*mcpsdk.CallToolResult, any, error) {
-		return jsonResult(c.Budget.Summarize(ctx, &adminv1.TenantBudgetServiceSummarizeRequest{
+		return jsonResult(c.Budget.SummarizeTenantBudgets(ctx, &adminv1.SummarizeTenantBudgetsRequest{
 			ThresholdPct:    in.ThresholdPct,
 			UnlimitedOnly:   in.UnlimitedOnly,
 			ExcludeInactive: in.ExcludeInactive,

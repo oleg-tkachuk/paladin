@@ -109,7 +109,7 @@ describe("AuditEntryPanel", () => {
   });
 
   it("wraps identifiers and the action instead of overflowing the panel", async () => {
-    const action = "/paladin.admin.v1.CapabilityService/Issue";
+    const action = "/paladin.admin.v1.CapabilityService/IssueCapability";
     const resource =
       "tenants/01a120f8-26c4-71fb-b70f-08579e18a292/capabilities/b907cb1f";
     h.get.mockResolvedValue({

@@ -121,8 +121,8 @@ func validOps(ops []string) error {
 	return nil
 }
 
-// Issue mints a capability for the request's subject.
-func (s capabilityService) Issue(ctx context.Context, req *adminv1.CapabilityServiceIssueRequest) (*adminv1.CapabilityServiceIssueResponse, error) {
+// IssueCapability mints a capability for the request's subject.
+func (s capabilityService) IssueCapability(ctx context.Context, req *adminv1.IssueCapabilityRequest) (*adminv1.IssueCapabilityResponse, error) {
 	tenant := req.GetSubject().GetTenantId()
 	if s.strictAuth {
 		caller, err := s.principalTenant(requestHeader(ctx))
@@ -164,8 +164,8 @@ func (s capabilityService) Issue(ctx context.Context, req *adminv1.CapabilitySer
 	}, now, nbf, expires, status, "")
 }
 
-// Delegate narrows the capability the call presents.
-func (s capabilityService) Delegate(ctx context.Context, req *adminv1.CapabilityServiceDelegateRequest) (*adminv1.CapabilityServiceIssueResponse, error) {
+// DelegateCapability narrows the capability the call presents.
+func (s capabilityService) DelegateCapability(ctx context.Context, req *adminv1.DelegateCapabilityRequest) (*adminv1.IssueCapabilityResponse, error) {
 	header := requestHeader(ctx)
 	presented := capabilityToken(header.Get(paladin.HeaderCapability), header.Get(paladin.HeaderAuthorization))
 	if presented == "" {
@@ -286,10 +286,10 @@ func narrowedTerms(c *adminv1.Capability) limes.Capability {
 	return out
 }
 
-// Revoke revokes a capability the fake issued — its token and its Biscuit —
+// RevokeCapability revokes a capability the fake issued — its token and its Biscuit —
 // and, with cascade_children, every one delegated from it. An id the fake did
 // not issue is NotFound, as the server answers one the caller cannot see.
-func (s capabilityService) Revoke(_ context.Context, req *adminv1.CapabilityServiceRevokeRequest) (*adminv1.CapabilityServiceRevokeResponse, error) {
+func (s capabilityService) RevokeCapability(_ context.Context, req *adminv1.RevokeCapabilityRequest) (*adminv1.RevokeCapabilityResponse, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	rec, ok := s.capabilities[req.GetId()]
@@ -302,7 +302,7 @@ func (s capabilityService) Revoke(_ context.Context, req *adminv1.CapabilityServ
 		RevokedAt: timestamppb.Now(), Reason: req.GetReason(), Cascade: req.GetCascadeChildren(),
 	})
 	// The first entry stands, as the server keeps it.
-	return &adminv1.CapabilityServiceRevokeResponse{
+	return &adminv1.RevokeCapabilityResponse{
 		AlreadyRevoked: already,
 		Revocation:     proto.CloneOf(rec.revocation),
 		Before:         before,
@@ -342,9 +342,9 @@ func (s *Server) stoppedBy(rec *capabilityRecord) *adminv1.CapabilityStoppedBy {
 	return nil
 }
 
-// Get answers a capability the fake issued, with its disposition as List
+// GetCapability answers a capability the fake issued, with its disposition as List
 // gives it; any other id is NotFound.
-func (s capabilityService) Get(_ context.Context, req *adminv1.CapabilityServiceGetRequest) (*adminv1.CapabilityServiceGetResponse, error) {
+func (s capabilityService) GetCapability(_ context.Context, req *adminv1.GetCapabilityRequest) (*adminv1.GetCapabilityResponse, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	rec, ok := s.capabilities[req.GetId()]
@@ -353,7 +353,7 @@ func (s capabilityService) Get(_ context.Context, req *adminv1.CapabilityService
 	}
 	c := proto.CloneOf(rec.msg)
 	c.Disposition = s.dispositionOf(rec, time.Now())
-	out := &adminv1.CapabilityServiceGetResponse{Capability: c, Revocation: proto.CloneOf(rec.revocation)}
+	out := &adminv1.GetCapabilityResponse{Capability: c, Revocation: proto.CloneOf(rec.revocation)}
 	if c.GetDisposition() == adminv1.CapabilityDisposition_CAPABILITY_DISPOSITION_REVOKED {
 		out.StoppedBy = s.stoppedBy(rec)
 	}
@@ -386,7 +386,7 @@ func notBefore(t *timestamppb.Timestamp) time.Time {
 
 // mint records c, issued at now and valid from nbf until expires, and
 // answers it with its token and, when status is ISSUED, its Biscuit.
-func (s *Server) mint(c *adminv1.Capability, now, nbf, expires time.Time, status adminv1.BiscuitStatus, parent string) (*adminv1.CapabilityServiceIssueResponse, error) {
+func (s *Server) mint(c *adminv1.Capability, now, nbf, expires time.Time, status adminv1.BiscuitStatus, parent string) (*adminv1.IssueCapabilityResponse, error) {
 	// A UUIDv7, as the server's: List pages in id order, which is issue order.
 	c.Id = uuid.NewV7().String()
 	c.Issuer = capabilityIssuer
@@ -402,7 +402,7 @@ func (s *Server) mint(c *adminv1.Capability, now, nbf, expires time.Time, status
 		return nil, limesRefusal(limesStatus(err, delegationInsertCodes), err)
 	}
 	tenant := c.GetSubject().GetTenantId()
-	res := &adminv1.CapabilityServiceIssueResponse{BiscuitStatus: status}
+	res := &adminv1.IssueCapabilityResponse{BiscuitStatus: status}
 	res.Token = s.issueFor(c.GetId(), capabilityPrefix, tenant, false)
 	s.mu.Lock()
 	defer s.mu.Unlock()

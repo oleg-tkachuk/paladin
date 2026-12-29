@@ -12,7 +12,7 @@ import {
 const READ_ACTIONS = ["GetObject", "PresignGet"];
 const PUT_ACTIONS = ["PutObject", "PresignPut", "UpdateObject", "CopyObject"];
 const PRESIGN_PAIRED = ["get", "put"];
-const DELEGATE = "paladin.admin.v1.CapabilityService.Delegate";
+const DELEGATE = "paladin.admin.v1.CapabilityService.DelegateCapability";
 
 function row(op: string, fields: Partial<OperationGrant>): OperationGrant {
   return {
@@ -182,11 +182,11 @@ describe("capabilityOpGrants", () => {
 
 describe("procedureLabel", () => {
   it.each<[string, string, string]>([
-    ["drops the package", DELEGATE, "CapabilityService.Delegate"],
+    ["drops the package", DELEGATE, "CapabilityService.DelegateCapability"],
     [
       "keeps Service.Method",
-      "CapabilityService.Delegate",
-      "CapabilityService.Delegate",
+      "CapabilityService.DelegateCapability",
+      "CapabilityService.DelegateCapability",
     ],
     ["keeps a bare name", "Delegate", "Delegate"],
     ["keeps an empty name", "", ""],

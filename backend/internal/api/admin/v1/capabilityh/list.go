@@ -23,8 +23,8 @@ func (h *Handler) WithRecords(records limes.RecordReporter) *Handler {
 	return h
 }
 
-// List pages through a tenant's capabilities, each with its disposition.
-func (h *Handler) List(ctx context.Context, req *adminv1.CapabilityServiceListRequest) (*adminv1.CapabilityServiceListResponse, error) {
+// ListCapabilities pages through a tenant's capabilities, each with its disposition.
+func (h *Handler) ListCapabilities(ctx context.Context, req *adminv1.ListCapabilitiesRequest) (*adminv1.ListCapabilitiesResponse, error) {
 	caller, err := h.authorize(ctx, cedar.ActionReadCapability)
 	if err != nil {
 		return nil, err
@@ -63,7 +63,7 @@ func (h *Handler) List(ctx context.Context, req *adminv1.CapabilityServiceListRe
 		c.Disposition = dispositionToProto(page.Items[i].Disposition)
 		out = append(out, c)
 	}
-	resp := &adminv1.CapabilityServiceListResponse{
+	resp := &adminv1.ListCapabilitiesResponse{
 		Capabilities:  out,
 		NextPageToken: page.Next,
 	}
@@ -82,11 +82,11 @@ func (h *Handler) List(ctx context.Context, req *adminv1.CapabilityServiceListRe
 
 // listedUsage is the usage of each of items that has any. The stores read one
 // capability at a time, so a page costs one indexed read each.
-func (h *Handler) listedUsage(ctx context.Context, items []limes.RecordListing) ([]*adminv1.CapabilityServiceGetUsageResponse, error) {
+func (h *Handler) listedUsage(ctx context.Context, items []limes.RecordListing) ([]*adminv1.GetCapabilityUsageResponse, error) {
 	if h.usage == nil {
 		return nil, connect.Errorf(connect.CodeUnavailable, "capability runtime counter store not wired")
 	}
-	var out []*adminv1.CapabilityServiceGetUsageResponse
+	var out []*adminv1.GetCapabilityUsageResponse
 	for i := range items {
 		u, err := h.usage.GetUsage(ctx, items[i].Record.Capability.ID)
 		if isCode(err, meter.CodeUsageNotFound) {
@@ -174,7 +174,7 @@ func listRun(run string) (uuid.UUID, error) {
 
 // listDispositions is what req lists: its dispositions, or, when it names
 // none, the active capabilities and those its deprecated include flags add.
-func listDispositions(req *adminv1.CapabilityServiceListRequest) []limes.RecordDisposition {
+func listDispositions(req *adminv1.ListCapabilitiesRequest) []limes.RecordDisposition {
 	if named := req.GetDispositions(); len(named) > 0 {
 		out := make([]limes.RecordDisposition, 0, len(named))
 		for _, d := range named {

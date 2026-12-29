@@ -236,7 +236,7 @@ var (
 	// Capability actions (admin plane, CapabilityService). Resource is the
 	// CALLER's own Tenant entity: which tenant a call may reach beyond its own
 	// is decided in the handler (capabilityh.spansTenants), not here. Read
-	// covers Get, List, GetUsage and GetBiscuitUsage; Revoke covers RevokeBiscuit.
+	// covers GetCapability, ListCapabilities, GetCapabilityUsage and GetBiscuitUsage; Revoke covers RevokeBiscuit.
 	// Delegate asks DelegateCapability as the presented capability, in that
 	// capability's own tenant.
 	ActionIssueCapability    = declare("IssueCapability")

@@ -24,13 +24,13 @@ func TestDelegate_RefusesUnreadableTerms(t *testing.T) {
 	ctx := auth.WithCapability(context.Background(), parent)
 	for _, tc := range []struct {
 		name  string
-		spoil func(*adminv1.CapabilityServiceDelegateRequest)
+		spoil func(*adminv1.DelegateCapabilityRequest)
 	}{
-		{"parent id not a uuid", func(r *adminv1.CapabilityServiceDelegateRequest) { r.ParentId = "parent" }},
-		{"subject without a tenant", func(r *adminv1.CapabilityServiceDelegateRequest) {
+		{"parent id not a uuid", func(r *adminv1.DelegateCapabilityRequest) { r.ParentId = "parent" }},
+		{"subject without a tenant", func(r *adminv1.DelegateCapabilityRequest) {
 			r.Subject = &adminv1.CapabilityPrincipal{TenantId: "nobody", Subject: "child"}
 		}},
-		{"budget in no currency", func(r *adminv1.CapabilityServiceDelegateRequest) {
+		{"budget in no currency", func(r *adminv1.DelegateCapabilityRequest) {
 			r.Caveats = &adminv1.CapabilityCaveats{
 				BudgetCeiling: &adminv1.CapabilityCaveats_MaxBudget{MaxBudget: &money.Money{CurrencyCode: "not-a-currency", Units: 1}},
 			}
@@ -39,7 +39,7 @@ func TestDelegate_RefusesUnreadableTerms(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			req := delegateReq(parent)
 			tc.spoil(req)
-			if _, err := h.Delegate(ctx, req); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			if _, err := h.DelegateCapability(ctx, req); connect.CodeOf(err) != connect.CodeInvalidArgument {
 				t.Fatalf("code = %v (%v), want InvalidArgument", connect.CodeOf(err), err)
 			}
 		})
@@ -57,7 +57,7 @@ func TestDelegate_ChildCarriesTheTermsAskedFor(t *testing.T) {
 	req := delegateReq(parent)
 	req.Subject = &adminv1.CapabilityPrincipal{TenantId: parent.Capability().Subject.TenantID.String(), Subject: "child-svc", Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_SERVICE}
 	req.NotBefore = timestamppb.New(nbf)
-	resp, err := h.Delegate(ctx, req)
+	resp, err := h.DelegateCapability(ctx, req)
 	if err != nil {
 		t.Fatalf("Delegate: %v", err)
 	}

@@ -186,7 +186,7 @@ export default function CapabilitiesPage() {
     initialPageParam: "",
     queryFn: async ({ pageParam, signal }) => {
       try {
-        const page = await capabilityClient.list(
+        const page = await capabilityClient.listCapabilities(
           {
             tenantId,
             principalKind: Number(principalKind),

@@ -77,7 +77,7 @@ def test_issue_answers_as_the_table_says(fake: FakePaladin, case: dict[str, Any]
         caveats.ClearField("request_ceiling")
     if case.get("no_budget_ceiling"):
         caveats.ClearField("budget_ceiling")
-    req = pb.CapabilityServiceIssueRequest(
+    req = pb.IssueCapabilityRequest(
         subject=pb.CapabilityPrincipal(
             kind=pb.PRINCIPAL_KIND_AGENT, tenant_id=fake.tenant, subject="agent:worker"
         ),
@@ -90,13 +90,13 @@ def test_issue_answers_as_the_table_says(fake: FakePaladin, case: dict[str, Any]
         req.confirmation_jkt = JKT
     if "not_before" in case:
         req.not_before.CopyFrom(_in(NOT_BEFORE[case["not_before"]]))
-    assert _answer(lambda: fake.connect().admin.capability.issue(req)) == case["want"]
+    assert _answer(lambda: fake.connect().admin.capability.issue_capability(req)) == case["want"]
 
 
 @pytest.mark.parametrize("case", _TABLE["delegate"], ids=lambda c: c["name"])
 def test_delegate_answers_as_the_table_says(fake: FakePaladin, case: dict[str, Any]) -> None:
-    parent = fake.connect().admin.capability.issue(
-        pb.CapabilityServiceIssueRequest(
+    parent = fake.connect().admin.capability.issue_capability(
+        pb.IssueCapabilityRequest(
             subject=pb.CapabilityPrincipal(
                 kind=pb.PRINCIPAL_KIND_AGENT, tenant_id=fake.tenant, subject="agent:parent"
             ),
@@ -108,7 +108,7 @@ def test_delegate_answers_as_the_table_says(fake: FakePaladin, case: dict[str, A
             ),
         )
     )
-    req = pb.CapabilityServiceDelegateRequest(
+    req = pb.DelegateCapabilityRequest(
         parent_id=parent.capability.id,
         ttl_seconds=DELEGATE_TTL_SECONDS,
         require_biscuit=case.get("require_biscuit", False),
@@ -124,7 +124,7 @@ def test_delegate_answers_as_the_table_says(fake: FakePaladin, case: dict[str, A
     req.audience.extend(case.get("child_audience", []))
     if case.get("key_bound"):
         req.confirmation_jkt = JKT
-    delegate = fake.connect(capability=parent.token).admin.capability.delegate
+    delegate = fake.connect(capability=parent.token).admin.capability.delegate_capability
     assert _answer(lambda: delegate(req)) == case["want"]
     if "message" in case:
         with pytest.raises(ConnectError) as refused:

@@ -356,7 +356,7 @@ function BudgetAlertsWidget() {
     queryKey: ["dashboard", "budgetAlerts"],
     queryFn: ({ signal }) =>
       tenantBudgetClient
-        .summarize(
+        .summarizeTenantBudgets(
           {
             thresholdPct: BUDGET_ALERT_THRESHOLD,
             unlimitedOnly: false,

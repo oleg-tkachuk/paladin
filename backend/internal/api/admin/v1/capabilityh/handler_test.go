@@ -134,8 +134,8 @@ func mintParent(t *testing.T, m *captest.Minter, ops ...limes.Op) limes.Verified
 	return v
 }
 
-func delegateReq(parent limes.VerifiedCapability) *adminv1.CapabilityServiceDelegateRequest {
-	return &adminv1.CapabilityServiceDelegateRequest{
+func delegateReq(parent limes.VerifiedCapability) *adminv1.DelegateCapabilityRequest {
+	return &adminv1.DelegateCapabilityRequest{
 		ParentId:   parent.Capability().ID.String(),
 		TtlSeconds: delegateTTLSeconds,
 	}
@@ -168,7 +168,7 @@ func TestDelegate_CapabilityPath_AllowedWithOpShare(t *testing.T) {
 	authz := &allowAuthorizer{}
 	h := delegateHandler(m, authz)
 
-	resp, err := h.Delegate(auth.WithCapability(context.Background(), parent), delegateReq(parent))
+	resp, err := h.DelegateCapability(auth.WithCapability(context.Background(), parent), delegateReq(parent))
 	if err != nil {
 		t.Fatalf("delegate: %v", err)
 	}
@@ -213,7 +213,7 @@ func TestDelegate_AsksCedarAsThePresentedCapability(t *testing.T) {
 	h := delegateHandler(m, authz)
 
 	ctx := auth.WithCapability(callerCtx(uuid.New(), "tenant.admin"), parent)
-	if _, err := h.Delegate(ctx, delegateReq(parent)); err != nil {
+	if _, err := h.DelegateCapability(ctx, delegateReq(parent)); err != nil {
 		t.Fatalf("delegate: %v", err)
 	}
 	c := parent.Capability()
@@ -255,7 +255,7 @@ func TestDelegate_RecordsTheChildInTheParentsTenant(t *testing.T) {
 	h := NewHandler(m.Issuer, m.Verifier, store, nil, &allowAuthorizer{})
 
 	ctx := auth.WithCapability(callerCtx(uuid.New(), "platform.admin"), parent)
-	if _, err := h.Delegate(ctx, delegateReq(parent)); err != nil {
+	if _, err := h.DelegateCapability(ctx, delegateReq(parent)); err != nil {
 		t.Fatalf("delegate: %v", err)
 	}
 	want := parent.Capability().Subject.TenantID
@@ -272,7 +272,7 @@ func TestDelegate_CapabilityPath_DeniedWithoutOpShare(t *testing.T) {
 	parent := mintParent(t, m, limes.OpGet, limes.OpList) // no OpShare
 	h := delegateHandler(m, &allowAuthorizer{})
 
-	_, err := h.Delegate(auth.WithCapability(context.Background(), parent), delegateReq(parent))
+	_, err := h.DelegateCapability(auth.WithCapability(context.Background(), parent), delegateReq(parent))
 	if got := connect.CodeOf(err); got != connect.CodePermissionDenied {
 		t.Errorf("code: got %v, want PermissionDenied (%v)", got, err)
 	}
@@ -291,7 +291,7 @@ func TestDelegate_CapabilityPath_DeniedWithMismatchedParent(t *testing.T) {
 	other := mintParent(t, m, limes.OpShare)
 	h := delegateHandler(m, &allowAuthorizer{})
 
-	_, err := h.Delegate(auth.WithCapability(context.Background(), caller), delegateReq(other))
+	_, err := h.DelegateCapability(auth.WithCapability(context.Background(), caller), delegateReq(other))
 	if got := connect.CodeOf(err); got != connect.CodePermissionDenied {
 		t.Errorf("code: got %v, want PermissionDenied (%v)", got, err)
 	}
@@ -311,7 +311,7 @@ func TestDelegate_WithoutAPresentedCapabilityIsFailedPrecondition(t *testing.T) 
 		Subject:  "ops@example.com",
 		Roles:    []string{"platform.admin"},
 	})
-	_, err := h.Delegate(ctx, delegateReq(parent))
+	_, err := h.DelegateCapability(ctx, delegateReq(parent))
 	if got := connect.CodeOf(err); got != connect.CodeFailedPrecondition {
 		t.Fatalf("code: got %v, want FailedPrecondition (%v)", got, err)
 	}
@@ -355,7 +355,7 @@ func TestDelegate_UnsetCeilingKeepsTheParents(t *testing.T) {
 			if tc.maxRequests != nil {
 				req.Caveats.RequestCeiling = &adminv1.CapabilityCaveats_MaxRequests{MaxRequests: *tc.maxRequests}
 			}
-			resp, err := h.Delegate(auth.WithCapability(context.Background(), parent), req)
+			resp, err := h.DelegateCapability(auth.WithCapability(context.Background(), parent), req)
 			if err != nil {
 				t.Fatalf("delegate: %v", err)
 			}
@@ -384,7 +384,7 @@ func TestDelegate_RefusesAZeroRequestCeiling(t *testing.T) {
 		Ops:            []string{string(limes.OpGet)},
 		RequestCeiling: &adminv1.CapabilityCaveats_MaxRequests{MaxRequests: 0},
 	}
-	if _, err := h.Delegate(auth.WithCapability(context.Background(), parent), req); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := h.DelegateCapability(auth.WithCapability(context.Background(), parent), req); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("err = %v, want InvalidArgument", err)
 	}
 }
@@ -400,7 +400,7 @@ func TestDelegate_UnlimitedUnderABoundedParentIsRefused(t *testing.T) {
 	h := delegateHandler(m, &allowAuthorizer{})
 	req := delegateReq(parent)
 	req.Caveats = openCaveats(limes.OpGet)
-	if _, err := h.Delegate(auth.WithCapability(context.Background(), parent), req); err == nil {
+	if _, err := h.DelegateCapability(auth.WithCapability(context.Background(), parent), req); err == nil {
 		t.Fatal("an unlimited child of a bounded parent was delegated")
 	}
 }

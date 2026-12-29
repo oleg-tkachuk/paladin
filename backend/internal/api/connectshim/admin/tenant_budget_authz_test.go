@@ -57,15 +57,15 @@ type budgetRPC func(ctx context.Context, s *TenantBudgetServer, tenant uuid.UUID
 
 var budgetRPCs = map[string]budgetRPC{
 	opBudgetGet: func(ctx context.Context, s *TenantBudgetServer, tenant uuid.UUID) error {
-		_, err := s.Get(ctx, &pb.TenantBudgetServiceGetRequest{TenantId: tenant.String()})
+		_, err := s.GetTenantBudget(ctx, &pb.GetTenantBudgetRequest{TenantId: tenant.String()})
 		return err
 	},
 	opBudgetListReservations: func(ctx context.Context, s *TenantBudgetServer, tenant uuid.UUID) error {
-		_, err := s.ListReservations(ctx, &pb.TenantBudgetServiceListReservationsRequest{TenantId: tenant.String()})
+		_, err := s.ListReservations(ctx, &pb.ListReservationsRequest{TenantId: tenant.String()})
 		return err
 	},
 	opBudgetSet: func(ctx context.Context, s *TenantBudgetServer, tenant uuid.UUID) error {
-		_, err := s.Set(ctx, &pb.TenantBudgetServiceSetRequest{
+		_, err := s.SetTenantBudget(ctx, &pb.SetTenantBudgetRequest{
 			TenantId:        tenant.String(),
 			BudgetCeiling:   limitOf(&money.Money{CurrencyCode: fakePlatformUnit, Units: 100}),
 			ResourceVersion: "1",
@@ -73,7 +73,7 @@ var budgetRPCs = map[string]budgetRPC{
 		return err
 	},
 	opBudgetSummarize: func(ctx context.Context, s *TenantBudgetServer, _ uuid.UUID) error {
-		_, err := s.Summarize(ctx, &pb.TenantBudgetServiceSummarizeRequest{})
+		_, err := s.SummarizeTenantBudgets(ctx, &pb.SummarizeTenantBudgetsRequest{})
 		return err
 	},
 }
@@ -192,7 +192,7 @@ func TestTenantBudgetServer_TenantPolicyCanForbidTheRead(t *testing.T) {
 	tenant := uuid.New()
 	srv := NewTenantBudgetServer(budgetFixture(tenant), &fakeNames{}, cedartest.Engine(forbidRead))
 	ctx := callerContext(context.Background(), budgetCaller{name: "tenant.admin", roles: []string{apiutil.RoleTenantAdmin}, ownTenant: true}, tenant)
-	if _, err := srv.Get(ctx, &pb.TenantBudgetServiceGetRequest{TenantId: tenant.String()}); connect.CodeOf(err) != connect.CodePermissionDenied {
+	if _, err := srv.GetTenantBudget(ctx, &pb.GetTenantBudgetRequest{TenantId: tenant.String()}); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("err = %v, want PermissionDenied", err)
 	}
 }

@@ -10,7 +10,7 @@ import {
   useNotification,
   type Notification,
 } from "@/components/ui/Notification";
-import type { CapabilityServiceRevokeBiscuitResponse } from "@/gen/paladin/admin/v1/capability_service_pb";
+import type { RevokeBiscuitResponse } from "@/gen/paladin/admin/v1/capability_service_pb";
 import { formatTimestamp } from "@/lib/format/timestamp";
 import { capabilityClient } from "@/lib/connect/client";
 import { errorMessage } from "@/hooks/errorContract";
@@ -23,7 +23,7 @@ import { isJWT } from "./_biscuit";
  */
 export function noticeOfBiscuitRevoke(
   res: Pick<
-    CapabilityServiceRevokeBiscuitResponse,
+    RevokeBiscuitResponse,
     "capabilityId" | "alreadyRevoked" | "revocation"
   >,
 ): Omit<Notification, "id"> {

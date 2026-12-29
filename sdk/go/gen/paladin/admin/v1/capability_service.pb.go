@@ -137,9 +137,9 @@ func (CapabilityDisposition) EnumDescriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{1}
 }
 
-// BiscuitStatus is whether an Issue or Delegate answer carries the
-// capability's Biscuit, and why it does not when it does not. The server
-// always names one; UNSPECIFIED is a server too old to say.
+// BiscuitStatus is whether an IssueCapability or DelegateCapability answer
+// carries the capability's Biscuit, and why it does not when it does not. The
+// server always names one; UNSPECIFIED is a server too old to say.
 type BiscuitStatus int32
 
 const (
@@ -278,8 +278,8 @@ type CapabilityPrincipal struct {
 	AgentVersion string `protobuf:"bytes,11,opt,name=agent_version,json=agentVersion,proto3" json:"agent_version,omitempty"`
 	RunId        string `protobuf:"bytes,12,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	// parent_run_id is the run_id of the agent a delegated agent capability
-	// was delegated from. The server sets it on Delegate; a request naming
-	// another run is refused.
+	// was delegated from. The server sets it on DelegateCapability; a request
+	// naming another run is refused.
 	ParentRunId   string `protobuf:"bytes,13,opt,name=parent_run_id,json=parentRunId,proto3" json:"parent_run_id,omitempty"`
 	Model         string `protobuf:"bytes,14,opt,name=model,proto3" json:"model,omitempty"`
 	McpClient     string `protobuf:"bytes,15,opt,name=mcp_client,json=mcpClient,proto3" json:"mcp_client,omitempty"`
@@ -383,8 +383,8 @@ func (x *CapabilityPrincipal) GetMcpClient() string {
 // CapabilityCaveats mirrors the in-process capability.Caveats struct.
 // Empty repeated fields = "no restriction on that axis". The request and
 // budget ceilings are explicit: each is a limit, where 0 allows nothing, or
-// unlimited. Issue refuses caveats that set neither; Delegate reads an unset
-// ceiling as the parent's own.
+// unlimited. IssueCapability refuses caveats that set neither;
+// DelegateCapability reads an unset ceiling as the parent's own.
 type CapabilityCaveats struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// ops is the set of authorised operations: get / put / list / delete /
@@ -415,8 +415,9 @@ type CapabilityCaveats struct {
 	BudgetCeiling isCapabilityCaveats_BudgetCeiling `protobuf_oneof:"budget_ceiling"`
 	// copy_ceiling is how many Biscuit copies of the capability, and of every
 	// capability delegated from it, set limits of their own and are counted.
-	// Unset is unlimited_copies on Issue and the parent's ceiling on Delegate;
-	// the server counts at most its own bound per capability either way.
+	// Unset is unlimited_copies on IssueCapability and the parent's ceiling on
+	// DelegateCapability; the server counts at most its own bound per
+	// capability either way.
 	//
 	// Types that are valid to be assigned to CopyCeiling:
 	//
@@ -605,7 +606,8 @@ type CapabilityCaveats_MaxBudget struct {
 
 type CapabilityCaveats_UnlimitedBudget struct {
 	// unlimited_budget sets no limit; an empty currency_code is the
-	// parent's unit on Delegate and the platform's currency on Issue.
+	// parent's unit on DelegateCapability and the platform's currency on
+	// IssueCapability.
 	UnlimitedBudget *UnlimitedBudget `protobuf:"bytes,14,opt,name=unlimited_budget,json=unlimitedBudget,proto3,oneof"`
 }
 
@@ -651,13 +653,14 @@ type Capability struct {
 	// holder alone may present it. Every request must then carry a DPoP
 	// proof signed by that key. Empty = an unbound bearer capability.
 	ConfirmationJkt string `protobuf:"bytes,11,opt,name=confirmation_jkt,json=confirmationJkt,proto3" json:"confirmation_jkt,omitempty"`
-	// disposition is what the capability is now. List and Get set it; the
-	// other RPCs leave it unspecified.
+	// disposition is what the capability is now. ListCapabilities and
+	// GetCapability set it; the other RPCs leave it unspecified.
 	Disposition CapabilityDisposition `protobuf:"varint,12,opt,name=disposition,proto3,enum=paladin.admin.v1.CapabilityDisposition" json:"disposition,omitempty"`
 	// session is the OAuth grant's session the capability was exchanged
 	// under — its refresh-token family, the grant's id — or its parent's.
 	// Revoking the grant revokes every capability of its session. Empty for
-	// one issued outside an OAuth grant. List and Get set it.
+	// one issued outside an OAuth grant. ListCapabilities and GetCapability set
+	// it.
 	Session string `protobuf:"bytes,13,opt,name=session,proto3" json:"session,omitempty"`
 	// on_behalf_of is the principal the subject acts for — the user whose
 	// grant a delegated capability was exchanged under. Unset when the
@@ -798,7 +801,7 @@ func (x *Capability) GetClientId() string {
 	return ""
 }
 
-type CapabilityServiceIssueRequest struct {
+type IssueCapabilityRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Subject  *CapabilityPrincipal   `protobuf:"bytes,1,opt,name=subject,proto3" json:"subject,omitempty"`
 	Audience []string               `protobuf:"bytes,2,rep,name=audience,proto3" json:"audience,omitempty"`
@@ -819,20 +822,20 @@ type CapabilityServiceIssueRequest struct {
 	sizeCache      protoimpl.SizeCache
 }
 
-func (x *CapabilityServiceIssueRequest) Reset() {
-	*x = CapabilityServiceIssueRequest{}
+func (x *IssueCapabilityRequest) Reset() {
+	*x = IssueCapabilityRequest{}
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CapabilityServiceIssueRequest) String() string {
+func (x *IssueCapabilityRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CapabilityServiceIssueRequest) ProtoMessage() {}
+func (*IssueCapabilityRequest) ProtoMessage() {}
 
-func (x *CapabilityServiceIssueRequest) ProtoReflect() protoreflect.Message {
+func (x *IssueCapabilityRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -844,61 +847,61 @@ func (x *CapabilityServiceIssueRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CapabilityServiceIssueRequest.ProtoReflect.Descriptor instead.
-func (*CapabilityServiceIssueRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use IssueCapabilityRequest.ProtoReflect.Descriptor instead.
+func (*IssueCapabilityRequest) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{3}
 }
 
-func (x *CapabilityServiceIssueRequest) GetSubject() *CapabilityPrincipal {
+func (x *IssueCapabilityRequest) GetSubject() *CapabilityPrincipal {
 	if x != nil {
 		return x.Subject
 	}
 	return nil
 }
 
-func (x *CapabilityServiceIssueRequest) GetAudience() []string {
+func (x *IssueCapabilityRequest) GetAudience() []string {
 	if x != nil {
 		return x.Audience
 	}
 	return nil
 }
 
-func (x *CapabilityServiceIssueRequest) GetCaveats() *CapabilityCaveats {
+func (x *IssueCapabilityRequest) GetCaveats() *CapabilityCaveats {
 	if x != nil {
 		return x.Caveats
 	}
 	return nil
 }
 
-func (x *CapabilityServiceIssueRequest) GetTtlSeconds() int64 {
+func (x *IssueCapabilityRequest) GetTtlSeconds() int64 {
 	if x != nil {
 		return x.TtlSeconds
 	}
 	return 0
 }
 
-func (x *CapabilityServiceIssueRequest) GetNotBefore() *timestamppb.Timestamp {
+func (x *IssueCapabilityRequest) GetNotBefore() *timestamppb.Timestamp {
 	if x != nil {
 		return x.NotBefore
 	}
 	return nil
 }
 
-func (x *CapabilityServiceIssueRequest) GetConfirmationJkt() string {
+func (x *IssueCapabilityRequest) GetConfirmationJkt() string {
 	if x != nil {
 		return x.ConfirmationJkt
 	}
 	return ""
 }
 
-func (x *CapabilityServiceIssueRequest) GetRequireBiscuit() bool {
+func (x *IssueCapabilityRequest) GetRequireBiscuit() bool {
 	if x != nil {
 		return x.RequireBiscuit
 	}
 	return false
 }
 
-type CapabilityServiceIssueResponse struct {
+type IssueCapabilityResponse struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Capability *Capability            `protobuf:"bytes,1,opt,name=capability,proto3" json:"capability,omitempty"`
 	// Compact JWT — return to the caller exactly once; never persisted.
@@ -915,20 +918,20 @@ type CapabilityServiceIssueResponse struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CapabilityServiceIssueResponse) Reset() {
-	*x = CapabilityServiceIssueResponse{}
+func (x *IssueCapabilityResponse) Reset() {
+	*x = IssueCapabilityResponse{}
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CapabilityServiceIssueResponse) String() string {
+func (x *IssueCapabilityResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CapabilityServiceIssueResponse) ProtoMessage() {}
+func (*IssueCapabilityResponse) ProtoMessage() {}
 
-func (x *CapabilityServiceIssueResponse) ProtoReflect() protoreflect.Message {
+func (x *IssueCapabilityResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -940,40 +943,40 @@ func (x *CapabilityServiceIssueResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CapabilityServiceIssueResponse.ProtoReflect.Descriptor instead.
-func (*CapabilityServiceIssueResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use IssueCapabilityResponse.ProtoReflect.Descriptor instead.
+func (*IssueCapabilityResponse) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{4}
 }
 
-func (x *CapabilityServiceIssueResponse) GetCapability() *Capability {
+func (x *IssueCapabilityResponse) GetCapability() *Capability {
 	if x != nil {
 		return x.Capability
 	}
 	return nil
 }
 
-func (x *CapabilityServiceIssueResponse) GetToken() string {
+func (x *IssueCapabilityResponse) GetToken() string {
 	if x != nil {
 		return x.Token
 	}
 	return ""
 }
 
-func (x *CapabilityServiceIssueResponse) GetBiscuit() string {
+func (x *IssueCapabilityResponse) GetBiscuit() string {
 	if x != nil {
 		return x.Biscuit
 	}
 	return ""
 }
 
-func (x *CapabilityServiceIssueResponse) GetBiscuitStatus() BiscuitStatus {
+func (x *IssueCapabilityResponse) GetBiscuitStatus() BiscuitStatus {
 	if x != nil {
 		return x.BiscuitStatus
 	}
 	return BiscuitStatus_BISCUIT_STATUS_UNSPECIFIED
 }
 
-type CapabilityServiceDelegateRequest struct {
+type DelegateCapabilityRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// parent_id is the capability the caller is narrowing under. The
 	// server fetches it from the store; the caller need not keep the
@@ -989,26 +992,26 @@ type CapabilityServiceDelegateRequest struct {
 	// a bound parent's child can never shed it.
 	ConfirmationJkt string `protobuf:"bytes,7,opt,name=confirmation_jkt,json=confirmationJkt,proto3" json:"confirmation_jkt,omitempty"`
 	// require_biscuit refuses a child that could not be sealed as a Biscuit,
-	// as CapabilityServiceIssueRequest.require_biscuit does.
+	// as IssueCapabilityRequest.require_biscuit does.
 	RequireBiscuit bool `protobuf:"varint,8,opt,name=require_biscuit,json=requireBiscuit,proto3" json:"require_biscuit,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
-func (x *CapabilityServiceDelegateRequest) Reset() {
-	*x = CapabilityServiceDelegateRequest{}
+func (x *DelegateCapabilityRequest) Reset() {
+	*x = DelegateCapabilityRequest{}
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CapabilityServiceDelegateRequest) String() string {
+func (x *DelegateCapabilityRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CapabilityServiceDelegateRequest) ProtoMessage() {}
+func (*DelegateCapabilityRequest) ProtoMessage() {}
 
-func (x *CapabilityServiceDelegateRequest) ProtoReflect() protoreflect.Message {
+func (x *DelegateCapabilityRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1020,68 +1023,68 @@ func (x *CapabilityServiceDelegateRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CapabilityServiceDelegateRequest.ProtoReflect.Descriptor instead.
-func (*CapabilityServiceDelegateRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use DelegateCapabilityRequest.ProtoReflect.Descriptor instead.
+func (*DelegateCapabilityRequest) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{5}
 }
 
-func (x *CapabilityServiceDelegateRequest) GetParentId() string {
+func (x *DelegateCapabilityRequest) GetParentId() string {
 	if x != nil {
 		return x.ParentId
 	}
 	return ""
 }
 
-func (x *CapabilityServiceDelegateRequest) GetSubject() *CapabilityPrincipal {
+func (x *DelegateCapabilityRequest) GetSubject() *CapabilityPrincipal {
 	if x != nil {
 		return x.Subject
 	}
 	return nil
 }
 
-func (x *CapabilityServiceDelegateRequest) GetAudience() []string {
+func (x *DelegateCapabilityRequest) GetAudience() []string {
 	if x != nil {
 		return x.Audience
 	}
 	return nil
 }
 
-func (x *CapabilityServiceDelegateRequest) GetCaveats() *CapabilityCaveats {
+func (x *DelegateCapabilityRequest) GetCaveats() *CapabilityCaveats {
 	if x != nil {
 		return x.Caveats
 	}
 	return nil
 }
 
-func (x *CapabilityServiceDelegateRequest) GetTtlSeconds() int64 {
+func (x *DelegateCapabilityRequest) GetTtlSeconds() int64 {
 	if x != nil {
 		return x.TtlSeconds
 	}
 	return 0
 }
 
-func (x *CapabilityServiceDelegateRequest) GetNotBefore() *timestamppb.Timestamp {
+func (x *DelegateCapabilityRequest) GetNotBefore() *timestamppb.Timestamp {
 	if x != nil {
 		return x.NotBefore
 	}
 	return nil
 }
 
-func (x *CapabilityServiceDelegateRequest) GetConfirmationJkt() string {
+func (x *DelegateCapabilityRequest) GetConfirmationJkt() string {
 	if x != nil {
 		return x.ConfirmationJkt
 	}
 	return ""
 }
 
-func (x *CapabilityServiceDelegateRequest) GetRequireBiscuit() bool {
+func (x *DelegateCapabilityRequest) GetRequireBiscuit() bool {
 	if x != nil {
 		return x.RequireBiscuit
 	}
 	return false
 }
 
-type CapabilityServiceRevokeRequest struct {
+type RevokeCapabilityRequest struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Reason          string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
@@ -1090,20 +1093,20 @@ type CapabilityServiceRevokeRequest struct {
 	sizeCache       protoimpl.SizeCache
 }
 
-func (x *CapabilityServiceRevokeRequest) Reset() {
-	*x = CapabilityServiceRevokeRequest{}
+func (x *RevokeCapabilityRequest) Reset() {
+	*x = RevokeCapabilityRequest{}
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CapabilityServiceRevokeRequest) String() string {
+func (x *RevokeCapabilityRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CapabilityServiceRevokeRequest) ProtoMessage() {}
+func (*RevokeCapabilityRequest) ProtoMessage() {}
 
-func (x *CapabilityServiceRevokeRequest) ProtoReflect() protoreflect.Message {
+func (x *RevokeCapabilityRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1115,33 +1118,33 @@ func (x *CapabilityServiceRevokeRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CapabilityServiceRevokeRequest.ProtoReflect.Descriptor instead.
-func (*CapabilityServiceRevokeRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use RevokeCapabilityRequest.ProtoReflect.Descriptor instead.
+func (*RevokeCapabilityRequest) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{6}
 }
 
-func (x *CapabilityServiceRevokeRequest) GetId() string {
+func (x *RevokeCapabilityRequest) GetId() string {
 	if x != nil {
 		return x.Id
 	}
 	return ""
 }
 
-func (x *CapabilityServiceRevokeRequest) GetReason() string {
+func (x *RevokeCapabilityRequest) GetReason() string {
 	if x != nil {
 		return x.Reason
 	}
 	return ""
 }
 
-func (x *CapabilityServiceRevokeRequest) GetCascadeChildren() bool {
+func (x *RevokeCapabilityRequest) GetCascadeChildren() bool {
 	if x != nil {
 		return x.CascadeChildren
 	}
 	return false
 }
 
-type CapabilityServiceRevokeRunRequest struct {
+type RevokeRunRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// tenant_id is the tenant whose capabilities of the run to revoke.
 	TenantId string `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
@@ -1152,20 +1155,20 @@ type CapabilityServiceRevokeRunRequest struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CapabilityServiceRevokeRunRequest) Reset() {
-	*x = CapabilityServiceRevokeRunRequest{}
+func (x *RevokeRunRequest) Reset() {
+	*x = RevokeRunRequest{}
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CapabilityServiceRevokeRunRequest) String() string {
+func (x *RevokeRunRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CapabilityServiceRevokeRunRequest) ProtoMessage() {}
+func (*RevokeRunRequest) ProtoMessage() {}
 
-func (x *CapabilityServiceRevokeRunRequest) ProtoReflect() protoreflect.Message {
+func (x *RevokeRunRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1177,33 +1180,33 @@ func (x *CapabilityServiceRevokeRunRequest) ProtoReflect() protoreflect.Message 
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CapabilityServiceRevokeRunRequest.ProtoReflect.Descriptor instead.
-func (*CapabilityServiceRevokeRunRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use RevokeRunRequest.ProtoReflect.Descriptor instead.
+func (*RevokeRunRequest) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{7}
 }
 
-func (x *CapabilityServiceRevokeRunRequest) GetTenantId() string {
+func (x *RevokeRunRequest) GetTenantId() string {
 	if x != nil {
 		return x.TenantId
 	}
 	return ""
 }
 
-func (x *CapabilityServiceRevokeRunRequest) GetRunId() string {
+func (x *RevokeRunRequest) GetRunId() string {
 	if x != nil {
 		return x.RunId
 	}
 	return ""
 }
 
-func (x *CapabilityServiceRevokeRunRequest) GetReason() string {
+func (x *RevokeRunRequest) GetReason() string {
 	if x != nil {
 		return x.Reason
 	}
 	return ""
 }
 
-type CapabilityServiceRevokeRunResponse struct {
+type RevokeRunResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// revoked is how many capabilities this call revoked: none on a repeat.
 	Revoked       int64 `protobuf:"varint,1,opt,name=revoked,proto3" json:"revoked,omitempty"`
@@ -1211,20 +1214,20 @@ type CapabilityServiceRevokeRunResponse struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CapabilityServiceRevokeRunResponse) Reset() {
-	*x = CapabilityServiceRevokeRunResponse{}
+func (x *RevokeRunResponse) Reset() {
+	*x = RevokeRunResponse{}
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CapabilityServiceRevokeRunResponse) String() string {
+func (x *RevokeRunResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CapabilityServiceRevokeRunResponse) ProtoMessage() {}
+func (*RevokeRunResponse) ProtoMessage() {}
 
-func (x *CapabilityServiceRevokeRunResponse) ProtoReflect() protoreflect.Message {
+func (x *RevokeRunResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1236,19 +1239,19 @@ func (x *CapabilityServiceRevokeRunResponse) ProtoReflect() protoreflect.Message
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CapabilityServiceRevokeRunResponse.ProtoReflect.Descriptor instead.
-func (*CapabilityServiceRevokeRunResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use RevokeRunResponse.ProtoReflect.Descriptor instead.
+func (*RevokeRunResponse) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{8}
 }
 
-func (x *CapabilityServiceRevokeRunResponse) GetRevoked() int64 {
+func (x *RevokeRunResponse) GetRevoked() int64 {
 	if x != nil {
 		return x.Revoked
 	}
 	return 0
 }
 
-type CapabilityServiceRevokeResponse struct {
+type RevokeCapabilityResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// already_revoked is a capability that had a revocation entry of its own
 	// before the call, so the call wrote none: the first entry stands. One
@@ -1267,20 +1270,20 @@ type CapabilityServiceRevokeResponse struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CapabilityServiceRevokeResponse) Reset() {
-	*x = CapabilityServiceRevokeResponse{}
+func (x *RevokeCapabilityResponse) Reset() {
+	*x = RevokeCapabilityResponse{}
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CapabilityServiceRevokeResponse) String() string {
+func (x *RevokeCapabilityResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CapabilityServiceRevokeResponse) ProtoMessage() {}
+func (*RevokeCapabilityResponse) ProtoMessage() {}
 
-func (x *CapabilityServiceRevokeResponse) ProtoReflect() protoreflect.Message {
+func (x *RevokeCapabilityResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1292,33 +1295,33 @@ func (x *CapabilityServiceRevokeResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CapabilityServiceRevokeResponse.ProtoReflect.Descriptor instead.
-func (*CapabilityServiceRevokeResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use RevokeCapabilityResponse.ProtoReflect.Descriptor instead.
+func (*RevokeCapabilityResponse) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{9}
 }
 
-func (x *CapabilityServiceRevokeResponse) GetAlreadyRevoked() bool {
+func (x *RevokeCapabilityResponse) GetAlreadyRevoked() bool {
 	if x != nil {
 		return x.AlreadyRevoked
 	}
 	return false
 }
 
-func (x *CapabilityServiceRevokeResponse) GetRevocation() *CapabilityRevocation {
+func (x *RevokeCapabilityResponse) GetRevocation() *CapabilityRevocation {
 	if x != nil {
 		return x.Revocation
 	}
 	return nil
 }
 
-func (x *CapabilityServiceRevokeResponse) GetBefore() CapabilityDisposition {
+func (x *RevokeCapabilityResponse) GetBefore() CapabilityDisposition {
 	if x != nil {
 		return x.Before
 	}
 	return CapabilityDisposition_CAPABILITY_DISPOSITION_UNSPECIFIED
 }
 
-type CapabilityServiceRevokeBiscuitRequest struct {
+type RevokeBiscuitRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// token is the Biscuit copy to revoke, exactly as its holder presents it.
 	Token         string `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
@@ -1327,20 +1330,20 @@ type CapabilityServiceRevokeBiscuitRequest struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CapabilityServiceRevokeBiscuitRequest) Reset() {
-	*x = CapabilityServiceRevokeBiscuitRequest{}
+func (x *RevokeBiscuitRequest) Reset() {
+	*x = RevokeBiscuitRequest{}
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CapabilityServiceRevokeBiscuitRequest) String() string {
+func (x *RevokeBiscuitRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CapabilityServiceRevokeBiscuitRequest) ProtoMessage() {}
+func (*RevokeBiscuitRequest) ProtoMessage() {}
 
-func (x *CapabilityServiceRevokeBiscuitRequest) ProtoReflect() protoreflect.Message {
+func (x *RevokeBiscuitRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1352,26 +1355,26 @@ func (x *CapabilityServiceRevokeBiscuitRequest) ProtoReflect() protoreflect.Mess
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CapabilityServiceRevokeBiscuitRequest.ProtoReflect.Descriptor instead.
-func (*CapabilityServiceRevokeBiscuitRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use RevokeBiscuitRequest.ProtoReflect.Descriptor instead.
+func (*RevokeBiscuitRequest) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{10}
 }
 
-func (x *CapabilityServiceRevokeBiscuitRequest) GetToken() string {
+func (x *RevokeBiscuitRequest) GetToken() string {
 	if x != nil {
 		return x.Token
 	}
 	return ""
 }
 
-func (x *CapabilityServiceRevokeBiscuitRequest) GetReason() string {
+func (x *RevokeBiscuitRequest) GetReason() string {
 	if x != nil {
 		return x.Reason
 	}
 	return ""
 }
 
-type CapabilityServiceRevokeBiscuitResponse struct {
+type RevokeBiscuitResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// capability_id is the capability the revoked copy belongs to.
 	CapabilityId string `protobuf:"bytes,1,opt,name=capability_id,json=capabilityId,proto3" json:"capability_id,omitempty"`
@@ -1386,20 +1389,20 @@ type CapabilityServiceRevokeBiscuitResponse struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CapabilityServiceRevokeBiscuitResponse) Reset() {
-	*x = CapabilityServiceRevokeBiscuitResponse{}
+func (x *RevokeBiscuitResponse) Reset() {
+	*x = RevokeBiscuitResponse{}
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CapabilityServiceRevokeBiscuitResponse) String() string {
+func (x *RevokeBiscuitResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CapabilityServiceRevokeBiscuitResponse) ProtoMessage() {}
+func (*RevokeBiscuitResponse) ProtoMessage() {}
 
-func (x *CapabilityServiceRevokeBiscuitResponse) ProtoReflect() protoreflect.Message {
+func (x *RevokeBiscuitResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1411,33 +1414,33 @@ func (x *CapabilityServiceRevokeBiscuitResponse) ProtoReflect() protoreflect.Mes
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CapabilityServiceRevokeBiscuitResponse.ProtoReflect.Descriptor instead.
-func (*CapabilityServiceRevokeBiscuitResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use RevokeBiscuitResponse.ProtoReflect.Descriptor instead.
+func (*RevokeBiscuitResponse) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{11}
 }
 
-func (x *CapabilityServiceRevokeBiscuitResponse) GetCapabilityId() string {
+func (x *RevokeBiscuitResponse) GetCapabilityId() string {
 	if x != nil {
 		return x.CapabilityId
 	}
 	return ""
 }
 
-func (x *CapabilityServiceRevokeBiscuitResponse) GetAlreadyRevoked() bool {
+func (x *RevokeBiscuitResponse) GetAlreadyRevoked() bool {
 	if x != nil {
 		return x.AlreadyRevoked
 	}
 	return false
 }
 
-func (x *CapabilityServiceRevokeBiscuitResponse) GetRevocation() *CapabilityRevocation {
+func (x *RevokeBiscuitResponse) GetRevocation() *CapabilityRevocation {
 	if x != nil {
 		return x.Revocation
 	}
 	return nil
 }
 
-type CapabilityServiceGetBiscuitUsageRequest struct {
+type GetBiscuitUsageRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// token is the Biscuit copy, exactly as its holder presents it.
 	Token         string `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
@@ -1445,20 +1448,20 @@ type CapabilityServiceGetBiscuitUsageRequest struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CapabilityServiceGetBiscuitUsageRequest) Reset() {
-	*x = CapabilityServiceGetBiscuitUsageRequest{}
+func (x *GetBiscuitUsageRequest) Reset() {
+	*x = GetBiscuitUsageRequest{}
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CapabilityServiceGetBiscuitUsageRequest) String() string {
+func (x *GetBiscuitUsageRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CapabilityServiceGetBiscuitUsageRequest) ProtoMessage() {}
+func (*GetBiscuitUsageRequest) ProtoMessage() {}
 
-func (x *CapabilityServiceGetBiscuitUsageRequest) ProtoReflect() protoreflect.Message {
+func (x *GetBiscuitUsageRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1470,12 +1473,12 @@ func (x *CapabilityServiceGetBiscuitUsageRequest) ProtoReflect() protoreflect.Me
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CapabilityServiceGetBiscuitUsageRequest.ProtoReflect.Descriptor instead.
-func (*CapabilityServiceGetBiscuitUsageRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetBiscuitUsageRequest.ProtoReflect.Descriptor instead.
+func (*GetBiscuitUsageRequest) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{12}
 }
 
-func (x *CapabilityServiceGetBiscuitUsageRequest) GetToken() string {
+func (x *GetBiscuitUsageRequest) GetToken() string {
 	if x != nil {
 		return x.Token
 	}
@@ -1573,7 +1576,7 @@ func (x *CapabilityBiscuitCopyUsage) GetReserved() *money.Money {
 	return nil
 }
 
-type CapabilityServiceGetBiscuitUsageResponse struct {
+type GetBiscuitUsageResponse struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	CapabilityId string                 `protobuf:"bytes,1,opt,name=capability_id,json=capabilityId,proto3" json:"capability_id,omitempty"`
 	// copies are innermost first: the copy itself when it set limits, then the
@@ -1583,20 +1586,20 @@ type CapabilityServiceGetBiscuitUsageResponse struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CapabilityServiceGetBiscuitUsageResponse) Reset() {
-	*x = CapabilityServiceGetBiscuitUsageResponse{}
+func (x *GetBiscuitUsageResponse) Reset() {
+	*x = GetBiscuitUsageResponse{}
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CapabilityServiceGetBiscuitUsageResponse) String() string {
+func (x *GetBiscuitUsageResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CapabilityServiceGetBiscuitUsageResponse) ProtoMessage() {}
+func (*GetBiscuitUsageResponse) ProtoMessage() {}
 
-func (x *CapabilityServiceGetBiscuitUsageResponse) ProtoReflect() protoreflect.Message {
+func (x *GetBiscuitUsageResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1608,26 +1611,26 @@ func (x *CapabilityServiceGetBiscuitUsageResponse) ProtoReflect() protoreflect.M
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CapabilityServiceGetBiscuitUsageResponse.ProtoReflect.Descriptor instead.
-func (*CapabilityServiceGetBiscuitUsageResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetBiscuitUsageResponse.ProtoReflect.Descriptor instead.
+func (*GetBiscuitUsageResponse) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{14}
 }
 
-func (x *CapabilityServiceGetBiscuitUsageResponse) GetCapabilityId() string {
+func (x *GetBiscuitUsageResponse) GetCapabilityId() string {
 	if x != nil {
 		return x.CapabilityId
 	}
 	return ""
 }
 
-func (x *CapabilityServiceGetBiscuitUsageResponse) GetCopies() []*CapabilityBiscuitCopyUsage {
+func (x *GetBiscuitUsageResponse) GetCopies() []*CapabilityBiscuitCopyUsage {
 	if x != nil {
 		return x.Copies
 	}
 	return nil
 }
 
-type CapabilityServiceListRequest struct {
+type ListCapabilitiesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// tenant_id is the tenant whose capabilities to list. Empty lists every
 	// tenant's together, each naming its tenant in subject.tenant_id; only a
@@ -1663,8 +1666,8 @@ type CapabilityServiceListRequest struct {
 	// run_id lists the capabilities of that agent run: what RevokeRun
 	// revokes. Empty, every run's and none.
 	RunId string `protobuf:"bytes,11,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	// include_usage answers with each listed capability's usage, as GetUsage
-	// reads it, so that a list takes one call.
+	// include_usage answers with each listed capability's usage, as
+	// GetCapabilityUsage reads it, so that a list takes one call.
 	IncludeUsage bool `protobuf:"varint,12,opt,name=include_usage,json=includeUsage,proto3" json:"include_usage,omitempty"`
 	// include_leases answers with the leases the listed active capabilities
 	// hold, as GetLease reads them.
@@ -1673,20 +1676,20 @@ type CapabilityServiceListRequest struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CapabilityServiceListRequest) Reset() {
-	*x = CapabilityServiceListRequest{}
+func (x *ListCapabilitiesRequest) Reset() {
+	*x = ListCapabilitiesRequest{}
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CapabilityServiceListRequest) String() string {
+func (x *ListCapabilitiesRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CapabilityServiceListRequest) ProtoMessage() {}
+func (*ListCapabilitiesRequest) ProtoMessage() {}
 
-func (x *CapabilityServiceListRequest) ProtoReflect() protoreflect.Message {
+func (x *ListCapabilitiesRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1698,26 +1701,26 @@ func (x *CapabilityServiceListRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CapabilityServiceListRequest.ProtoReflect.Descriptor instead.
-func (*CapabilityServiceListRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use ListCapabilitiesRequest.ProtoReflect.Descriptor instead.
+func (*ListCapabilitiesRequest) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{15}
 }
 
-func (x *CapabilityServiceListRequest) GetTenantId() string {
+func (x *ListCapabilitiesRequest) GetTenantId() string {
 	if x != nil {
 		return x.TenantId
 	}
 	return ""
 }
 
-func (x *CapabilityServiceListRequest) GetPrincipalKind() PrincipalKind {
+func (x *ListCapabilitiesRequest) GetPrincipalKind() PrincipalKind {
 	if x != nil {
 		return x.PrincipalKind
 	}
 	return PrincipalKind_PRINCIPAL_KIND_UNSPECIFIED
 }
 
-func (x *CapabilityServiceListRequest) GetSubject() string {
+func (x *ListCapabilitiesRequest) GetSubject() string {
 	if x != nil {
 		return x.Subject
 	}
@@ -1725,7 +1728,7 @@ func (x *CapabilityServiceListRequest) GetSubject() string {
 }
 
 // Deprecated: Marked as deprecated in paladin/admin/v1/capability_service.proto.
-func (x *CapabilityServiceListRequest) GetIncludeExpired() bool {
+func (x *ListCapabilitiesRequest) GetIncludeExpired() bool {
 	if x != nil {
 		return x.IncludeExpired
 	}
@@ -1733,76 +1736,76 @@ func (x *CapabilityServiceListRequest) GetIncludeExpired() bool {
 }
 
 // Deprecated: Marked as deprecated in paladin/admin/v1/capability_service.proto.
-func (x *CapabilityServiceListRequest) GetIncludeRevoked() bool {
+func (x *ListCapabilitiesRequest) GetIncludeRevoked() bool {
 	if x != nil {
 		return x.IncludeRevoked
 	}
 	return false
 }
 
-func (x *CapabilityServiceListRequest) GetPageSize() int32 {
+func (x *ListCapabilitiesRequest) GetPageSize() int32 {
 	if x != nil {
 		return x.PageSize
 	}
 	return 0
 }
 
-func (x *CapabilityServiceListRequest) GetPageToken() string {
+func (x *ListCapabilitiesRequest) GetPageToken() string {
 	if x != nil {
 		return x.PageToken
 	}
 	return ""
 }
 
-func (x *CapabilityServiceListRequest) GetDispositions() []CapabilityDisposition {
+func (x *ListCapabilitiesRequest) GetDispositions() []CapabilityDisposition {
 	if x != nil {
 		return x.Dispositions
 	}
 	return nil
 }
 
-func (x *CapabilityServiceListRequest) GetSortOrder() v1.SortOrder {
+func (x *ListCapabilitiesRequest) GetSortOrder() v1.SortOrder {
 	if x != nil {
 		return x.SortOrder
 	}
 	return v1.SortOrder(0)
 }
 
-func (x *CapabilityServiceListRequest) GetSession() string {
+func (x *ListCapabilitiesRequest) GetSession() string {
 	if x != nil {
 		return x.Session
 	}
 	return ""
 }
 
-func (x *CapabilityServiceListRequest) GetRunId() string {
+func (x *ListCapabilitiesRequest) GetRunId() string {
 	if x != nil {
 		return x.RunId
 	}
 	return ""
 }
 
-func (x *CapabilityServiceListRequest) GetIncludeUsage() bool {
+func (x *ListCapabilitiesRequest) GetIncludeUsage() bool {
 	if x != nil {
 		return x.IncludeUsage
 	}
 	return false
 }
 
-func (x *CapabilityServiceListRequest) GetIncludeLeases() bool {
+func (x *ListCapabilitiesRequest) GetIncludeLeases() bool {
 	if x != nil {
 		return x.IncludeLeases
 	}
 	return false
 }
 
-type CapabilityServiceListResponse struct {
+type ListCapabilitiesResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Capabilities  []*Capability          `protobuf:"bytes,1,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
 	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
 	// usage, when include_usage asked for it: one entry for each of
 	// capabilities that has been used. One without an entry never was.
-	Usage []*CapabilityServiceGetUsageResponse `protobuf:"bytes,3,rep,name=usage,proto3" json:"usage,omitempty"`
+	Usage []*GetCapabilityUsageResponse `protobuf:"bytes,3,rep,name=usage,proto3" json:"usage,omitempty"`
 	// leases, when include_leases asked for them: one entry for each of
 	// capabilities that holds one.
 	Leases        []*CapabilityLease `protobuf:"bytes,4,rep,name=leases,proto3" json:"leases,omitempty"`
@@ -1810,20 +1813,20 @@ type CapabilityServiceListResponse struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CapabilityServiceListResponse) Reset() {
-	*x = CapabilityServiceListResponse{}
+func (x *ListCapabilitiesResponse) Reset() {
+	*x = ListCapabilitiesResponse{}
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CapabilityServiceListResponse) String() string {
+func (x *ListCapabilitiesResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CapabilityServiceListResponse) ProtoMessage() {}
+func (*ListCapabilitiesResponse) ProtoMessage() {}
 
-func (x *CapabilityServiceListResponse) ProtoReflect() protoreflect.Message {
+func (x *ListCapabilitiesResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1835,60 +1838,60 @@ func (x *CapabilityServiceListResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CapabilityServiceListResponse.ProtoReflect.Descriptor instead.
-func (*CapabilityServiceListResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use ListCapabilitiesResponse.ProtoReflect.Descriptor instead.
+func (*ListCapabilitiesResponse) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{16}
 }
 
-func (x *CapabilityServiceListResponse) GetCapabilities() []*Capability {
+func (x *ListCapabilitiesResponse) GetCapabilities() []*Capability {
 	if x != nil {
 		return x.Capabilities
 	}
 	return nil
 }
 
-func (x *CapabilityServiceListResponse) GetNextPageToken() string {
+func (x *ListCapabilitiesResponse) GetNextPageToken() string {
 	if x != nil {
 		return x.NextPageToken
 	}
 	return ""
 }
 
-func (x *CapabilityServiceListResponse) GetUsage() []*CapabilityServiceGetUsageResponse {
+func (x *ListCapabilitiesResponse) GetUsage() []*GetCapabilityUsageResponse {
 	if x != nil {
 		return x.Usage
 	}
 	return nil
 }
 
-func (x *CapabilityServiceListResponse) GetLeases() []*CapabilityLease {
+func (x *ListCapabilitiesResponse) GetLeases() []*CapabilityLease {
 	if x != nil {
 		return x.Leases
 	}
 	return nil
 }
 
-type CapabilityServiceGetRequest struct {
+type GetCapabilityRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CapabilityServiceGetRequest) Reset() {
-	*x = CapabilityServiceGetRequest{}
+func (x *GetCapabilityRequest) Reset() {
+	*x = GetCapabilityRequest{}
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CapabilityServiceGetRequest) String() string {
+func (x *GetCapabilityRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CapabilityServiceGetRequest) ProtoMessage() {}
+func (*GetCapabilityRequest) ProtoMessage() {}
 
-func (x *CapabilityServiceGetRequest) ProtoReflect() protoreflect.Message {
+func (x *GetCapabilityRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1900,12 +1903,12 @@ func (x *CapabilityServiceGetRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CapabilityServiceGetRequest.ProtoReflect.Descriptor instead.
-func (*CapabilityServiceGetRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetCapabilityRequest.ProtoReflect.Descriptor instead.
+func (*GetCapabilityRequest) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{17}
 }
 
-func (x *CapabilityServiceGetRequest) GetId() string {
+func (x *GetCapabilityRequest) GetId() string {
 	if x != nil {
 		return x.Id
 	}
@@ -1983,7 +1986,7 @@ func (x *CapabilityRevocation) GetCascade() bool {
 	return false
 }
 
-type CapabilityServiceGetResponse struct {
+type GetCapabilityResponse struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Capability *Capability            `protobuf:"bytes,1,opt,name=capability,proto3" json:"capability,omitempty"`
 	// issued_by is the principal that asked for the capability. A capability
@@ -2000,20 +2003,20 @@ type CapabilityServiceGetResponse struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CapabilityServiceGetResponse) Reset() {
-	*x = CapabilityServiceGetResponse{}
+func (x *GetCapabilityResponse) Reset() {
+	*x = GetCapabilityResponse{}
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CapabilityServiceGetResponse) String() string {
+func (x *GetCapabilityResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CapabilityServiceGetResponse) ProtoMessage() {}
+func (*GetCapabilityResponse) ProtoMessage() {}
 
-func (x *CapabilityServiceGetResponse) ProtoReflect() protoreflect.Message {
+func (x *GetCapabilityResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2025,33 +2028,33 @@ func (x *CapabilityServiceGetResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CapabilityServiceGetResponse.ProtoReflect.Descriptor instead.
-func (*CapabilityServiceGetResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetCapabilityResponse.ProtoReflect.Descriptor instead.
+func (*GetCapabilityResponse) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{19}
 }
 
-func (x *CapabilityServiceGetResponse) GetCapability() *Capability {
+func (x *GetCapabilityResponse) GetCapability() *Capability {
 	if x != nil {
 		return x.Capability
 	}
 	return nil
 }
 
-func (x *CapabilityServiceGetResponse) GetIssuedBy() *CapabilityPrincipal {
+func (x *GetCapabilityResponse) GetIssuedBy() *CapabilityPrincipal {
 	if x != nil {
 		return x.IssuedBy
 	}
 	return nil
 }
 
-func (x *CapabilityServiceGetResponse) GetRevocation() *CapabilityRevocation {
+func (x *GetCapabilityResponse) GetRevocation() *CapabilityRevocation {
 	if x != nil {
 		return x.Revocation
 	}
 	return nil
 }
 
-func (x *CapabilityServiceGetResponse) GetStoppedBy() *CapabilityStoppedBy {
+func (x *GetCapabilityResponse) GetStoppedBy() *CapabilityStoppedBy {
 	if x != nil {
 		return x.StoppedBy
 	}
@@ -2113,27 +2116,27 @@ func (x *CapabilityStoppedBy) GetRevocation() *CapabilityRevocation {
 	return nil
 }
 
-type CapabilityServiceGetUsageRequest struct {
+type GetCapabilityUsageRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CapabilityServiceGetUsageRequest) Reset() {
-	*x = CapabilityServiceGetUsageRequest{}
+func (x *GetCapabilityUsageRequest) Reset() {
+	*x = GetCapabilityUsageRequest{}
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CapabilityServiceGetUsageRequest) String() string {
+func (x *GetCapabilityUsageRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CapabilityServiceGetUsageRequest) ProtoMessage() {}
+func (*GetCapabilityUsageRequest) ProtoMessage() {}
 
-func (x *CapabilityServiceGetUsageRequest) ProtoReflect() protoreflect.Message {
+func (x *GetCapabilityUsageRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2145,19 +2148,19 @@ func (x *CapabilityServiceGetUsageRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CapabilityServiceGetUsageRequest.ProtoReflect.Descriptor instead.
-func (*CapabilityServiceGetUsageRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetCapabilityUsageRequest.ProtoReflect.Descriptor instead.
+func (*GetCapabilityUsageRequest) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{21}
 }
 
-func (x *CapabilityServiceGetUsageRequest) GetId() string {
+func (x *GetCapabilityUsageRequest) GetId() string {
 	if x != nil {
 		return x.Id
 	}
 	return ""
 }
 
-type CapabilityServiceGetUsageResponse struct {
+type GetCapabilityUsageResponse struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	CapabilityId string                 `protobuf:"bytes,1,opt,name=capability_id,json=capabilityId,proto3" json:"capability_id,omitempty"`
 	RequestCount int64                  `protobuf:"varint,2,opt,name=request_count,json=requestCount,proto3" json:"request_count,omitempty"`
@@ -2168,20 +2171,20 @@ type CapabilityServiceGetUsageResponse struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CapabilityServiceGetUsageResponse) Reset() {
-	*x = CapabilityServiceGetUsageResponse{}
+func (x *GetCapabilityUsageResponse) Reset() {
+	*x = GetCapabilityUsageResponse{}
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CapabilityServiceGetUsageResponse) String() string {
+func (x *GetCapabilityUsageResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CapabilityServiceGetUsageResponse) ProtoMessage() {}
+func (*GetCapabilityUsageResponse) ProtoMessage() {}
 
-func (x *CapabilityServiceGetUsageResponse) ProtoReflect() protoreflect.Message {
+func (x *GetCapabilityUsageResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2193,40 +2196,40 @@ func (x *CapabilityServiceGetUsageResponse) ProtoReflect() protoreflect.Message 
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CapabilityServiceGetUsageResponse.ProtoReflect.Descriptor instead.
-func (*CapabilityServiceGetUsageResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetCapabilityUsageResponse.ProtoReflect.Descriptor instead.
+func (*GetCapabilityUsageResponse) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{22}
 }
 
-func (x *CapabilityServiceGetUsageResponse) GetCapabilityId() string {
+func (x *GetCapabilityUsageResponse) GetCapabilityId() string {
 	if x != nil {
 		return x.CapabilityId
 	}
 	return ""
 }
 
-func (x *CapabilityServiceGetUsageResponse) GetRequestCount() int64 {
+func (x *GetCapabilityUsageResponse) GetRequestCount() int64 {
 	if x != nil {
 		return x.RequestCount
 	}
 	return 0
 }
 
-func (x *CapabilityServiceGetUsageResponse) GetUpdatedAt() *timestamppb.Timestamp {
+func (x *GetCapabilityUsageResponse) GetUpdatedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.UpdatedAt
 	}
 	return nil
 }
 
-func (x *CapabilityServiceGetUsageResponse) GetSpent() *money.Money {
+func (x *GetCapabilityUsageResponse) GetSpent() *money.Money {
 	if x != nil {
 		return x.Spent
 	}
 	return nil
 }
 
-type CapabilityServiceLeaseRequest struct {
+type LeaseCapabilityRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// id is the capability the lease is for.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -2243,20 +2246,20 @@ type CapabilityServiceLeaseRequest struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CapabilityServiceLeaseRequest) Reset() {
-	*x = CapabilityServiceLeaseRequest{}
+func (x *LeaseCapabilityRequest) Reset() {
+	*x = LeaseCapabilityRequest{}
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CapabilityServiceLeaseRequest) String() string {
+func (x *LeaseCapabilityRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CapabilityServiceLeaseRequest) ProtoMessage() {}
+func (*LeaseCapabilityRequest) ProtoMessage() {}
 
-func (x *CapabilityServiceLeaseRequest) ProtoReflect() protoreflect.Message {
+func (x *LeaseCapabilityRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2268,60 +2271,60 @@ func (x *CapabilityServiceLeaseRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CapabilityServiceLeaseRequest.ProtoReflect.Descriptor instead.
-func (*CapabilityServiceLeaseRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use LeaseCapabilityRequest.ProtoReflect.Descriptor instead.
+func (*LeaseCapabilityRequest) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{23}
 }
 
-func (x *CapabilityServiceLeaseRequest) GetId() string {
+func (x *LeaseCapabilityRequest) GetId() string {
 	if x != nil {
 		return x.Id
 	}
 	return ""
 }
 
-func (x *CapabilityServiceLeaseRequest) GetAmount() *money.Money {
+func (x *LeaseCapabilityRequest) GetAmount() *money.Money {
 	if x != nil {
 		return x.Amount
 	}
 	return nil
 }
 
-func (x *CapabilityServiceLeaseRequest) GetRequests() int64 {
+func (x *LeaseCapabilityRequest) GetRequests() int64 {
 	if x != nil {
 		return x.Requests
 	}
 	return 0
 }
 
-func (x *CapabilityServiceLeaseRequest) GetTtl() *durationpb.Duration {
+func (x *LeaseCapabilityRequest) GetTtl() *durationpb.Duration {
 	if x != nil {
 		return x.Ttl
 	}
 	return nil
 }
 
-type CapabilityServiceLeaseResponse struct {
+type LeaseCapabilityResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Lease         *CapabilityLease       `protobuf:"bytes,1,opt,name=lease,proto3" json:"lease,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CapabilityServiceLeaseResponse) Reset() {
-	*x = CapabilityServiceLeaseResponse{}
+func (x *LeaseCapabilityResponse) Reset() {
+	*x = LeaseCapabilityResponse{}
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CapabilityServiceLeaseResponse) String() string {
+func (x *LeaseCapabilityResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CapabilityServiceLeaseResponse) ProtoMessage() {}
+func (*LeaseCapabilityResponse) ProtoMessage() {}
 
-func (x *CapabilityServiceLeaseResponse) ProtoReflect() protoreflect.Message {
+func (x *LeaseCapabilityResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2333,39 +2336,39 @@ func (x *CapabilityServiceLeaseResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CapabilityServiceLeaseResponse.ProtoReflect.Descriptor instead.
-func (*CapabilityServiceLeaseResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use LeaseCapabilityResponse.ProtoReflect.Descriptor instead.
+func (*LeaseCapabilityResponse) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{24}
 }
 
-func (x *CapabilityServiceLeaseResponse) GetLease() *CapabilityLease {
+func (x *LeaseCapabilityResponse) GetLease() *CapabilityLease {
 	if x != nil {
 		return x.Lease
 	}
 	return nil
 }
 
-type CapabilityServiceGetLeaseRequest struct {
+type GetLeaseRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CapabilityServiceGetLeaseRequest) Reset() {
-	*x = CapabilityServiceGetLeaseRequest{}
+func (x *GetLeaseRequest) Reset() {
+	*x = GetLeaseRequest{}
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CapabilityServiceGetLeaseRequest) String() string {
+func (x *GetLeaseRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CapabilityServiceGetLeaseRequest) ProtoMessage() {}
+func (*GetLeaseRequest) ProtoMessage() {}
 
-func (x *CapabilityServiceGetLeaseRequest) ProtoReflect() protoreflect.Message {
+func (x *GetLeaseRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2377,39 +2380,39 @@ func (x *CapabilityServiceGetLeaseRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CapabilityServiceGetLeaseRequest.ProtoReflect.Descriptor instead.
-func (*CapabilityServiceGetLeaseRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetLeaseRequest.ProtoReflect.Descriptor instead.
+func (*GetLeaseRequest) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{25}
 }
 
-func (x *CapabilityServiceGetLeaseRequest) GetId() string {
+func (x *GetLeaseRequest) GetId() string {
 	if x != nil {
 		return x.Id
 	}
 	return ""
 }
 
-type CapabilityServiceGetLeaseResponse struct {
+type GetLeaseResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Lease         *CapabilityLease       `protobuf:"bytes,1,opt,name=lease,proto3" json:"lease,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CapabilityServiceGetLeaseResponse) Reset() {
-	*x = CapabilityServiceGetLeaseResponse{}
+func (x *GetLeaseResponse) Reset() {
+	*x = GetLeaseResponse{}
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CapabilityServiceGetLeaseResponse) String() string {
+func (x *GetLeaseResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CapabilityServiceGetLeaseResponse) ProtoMessage() {}
+func (*GetLeaseResponse) ProtoMessage() {}
 
-func (x *CapabilityServiceGetLeaseResponse) ProtoReflect() protoreflect.Message {
+func (x *GetLeaseResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2421,39 +2424,39 @@ func (x *CapabilityServiceGetLeaseResponse) ProtoReflect() protoreflect.Message 
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CapabilityServiceGetLeaseResponse.ProtoReflect.Descriptor instead.
-func (*CapabilityServiceGetLeaseResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetLeaseResponse.ProtoReflect.Descriptor instead.
+func (*GetLeaseResponse) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{26}
 }
 
-func (x *CapabilityServiceGetLeaseResponse) GetLease() *CapabilityLease {
+func (x *GetLeaseResponse) GetLease() *CapabilityLease {
 	if x != nil {
 		return x.Lease
 	}
 	return nil
 }
 
-type CapabilityServiceSettleLeaseRequest struct {
+type SettleLeaseRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CapabilityServiceSettleLeaseRequest) Reset() {
-	*x = CapabilityServiceSettleLeaseRequest{}
+func (x *SettleLeaseRequest) Reset() {
+	*x = SettleLeaseRequest{}
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CapabilityServiceSettleLeaseRequest) String() string {
+func (x *SettleLeaseRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CapabilityServiceSettleLeaseRequest) ProtoMessage() {}
+func (*SettleLeaseRequest) ProtoMessage() {}
 
-func (x *CapabilityServiceSettleLeaseRequest) ProtoReflect() protoreflect.Message {
+func (x *SettleLeaseRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2465,19 +2468,19 @@ func (x *CapabilityServiceSettleLeaseRequest) ProtoReflect() protoreflect.Messag
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CapabilityServiceSettleLeaseRequest.ProtoReflect.Descriptor instead.
-func (*CapabilityServiceSettleLeaseRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use SettleLeaseRequest.ProtoReflect.Descriptor instead.
+func (*SettleLeaseRequest) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{27}
 }
 
-func (x *CapabilityServiceSettleLeaseRequest) GetId() string {
+func (x *SettleLeaseRequest) GetId() string {
 	if x != nil {
 		return x.Id
 	}
 	return ""
 }
 
-type CapabilityServiceSettleLeaseResponse struct {
+type SettleLeaseResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// lease is the lease as it ended.
 	Lease         *CapabilityLease `protobuf:"bytes,1,opt,name=lease,proto3" json:"lease,omitempty"`
@@ -2485,20 +2488,20 @@ type CapabilityServiceSettleLeaseResponse struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CapabilityServiceSettleLeaseResponse) Reset() {
-	*x = CapabilityServiceSettleLeaseResponse{}
+func (x *SettleLeaseResponse) Reset() {
+	*x = SettleLeaseResponse{}
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CapabilityServiceSettleLeaseResponse) String() string {
+func (x *SettleLeaseResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CapabilityServiceSettleLeaseResponse) ProtoMessage() {}
+func (*SettleLeaseResponse) ProtoMessage() {}
 
-func (x *CapabilityServiceSettleLeaseResponse) ProtoReflect() protoreflect.Message {
+func (x *SettleLeaseResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2510,12 +2513,12 @@ func (x *CapabilityServiceSettleLeaseResponse) ProtoReflect() protoreflect.Messa
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CapabilityServiceSettleLeaseResponse.ProtoReflect.Descriptor instead.
-func (*CapabilityServiceSettleLeaseResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use SettleLeaseResponse.ProtoReflect.Descriptor instead.
+func (*SettleLeaseResponse) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{28}
 }
 
-func (x *CapabilityServiceSettleLeaseResponse) GetLease() *CapabilityLease {
+func (x *SettleLeaseResponse) GetLease() *CapabilityLease {
 	if x != nil {
 		return x.Lease
 	}
@@ -2631,26 +2634,26 @@ func (x *CapabilityLease) GetExpiresAt() *timestamppb.Timestamp {
 	return nil
 }
 
-type CapabilityServiceListOperationGrantsRequest struct {
+type ListOperationGrantsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CapabilityServiceListOperationGrantsRequest) Reset() {
-	*x = CapabilityServiceListOperationGrantsRequest{}
+func (x *ListOperationGrantsRequest) Reset() {
+	*x = ListOperationGrantsRequest{}
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CapabilityServiceListOperationGrantsRequest) String() string {
+func (x *ListOperationGrantsRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CapabilityServiceListOperationGrantsRequest) ProtoMessage() {}
+func (*ListOperationGrantsRequest) ProtoMessage() {}
 
-func (x *CapabilityServiceListOperationGrantsRequest) ProtoReflect() protoreflect.Message {
+func (x *ListOperationGrantsRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2662,12 +2665,12 @@ func (x *CapabilityServiceListOperationGrantsRequest) ProtoReflect() protoreflec
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CapabilityServiceListOperationGrantsRequest.ProtoReflect.Descriptor instead.
-func (*CapabilityServiceListOperationGrantsRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use ListOperationGrantsRequest.ProtoReflect.Descriptor instead.
+func (*ListOperationGrantsRequest) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{30}
 }
 
-type CapabilityServiceListOperationGrantsResponse struct {
+type ListOperationGrantsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// One per operation a capability's caveats can name, in the order the
 	// console lists them.
@@ -2676,20 +2679,20 @@ type CapabilityServiceListOperationGrantsResponse struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CapabilityServiceListOperationGrantsResponse) Reset() {
-	*x = CapabilityServiceListOperationGrantsResponse{}
+func (x *ListOperationGrantsResponse) Reset() {
+	*x = ListOperationGrantsResponse{}
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CapabilityServiceListOperationGrantsResponse) String() string {
+func (x *ListOperationGrantsResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CapabilityServiceListOperationGrantsResponse) ProtoMessage() {}
+func (*ListOperationGrantsResponse) ProtoMessage() {}
 
-func (x *CapabilityServiceListOperationGrantsResponse) ProtoReflect() protoreflect.Message {
+func (x *ListOperationGrantsResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2701,12 +2704,12 @@ func (x *CapabilityServiceListOperationGrantsResponse) ProtoReflect() protorefle
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CapabilityServiceListOperationGrantsResponse.ProtoReflect.Descriptor instead.
-func (*CapabilityServiceListOperationGrantsResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use ListOperationGrantsResponse.ProtoReflect.Descriptor instead.
+func (*ListOperationGrantsResponse) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{31}
 }
 
-func (x *CapabilityServiceListOperationGrantsResponse) GetGrants() []*CapabilityOperationGrant {
+func (x *ListOperationGrantsResponse) GetGrants() []*CapabilityOperationGrant {
 	if x != nil {
 		return x.Grants
 	}
@@ -2797,26 +2800,26 @@ func (x *CapabilityOperationGrant) GetProcedures() []string {
 	return nil
 }
 
-type CapabilityServiceGetDefaultsRequest struct {
+type GetCapabilityDefaultsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CapabilityServiceGetDefaultsRequest) Reset() {
-	*x = CapabilityServiceGetDefaultsRequest{}
+func (x *GetCapabilityDefaultsRequest) Reset() {
+	*x = GetCapabilityDefaultsRequest{}
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CapabilityServiceGetDefaultsRequest) String() string {
+func (x *GetCapabilityDefaultsRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CapabilityServiceGetDefaultsRequest) ProtoMessage() {}
+func (*GetCapabilityDefaultsRequest) ProtoMessage() {}
 
-func (x *CapabilityServiceGetDefaultsRequest) ProtoReflect() protoreflect.Message {
+func (x *GetCapabilityDefaultsRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2828,34 +2831,34 @@ func (x *CapabilityServiceGetDefaultsRequest) ProtoReflect() protoreflect.Messag
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CapabilityServiceGetDefaultsRequest.ProtoReflect.Descriptor instead.
-func (*CapabilityServiceGetDefaultsRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetCapabilityDefaultsRequest.ProtoReflect.Descriptor instead.
+func (*GetCapabilityDefaultsRequest) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{33}
 }
 
-type CapabilityServiceGetDefaultsResponse struct {
+type GetCapabilityDefaultsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// default_ttl is the lifetime Issue gives a capability whose request sets
-	// no ttl_seconds: the issuer's own (capability.default_ttl).
+	// default_ttl is the lifetime IssueCapability gives a capability whose
+	// request sets no ttl_seconds: the issuer's own (capability.default_ttl).
 	DefaultTtl    *durationpb.Duration `protobuf:"bytes,1,opt,name=default_ttl,json=defaultTtl,proto3" json:"default_ttl,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CapabilityServiceGetDefaultsResponse) Reset() {
-	*x = CapabilityServiceGetDefaultsResponse{}
+func (x *GetCapabilityDefaultsResponse) Reset() {
+	*x = GetCapabilityDefaultsResponse{}
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CapabilityServiceGetDefaultsResponse) String() string {
+func (x *GetCapabilityDefaultsResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CapabilityServiceGetDefaultsResponse) ProtoMessage() {}
+func (*GetCapabilityDefaultsResponse) ProtoMessage() {}
 
-func (x *CapabilityServiceGetDefaultsResponse) ProtoReflect() protoreflect.Message {
+func (x *GetCapabilityDefaultsResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_capability_service_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2867,12 +2870,12 @@ func (x *CapabilityServiceGetDefaultsResponse) ProtoReflect() protoreflect.Messa
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CapabilityServiceGetDefaultsResponse.ProtoReflect.Descriptor instead.
-func (*CapabilityServiceGetDefaultsResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetCapabilityDefaultsResponse.ProtoReflect.Descriptor instead.
+func (*GetCapabilityDefaultsResponse) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_capability_service_proto_rawDescGZIP(), []int{34}
 }
 
-func (x *CapabilityServiceGetDefaultsResponse) GetDefaultTtl() *durationpb.Duration {
+func (x *GetCapabilityDefaultsResponse) GetDefaultTtl() *durationpb.Duration {
 	if x != nil {
 		return x.DefaultTtl
 	}
@@ -2940,8 +2943,8 @@ const file_paladin_admin_v1_capability_service_proto_rawDesc = "" +
 	"onBehalfOf\x12 \n" +
 	"\tclient_id\x18\x0f \x01(\tB\x03\xe0A\x03R\bclientIdJ\x04\b\n" +
 	"\x10\vR\n" +
-	"generation\"\xb6\x03\n" +
-	"\x1dCapabilityServiceIssueRequest\x12G\n" +
+	"generation\"\xaf\x03\n" +
+	"\x16IssueCapabilityRequest\x12G\n" +
 	"\asubject\x18\x01 \x01(\v2%.paladin.admin.v1.CapabilityPrincipalB\x06\xbaH\x03\xc8\x01\x01R\asubject\x12-\n" +
 	"\baudience\x18\x02 \x03(\tB\x11\xbaH\x0e\x92\x01\v\b\x01\x10d\"\x05r\x03\x18\xff\x01R\baudience\x12E\n" +
 	"\acaveats\x18\x03 \x01(\v2#.paladin.admin.v1.CapabilityCaveatsB\x06\xbaH\x03\xc8\x01\x01R\acaveats\x12(\n" +
@@ -2950,15 +2953,15 @@ const file_paladin_admin_v1_capability_service_proto_rawDesc = "" +
 	"\n" +
 	"not_before\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tnotBefore\x12H\n" +
 	"\x10confirmation_jkt\x18\x06 \x01(\tB\x1d\xbaH\x1a\xd8\x01\x01r\x152\x13^[A-Za-z0-9_-]{43}$R\x0fconfirmationJkt\x12'\n" +
-	"\x0frequire_biscuit\x18\a \x01(\bR\x0erequireBiscuit\"\xe5\x01\n" +
-	"\x1eCapabilityServiceIssueResponse\x12<\n" +
+	"\x0frequire_biscuit\x18\a \x01(\bR\x0erequireBiscuit\"\xde\x01\n" +
+	"\x17IssueCapabilityResponse\x12<\n" +
 	"\n" +
 	"capability\x18\x01 \x01(\v2\x1c.paladin.admin.v1.CapabilityR\n" +
 	"capability\x12\x19\n" +
 	"\x05token\x18\x02 \x01(\tB\x03\x80\x01\x01R\x05token\x12\x1d\n" +
 	"\abiscuit\x18\x03 \x01(\tB\x03\x80\x01\x01R\abiscuit\x12K\n" +
-	"\x0ebiscuit_status\x18\x04 \x01(\x0e2\x1f.paladin.admin.v1.BiscuitStatusB\x03\xe0A\x03R\rbiscuitStatus\"\xce\x03\n" +
-	" CapabilityServiceDelegateRequest\x12%\n" +
+	"\x0ebiscuit_status\x18\x04 \x01(\x0e2\x1f.paladin.admin.v1.BiscuitStatusB\x03\xe0A\x03R\rbiscuitStatus\"\xc7\x03\n" +
+	"\x19DelegateCapabilityRequest\x12%\n" +
 	"\tparent_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\bparentId\x12?\n" +
 	"\asubject\x18\x02 \x01(\v2%.paladin.admin.v1.CapabilityPrincipalR\asubject\x12+\n" +
 	"\baudience\x18\x03 \x03(\tB\x0f\xbaH\f\x92\x01\t\x10d\"\x05r\x03\x18\xff\x01R\baudience\x12=\n" +
@@ -2968,33 +2971,33 @@ const file_paladin_admin_v1_capability_service_proto_rawDesc = "" +
 	"\n" +
 	"not_before\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tnotBefore\x12H\n" +
 	"\x10confirmation_jkt\x18\a \x01(\tB\x1d\xbaH\x1a\xd8\x01\x01r\x152\x13^[A-Za-z0-9_-]{43}$R\x0fconfirmationJkt\x12'\n" +
-	"\x0frequire_biscuit\x18\b \x01(\bR\x0erequireBiscuit\"\x87\x01\n" +
-	"\x1eCapabilityServiceRevokeRequest\x12\x18\n" +
+	"\x0frequire_biscuit\x18\b \x01(\bR\x0erequireBiscuit\"\x80\x01\n" +
+	"\x17RevokeCapabilityRequest\x12\x18\n" +
 	"\x02id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\x12 \n" +
 	"\x06reason\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\x06reason\x12)\n" +
-	"\x10cascade_children\x18\x03 \x01(\bR\x0fcascadeChildren\"\x8d\x01\n" +
-	"!CapabilityServiceRevokeRunRequest\x12%\n" +
+	"\x10cascade_children\x18\x03 \x01(\bR\x0fcascadeChildren\"|\n" +
+	"\x10RevokeRunRequest\x12%\n" +
 	"\ttenant_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\btenantId\x12\x1f\n" +
 	"\x06run_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x05runId\x12 \n" +
-	"\x06reason\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\x06reason\"C\n" +
-	"\"CapabilityServiceRevokeRunResponse\x12\x1d\n" +
-	"\arevoked\x18\x01 \x01(\x03B\x03\xe0A\x03R\arevoked\"\xe2\x01\n" +
-	"\x1fCapabilityServiceRevokeResponse\x12,\n" +
+	"\x06reason\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\x06reason\"2\n" +
+	"\x11RevokeRunResponse\x12\x1d\n" +
+	"\arevoked\x18\x01 \x01(\x03B\x03\xe0A\x03R\arevoked\"\xdb\x01\n" +
+	"\x18RevokeCapabilityResponse\x12,\n" +
 	"\x0falready_revoked\x18\x01 \x01(\bB\x03\xe0A\x03R\x0ealreadyRevoked\x12K\n" +
 	"\n" +
 	"revocation\x18\x02 \x01(\v2&.paladin.admin.v1.CapabilityRevocationB\x03\xe0A\x03R\n" +
 	"revocation\x12D\n" +
-	"\x06before\x18\x03 \x01(\x0e2'.paladin.admin.v1.CapabilityDispositionB\x03\xe0A\x03R\x06before\"o\n" +
-	"%CapabilityServiceRevokeBiscuitRequest\x12$\n" +
+	"\x06before\x18\x03 \x01(\x0e2'.paladin.admin.v1.CapabilityDispositionB\x03\xe0A\x03R\x06before\"^\n" +
+	"\x14RevokeBiscuitRequest\x12$\n" +
 	"\x05token\x18\x01 \x01(\tB\x0e\xbaH\br\x06\x10\x01\x18\x80\x80\x04\x80\x01\x01R\x05token\x12 \n" +
-	"\x06reason\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\x06reason\"\xc8\x01\n" +
-	"&CapabilityServiceRevokeBiscuitResponse\x12#\n" +
+	"\x06reason\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\x06reason\"\xb7\x01\n" +
+	"\x15RevokeBiscuitResponse\x12#\n" +
 	"\rcapability_id\x18\x01 \x01(\tR\fcapabilityId\x12,\n" +
 	"\x0falready_revoked\x18\x02 \x01(\bB\x03\xe0A\x03R\x0ealreadyRevoked\x12K\n" +
 	"\n" +
 	"revocation\x18\x03 \x01(\v2&.paladin.admin.v1.CapabilityRevocationB\x03\xe0A\x03R\n" +
-	"revocation\"O\n" +
-	"'CapabilityServiceGetBiscuitUsageRequest\x12$\n" +
+	"revocation\">\n" +
+	"\x16GetBiscuitUsageRequest\x12$\n" +
 	"\x05token\x18\x01 \x01(\tB\x0e\xbaH\br\x06\x10\x01\x18\x80\x80\x04\x80\x01\x01R\x05token\"\xf0\x02\n" +
 	"\x1aCapabilityBiscuitCopyUsage\x12#\n" +
 	"\rrevocation_id\x18\x01 \x01(\fR\frevocationId\x12&\n" +
@@ -3004,11 +3007,11 @@ const file_paladin_admin_v1_capability_service_proto_rawDesc = "" +
 	"\rrequest_count\x18\x04 \x01(\x03R\frequestCount\x12(\n" +
 	"\x05spent\x18\b \x01(\v2\x12.google.type.MoneyR\x05spent\x12.\n" +
 	"\breserved\x18\t \x01(\v2\x12.google.type.MoneyR\breservedB\x0f\n" +
-	"\r_max_requestsJ\x04\b\x03\x10\x04J\x04\b\x05\x10\x06J\x04\b\x06\x10\aR\x11max_budget_microsR\fspent_microsR\x0freserved_micros\"\xa6\x01\n" +
-	"(CapabilityServiceGetBiscuitUsageResponse\x12#\n" +
+	"\r_max_requestsJ\x04\b\x03\x10\x04J\x04\b\x05\x10\x06J\x04\b\x06\x10\aR\x11max_budget_microsR\fspent_microsR\x0freserved_micros\"\x95\x01\n" +
+	"\x17GetBiscuitUsageResponse\x12#\n" +
 	"\rcapability_id\x18\x01 \x01(\tR\fcapabilityId\x12D\n" +
-	"\x06copies\x18\x03 \x03(\v2,.paladin.admin.v1.CapabilityBiscuitCopyUsageR\x06copiesJ\x04\b\x02\x10\x03R\tunit_code\"\x98\x05\n" +
-	"\x1cCapabilityServiceListRequest\x12(\n" +
+	"\x06copies\x18\x03 \x03(\v2,.paladin.admin.v1.CapabilityBiscuitCopyUsageR\x06copiesJ\x04\b\x02\x10\x03R\tunit_code\"\x93\x05\n" +
+	"\x17ListCapabilitiesRequest\x12(\n" +
 	"\ttenant_id\x18\x01 \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\xb0\x01\x01R\btenantId\x12P\n" +
 	"\x0eprincipal_kind\x18\x02 \x01(\x0e2\x1f.paladin.admin.v1.PrincipalKindB\b\xbaH\x05\x82\x01\x02\x10\x01R\rprincipalKind\x12\"\n" +
 	"\asubject\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\asubject\x12+\n" +
@@ -3024,21 +3027,21 @@ const file_paladin_admin_v1_capability_service_proto_rawDesc = "" +
 	" \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\asession\x12\"\n" +
 	"\x06run_id\x18\v \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\xb0\x01\x01R\x05runId\x12#\n" +
 	"\rinclude_usage\x18\f \x01(\bR\fincludeUsage\x12%\n" +
-	"\x0einclude_leases\x18\r \x01(\bR\rincludeLeases\"\x8f\x02\n" +
-	"\x1dCapabilityServiceListResponse\x12@\n" +
+	"\x0einclude_leases\x18\r \x01(\bR\rincludeLeases\"\x83\x02\n" +
+	"\x18ListCapabilitiesResponse\x12@\n" +
 	"\fcapabilities\x18\x01 \x03(\v2\x1c.paladin.admin.v1.CapabilityR\fcapabilities\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12I\n" +
-	"\x05usage\x18\x03 \x03(\v23.paladin.admin.v1.CapabilityServiceGetUsageResponseR\x05usage\x129\n" +
-	"\x06leases\x18\x04 \x03(\v2!.paladin.admin.v1.CapabilityLeaseR\x06leases\"7\n" +
-	"\x1bCapabilityServiceGetRequest\x12\x18\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12B\n" +
+	"\x05usage\x18\x03 \x03(\v2,.paladin.admin.v1.GetCapabilityUsageResponseR\x05usage\x129\n" +
+	"\x06leases\x18\x04 \x03(\v2!.paladin.admin.v1.CapabilityLeaseR\x06leases\"0\n" +
+	"\x14GetCapabilityRequest\x12\x18\n" +
 	"\x02id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\"\x99\x01\n" +
 	"\x14CapabilityRevocation\x129\n" +
 	"\n" +
 	"revoked_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\trevokedAt\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x14\n" +
 	"\x05actor\x18\x03 \x01(\tR\x05actor\x12\x18\n" +
-	"\acascade\x18\x04 \x01(\bR\acascade\"\xb3\x02\n" +
-	"\x1cCapabilityServiceGetResponse\x12<\n" +
+	"\acascade\x18\x04 \x01(\bR\acascade\"\xac\x02\n" +
+	"\x15GetCapabilityResponse\x12<\n" +
 	"\n" +
 	"capability\x18\x01 \x01(\v2\x1c.paladin.admin.v1.CapabilityR\n" +
 	"capability\x12B\n" +
@@ -3052,29 +3055,29 @@ const file_paladin_admin_v1_capability_service_proto_rawDesc = "" +
 	"\rcapability_id\x18\x01 \x01(\tR\fcapabilityId\x12F\n" +
 	"\n" +
 	"revocation\x18\x02 \x01(\v2&.paladin.admin.v1.CapabilityRevocationR\n" +
-	"revocation\"<\n" +
-	" CapabilityServiceGetUsageRequest\x12\x18\n" +
-	"\x02id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\"\x8b\x02\n" +
-	"!CapabilityServiceGetUsageResponse\x12#\n" +
+	"revocation\"5\n" +
+	"\x19GetCapabilityUsageRequest\x12\x18\n" +
+	"\x02id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\"\x84\x02\n" +
+	"\x1aGetCapabilityUsageResponse\x12#\n" +
 	"\rcapability_id\x18\x01 \x01(\tR\fcapabilityId\x12#\n" +
 	"\rrequest_count\x18\x02 \x01(\x03R\frequestCount\x129\n" +
 	"\n" +
 	"updated_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12(\n" +
-	"\x05spent\x18\a \x01(\v2\x12.google.type.MoneyR\x05spentJ\x04\b\x03\x10\x04J\x04\b\x05\x10\x06J\x04\b\x06\x10\aR\fspent_amountR\tunit_codeR\fspent_micros\"\xb7\x01\n" +
-	"\x1dCapabilityServiceLeaseRequest\x12\x18\n" +
+	"\x05spent\x18\a \x01(\v2\x12.google.type.MoneyR\x05spentJ\x04\b\x03\x10\x04J\x04\b\x05\x10\x06J\x04\b\x06\x10\aR\fspent_amountR\tunit_codeR\fspent_micros\"\xb0\x01\n" +
+	"\x16LeaseCapabilityRequest\x12\x18\n" +
 	"\x02id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\x12*\n" +
 	"\x06amount\x18\x02 \x01(\v2\x12.google.type.MoneyR\x06amount\x12#\n" +
 	"\brequests\x18\x03 \x01(\x03B\a\xbaH\x04\"\x02(\x00R\brequests\x12+\n" +
-	"\x03ttl\x18\x04 \x01(\v2\x19.google.protobuf.DurationR\x03ttl\"^\n" +
-	"\x1eCapabilityServiceLeaseResponse\x12<\n" +
-	"\x05lease\x18\x01 \x01(\v2!.paladin.admin.v1.CapabilityLeaseB\x03\xe0A\x03R\x05lease\"<\n" +
-	" CapabilityServiceGetLeaseRequest\x12\x18\n" +
-	"\x02id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\"a\n" +
-	"!CapabilityServiceGetLeaseResponse\x12<\n" +
-	"\x05lease\x18\x01 \x01(\v2!.paladin.admin.v1.CapabilityLeaseB\x03\xe0A\x03R\x05lease\"?\n" +
-	"#CapabilityServiceSettleLeaseRequest\x12\x18\n" +
-	"\x02id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\"d\n" +
-	"$CapabilityServiceSettleLeaseResponse\x12<\n" +
+	"\x03ttl\x18\x04 \x01(\v2\x19.google.protobuf.DurationR\x03ttl\"W\n" +
+	"\x17LeaseCapabilityResponse\x12<\n" +
+	"\x05lease\x18\x01 \x01(\v2!.paladin.admin.v1.CapabilityLeaseB\x03\xe0A\x03R\x05lease\"+\n" +
+	"\x0fGetLeaseRequest\x12\x18\n" +
+	"\x02id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\"P\n" +
+	"\x10GetLeaseResponse\x12<\n" +
+	"\x05lease\x18\x01 \x01(\v2!.paladin.admin.v1.CapabilityLeaseB\x03\xe0A\x03R\x05lease\".\n" +
+	"\x12SettleLeaseRequest\x12\x18\n" +
+	"\x02id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\"S\n" +
+	"\x13SettleLeaseResponse\x12<\n" +
 	"\x05lease\x18\x01 \x01(\v2!.paladin.admin.v1.CapabilityLeaseB\x03\xe0A\x03R\x05lease\"\xb7\x02\n" +
 	"\x0fCapabilityLease\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12#\n" +
@@ -3085,9 +3088,9 @@ const file_paladin_admin_v1_capability_service_proto_rawDesc = "" +
 	"\brequests\x18\x06 \x01(\x03R\brequests\x12%\n" +
 	"\x0erequests_spent\x18\a \x01(\x03R\rrequestsSpent\x129\n" +
 	"\n" +
-	"expires_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"-\n" +
-	"+CapabilityServiceListOperationGrantsRequest\"r\n" +
-	",CapabilityServiceListOperationGrantsResponse\x12B\n" +
+	"expires_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x1c\n" +
+	"\x1aListOperationGrantsRequest\"a\n" +
+	"\x1bListOperationGrantsResponse\x12B\n" +
 	"\x06grants\x18\x01 \x03(\v2*.paladin.admin.v1.CapabilityOperationGrantR\x06grants\"\xc1\x01\n" +
 	"\x18CapabilityOperationGrant\x12\x0e\n" +
 	"\x02op\x18\x01 \x01(\tR\x02op\x12\x18\n" +
@@ -3097,9 +3100,9 @@ const file_paladin_admin_v1_capability_service_proto_rawDesc = "" +
 	"paired_ops\x18\x04 \x03(\tR\tpairedOps\x12\x1e\n" +
 	"\n" +
 	"procedures\x18\x05 \x03(\tR\n" +
-	"procedures\"%\n" +
-	"#CapabilityServiceGetDefaultsRequest\"b\n" +
-	"$CapabilityServiceGetDefaultsResponse\x12:\n" +
+	"procedures\"\x1e\n" +
+	"\x1cGetCapabilityDefaultsRequest\"[\n" +
+	"\x1dGetCapabilityDefaultsResponse\x12:\n" +
 	"\vdefault_ttl\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\n" +
 	"defaultTtl*~\n" +
 	"\rPrincipalKind\x12\x1e\n" +
@@ -3123,22 +3126,22 @@ const file_paladin_admin_v1_capability_service_proto_rawDesc = "" +
 	"\x1eCAPABILITY_GRANT_BASIS_BUILTIN\x10\x01\x12(\n" +
 	"$CAPABILITY_GRANT_BASIS_TENANT_POLICY\x10\x02\x12!\n" +
 	"\x1dCAPABILITY_GRANT_BASIS_PAIRED\x10\x03\x12'\n" +
-	"#CAPABILITY_GRANT_BASIS_CAVEATS_ONLY\x10\x042\xd3\r\n" +
-	"\x11CapabilityService\x12j\n" +
-	"\x05Issue\x12/.paladin.admin.v1.CapabilityServiceIssueRequest\x1a0.paladin.admin.v1.CapabilityServiceIssueResponse\x12p\n" +
-	"\bDelegate\x122.paladin.admin.v1.CapabilityServiceDelegateRequest\x1a0.paladin.admin.v1.CapabilityServiceIssueResponse\x12r\n" +
-	"\x06Revoke\x120.paladin.admin.v1.CapabilityServiceRevokeRequest\x1a1.paladin.admin.v1.CapabilityServiceRevokeResponse\"\x03\x90\x02\x02\x12{\n" +
-	"\tRevokeRun\x123.paladin.admin.v1.CapabilityServiceRevokeRunRequest\x1a4.paladin.admin.v1.CapabilityServiceRevokeRunResponse\"\x03\x90\x02\x02\x12\x87\x01\n" +
-	"\rRevokeBiscuit\x127.paladin.admin.v1.CapabilityServiceRevokeBiscuitRequest\x1a8.paladin.admin.v1.CapabilityServiceRevokeBiscuitResponse\"\x03\x90\x02\x02\x12\x8d\x01\n" +
-	"\x0fGetBiscuitUsage\x129.paladin.admin.v1.CapabilityServiceGetBiscuitUsageRequest\x1a:.paladin.admin.v1.CapabilityServiceGetBiscuitUsageResponse\"\x03\x90\x02\x01\x12i\n" +
-	"\x03Get\x12-.paladin.admin.v1.CapabilityServiceGetRequest\x1a..paladin.admin.v1.CapabilityServiceGetResponse\"\x03\x90\x02\x01\x12l\n" +
-	"\x04List\x12..paladin.admin.v1.CapabilityServiceListRequest\x1a/.paladin.admin.v1.CapabilityServiceListResponse\"\x03\x90\x02\x01\x12x\n" +
-	"\bGetUsage\x122.paladin.admin.v1.CapabilityServiceGetUsageRequest\x1a3.paladin.admin.v1.CapabilityServiceGetUsageResponse\"\x03\x90\x02\x01\x12j\n" +
-	"\x05Lease\x12/.paladin.admin.v1.CapabilityServiceLeaseRequest\x1a0.paladin.admin.v1.CapabilityServiceLeaseResponse\x12x\n" +
-	"\bGetLease\x122.paladin.admin.v1.CapabilityServiceGetLeaseRequest\x1a3.paladin.admin.v1.CapabilityServiceGetLeaseResponse\"\x03\x90\x02\x01\x12|\n" +
-	"\vSettleLease\x125.paladin.admin.v1.CapabilityServiceSettleLeaseRequest\x1a6.paladin.admin.v1.CapabilityServiceSettleLeaseResponse\x12\x99\x01\n" +
-	"\x13ListOperationGrants\x12=.paladin.admin.v1.CapabilityServiceListOperationGrantsRequest\x1a>.paladin.admin.v1.CapabilityServiceListOperationGrantsResponse\"\x03\x90\x02\x01\x12\x81\x01\n" +
-	"\vGetDefaults\x125.paladin.admin.v1.CapabilityServiceGetDefaultsRequest\x1a6.paladin.admin.v1.CapabilityServiceGetDefaultsResponse\"\x03\x90\x02\x01BLZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1b\x06proto3"
+	"#CAPABILITY_GRANT_BASIS_CAVEATS_ONLY\x10\x042\xe9\v\n" +
+	"\x11CapabilityService\x12f\n" +
+	"\x0fIssueCapability\x12(.paladin.admin.v1.IssueCapabilityRequest\x1a).paladin.admin.v1.IssueCapabilityResponse\x12l\n" +
+	"\x12DelegateCapability\x12+.paladin.admin.v1.DelegateCapabilityRequest\x1a).paladin.admin.v1.IssueCapabilityResponse\x12n\n" +
+	"\x10RevokeCapability\x12).paladin.admin.v1.RevokeCapabilityRequest\x1a*.paladin.admin.v1.RevokeCapabilityResponse\"\x03\x90\x02\x02\x12Y\n" +
+	"\tRevokeRun\x12\".paladin.admin.v1.RevokeRunRequest\x1a#.paladin.admin.v1.RevokeRunResponse\"\x03\x90\x02\x02\x12e\n" +
+	"\rRevokeBiscuit\x12&.paladin.admin.v1.RevokeBiscuitRequest\x1a'.paladin.admin.v1.RevokeBiscuitResponse\"\x03\x90\x02\x02\x12k\n" +
+	"\x0fGetBiscuitUsage\x12(.paladin.admin.v1.GetBiscuitUsageRequest\x1a).paladin.admin.v1.GetBiscuitUsageResponse\"\x03\x90\x02\x01\x12e\n" +
+	"\rGetCapability\x12&.paladin.admin.v1.GetCapabilityRequest\x1a'.paladin.admin.v1.GetCapabilityResponse\"\x03\x90\x02\x01\x12n\n" +
+	"\x10ListCapabilities\x12).paladin.admin.v1.ListCapabilitiesRequest\x1a*.paladin.admin.v1.ListCapabilitiesResponse\"\x03\x90\x02\x01\x12t\n" +
+	"\x12GetCapabilityUsage\x12+.paladin.admin.v1.GetCapabilityUsageRequest\x1a,.paladin.admin.v1.GetCapabilityUsageResponse\"\x03\x90\x02\x01\x12f\n" +
+	"\x0fLeaseCapability\x12(.paladin.admin.v1.LeaseCapabilityRequest\x1a).paladin.admin.v1.LeaseCapabilityResponse\x12V\n" +
+	"\bGetLease\x12!.paladin.admin.v1.GetLeaseRequest\x1a\".paladin.admin.v1.GetLeaseResponse\"\x03\x90\x02\x01\x12Z\n" +
+	"\vSettleLease\x12$.paladin.admin.v1.SettleLeaseRequest\x1a%.paladin.admin.v1.SettleLeaseResponse\x12w\n" +
+	"\x13ListOperationGrants\x12,.paladin.admin.v1.ListOperationGrantsRequest\x1a-.paladin.admin.v1.ListOperationGrantsResponse\"\x03\x90\x02\x01\x12}\n" +
+	"\x15GetCapabilityDefaults\x12..paladin.admin.v1.GetCapabilityDefaultsRequest\x1a/.paladin.admin.v1.GetCapabilityDefaultsResponse\"\x03\x90\x02\x01BLZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1b\x06proto3"
 
 var (
 	file_paladin_admin_v1_capability_service_proto_rawDescOnce sync.Once
@@ -3155,50 +3158,50 @@ func file_paladin_admin_v1_capability_service_proto_rawDescGZIP() []byte {
 var file_paladin_admin_v1_capability_service_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
 var file_paladin_admin_v1_capability_service_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_paladin_admin_v1_capability_service_proto_goTypes = []any{
-	(PrincipalKind)(0),                                   // 0: paladin.admin.v1.PrincipalKind
-	(CapabilityDisposition)(0),                           // 1: paladin.admin.v1.CapabilityDisposition
-	(BiscuitStatus)(0),                                   // 2: paladin.admin.v1.BiscuitStatus
-	(CapabilityGrantBasis)(0),                            // 3: paladin.admin.v1.CapabilityGrantBasis
-	(*CapabilityPrincipal)(nil),                          // 4: paladin.admin.v1.CapabilityPrincipal
-	(*CapabilityCaveats)(nil),                            // 5: paladin.admin.v1.CapabilityCaveats
-	(*Capability)(nil),                                   // 6: paladin.admin.v1.Capability
-	(*CapabilityServiceIssueRequest)(nil),                // 7: paladin.admin.v1.CapabilityServiceIssueRequest
-	(*CapabilityServiceIssueResponse)(nil),               // 8: paladin.admin.v1.CapabilityServiceIssueResponse
-	(*CapabilityServiceDelegateRequest)(nil),             // 9: paladin.admin.v1.CapabilityServiceDelegateRequest
-	(*CapabilityServiceRevokeRequest)(nil),               // 10: paladin.admin.v1.CapabilityServiceRevokeRequest
-	(*CapabilityServiceRevokeRunRequest)(nil),            // 11: paladin.admin.v1.CapabilityServiceRevokeRunRequest
-	(*CapabilityServiceRevokeRunResponse)(nil),           // 12: paladin.admin.v1.CapabilityServiceRevokeRunResponse
-	(*CapabilityServiceRevokeResponse)(nil),              // 13: paladin.admin.v1.CapabilityServiceRevokeResponse
-	(*CapabilityServiceRevokeBiscuitRequest)(nil),        // 14: paladin.admin.v1.CapabilityServiceRevokeBiscuitRequest
-	(*CapabilityServiceRevokeBiscuitResponse)(nil),       // 15: paladin.admin.v1.CapabilityServiceRevokeBiscuitResponse
-	(*CapabilityServiceGetBiscuitUsageRequest)(nil),      // 16: paladin.admin.v1.CapabilityServiceGetBiscuitUsageRequest
-	(*CapabilityBiscuitCopyUsage)(nil),                   // 17: paladin.admin.v1.CapabilityBiscuitCopyUsage
-	(*CapabilityServiceGetBiscuitUsageResponse)(nil),     // 18: paladin.admin.v1.CapabilityServiceGetBiscuitUsageResponse
-	(*CapabilityServiceListRequest)(nil),                 // 19: paladin.admin.v1.CapabilityServiceListRequest
-	(*CapabilityServiceListResponse)(nil),                // 20: paladin.admin.v1.CapabilityServiceListResponse
-	(*CapabilityServiceGetRequest)(nil),                  // 21: paladin.admin.v1.CapabilityServiceGetRequest
-	(*CapabilityRevocation)(nil),                         // 22: paladin.admin.v1.CapabilityRevocation
-	(*CapabilityServiceGetResponse)(nil),                 // 23: paladin.admin.v1.CapabilityServiceGetResponse
-	(*CapabilityStoppedBy)(nil),                          // 24: paladin.admin.v1.CapabilityStoppedBy
-	(*CapabilityServiceGetUsageRequest)(nil),             // 25: paladin.admin.v1.CapabilityServiceGetUsageRequest
-	(*CapabilityServiceGetUsageResponse)(nil),            // 26: paladin.admin.v1.CapabilityServiceGetUsageResponse
-	(*CapabilityServiceLeaseRequest)(nil),                // 27: paladin.admin.v1.CapabilityServiceLeaseRequest
-	(*CapabilityServiceLeaseResponse)(nil),               // 28: paladin.admin.v1.CapabilityServiceLeaseResponse
-	(*CapabilityServiceGetLeaseRequest)(nil),             // 29: paladin.admin.v1.CapabilityServiceGetLeaseRequest
-	(*CapabilityServiceGetLeaseResponse)(nil),            // 30: paladin.admin.v1.CapabilityServiceGetLeaseResponse
-	(*CapabilityServiceSettleLeaseRequest)(nil),          // 31: paladin.admin.v1.CapabilityServiceSettleLeaseRequest
-	(*CapabilityServiceSettleLeaseResponse)(nil),         // 32: paladin.admin.v1.CapabilityServiceSettleLeaseResponse
-	(*CapabilityLease)(nil),                              // 33: paladin.admin.v1.CapabilityLease
-	(*CapabilityServiceListOperationGrantsRequest)(nil),  // 34: paladin.admin.v1.CapabilityServiceListOperationGrantsRequest
-	(*CapabilityServiceListOperationGrantsResponse)(nil), // 35: paladin.admin.v1.CapabilityServiceListOperationGrantsResponse
-	(*CapabilityOperationGrant)(nil),                     // 36: paladin.admin.v1.CapabilityOperationGrant
-	(*CapabilityServiceGetDefaultsRequest)(nil),          // 37: paladin.admin.v1.CapabilityServiceGetDefaultsRequest
-	(*CapabilityServiceGetDefaultsResponse)(nil),         // 38: paladin.admin.v1.CapabilityServiceGetDefaultsResponse
-	(*money.Money)(nil),                                  // 39: google.type.Money
-	(*UnlimitedBudget)(nil),                              // 40: paladin.admin.v1.UnlimitedBudget
-	(*timestamppb.Timestamp)(nil),                        // 41: google.protobuf.Timestamp
-	(v1.SortOrder)(0),                                    // 42: paladin.common.v1.SortOrder
-	(*durationpb.Duration)(nil),                          // 43: google.protobuf.Duration
+	(PrincipalKind)(0),                    // 0: paladin.admin.v1.PrincipalKind
+	(CapabilityDisposition)(0),            // 1: paladin.admin.v1.CapabilityDisposition
+	(BiscuitStatus)(0),                    // 2: paladin.admin.v1.BiscuitStatus
+	(CapabilityGrantBasis)(0),             // 3: paladin.admin.v1.CapabilityGrantBasis
+	(*CapabilityPrincipal)(nil),           // 4: paladin.admin.v1.CapabilityPrincipal
+	(*CapabilityCaveats)(nil),             // 5: paladin.admin.v1.CapabilityCaveats
+	(*Capability)(nil),                    // 6: paladin.admin.v1.Capability
+	(*IssueCapabilityRequest)(nil),        // 7: paladin.admin.v1.IssueCapabilityRequest
+	(*IssueCapabilityResponse)(nil),       // 8: paladin.admin.v1.IssueCapabilityResponse
+	(*DelegateCapabilityRequest)(nil),     // 9: paladin.admin.v1.DelegateCapabilityRequest
+	(*RevokeCapabilityRequest)(nil),       // 10: paladin.admin.v1.RevokeCapabilityRequest
+	(*RevokeRunRequest)(nil),              // 11: paladin.admin.v1.RevokeRunRequest
+	(*RevokeRunResponse)(nil),             // 12: paladin.admin.v1.RevokeRunResponse
+	(*RevokeCapabilityResponse)(nil),      // 13: paladin.admin.v1.RevokeCapabilityResponse
+	(*RevokeBiscuitRequest)(nil),          // 14: paladin.admin.v1.RevokeBiscuitRequest
+	(*RevokeBiscuitResponse)(nil),         // 15: paladin.admin.v1.RevokeBiscuitResponse
+	(*GetBiscuitUsageRequest)(nil),        // 16: paladin.admin.v1.GetBiscuitUsageRequest
+	(*CapabilityBiscuitCopyUsage)(nil),    // 17: paladin.admin.v1.CapabilityBiscuitCopyUsage
+	(*GetBiscuitUsageResponse)(nil),       // 18: paladin.admin.v1.GetBiscuitUsageResponse
+	(*ListCapabilitiesRequest)(nil),       // 19: paladin.admin.v1.ListCapabilitiesRequest
+	(*ListCapabilitiesResponse)(nil),      // 20: paladin.admin.v1.ListCapabilitiesResponse
+	(*GetCapabilityRequest)(nil),          // 21: paladin.admin.v1.GetCapabilityRequest
+	(*CapabilityRevocation)(nil),          // 22: paladin.admin.v1.CapabilityRevocation
+	(*GetCapabilityResponse)(nil),         // 23: paladin.admin.v1.GetCapabilityResponse
+	(*CapabilityStoppedBy)(nil),           // 24: paladin.admin.v1.CapabilityStoppedBy
+	(*GetCapabilityUsageRequest)(nil),     // 25: paladin.admin.v1.GetCapabilityUsageRequest
+	(*GetCapabilityUsageResponse)(nil),    // 26: paladin.admin.v1.GetCapabilityUsageResponse
+	(*LeaseCapabilityRequest)(nil),        // 27: paladin.admin.v1.LeaseCapabilityRequest
+	(*LeaseCapabilityResponse)(nil),       // 28: paladin.admin.v1.LeaseCapabilityResponse
+	(*GetLeaseRequest)(nil),               // 29: paladin.admin.v1.GetLeaseRequest
+	(*GetLeaseResponse)(nil),              // 30: paladin.admin.v1.GetLeaseResponse
+	(*SettleLeaseRequest)(nil),            // 31: paladin.admin.v1.SettleLeaseRequest
+	(*SettleLeaseResponse)(nil),           // 32: paladin.admin.v1.SettleLeaseResponse
+	(*CapabilityLease)(nil),               // 33: paladin.admin.v1.CapabilityLease
+	(*ListOperationGrantsRequest)(nil),    // 34: paladin.admin.v1.ListOperationGrantsRequest
+	(*ListOperationGrantsResponse)(nil),   // 35: paladin.admin.v1.ListOperationGrantsResponse
+	(*CapabilityOperationGrant)(nil),      // 36: paladin.admin.v1.CapabilityOperationGrant
+	(*GetCapabilityDefaultsRequest)(nil),  // 37: paladin.admin.v1.GetCapabilityDefaultsRequest
+	(*GetCapabilityDefaultsResponse)(nil), // 38: paladin.admin.v1.GetCapabilityDefaultsResponse
+	(*money.Money)(nil),                   // 39: google.type.Money
+	(*UnlimitedBudget)(nil),               // 40: paladin.admin.v1.UnlimitedBudget
+	(*timestamppb.Timestamp)(nil),         // 41: google.protobuf.Timestamp
+	(v1.SortOrder)(0),                     // 42: paladin.common.v1.SortOrder
+	(*durationpb.Duration)(nil),           // 43: google.protobuf.Duration
 }
 var file_paladin_admin_v1_capability_service_proto_depIdxs = []int32{
 	0,  // 0: paladin.admin.v1.CapabilityPrincipal.kind:type_name -> paladin.admin.v1.PrincipalKind
@@ -3211,74 +3214,74 @@ var file_paladin_admin_v1_capability_service_proto_depIdxs = []int32{
 	41, // 7: paladin.admin.v1.Capability.expires_at:type_name -> google.protobuf.Timestamp
 	1,  // 8: paladin.admin.v1.Capability.disposition:type_name -> paladin.admin.v1.CapabilityDisposition
 	4,  // 9: paladin.admin.v1.Capability.on_behalf_of:type_name -> paladin.admin.v1.CapabilityPrincipal
-	4,  // 10: paladin.admin.v1.CapabilityServiceIssueRequest.subject:type_name -> paladin.admin.v1.CapabilityPrincipal
-	5,  // 11: paladin.admin.v1.CapabilityServiceIssueRequest.caveats:type_name -> paladin.admin.v1.CapabilityCaveats
-	41, // 12: paladin.admin.v1.CapabilityServiceIssueRequest.not_before:type_name -> google.protobuf.Timestamp
-	6,  // 13: paladin.admin.v1.CapabilityServiceIssueResponse.capability:type_name -> paladin.admin.v1.Capability
-	2,  // 14: paladin.admin.v1.CapabilityServiceIssueResponse.biscuit_status:type_name -> paladin.admin.v1.BiscuitStatus
-	4,  // 15: paladin.admin.v1.CapabilityServiceDelegateRequest.subject:type_name -> paladin.admin.v1.CapabilityPrincipal
-	5,  // 16: paladin.admin.v1.CapabilityServiceDelegateRequest.caveats:type_name -> paladin.admin.v1.CapabilityCaveats
-	41, // 17: paladin.admin.v1.CapabilityServiceDelegateRequest.not_before:type_name -> google.protobuf.Timestamp
-	22, // 18: paladin.admin.v1.CapabilityServiceRevokeResponse.revocation:type_name -> paladin.admin.v1.CapabilityRevocation
-	1,  // 19: paladin.admin.v1.CapabilityServiceRevokeResponse.before:type_name -> paladin.admin.v1.CapabilityDisposition
-	22, // 20: paladin.admin.v1.CapabilityServiceRevokeBiscuitResponse.revocation:type_name -> paladin.admin.v1.CapabilityRevocation
+	4,  // 10: paladin.admin.v1.IssueCapabilityRequest.subject:type_name -> paladin.admin.v1.CapabilityPrincipal
+	5,  // 11: paladin.admin.v1.IssueCapabilityRequest.caveats:type_name -> paladin.admin.v1.CapabilityCaveats
+	41, // 12: paladin.admin.v1.IssueCapabilityRequest.not_before:type_name -> google.protobuf.Timestamp
+	6,  // 13: paladin.admin.v1.IssueCapabilityResponse.capability:type_name -> paladin.admin.v1.Capability
+	2,  // 14: paladin.admin.v1.IssueCapabilityResponse.biscuit_status:type_name -> paladin.admin.v1.BiscuitStatus
+	4,  // 15: paladin.admin.v1.DelegateCapabilityRequest.subject:type_name -> paladin.admin.v1.CapabilityPrincipal
+	5,  // 16: paladin.admin.v1.DelegateCapabilityRequest.caveats:type_name -> paladin.admin.v1.CapabilityCaveats
+	41, // 17: paladin.admin.v1.DelegateCapabilityRequest.not_before:type_name -> google.protobuf.Timestamp
+	22, // 18: paladin.admin.v1.RevokeCapabilityResponse.revocation:type_name -> paladin.admin.v1.CapabilityRevocation
+	1,  // 19: paladin.admin.v1.RevokeCapabilityResponse.before:type_name -> paladin.admin.v1.CapabilityDisposition
+	22, // 20: paladin.admin.v1.RevokeBiscuitResponse.revocation:type_name -> paladin.admin.v1.CapabilityRevocation
 	39, // 21: paladin.admin.v1.CapabilityBiscuitCopyUsage.max_budget:type_name -> google.type.Money
 	39, // 22: paladin.admin.v1.CapabilityBiscuitCopyUsage.spent:type_name -> google.type.Money
 	39, // 23: paladin.admin.v1.CapabilityBiscuitCopyUsage.reserved:type_name -> google.type.Money
-	17, // 24: paladin.admin.v1.CapabilityServiceGetBiscuitUsageResponse.copies:type_name -> paladin.admin.v1.CapabilityBiscuitCopyUsage
-	0,  // 25: paladin.admin.v1.CapabilityServiceListRequest.principal_kind:type_name -> paladin.admin.v1.PrincipalKind
-	1,  // 26: paladin.admin.v1.CapabilityServiceListRequest.dispositions:type_name -> paladin.admin.v1.CapabilityDisposition
-	42, // 27: paladin.admin.v1.CapabilityServiceListRequest.sort_order:type_name -> paladin.common.v1.SortOrder
-	6,  // 28: paladin.admin.v1.CapabilityServiceListResponse.capabilities:type_name -> paladin.admin.v1.Capability
-	26, // 29: paladin.admin.v1.CapabilityServiceListResponse.usage:type_name -> paladin.admin.v1.CapabilityServiceGetUsageResponse
-	33, // 30: paladin.admin.v1.CapabilityServiceListResponse.leases:type_name -> paladin.admin.v1.CapabilityLease
+	17, // 24: paladin.admin.v1.GetBiscuitUsageResponse.copies:type_name -> paladin.admin.v1.CapabilityBiscuitCopyUsage
+	0,  // 25: paladin.admin.v1.ListCapabilitiesRequest.principal_kind:type_name -> paladin.admin.v1.PrincipalKind
+	1,  // 26: paladin.admin.v1.ListCapabilitiesRequest.dispositions:type_name -> paladin.admin.v1.CapabilityDisposition
+	42, // 27: paladin.admin.v1.ListCapabilitiesRequest.sort_order:type_name -> paladin.common.v1.SortOrder
+	6,  // 28: paladin.admin.v1.ListCapabilitiesResponse.capabilities:type_name -> paladin.admin.v1.Capability
+	26, // 29: paladin.admin.v1.ListCapabilitiesResponse.usage:type_name -> paladin.admin.v1.GetCapabilityUsageResponse
+	33, // 30: paladin.admin.v1.ListCapabilitiesResponse.leases:type_name -> paladin.admin.v1.CapabilityLease
 	41, // 31: paladin.admin.v1.CapabilityRevocation.revoked_at:type_name -> google.protobuf.Timestamp
-	6,  // 32: paladin.admin.v1.CapabilityServiceGetResponse.capability:type_name -> paladin.admin.v1.Capability
-	4,  // 33: paladin.admin.v1.CapabilityServiceGetResponse.issued_by:type_name -> paladin.admin.v1.CapabilityPrincipal
-	22, // 34: paladin.admin.v1.CapabilityServiceGetResponse.revocation:type_name -> paladin.admin.v1.CapabilityRevocation
-	24, // 35: paladin.admin.v1.CapabilityServiceGetResponse.stopped_by:type_name -> paladin.admin.v1.CapabilityStoppedBy
+	6,  // 32: paladin.admin.v1.GetCapabilityResponse.capability:type_name -> paladin.admin.v1.Capability
+	4,  // 33: paladin.admin.v1.GetCapabilityResponse.issued_by:type_name -> paladin.admin.v1.CapabilityPrincipal
+	22, // 34: paladin.admin.v1.GetCapabilityResponse.revocation:type_name -> paladin.admin.v1.CapabilityRevocation
+	24, // 35: paladin.admin.v1.GetCapabilityResponse.stopped_by:type_name -> paladin.admin.v1.CapabilityStoppedBy
 	22, // 36: paladin.admin.v1.CapabilityStoppedBy.revocation:type_name -> paladin.admin.v1.CapabilityRevocation
-	41, // 37: paladin.admin.v1.CapabilityServiceGetUsageResponse.updated_at:type_name -> google.protobuf.Timestamp
-	39, // 38: paladin.admin.v1.CapabilityServiceGetUsageResponse.spent:type_name -> google.type.Money
-	39, // 39: paladin.admin.v1.CapabilityServiceLeaseRequest.amount:type_name -> google.type.Money
-	43, // 40: paladin.admin.v1.CapabilityServiceLeaseRequest.ttl:type_name -> google.protobuf.Duration
-	33, // 41: paladin.admin.v1.CapabilityServiceLeaseResponse.lease:type_name -> paladin.admin.v1.CapabilityLease
-	33, // 42: paladin.admin.v1.CapabilityServiceGetLeaseResponse.lease:type_name -> paladin.admin.v1.CapabilityLease
-	33, // 43: paladin.admin.v1.CapabilityServiceSettleLeaseResponse.lease:type_name -> paladin.admin.v1.CapabilityLease
+	41, // 37: paladin.admin.v1.GetCapabilityUsageResponse.updated_at:type_name -> google.protobuf.Timestamp
+	39, // 38: paladin.admin.v1.GetCapabilityUsageResponse.spent:type_name -> google.type.Money
+	39, // 39: paladin.admin.v1.LeaseCapabilityRequest.amount:type_name -> google.type.Money
+	43, // 40: paladin.admin.v1.LeaseCapabilityRequest.ttl:type_name -> google.protobuf.Duration
+	33, // 41: paladin.admin.v1.LeaseCapabilityResponse.lease:type_name -> paladin.admin.v1.CapabilityLease
+	33, // 42: paladin.admin.v1.GetLeaseResponse.lease:type_name -> paladin.admin.v1.CapabilityLease
+	33, // 43: paladin.admin.v1.SettleLeaseResponse.lease:type_name -> paladin.admin.v1.CapabilityLease
 	39, // 44: paladin.admin.v1.CapabilityLease.amount:type_name -> google.type.Money
 	39, // 45: paladin.admin.v1.CapabilityLease.spent:type_name -> google.type.Money
 	41, // 46: paladin.admin.v1.CapabilityLease.expires_at:type_name -> google.protobuf.Timestamp
-	36, // 47: paladin.admin.v1.CapabilityServiceListOperationGrantsResponse.grants:type_name -> paladin.admin.v1.CapabilityOperationGrant
+	36, // 47: paladin.admin.v1.ListOperationGrantsResponse.grants:type_name -> paladin.admin.v1.CapabilityOperationGrant
 	3,  // 48: paladin.admin.v1.CapabilityOperationGrant.basis:type_name -> paladin.admin.v1.CapabilityGrantBasis
-	43, // 49: paladin.admin.v1.CapabilityServiceGetDefaultsResponse.default_ttl:type_name -> google.protobuf.Duration
-	7,  // 50: paladin.admin.v1.CapabilityService.Issue:input_type -> paladin.admin.v1.CapabilityServiceIssueRequest
-	9,  // 51: paladin.admin.v1.CapabilityService.Delegate:input_type -> paladin.admin.v1.CapabilityServiceDelegateRequest
-	10, // 52: paladin.admin.v1.CapabilityService.Revoke:input_type -> paladin.admin.v1.CapabilityServiceRevokeRequest
-	11, // 53: paladin.admin.v1.CapabilityService.RevokeRun:input_type -> paladin.admin.v1.CapabilityServiceRevokeRunRequest
-	14, // 54: paladin.admin.v1.CapabilityService.RevokeBiscuit:input_type -> paladin.admin.v1.CapabilityServiceRevokeBiscuitRequest
-	16, // 55: paladin.admin.v1.CapabilityService.GetBiscuitUsage:input_type -> paladin.admin.v1.CapabilityServiceGetBiscuitUsageRequest
-	21, // 56: paladin.admin.v1.CapabilityService.Get:input_type -> paladin.admin.v1.CapabilityServiceGetRequest
-	19, // 57: paladin.admin.v1.CapabilityService.List:input_type -> paladin.admin.v1.CapabilityServiceListRequest
-	25, // 58: paladin.admin.v1.CapabilityService.GetUsage:input_type -> paladin.admin.v1.CapabilityServiceGetUsageRequest
-	27, // 59: paladin.admin.v1.CapabilityService.Lease:input_type -> paladin.admin.v1.CapabilityServiceLeaseRequest
-	29, // 60: paladin.admin.v1.CapabilityService.GetLease:input_type -> paladin.admin.v1.CapabilityServiceGetLeaseRequest
-	31, // 61: paladin.admin.v1.CapabilityService.SettleLease:input_type -> paladin.admin.v1.CapabilityServiceSettleLeaseRequest
-	34, // 62: paladin.admin.v1.CapabilityService.ListOperationGrants:input_type -> paladin.admin.v1.CapabilityServiceListOperationGrantsRequest
-	37, // 63: paladin.admin.v1.CapabilityService.GetDefaults:input_type -> paladin.admin.v1.CapabilityServiceGetDefaultsRequest
-	8,  // 64: paladin.admin.v1.CapabilityService.Issue:output_type -> paladin.admin.v1.CapabilityServiceIssueResponse
-	8,  // 65: paladin.admin.v1.CapabilityService.Delegate:output_type -> paladin.admin.v1.CapabilityServiceIssueResponse
-	13, // 66: paladin.admin.v1.CapabilityService.Revoke:output_type -> paladin.admin.v1.CapabilityServiceRevokeResponse
-	12, // 67: paladin.admin.v1.CapabilityService.RevokeRun:output_type -> paladin.admin.v1.CapabilityServiceRevokeRunResponse
-	15, // 68: paladin.admin.v1.CapabilityService.RevokeBiscuit:output_type -> paladin.admin.v1.CapabilityServiceRevokeBiscuitResponse
-	18, // 69: paladin.admin.v1.CapabilityService.GetBiscuitUsage:output_type -> paladin.admin.v1.CapabilityServiceGetBiscuitUsageResponse
-	23, // 70: paladin.admin.v1.CapabilityService.Get:output_type -> paladin.admin.v1.CapabilityServiceGetResponse
-	20, // 71: paladin.admin.v1.CapabilityService.List:output_type -> paladin.admin.v1.CapabilityServiceListResponse
-	26, // 72: paladin.admin.v1.CapabilityService.GetUsage:output_type -> paladin.admin.v1.CapabilityServiceGetUsageResponse
-	28, // 73: paladin.admin.v1.CapabilityService.Lease:output_type -> paladin.admin.v1.CapabilityServiceLeaseResponse
-	30, // 74: paladin.admin.v1.CapabilityService.GetLease:output_type -> paladin.admin.v1.CapabilityServiceGetLeaseResponse
-	32, // 75: paladin.admin.v1.CapabilityService.SettleLease:output_type -> paladin.admin.v1.CapabilityServiceSettleLeaseResponse
-	35, // 76: paladin.admin.v1.CapabilityService.ListOperationGrants:output_type -> paladin.admin.v1.CapabilityServiceListOperationGrantsResponse
-	38, // 77: paladin.admin.v1.CapabilityService.GetDefaults:output_type -> paladin.admin.v1.CapabilityServiceGetDefaultsResponse
+	43, // 49: paladin.admin.v1.GetCapabilityDefaultsResponse.default_ttl:type_name -> google.protobuf.Duration
+	7,  // 50: paladin.admin.v1.CapabilityService.IssueCapability:input_type -> paladin.admin.v1.IssueCapabilityRequest
+	9,  // 51: paladin.admin.v1.CapabilityService.DelegateCapability:input_type -> paladin.admin.v1.DelegateCapabilityRequest
+	10, // 52: paladin.admin.v1.CapabilityService.RevokeCapability:input_type -> paladin.admin.v1.RevokeCapabilityRequest
+	11, // 53: paladin.admin.v1.CapabilityService.RevokeRun:input_type -> paladin.admin.v1.RevokeRunRequest
+	14, // 54: paladin.admin.v1.CapabilityService.RevokeBiscuit:input_type -> paladin.admin.v1.RevokeBiscuitRequest
+	16, // 55: paladin.admin.v1.CapabilityService.GetBiscuitUsage:input_type -> paladin.admin.v1.GetBiscuitUsageRequest
+	21, // 56: paladin.admin.v1.CapabilityService.GetCapability:input_type -> paladin.admin.v1.GetCapabilityRequest
+	19, // 57: paladin.admin.v1.CapabilityService.ListCapabilities:input_type -> paladin.admin.v1.ListCapabilitiesRequest
+	25, // 58: paladin.admin.v1.CapabilityService.GetCapabilityUsage:input_type -> paladin.admin.v1.GetCapabilityUsageRequest
+	27, // 59: paladin.admin.v1.CapabilityService.LeaseCapability:input_type -> paladin.admin.v1.LeaseCapabilityRequest
+	29, // 60: paladin.admin.v1.CapabilityService.GetLease:input_type -> paladin.admin.v1.GetLeaseRequest
+	31, // 61: paladin.admin.v1.CapabilityService.SettleLease:input_type -> paladin.admin.v1.SettleLeaseRequest
+	34, // 62: paladin.admin.v1.CapabilityService.ListOperationGrants:input_type -> paladin.admin.v1.ListOperationGrantsRequest
+	37, // 63: paladin.admin.v1.CapabilityService.GetCapabilityDefaults:input_type -> paladin.admin.v1.GetCapabilityDefaultsRequest
+	8,  // 64: paladin.admin.v1.CapabilityService.IssueCapability:output_type -> paladin.admin.v1.IssueCapabilityResponse
+	8,  // 65: paladin.admin.v1.CapabilityService.DelegateCapability:output_type -> paladin.admin.v1.IssueCapabilityResponse
+	13, // 66: paladin.admin.v1.CapabilityService.RevokeCapability:output_type -> paladin.admin.v1.RevokeCapabilityResponse
+	12, // 67: paladin.admin.v1.CapabilityService.RevokeRun:output_type -> paladin.admin.v1.RevokeRunResponse
+	15, // 68: paladin.admin.v1.CapabilityService.RevokeBiscuit:output_type -> paladin.admin.v1.RevokeBiscuitResponse
+	18, // 69: paladin.admin.v1.CapabilityService.GetBiscuitUsage:output_type -> paladin.admin.v1.GetBiscuitUsageResponse
+	23, // 70: paladin.admin.v1.CapabilityService.GetCapability:output_type -> paladin.admin.v1.GetCapabilityResponse
+	20, // 71: paladin.admin.v1.CapabilityService.ListCapabilities:output_type -> paladin.admin.v1.ListCapabilitiesResponse
+	26, // 72: paladin.admin.v1.CapabilityService.GetCapabilityUsage:output_type -> paladin.admin.v1.GetCapabilityUsageResponse
+	28, // 73: paladin.admin.v1.CapabilityService.LeaseCapability:output_type -> paladin.admin.v1.LeaseCapabilityResponse
+	30, // 74: paladin.admin.v1.CapabilityService.GetLease:output_type -> paladin.admin.v1.GetLeaseResponse
+	32, // 75: paladin.admin.v1.CapabilityService.SettleLease:output_type -> paladin.admin.v1.SettleLeaseResponse
+	35, // 76: paladin.admin.v1.CapabilityService.ListOperationGrants:output_type -> paladin.admin.v1.ListOperationGrantsResponse
+	38, // 77: paladin.admin.v1.CapabilityService.GetCapabilityDefaults:output_type -> paladin.admin.v1.GetCapabilityDefaultsResponse
 	64, // [64:78] is the sub-list for method output_type
 	50, // [50:64] is the sub-list for method input_type
 	50, // [50:50] is the sub-list for extension type_name

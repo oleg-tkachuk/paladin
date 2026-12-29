@@ -19,9 +19,7 @@ SEALED = "biscuit-token"
 
 
 def test_an_issued_biscuit_is_returned() -> None:
-    resp = pb.CapabilityServiceIssueResponse(
-        biscuit=SEALED, biscuit_status=pb.BISCUIT_STATUS_ISSUED
-    )
+    resp = pb.IssueCapabilityResponse(biscuit=SEALED, biscuit_status=pb.BISCUIT_STATUS_ISSUED)
     assert biscuit_of(resp) == SEALED
 
 
@@ -35,7 +33,7 @@ def test_an_issued_biscuit_is_returned() -> None:
 )
 def test_no_biscuit_raises_naming_why(status: int) -> None:
     with pytest.raises(NoBiscuitError) as raised:
-        biscuit_of(pb.CapabilityServiceIssueResponse(biscuit_status=status))
+        biscuit_of(pb.IssueCapabilityResponse(biscuit_status=status))
     assert raised.value.status == status
     assert pb.BiscuitStatus.Name(status) in str(raised.value)
 
@@ -47,54 +45,48 @@ TOKEN = "jwt-token"
     ("resp", "want"),
     [
         (
-            pb.CapabilityServiceIssueResponse(
+            pb.IssueCapabilityResponse(
                 token=TOKEN, biscuit=SEALED, biscuit_status=pb.BISCUIT_STATUS_ISSUED
             ),
             Credential(SEALED, CredentialForm.BISCUIT, pb.BISCUIT_STATUS_ISSUED),
         ),
         (
-            pb.CapabilityServiceIssueResponse(
-                token=TOKEN, biscuit_status=pb.BISCUIT_STATUS_KEY_BOUND
-            ),
+            pb.IssueCapabilityResponse(token=TOKEN, biscuit_status=pb.BISCUIT_STATUS_KEY_BOUND),
             Credential(TOKEN, CredentialForm.TOKEN, pb.BISCUIT_STATUS_KEY_BOUND),
         ),
         (
-            pb.CapabilityServiceIssueResponse(
-                token=TOKEN, biscuit_status=pb.BISCUIT_STATUS_NOT_YET_VALID
-            ),
+            pb.IssueCapabilityResponse(token=TOKEN, biscuit_status=pb.BISCUIT_STATUS_NOT_YET_VALID),
             Credential(TOKEN, CredentialForm.TOKEN, pb.BISCUIT_STATUS_NOT_YET_VALID),
         ),
         # A server too old to name a status: a Biscuit beside it is not
         # trusted to be one, and the token is presented.
         (
-            pb.CapabilityServiceIssueResponse(token=TOKEN, biscuit=SEALED),
+            pb.IssueCapabilityResponse(token=TOKEN, biscuit=SEALED),
             Credential(TOKEN, CredentialForm.TOKEN, pb.BISCUIT_STATUS_UNSPECIFIED),
         ),
     ],
 )
 def test_credential_of_presents_the_biscuit_or_the_token(
-    resp: pb.CapabilityServiceIssueResponse, want: Credential
+    resp: pb.IssueCapabilityResponse, want: Credential
 ) -> None:
     assert credential_of(resp) == want
 
 
 def test_credential_of_an_empty_answer_raises() -> None:
     with pytest.raises(NoCredentialError) as raised:
-        credential_of(pb.CapabilityServiceIssueResponse())
+        credential_of(pb.IssueCapabilityResponse())
     assert raised.value.status == pb.BISCUIT_STATUS_UNSPECIFIED
 
 
 def test_token_of_is_the_token_beside_an_issued_biscuit() -> None:
-    resp = pb.CapabilityServiceIssueResponse(
+    resp = pb.IssueCapabilityResponse(
         token="jwt-token", biscuit=SEALED, biscuit_status=pb.BISCUIT_STATUS_ISSUED
     )
     assert token_of(resp) == "jwt-token"
 
 
 def test_token_of_an_answer_without_one_raises() -> None:
-    resp = pb.CapabilityServiceIssueResponse(
-        biscuit=SEALED, biscuit_status=pb.BISCUIT_STATUS_ISSUED
-    )
+    resp = pb.IssueCapabilityResponse(biscuit=SEALED, biscuit_status=pb.BISCUIT_STATUS_ISSUED)
     with pytest.raises(NoCredentialError):
         token_of(resp)
 

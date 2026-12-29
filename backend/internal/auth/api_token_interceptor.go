@@ -120,7 +120,7 @@ func APITokenAuthInterceptor(verifier *api_token.Verifier, limiter ratelimit.Lim
 // there would gain nothing and widen the surface for no benefit: every RPC that
 // matters would still deny it, and the ones gated on tenant alone would newly
 // admit it. A token with roles is different — only a platform admin can mint one
-// (granting roles is gated in APITokenService.Create), and it exists precisely
+// (granting roles is gated in APITokenService.CreateAPIToken), and it exists precisely
 // so a machine can satisfy a role-gated policy without a human session.
 //
 // A roleless token therefore falls through exactly as before, and the JWT path

@@ -23,20 +23,20 @@ func TestARequestUnderALeaseIsSpentFromIt(t *testing.T) {
 	p, c := strictCapability(t, srv, nil)
 	admin := srv.Connect(paladin.WithBearerToken(srv.IssueBearerToken(srv.Tenant()))).Admin.Capability
 	const leased = 1
-	if _, err := admin.Lease(context.Background(), &adminv1.CapabilityServiceLeaseRequest{Id: c.GetId(), Requests: leased}); err != nil {
+	if _, err := admin.LeaseCapability(context.Background(), &adminv1.LeaseCapabilityRequest{Id: c.GetId(), Requests: leased}); err != nil {
 		t.Fatalf("lease: %v", err)
 	}
 	if err := getObject(p, obj); err != nil {
 		t.Fatalf("a request under the lease: %v", err)
 	}
-	got, err := admin.GetLease(context.Background(), &adminv1.CapabilityServiceGetLeaseRequest{Id: c.GetId()})
+	got, err := admin.GetLease(context.Background(), &adminv1.GetLeaseRequest{Id: c.GetId()})
 	if err != nil {
 		t.Fatalf("get lease: %v", err)
 	}
 	if l := got.GetLease(); l.GetRequests() != leased || l.GetRequestsSpent() != leased {
 		t.Errorf("lease holds %d requests, %d spent; want %d, %d", l.GetRequests(), l.GetRequestsSpent(), leased, leased)
 	}
-	list, err := admin.List(context.Background(), &adminv1.CapabilityServiceListRequest{TenantId: srv.Tenant(), IncludeLeases: true})
+	list, err := admin.ListCapabilities(context.Background(), &adminv1.ListCapabilitiesRequest{TenantId: srv.Tenant(), IncludeLeases: true})
 	if err != nil || len(list.GetLeases()) != 1 || !proto.Equal(list.GetLeases()[0], got.GetLease()) {
 		t.Errorf("listed leases = %v, %v; want GetLease's answer", list.GetLeases(), err)
 	}

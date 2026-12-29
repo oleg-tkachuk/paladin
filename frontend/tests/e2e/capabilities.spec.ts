@@ -5,13 +5,13 @@
  * The critical scenario in this file is T032 — the FR-008
  * regression guard for the middleware reflective-replay layer
  * (backend internal/middleware/idempotency.go) that shipped
- * with this feature. If CapabilityService.Issue stops being
+ * with this feature. If CapabilityService.IssueCapability stops being
  * replayed for a repeated key, T032 fails.
  *
  * Idempotency gate coverage notes:
  *   - The backend lists the RPCs that require a key
  *     (internal/middleware/idempotency_required.go);
- *     CapabilityService.Issue is one of them.
+ *     CapabilityService.IssueCapability is one of them.
  *
  * Per-test seed: one tenant. Capabilities are seeded via the
  * direct Connect-RPC client (fixtures/seed.ts) so we can pin

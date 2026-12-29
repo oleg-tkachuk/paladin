@@ -29,7 +29,7 @@ func TestIssueNamesTheCapabilityUnderItsTenant(t *testing.T) {
 	tenant := uuid.New()
 
 	ctx := withSlot(callerCtx(uuid.New(), "platform.admin"))
-	resp, err := h.Issue(ctx, &adminv1.CapabilityServiceIssueRequest{
+	resp, err := h.IssueCapability(ctx, &adminv1.IssueCapabilityRequest{
 		Subject: &adminv1.CapabilityPrincipal{
 			Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_USER, TenantId: tenant.String(), Subject: "alice",
 		},
@@ -53,7 +53,7 @@ func TestDelegateNamesTheChildUnderItsTenant(t *testing.T) {
 	h := delegateHandler(m, &allowAuthorizer{})
 
 	ctx := withSlot(auth.WithCapability(context.Background(), parent))
-	resp, err := h.Delegate(ctx, delegateReq(parent))
+	resp, err := h.DelegateCapability(ctx, delegateReq(parent))
 	if err != nil {
 		t.Fatalf("Delegate: %v", err)
 	}
@@ -77,7 +77,7 @@ func TestRevokeNamesTheCapabilityUnderItsTenant(t *testing.T) {
 			store := &lookupStore{recordingStore: recordingStore{fakeStore: fakeStore{cap: &target}}}
 			h := mkHandler(t, store, nil, &allowAuthorizer{})
 			ctx := withSlot(caller)
-			if _, err := h.Revoke(ctx, &adminv1.CapabilityServiceRevokeRequest{
+			if _, err := h.RevokeCapability(ctx, &adminv1.RevokeCapabilityRequest{
 				Id: target.ID.String(),
 			}); err != nil {
 				t.Fatalf("Revoke: %v", err)
@@ -96,7 +96,7 @@ func TestRevokeRefusedNamesNothing(t *testing.T) {
 	store := &recordingStore{revokeErr: limes.ErrNotFound}
 	h := mkHandler(t, store, nil, &allowAuthorizer{})
 	ctx := withSlot(callerCtx(uuid.New()))
-	_, err := h.Revoke(ctx, &adminv1.CapabilityServiceRevokeRequest{Id: uuid.New().String()})
+	_, err := h.RevokeCapability(ctx, &adminv1.RevokeCapabilityRequest{Id: uuid.New().String()})
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("err = %v, want NotFound", err)
 	}

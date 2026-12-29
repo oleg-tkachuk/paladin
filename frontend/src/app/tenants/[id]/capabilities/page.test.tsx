@@ -39,18 +39,18 @@ vi.mock("@/lib/connect/client", () => ({
   },
   capabilityClient: {
     // The message always carries its lists, empty ones included.
-    list: async (...args: unknown[]) => ({
+    listCapabilities: async (...args: unknown[]) => ({
       usage: [],
       leases: [],
       ...(await h.list(...args)),
     }),
-    getUsage: h.getUsage,
+    getCapabilityUsage: h.getUsage,
     getLease: h.getLease,
-    issue: h.issue,
-    revoke: h.revoke,
+    issueCapability: h.issue,
+    revokeCapability: h.revoke,
     revokeBiscuit: h.revokeBiscuit,
     getBiscuitUsage: h.getBiscuitUsage,
-    get: h.get,
+    getCapability: h.get,
     listOperationGrants: h.listOperationGrants,
   },
 }));
@@ -444,7 +444,7 @@ describe("CapabilitiesPage", () => {
     expect(h.issue).not.toHaveBeenCalled();
   });
 
-  it("calls capabilityClient.issue when a subject is provided", async () => {
+  it("calls capabilityClient.issueCapability when a subject is provided", async () => {
     // Reject so the success path's token-reveal render is skipped; we only
     // assert the submit wires through to the client.
     h.issue.mockRejectedValue(new Error("boom"));

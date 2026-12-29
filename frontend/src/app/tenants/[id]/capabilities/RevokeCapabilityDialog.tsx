@@ -16,7 +16,7 @@ import { CAPABILITY_RECORDS_KEY } from "@/lib/queries/details";
 import {
   CapabilityDisposition,
   type Capability,
-  type CapabilityServiceRevokeResponse,
+  type RevokeCapabilityResponse,
 } from "@/gen/paladin/admin/v1/capability_service_pb";
 import { errorMessage } from "@/hooks/errorContract";
 
@@ -30,7 +30,7 @@ import { errorMessage } from "@/hooks/errorContract";
 export function noticeOfRevoke(
   id: string,
   res: Pick<
-    CapabilityServiceRevokeResponse,
+    RevokeCapabilityResponse,
     "alreadyRevoked" | "revocation" | "before"
   >,
 ): Omit<Notification, "id"> {
@@ -90,7 +90,7 @@ export function RevokeCapabilityDialog({
   const handleRevoke = async () => {
     if (!cap) return;
     try {
-      const res = await capabilityClient.revoke({
+      const res = await capabilityClient.revokeCapability({
         id: cap.id,
         reason: revokeReason.trim(),
         cascadeChildren: revokeCascade,

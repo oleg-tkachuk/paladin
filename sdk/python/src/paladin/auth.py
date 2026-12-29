@@ -83,7 +83,7 @@ class Op(StrEnum):
     DELETE = "delete"
     """Delete a resource."""
     SHARE = "share"
-    """Delegate a narrower capability through ``CapabilityService.Delegate``.
+    """Delegate a narrower capability through ``CapabilityService.DelegateCapability``.
     A Biscuit needs none: its holder narrows it offline."""
     MANAGE = "manage"
     """Administer: tenants, policy."""

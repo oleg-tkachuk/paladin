@@ -78,7 +78,7 @@ export function isPlatformAdmin(roles: readonly string[]): boolean {
 }
 
 /**
- * Whether these roles may set a tenant's budget (TenantBudgetService.Set),
+ * Whether these roles may set a tenant's budget (TenantBudgetService.SetTenantBudget),
  * or summarize every tenant's (Summarize): the platform admin's alone, as
  * the cap bounds what a tenant may spend. A tenant admin still reads its own
  * tenant's budget. The console uses it to leave out what would only be

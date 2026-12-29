@@ -42,8 +42,8 @@ func TestBiscuitStatusOf(t *testing.T) {
 	}
 }
 
-func issueReq(ops ...string) *adminv1.CapabilityServiceIssueRequest {
-	return &adminv1.CapabilityServiceIssueRequest{
+func issueReq(ops ...string) *adminv1.IssueCapabilityRequest {
+	return &adminv1.IssueCapabilityRequest{
 		Subject: &adminv1.CapabilityPrincipal{
 			Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_USER, TenantId: uuid.New().String(), Subject: "alice",
 		},
@@ -64,13 +64,13 @@ func toOps(ops []string) []limes.Op {
 // Every answer names whether it carries the Biscuit, and why not.
 func TestIssueNamesTheBiscuitStatus(t *testing.T) {
 	cases := map[string]struct {
-		req        *adminv1.CapabilityServiceIssueRequest
+		req        *adminv1.IssueCapabilityRequest
 		want       adminv1.BiscuitStatus
 		hasBiscuit bool
 	}{
 		"shareable": {issueReq(string(limes.OpGet), string(limes.OpShare)), adminv1.BiscuitStatus_BISCUIT_STATUS_ISSUED, true},
 		"no share":  {issueReq(string(limes.OpGet)), adminv1.BiscuitStatus_BISCUIT_STATUS_ISSUED, true},
-		"key-bound": {func() *adminv1.CapabilityServiceIssueRequest {
+		"key-bound": {func() *adminv1.IssueCapabilityRequest {
 			r := issueReq(string(limes.OpGet))
 			r.ConfirmationJkt = testJKT
 			return r
@@ -79,7 +79,7 @@ func TestIssueNamesTheBiscuitStatus(t *testing.T) {
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			h := mkHandler(t, &fakeStore{}, nil, &allowAuthorizer{})
-			resp, err := h.Issue(adminCtx(), tc.req)
+			resp, err := h.IssueCapability(adminCtx(), tc.req)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -95,15 +95,15 @@ func TestIssueNamesTheBiscuitStatus(t *testing.T) {
 func TestIssueRequireBiscuit(t *testing.T) {
 	future := timestamppb.New(time.Now().Add(time.Hour))
 	cases := map[string]struct {
-		mutate  func(*adminv1.CapabilityServiceIssueRequest)
+		mutate  func(*adminv1.IssueCapabilityRequest)
 		ops     []string
 		refused bool
 		why     string
 	}{
-		"shareable":     {func(*adminv1.CapabilityServiceIssueRequest) {}, []string{"get", "share"}, false, ""},
-		"no share":      {func(*adminv1.CapabilityServiceIssueRequest) {}, []string{"get"}, false, ""},
-		"key-bound":     {func(r *adminv1.CapabilityServiceIssueRequest) { r.ConfirmationJkt = testJKT }, []string{"get", "share"}, true, "bound to a key"},
-		"not yet valid": {func(r *adminv1.CapabilityServiceIssueRequest) { r.NotBefore = future }, []string{"get", "share"}, true, "not_before"},
+		"shareable":     {func(*adminv1.IssueCapabilityRequest) {}, []string{"get", "share"}, false, ""},
+		"no share":      {func(*adminv1.IssueCapabilityRequest) {}, []string{"get"}, false, ""},
+		"key-bound":     {func(r *adminv1.IssueCapabilityRequest) { r.ConfirmationJkt = testJKT }, []string{"get", "share"}, true, "bound to a key"},
+		"not yet valid": {func(r *adminv1.IssueCapabilityRequest) { r.NotBefore = future }, []string{"get", "share"}, true, "not_before"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -112,7 +112,7 @@ func TestIssueRequireBiscuit(t *testing.T) {
 			req := issueReq(tc.ops...)
 			req.RequireBiscuit = true
 			tc.mutate(req)
-			resp, err := h.Issue(adminCtx(), req)
+			resp, err := h.IssueCapability(adminCtx(), req)
 			if !tc.refused {
 				if err != nil || resp.GetBiscuit() == "" {
 					t.Fatalf("a capability that can be sealed: %v, biscuit %t", err, resp.GetBiscuit() != "")
@@ -139,7 +139,7 @@ func TestDelegateRequireBiscuit(t *testing.T) {
 
 	inherits := delegateReq(parent)
 	inherits.RequireBiscuit = true
-	resp, err := h.Delegate(ctx, inherits)
+	resp, err := h.DelegateCapability(ctx, inherits)
 	if err != nil || resp.GetBiscuitStatus() != adminv1.BiscuitStatus_BISCUIT_STATUS_ISSUED || resp.GetBiscuit() == "" {
 		t.Fatalf("a child that keeps share: %v, status %v", err, resp.GetBiscuitStatus())
 	}
@@ -147,7 +147,7 @@ func TestDelegateRequireBiscuit(t *testing.T) {
 	narrowed := delegateReq(parent)
 	narrowed.RequireBiscuit = true
 	narrowed.Caveats = openCaveats(limes.OpGet)
-	resp, err = h.Delegate(ctx, narrowed)
+	resp, err = h.DelegateCapability(ctx, narrowed)
 	if err != nil || resp.GetBiscuitStatus() != adminv1.BiscuitStatus_BISCUIT_STATUS_ISSUED || resp.GetBiscuit() == "" {
 		t.Errorf("a child narrowed off share: %v, status %v", err, resp.GetBiscuitStatus())
 	}
@@ -155,7 +155,7 @@ func TestDelegateRequireBiscuit(t *testing.T) {
 	bound := delegateReq(parent)
 	bound.RequireBiscuit = true
 	bound.ConfirmationJkt = testJKT
-	if _, err := h.Delegate(ctx, bound); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := h.DelegateCapability(ctx, bound); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("a child bound to a key: %v, want FailedPrecondition", err)
 	}
 }

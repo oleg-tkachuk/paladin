@@ -21,14 +21,8 @@ import "paladin/common/v1/pagination.proto";
 // presented by callers to data / admin / mcp planes. The interceptor
 // verifies signature + audience + expiry + revocation locally — no
 // per-request RPC to this service.
-//
-// Naming: request / response types use the `CapabilityService<Method>`
-// prefix because the bare RPC verbs (Issue / Revoke / List) collide
-// with other admin services in the same proto package. The verbose
-// prefix is what buf STANDARD lint requires when method names alone
-// aren't unique.
 service CapabilityService {
-  // Issue mints a top-level capability for a principal. Caller is
+  // IssueCapability mints a top-level capability for a principal. Caller is
   // platform-admin or a delegating service. Returns the typed
   // capability metadata plus the compact JWT in `token`.
   //
@@ -37,21 +31,21 @@ service CapabilityService {
   // FAILED_PRECONDITION with reason TENANT_ALREADY_DELETED when it is in the
   // trash; INTERNAL when the store or the signer fails — a request worth
   // retrying, not a bad one.
-  rpc Issue(CapabilityServiceIssueRequest) returns (CapabilityServiceIssueResponse);
+  rpc IssueCapability(IssueCapabilityRequest) returns (IssueCapabilityResponse);
 
-  // Delegate issues a strictly-narrower child capability under a
+  // DelegateCapability issues a strictly-narrower child capability under a
   // parent the caller already holds. Narrowing is enforced at issuance:
   // widening attempts fail before any token is emitted.
   //
-  // Errors as Issue's, plus PERMISSION_DENIED for a child wider than its
-  // parent and FAILED_PRECONDITION for a parent revoked or expired.
-  rpc Delegate(CapabilityServiceDelegateRequest) returns (CapabilityServiceIssueResponse);
+  // Errors as IssueCapability's, plus PERMISSION_DENIED for a child wider
+  // than its parent and FAILED_PRECONDITION for a parent revoked or expired.
+  rpc DelegateCapability(DelegateCapabilityRequest) returns (IssueCapabilityResponse);
 
-  // Revoke adds the supplied capability ID to the revocation list.
+  // RevokeCapability adds the supplied capability ID to the revocation list.
   // CascadeChildren=true revokes every descendant in the delegation
   // tree. Idempotent — re-revoking a revoked capability is a no-op, and the
   // response says so, with the entry that stands.
-  rpc Revoke(CapabilityServiceRevokeRequest) returns (CapabilityServiceRevokeResponse) {
+  rpc RevokeCapability(RevokeCapabilityRequest) returns (RevokeCapabilityResponse) {
     option idempotency_level = IDEMPOTENT;
   }
 
@@ -59,7 +53,7 @@ service CapabilityService {
   // run's own, and through them those delegated from them — and releases
   // their holds at once: an agent gone wrong stopped in one call. Idempotent;
   // a repeat revokes nothing and reports none.
-  rpc RevokeRun(CapabilityServiceRevokeRunRequest) returns (CapabilityServiceRevokeRunResponse) {
+  rpc RevokeRun(RevokeRunRequest) returns (RevokeRunResponse) {
     option idempotency_level = IDEMPOTENT;
   }
 
@@ -67,7 +61,7 @@ service CapabilityService {
   // `token` is, and every copy attenuated from it. The capability, the copy
   // it was attenuated from and its other copies keep working; revoke the
   // capability to stop them all. Idempotent.
-  rpc RevokeBiscuit(CapabilityServiceRevokeBiscuitRequest) returns (CapabilityServiceRevokeBiscuitResponse) {
+  rpc RevokeBiscuit(RevokeBiscuitRequest) returns (RevokeBiscuitResponse) {
     option idempotency_level = IDEMPOTENT;
   }
 
@@ -75,34 +69,35 @@ service CapabilityService {
   // capability's Biscuit — its own and those of the copies it was attenuated
   // from — with what has been counted against each. A copy gets limits only
   // by attenuation; one under none returns no copies.
-  rpc GetBiscuitUsage(CapabilityServiceGetBiscuitUsageRequest) returns (CapabilityServiceGetBiscuitUsageResponse) {
+  rpc GetBiscuitUsage(GetBiscuitUsageRequest) returns (GetBiscuitUsageResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // Get returns one capability as it is on record: the capability with its
-  // disposition, who asked for it, and its own revocation if it has one.
-  // NOT_FOUND when no capability has the id, or the caller cannot see it.
-  rpc Get(CapabilityServiceGetRequest) returns (CapabilityServiceGetResponse) {
+  // GetCapability returns one capability as it is on record: the capability
+  // with its disposition, who asked for it, and its own revocation if it has
+  // one. NOT_FOUND when no capability has the id, or the caller cannot see
+  // it.
+  rpc GetCapability(GetCapabilityRequest) returns (GetCapabilityResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // List pages through a tenant's capabilities, each with its disposition:
-  // every one of them, or those of a principal kind, a subject and the
-  // dispositions asked for. Cursor-paginated. With no tenant_id it pages
-  // every tenant's in one order, for a caller spanning tenants.
-  rpc List(CapabilityServiceListRequest) returns (CapabilityServiceListResponse) {
+  // ListCapabilities pages through a tenant's capabilities, each with its
+  // disposition: every one of them, or those of a principal kind, a subject
+  // and the dispositions asked for. Cursor-paginated. With no tenant_id it
+  // pages every tenant's in one order, for a caller spanning tenants.
+  rpc ListCapabilities(ListCapabilitiesRequest) returns (ListCapabilitiesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // GetUsage returns the runtime counters for a capability:
+  // GetCapabilityUsage returns the runtime counters for a capability:
   // request_count (vs Caveats.max_requests) and spent
   // (vs Caveats.max_budget). Returns NOT_FOUND when the
   // capability has never been used (no requests, no charges).
-  rpc GetUsage(CapabilityServiceGetUsageRequest) returns (CapabilityServiceGetUsageResponse) {
+  rpc GetCapabilityUsage(GetCapabilityUsageRequest) returns (GetCapabilityUsageResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // Lease holds budget and requests of a capability's chain for it in
+  // LeaseCapability holds budget and requests of a capability's chain for it in
   // advance, so its charges and bumps, and those of the capabilities
   // delegated from it, lock its own counters rather than every ancestor's
   // and the tenant's. Asked again while the lease is open, it settles that
@@ -110,7 +105,7 @@ service CapabilityService {
   // opens a new one under a new id, holding what the old one had left plus
   // this request.
   //
-  // Gated as Issue, or, for a caller presenting a capability, by that
+  // Gated as IssueCapability, or, for a caller presenting a capability, by that
   // capability alone: one holding the share op leases for itself or for a
   // capability delegated from it, as an orchestrator hands its sub-agents
   // budget. GetLease and SettleLease are gated the same way.
@@ -119,31 +114,31 @@ service CapabilityService {
   // FAILED_PRECONDITION with limes code lease_nested under an ancestor that
   // holds a lease, or leasing_disabled while the deployment has leasing off;
   // INVALID_ARGUMENT for a Biscuit copy, nothing to lease, or another unit.
-  rpc Lease(CapabilityServiceLeaseRequest) returns (CapabilityServiceLeaseResponse);
+  rpc LeaseCapability(LeaseCapabilityRequest) returns (LeaseCapabilityResponse);
 
   // GetLease returns the lease a capability holds, open or expired and not
   // yet settled. NOT_FOUND when it holds none.
-  rpc GetLease(CapabilityServiceGetLeaseRequest) returns (CapabilityServiceGetLeaseResponse) {
+  rpc GetLease(GetLeaseRequest) returns (GetLeaseResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
   // SettleLease ends a capability's lease: what it spent is charged to every
   // ancestor and the tenant, the rest released. NOT_FOUND when it holds none.
-  rpc SettleLease(CapabilityServiceSettleLeaseRequest) returns (CapabilityServiceSettleLeaseResponse);
+  rpc SettleLease(SettleLeaseRequest) returns (SettleLeaseResponse);
 
   // ListOperationGrants returns, for each capability operation, what it
   // unlocks in the capability's own tenant with no tenant policy (ADR-0038),
   // and on what basis: the built-in policy's actions, a tenant policy, the
   // operation it is asserted beside, or the caveats alone. The same for every
   // caller; it reads no tenant.
-  rpc ListOperationGrants(CapabilityServiceListOperationGrantsRequest) returns (CapabilityServiceListOperationGrantsResponse) {
+  rpc ListOperationGrants(ListOperationGrantsRequest) returns (ListOperationGrantsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // GetDefaults returns what Issue gives a request that leaves a setting
-  // out: the lifetime of one naming no ttl_seconds. The same for every
-  // caller; it reads no tenant.
-  rpc GetDefaults(CapabilityServiceGetDefaultsRequest) returns (CapabilityServiceGetDefaultsResponse) {
+  // GetCapabilityDefaults returns what IssueCapability gives a request that
+  // leaves a setting out: the lifetime of one naming no ttl_seconds. The same
+  // for every caller; it reads no tenant.
+  rpc GetCapabilityDefaults(GetCapabilityDefaultsRequest) returns (GetCapabilityDefaultsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 }
@@ -169,8 +164,8 @@ message CapabilityPrincipal {
   string agent_version = 11 [(buf.validate.field).string.max_len = 255];
   string run_id = 12 [(buf.validate.field).string.max_len = 255];
   // parent_run_id is the run_id of the agent a delegated agent capability
-  // was delegated from. The server sets it on Delegate; a request naming
-  // another run is refused.
+  // was delegated from. The server sets it on DelegateCapability; a request
+  // naming another run is refused.
   string parent_run_id = 13 [(buf.validate.field).string.max_len = 255];
   string model = 14 [(buf.validate.field).string.max_len = 255];
   string mcp_client = 15 [(buf.validate.field).string.max_len = 255];
@@ -179,8 +174,8 @@ message CapabilityPrincipal {
 // CapabilityCaveats mirrors the in-process capability.Caveats struct.
 // Empty repeated fields = "no restriction on that axis". The request and
 // budget ceilings are explicit: each is a limit, where 0 allows nothing, or
-// unlimited. Issue refuses caveats that set neither; Delegate reads an unset
-// ceiling as the parent's own.
+// unlimited. IssueCapability refuses caveats that set neither;
+// DelegateCapability reads an unset ceiling as the parent's own.
 message CapabilityCaveats {
   // ops is the set of authorised operations: get / put / list / delete /
   // share / manage, and the data plane's own object:presign and object:tag.
@@ -237,13 +232,15 @@ message CapabilityCaveats {
       expression: "this.units >= 0 && this.nanos >= 0 && this.nanos <= 999999999"
     }];
     // unlimited_budget sets no limit; an empty currency_code is the
-    // parent's unit on Delegate and the platform's currency on Issue.
+    // parent's unit on DelegateCapability and the platform's currency on
+    // IssueCapability.
     UnlimitedBudget unlimited_budget = 14;
   }
   // copy_ceiling is how many Biscuit copies of the capability, and of every
   // capability delegated from it, set limits of their own and are counted.
-  // Unset is unlimited_copies on Issue and the parent's ceiling on Delegate;
-  // the server counts at most its own bound per capability either way.
+  // Unset is unlimited_copies on IssueCapability and the parent's ceiling on
+  // DelegateCapability; the server counts at most its own bound per
+  // capability either way.
   oneof copy_ceiling {
     // max_copies is the limit; 0 allows no copy with limits of its own.
     int64 max_copies = 15 [(buf.validate.field).int64.gte = 0];
@@ -274,13 +271,14 @@ message Capability {
   // holder alone may present it. Every request must then carry a DPoP
   // proof signed by that key. Empty = an unbound bearer capability.
   string confirmation_jkt = 11;
-  // disposition is what the capability is now. List and Get set it; the
-  // other RPCs leave it unspecified.
+  // disposition is what the capability is now. ListCapabilities and
+  // GetCapability set it; the other RPCs leave it unspecified.
   CapabilityDisposition disposition = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
   // session is the OAuth grant's session the capability was exchanged
   // under — its refresh-token family, the grant's id — or its parent's.
   // Revoking the grant revokes every capability of its session. Empty for
-  // one issued outside an OAuth grant. List and Get set it.
+  // one issued outside an OAuth grant. ListCapabilities and GetCapability set
+  // it.
   string session = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
   // on_behalf_of is the principal the subject acts for — the user whose
   // grant a delegated capability was exchanged under. Unset when the
@@ -301,7 +299,7 @@ enum CapabilityDisposition {
   CAPABILITY_DISPOSITION_REVOKED = 3;
 }
 
-message CapabilityServiceIssueRequest {
+message IssueCapabilityRequest {
   CapabilityPrincipal subject = 1 [(buf.validate.field).required = true];
   repeated string audience = 2 [
     (buf.validate.field).repeated.min_items = 1,
@@ -326,9 +324,9 @@ message CapabilityServiceIssueRequest {
   bool require_biscuit = 7;
 }
 
-// BiscuitStatus is whether an Issue or Delegate answer carries the
-// capability's Biscuit, and why it does not when it does not. The server
-// always names one; UNSPECIFIED is a server too old to say.
+// BiscuitStatus is whether an IssueCapability or DelegateCapability answer
+// carries the capability's Biscuit, and why it does not when it does not. The
+// server always names one; UNSPECIFIED is a server too old to say.
 enum BiscuitStatus {
   BISCUIT_STATUS_UNSPECIFIED = 0;
   // ISSUED: biscuit holds the capability's Biscuit.
@@ -344,7 +342,7 @@ enum BiscuitStatus {
   BISCUIT_STATUS_NOT_YET_VALID = 4;
 }
 
-message CapabilityServiceIssueResponse {
+message IssueCapabilityResponse {
   Capability capability = 1;
   // Compact JWT — return to the caller exactly once; never persisted.
   string token = 2 [debug_redact = true];
@@ -358,7 +356,7 @@ message CapabilityServiceIssueResponse {
   BiscuitStatus biscuit_status = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
-message CapabilityServiceDelegateRequest {
+message DelegateCapabilityRequest {
   // parent_id is the capability the caller is narrowing under. The
   // server fetches it from the store; the caller need not keep the
   // full token around to delegate.
@@ -379,17 +377,17 @@ message CapabilityServiceDelegateRequest {
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
   ];
   // require_biscuit refuses a child that could not be sealed as a Biscuit,
-  // as CapabilityServiceIssueRequest.require_biscuit does.
+  // as IssueCapabilityRequest.require_biscuit does.
   bool require_biscuit = 8;
 }
 
-message CapabilityServiceRevokeRequest {
+message RevokeCapabilityRequest {
   string id = 1 [(buf.validate.field).string.uuid = true];
   string reason = 2 [(buf.validate.field).string.max_len = 1024];
   bool cascade_children = 3;
 }
 
-message CapabilityServiceRevokeRunRequest {
+message RevokeRunRequest {
   // tenant_id is the tenant whose capabilities of the run to revoke.
   string tenant_id = 1 [(buf.validate.field).string.uuid = true];
   // run_id is the agent run, as its capabilities' subject.run_id names it.
@@ -397,12 +395,12 @@ message CapabilityServiceRevokeRunRequest {
   string reason = 3 [(buf.validate.field).string.max_len = 1024];
 }
 
-message CapabilityServiceRevokeRunResponse {
+message RevokeRunResponse {
   // revoked is how many capabilities this call revoked: none on a repeat.
   int64 revoked = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
-message CapabilityServiceRevokeResponse {
+message RevokeCapabilityResponse {
   // already_revoked is a capability that had a revocation entry of its own
   // before the call, so the call wrote none: the first entry stands. One
   // stopped only through an ancestor had none, and its first revoke writes it.
@@ -418,7 +416,7 @@ message CapabilityServiceRevokeResponse {
   CapabilityDisposition before = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
-message CapabilityServiceRevokeBiscuitRequest {
+message RevokeBiscuitRequest {
   // token is the Biscuit copy to revoke, exactly as its holder presents it.
   string token = 1 [
     (buf.validate.field).string.min_len = 1,
@@ -428,7 +426,7 @@ message CapabilityServiceRevokeBiscuitRequest {
   string reason = 2 [(buf.validate.field).string.max_len = 1024];
 }
 
-message CapabilityServiceRevokeBiscuitResponse {
+message RevokeBiscuitResponse {
   // capability_id is the capability the revoked copy belongs to.
   string capability_id = 1;
   // already_revoked is a copy that had a revocation entry before the call,
@@ -440,7 +438,7 @@ message CapabilityServiceRevokeBiscuitResponse {
   CapabilityRevocation revocation = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
-message CapabilityServiceGetBiscuitUsageRequest {
+message GetBiscuitUsageRequest {
   // token is the Biscuit copy, exactly as its holder presents it.
   string token = 1 [
     (buf.validate.field).string.min_len = 1,
@@ -469,7 +467,7 @@ message CapabilityBiscuitCopyUsage {
   google.type.Money reserved = 9;
 }
 
-message CapabilityServiceGetBiscuitUsageResponse {
+message GetBiscuitUsageResponse {
   string capability_id = 1;
   // unit_code, replaced by the currency of each copy's amounts.
   reserved 2;
@@ -479,7 +477,7 @@ message CapabilityServiceGetBiscuitUsageResponse {
   repeated CapabilityBiscuitCopyUsage copies = 3;
 }
 
-message CapabilityServiceListRequest {
+message ListCapabilitiesRequest {
   // tenant_id is the tenant whose capabilities to list. Empty lists every
   // tenant's together, each naming its tenant in subject.tenant_id; only a
   // caller spanning tenants (platform.admin, platform.capability-issuer)
@@ -520,26 +518,26 @@ message CapabilityServiceListRequest {
     (buf.validate.field).string.uuid = true,
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
   ];
-  // include_usage answers with each listed capability's usage, as GetUsage
-  // reads it, so that a list takes one call.
+  // include_usage answers with each listed capability's usage, as
+  // GetCapabilityUsage reads it, so that a list takes one call.
   bool include_usage = 12;
   // include_leases answers with the leases the listed active capabilities
   // hold, as GetLease reads them.
   bool include_leases = 13;
 }
 
-message CapabilityServiceListResponse {
+message ListCapabilitiesResponse {
   repeated Capability capabilities = 1;
   string next_page_token = 2;
   // usage, when include_usage asked for it: one entry for each of
   // capabilities that has been used. One without an entry never was.
-  repeated CapabilityServiceGetUsageResponse usage = 3;
+  repeated GetCapabilityUsageResponse usage = 3;
   // leases, when include_leases asked for them: one entry for each of
   // capabilities that holds one.
   repeated CapabilityLease leases = 4;
 }
 
-message CapabilityServiceGetRequest {
+message GetCapabilityRequest {
   string id = 1 [(buf.validate.field).string.uuid = true];
 }
 
@@ -553,7 +551,7 @@ message CapabilityRevocation {
   bool cascade = 4;
 }
 
-message CapabilityServiceGetResponse {
+message GetCapabilityResponse {
   Capability capability = 1;
   // issued_by is the principal that asked for the capability. A capability
   // recorded before it was kept carries the subject alone.
@@ -575,11 +573,11 @@ message CapabilityStoppedBy {
   CapabilityRevocation revocation = 2;
 }
 
-message CapabilityServiceGetUsageRequest {
+message GetCapabilityUsageRequest {
   string id = 1 [(buf.validate.field).string.uuid = true];
 }
 
-message CapabilityServiceGetUsageResponse {
+message GetCapabilityUsageResponse {
   string capability_id = 1;
   int64 request_count = 2;
   // The double spent_amount, replaced by spent_micros.
@@ -593,7 +591,7 @@ message CapabilityServiceGetUsageResponse {
   google.type.Money spent = 7;
 }
 
-message CapabilityServiceLeaseRequest {
+message LeaseCapabilityRequest {
   // id is the capability the lease is for.
   string id = 1 [(buf.validate.field).string.uuid = true];
   // amount is the budget to lease, in the capability's unit; absent leases
@@ -607,23 +605,23 @@ message CapabilityServiceLeaseRequest {
   google.protobuf.Duration ttl = 4;
 }
 
-message CapabilityServiceLeaseResponse {
+message LeaseCapabilityResponse {
   CapabilityLease lease = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
-message CapabilityServiceGetLeaseRequest {
+message GetLeaseRequest {
   string id = 1 [(buf.validate.field).string.uuid = true];
 }
 
-message CapabilityServiceGetLeaseResponse {
+message GetLeaseResponse {
   CapabilityLease lease = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
-message CapabilityServiceSettleLeaseRequest {
+message SettleLeaseRequest {
   string id = 1 [(buf.validate.field).string.uuid = true];
 }
 
-message CapabilityServiceSettleLeaseResponse {
+message SettleLeaseResponse {
   // lease is the lease as it ended.
   CapabilityLease lease = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
@@ -648,9 +646,9 @@ message CapabilityLease {
   google.protobuf.Timestamp expires_at = 8;
 }
 
-message CapabilityServiceListOperationGrantsRequest {}
+message ListOperationGrantsRequest {}
 
-message CapabilityServiceListOperationGrantsResponse {
+message ListOperationGrantsResponse {
   // One per operation a capability's caveats can name, in the order the
   // console lists them.
   repeated CapabilityOperationGrant grants = 1;
@@ -687,10 +685,10 @@ message CapabilityOperationGrant {
   repeated string procedures = 5;
 }
 
-message CapabilityServiceGetDefaultsRequest {}
+message GetCapabilityDefaultsRequest {}
 
-message CapabilityServiceGetDefaultsResponse {
-  // default_ttl is the lifetime Issue gives a capability whose request sets
-  // no ttl_seconds: the issuer's own (capability.default_ttl).
+message GetCapabilityDefaultsResponse {
+  // default_ttl is the lifetime IssueCapability gives a capability whose
+  // request sets no ttl_seconds: the issuer's own (capability.default_ttl).
   google.protobuf.Duration default_ttl = 1;
 }

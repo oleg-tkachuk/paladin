@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 
 const h = vi.hoisted(() => ({ create: vi.fn(), showNotification: vi.fn() }));
 vi.mock("@/lib/connect/client", () => ({
-  apiTokenClient: { create: h.create },
+  apiTokenClient: { createAPIToken: h.create },
 }));
 vi.mock("@/components/ui/Notification", () => ({
   useNotification: () => ({ showNotification: h.showNotification }),

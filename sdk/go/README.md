@@ -128,7 +128,7 @@ uploads, copies, batches — and answers a repeated key with the first response.
 
 ### Narrowing a capability offline
 
-`CapabilityService.Issue` and `Delegate` return `biscuit` beside `token`: the
+`CapabilityService.IssueCapability` and `DelegateCapability` return `biscuit` beside `token`: the
 same capability as a Biscuit v3 token, which whoever holds it can narrow with
 no key and no call to the server. Every capability is sealed as one but a
 key-bound one and one not valid yet: `biscuit_status` says which.
@@ -167,17 +167,17 @@ operations a capability names are this package's `Op` constants: `OpGet`,
 `ErrInvalidArgument`, a name the server refuses, such as a bare `presign`.
 The planes are `Plane` constants — `PlaneData`, `PlaneAdmin`, `PlaneIAM`,
 `PlaneMCP` — and `PlaneNames` spells them for
-`CapabilityServiceIssueRequest.audience`. A plane's label is not its bearer
+`IssueCapabilityRequest.audience`. A plane's label is not its bearer
 audience: a capability issued for `AudienceData` (`"paladin-data"`) rather
 than `PlaneData` (`"data"`) is refused as an audience mismatch, and
 `Plane.Audience` maps the one to the other.
 
 `paladin.UnlimitedCaveats(ops...)` is caveats with no request and no budget
-limit, the least `Issue` takes; set a ceiling on the result to limit one. Its
+limit, the least `IssueCapability` takes; set a ceiling on the result to limit one. Its
 budget is in the platform's currency (`capability.currency`): a capability
 charged in another unit sets `UnlimitedBudget.CurrencyCode`.
 `paladin.ValidateIssueCaveats` refuses before the call, wrapping
-`ErrInvalidArgument`, what `Issue` refuses in the caveats' shape: no operation,
+`ErrInvalidArgument`, what `IssueCapability` refuses in the caveats' shape: no operation,
 one `Op.Validate` refuses, a request or budget ceiling left unset. It checks
 nothing else — not the resources, where empty `ResourcePrefixes` and
 `ResourceURIs` grant every resource of the tenant rather than none.
@@ -442,7 +442,7 @@ data, _ := srv.Content(obj.GetName())
 It serves `ObjectService` (upload, complete, get, lookup, list, download,
 delete, and the object version RPCs), `MultipartUploadService`, `PresignService` (`RegenerateUploadUrl`,
 `PresignDownload`), `StorageBootstrapService` and `CapabilityService`
-(`Issue`, `Delegate`, `Revoke`, `Get`); every other RPC answers
+(`IssueCapability`, `DelegateCapability`, `RevokeCapability`, `GetCapability`); every other RPC answers
 `Unimplemented`. Like the server it refuses a request any of whose strings
 holds a control character other than tab, line feed and carriage return with
 the server's text, `key: holds a control character`, then runs protovalidate
@@ -568,9 +568,9 @@ answers:
 | No request or no budget ceiling, or a `not_before` past the expiry | `InvalidArgument` |
 | A key-bound capability, or one valid only from a later `not_before` | Its token alone, `biscuit_status` `KEY_BOUND` or `NOT_YET_VALID`; with `require_biscuit`, `FailedPrecondition` |
 | Any other, `share` or no `share` | Its token and its Biscuit, `ISSUED` |
-| `Delegate` with no capability presented, or from a Biscuit copy | `FailedPrecondition` |
-| `Delegate` from a parent without `share`, of another `parent_id`, or wider than the parent by `limes.Narrows` — an op, a plane, a resource, tainted reads or an idempotency key the parent does not allow | `PermissionDenied` |
-| `Delegate` with a TTL past the parent's expiry | The child, ending when its parent does |
+| `DelegateCapability` with no capability presented, or from a Biscuit copy | `FailedPrecondition` |
+| `DelegateCapability` from a parent without `share`, of another `parent_id`, or wider than the parent by `limes.Narrows` — an op, a plane, a resource, tainted reads or an idempotency key the parent does not allow | `PermissionDenied` |
+| `DelegateCapability` with a TTL past the parent's expiry | The child, ending when its parent does |
 | `List` of a tenant, alone or with a principal kind, a subject, dispositions and `sort_order` | Its capabilities in issue order, each with its `disposition`: revoked — itself or through a revoked ancestor — over expired over active; no dispositions named lists the active ones and those `include_expired` and `include_revoked` add |
 | `Get` of a capability it issued | It, with its `disposition` as `List` gives it, its own `revocation`, and `stopped_by`: the entry that revokes it, its own or its nearest revoked ancestor's |
 | `Revoke` of a capability revoked already | `already_revoked`, and the first entry, which stands |
@@ -597,7 +597,7 @@ not issue is refused in the verifier's words, as the server refuses it,
 held by `sdk/testdata/unknown_capabilities.json`.
 
 Where it is checked against the server: a backend test
-(`capabilityh/sdk_fake_fidelity_test.go`) runs every `Issue` and `Delegate`
+(`capabilityh/sdk_fake_fidelity_test.go`) runs every `IssueCapability` and `DelegateCapability`
 case above — the rows of `sdk/testdata/capability_issuance.json`, which the
 Python SDK's fake runs too — through the server's handler and through this
 fake, in every CI run, and requires the row's code and Biscuit status; it runs `List` through the handler over
@@ -607,7 +607,7 @@ disposition. Another (`auth/sdk_fake_caveats_fidelity_test.go`) presents a
 capability to the data plane's interceptor chain and through this fake
 alike — the wrong plane, an operation or resource outside its caveats, a
 request past its ceiling — and requires the same code, reason and message.
-The lease calls (`Lease`, `GetLease`, `SettleLease`) answer who may lease
+The lease calls (`LeaseCapability`, `GetLease`, `SettleLease`) answer who may lease
 for a capability as the server does: an operator, or a presented capability
 holding share for itself or one delegated from it, never a Biscuit; each
 row of `sdk/testdata/capability_leases.json` runs through the server's
@@ -692,12 +692,12 @@ what each field means, are documented in the `.proto` files under
 
 | Service | Methods |
 | --- | --- |
-| `APITokenService` | `Create`, `Revoke`, `List`, `Get`, `GetSelf`, `GetUsage` |
+| `APITokenService` | `CreateAPIToken`, `RevokeAPIToken`, `ListAPITokens`, `GetAPIToken`, `GetSelfAPIToken`, `GetAPITokenUsage` |
 | `AuditLogService` | `ListAuditLog`, `GetAuditLogEntry`, `ExportAuditLog` |
 | `BackendService` | `CreateBackend`, `GetBackend`, `UpdateBackend`, `DeleteBackend`, `ListBackends`, `RotateCredentials`, `TestBackend`, `SetBackendEnabled`, `SetBackendReadOnly`, `SetBackendMaintenance` |
 | `BillingService` | `GetTenantSummary`, `GetTenantTimeSeries`, `GetPlatformTimeSeries`, `ListTenantTimeSeries`, `ListTenantSpend`, `GetBillingSettings` |
 | `BucketService` | `CreateBucket`, `GetBucket`, `UpdateBucket`, `DeleteBucket`, `ListBuckets`, `SetBucketPolicy`, `SetLifecycleRules`, `SetObjectLock`, `SetVersioning`, `SetReplication`, `ListFailedReplicas`, `RedriveReplicas`, `GrantBucket`, `RevokeBucketGrant`, `ListBucketGrants`, `ListAccessibleBuckets` |
-| `CapabilityService` | `Issue`, `Delegate`, `Revoke`, `RevokeRun`, `RevokeBiscuit`, `GetBiscuitUsage`, `Get`, `List`, `GetUsage`, `Lease`, `GetLease`, `SettleLease`, `ListOperationGrants`, `GetDefaults` |
+| `CapabilityService` | `IssueCapability`, `DelegateCapability`, `RevokeCapability`, `RevokeRun`, `RevokeBiscuit`, `GetBiscuitUsage`, `GetCapability`, `ListCapabilities`, `GetCapabilityUsage`, `LeaseCapability`, `GetLease`, `SettleLease`, `ListOperationGrants`, `GetCapabilityDefaults` |
 | `CELService` | `Validate` |
 | `CollectionService` | `CreateCollection`, `GetCollection`, `UpdateCollection`, `DeleteCollection`, `ListCollections`, `SetCollectionPolicy`, `BindCollectionToBucket` |
 | `EventSubscriptionService` | `CreateSubscription`, `GetSubscription`, `UpdateSubscription`, `DeleteSubscription`, `ListSubscriptions`, `TestSubscription`, `RedriveFailedDeliveries` |
@@ -707,7 +707,7 @@ what each field means, are documented in the `.proto` files under
 | `PolicyService` | `Validate`, `SimulateAuthz`, `GetEffectivePolicy`, `ListPolicyVersions`, `ReplayPolicy` |
 | `QuotaService` | `GetQuota`, `SetQuota`, `ResetUsage` |
 | `SystemService` | `GetConfig`, `GetDispatcherStats`, `GetPlatformStats`, `ListPlatformStatsTenants`, `GetPlatformHealth` |
-| `TenantBudgetService` | `Get`, `Set`, `Summarize`, `ListReservations` |
+| `TenantBudgetService` | `GetTenantBudget`, `SetTenantBudget`, `SummarizeTenantBudgets`, `ListReservations` |
 | `TenantService` | `CreateTenant`, `GetTenant`, `UpdateTenant`, `DeleteTenant`, `ListTenants`, `SetInheritedPolicy`, `RestoreTenant`, `PurgeTenant`, `PreviewPurgeTenant`, `MigrateTenantStorageLayout`, `GetTenantStorageMigration`, `CancelTenantStorageMigration`, `GetTenantDefaultBinding`, `SetTenantDefaultBinding`, `ListRetiredTenantSlugs`, `ReleaseTenantSlug`, `ClearTenantDefaultBinding` |
 
 ### Data plane

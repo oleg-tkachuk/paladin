@@ -190,7 +190,7 @@ func TestAdminMux_DisabledSubsystemAnswersThroughTheMux(t *testing.T) {
 	// The validating interceptor runs before the handler, so the request has
 	// to be well-formed or the answer is InvalidArgument and says nothing
 	// about which handler is mounted.
-	req := &adminv1.CapabilityServiceListRequest{
+	req := &adminv1.ListCapabilitiesRequest{
 		TenantId:      uuid.New().String(),
 		PrincipalKind: adminv1.PrincipalKind_PRINCIPAL_KIND_USER,
 		Subject:       "agent-1",
@@ -198,9 +198,9 @@ func TestAdminMux_DisabledSubsystemAnswersThroughTheMux(t *testing.T) {
 	ctx, info := connect.NewClientContext(ctx)
 	info.RequestHeader().Set("Authorization", "Bearer "+token)
 
-	_, err = client.List(ctx, req)
+	_, err = client.ListCapabilities(ctx, req)
 	if err == nil {
-		t.Fatal("CapabilityService.List succeeded with the subsystem disabled")
+		t.Fatal("CapabilityService.ListCapabilities succeeded with the subsystem disabled")
 	}
 	var ce *connect.Error
 	if !errors.As(err, &ce) {

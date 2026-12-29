@@ -194,7 +194,7 @@ not its to answer for, so the check holds on a shared stack.
 ## The FR-008 test (capabilities.spec.ts T032)
 
 The single most important test in the suite. Fires
-`CapabilityService.Issue` twice via direct Connect-RPC with the
+`CapabilityService.IssueCapability` twice via direct Connect-RPC with the
 SAME pinned `Idempotency-Key`. Asserts both calls return the
 same capability ID (server-side reflective replay) and the UI
 shows exactly one row, so it fails when the idempotency

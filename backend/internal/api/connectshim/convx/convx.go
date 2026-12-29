@@ -49,7 +49,7 @@ func ParseRV(s string) (int64, error) {
 //
 // The schema's min_len lets "0" through, and expected_version=0 disables the
 // check in SQL, so a zero that reached the store was a blind write answered
-// with success. SetQuota and TenantBudgetService/Set use ParseRV instead:
+// with success. SetQuota and TenantBudgetService/SetTenantBudget use ParseRV instead:
 // there "0" asserts that no row exists yet.
 func RequireRV(s string) (int64, error) {
 	rv, err := ParseRV(s)

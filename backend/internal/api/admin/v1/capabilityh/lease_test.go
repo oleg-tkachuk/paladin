@@ -51,7 +51,7 @@ func newLeaseFixture(t *testing.T) leaseFixture {
 		t.Fatal(err)
 	}
 	h := NewHandler(m.Issuer, m.Verifier, m.Store, usage, &allowAuthorizer{}).WithLeases(usage).WithLineage(m.Store)
-	res, err := h.Issue(adminCtx(), &adminv1.CapabilityServiceIssueRequest{
+	res, err := h.IssueCapability(adminCtx(), &adminv1.IssueCapabilityRequest{
 		Subject:  &adminv1.CapabilityPrincipal{Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_AGENT, TenantId: uuid.New().String(), Subject: "agent:lessee"},
 		Audience: []string{"paladin-data"},
 		Caveats:  openCaveats(limes.OpGet),
@@ -71,7 +71,7 @@ func units(unit string, n int64) *money.Money {
 func TestLeaseOpensReadsAndSettles(t *testing.T) {
 	f := newLeaseFixture(t)
 	ctx := apiutil.WithResourceSlot(adminCtx())
-	opened, err := f.h.Lease(ctx, &adminv1.CapabilityServiceLeaseRequest{
+	opened, err := f.h.LeaseCapability(ctx, &adminv1.LeaseCapabilityRequest{
 		Id: f.id, Amount: units(apiutil.NoUnit, leaseUnits), Requests: leaseRequests, Ttl: durationpb.New(leaseTTL),
 	})
 	if err != nil {
@@ -100,21 +100,21 @@ func TestLeaseOpensReadsAndSettles(t *testing.T) {
 	if _, err := f.usage.Charge(context.Background(), meter.ChargeRequest{Subject: subject, Amount: limes.NanosPerUnit, Op: limes.OpGet}, nil); err != nil {
 		t.Fatal(err)
 	}
-	got, err := f.h.GetLease(adminCtx(), &adminv1.CapabilityServiceGetLeaseRequest{Id: f.id})
+	got, err := f.h.GetLease(adminCtx(), &adminv1.GetLeaseRequest{Id: f.id})
 	if err != nil || got.GetLease().GetId() != l.GetId() {
 		t.Fatalf("GetLease = %v, %v; want lease %s", got, err, l.GetId())
 	}
 	if g := got.GetLease(); g.GetSpent().GetUnits() != 1 || g.GetRequestsSpent() != 1 {
 		t.Errorf("spent %v and %d requests, want 1 unit and 1 request", g.GetSpent(), g.GetRequestsSpent())
 	}
-	settled, err := f.h.SettleLease(adminCtx(), &adminv1.CapabilityServiceSettleLeaseRequest{Id: f.id})
+	settled, err := f.h.SettleLease(adminCtx(), &adminv1.SettleLeaseRequest{Id: f.id})
 	if err != nil || settled.GetLease().GetId() != l.GetId() {
 		t.Fatalf("SettleLease = %v, %v; want lease %s", settled, err, l.GetId())
 	}
-	if _, err := f.h.GetLease(adminCtx(), &adminv1.CapabilityServiceGetLeaseRequest{Id: f.id}); codeOf(err) != connect.CodeNotFound {
+	if _, err := f.h.GetLease(adminCtx(), &adminv1.GetLeaseRequest{Id: f.id}); codeOf(err) != connect.CodeNotFound {
 		t.Errorf("GetLease after settling: code = %v, want NotFound", codeOf(err))
 	}
-	if _, err := f.h.SettleLease(adminCtx(), &adminv1.CapabilityServiceSettleLeaseRequest{Id: f.id}); codeOf(err) != connect.CodeNotFound {
+	if _, err := f.h.SettleLease(adminCtx(), &adminv1.SettleLeaseRequest{Id: f.id}); codeOf(err) != connect.CodeNotFound {
 		t.Errorf("SettleLease again: code = %v, want NotFound", codeOf(err))
 	}
 }
@@ -138,9 +138,9 @@ func TestLeaseActions(t *testing.T) {
 	authz := &actionAuthorizer{}
 	h := NewHandler(m.Issuer, m.Verifier, m.Store, usage, authz).WithLeases(usage).WithLineage(m.Store)
 	id := uuid.New().String()
-	_, _ = h.Lease(adminCtx(), &adminv1.CapabilityServiceLeaseRequest{Id: id, Requests: 1})
-	_, _ = h.GetLease(adminCtx(), &adminv1.CapabilityServiceGetLeaseRequest{Id: id})
-	_, _ = h.SettleLease(adminCtx(), &adminv1.CapabilityServiceSettleLeaseRequest{Id: id})
+	_, _ = h.LeaseCapability(adminCtx(), &adminv1.LeaseCapabilityRequest{Id: id, Requests: 1})
+	_, _ = h.GetLease(adminCtx(), &adminv1.GetLeaseRequest{Id: id})
+	_, _ = h.SettleLease(adminCtx(), &adminv1.SettleLeaseRequest{Id: id})
 	want := []cedar.Action{cedar.ActionIssueCapability, cedar.ActionReadCapability, cedar.ActionIssueCapability}
 	if !slices.Equal(authz.actions, want) {
 		t.Errorf("actions = %v, want %v", authz.actions, want)
@@ -151,12 +151,12 @@ func TestLeaseActions(t *testing.T) {
 // new id, holding what the old one had left plus the top-up.
 func TestLeaseTopsUp(t *testing.T) {
 	f := newLeaseFixture(t)
-	req := &adminv1.CapabilityServiceLeaseRequest{Id: f.id, Amount: units(apiutil.NoUnit, leaseUnits)}
-	first, err := f.h.Lease(adminCtx(), req)
+	req := &adminv1.LeaseCapabilityRequest{Id: f.id, Amount: units(apiutil.NoUnit, leaseUnits)}
+	first, err := f.h.LeaseCapability(adminCtx(), req)
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := f.h.Lease(adminCtx(), req)
+	res, err := f.h.LeaseCapability(adminCtx(), req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,20 +173,20 @@ func TestLeaseRefusals(t *testing.T) {
 	unknown := uuid.New().String()
 	cases := map[string]struct {
 		h    *Handler
-		req  *adminv1.CapabilityServiceLeaseRequest
+		req  *adminv1.LeaseCapabilityRequest
 		want connect.Code
 	}{
-		"denied by policy":   {mkHandler(t, &fakeStore{}, nil, &denyAuthorizer{}), &adminv1.CapabilityServiceLeaseRequest{Id: f.id, Requests: 1}, connect.CodePermissionDenied},
-		"leasing off":        {mkHandler(t, &fakeStore{}, nil, &allowAuthorizer{}), &adminv1.CapabilityServiceLeaseRequest{Id: f.id, Requests: 1}, connect.CodeFailedPrecondition},
-		"a bad id":           {f.h, &adminv1.CapabilityServiceLeaseRequest{Id: "nope", Requests: 1}, connect.CodeInvalidArgument},
-		"no such capability": {f.h, &adminv1.CapabilityServiceLeaseRequest{Id: unknown, Requests: 1}, connect.CodeNotFound},
-		"another unit":       {f.h, &adminv1.CapabilityServiceLeaseRequest{Id: f.id, Amount: units("EUR", leaseUnits)}, connect.CodeInvalidArgument},
-		"a bad amount":       {f.h, &adminv1.CapabilityServiceLeaseRequest{Id: f.id, Amount: &money.Money{CurrencyCode: apiutil.NoUnit, Units: -1}}, connect.CodeInvalidArgument},
-		"nothing to lease":   {f.h, &adminv1.CapabilityServiceLeaseRequest{Id: f.id}, connect.CodeInvalidArgument},
+		"denied by policy":   {mkHandler(t, &fakeStore{}, nil, &denyAuthorizer{}), &adminv1.LeaseCapabilityRequest{Id: f.id, Requests: 1}, connect.CodePermissionDenied},
+		"leasing off":        {mkHandler(t, &fakeStore{}, nil, &allowAuthorizer{}), &adminv1.LeaseCapabilityRequest{Id: f.id, Requests: 1}, connect.CodeFailedPrecondition},
+		"a bad id":           {f.h, &adminv1.LeaseCapabilityRequest{Id: "nope", Requests: 1}, connect.CodeInvalidArgument},
+		"no such capability": {f.h, &adminv1.LeaseCapabilityRequest{Id: unknown, Requests: 1}, connect.CodeNotFound},
+		"another unit":       {f.h, &adminv1.LeaseCapabilityRequest{Id: f.id, Amount: units("EUR", leaseUnits)}, connect.CodeInvalidArgument},
+		"a bad amount":       {f.h, &adminv1.LeaseCapabilityRequest{Id: f.id, Amount: &money.Money{CurrencyCode: apiutil.NoUnit, Units: -1}}, connect.CodeInvalidArgument},
+		"nothing to lease":   {f.h, &adminv1.LeaseCapabilityRequest{Id: f.id}, connect.CodeInvalidArgument},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, err := tc.h.Lease(adminCtx(), tc.req)
+			_, err := tc.h.LeaseCapability(adminCtx(), tc.req)
 			if codeOf(err) != tc.want {
 				t.Fatalf("code = %v, want %v (%v)", codeOf(err), tc.want, err)
 			}
@@ -203,11 +203,11 @@ func TestLeaseReadAndSettleRefusals(t *testing.T) {
 	f := newLeaseFixture(t)
 	type call func(h *Handler, id string) error
 	get := func(h *Handler, id string) error {
-		_, err := h.GetLease(adminCtx(), &adminv1.CapabilityServiceGetLeaseRequest{Id: id})
+		_, err := h.GetLease(adminCtx(), &adminv1.GetLeaseRequest{Id: id})
 		return err
 	}
 	settle := func(h *Handler, id string) error {
-		_, err := h.SettleLease(adminCtx(), &adminv1.CapabilityServiceSettleLeaseRequest{Id: id})
+		_, err := h.SettleLease(adminCtx(), &adminv1.SettleLeaseRequest{Id: id})
 		return err
 	}
 	for name, c := range map[string]call{"GetLease": get, "SettleLease": settle} {
@@ -264,8 +264,8 @@ func narrowed(parent limes.VerifiedCapability, ops ...limes.Op) limes.Caveats {
 	return c
 }
 
-func leaseFor(id uuid.UUID) *adminv1.CapabilityServiceLeaseRequest {
-	return &adminv1.CapabilityServiceLeaseRequest{Id: id.String(), Requests: leaseRequests}
+func leaseFor(id uuid.UUID) *adminv1.LeaseCapabilityRequest {
+	return &adminv1.LeaseCapabilityRequest{Id: id.String(), Requests: leaseRequests}
 }
 
 // An orchestrator holding OpShare leases for itself or for any capability
@@ -285,7 +285,7 @@ func TestAPresentedCapabilityLeasesBelowItself(t *testing.T) {
 				"a grandchild": grandchild.Capability().ID,
 			}[target]
 			ctx := auth.WithCapability(context.Background(), holder)
-			res, err := h.Lease(ctx, leaseFor(id))
+			res, err := h.LeaseCapability(ctx, leaseFor(id))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -296,10 +296,10 @@ func TestAPresentedCapabilityLeasesBelowItself(t *testing.T) {
 			if leaser.acting != holder.Capability().Subject.TenantID {
 				t.Errorf("leased acting on %s, want the holder's tenant %s", leaser.acting, tenant)
 			}
-			if _, err := h.GetLease(ctx, &adminv1.CapabilityServiceGetLeaseRequest{Id: id.String()}); err != nil {
+			if _, err := h.GetLease(ctx, &adminv1.GetLeaseRequest{Id: id.String()}); err != nil {
 				t.Errorf("GetLease: %v", err)
 			}
-			if _, err := h.SettleLease(ctx, &adminv1.CapabilityServiceSettleLeaseRequest{Id: id.String()}); err != nil {
+			if _, err := h.SettleLease(ctx, &adminv1.SettleLeaseRequest{Id: id.String()}); err != nil {
 				t.Errorf("SettleLease: %v", err)
 			}
 			if deny.called != 0 {
@@ -334,7 +334,7 @@ func TestAPresentedCapabilityLeaseRefusals(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, err := h.Lease(auth.WithCapability(context.Background(), tc.presented), leaseFor(tc.id))
+			_, err := h.LeaseCapability(auth.WithCapability(context.Background(), tc.presented), leaseFor(tc.id))
 			if codeOf(err) != tc.want {
 				t.Errorf("code = %v, want %v (%v)", codeOf(err), tc.want, err)
 			}
@@ -365,7 +365,7 @@ func TestListAnswersWithUsageAndLeases(t *testing.T) {
 		WithLeases(usage).WithLineage(m.Store).WithRecords(memstore.NewCensus(m.Store))
 	tenant := uuid.New().String()
 	issue := func(subject string) string {
-		resp, err := h.Issue(adminCtx(), &adminv1.CapabilityServiceIssueRequest{
+		resp, err := h.IssueCapability(adminCtx(), &adminv1.IssueCapabilityRequest{
 			Subject:    &adminv1.CapabilityPrincipal{Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_AGENT, TenantId: tenant, Subject: subject},
 			Audience:   []string{"paladin-data"},
 			TtlSeconds: 300,
@@ -377,40 +377,40 @@ func TestListAnswersWithUsageAndLeases(t *testing.T) {
 		return resp.GetCapability().GetId()
 	}
 	leased, idle := issue("agent:leased"), issue("agent:idle")
-	if _, err := h.Lease(adminCtx(), &adminv1.CapabilityServiceLeaseRequest{Id: leased, Requests: 2}); err != nil {
+	if _, err := h.LeaseCapability(adminCtx(), &adminv1.LeaseCapabilityRequest{Id: leased, Requests: 2}); err != nil {
 		t.Fatalf("Lease: %v", err)
 	}
-	req := &adminv1.CapabilityServiceListRequest{TenantId: tenant}
+	req := &adminv1.ListCapabilitiesRequest{TenantId: tenant}
 
-	plain, err := h.List(adminCtx(), req)
+	plain, err := h.ListCapabilities(adminCtx(), req)
 	if err != nil || len(plain.GetCapabilities()) != 2 || plain.GetUsage() != nil || plain.GetLeases() != nil {
 		t.Fatalf("a list that asked for neither = %v, %v", plain, err)
 	}
 
 	req.IncludeUsage, req.IncludeLeases = true, true
-	resp, err := h.List(adminCtx(), req)
+	resp, err := h.ListCapabilities(adminCtx(), req)
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
-	lease, err := h.GetLease(adminCtx(), &adminv1.CapabilityServiceGetLeaseRequest{Id: leased})
+	lease, err := h.GetLease(adminCtx(), &adminv1.GetLeaseRequest{Id: leased})
 	if err != nil {
 		t.Fatalf("GetLease: %v", err)
 	}
 	if len(resp.GetLeases()) != 1 || !proto.Equal(resp.GetLeases()[0], lease.GetLease()) {
 		t.Errorf("leases = %v, want GetLease's answer alone", resp.GetLeases())
 	}
-	var want []*adminv1.CapabilityServiceGetUsageResponse
+	var want []*adminv1.GetCapabilityUsageResponse
 	for _, id := range []string{leased, idle} {
-		if u, err := h.GetUsage(adminCtx(), &adminv1.CapabilityServiceGetUsageRequest{Id: id}); err == nil {
+		if u, err := h.GetCapabilityUsage(adminCtx(), &adminv1.GetCapabilityUsageRequest{Id: id}); err == nil {
 			want = append(want, u)
 		}
 	}
-	if !slices.EqualFunc(resp.GetUsage(), want, func(a, b *adminv1.CapabilityServiceGetUsageResponse) bool { return proto.Equal(a, b) }) {
+	if !slices.EqualFunc(resp.GetUsage(), want, func(a, b *adminv1.GetCapabilityUsageResponse) bool { return proto.Equal(a, b) }) {
 		t.Errorf("usage = %v, want GetUsage's answers %v", resp.GetUsage(), want)
 	}
 
 	down := NewHandler(m.Issuer, m.Verifier, m.Store, failingUsage{usage}, &allowAuthorizer{}).WithRecords(memstore.NewCensus(m.Store))
-	if _, err := down.List(adminCtx(), req); err == nil {
+	if _, err := down.ListCapabilities(adminCtx(), req); err == nil {
 		t.Error("a list whose counters could not be read answered as though nothing was used")
 	}
 }

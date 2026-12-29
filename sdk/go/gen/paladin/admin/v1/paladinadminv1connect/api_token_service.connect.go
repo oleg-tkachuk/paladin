@@ -25,65 +25,71 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// APITokenServiceCreateProcedure is the procedure name of the APITokenService's Create RPC.
-	APITokenServiceCreateProcedure = "/paladin.admin.v1.APITokenService/Create"
-	// APITokenServiceRevokeProcedure is the procedure name of the APITokenService's Revoke RPC.
-	APITokenServiceRevokeProcedure = "/paladin.admin.v1.APITokenService/Revoke"
-	// APITokenServiceListProcedure is the procedure name of the APITokenService's List RPC.
-	APITokenServiceListProcedure = "/paladin.admin.v1.APITokenService/List"
-	// APITokenServiceGetProcedure is the procedure name of the APITokenService's Get RPC.
-	APITokenServiceGetProcedure = "/paladin.admin.v1.APITokenService/Get"
-	// APITokenServiceGetSelfProcedure is the procedure name of the APITokenService's GetSelf RPC.
-	APITokenServiceGetSelfProcedure = "/paladin.admin.v1.APITokenService/GetSelf"
-	// APITokenServiceGetUsageProcedure is the procedure name of the APITokenService's GetUsage RPC.
-	APITokenServiceGetUsageProcedure = "/paladin.admin.v1.APITokenService/GetUsage"
+	// APITokenServiceCreateAPITokenProcedure is the procedure name of the APITokenService's
+	// CreateAPIToken RPC.
+	APITokenServiceCreateAPITokenProcedure = "/paladin.admin.v1.APITokenService/CreateAPIToken"
+	// APITokenServiceRevokeAPITokenProcedure is the procedure name of the APITokenService's
+	// RevokeAPIToken RPC.
+	APITokenServiceRevokeAPITokenProcedure = "/paladin.admin.v1.APITokenService/RevokeAPIToken"
+	// APITokenServiceListAPITokensProcedure is the procedure name of the APITokenService's
+	// ListAPITokens RPC.
+	APITokenServiceListAPITokensProcedure = "/paladin.admin.v1.APITokenService/ListAPITokens"
+	// APITokenServiceGetAPITokenProcedure is the procedure name of the APITokenService's GetAPIToken
+	// RPC.
+	APITokenServiceGetAPITokenProcedure = "/paladin.admin.v1.APITokenService/GetAPIToken"
+	// APITokenServiceGetSelfAPITokenProcedure is the procedure name of the APITokenService's
+	// GetSelfAPIToken RPC.
+	APITokenServiceGetSelfAPITokenProcedure = "/paladin.admin.v1.APITokenService/GetSelfAPIToken"
+	// APITokenServiceGetAPITokenUsageProcedure is the procedure name of the APITokenService's
+	// GetAPITokenUsage RPC.
+	APITokenServiceGetAPITokenUsageProcedure = "/paladin.admin.v1.APITokenService/GetAPITokenUsage"
 )
 
 var (
-	aPITokenServiceCreateSpec = sync.OnceValue(func() connect.Spec {
+	aPITokenServiceCreateAPITokenSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_paladin_admin_v1_api_token_service_proto.Services().ByName("APITokenService").Methods().ByName("Create"),
-			Procedure:  APITokenServiceCreateProcedure,
+			Schema:     v1.File_paladin_admin_v1_api_token_service_proto.Services().ByName("APITokenService").Methods().ByName("CreateAPIToken"),
+			Procedure:  APITokenServiceCreateAPITokenProcedure,
 		}
 	})
-	aPITokenServiceRevokeSpec = sync.OnceValue(func() connect.Spec {
+	aPITokenServiceRevokeAPITokenSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
-			Schema:           v1.File_paladin_admin_v1_api_token_service_proto.Services().ByName("APITokenService").Methods().ByName("Revoke"),
-			Procedure:        APITokenServiceRevokeProcedure,
+			Schema:           v1.File_paladin_admin_v1_api_token_service_proto.Services().ByName("APITokenService").Methods().ByName("RevokeAPIToken"),
+			Procedure:        APITokenServiceRevokeAPITokenProcedure,
 			IdempotencyLevel: connect.IdempotencyIdempotent,
 		}
 	})
-	aPITokenServiceListSpec = sync.OnceValue(func() connect.Spec {
+	aPITokenServiceListAPITokensSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
-			Schema:           v1.File_paladin_admin_v1_api_token_service_proto.Services().ByName("APITokenService").Methods().ByName("List"),
-			Procedure:        APITokenServiceListProcedure,
+			Schema:           v1.File_paladin_admin_v1_api_token_service_proto.Services().ByName("APITokenService").Methods().ByName("ListAPITokens"),
+			Procedure:        APITokenServiceListAPITokensProcedure,
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
-	aPITokenServiceGetSpec = sync.OnceValue(func() connect.Spec {
+	aPITokenServiceGetAPITokenSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
-			Schema:           v1.File_paladin_admin_v1_api_token_service_proto.Services().ByName("APITokenService").Methods().ByName("Get"),
-			Procedure:        APITokenServiceGetProcedure,
+			Schema:           v1.File_paladin_admin_v1_api_token_service_proto.Services().ByName("APITokenService").Methods().ByName("GetAPIToken"),
+			Procedure:        APITokenServiceGetAPITokenProcedure,
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
-	aPITokenServiceGetSelfSpec = sync.OnceValue(func() connect.Spec {
+	aPITokenServiceGetSelfAPITokenSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
-			Schema:           v1.File_paladin_admin_v1_api_token_service_proto.Services().ByName("APITokenService").Methods().ByName("GetSelf"),
-			Procedure:        APITokenServiceGetSelfProcedure,
+			Schema:           v1.File_paladin_admin_v1_api_token_service_proto.Services().ByName("APITokenService").Methods().ByName("GetSelfAPIToken"),
+			Procedure:        APITokenServiceGetSelfAPITokenProcedure,
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
-	aPITokenServiceGetUsageSpec = sync.OnceValue(func() connect.Spec {
+	aPITokenServiceGetAPITokenUsageSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
-			Schema:           v1.File_paladin_admin_v1_api_token_service_proto.Services().ByName("APITokenService").Methods().ByName("GetUsage"),
-			Procedure:        APITokenServiceGetUsageProcedure,
+			Schema:           v1.File_paladin_admin_v1_api_token_service_proto.Services().ByName("APITokenService").Methods().ByName("GetAPITokenUsage"),
+			Procedure:        APITokenServiceGetAPITokenUsageProcedure,
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
@@ -91,34 +97,35 @@ var (
 
 // APITokenServiceClient is a client for the paladin.admin.v1.APITokenService service.
 type APITokenServiceClient interface {
-	// Create mints a new API token. Plaintext is returned exactly once
+	// CreateAPIToken mints a new API token. Plaintext is returned exactly once
 	// in `token`; afterwards only the hash is persisted. Caller MUST
 	// treat the returned `token` as a write-once secret — the service
 	// can't recover it.
-	Create(context.Context, *v1.APITokenServiceCreateRequest) (*v1.APITokenServiceCreateResponse, error)
-	// Revoke marks a token as revoked at NOW(). Idempotent — re-revoking
+	CreateAPIToken(context.Context, *v1.CreateAPITokenRequest) (*v1.CreateAPITokenResponse, error)
+	// RevokeAPIToken marks a token as revoked at NOW(). Idempotent — re-revoking
 	// a revoked token is a no-op. Cannot be undone; caller mints a new
 	// one to replace.
-	Revoke(context.Context, *v1.APITokenServiceRevokeRequest) (*v1.APITokenServiceRevokeResponse, error)
-	// List enumerates tokens for a tenant. Paginated cursor-style. The
+	RevokeAPIToken(context.Context, *v1.RevokeAPITokenRequest) (*v1.RevokeAPITokenResponse, error)
+	// ListAPITokens enumerates tokens for a tenant. Paginated cursor-style. The
 	// `token_hash` is never returned; callers see metadata only.
-	List(context.Context, *v1.APITokenServiceListRequest) (*v1.APITokenServiceListResponse, error)
-	// Get reads one token's metadata by its resource name, so a reader that
-	// holds only a token's id — an audit entry's apikey:<id> actor — can name
-	// it without listing its tenant's tokens. NOT_FOUND when it does not exist.
-	Get(context.Context, *v1.APITokenServiceGetRequest) (*v1.APITokenServiceGetResponse, error)
-	// GetSelf introspects the API token attached to the calling request,
+	ListAPITokens(context.Context, *v1.ListAPITokensRequest) (*v1.ListAPITokensResponse, error)
+	// GetAPIToken reads one token's metadata by its resource name, so a reader
+	// that holds only a token's id — an audit entry's apikey:<id> actor — can
+	// name it without listing its tenant's tokens. NOT_FOUND when it does not
+	// exist.
+	GetAPIToken(context.Context, *v1.GetAPITokenRequest) (*v1.GetAPITokenResponse, error)
+	// GetSelfAPIToken introspects the API token attached to the calling request,
 	// if any. Returns NOT_FOUND when the request was authenticated via
 	// JWT or capability instead of an API token. Used by clients that
 	// want to display "you are authenticated as token X" without an
 	// out-of-band lookup.
-	GetSelf(context.Context, *v1.APITokenServiceGetSelfRequest) (*v1.APITokenServiceGetSelfResponse, error)
-	// GetUsage returns a readonly snapshot of a token's current rate-
+	GetSelfAPIToken(context.Context, *v1.GetSelfAPITokenRequest) (*v1.GetSelfAPITokenResponse, error)
+	// GetAPITokenUsage returns a readonly snapshot of a token's current rate-
 	// limit consumption — current/previous bucket counters, the
 	// weighted sliding-window count, and when the window rolls. Does
 	// NOT bump the bucket; safe to poll from a Web UI dashboard.
 	// Returns NOT_FOUND when the token id doesn't exist.
-	GetUsage(context.Context, *v1.APITokenServiceGetUsageRequest) (*v1.APITokenServiceGetUsageResponse, error)
+	GetAPITokenUsage(context.Context, *v1.GetAPITokenUsageRequest) (*v1.GetAPITokenUsageResponse, error)
 }
 
 // NewAPITokenServiceClient constructs a client for the paladin.admin.v1.APITokenService service.
@@ -129,34 +136,35 @@ func NewAPITokenServiceClient(client *connect.Client) APITokenServiceClient {
 
 // APITokenServiceHandler is an implementation of the paladin.admin.v1.APITokenService service.
 type APITokenServiceHandler interface {
-	// Create mints a new API token. Plaintext is returned exactly once
+	// CreateAPIToken mints a new API token. Plaintext is returned exactly once
 	// in `token`; afterwards only the hash is persisted. Caller MUST
 	// treat the returned `token` as a write-once secret — the service
 	// can't recover it.
-	Create(context.Context, *v1.APITokenServiceCreateRequest) (*v1.APITokenServiceCreateResponse, error)
-	// Revoke marks a token as revoked at NOW(). Idempotent — re-revoking
+	CreateAPIToken(context.Context, *v1.CreateAPITokenRequest) (*v1.CreateAPITokenResponse, error)
+	// RevokeAPIToken marks a token as revoked at NOW(). Idempotent — re-revoking
 	// a revoked token is a no-op. Cannot be undone; caller mints a new
 	// one to replace.
-	Revoke(context.Context, *v1.APITokenServiceRevokeRequest) (*v1.APITokenServiceRevokeResponse, error)
-	// List enumerates tokens for a tenant. Paginated cursor-style. The
+	RevokeAPIToken(context.Context, *v1.RevokeAPITokenRequest) (*v1.RevokeAPITokenResponse, error)
+	// ListAPITokens enumerates tokens for a tenant. Paginated cursor-style. The
 	// `token_hash` is never returned; callers see metadata only.
-	List(context.Context, *v1.APITokenServiceListRequest) (*v1.APITokenServiceListResponse, error)
-	// Get reads one token's metadata by its resource name, so a reader that
-	// holds only a token's id — an audit entry's apikey:<id> actor — can name
-	// it without listing its tenant's tokens. NOT_FOUND when it does not exist.
-	Get(context.Context, *v1.APITokenServiceGetRequest) (*v1.APITokenServiceGetResponse, error)
-	// GetSelf introspects the API token attached to the calling request,
+	ListAPITokens(context.Context, *v1.ListAPITokensRequest) (*v1.ListAPITokensResponse, error)
+	// GetAPIToken reads one token's metadata by its resource name, so a reader
+	// that holds only a token's id — an audit entry's apikey:<id> actor — can
+	// name it without listing its tenant's tokens. NOT_FOUND when it does not
+	// exist.
+	GetAPIToken(context.Context, *v1.GetAPITokenRequest) (*v1.GetAPITokenResponse, error)
+	// GetSelfAPIToken introspects the API token attached to the calling request,
 	// if any. Returns NOT_FOUND when the request was authenticated via
 	// JWT or capability instead of an API token. Used by clients that
 	// want to display "you are authenticated as token X" without an
 	// out-of-band lookup.
-	GetSelf(context.Context, *v1.APITokenServiceGetSelfRequest) (*v1.APITokenServiceGetSelfResponse, error)
-	// GetUsage returns a readonly snapshot of a token's current rate-
+	GetSelfAPIToken(context.Context, *v1.GetSelfAPITokenRequest) (*v1.GetSelfAPITokenResponse, error)
+	// GetAPITokenUsage returns a readonly snapshot of a token's current rate-
 	// limit consumption — current/previous bucket counters, the
 	// weighted sliding-window count, and when the window rolls. Does
 	// NOT bump the bucket; safe to poll from a Web UI dashboard.
 	// Returns NOT_FOUND when the token id doesn't exist.
-	GetUsage(context.Context, *v1.APITokenServiceGetUsageRequest) (*v1.APITokenServiceGetUsageResponse, error)
+	GetAPITokenUsage(context.Context, *v1.GetAPITokenUsageRequest) (*v1.GetAPITokenUsageResponse, error)
 }
 
 // RegisterAPITokenServiceHandler registers svc as the paladin.admin.v1.APITokenService
@@ -164,89 +172,89 @@ type APITokenServiceHandler interface {
 func RegisterAPITokenServiceHandler(server *connect.Server, svc APITokenServiceHandler) {
 	adapter := aPITokenServiceHandler{svc: svc}
 	server.Register(
-		connect.Method{Spec: aPITokenServiceCreateSpec(), Handler: adapter.create},
-		connect.Method{Spec: aPITokenServiceRevokeSpec(), Handler: adapter.revoke},
-		connect.Method{Spec: aPITokenServiceListSpec(), Handler: adapter.list},
-		connect.Method{Spec: aPITokenServiceGetSpec(), Handler: adapter.get},
-		connect.Method{Spec: aPITokenServiceGetSelfSpec(), Handler: adapter.getSelf},
-		connect.Method{Spec: aPITokenServiceGetUsageSpec(), Handler: adapter.getUsage},
+		connect.Method{Spec: aPITokenServiceCreateAPITokenSpec(), Handler: adapter.createAPIToken},
+		connect.Method{Spec: aPITokenServiceRevokeAPITokenSpec(), Handler: adapter.revokeAPIToken},
+		connect.Method{Spec: aPITokenServiceListAPITokensSpec(), Handler: adapter.listAPITokens},
+		connect.Method{Spec: aPITokenServiceGetAPITokenSpec(), Handler: adapter.getAPIToken},
+		connect.Method{Spec: aPITokenServiceGetSelfAPITokenSpec(), Handler: adapter.getSelfAPIToken},
+		connect.Method{Spec: aPITokenServiceGetAPITokenUsageSpec(), Handler: adapter.getAPITokenUsage},
 	)
 }
 
 // UnimplementedAPITokenServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedAPITokenServiceHandler struct{}
 
-func (UnimplementedAPITokenServiceHandler) Create(context.Context, *v1.APITokenServiceCreateRequest) (*v1.APITokenServiceCreateResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.APITokenService.Create is not implemented")
+func (UnimplementedAPITokenServiceHandler) CreateAPIToken(context.Context, *v1.CreateAPITokenRequest) (*v1.CreateAPITokenResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.APITokenService.CreateAPIToken is not implemented")
 }
 
-func (UnimplementedAPITokenServiceHandler) Revoke(context.Context, *v1.APITokenServiceRevokeRequest) (*v1.APITokenServiceRevokeResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.APITokenService.Revoke is not implemented")
+func (UnimplementedAPITokenServiceHandler) RevokeAPIToken(context.Context, *v1.RevokeAPITokenRequest) (*v1.RevokeAPITokenResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.APITokenService.RevokeAPIToken is not implemented")
 }
 
-func (UnimplementedAPITokenServiceHandler) List(context.Context, *v1.APITokenServiceListRequest) (*v1.APITokenServiceListResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.APITokenService.List is not implemented")
+func (UnimplementedAPITokenServiceHandler) ListAPITokens(context.Context, *v1.ListAPITokensRequest) (*v1.ListAPITokensResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.APITokenService.ListAPITokens is not implemented")
 }
 
-func (UnimplementedAPITokenServiceHandler) Get(context.Context, *v1.APITokenServiceGetRequest) (*v1.APITokenServiceGetResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.APITokenService.Get is not implemented")
+func (UnimplementedAPITokenServiceHandler) GetAPIToken(context.Context, *v1.GetAPITokenRequest) (*v1.GetAPITokenResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.APITokenService.GetAPIToken is not implemented")
 }
 
-func (UnimplementedAPITokenServiceHandler) GetSelf(context.Context, *v1.APITokenServiceGetSelfRequest) (*v1.APITokenServiceGetSelfResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.APITokenService.GetSelf is not implemented")
+func (UnimplementedAPITokenServiceHandler) GetSelfAPIToken(context.Context, *v1.GetSelfAPITokenRequest) (*v1.GetSelfAPITokenResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.APITokenService.GetSelfAPIToken is not implemented")
 }
 
-func (UnimplementedAPITokenServiceHandler) GetUsage(context.Context, *v1.APITokenServiceGetUsageRequest) (*v1.APITokenServiceGetUsageResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.APITokenService.GetUsage is not implemented")
+func (UnimplementedAPITokenServiceHandler) GetAPITokenUsage(context.Context, *v1.GetAPITokenUsageRequest) (*v1.GetAPITokenUsageResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.APITokenService.GetAPITokenUsage is not implemented")
 }
 
 type aPITokenServiceClient struct {
 	client *connect.Client
 }
 
-func (c *aPITokenServiceClient) Create(ctx context.Context, req *v1.APITokenServiceCreateRequest) (*v1.APITokenServiceCreateResponse, error) {
-	var res v1.APITokenServiceCreateResponse
-	if err := c.client.CallUnary(ctx, aPITokenServiceCreateSpec(), req, &res); err != nil {
+func (c *aPITokenServiceClient) CreateAPIToken(ctx context.Context, req *v1.CreateAPITokenRequest) (*v1.CreateAPITokenResponse, error) {
+	var res v1.CreateAPITokenResponse
+	if err := c.client.CallUnary(ctx, aPITokenServiceCreateAPITokenSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *aPITokenServiceClient) Revoke(ctx context.Context, req *v1.APITokenServiceRevokeRequest) (*v1.APITokenServiceRevokeResponse, error) {
-	var res v1.APITokenServiceRevokeResponse
-	if err := c.client.CallUnary(ctx, aPITokenServiceRevokeSpec(), req, &res); err != nil {
+func (c *aPITokenServiceClient) RevokeAPIToken(ctx context.Context, req *v1.RevokeAPITokenRequest) (*v1.RevokeAPITokenResponse, error) {
+	var res v1.RevokeAPITokenResponse
+	if err := c.client.CallUnary(ctx, aPITokenServiceRevokeAPITokenSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *aPITokenServiceClient) List(ctx context.Context, req *v1.APITokenServiceListRequest) (*v1.APITokenServiceListResponse, error) {
-	var res v1.APITokenServiceListResponse
-	if err := c.client.CallUnary(ctx, aPITokenServiceListSpec(), req, &res); err != nil {
+func (c *aPITokenServiceClient) ListAPITokens(ctx context.Context, req *v1.ListAPITokensRequest) (*v1.ListAPITokensResponse, error) {
+	var res v1.ListAPITokensResponse
+	if err := c.client.CallUnary(ctx, aPITokenServiceListAPITokensSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *aPITokenServiceClient) Get(ctx context.Context, req *v1.APITokenServiceGetRequest) (*v1.APITokenServiceGetResponse, error) {
-	var res v1.APITokenServiceGetResponse
-	if err := c.client.CallUnary(ctx, aPITokenServiceGetSpec(), req, &res); err != nil {
+func (c *aPITokenServiceClient) GetAPIToken(ctx context.Context, req *v1.GetAPITokenRequest) (*v1.GetAPITokenResponse, error) {
+	var res v1.GetAPITokenResponse
+	if err := c.client.CallUnary(ctx, aPITokenServiceGetAPITokenSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *aPITokenServiceClient) GetSelf(ctx context.Context, req *v1.APITokenServiceGetSelfRequest) (*v1.APITokenServiceGetSelfResponse, error) {
-	var res v1.APITokenServiceGetSelfResponse
-	if err := c.client.CallUnary(ctx, aPITokenServiceGetSelfSpec(), req, &res); err != nil {
+func (c *aPITokenServiceClient) GetSelfAPIToken(ctx context.Context, req *v1.GetSelfAPITokenRequest) (*v1.GetSelfAPITokenResponse, error) {
+	var res v1.GetSelfAPITokenResponse
+	if err := c.client.CallUnary(ctx, aPITokenServiceGetSelfAPITokenSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *aPITokenServiceClient) GetUsage(ctx context.Context, req *v1.APITokenServiceGetUsageRequest) (*v1.APITokenServiceGetUsageResponse, error) {
-	var res v1.APITokenServiceGetUsageResponse
-	if err := c.client.CallUnary(ctx, aPITokenServiceGetUsageSpec(), req, &res); err != nil {
+func (c *aPITokenServiceClient) GetAPITokenUsage(ctx context.Context, req *v1.GetAPITokenUsageRequest) (*v1.GetAPITokenUsageResponse, error) {
+	var res v1.GetAPITokenUsageResponse
+	if err := c.client.CallUnary(ctx, aPITokenServiceGetAPITokenUsageSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -254,72 +262,72 @@ func (c *aPITokenServiceClient) GetUsage(ctx context.Context, req *v1.APITokenSe
 
 type aPITokenServiceHandler struct{ svc APITokenServiceHandler }
 
-func (h aPITokenServiceHandler) create(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.APITokenServiceCreateRequest
+func (h aPITokenServiceHandler) createAPIToken(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CreateAPITokenRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.Create(ctx, &req)
+	res, err := h.svc.CreateAPIToken(ctx, &req)
 	if err != nil {
 		return err
 	}
 	return stream.Send(res)
 }
 
-func (h aPITokenServiceHandler) revoke(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.APITokenServiceRevokeRequest
+func (h aPITokenServiceHandler) revokeAPIToken(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RevokeAPITokenRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.Revoke(ctx, &req)
+	res, err := h.svc.RevokeAPIToken(ctx, &req)
 	if err != nil {
 		return err
 	}
 	return stream.Send(res)
 }
 
-func (h aPITokenServiceHandler) list(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.APITokenServiceListRequest
+func (h aPITokenServiceHandler) listAPITokens(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListAPITokensRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.List(ctx, &req)
+	res, err := h.svc.ListAPITokens(ctx, &req)
 	if err != nil {
 		return err
 	}
 	return stream.Send(res)
 }
 
-func (h aPITokenServiceHandler) get(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.APITokenServiceGetRequest
+func (h aPITokenServiceHandler) getAPIToken(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetAPITokenRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.Get(ctx, &req)
+	res, err := h.svc.GetAPIToken(ctx, &req)
 	if err != nil {
 		return err
 	}
 	return stream.Send(res)
 }
 
-func (h aPITokenServiceHandler) getSelf(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.APITokenServiceGetSelfRequest
+func (h aPITokenServiceHandler) getSelfAPIToken(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetSelfAPITokenRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.GetSelf(ctx, &req)
+	res, err := h.svc.GetSelfAPIToken(ctx, &req)
 	if err != nil {
 		return err
 	}
 	return stream.Send(res)
 }
 
-func (h aPITokenServiceHandler) getUsage(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.APITokenServiceGetUsageRequest
+func (h aPITokenServiceHandler) getAPITokenUsage(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetAPITokenUsageRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.GetUsage(ctx, &req)
+	res, err := h.svc.GetAPITokenUsage(ctx, &req)
 	if err != nil {
 		return err
 	}

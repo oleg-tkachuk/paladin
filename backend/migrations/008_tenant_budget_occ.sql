@@ -1,7 +1,7 @@
 -- +goose Up
 -- +goose StatementBegin
 
--- TenantBudgetService.Set was a plain upsert with no concurrency guard.
+-- TenantBudgetService.SetTenantBudget was a plain upsert with no concurrency guard.
 --
 -- Two operators editing the same tenant's spend cap raced with last-write-wins
 -- and neither was told: the loser's change vanished and its UI reported

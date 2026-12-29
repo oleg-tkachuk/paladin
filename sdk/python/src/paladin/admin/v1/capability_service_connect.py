@@ -23,7 +23,7 @@ from connectrpc.server import ConnectASGIApplication, ConnectWSGIApplication, DE
 from protobuf import DescService
 from pyqwest import Client, SyncClient
 
-from .capability_service_pb2 import CapabilityServiceDelegateRequest, CapabilityServiceGetBiscuitUsageRequest, CapabilityServiceGetBiscuitUsageResponse, CapabilityServiceGetDefaultsRequest, CapabilityServiceGetDefaultsResponse, CapabilityServiceGetLeaseRequest, CapabilityServiceGetLeaseResponse, CapabilityServiceGetRequest, CapabilityServiceGetResponse, CapabilityServiceGetUsageRequest, CapabilityServiceGetUsageResponse, CapabilityServiceIssueRequest, CapabilityServiceIssueResponse, CapabilityServiceLeaseRequest, CapabilityServiceLeaseResponse, CapabilityServiceListOperationGrantsRequest, CapabilityServiceListOperationGrantsResponse, CapabilityServiceListRequest, CapabilityServiceListResponse, CapabilityServiceRevokeBiscuitRequest, CapabilityServiceRevokeBiscuitResponse, CapabilityServiceRevokeRequest, CapabilityServiceRevokeResponse, CapabilityServiceRevokeRunRequest, CapabilityServiceRevokeRunResponse, CapabilityServiceSettleLeaseRequest, CapabilityServiceSettleLeaseResponse, DESCRIPTOR
+from .capability_service_pb2 import DESCRIPTOR, DelegateCapabilityRequest, GetBiscuitUsageRequest, GetBiscuitUsageResponse, GetCapabilityDefaultsRequest, GetCapabilityDefaultsResponse, GetCapabilityRequest, GetCapabilityResponse, GetCapabilityUsageRequest, GetCapabilityUsageResponse, GetLeaseRequest, GetLeaseResponse, IssueCapabilityRequest, IssueCapabilityResponse, LeaseCapabilityRequest, LeaseCapabilityResponse, ListCapabilitiesRequest, ListCapabilitiesResponse, ListOperationGrantsRequest, ListOperationGrantsResponse, RevokeBiscuitRequest, RevokeBiscuitResponse, RevokeCapabilityRequest, RevokeCapabilityResponse, RevokeRunRequest, RevokeRunResponse, SettleLeaseRequest, SettleLeaseResponse
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Iterable, Mapping
@@ -50,16 +50,10 @@ class CapabilityService(Protocol):
     presented by callers to data / admin / mcp planes. The interceptor
     verifies signature + audience + expiry + revocation locally — no
     per-request RPC to this service.
-
-    Naming: request / response types use the `CapabilityService<Method>`
-    prefix because the bare RPC verbs (Issue / Revoke / List) collide
-    with other admin services in the same proto package. The verbose
-    prefix is what buf STANDARD lint requires when method names alone
-    aren't unique.
     """
-    async def issue(self, request: CapabilityServiceIssueRequest, ctx: RequestContext[CapabilityServiceIssueRequest, CapabilityServiceIssueResponse], /) -> CapabilityServiceIssueResponse:
+    async def issue_capability(self, request: IssueCapabilityRequest, ctx: RequestContext[IssueCapabilityRequest, IssueCapabilityResponse], /) -> IssueCapabilityResponse:
         """
-        Issue mints a top-level capability for a principal. Caller is
+        IssueCapability mints a top-level capability for a principal. Caller is
         platform-admin or a delegating service. Returns the typed
         capability metadata plus the compact JWT in `token`.
 
@@ -71,27 +65,27 @@ class CapabilityService(Protocol):
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    async def delegate(self, request: CapabilityServiceDelegateRequest, ctx: RequestContext[CapabilityServiceDelegateRequest, CapabilityServiceIssueResponse], /) -> CapabilityServiceIssueResponse:
+    async def delegate_capability(self, request: DelegateCapabilityRequest, ctx: RequestContext[DelegateCapabilityRequest, IssueCapabilityResponse], /) -> IssueCapabilityResponse:
         """
-        Delegate issues a strictly-narrower child capability under a
+        DelegateCapability issues a strictly-narrower child capability under a
         parent the caller already holds. Narrowing is enforced at issuance:
         widening attempts fail before any token is emitted.
 
-        Errors as Issue's, plus PERMISSION_DENIED for a child wider than its
-        parent and FAILED_PRECONDITION for a parent revoked or expired.
+        Errors as IssueCapability's, plus PERMISSION_DENIED for a child wider
+        than its parent and FAILED_PRECONDITION for a parent revoked or expired.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    async def revoke(self, request: CapabilityServiceRevokeRequest, ctx: RequestContext[CapabilityServiceRevokeRequest, CapabilityServiceRevokeResponse], /) -> CapabilityServiceRevokeResponse:
+    async def revoke_capability(self, request: RevokeCapabilityRequest, ctx: RequestContext[RevokeCapabilityRequest, RevokeCapabilityResponse], /) -> RevokeCapabilityResponse:
         """
-        Revoke adds the supplied capability ID to the revocation list.
+        RevokeCapability adds the supplied capability ID to the revocation list.
         CascadeChildren=true revokes every descendant in the delegation
         tree. Idempotent — re-revoking a revoked capability is a no-op, and the
         response says so, with the entry that stands.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    async def revoke_run(self, request: CapabilityServiceRevokeRunRequest, ctx: RequestContext[CapabilityServiceRevokeRunRequest, CapabilityServiceRevokeRunResponse], /) -> CapabilityServiceRevokeRunResponse:
+    async def revoke_run(self, request: RevokeRunRequest, ctx: RequestContext[RevokeRunRequest, RevokeRunResponse], /) -> RevokeRunResponse:
         """
         RevokeRun revokes every capability of one agent run in a tenant — the
         run's own, and through them those delegated from them — and releases
@@ -100,7 +94,7 @@ class CapabilityService(Protocol):
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    async def revoke_biscuit(self, request: CapabilityServiceRevokeBiscuitRequest, ctx: RequestContext[CapabilityServiceRevokeBiscuitRequest, CapabilityServiceRevokeBiscuitResponse], /) -> CapabilityServiceRevokeBiscuitResponse:
+    async def revoke_biscuit(self, request: RevokeBiscuitRequest, ctx: RequestContext[RevokeBiscuitRequest, RevokeBiscuitResponse], /) -> RevokeBiscuitResponse:
         """
         RevokeBiscuit revokes one copy of a capability's Biscuit: the copy
         `token` is, and every copy attenuated from it. The capability, the copy
@@ -109,7 +103,7 @@ class CapabilityService(Protocol):
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    async def get_biscuit_usage(self, request: CapabilityServiceGetBiscuitUsageRequest, ctx: RequestContext[CapabilityServiceGetBiscuitUsageRequest, CapabilityServiceGetBiscuitUsageResponse], /) -> CapabilityServiceGetBiscuitUsageResponse:
+    async def get_biscuit_usage(self, request: GetBiscuitUsageRequest, ctx: RequestContext[GetBiscuitUsageRequest, GetBiscuitUsageResponse], /) -> GetBiscuitUsageResponse:
         """
         GetBiscuitUsage returns the limits in force on one copy of a
         capability's Biscuit — its own and those of the copies it was attenuated
@@ -118,35 +112,36 @@ class CapabilityService(Protocol):
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    async def get(self, request: CapabilityServiceGetRequest, ctx: RequestContext[CapabilityServiceGetRequest, CapabilityServiceGetResponse], /) -> CapabilityServiceGetResponse:
+    async def get_capability(self, request: GetCapabilityRequest, ctx: RequestContext[GetCapabilityRequest, GetCapabilityResponse], /) -> GetCapabilityResponse:
         """
-        Get returns one capability as it is on record: the capability with its
-        disposition, who asked for it, and its own revocation if it has one.
-        NOT_FOUND when no capability has the id, or the caller cannot see it.
-        """
-        raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
-
-    async def list(self, request: CapabilityServiceListRequest, ctx: RequestContext[CapabilityServiceListRequest, CapabilityServiceListResponse], /) -> CapabilityServiceListResponse:
-        """
-        List pages through a tenant's capabilities, each with its disposition:
-        every one of them, or those of a principal kind, a subject and the
-        dispositions asked for. Cursor-paginated. With no tenant_id it pages
-        every tenant's in one order, for a caller spanning tenants.
+        GetCapability returns one capability as it is on record: the capability
+        with its disposition, who asked for it, and its own revocation if it has
+        one. NOT_FOUND when no capability has the id, or the caller cannot see
+        it.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    async def get_usage(self, request: CapabilityServiceGetUsageRequest, ctx: RequestContext[CapabilityServiceGetUsageRequest, CapabilityServiceGetUsageResponse], /) -> CapabilityServiceGetUsageResponse:
+    async def list_capabilities(self, request: ListCapabilitiesRequest, ctx: RequestContext[ListCapabilitiesRequest, ListCapabilitiesResponse], /) -> ListCapabilitiesResponse:
         """
-        GetUsage returns the runtime counters for a capability:
+        ListCapabilities pages through a tenant's capabilities, each with its
+        disposition: every one of them, or those of a principal kind, a subject
+        and the dispositions asked for. Cursor-paginated. With no tenant_id it
+        pages every tenant's in one order, for a caller spanning tenants.
+        """
+        raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
+
+    async def get_capability_usage(self, request: GetCapabilityUsageRequest, ctx: RequestContext[GetCapabilityUsageRequest, GetCapabilityUsageResponse], /) -> GetCapabilityUsageResponse:
+        """
+        GetCapabilityUsage returns the runtime counters for a capability:
         request_count (vs Caveats.max_requests) and spent
         (vs Caveats.max_budget). Returns NOT_FOUND when the
         capability has never been used (no requests, no charges).
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    async def lease(self, request: CapabilityServiceLeaseRequest, ctx: RequestContext[CapabilityServiceLeaseRequest, CapabilityServiceLeaseResponse], /) -> CapabilityServiceLeaseResponse:
+    async def lease_capability(self, request: LeaseCapabilityRequest, ctx: RequestContext[LeaseCapabilityRequest, LeaseCapabilityResponse], /) -> LeaseCapabilityResponse:
         """
-        Lease holds budget and requests of a capability's chain for it in
+        LeaseCapability holds budget and requests of a capability's chain for it in
         advance, so its charges and bumps, and those of the capabilities
         delegated from it, lock its own counters rather than every ancestor's
         and the tenant's. Asked again while the lease is open, it settles that
@@ -154,7 +149,7 @@ class CapabilityService(Protocol):
         opens a new one under a new id, holding what the old one had left plus
         this request.
 
-        Gated as Issue, or, for a caller presenting a capability, by that
+        Gated as IssueCapability, or, for a caller presenting a capability, by that
         capability alone: one holding the share op leases for itself or for a
         capability delegated from it, as an orchestrator hands its sub-agents
         budget. GetLease and SettleLease are gated the same way.
@@ -166,21 +161,21 @@ class CapabilityService(Protocol):
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    async def get_lease(self, request: CapabilityServiceGetLeaseRequest, ctx: RequestContext[CapabilityServiceGetLeaseRequest, CapabilityServiceGetLeaseResponse], /) -> CapabilityServiceGetLeaseResponse:
+    async def get_lease(self, request: GetLeaseRequest, ctx: RequestContext[GetLeaseRequest, GetLeaseResponse], /) -> GetLeaseResponse:
         """
         GetLease returns the lease a capability holds, open or expired and not
         yet settled. NOT_FOUND when it holds none.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    async def settle_lease(self, request: CapabilityServiceSettleLeaseRequest, ctx: RequestContext[CapabilityServiceSettleLeaseRequest, CapabilityServiceSettleLeaseResponse], /) -> CapabilityServiceSettleLeaseResponse:
+    async def settle_lease(self, request: SettleLeaseRequest, ctx: RequestContext[SettleLeaseRequest, SettleLeaseResponse], /) -> SettleLeaseResponse:
         """
         SettleLease ends a capability's lease: what it spent is charged to every
         ancestor and the tenant, the rest released. NOT_FOUND when it holds none.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    async def list_operation_grants(self, request: CapabilityServiceListOperationGrantsRequest, ctx: RequestContext[CapabilityServiceListOperationGrantsRequest, CapabilityServiceListOperationGrantsResponse], /) -> CapabilityServiceListOperationGrantsResponse:
+    async def list_operation_grants(self, request: ListOperationGrantsRequest, ctx: RequestContext[ListOperationGrantsRequest, ListOperationGrantsResponse], /) -> ListOperationGrantsResponse:
         """
         ListOperationGrants returns, for each capability operation, what it
         unlocks in the capability's own tenant with no tenant policy (ADR-0038),
@@ -190,11 +185,11 @@ class CapabilityService(Protocol):
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    async def get_defaults(self, request: CapabilityServiceGetDefaultsRequest, ctx: RequestContext[CapabilityServiceGetDefaultsRequest, CapabilityServiceGetDefaultsResponse], /) -> CapabilityServiceGetDefaultsResponse:
+    async def get_capability_defaults(self, request: GetCapabilityDefaultsRequest, ctx: RequestContext[GetCapabilityDefaultsRequest, GetCapabilityDefaultsResponse], /) -> GetCapabilityDefaultsResponse:
         """
-        GetDefaults returns what Issue gives a request that leaves a setting
-        out: the lifetime of one naming no ttl_seconds. The same for every
-        caller; it reads no tenant.
+        GetCapabilityDefaults returns what IssueCapability gives a request that
+        leaves a setting out: the lifetime of one naming no ttl_seconds. The same
+        for every caller; it reads no tenant.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -232,45 +227,45 @@ class CapabilityServiceASGIApplication(ConnectASGIApplication[CapabilityService]
 
     def _build_endpoints(self, service: CapabilityService) -> Mapping[str, Endpoint]:
         return {
-            "/paladin.admin.v1.CapabilityService/Issue": Endpoint.unary(
+            "/paladin.admin.v1.CapabilityService/IssueCapability": Endpoint.unary(
                 method=MethodInfo(
-                    name="Issue",
+                    name="IssueCapability",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceIssueRequest,
-                    output=CapabilityServiceIssueResponse,
+                    input=IssueCapabilityRequest,
+                    output=IssueCapabilityResponse,
                     idempotency_level=IdempotencyLevel.UNKNOWN,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.issue,
+                function=service.issue_capability,
             ),
-            "/paladin.admin.v1.CapabilityService/Delegate": Endpoint.unary(
+            "/paladin.admin.v1.CapabilityService/DelegateCapability": Endpoint.unary(
                 method=MethodInfo(
-                    name="Delegate",
+                    name="DelegateCapability",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceDelegateRequest,
-                    output=CapabilityServiceIssueResponse,
+                    input=DelegateCapabilityRequest,
+                    output=IssueCapabilityResponse,
                     idempotency_level=IdempotencyLevel.UNKNOWN,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.delegate,
+                function=service.delegate_capability,
             ),
-            "/paladin.admin.v1.CapabilityService/Revoke": Endpoint.unary(
+            "/paladin.admin.v1.CapabilityService/RevokeCapability": Endpoint.unary(
                 method=MethodInfo(
-                    name="Revoke",
+                    name="RevokeCapability",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceRevokeRequest,
-                    output=CapabilityServiceRevokeResponse,
+                    input=RevokeCapabilityRequest,
+                    output=RevokeCapabilityResponse,
                     idempotency_level=IdempotencyLevel.IDEMPOTENT,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.revoke,
+                function=service.revoke_capability,
             ),
             "/paladin.admin.v1.CapabilityService/RevokeRun": Endpoint.unary(
                 method=MethodInfo(
                     name="RevokeRun",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceRevokeRunRequest,
-                    output=CapabilityServiceRevokeRunResponse,
+                    input=RevokeRunRequest,
+                    output=RevokeRunResponse,
                     idempotency_level=IdempotencyLevel.IDEMPOTENT,
                     stream_type=StreamType.UNARY,
                 ),
@@ -280,8 +275,8 @@ class CapabilityServiceASGIApplication(ConnectASGIApplication[CapabilityService]
                 method=MethodInfo(
                     name="RevokeBiscuit",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceRevokeBiscuitRequest,
-                    output=CapabilityServiceRevokeBiscuitResponse,
+                    input=RevokeBiscuitRequest,
+                    output=RevokeBiscuitResponse,
                     idempotency_level=IdempotencyLevel.IDEMPOTENT,
                     stream_type=StreamType.UNARY,
                 ),
@@ -291,63 +286,63 @@ class CapabilityServiceASGIApplication(ConnectASGIApplication[CapabilityService]
                 method=MethodInfo(
                     name="GetBiscuitUsage",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceGetBiscuitUsageRequest,
-                    output=CapabilityServiceGetBiscuitUsageResponse,
+                    input=GetBiscuitUsageRequest,
+                    output=GetBiscuitUsageResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
                 function=service.get_biscuit_usage,
             ),
-            "/paladin.admin.v1.CapabilityService/Get": Endpoint.unary(
+            "/paladin.admin.v1.CapabilityService/GetCapability": Endpoint.unary(
                 method=MethodInfo(
-                    name="Get",
+                    name="GetCapability",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceGetRequest,
-                    output=CapabilityServiceGetResponse,
+                    input=GetCapabilityRequest,
+                    output=GetCapabilityResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.get,
+                function=service.get_capability,
             ),
-            "/paladin.admin.v1.CapabilityService/List": Endpoint.unary(
+            "/paladin.admin.v1.CapabilityService/ListCapabilities": Endpoint.unary(
                 method=MethodInfo(
-                    name="List",
+                    name="ListCapabilities",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceListRequest,
-                    output=CapabilityServiceListResponse,
+                    input=ListCapabilitiesRequest,
+                    output=ListCapabilitiesResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.list,
+                function=service.list_capabilities,
             ),
-            "/paladin.admin.v1.CapabilityService/GetUsage": Endpoint.unary(
+            "/paladin.admin.v1.CapabilityService/GetCapabilityUsage": Endpoint.unary(
                 method=MethodInfo(
-                    name="GetUsage",
+                    name="GetCapabilityUsage",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceGetUsageRequest,
-                    output=CapabilityServiceGetUsageResponse,
+                    input=GetCapabilityUsageRequest,
+                    output=GetCapabilityUsageResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.get_usage,
+                function=service.get_capability_usage,
             ),
-            "/paladin.admin.v1.CapabilityService/Lease": Endpoint.unary(
+            "/paladin.admin.v1.CapabilityService/LeaseCapability": Endpoint.unary(
                 method=MethodInfo(
-                    name="Lease",
+                    name="LeaseCapability",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceLeaseRequest,
-                    output=CapabilityServiceLeaseResponse,
+                    input=LeaseCapabilityRequest,
+                    output=LeaseCapabilityResponse,
                     idempotency_level=IdempotencyLevel.UNKNOWN,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.lease,
+                function=service.lease_capability,
             ),
             "/paladin.admin.v1.CapabilityService/GetLease": Endpoint.unary(
                 method=MethodInfo(
                     name="GetLease",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceGetLeaseRequest,
-                    output=CapabilityServiceGetLeaseResponse,
+                    input=GetLeaseRequest,
+                    output=GetLeaseResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
@@ -357,8 +352,8 @@ class CapabilityServiceASGIApplication(ConnectASGIApplication[CapabilityService]
                 method=MethodInfo(
                     name="SettleLease",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceSettleLeaseRequest,
-                    output=CapabilityServiceSettleLeaseResponse,
+                    input=SettleLeaseRequest,
+                    output=SettleLeaseResponse,
                     idempotency_level=IdempotencyLevel.UNKNOWN,
                     stream_type=StreamType.UNARY,
                 ),
@@ -368,23 +363,23 @@ class CapabilityServiceASGIApplication(ConnectASGIApplication[CapabilityService]
                 method=MethodInfo(
                     name="ListOperationGrants",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceListOperationGrantsRequest,
-                    output=CapabilityServiceListOperationGrantsResponse,
+                    input=ListOperationGrantsRequest,
+                    output=ListOperationGrantsResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
                 function=service.list_operation_grants,
             ),
-            "/paladin.admin.v1.CapabilityService/GetDefaults": Endpoint.unary(
+            "/paladin.admin.v1.CapabilityService/GetCapabilityDefaults": Endpoint.unary(
                 method=MethodInfo(
-                    name="GetDefaults",
+                    name="GetCapabilityDefaults",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceGetDefaultsRequest,
-                    output=CapabilityServiceGetDefaultsResponse,
+                    input=GetCapabilityDefaultsRequest,
+                    output=GetCapabilityDefaultsResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.get_defaults,
+                function=service.get_capability_defaults,
             ),
         }
 
@@ -400,12 +395,6 @@ class CapabilityServiceClient(ConnectClient):
     presented by callers to data / admin / mcp planes. The interceptor
     verifies signature + audience + expiry + revocation locally — no
     per-request RPC to this service.
-
-    Naming: request / response types use the `CapabilityService<Method>`
-    prefix because the bare RPC verbs (Issue / Revoke / List) collide
-    with other admin services in the same proto package. The verbose
-    prefix is what buf STANDARD lint requires when method names alone
-    aren't unique.
     """
     def __init__(
         self,
@@ -431,15 +420,15 @@ class CapabilityServiceClient(ConnectClient):
             interceptors=interceptors,
             http_client=http_client,
         )
-    async def issue(
+    async def issue_capability(
         self,
-        request: CapabilityServiceIssueRequest,
+        request: IssueCapabilityRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
-    ) -> CapabilityServiceIssueResponse:
+    ) -> IssueCapabilityResponse:
         """
-        Issue mints a top-level capability for a principal. Caller is
+        IssueCapability mints a top-level capability for a principal. Caller is
         platform-admin or a delegating service. Returns the typed
         capability metadata plus the compact JWT in `token`.
 
@@ -452,53 +441,53 @@ class CapabilityServiceClient(ConnectClient):
         return await self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="Issue",
+                name="IssueCapability",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceIssueRequest,
-                output=CapabilityServiceIssueResponse,
+                input=IssueCapabilityRequest,
+                output=IssueCapabilityResponse,
                 idempotency_level=IdempotencyLevel.UNKNOWN,
                 stream_type=StreamType.UNARY,
             ),
             headers=headers,
             timeout_ms=timeout_ms,
         )
-    async def delegate(
+    async def delegate_capability(
         self,
-        request: CapabilityServiceDelegateRequest,
+        request: DelegateCapabilityRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
-    ) -> CapabilityServiceIssueResponse:
+    ) -> IssueCapabilityResponse:
         """
-        Delegate issues a strictly-narrower child capability under a
+        DelegateCapability issues a strictly-narrower child capability under a
         parent the caller already holds. Narrowing is enforced at issuance:
         widening attempts fail before any token is emitted.
 
-        Errors as Issue's, plus PERMISSION_DENIED for a child wider than its
-        parent and FAILED_PRECONDITION for a parent revoked or expired.
+        Errors as IssueCapability's, plus PERMISSION_DENIED for a child wider
+        than its parent and FAILED_PRECONDITION for a parent revoked or expired.
         """
         return await self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="Delegate",
+                name="DelegateCapability",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceDelegateRequest,
-                output=CapabilityServiceIssueResponse,
+                input=DelegateCapabilityRequest,
+                output=IssueCapabilityResponse,
                 idempotency_level=IdempotencyLevel.UNKNOWN,
                 stream_type=StreamType.UNARY,
             ),
             headers=headers,
             timeout_ms=timeout_ms,
         )
-    async def revoke(
+    async def revoke_capability(
         self,
-        request: CapabilityServiceRevokeRequest,
+        request: RevokeCapabilityRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
-    ) -> CapabilityServiceRevokeResponse:
+    ) -> RevokeCapabilityResponse:
         """
-        Revoke adds the supplied capability ID to the revocation list.
+        RevokeCapability adds the supplied capability ID to the revocation list.
         CascadeChildren=true revokes every descendant in the delegation
         tree. Idempotent — re-revoking a revoked capability is a no-op, and the
         response says so, with the entry that stands.
@@ -506,10 +495,10 @@ class CapabilityServiceClient(ConnectClient):
         return await self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="Revoke",
+                name="RevokeCapability",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceRevokeRequest,
-                output=CapabilityServiceRevokeResponse,
+                input=RevokeCapabilityRequest,
+                output=RevokeCapabilityResponse,
                 idempotency_level=IdempotencyLevel.IDEMPOTENT,
                 stream_type=StreamType.UNARY,
             ),
@@ -518,11 +507,11 @@ class CapabilityServiceClient(ConnectClient):
         )
     async def revoke_run(
         self,
-        request: CapabilityServiceRevokeRunRequest,
+        request: RevokeRunRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
-    ) -> CapabilityServiceRevokeRunResponse:
+    ) -> RevokeRunResponse:
         """
         RevokeRun revokes every capability of one agent run in a tenant — the
         run's own, and through them those delegated from them — and releases
@@ -534,8 +523,8 @@ class CapabilityServiceClient(ConnectClient):
             method=MethodInfo(
                 name="RevokeRun",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceRevokeRunRequest,
-                output=CapabilityServiceRevokeRunResponse,
+                input=RevokeRunRequest,
+                output=RevokeRunResponse,
                 idempotency_level=IdempotencyLevel.IDEMPOTENT,
                 stream_type=StreamType.UNARY,
             ),
@@ -544,11 +533,11 @@ class CapabilityServiceClient(ConnectClient):
         )
     async def revoke_biscuit(
         self,
-        request: CapabilityServiceRevokeBiscuitRequest,
+        request: RevokeBiscuitRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
-    ) -> CapabilityServiceRevokeBiscuitResponse:
+    ) -> RevokeBiscuitResponse:
         """
         RevokeBiscuit revokes one copy of a capability's Biscuit: the copy
         `token` is, and every copy attenuated from it. The capability, the copy
@@ -560,8 +549,8 @@ class CapabilityServiceClient(ConnectClient):
             method=MethodInfo(
                 name="RevokeBiscuit",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceRevokeBiscuitRequest,
-                output=CapabilityServiceRevokeBiscuitResponse,
+                input=RevokeBiscuitRequest,
+                output=RevokeBiscuitResponse,
                 idempotency_level=IdempotencyLevel.IDEMPOTENT,
                 stream_type=StreamType.UNARY,
             ),
@@ -570,12 +559,12 @@ class CapabilityServiceClient(ConnectClient):
         )
     async def get_biscuit_usage(
         self,
-        request: CapabilityServiceGetBiscuitUsageRequest,
+        request: GetBiscuitUsageRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> CapabilityServiceGetBiscuitUsageResponse:
+    ) -> GetBiscuitUsageResponse:
         """
         GetBiscuitUsage returns the limits in force on one copy of a
         capability's Biscuit — its own and those of the copies it was attenuated
@@ -587,8 +576,8 @@ class CapabilityServiceClient(ConnectClient):
             method=MethodInfo(
                 name="GetBiscuitUsage",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceGetBiscuitUsageRequest,
-                output=CapabilityServiceGetBiscuitUsageResponse,
+                input=GetBiscuitUsageRequest,
+                output=GetBiscuitUsageResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),
@@ -596,26 +585,27 @@ class CapabilityServiceClient(ConnectClient):
             timeout_ms=timeout_ms,
             use_get=use_get,
         )
-    async def get(
+    async def get_capability(
         self,
-        request: CapabilityServiceGetRequest,
+        request: GetCapabilityRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> CapabilityServiceGetResponse:
+    ) -> GetCapabilityResponse:
         """
-        Get returns one capability as it is on record: the capability with its
-        disposition, who asked for it, and its own revocation if it has one.
-        NOT_FOUND when no capability has the id, or the caller cannot see it.
+        GetCapability returns one capability as it is on record: the capability
+        with its disposition, who asked for it, and its own revocation if it has
+        one. NOT_FOUND when no capability has the id, or the caller cannot see
+        it.
         """
         return await self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="Get",
+                name="GetCapability",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceGetRequest,
-                output=CapabilityServiceGetResponse,
+                input=GetCapabilityRequest,
+                output=GetCapabilityResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),
@@ -623,27 +613,27 @@ class CapabilityServiceClient(ConnectClient):
             timeout_ms=timeout_ms,
             use_get=use_get,
         )
-    async def list(
+    async def list_capabilities(
         self,
-        request: CapabilityServiceListRequest,
+        request: ListCapabilitiesRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> CapabilityServiceListResponse:
+    ) -> ListCapabilitiesResponse:
         """
-        List pages through a tenant's capabilities, each with its disposition:
-        every one of them, or those of a principal kind, a subject and the
-        dispositions asked for. Cursor-paginated. With no tenant_id it pages
-        every tenant's in one order, for a caller spanning tenants.
+        ListCapabilities pages through a tenant's capabilities, each with its
+        disposition: every one of them, or those of a principal kind, a subject
+        and the dispositions asked for. Cursor-paginated. With no tenant_id it
+        pages every tenant's in one order, for a caller spanning tenants.
         """
         return await self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="List",
+                name="ListCapabilities",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceListRequest,
-                output=CapabilityServiceListResponse,
+                input=ListCapabilitiesRequest,
+                output=ListCapabilitiesResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),
@@ -651,16 +641,16 @@ class CapabilityServiceClient(ConnectClient):
             timeout_ms=timeout_ms,
             use_get=use_get,
         )
-    async def get_usage(
+    async def get_capability_usage(
         self,
-        request: CapabilityServiceGetUsageRequest,
+        request: GetCapabilityUsageRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> CapabilityServiceGetUsageResponse:
+    ) -> GetCapabilityUsageResponse:
         """
-        GetUsage returns the runtime counters for a capability:
+        GetCapabilityUsage returns the runtime counters for a capability:
         request_count (vs Caveats.max_requests) and spent
         (vs Caveats.max_budget). Returns NOT_FOUND when the
         capability has never been used (no requests, no charges).
@@ -668,10 +658,10 @@ class CapabilityServiceClient(ConnectClient):
         return await self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="GetUsage",
+                name="GetCapabilityUsage",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceGetUsageRequest,
-                output=CapabilityServiceGetUsageResponse,
+                input=GetCapabilityUsageRequest,
+                output=GetCapabilityUsageResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),
@@ -679,15 +669,15 @@ class CapabilityServiceClient(ConnectClient):
             timeout_ms=timeout_ms,
             use_get=use_get,
         )
-    async def lease(
+    async def lease_capability(
         self,
-        request: CapabilityServiceLeaseRequest,
+        request: LeaseCapabilityRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
-    ) -> CapabilityServiceLeaseResponse:
+    ) -> LeaseCapabilityResponse:
         """
-        Lease holds budget and requests of a capability's chain for it in
+        LeaseCapability holds budget and requests of a capability's chain for it in
         advance, so its charges and bumps, and those of the capabilities
         delegated from it, lock its own counters rather than every ancestor's
         and the tenant's. Asked again while the lease is open, it settles that
@@ -695,7 +685,7 @@ class CapabilityServiceClient(ConnectClient):
         opens a new one under a new id, holding what the old one had left plus
         this request.
 
-        Gated as Issue, or, for a caller presenting a capability, by that
+        Gated as IssueCapability, or, for a caller presenting a capability, by that
         capability alone: one holding the share op leases for itself or for a
         capability delegated from it, as an orchestrator hands its sub-agents
         budget. GetLease and SettleLease are gated the same way.
@@ -708,10 +698,10 @@ class CapabilityServiceClient(ConnectClient):
         return await self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="Lease",
+                name="LeaseCapability",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceLeaseRequest,
-                output=CapabilityServiceLeaseResponse,
+                input=LeaseCapabilityRequest,
+                output=LeaseCapabilityResponse,
                 idempotency_level=IdempotencyLevel.UNKNOWN,
                 stream_type=StreamType.UNARY,
             ),
@@ -720,12 +710,12 @@ class CapabilityServiceClient(ConnectClient):
         )
     async def get_lease(
         self,
-        request: CapabilityServiceGetLeaseRequest,
+        request: GetLeaseRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> CapabilityServiceGetLeaseResponse:
+    ) -> GetLeaseResponse:
         """
         GetLease returns the lease a capability holds, open or expired and not
         yet settled. NOT_FOUND when it holds none.
@@ -735,8 +725,8 @@ class CapabilityServiceClient(ConnectClient):
             method=MethodInfo(
                 name="GetLease",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceGetLeaseRequest,
-                output=CapabilityServiceGetLeaseResponse,
+                input=GetLeaseRequest,
+                output=GetLeaseResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),
@@ -746,11 +736,11 @@ class CapabilityServiceClient(ConnectClient):
         )
     async def settle_lease(
         self,
-        request: CapabilityServiceSettleLeaseRequest,
+        request: SettleLeaseRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
-    ) -> CapabilityServiceSettleLeaseResponse:
+    ) -> SettleLeaseResponse:
         """
         SettleLease ends a capability's lease: what it spent is charged to every
         ancestor and the tenant, the rest released. NOT_FOUND when it holds none.
@@ -760,8 +750,8 @@ class CapabilityServiceClient(ConnectClient):
             method=MethodInfo(
                 name="SettleLease",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceSettleLeaseRequest,
-                output=CapabilityServiceSettleLeaseResponse,
+                input=SettleLeaseRequest,
+                output=SettleLeaseResponse,
                 idempotency_level=IdempotencyLevel.UNKNOWN,
                 stream_type=StreamType.UNARY,
             ),
@@ -770,12 +760,12 @@ class CapabilityServiceClient(ConnectClient):
         )
     async def list_operation_grants(
         self,
-        request: CapabilityServiceListOperationGrantsRequest,
+        request: ListOperationGrantsRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> CapabilityServiceListOperationGrantsResponse:
+    ) -> ListOperationGrantsResponse:
         """
         ListOperationGrants returns, for each capability operation, what it
         unlocks in the capability's own tenant with no tenant policy (ADR-0038),
@@ -788,8 +778,8 @@ class CapabilityServiceClient(ConnectClient):
             method=MethodInfo(
                 name="ListOperationGrants",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceListOperationGrantsRequest,
-                output=CapabilityServiceListOperationGrantsResponse,
+                input=ListOperationGrantsRequest,
+                output=ListOperationGrantsResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),
@@ -797,26 +787,26 @@ class CapabilityServiceClient(ConnectClient):
             timeout_ms=timeout_ms,
             use_get=use_get,
         )
-    async def get_defaults(
+    async def get_capability_defaults(
         self,
-        request: CapabilityServiceGetDefaultsRequest,
+        request: GetCapabilityDefaultsRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> CapabilityServiceGetDefaultsResponse:
+    ) -> GetCapabilityDefaultsResponse:
         """
-        GetDefaults returns what Issue gives a request that leaves a setting
-        out: the lifetime of one naming no ttl_seconds. The same for every
-        caller; it reads no tenant.
+        GetCapabilityDefaults returns what IssueCapability gives a request that
+        leaves a setting out: the lifetime of one naming no ttl_seconds. The same
+        for every caller; it reads no tenant.
         """
         return await self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="GetDefaults",
+                name="GetCapabilityDefaults",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceGetDefaultsRequest,
-                output=CapabilityServiceGetDefaultsResponse,
+                input=GetCapabilityDefaultsRequest,
+                output=GetCapabilityDefaultsResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),
@@ -836,16 +826,10 @@ class CapabilityServiceSync(Protocol):
     presented by callers to data / admin / mcp planes. The interceptor
     verifies signature + audience + expiry + revocation locally — no
     per-request RPC to this service.
-
-    Naming: request / response types use the `CapabilityService<Method>`
-    prefix because the bare RPC verbs (Issue / Revoke / List) collide
-    with other admin services in the same proto package. The verbose
-    prefix is what buf STANDARD lint requires when method names alone
-    aren't unique.
     """
-    def issue(self, request: CapabilityServiceIssueRequest, ctx: RequestContext[CapabilityServiceIssueRequest, CapabilityServiceIssueResponse], /) -> CapabilityServiceIssueResponse:
+    def issue_capability(self, request: IssueCapabilityRequest, ctx: RequestContext[IssueCapabilityRequest, IssueCapabilityResponse], /) -> IssueCapabilityResponse:
         """
-        Issue mints a top-level capability for a principal. Caller is
+        IssueCapability mints a top-level capability for a principal. Caller is
         platform-admin or a delegating service. Returns the typed
         capability metadata plus the compact JWT in `token`.
 
@@ -857,27 +841,27 @@ class CapabilityServiceSync(Protocol):
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    def delegate(self, request: CapabilityServiceDelegateRequest, ctx: RequestContext[CapabilityServiceDelegateRequest, CapabilityServiceIssueResponse], /) -> CapabilityServiceIssueResponse:
+    def delegate_capability(self, request: DelegateCapabilityRequest, ctx: RequestContext[DelegateCapabilityRequest, IssueCapabilityResponse], /) -> IssueCapabilityResponse:
         """
-        Delegate issues a strictly-narrower child capability under a
+        DelegateCapability issues a strictly-narrower child capability under a
         parent the caller already holds. Narrowing is enforced at issuance:
         widening attempts fail before any token is emitted.
 
-        Errors as Issue's, plus PERMISSION_DENIED for a child wider than its
-        parent and FAILED_PRECONDITION for a parent revoked or expired.
+        Errors as IssueCapability's, plus PERMISSION_DENIED for a child wider
+        than its parent and FAILED_PRECONDITION for a parent revoked or expired.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    def revoke(self, request: CapabilityServiceRevokeRequest, ctx: RequestContext[CapabilityServiceRevokeRequest, CapabilityServiceRevokeResponse], /) -> CapabilityServiceRevokeResponse:
+    def revoke_capability(self, request: RevokeCapabilityRequest, ctx: RequestContext[RevokeCapabilityRequest, RevokeCapabilityResponse], /) -> RevokeCapabilityResponse:
         """
-        Revoke adds the supplied capability ID to the revocation list.
+        RevokeCapability adds the supplied capability ID to the revocation list.
         CascadeChildren=true revokes every descendant in the delegation
         tree. Idempotent — re-revoking a revoked capability is a no-op, and the
         response says so, with the entry that stands.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    def revoke_run(self, request: CapabilityServiceRevokeRunRequest, ctx: RequestContext[CapabilityServiceRevokeRunRequest, CapabilityServiceRevokeRunResponse], /) -> CapabilityServiceRevokeRunResponse:
+    def revoke_run(self, request: RevokeRunRequest, ctx: RequestContext[RevokeRunRequest, RevokeRunResponse], /) -> RevokeRunResponse:
         """
         RevokeRun revokes every capability of one agent run in a tenant — the
         run's own, and through them those delegated from them — and releases
@@ -886,7 +870,7 @@ class CapabilityServiceSync(Protocol):
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    def revoke_biscuit(self, request: CapabilityServiceRevokeBiscuitRequest, ctx: RequestContext[CapabilityServiceRevokeBiscuitRequest, CapabilityServiceRevokeBiscuitResponse], /) -> CapabilityServiceRevokeBiscuitResponse:
+    def revoke_biscuit(self, request: RevokeBiscuitRequest, ctx: RequestContext[RevokeBiscuitRequest, RevokeBiscuitResponse], /) -> RevokeBiscuitResponse:
         """
         RevokeBiscuit revokes one copy of a capability's Biscuit: the copy
         `token` is, and every copy attenuated from it. The capability, the copy
@@ -895,7 +879,7 @@ class CapabilityServiceSync(Protocol):
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    def get_biscuit_usage(self, request: CapabilityServiceGetBiscuitUsageRequest, ctx: RequestContext[CapabilityServiceGetBiscuitUsageRequest, CapabilityServiceGetBiscuitUsageResponse], /) -> CapabilityServiceGetBiscuitUsageResponse:
+    def get_biscuit_usage(self, request: GetBiscuitUsageRequest, ctx: RequestContext[GetBiscuitUsageRequest, GetBiscuitUsageResponse], /) -> GetBiscuitUsageResponse:
         """
         GetBiscuitUsage returns the limits in force on one copy of a
         capability's Biscuit — its own and those of the copies it was attenuated
@@ -904,35 +888,36 @@ class CapabilityServiceSync(Protocol):
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    def get(self, request: CapabilityServiceGetRequest, ctx: RequestContext[CapabilityServiceGetRequest, CapabilityServiceGetResponse], /) -> CapabilityServiceGetResponse:
+    def get_capability(self, request: GetCapabilityRequest, ctx: RequestContext[GetCapabilityRequest, GetCapabilityResponse], /) -> GetCapabilityResponse:
         """
-        Get returns one capability as it is on record: the capability with its
-        disposition, who asked for it, and its own revocation if it has one.
-        NOT_FOUND when no capability has the id, or the caller cannot see it.
-        """
-        raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
-
-    def list(self, request: CapabilityServiceListRequest, ctx: RequestContext[CapabilityServiceListRequest, CapabilityServiceListResponse], /) -> CapabilityServiceListResponse:
-        """
-        List pages through a tenant's capabilities, each with its disposition:
-        every one of them, or those of a principal kind, a subject and the
-        dispositions asked for. Cursor-paginated. With no tenant_id it pages
-        every tenant's in one order, for a caller spanning tenants.
+        GetCapability returns one capability as it is on record: the capability
+        with its disposition, who asked for it, and its own revocation if it has
+        one. NOT_FOUND when no capability has the id, or the caller cannot see
+        it.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    def get_usage(self, request: CapabilityServiceGetUsageRequest, ctx: RequestContext[CapabilityServiceGetUsageRequest, CapabilityServiceGetUsageResponse], /) -> CapabilityServiceGetUsageResponse:
+    def list_capabilities(self, request: ListCapabilitiesRequest, ctx: RequestContext[ListCapabilitiesRequest, ListCapabilitiesResponse], /) -> ListCapabilitiesResponse:
         """
-        GetUsage returns the runtime counters for a capability:
+        ListCapabilities pages through a tenant's capabilities, each with its
+        disposition: every one of them, or those of a principal kind, a subject
+        and the dispositions asked for. Cursor-paginated. With no tenant_id it
+        pages every tenant's in one order, for a caller spanning tenants.
+        """
+        raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
+
+    def get_capability_usage(self, request: GetCapabilityUsageRequest, ctx: RequestContext[GetCapabilityUsageRequest, GetCapabilityUsageResponse], /) -> GetCapabilityUsageResponse:
+        """
+        GetCapabilityUsage returns the runtime counters for a capability:
         request_count (vs Caveats.max_requests) and spent
         (vs Caveats.max_budget). Returns NOT_FOUND when the
         capability has never been used (no requests, no charges).
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    def lease(self, request: CapabilityServiceLeaseRequest, ctx: RequestContext[CapabilityServiceLeaseRequest, CapabilityServiceLeaseResponse], /) -> CapabilityServiceLeaseResponse:
+    def lease_capability(self, request: LeaseCapabilityRequest, ctx: RequestContext[LeaseCapabilityRequest, LeaseCapabilityResponse], /) -> LeaseCapabilityResponse:
         """
-        Lease holds budget and requests of a capability's chain for it in
+        LeaseCapability holds budget and requests of a capability's chain for it in
         advance, so its charges and bumps, and those of the capabilities
         delegated from it, lock its own counters rather than every ancestor's
         and the tenant's. Asked again while the lease is open, it settles that
@@ -940,7 +925,7 @@ class CapabilityServiceSync(Protocol):
         opens a new one under a new id, holding what the old one had left plus
         this request.
 
-        Gated as Issue, or, for a caller presenting a capability, by that
+        Gated as IssueCapability, or, for a caller presenting a capability, by that
         capability alone: one holding the share op leases for itself or for a
         capability delegated from it, as an orchestrator hands its sub-agents
         budget. GetLease and SettleLease are gated the same way.
@@ -952,21 +937,21 @@ class CapabilityServiceSync(Protocol):
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    def get_lease(self, request: CapabilityServiceGetLeaseRequest, ctx: RequestContext[CapabilityServiceGetLeaseRequest, CapabilityServiceGetLeaseResponse], /) -> CapabilityServiceGetLeaseResponse:
+    def get_lease(self, request: GetLeaseRequest, ctx: RequestContext[GetLeaseRequest, GetLeaseResponse], /) -> GetLeaseResponse:
         """
         GetLease returns the lease a capability holds, open or expired and not
         yet settled. NOT_FOUND when it holds none.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    def settle_lease(self, request: CapabilityServiceSettleLeaseRequest, ctx: RequestContext[CapabilityServiceSettleLeaseRequest, CapabilityServiceSettleLeaseResponse], /) -> CapabilityServiceSettleLeaseResponse:
+    def settle_lease(self, request: SettleLeaseRequest, ctx: RequestContext[SettleLeaseRequest, SettleLeaseResponse], /) -> SettleLeaseResponse:
         """
         SettleLease ends a capability's lease: what it spent is charged to every
         ancestor and the tenant, the rest released. NOT_FOUND when it holds none.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    def list_operation_grants(self, request: CapabilityServiceListOperationGrantsRequest, ctx: RequestContext[CapabilityServiceListOperationGrantsRequest, CapabilityServiceListOperationGrantsResponse], /) -> CapabilityServiceListOperationGrantsResponse:
+    def list_operation_grants(self, request: ListOperationGrantsRequest, ctx: RequestContext[ListOperationGrantsRequest, ListOperationGrantsResponse], /) -> ListOperationGrantsResponse:
         """
         ListOperationGrants returns, for each capability operation, what it
         unlocks in the capability's own tenant with no tenant policy (ADR-0038),
@@ -976,11 +961,11 @@ class CapabilityServiceSync(Protocol):
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    def get_defaults(self, request: CapabilityServiceGetDefaultsRequest, ctx: RequestContext[CapabilityServiceGetDefaultsRequest, CapabilityServiceGetDefaultsResponse], /) -> CapabilityServiceGetDefaultsResponse:
+    def get_capability_defaults(self, request: GetCapabilityDefaultsRequest, ctx: RequestContext[GetCapabilityDefaultsRequest, GetCapabilityDefaultsResponse], /) -> GetCapabilityDefaultsResponse:
         """
-        GetDefaults returns what Issue gives a request that leaves a setting
-        out: the lifetime of one naming no ttl_seconds. The same for every
-        caller; it reads no tenant.
+        GetCapabilityDefaults returns what IssueCapability gives a request that
+        leaves a setting out: the lifetime of one naming no ttl_seconds. The same
+        for every caller; it reads no tenant.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -1012,45 +997,45 @@ class CapabilityServiceWSGIApplication(ConnectWSGIApplication[CapabilityServiceS
 
     def _build_endpoints(self, service: CapabilityServiceSync) -> Mapping[str, EndpointSync]:
         return {
-            "/paladin.admin.v1.CapabilityService/Issue": EndpointSync.unary(
+            "/paladin.admin.v1.CapabilityService/IssueCapability": EndpointSync.unary(
                 method=MethodInfo(
-                    name="Issue",
+                    name="IssueCapability",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceIssueRequest,
-                    output=CapabilityServiceIssueResponse,
+                    input=IssueCapabilityRequest,
+                    output=IssueCapabilityResponse,
                     idempotency_level=IdempotencyLevel.UNKNOWN,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.issue,
+                function=service.issue_capability,
             ),
-            "/paladin.admin.v1.CapabilityService/Delegate": EndpointSync.unary(
+            "/paladin.admin.v1.CapabilityService/DelegateCapability": EndpointSync.unary(
                 method=MethodInfo(
-                    name="Delegate",
+                    name="DelegateCapability",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceDelegateRequest,
-                    output=CapabilityServiceIssueResponse,
+                    input=DelegateCapabilityRequest,
+                    output=IssueCapabilityResponse,
                     idempotency_level=IdempotencyLevel.UNKNOWN,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.delegate,
+                function=service.delegate_capability,
             ),
-            "/paladin.admin.v1.CapabilityService/Revoke": EndpointSync.unary(
+            "/paladin.admin.v1.CapabilityService/RevokeCapability": EndpointSync.unary(
                 method=MethodInfo(
-                    name="Revoke",
+                    name="RevokeCapability",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceRevokeRequest,
-                    output=CapabilityServiceRevokeResponse,
+                    input=RevokeCapabilityRequest,
+                    output=RevokeCapabilityResponse,
                     idempotency_level=IdempotencyLevel.IDEMPOTENT,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.revoke,
+                function=service.revoke_capability,
             ),
             "/paladin.admin.v1.CapabilityService/RevokeRun": EndpointSync.unary(
                 method=MethodInfo(
                     name="RevokeRun",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceRevokeRunRequest,
-                    output=CapabilityServiceRevokeRunResponse,
+                    input=RevokeRunRequest,
+                    output=RevokeRunResponse,
                     idempotency_level=IdempotencyLevel.IDEMPOTENT,
                     stream_type=StreamType.UNARY,
                 ),
@@ -1060,8 +1045,8 @@ class CapabilityServiceWSGIApplication(ConnectWSGIApplication[CapabilityServiceS
                 method=MethodInfo(
                     name="RevokeBiscuit",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceRevokeBiscuitRequest,
-                    output=CapabilityServiceRevokeBiscuitResponse,
+                    input=RevokeBiscuitRequest,
+                    output=RevokeBiscuitResponse,
                     idempotency_level=IdempotencyLevel.IDEMPOTENT,
                     stream_type=StreamType.UNARY,
                 ),
@@ -1071,63 +1056,63 @@ class CapabilityServiceWSGIApplication(ConnectWSGIApplication[CapabilityServiceS
                 method=MethodInfo(
                     name="GetBiscuitUsage",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceGetBiscuitUsageRequest,
-                    output=CapabilityServiceGetBiscuitUsageResponse,
+                    input=GetBiscuitUsageRequest,
+                    output=GetBiscuitUsageResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
                 function=service.get_biscuit_usage,
             ),
-            "/paladin.admin.v1.CapabilityService/Get": EndpointSync.unary(
+            "/paladin.admin.v1.CapabilityService/GetCapability": EndpointSync.unary(
                 method=MethodInfo(
-                    name="Get",
+                    name="GetCapability",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceGetRequest,
-                    output=CapabilityServiceGetResponse,
+                    input=GetCapabilityRequest,
+                    output=GetCapabilityResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.get,
+                function=service.get_capability,
             ),
-            "/paladin.admin.v1.CapabilityService/List": EndpointSync.unary(
+            "/paladin.admin.v1.CapabilityService/ListCapabilities": EndpointSync.unary(
                 method=MethodInfo(
-                    name="List",
+                    name="ListCapabilities",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceListRequest,
-                    output=CapabilityServiceListResponse,
+                    input=ListCapabilitiesRequest,
+                    output=ListCapabilitiesResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.list,
+                function=service.list_capabilities,
             ),
-            "/paladin.admin.v1.CapabilityService/GetUsage": EndpointSync.unary(
+            "/paladin.admin.v1.CapabilityService/GetCapabilityUsage": EndpointSync.unary(
                 method=MethodInfo(
-                    name="GetUsage",
+                    name="GetCapabilityUsage",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceGetUsageRequest,
-                    output=CapabilityServiceGetUsageResponse,
+                    input=GetCapabilityUsageRequest,
+                    output=GetCapabilityUsageResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.get_usage,
+                function=service.get_capability_usage,
             ),
-            "/paladin.admin.v1.CapabilityService/Lease": EndpointSync.unary(
+            "/paladin.admin.v1.CapabilityService/LeaseCapability": EndpointSync.unary(
                 method=MethodInfo(
-                    name="Lease",
+                    name="LeaseCapability",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceLeaseRequest,
-                    output=CapabilityServiceLeaseResponse,
+                    input=LeaseCapabilityRequest,
+                    output=LeaseCapabilityResponse,
                     idempotency_level=IdempotencyLevel.UNKNOWN,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.lease,
+                function=service.lease_capability,
             ),
             "/paladin.admin.v1.CapabilityService/GetLease": EndpointSync.unary(
                 method=MethodInfo(
                     name="GetLease",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceGetLeaseRequest,
-                    output=CapabilityServiceGetLeaseResponse,
+                    input=GetLeaseRequest,
+                    output=GetLeaseResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
@@ -1137,8 +1122,8 @@ class CapabilityServiceWSGIApplication(ConnectWSGIApplication[CapabilityServiceS
                 method=MethodInfo(
                     name="SettleLease",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceSettleLeaseRequest,
-                    output=CapabilityServiceSettleLeaseResponse,
+                    input=SettleLeaseRequest,
+                    output=SettleLeaseResponse,
                     idempotency_level=IdempotencyLevel.UNKNOWN,
                     stream_type=StreamType.UNARY,
                 ),
@@ -1148,23 +1133,23 @@ class CapabilityServiceWSGIApplication(ConnectWSGIApplication[CapabilityServiceS
                 method=MethodInfo(
                     name="ListOperationGrants",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceListOperationGrantsRequest,
-                    output=CapabilityServiceListOperationGrantsResponse,
+                    input=ListOperationGrantsRequest,
+                    output=ListOperationGrantsResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
                 function=service.list_operation_grants,
             ),
-            "/paladin.admin.v1.CapabilityService/GetDefaults": EndpointSync.unary(
+            "/paladin.admin.v1.CapabilityService/GetCapabilityDefaults": EndpointSync.unary(
                 method=MethodInfo(
-                    name="GetDefaults",
+                    name="GetCapabilityDefaults",
                     service_name="paladin.admin.v1.CapabilityService",
-                    input=CapabilityServiceGetDefaultsRequest,
-                    output=CapabilityServiceGetDefaultsResponse,
+                    input=GetCapabilityDefaultsRequest,
+                    output=GetCapabilityDefaultsResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.get_defaults,
+                function=service.get_capability_defaults,
             ),
         }
 
@@ -1180,12 +1165,6 @@ class CapabilityServiceClientSync(ConnectClientSync):
     presented by callers to data / admin / mcp planes. The interceptor
     verifies signature + audience + expiry + revocation locally — no
     per-request RPC to this service.
-
-    Naming: request / response types use the `CapabilityService<Method>`
-    prefix because the bare RPC verbs (Issue / Revoke / List) collide
-    with other admin services in the same proto package. The verbose
-    prefix is what buf STANDARD lint requires when method names alone
-    aren't unique.
     """
     def __init__(
         self,
@@ -1211,15 +1190,15 @@ class CapabilityServiceClientSync(ConnectClientSync):
             interceptors=interceptors,
             http_client=http_client,
         )
-    def issue(
+    def issue_capability(
         self,
-        request: CapabilityServiceIssueRequest,
+        request: IssueCapabilityRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
-    ) -> CapabilityServiceIssueResponse:
+    ) -> IssueCapabilityResponse:
         """
-        Issue mints a top-level capability for a principal. Caller is
+        IssueCapability mints a top-level capability for a principal. Caller is
         platform-admin or a delegating service. Returns the typed
         capability metadata plus the compact JWT in `token`.
 
@@ -1232,53 +1211,53 @@ class CapabilityServiceClientSync(ConnectClientSync):
         return self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="Issue",
+                name="IssueCapability",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceIssueRequest,
-                output=CapabilityServiceIssueResponse,
+                input=IssueCapabilityRequest,
+                output=IssueCapabilityResponse,
                 idempotency_level=IdempotencyLevel.UNKNOWN,
                 stream_type=StreamType.UNARY,
             ),
             headers=headers,
             timeout_ms=timeout_ms,
         )
-    def delegate(
+    def delegate_capability(
         self,
-        request: CapabilityServiceDelegateRequest,
+        request: DelegateCapabilityRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
-    ) -> CapabilityServiceIssueResponse:
+    ) -> IssueCapabilityResponse:
         """
-        Delegate issues a strictly-narrower child capability under a
+        DelegateCapability issues a strictly-narrower child capability under a
         parent the caller already holds. Narrowing is enforced at issuance:
         widening attempts fail before any token is emitted.
 
-        Errors as Issue's, plus PERMISSION_DENIED for a child wider than its
-        parent and FAILED_PRECONDITION for a parent revoked or expired.
+        Errors as IssueCapability's, plus PERMISSION_DENIED for a child wider
+        than its parent and FAILED_PRECONDITION for a parent revoked or expired.
         """
         return self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="Delegate",
+                name="DelegateCapability",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceDelegateRequest,
-                output=CapabilityServiceIssueResponse,
+                input=DelegateCapabilityRequest,
+                output=IssueCapabilityResponse,
                 idempotency_level=IdempotencyLevel.UNKNOWN,
                 stream_type=StreamType.UNARY,
             ),
             headers=headers,
             timeout_ms=timeout_ms,
         )
-    def revoke(
+    def revoke_capability(
         self,
-        request: CapabilityServiceRevokeRequest,
+        request: RevokeCapabilityRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
-    ) -> CapabilityServiceRevokeResponse:
+    ) -> RevokeCapabilityResponse:
         """
-        Revoke adds the supplied capability ID to the revocation list.
+        RevokeCapability adds the supplied capability ID to the revocation list.
         CascadeChildren=true revokes every descendant in the delegation
         tree. Idempotent — re-revoking a revoked capability is a no-op, and the
         response says so, with the entry that stands.
@@ -1286,10 +1265,10 @@ class CapabilityServiceClientSync(ConnectClientSync):
         return self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="Revoke",
+                name="RevokeCapability",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceRevokeRequest,
-                output=CapabilityServiceRevokeResponse,
+                input=RevokeCapabilityRequest,
+                output=RevokeCapabilityResponse,
                 idempotency_level=IdempotencyLevel.IDEMPOTENT,
                 stream_type=StreamType.UNARY,
             ),
@@ -1298,11 +1277,11 @@ class CapabilityServiceClientSync(ConnectClientSync):
         )
     def revoke_run(
         self,
-        request: CapabilityServiceRevokeRunRequest,
+        request: RevokeRunRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
-    ) -> CapabilityServiceRevokeRunResponse:
+    ) -> RevokeRunResponse:
         """
         RevokeRun revokes every capability of one agent run in a tenant — the
         run's own, and through them those delegated from them — and releases
@@ -1314,8 +1293,8 @@ class CapabilityServiceClientSync(ConnectClientSync):
             method=MethodInfo(
                 name="RevokeRun",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceRevokeRunRequest,
-                output=CapabilityServiceRevokeRunResponse,
+                input=RevokeRunRequest,
+                output=RevokeRunResponse,
                 idempotency_level=IdempotencyLevel.IDEMPOTENT,
                 stream_type=StreamType.UNARY,
             ),
@@ -1324,11 +1303,11 @@ class CapabilityServiceClientSync(ConnectClientSync):
         )
     def revoke_biscuit(
         self,
-        request: CapabilityServiceRevokeBiscuitRequest,
+        request: RevokeBiscuitRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
-    ) -> CapabilityServiceRevokeBiscuitResponse:
+    ) -> RevokeBiscuitResponse:
         """
         RevokeBiscuit revokes one copy of a capability's Biscuit: the copy
         `token` is, and every copy attenuated from it. The capability, the copy
@@ -1340,8 +1319,8 @@ class CapabilityServiceClientSync(ConnectClientSync):
             method=MethodInfo(
                 name="RevokeBiscuit",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceRevokeBiscuitRequest,
-                output=CapabilityServiceRevokeBiscuitResponse,
+                input=RevokeBiscuitRequest,
+                output=RevokeBiscuitResponse,
                 idempotency_level=IdempotencyLevel.IDEMPOTENT,
                 stream_type=StreamType.UNARY,
             ),
@@ -1350,12 +1329,12 @@ class CapabilityServiceClientSync(ConnectClientSync):
         )
     def get_biscuit_usage(
         self,
-        request: CapabilityServiceGetBiscuitUsageRequest,
+        request: GetBiscuitUsageRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> CapabilityServiceGetBiscuitUsageResponse:
+    ) -> GetBiscuitUsageResponse:
         """
         GetBiscuitUsage returns the limits in force on one copy of a
         capability's Biscuit — its own and those of the copies it was attenuated
@@ -1367,8 +1346,8 @@ class CapabilityServiceClientSync(ConnectClientSync):
             method=MethodInfo(
                 name="GetBiscuitUsage",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceGetBiscuitUsageRequest,
-                output=CapabilityServiceGetBiscuitUsageResponse,
+                input=GetBiscuitUsageRequest,
+                output=GetBiscuitUsageResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),
@@ -1376,26 +1355,27 @@ class CapabilityServiceClientSync(ConnectClientSync):
             timeout_ms=timeout_ms,
             use_get=use_get,
         )
-    def get(
+    def get_capability(
         self,
-        request: CapabilityServiceGetRequest,
+        request: GetCapabilityRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> CapabilityServiceGetResponse:
+    ) -> GetCapabilityResponse:
         """
-        Get returns one capability as it is on record: the capability with its
-        disposition, who asked for it, and its own revocation if it has one.
-        NOT_FOUND when no capability has the id, or the caller cannot see it.
+        GetCapability returns one capability as it is on record: the capability
+        with its disposition, who asked for it, and its own revocation if it has
+        one. NOT_FOUND when no capability has the id, or the caller cannot see
+        it.
         """
         return self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="Get",
+                name="GetCapability",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceGetRequest,
-                output=CapabilityServiceGetResponse,
+                input=GetCapabilityRequest,
+                output=GetCapabilityResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),
@@ -1403,27 +1383,27 @@ class CapabilityServiceClientSync(ConnectClientSync):
             timeout_ms=timeout_ms,
             use_get=use_get,
         )
-    def list(
+    def list_capabilities(
         self,
-        request: CapabilityServiceListRequest,
+        request: ListCapabilitiesRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> CapabilityServiceListResponse:
+    ) -> ListCapabilitiesResponse:
         """
-        List pages through a tenant's capabilities, each with its disposition:
-        every one of them, or those of a principal kind, a subject and the
-        dispositions asked for. Cursor-paginated. With no tenant_id it pages
-        every tenant's in one order, for a caller spanning tenants.
+        ListCapabilities pages through a tenant's capabilities, each with its
+        disposition: every one of them, or those of a principal kind, a subject
+        and the dispositions asked for. Cursor-paginated. With no tenant_id it
+        pages every tenant's in one order, for a caller spanning tenants.
         """
         return self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="List",
+                name="ListCapabilities",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceListRequest,
-                output=CapabilityServiceListResponse,
+                input=ListCapabilitiesRequest,
+                output=ListCapabilitiesResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),
@@ -1431,16 +1411,16 @@ class CapabilityServiceClientSync(ConnectClientSync):
             timeout_ms=timeout_ms,
             use_get=use_get,
         )
-    def get_usage(
+    def get_capability_usage(
         self,
-        request: CapabilityServiceGetUsageRequest,
+        request: GetCapabilityUsageRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> CapabilityServiceGetUsageResponse:
+    ) -> GetCapabilityUsageResponse:
         """
-        GetUsage returns the runtime counters for a capability:
+        GetCapabilityUsage returns the runtime counters for a capability:
         request_count (vs Caveats.max_requests) and spent
         (vs Caveats.max_budget). Returns NOT_FOUND when the
         capability has never been used (no requests, no charges).
@@ -1448,10 +1428,10 @@ class CapabilityServiceClientSync(ConnectClientSync):
         return self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="GetUsage",
+                name="GetCapabilityUsage",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceGetUsageRequest,
-                output=CapabilityServiceGetUsageResponse,
+                input=GetCapabilityUsageRequest,
+                output=GetCapabilityUsageResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),
@@ -1459,15 +1439,15 @@ class CapabilityServiceClientSync(ConnectClientSync):
             timeout_ms=timeout_ms,
             use_get=use_get,
         )
-    def lease(
+    def lease_capability(
         self,
-        request: CapabilityServiceLeaseRequest,
+        request: LeaseCapabilityRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
-    ) -> CapabilityServiceLeaseResponse:
+    ) -> LeaseCapabilityResponse:
         """
-        Lease holds budget and requests of a capability's chain for it in
+        LeaseCapability holds budget and requests of a capability's chain for it in
         advance, so its charges and bumps, and those of the capabilities
         delegated from it, lock its own counters rather than every ancestor's
         and the tenant's. Asked again while the lease is open, it settles that
@@ -1475,7 +1455,7 @@ class CapabilityServiceClientSync(ConnectClientSync):
         opens a new one under a new id, holding what the old one had left plus
         this request.
 
-        Gated as Issue, or, for a caller presenting a capability, by that
+        Gated as IssueCapability, or, for a caller presenting a capability, by that
         capability alone: one holding the share op leases for itself or for a
         capability delegated from it, as an orchestrator hands its sub-agents
         budget. GetLease and SettleLease are gated the same way.
@@ -1488,10 +1468,10 @@ class CapabilityServiceClientSync(ConnectClientSync):
         return self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="Lease",
+                name="LeaseCapability",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceLeaseRequest,
-                output=CapabilityServiceLeaseResponse,
+                input=LeaseCapabilityRequest,
+                output=LeaseCapabilityResponse,
                 idempotency_level=IdempotencyLevel.UNKNOWN,
                 stream_type=StreamType.UNARY,
             ),
@@ -1500,12 +1480,12 @@ class CapabilityServiceClientSync(ConnectClientSync):
         )
     def get_lease(
         self,
-        request: CapabilityServiceGetLeaseRequest,
+        request: GetLeaseRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> CapabilityServiceGetLeaseResponse:
+    ) -> GetLeaseResponse:
         """
         GetLease returns the lease a capability holds, open or expired and not
         yet settled. NOT_FOUND when it holds none.
@@ -1515,8 +1495,8 @@ class CapabilityServiceClientSync(ConnectClientSync):
             method=MethodInfo(
                 name="GetLease",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceGetLeaseRequest,
-                output=CapabilityServiceGetLeaseResponse,
+                input=GetLeaseRequest,
+                output=GetLeaseResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),
@@ -1526,11 +1506,11 @@ class CapabilityServiceClientSync(ConnectClientSync):
         )
     def settle_lease(
         self,
-        request: CapabilityServiceSettleLeaseRequest,
+        request: SettleLeaseRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
-    ) -> CapabilityServiceSettleLeaseResponse:
+    ) -> SettleLeaseResponse:
         """
         SettleLease ends a capability's lease: what it spent is charged to every
         ancestor and the tenant, the rest released. NOT_FOUND when it holds none.
@@ -1540,8 +1520,8 @@ class CapabilityServiceClientSync(ConnectClientSync):
             method=MethodInfo(
                 name="SettleLease",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceSettleLeaseRequest,
-                output=CapabilityServiceSettleLeaseResponse,
+                input=SettleLeaseRequest,
+                output=SettleLeaseResponse,
                 idempotency_level=IdempotencyLevel.UNKNOWN,
                 stream_type=StreamType.UNARY,
             ),
@@ -1550,12 +1530,12 @@ class CapabilityServiceClientSync(ConnectClientSync):
         )
     def list_operation_grants(
         self,
-        request: CapabilityServiceListOperationGrantsRequest,
+        request: ListOperationGrantsRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> CapabilityServiceListOperationGrantsResponse:
+    ) -> ListOperationGrantsResponse:
         """
         ListOperationGrants returns, for each capability operation, what it
         unlocks in the capability's own tenant with no tenant policy (ADR-0038),
@@ -1568,8 +1548,8 @@ class CapabilityServiceClientSync(ConnectClientSync):
             method=MethodInfo(
                 name="ListOperationGrants",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceListOperationGrantsRequest,
-                output=CapabilityServiceListOperationGrantsResponse,
+                input=ListOperationGrantsRequest,
+                output=ListOperationGrantsResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),
@@ -1577,26 +1557,26 @@ class CapabilityServiceClientSync(ConnectClientSync):
             timeout_ms=timeout_ms,
             use_get=use_get,
         )
-    def get_defaults(
+    def get_capability_defaults(
         self,
-        request: CapabilityServiceGetDefaultsRequest,
+        request: GetCapabilityDefaultsRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> CapabilityServiceGetDefaultsResponse:
+    ) -> GetCapabilityDefaultsResponse:
         """
-        GetDefaults returns what Issue gives a request that leaves a setting
-        out: the lifetime of one naming no ttl_seconds. The same for every
-        caller; it reads no tenant.
+        GetCapabilityDefaults returns what IssueCapability gives a request that
+        leaves a setting out: the lifetime of one naming no ttl_seconds. The same
+        for every caller; it reads no tenant.
         """
         return self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="GetDefaults",
+                name="GetCapabilityDefaults",
                 service_name="paladin.admin.v1.CapabilityService",
-                input=CapabilityServiceGetDefaultsRequest,
-                output=CapabilityServiceGetDefaultsResponse,
+                input=GetCapabilityDefaultsRequest,
+                output=GetCapabilityDefaultsResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),

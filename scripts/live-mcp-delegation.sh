@@ -467,7 +467,7 @@ exchange() {
 # session_capabilities <session>: the capabilities the list finds under the
 # OAuth session, in every disposition.
 session_capabilities() {
-    admin_rpc CapabilityService/List "$(jq -cn --arg t "$tenant" --arg s "$1" --argjson d "$EVERY_DISPOSITION" \
+    admin_rpc CapabilityService/ListCapabilities "$(jq -cn --arg t "$tenant" --arg s "$1" --argjson d "$EVERY_DISPOSITION" \
         '{tenantId:$t,session:$s,dispositions:$d}')" | jq -c '.capabilities // []'
 }
 # user_capabilities [grant]: the capabilities the IAM plane lists as acting
@@ -479,7 +479,7 @@ user_capabilities() {
 # platform_capabilities: the newest page of every tenant's capabilities, as
 # the platform's index lists them.
 platform_capabilities() {
-    admin_rpc CapabilityService/List "$(jq -cn --argjson d "$EVERY_DISPOSITION" --argjson n "$PLATFORM_PAGE_SIZE" \
+    admin_rpc CapabilityService/ListCapabilities "$(jq -cn --argjson d "$EVERY_DISPOSITION" --argjson n "$PLATFORM_PAGE_SIZE" \
         '{dispositions:$d,sortOrder:"SORT_ORDER_DESC",pageSize:$n}')" | jq -c '.capabilities // []'
 }
 # disposition_in_session <session> <capability>: the capability's disposition
@@ -505,7 +505,7 @@ money_nanos="def nanos: ((.units // \"0\") | tonumber) * $NANOS_PER_UNIT + (.nan
 # nanos, as the admin plane reports it: nothing when the tenant has no budget.
 budget_reserved() {
     local r
-    r=$(admin_rpc TenantBudgetService/Get "$(jq -cn --arg t "$tenant" '{tenantId:$t}')")
+    r=$(admin_rpc TenantBudgetService/GetTenantBudget "$(jq -cn --arg t "$tenant" '{tenantId:$t}')")
     jq -r "$money_nanos"' if .code == "not_found" then 0 elif .code then error(.message) else (.budget.reserved // {} | nanos) end' <<<"$r" ||
         echo "$r"
 }
@@ -609,7 +609,7 @@ expect "the IAM plane logs the release" "no '$BULK_REVOKED_MSG' line for session
     ".session == \"$reader_session\" and .capabilities_revoked >= 1 and .holds_released >= 1"
 
 # ── an operator revokes one capability ──────────────────────────────────────
-r=$(admin_write CapabilityService/Issue "$(jq -cn --arg t "$tenant" --arg s "$SINGLE_SUBJECT" \
+r=$(admin_write CapabilityService/IssueCapability "$(jq -cn --arg t "$tenant" --arg s "$SINGLE_SUBJECT" \
     --arg a "$SINGLE_AGENT_TYPE" --arg aud "$EXCHANGE_AUDIENCE" --arg op "$HOLD_OP" --argjson ttl "$SINGLE_TTL_SECONDS" \
     '{subject:{kind:"PRINCIPAL_KIND_AGENT",tenantId:$t,subject:$s,agentType:$a},audience:[$aud],
       caveats:{ops:[$op],unlimitedRequests:true,unlimitedBudget:{}},ttlSeconds:$ttl}')")
@@ -620,7 +620,7 @@ hold=$(uuidgen | tr '[:upper:]' '[:lower:]')
 open_hold "$single" "$hold"
 expect_held "$single" "$hold"
 since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-r=$(admin_write CapabilityService/Revoke "$(jq -cn --arg c "$single" '{id:$c, reason:"live check"}')")
+r=$(admin_write CapabilityService/RevokeCapability "$(jq -cn --arg c "$single" '{id:$c, reason:"live check"}')")
 expect "an operator revokes the capability" "$r" test "$(jq -r '.code // "ok"' <<<"$r")" = ok
 expect_released "$single"
 expect "the admin plane logs the release" "no '$CAPABILITY_RELEASED_MSG' line for capability $single" \

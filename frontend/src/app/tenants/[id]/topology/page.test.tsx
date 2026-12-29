@@ -59,7 +59,7 @@ vi.mock("@/lib/connect/client", () => ({
     })),
   },
   capabilityClient: {
-    list: vi.fn(async () => {
+    listCapabilities: vi.fn(async () => {
       if (h.capabilitiesError) throw h.capabilitiesError;
       return {
         capabilities: [

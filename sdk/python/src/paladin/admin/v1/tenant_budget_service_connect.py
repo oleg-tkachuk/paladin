@@ -23,7 +23,7 @@ from connectrpc.server import ConnectASGIApplication, ConnectWSGIApplication, DE
 from protobuf import DescService
 from pyqwest import Client, SyncClient
 
-from .tenant_budget_service_pb2 import DESCRIPTOR, TenantBudgetServiceGetRequest, TenantBudgetServiceGetResponse, TenantBudgetServiceListReservationsRequest, TenantBudgetServiceListReservationsResponse, TenantBudgetServiceSetRequest, TenantBudgetServiceSetResponse, TenantBudgetServiceSummarizeRequest, TenantBudgetServiceSummarizeResponse
+from .tenant_budget_service_pb2 import DESCRIPTOR, GetTenantBudgetRequest, GetTenantBudgetResponse, ListReservationsRequest, ListReservationsResponse, SetTenantBudgetRequest, SetTenantBudgetResponse, SummarizeTenantBudgetsRequest, SummarizeTenantBudgetsResponse
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Iterable, Mapping
@@ -46,33 +46,29 @@ class TenantBudgetService(Protocol):
     `001_initial_schema.sql`). Distinct from QuotaService — quotas are bytes /
     object counts; budgets are capability-spend dollars.
 
-    Naming: methods carry the `TenantBudgetService` prefix on their
-    request types to satisfy buf STANDARD lint when bare verbs (Get /
-    Set / Reset) collide with other admin services.
-
     Authorization: platform-admin / tenant-admin only. The capability
     path that emits charges goes through the regular Cedar gate; this
     service is the operator surface for setting / inspecting the cap.
     """
-    async def get(self, request: TenantBudgetServiceGetRequest, ctx: RequestContext[TenantBudgetServiceGetRequest, TenantBudgetServiceGetResponse], /) -> TenantBudgetServiceGetResponse:
+    async def get_tenant_budget(self, request: GetTenantBudgetRequest, ctx: RequestContext[GetTenantBudgetRequest, GetTenantBudgetResponse], /) -> GetTenantBudgetResponse:
         """
-        Get returns the current snapshot for a tenant. Returns NOT_FOUND
-        when the tenant has never had a budget configured AND has never
+        GetTenantBudget returns the current snapshot for a tenant. Returns
+        NOT_FOUND when the tenant has never had a budget configured AND has never
         been charged — distinct from "configured but unlimited" (cap=0).
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    async def set(self, request: TenantBudgetServiceSetRequest, ctx: RequestContext[TenantBudgetServiceSetRequest, TenantBudgetServiceSetResponse], /) -> TenantBudgetServiceSetResponse:
+    async def set_tenant_budget(self, request: SetTenantBudgetRequest, ctx: RequestContext[SetTenantBudgetRequest, SetTenantBudgetResponse], /) -> SetTenantBudgetResponse:
         """
-        Set upserts the cap. ResetSpend=true rolls the accounting period
-        and zeros spent_usd (typical: monthly billing close). false
+        SetTenantBudget upserts the cap. ResetSpend=true rolls the accounting
+        period and zeros spent_usd (typical: monthly billing close). false
         adjusts the cap mid-cycle without affecting accumulated spend.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    async def summarize(self, request: TenantBudgetServiceSummarizeRequest, ctx: RequestContext[TenantBudgetServiceSummarizeRequest, TenantBudgetServiceSummarizeResponse], /) -> TenantBudgetServiceSummarizeResponse:
+    async def summarize_tenant_budgets(self, request: SummarizeTenantBudgetsRequest, ctx: RequestContext[SummarizeTenantBudgetsRequest, SummarizeTenantBudgetsResponse], /) -> SummarizeTenantBudgetsResponse:
         """
-        Summarize returns every tenant's budget snapshot joined with
+        SummarizeTenantBudgets returns every tenant's budget snapshot joined with
         tenant identity (slug, display_name) + a derived utilisation
         percent. Drives the cross-tenant dashboard widget that surfaces
         tenants approaching caps. Platform-admin only.
@@ -82,7 +78,7 @@ class TenantBudgetService(Protocol):
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    async def list_reservations(self, request: TenantBudgetServiceListReservationsRequest, ctx: RequestContext[TenantBudgetServiceListReservationsRequest, TenantBudgetServiceListReservationsResponse], /) -> TenantBudgetServiceListReservationsResponse:
+    async def list_reservations(self, request: ListReservationsRequest, ctx: RequestContext[ListReservationsRequest, ListReservationsResponse], /) -> ListReservationsResponse:
         """
         ListReservations pages through the holds that make up a tenant's
         reserved amount: each a metered request's cost set aside until it
@@ -125,45 +121,45 @@ class TenantBudgetServiceASGIApplication(ConnectASGIApplication[TenantBudgetServ
 
     def _build_endpoints(self, service: TenantBudgetService) -> Mapping[str, Endpoint]:
         return {
-            "/paladin.admin.v1.TenantBudgetService/Get": Endpoint.unary(
+            "/paladin.admin.v1.TenantBudgetService/GetTenantBudget": Endpoint.unary(
                 method=MethodInfo(
-                    name="Get",
+                    name="GetTenantBudget",
                     service_name="paladin.admin.v1.TenantBudgetService",
-                    input=TenantBudgetServiceGetRequest,
-                    output=TenantBudgetServiceGetResponse,
+                    input=GetTenantBudgetRequest,
+                    output=GetTenantBudgetResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.get,
+                function=service.get_tenant_budget,
             ),
-            "/paladin.admin.v1.TenantBudgetService/Set": Endpoint.unary(
+            "/paladin.admin.v1.TenantBudgetService/SetTenantBudget": Endpoint.unary(
                 method=MethodInfo(
-                    name="Set",
+                    name="SetTenantBudget",
                     service_name="paladin.admin.v1.TenantBudgetService",
-                    input=TenantBudgetServiceSetRequest,
-                    output=TenantBudgetServiceSetResponse,
+                    input=SetTenantBudgetRequest,
+                    output=SetTenantBudgetResponse,
                     idempotency_level=IdempotencyLevel.IDEMPOTENT,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.set,
+                function=service.set_tenant_budget,
             ),
-            "/paladin.admin.v1.TenantBudgetService/Summarize": Endpoint.unary(
+            "/paladin.admin.v1.TenantBudgetService/SummarizeTenantBudgets": Endpoint.unary(
                 method=MethodInfo(
-                    name="Summarize",
+                    name="SummarizeTenantBudgets",
                     service_name="paladin.admin.v1.TenantBudgetService",
-                    input=TenantBudgetServiceSummarizeRequest,
-                    output=TenantBudgetServiceSummarizeResponse,
+                    input=SummarizeTenantBudgetsRequest,
+                    output=SummarizeTenantBudgetsResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.summarize,
+                function=service.summarize_tenant_budgets,
             ),
             "/paladin.admin.v1.TenantBudgetService/ListReservations": Endpoint.unary(
                 method=MethodInfo(
                     name="ListReservations",
                     service_name="paladin.admin.v1.TenantBudgetService",
-                    input=TenantBudgetServiceListReservationsRequest,
-                    output=TenantBudgetServiceListReservationsResponse,
+                    input=ListReservationsRequest,
+                    output=ListReservationsResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
@@ -178,10 +174,6 @@ class TenantBudgetServiceClient(ConnectClient):
     for the capability subsystem (cfg.Capability.* + `tenant_budgets` in
     `001_initial_schema.sql`). Distinct from QuotaService — quotas are bytes /
     object counts; budgets are capability-spend dollars.
-
-    Naming: methods carry the `TenantBudgetService` prefix on their
-    request types to satisfy buf STANDARD lint when bare verbs (Get /
-    Set / Reset) collide with other admin services.
 
     Authorization: platform-admin / tenant-admin only. The capability
     path that emits charges goes through the regular Cedar gate; this
@@ -211,26 +203,26 @@ class TenantBudgetServiceClient(ConnectClient):
             interceptors=interceptors,
             http_client=http_client,
         )
-    async def get(
+    async def get_tenant_budget(
         self,
-        request: TenantBudgetServiceGetRequest,
+        request: GetTenantBudgetRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> TenantBudgetServiceGetResponse:
+    ) -> GetTenantBudgetResponse:
         """
-        Get returns the current snapshot for a tenant. Returns NOT_FOUND
-        when the tenant has never had a budget configured AND has never
+        GetTenantBudget returns the current snapshot for a tenant. Returns
+        NOT_FOUND when the tenant has never had a budget configured AND has never
         been charged — distinct from "configured but unlimited" (cap=0).
         """
         return await self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="Get",
+                name="GetTenantBudget",
                 service_name="paladin.admin.v1.TenantBudgetService",
-                input=TenantBudgetServiceGetRequest,
-                output=TenantBudgetServiceGetResponse,
+                input=GetTenantBudgetRequest,
+                output=GetTenantBudgetResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),
@@ -238,41 +230,41 @@ class TenantBudgetServiceClient(ConnectClient):
             timeout_ms=timeout_ms,
             use_get=use_get,
         )
-    async def set(
+    async def set_tenant_budget(
         self,
-        request: TenantBudgetServiceSetRequest,
+        request: SetTenantBudgetRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
-    ) -> TenantBudgetServiceSetResponse:
+    ) -> SetTenantBudgetResponse:
         """
-        Set upserts the cap. ResetSpend=true rolls the accounting period
-        and zeros spent_usd (typical: monthly billing close). false
+        SetTenantBudget upserts the cap. ResetSpend=true rolls the accounting
+        period and zeros spent_usd (typical: monthly billing close). false
         adjusts the cap mid-cycle without affecting accumulated spend.
         """
         return await self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="Set",
+                name="SetTenantBudget",
                 service_name="paladin.admin.v1.TenantBudgetService",
-                input=TenantBudgetServiceSetRequest,
-                output=TenantBudgetServiceSetResponse,
+                input=SetTenantBudgetRequest,
+                output=SetTenantBudgetResponse,
                 idempotency_level=IdempotencyLevel.IDEMPOTENT,
                 stream_type=StreamType.UNARY,
             ),
             headers=headers,
             timeout_ms=timeout_ms,
         )
-    async def summarize(
+    async def summarize_tenant_budgets(
         self,
-        request: TenantBudgetServiceSummarizeRequest,
+        request: SummarizeTenantBudgetsRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> TenantBudgetServiceSummarizeResponse:
+    ) -> SummarizeTenantBudgetsResponse:
         """
-        Summarize returns every tenant's budget snapshot joined with
+        SummarizeTenantBudgets returns every tenant's budget snapshot joined with
         tenant identity (slug, display_name) + a derived utilisation
         percent. Drives the cross-tenant dashboard widget that surfaces
         tenants approaching caps. Platform-admin only.
@@ -283,10 +275,10 @@ class TenantBudgetServiceClient(ConnectClient):
         return await self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="Summarize",
+                name="SummarizeTenantBudgets",
                 service_name="paladin.admin.v1.TenantBudgetService",
-                input=TenantBudgetServiceSummarizeRequest,
-                output=TenantBudgetServiceSummarizeResponse,
+                input=SummarizeTenantBudgetsRequest,
+                output=SummarizeTenantBudgetsResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),
@@ -296,12 +288,12 @@ class TenantBudgetServiceClient(ConnectClient):
         )
     async def list_reservations(
         self,
-        request: TenantBudgetServiceListReservationsRequest,
+        request: ListReservationsRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> TenantBudgetServiceListReservationsResponse:
+    ) -> ListReservationsResponse:
         """
         ListReservations pages through the holds that make up a tenant's
         reserved amount: each a metered request's cost set aside until it
@@ -313,8 +305,8 @@ class TenantBudgetServiceClient(ConnectClient):
             method=MethodInfo(
                 name="ListReservations",
                 service_name="paladin.admin.v1.TenantBudgetService",
-                input=TenantBudgetServiceListReservationsRequest,
-                output=TenantBudgetServiceListReservationsResponse,
+                input=ListReservationsRequest,
+                output=ListReservationsResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),
@@ -330,33 +322,29 @@ class TenantBudgetServiceSync(Protocol):
     `001_initial_schema.sql`). Distinct from QuotaService — quotas are bytes /
     object counts; budgets are capability-spend dollars.
 
-    Naming: methods carry the `TenantBudgetService` prefix on their
-    request types to satisfy buf STANDARD lint when bare verbs (Get /
-    Set / Reset) collide with other admin services.
-
     Authorization: platform-admin / tenant-admin only. The capability
     path that emits charges goes through the regular Cedar gate; this
     service is the operator surface for setting / inspecting the cap.
     """
-    def get(self, request: TenantBudgetServiceGetRequest, ctx: RequestContext[TenantBudgetServiceGetRequest, TenantBudgetServiceGetResponse], /) -> TenantBudgetServiceGetResponse:
+    def get_tenant_budget(self, request: GetTenantBudgetRequest, ctx: RequestContext[GetTenantBudgetRequest, GetTenantBudgetResponse], /) -> GetTenantBudgetResponse:
         """
-        Get returns the current snapshot for a tenant. Returns NOT_FOUND
-        when the tenant has never had a budget configured AND has never
+        GetTenantBudget returns the current snapshot for a tenant. Returns
+        NOT_FOUND when the tenant has never had a budget configured AND has never
         been charged — distinct from "configured but unlimited" (cap=0).
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    def set(self, request: TenantBudgetServiceSetRequest, ctx: RequestContext[TenantBudgetServiceSetRequest, TenantBudgetServiceSetResponse], /) -> TenantBudgetServiceSetResponse:
+    def set_tenant_budget(self, request: SetTenantBudgetRequest, ctx: RequestContext[SetTenantBudgetRequest, SetTenantBudgetResponse], /) -> SetTenantBudgetResponse:
         """
-        Set upserts the cap. ResetSpend=true rolls the accounting period
-        and zeros spent_usd (typical: monthly billing close). false
+        SetTenantBudget upserts the cap. ResetSpend=true rolls the accounting
+        period and zeros spent_usd (typical: monthly billing close). false
         adjusts the cap mid-cycle without affecting accumulated spend.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    def summarize(self, request: TenantBudgetServiceSummarizeRequest, ctx: RequestContext[TenantBudgetServiceSummarizeRequest, TenantBudgetServiceSummarizeResponse], /) -> TenantBudgetServiceSummarizeResponse:
+    def summarize_tenant_budgets(self, request: SummarizeTenantBudgetsRequest, ctx: RequestContext[SummarizeTenantBudgetsRequest, SummarizeTenantBudgetsResponse], /) -> SummarizeTenantBudgetsResponse:
         """
-        Summarize returns every tenant's budget snapshot joined with
+        SummarizeTenantBudgets returns every tenant's budget snapshot joined with
         tenant identity (slug, display_name) + a derived utilisation
         percent. Drives the cross-tenant dashboard widget that surfaces
         tenants approaching caps. Platform-admin only.
@@ -366,7 +354,7 @@ class TenantBudgetServiceSync(Protocol):
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    def list_reservations(self, request: TenantBudgetServiceListReservationsRequest, ctx: RequestContext[TenantBudgetServiceListReservationsRequest, TenantBudgetServiceListReservationsResponse], /) -> TenantBudgetServiceListReservationsResponse:
+    def list_reservations(self, request: ListReservationsRequest, ctx: RequestContext[ListReservationsRequest, ListReservationsResponse], /) -> ListReservationsResponse:
         """
         ListReservations pages through the holds that make up a tenant's
         reserved amount: each a metered request's cost set aside until it
@@ -403,45 +391,45 @@ class TenantBudgetServiceWSGIApplication(ConnectWSGIApplication[TenantBudgetServ
 
     def _build_endpoints(self, service: TenantBudgetServiceSync) -> Mapping[str, EndpointSync]:
         return {
-            "/paladin.admin.v1.TenantBudgetService/Get": EndpointSync.unary(
+            "/paladin.admin.v1.TenantBudgetService/GetTenantBudget": EndpointSync.unary(
                 method=MethodInfo(
-                    name="Get",
+                    name="GetTenantBudget",
                     service_name="paladin.admin.v1.TenantBudgetService",
-                    input=TenantBudgetServiceGetRequest,
-                    output=TenantBudgetServiceGetResponse,
+                    input=GetTenantBudgetRequest,
+                    output=GetTenantBudgetResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.get,
+                function=service.get_tenant_budget,
             ),
-            "/paladin.admin.v1.TenantBudgetService/Set": EndpointSync.unary(
+            "/paladin.admin.v1.TenantBudgetService/SetTenantBudget": EndpointSync.unary(
                 method=MethodInfo(
-                    name="Set",
+                    name="SetTenantBudget",
                     service_name="paladin.admin.v1.TenantBudgetService",
-                    input=TenantBudgetServiceSetRequest,
-                    output=TenantBudgetServiceSetResponse,
+                    input=SetTenantBudgetRequest,
+                    output=SetTenantBudgetResponse,
                     idempotency_level=IdempotencyLevel.IDEMPOTENT,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.set,
+                function=service.set_tenant_budget,
             ),
-            "/paladin.admin.v1.TenantBudgetService/Summarize": EndpointSync.unary(
+            "/paladin.admin.v1.TenantBudgetService/SummarizeTenantBudgets": EndpointSync.unary(
                 method=MethodInfo(
-                    name="Summarize",
+                    name="SummarizeTenantBudgets",
                     service_name="paladin.admin.v1.TenantBudgetService",
-                    input=TenantBudgetServiceSummarizeRequest,
-                    output=TenantBudgetServiceSummarizeResponse,
+                    input=SummarizeTenantBudgetsRequest,
+                    output=SummarizeTenantBudgetsResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.summarize,
+                function=service.summarize_tenant_budgets,
             ),
             "/paladin.admin.v1.TenantBudgetService/ListReservations": EndpointSync.unary(
                 method=MethodInfo(
                     name="ListReservations",
                     service_name="paladin.admin.v1.TenantBudgetService",
-                    input=TenantBudgetServiceListReservationsRequest,
-                    output=TenantBudgetServiceListReservationsResponse,
+                    input=ListReservationsRequest,
+                    output=ListReservationsResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
@@ -456,10 +444,6 @@ class TenantBudgetServiceClientSync(ConnectClientSync):
     for the capability subsystem (cfg.Capability.* + `tenant_budgets` in
     `001_initial_schema.sql`). Distinct from QuotaService — quotas are bytes /
     object counts; budgets are capability-spend dollars.
-
-    Naming: methods carry the `TenantBudgetService` prefix on their
-    request types to satisfy buf STANDARD lint when bare verbs (Get /
-    Set / Reset) collide with other admin services.
 
     Authorization: platform-admin / tenant-admin only. The capability
     path that emits charges goes through the regular Cedar gate; this
@@ -489,26 +473,26 @@ class TenantBudgetServiceClientSync(ConnectClientSync):
             interceptors=interceptors,
             http_client=http_client,
         )
-    def get(
+    def get_tenant_budget(
         self,
-        request: TenantBudgetServiceGetRequest,
+        request: GetTenantBudgetRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> TenantBudgetServiceGetResponse:
+    ) -> GetTenantBudgetResponse:
         """
-        Get returns the current snapshot for a tenant. Returns NOT_FOUND
-        when the tenant has never had a budget configured AND has never
+        GetTenantBudget returns the current snapshot for a tenant. Returns
+        NOT_FOUND when the tenant has never had a budget configured AND has never
         been charged — distinct from "configured but unlimited" (cap=0).
         """
         return self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="Get",
+                name="GetTenantBudget",
                 service_name="paladin.admin.v1.TenantBudgetService",
-                input=TenantBudgetServiceGetRequest,
-                output=TenantBudgetServiceGetResponse,
+                input=GetTenantBudgetRequest,
+                output=GetTenantBudgetResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),
@@ -516,41 +500,41 @@ class TenantBudgetServiceClientSync(ConnectClientSync):
             timeout_ms=timeout_ms,
             use_get=use_get,
         )
-    def set(
+    def set_tenant_budget(
         self,
-        request: TenantBudgetServiceSetRequest,
+        request: SetTenantBudgetRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
-    ) -> TenantBudgetServiceSetResponse:
+    ) -> SetTenantBudgetResponse:
         """
-        Set upserts the cap. ResetSpend=true rolls the accounting period
-        and zeros spent_usd (typical: monthly billing close). false
+        SetTenantBudget upserts the cap. ResetSpend=true rolls the accounting
+        period and zeros spent_usd (typical: monthly billing close). false
         adjusts the cap mid-cycle without affecting accumulated spend.
         """
         return self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="Set",
+                name="SetTenantBudget",
                 service_name="paladin.admin.v1.TenantBudgetService",
-                input=TenantBudgetServiceSetRequest,
-                output=TenantBudgetServiceSetResponse,
+                input=SetTenantBudgetRequest,
+                output=SetTenantBudgetResponse,
                 idempotency_level=IdempotencyLevel.IDEMPOTENT,
                 stream_type=StreamType.UNARY,
             ),
             headers=headers,
             timeout_ms=timeout_ms,
         )
-    def summarize(
+    def summarize_tenant_budgets(
         self,
-        request: TenantBudgetServiceSummarizeRequest,
+        request: SummarizeTenantBudgetsRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> TenantBudgetServiceSummarizeResponse:
+    ) -> SummarizeTenantBudgetsResponse:
         """
-        Summarize returns every tenant's budget snapshot joined with
+        SummarizeTenantBudgets returns every tenant's budget snapshot joined with
         tenant identity (slug, display_name) + a derived utilisation
         percent. Drives the cross-tenant dashboard widget that surfaces
         tenants approaching caps. Platform-admin only.
@@ -561,10 +545,10 @@ class TenantBudgetServiceClientSync(ConnectClientSync):
         return self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="Summarize",
+                name="SummarizeTenantBudgets",
                 service_name="paladin.admin.v1.TenantBudgetService",
-                input=TenantBudgetServiceSummarizeRequest,
-                output=TenantBudgetServiceSummarizeResponse,
+                input=SummarizeTenantBudgetsRequest,
+                output=SummarizeTenantBudgetsResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),
@@ -574,12 +558,12 @@ class TenantBudgetServiceClientSync(ConnectClientSync):
         )
     def list_reservations(
         self,
-        request: TenantBudgetServiceListReservationsRequest,
+        request: ListReservationsRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> TenantBudgetServiceListReservationsResponse:
+    ) -> ListReservationsResponse:
         """
         ListReservations pages through the holds that make up a tenant's
         reserved amount: each a metered request's cost set aside until it
@@ -591,8 +575,8 @@ class TenantBudgetServiceClientSync(ConnectClientSync):
             method=MethodInfo(
                 name="ListReservations",
                 service_name="paladin.admin.v1.TenantBudgetService",
-                input=TenantBudgetServiceListReservationsRequest,
-                output=TenantBudgetServiceListReservationsResponse,
+                input=ListReservationsRequest,
+                output=ListReservationsResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),
