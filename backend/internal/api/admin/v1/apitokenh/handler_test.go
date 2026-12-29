@@ -2,6 +2,7 @@ package apitokenh
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -75,13 +76,16 @@ func (f *fakeStore) ListByTenant(context.Context, api_token.ListByTenantArgs) ([
 }
 func (f *fakeStore) PurgeExpired(context.Context, time.Duration) (int64, error) { return 0, nil }
 
-type fakeLimiter struct{ snap ratelimit.Snapshot }
+type fakeLimiter struct {
+	snap ratelimit.Snapshot
+	err  error
+}
 
 func (fakeLimiter) Allow(context.Context, uuid.UUID, int) (ratelimit.Decision, error) {
 	return ratelimit.Decision{Allowed: true}, nil
 }
 func (f fakeLimiter) Usage(context.Context, uuid.UUID) (ratelimit.Snapshot, error) {
-	return f.snap, nil
+	return f.snap, f.err
 }
 
 func ctxAs(roles ...string) context.Context {
@@ -343,6 +347,45 @@ func TestGetUsage_Success(t *testing.T) {
 	if resp.GetLimitRpm() != 60 || resp.GetWeightedCount() != 7 {
 		t.Errorf("usage = limit %v weighted %v, want 60 / 7",
 			resp.GetLimitRpm(), resp.GetWeightedCount())
+	}
+}
+
+// A list answers with the counters of the tokens still live, only when asked,
+// and lists the tokens all the same when the counters cannot be read.
+func TestList_IncludesUsage(t *testing.T) {
+	live, gone := time.Now().Add(time.Hour), time.Now().Add(-time.Hour)
+	tenantID := uuid.New()
+	liveToken := api_token.Token{ID: uuid.New(), TenantID: tenantID, ExpiresAt: live}
+	store := &fakeStore{list: []api_token.Token{
+		liveToken,
+		{ID: uuid.New(), TenantID: tenantID, ExpiresAt: gone},
+		{ID: uuid.New(), TenantID: tenantID, ExpiresAt: live, RevokedAt: &gone},
+	}}
+	for _, tc := range []struct {
+		name    string
+		include bool
+		limiter fakeLimiter
+		want    int
+	}{
+		{"not asked", false, fakeLimiter{}, 0},
+		{"asked", true, fakeLimiter{snap: ratelimit.Snapshot{WeightedCount: 7}}, 1},
+		{"counters unreadable", true, fakeLimiter{err: errors.New("down")}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			resp, err := NewHandler(&stubIssuer{}, store, tc.limiter, allowAuthorizer{}).
+				List(ctxAs("platform.admin"), &adminv1.APITokenServiceListRequest{
+					Parent: "tenants/" + tenantID.String(), IncludeUsage: tc.include,
+				})
+			if err != nil || len(resp.GetApiTokens()) != len(store.list) {
+				t.Fatalf("List = %v, %v; want every token", resp, err)
+			}
+			if len(resp.GetUsage()) != tc.want {
+				t.Fatalf("usage = %v, want %d entries", resp.GetUsage(), tc.want)
+			}
+			if tc.want == 1 && (resp.GetUsage()[0].GetName() != resp.GetApiTokens()[0].GetName() || resp.GetUsage()[0].GetWeightedCount() != 7) {
+				t.Errorf("usage = %v, want the live token's", resp.GetUsage()[0])
+			}
+		})
 	}
 }
 

@@ -1662,7 +1662,13 @@ type CapabilityServiceListRequest struct {
 	Session string `protobuf:"bytes,10,opt,name=session,proto3" json:"session,omitempty"`
 	// run_id lists the capabilities of that agent run: what RevokeRun
 	// revokes. Empty, every run's and none.
-	RunId         string `protobuf:"bytes,11,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	RunId string `protobuf:"bytes,11,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	// include_usage answers with each listed capability's usage, as GetUsage
+	// reads it, so that a list takes one call.
+	IncludeUsage bool `protobuf:"varint,12,opt,name=include_usage,json=includeUsage,proto3" json:"include_usage,omitempty"`
+	// include_leases answers with the leases the listed active capabilities
+	// hold, as GetLease reads them.
+	IncludeLeases bool `protobuf:"varint,13,opt,name=include_leases,json=includeLeases,proto3" json:"include_leases,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1776,10 +1782,30 @@ func (x *CapabilityServiceListRequest) GetRunId() string {
 	return ""
 }
 
+func (x *CapabilityServiceListRequest) GetIncludeUsage() bool {
+	if x != nil {
+		return x.IncludeUsage
+	}
+	return false
+}
+
+func (x *CapabilityServiceListRequest) GetIncludeLeases() bool {
+	if x != nil {
+		return x.IncludeLeases
+	}
+	return false
+}
+
 type CapabilityServiceListResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Capabilities  []*Capability          `protobuf:"bytes,1,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
 	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	// usage, when include_usage asked for it: one entry for each of
+	// capabilities that has been used. One without an entry never was.
+	Usage []*CapabilityServiceGetUsageResponse `protobuf:"bytes,3,rep,name=usage,proto3" json:"usage,omitempty"`
+	// leases, when include_leases asked for them: one entry for each of
+	// capabilities that holds one.
+	Leases        []*CapabilityLease `protobuf:"bytes,4,rep,name=leases,proto3" json:"leases,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1826,6 +1852,20 @@ func (x *CapabilityServiceListResponse) GetNextPageToken() string {
 		return x.NextPageToken
 	}
 	return ""
+}
+
+func (x *CapabilityServiceListResponse) GetUsage() []*CapabilityServiceGetUsageResponse {
+	if x != nil {
+		return x.Usage
+	}
+	return nil
+}
+
+func (x *CapabilityServiceListResponse) GetLeases() []*CapabilityLease {
+	if x != nil {
+		return x.Leases
+	}
+	return nil
 }
 
 type CapabilityServiceGetRequest struct {
@@ -2967,7 +3007,7 @@ const file_paladin_admin_v1_capability_service_proto_rawDesc = "" +
 	"\r_max_requestsJ\x04\b\x03\x10\x04J\x04\b\x05\x10\x06J\x04\b\x06\x10\aR\x11max_budget_microsR\fspent_microsR\x0freserved_micros\"\xa6\x01\n" +
 	"(CapabilityServiceGetBiscuitUsageResponse\x12#\n" +
 	"\rcapability_id\x18\x01 \x01(\tR\fcapabilityId\x12D\n" +
-	"\x06copies\x18\x03 \x03(\v2,.paladin.admin.v1.CapabilityBiscuitCopyUsageR\x06copiesJ\x04\b\x02\x10\x03R\tunit_code\"\xcc\x04\n" +
+	"\x06copies\x18\x03 \x03(\v2,.paladin.admin.v1.CapabilityBiscuitCopyUsageR\x06copiesJ\x04\b\x02\x10\x03R\tunit_code\"\x98\x05\n" +
 	"\x1cCapabilityServiceListRequest\x12(\n" +
 	"\ttenant_id\x18\x01 \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\xb0\x01\x01R\btenantId\x12P\n" +
 	"\x0eprincipal_kind\x18\x02 \x01(\x0e2\x1f.paladin.admin.v1.PrincipalKindB\b\xbaH\x05\x82\x01\x02\x10\x01R\rprincipalKind\x12\"\n" +
@@ -2982,10 +3022,14 @@ const file_paladin_admin_v1_capability_service_proto_rawDesc = "" +
 	"sort_order\x18\t \x01(\x0e2\x1c.paladin.common.v1.SortOrderR\tsortOrder\x12\"\n" +
 	"\asession\x18\n" +
 	" \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\asession\x12\"\n" +
-	"\x06run_id\x18\v \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\xb0\x01\x01R\x05runId\"\x89\x01\n" +
+	"\x06run_id\x18\v \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\xb0\x01\x01R\x05runId\x12#\n" +
+	"\rinclude_usage\x18\f \x01(\bR\fincludeUsage\x12%\n" +
+	"\x0einclude_leases\x18\r \x01(\bR\rincludeLeases\"\x8f\x02\n" +
 	"\x1dCapabilityServiceListResponse\x12@\n" +
 	"\fcapabilities\x18\x01 \x03(\v2\x1c.paladin.admin.v1.CapabilityR\fcapabilities\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"7\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12I\n" +
+	"\x05usage\x18\x03 \x03(\v23.paladin.admin.v1.CapabilityServiceGetUsageResponseR\x05usage\x129\n" +
+	"\x06leases\x18\x04 \x03(\v2!.paladin.admin.v1.CapabilityLeaseR\x06leases\"7\n" +
 	"\x1bCapabilityServiceGetRequest\x12\x18\n" +
 	"\x02id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\"\x99\x01\n" +
 	"\x14CapabilityRevocation\x129\n" +
@@ -3186,58 +3230,60 @@ var file_paladin_admin_v1_capability_service_proto_depIdxs = []int32{
 	1,  // 26: paladin.admin.v1.CapabilityServiceListRequest.dispositions:type_name -> paladin.admin.v1.CapabilityDisposition
 	42, // 27: paladin.admin.v1.CapabilityServiceListRequest.sort_order:type_name -> paladin.common.v1.SortOrder
 	6,  // 28: paladin.admin.v1.CapabilityServiceListResponse.capabilities:type_name -> paladin.admin.v1.Capability
-	41, // 29: paladin.admin.v1.CapabilityRevocation.revoked_at:type_name -> google.protobuf.Timestamp
-	6,  // 30: paladin.admin.v1.CapabilityServiceGetResponse.capability:type_name -> paladin.admin.v1.Capability
-	4,  // 31: paladin.admin.v1.CapabilityServiceGetResponse.issued_by:type_name -> paladin.admin.v1.CapabilityPrincipal
-	22, // 32: paladin.admin.v1.CapabilityServiceGetResponse.revocation:type_name -> paladin.admin.v1.CapabilityRevocation
-	24, // 33: paladin.admin.v1.CapabilityServiceGetResponse.stopped_by:type_name -> paladin.admin.v1.CapabilityStoppedBy
-	22, // 34: paladin.admin.v1.CapabilityStoppedBy.revocation:type_name -> paladin.admin.v1.CapabilityRevocation
-	41, // 35: paladin.admin.v1.CapabilityServiceGetUsageResponse.updated_at:type_name -> google.protobuf.Timestamp
-	39, // 36: paladin.admin.v1.CapabilityServiceGetUsageResponse.spent:type_name -> google.type.Money
-	39, // 37: paladin.admin.v1.CapabilityServiceLeaseRequest.amount:type_name -> google.type.Money
-	43, // 38: paladin.admin.v1.CapabilityServiceLeaseRequest.ttl:type_name -> google.protobuf.Duration
-	33, // 39: paladin.admin.v1.CapabilityServiceLeaseResponse.lease:type_name -> paladin.admin.v1.CapabilityLease
-	33, // 40: paladin.admin.v1.CapabilityServiceGetLeaseResponse.lease:type_name -> paladin.admin.v1.CapabilityLease
-	33, // 41: paladin.admin.v1.CapabilityServiceSettleLeaseResponse.lease:type_name -> paladin.admin.v1.CapabilityLease
-	39, // 42: paladin.admin.v1.CapabilityLease.amount:type_name -> google.type.Money
-	39, // 43: paladin.admin.v1.CapabilityLease.spent:type_name -> google.type.Money
-	41, // 44: paladin.admin.v1.CapabilityLease.expires_at:type_name -> google.protobuf.Timestamp
-	36, // 45: paladin.admin.v1.CapabilityServiceListOperationGrantsResponse.grants:type_name -> paladin.admin.v1.CapabilityOperationGrant
-	3,  // 46: paladin.admin.v1.CapabilityOperationGrant.basis:type_name -> paladin.admin.v1.CapabilityGrantBasis
-	43, // 47: paladin.admin.v1.CapabilityServiceGetDefaultsResponse.default_ttl:type_name -> google.protobuf.Duration
-	7,  // 48: paladin.admin.v1.CapabilityService.Issue:input_type -> paladin.admin.v1.CapabilityServiceIssueRequest
-	9,  // 49: paladin.admin.v1.CapabilityService.Delegate:input_type -> paladin.admin.v1.CapabilityServiceDelegateRequest
-	10, // 50: paladin.admin.v1.CapabilityService.Revoke:input_type -> paladin.admin.v1.CapabilityServiceRevokeRequest
-	11, // 51: paladin.admin.v1.CapabilityService.RevokeRun:input_type -> paladin.admin.v1.CapabilityServiceRevokeRunRequest
-	14, // 52: paladin.admin.v1.CapabilityService.RevokeBiscuit:input_type -> paladin.admin.v1.CapabilityServiceRevokeBiscuitRequest
-	16, // 53: paladin.admin.v1.CapabilityService.GetBiscuitUsage:input_type -> paladin.admin.v1.CapabilityServiceGetBiscuitUsageRequest
-	21, // 54: paladin.admin.v1.CapabilityService.Get:input_type -> paladin.admin.v1.CapabilityServiceGetRequest
-	19, // 55: paladin.admin.v1.CapabilityService.List:input_type -> paladin.admin.v1.CapabilityServiceListRequest
-	25, // 56: paladin.admin.v1.CapabilityService.GetUsage:input_type -> paladin.admin.v1.CapabilityServiceGetUsageRequest
-	27, // 57: paladin.admin.v1.CapabilityService.Lease:input_type -> paladin.admin.v1.CapabilityServiceLeaseRequest
-	29, // 58: paladin.admin.v1.CapabilityService.GetLease:input_type -> paladin.admin.v1.CapabilityServiceGetLeaseRequest
-	31, // 59: paladin.admin.v1.CapabilityService.SettleLease:input_type -> paladin.admin.v1.CapabilityServiceSettleLeaseRequest
-	34, // 60: paladin.admin.v1.CapabilityService.ListOperationGrants:input_type -> paladin.admin.v1.CapabilityServiceListOperationGrantsRequest
-	37, // 61: paladin.admin.v1.CapabilityService.GetDefaults:input_type -> paladin.admin.v1.CapabilityServiceGetDefaultsRequest
-	8,  // 62: paladin.admin.v1.CapabilityService.Issue:output_type -> paladin.admin.v1.CapabilityServiceIssueResponse
-	8,  // 63: paladin.admin.v1.CapabilityService.Delegate:output_type -> paladin.admin.v1.CapabilityServiceIssueResponse
-	13, // 64: paladin.admin.v1.CapabilityService.Revoke:output_type -> paladin.admin.v1.CapabilityServiceRevokeResponse
-	12, // 65: paladin.admin.v1.CapabilityService.RevokeRun:output_type -> paladin.admin.v1.CapabilityServiceRevokeRunResponse
-	15, // 66: paladin.admin.v1.CapabilityService.RevokeBiscuit:output_type -> paladin.admin.v1.CapabilityServiceRevokeBiscuitResponse
-	18, // 67: paladin.admin.v1.CapabilityService.GetBiscuitUsage:output_type -> paladin.admin.v1.CapabilityServiceGetBiscuitUsageResponse
-	23, // 68: paladin.admin.v1.CapabilityService.Get:output_type -> paladin.admin.v1.CapabilityServiceGetResponse
-	20, // 69: paladin.admin.v1.CapabilityService.List:output_type -> paladin.admin.v1.CapabilityServiceListResponse
-	26, // 70: paladin.admin.v1.CapabilityService.GetUsage:output_type -> paladin.admin.v1.CapabilityServiceGetUsageResponse
-	28, // 71: paladin.admin.v1.CapabilityService.Lease:output_type -> paladin.admin.v1.CapabilityServiceLeaseResponse
-	30, // 72: paladin.admin.v1.CapabilityService.GetLease:output_type -> paladin.admin.v1.CapabilityServiceGetLeaseResponse
-	32, // 73: paladin.admin.v1.CapabilityService.SettleLease:output_type -> paladin.admin.v1.CapabilityServiceSettleLeaseResponse
-	35, // 74: paladin.admin.v1.CapabilityService.ListOperationGrants:output_type -> paladin.admin.v1.CapabilityServiceListOperationGrantsResponse
-	38, // 75: paladin.admin.v1.CapabilityService.GetDefaults:output_type -> paladin.admin.v1.CapabilityServiceGetDefaultsResponse
-	62, // [62:76] is the sub-list for method output_type
-	48, // [48:62] is the sub-list for method input_type
-	48, // [48:48] is the sub-list for extension type_name
-	48, // [48:48] is the sub-list for extension extendee
-	0,  // [0:48] is the sub-list for field type_name
+	26, // 29: paladin.admin.v1.CapabilityServiceListResponse.usage:type_name -> paladin.admin.v1.CapabilityServiceGetUsageResponse
+	33, // 30: paladin.admin.v1.CapabilityServiceListResponse.leases:type_name -> paladin.admin.v1.CapabilityLease
+	41, // 31: paladin.admin.v1.CapabilityRevocation.revoked_at:type_name -> google.protobuf.Timestamp
+	6,  // 32: paladin.admin.v1.CapabilityServiceGetResponse.capability:type_name -> paladin.admin.v1.Capability
+	4,  // 33: paladin.admin.v1.CapabilityServiceGetResponse.issued_by:type_name -> paladin.admin.v1.CapabilityPrincipal
+	22, // 34: paladin.admin.v1.CapabilityServiceGetResponse.revocation:type_name -> paladin.admin.v1.CapabilityRevocation
+	24, // 35: paladin.admin.v1.CapabilityServiceGetResponse.stopped_by:type_name -> paladin.admin.v1.CapabilityStoppedBy
+	22, // 36: paladin.admin.v1.CapabilityStoppedBy.revocation:type_name -> paladin.admin.v1.CapabilityRevocation
+	41, // 37: paladin.admin.v1.CapabilityServiceGetUsageResponse.updated_at:type_name -> google.protobuf.Timestamp
+	39, // 38: paladin.admin.v1.CapabilityServiceGetUsageResponse.spent:type_name -> google.type.Money
+	39, // 39: paladin.admin.v1.CapabilityServiceLeaseRequest.amount:type_name -> google.type.Money
+	43, // 40: paladin.admin.v1.CapabilityServiceLeaseRequest.ttl:type_name -> google.protobuf.Duration
+	33, // 41: paladin.admin.v1.CapabilityServiceLeaseResponse.lease:type_name -> paladin.admin.v1.CapabilityLease
+	33, // 42: paladin.admin.v1.CapabilityServiceGetLeaseResponse.lease:type_name -> paladin.admin.v1.CapabilityLease
+	33, // 43: paladin.admin.v1.CapabilityServiceSettleLeaseResponse.lease:type_name -> paladin.admin.v1.CapabilityLease
+	39, // 44: paladin.admin.v1.CapabilityLease.amount:type_name -> google.type.Money
+	39, // 45: paladin.admin.v1.CapabilityLease.spent:type_name -> google.type.Money
+	41, // 46: paladin.admin.v1.CapabilityLease.expires_at:type_name -> google.protobuf.Timestamp
+	36, // 47: paladin.admin.v1.CapabilityServiceListOperationGrantsResponse.grants:type_name -> paladin.admin.v1.CapabilityOperationGrant
+	3,  // 48: paladin.admin.v1.CapabilityOperationGrant.basis:type_name -> paladin.admin.v1.CapabilityGrantBasis
+	43, // 49: paladin.admin.v1.CapabilityServiceGetDefaultsResponse.default_ttl:type_name -> google.protobuf.Duration
+	7,  // 50: paladin.admin.v1.CapabilityService.Issue:input_type -> paladin.admin.v1.CapabilityServiceIssueRequest
+	9,  // 51: paladin.admin.v1.CapabilityService.Delegate:input_type -> paladin.admin.v1.CapabilityServiceDelegateRequest
+	10, // 52: paladin.admin.v1.CapabilityService.Revoke:input_type -> paladin.admin.v1.CapabilityServiceRevokeRequest
+	11, // 53: paladin.admin.v1.CapabilityService.RevokeRun:input_type -> paladin.admin.v1.CapabilityServiceRevokeRunRequest
+	14, // 54: paladin.admin.v1.CapabilityService.RevokeBiscuit:input_type -> paladin.admin.v1.CapabilityServiceRevokeBiscuitRequest
+	16, // 55: paladin.admin.v1.CapabilityService.GetBiscuitUsage:input_type -> paladin.admin.v1.CapabilityServiceGetBiscuitUsageRequest
+	21, // 56: paladin.admin.v1.CapabilityService.Get:input_type -> paladin.admin.v1.CapabilityServiceGetRequest
+	19, // 57: paladin.admin.v1.CapabilityService.List:input_type -> paladin.admin.v1.CapabilityServiceListRequest
+	25, // 58: paladin.admin.v1.CapabilityService.GetUsage:input_type -> paladin.admin.v1.CapabilityServiceGetUsageRequest
+	27, // 59: paladin.admin.v1.CapabilityService.Lease:input_type -> paladin.admin.v1.CapabilityServiceLeaseRequest
+	29, // 60: paladin.admin.v1.CapabilityService.GetLease:input_type -> paladin.admin.v1.CapabilityServiceGetLeaseRequest
+	31, // 61: paladin.admin.v1.CapabilityService.SettleLease:input_type -> paladin.admin.v1.CapabilityServiceSettleLeaseRequest
+	34, // 62: paladin.admin.v1.CapabilityService.ListOperationGrants:input_type -> paladin.admin.v1.CapabilityServiceListOperationGrantsRequest
+	37, // 63: paladin.admin.v1.CapabilityService.GetDefaults:input_type -> paladin.admin.v1.CapabilityServiceGetDefaultsRequest
+	8,  // 64: paladin.admin.v1.CapabilityService.Issue:output_type -> paladin.admin.v1.CapabilityServiceIssueResponse
+	8,  // 65: paladin.admin.v1.CapabilityService.Delegate:output_type -> paladin.admin.v1.CapabilityServiceIssueResponse
+	13, // 66: paladin.admin.v1.CapabilityService.Revoke:output_type -> paladin.admin.v1.CapabilityServiceRevokeResponse
+	12, // 67: paladin.admin.v1.CapabilityService.RevokeRun:output_type -> paladin.admin.v1.CapabilityServiceRevokeRunResponse
+	15, // 68: paladin.admin.v1.CapabilityService.RevokeBiscuit:output_type -> paladin.admin.v1.CapabilityServiceRevokeBiscuitResponse
+	18, // 69: paladin.admin.v1.CapabilityService.GetBiscuitUsage:output_type -> paladin.admin.v1.CapabilityServiceGetBiscuitUsageResponse
+	23, // 70: paladin.admin.v1.CapabilityService.Get:output_type -> paladin.admin.v1.CapabilityServiceGetResponse
+	20, // 71: paladin.admin.v1.CapabilityService.List:output_type -> paladin.admin.v1.CapabilityServiceListResponse
+	26, // 72: paladin.admin.v1.CapabilityService.GetUsage:output_type -> paladin.admin.v1.CapabilityServiceGetUsageResponse
+	28, // 73: paladin.admin.v1.CapabilityService.Lease:output_type -> paladin.admin.v1.CapabilityServiceLeaseResponse
+	30, // 74: paladin.admin.v1.CapabilityService.GetLease:output_type -> paladin.admin.v1.CapabilityServiceGetLeaseResponse
+	32, // 75: paladin.admin.v1.CapabilityService.SettleLease:output_type -> paladin.admin.v1.CapabilityServiceSettleLeaseResponse
+	35, // 76: paladin.admin.v1.CapabilityService.ListOperationGrants:output_type -> paladin.admin.v1.CapabilityServiceListOperationGrantsResponse
+	38, // 77: paladin.admin.v1.CapabilityService.GetDefaults:output_type -> paladin.admin.v1.CapabilityServiceGetDefaultsResponse
+	64, // [64:78] is the sub-list for method output_type
+	50, // [50:64] is the sub-list for method input_type
+	50, // [50:50] is the sub-list for extension type_name
+	50, // [50:50] is the sub-list for extension extendee
+	0,  // [0:50] is the sub-list for field type_name
 }
 
 func init() { file_paladin_admin_v1_capability_service_proto_init() }

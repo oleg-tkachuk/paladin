@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect/v2"
 
 	"github.com/oleg-tkachuk/limes"
+	"github.com/oleg-tkachuk/limes/meter"
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
@@ -62,10 +63,71 @@ func (h *Handler) List(ctx context.Context, req *adminv1.CapabilityServiceListRe
 		c.Disposition = dispositionToProto(page.Items[i].Disposition)
 		out = append(out, c)
 	}
-	return &adminv1.CapabilityServiceListResponse{
+	resp := &adminv1.CapabilityServiceListResponse{
 		Capabilities:  out,
 		NextPageToken: page.Next,
-	}, nil
+	}
+	if req.GetIncludeUsage() {
+		if resp.Usage, err = h.listedUsage(ctx, page.Items); err != nil {
+			return nil, err
+		}
+	}
+	if req.GetIncludeLeases() {
+		if resp.Leases, err = h.listedLeases(ctx, page.Items); err != nil {
+			return nil, err
+		}
+	}
+	return resp, nil
+}
+
+// listedUsage is the usage of each of items that has any. The stores read one
+// capability at a time, so a page costs one indexed read each.
+func (h *Handler) listedUsage(ctx context.Context, items []limes.RecordListing) ([]*adminv1.CapabilityServiceGetUsageResponse, error) {
+	if h.usage == nil {
+		return nil, connect.Errorf(connect.CodeUnavailable, "capability runtime counter store not wired")
+	}
+	var out []*adminv1.CapabilityServiceGetUsageResponse
+	for i := range items {
+		u, err := h.usage.GetUsage(ctx, items[i].Record.Capability.ID)
+		if isCode(err, meter.CodeUsageNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, h.answer("list usage", err, recordExceptions)
+		}
+		out = append(out, usageToProto(u))
+	}
+	return out, nil
+}
+
+// listedLeases is the lease each active one of items holds: a revoke settles
+// a capability's, and an expired one's charges nothing more. None when the
+// deployment has leasing off.
+func (h *Handler) listedLeases(ctx context.Context, items []limes.RecordListing) ([]*adminv1.CapabilityLease, error) {
+	if h.leases == nil {
+		return nil, nil
+	}
+	var out []*adminv1.CapabilityLease
+	for i := range items {
+		if items[i].Disposition != limes.RecordDispositionActive {
+			continue
+		}
+		lease, err := h.leases.GetLease(ctx, items[i].Record.Capability.ID)
+		if isCode(err, meter.CodeLeaseNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, h.answer("list leases", err, leaseExceptions)
+		}
+		out = append(out, leaseToProto(lease))
+	}
+	return out, nil
+}
+
+// isCode reports whether err is the capability library's error code.
+func isCode(err error, code limes.Code) bool {
+	got, ok := limes.CodeOf(err)
+	return ok && got == code
 }
 
 // errListAllTenantsDenied answers a listing of every tenant from a caller

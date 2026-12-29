@@ -520,11 +520,23 @@ message CapabilityServiceListRequest {
     (buf.validate.field).string.uuid = true,
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
   ];
+  // include_usage answers with each listed capability's usage, as GetUsage
+  // reads it, so that a list takes one call.
+  bool include_usage = 12;
+  // include_leases answers with the leases the listed active capabilities
+  // hold, as GetLease reads them.
+  bool include_leases = 13;
 }
 
 message CapabilityServiceListResponse {
   repeated Capability capabilities = 1;
   string next_page_token = 2;
+  // usage, when include_usage asked for it: one entry for each of
+  // capabilities that has been used. One without an entry never was.
+  repeated CapabilityServiceGetUsageResponse usage = 3;
+  // leases, when include_leases asked for them: one entry for each of
+  // capabilities that holds one.
+  repeated CapabilityLease leases = 4;
 }
 
 message CapabilityServiceGetRequest {

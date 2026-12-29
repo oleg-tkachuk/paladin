@@ -175,11 +175,17 @@ message APITokenServiceListRequest {
   bool include_expired = 3;
   int32 page_size = 4 [(buf.validate.field).int32.gte = 0];
   string page_token = 5 [(buf.validate.field).string.max_len = 8192];
+  // include_usage answers with the usage of each listed token that is neither
+  // revoked nor expired, as GetUsage reads it, so that a list takes one call.
+  bool include_usage = 6;
 }
 
 message APITokenServiceListResponse {
   repeated APIToken api_tokens = 1;
   string next_page_token = 2;
+  // usage, when include_usage asked for it. A live token without an entry is
+  // one whose counters could not be read.
+  repeated APITokenServiceGetUsageResponse usage = 3;
 }
 
 message APITokenServiceGetSelfRequest {

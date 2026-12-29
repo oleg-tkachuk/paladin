@@ -84,26 +84,30 @@ class APITokenServiceRevokeResponse(_message.Message):
     def __init__(self) -> None: ...
 
 class APITokenServiceListRequest(_message.Message):
-    __slots__ = ("parent", "include_revoked", "include_expired", "page_size", "page_token")
+    __slots__ = ("parent", "include_revoked", "include_expired", "page_size", "page_token", "include_usage")
     PARENT_FIELD_NUMBER: _ClassVar[int]
     INCLUDE_REVOKED_FIELD_NUMBER: _ClassVar[int]
     INCLUDE_EXPIRED_FIELD_NUMBER: _ClassVar[int]
     PAGE_SIZE_FIELD_NUMBER: _ClassVar[int]
     PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    INCLUDE_USAGE_FIELD_NUMBER: _ClassVar[int]
     parent: str
     include_revoked: bool
     include_expired: bool
     page_size: int
     page_token: str
-    def __init__(self, parent: _Optional[str] = ..., include_revoked: _Optional[bool] = ..., include_expired: _Optional[bool] = ..., page_size: _Optional[int] = ..., page_token: _Optional[str] = ...) -> None: ...
+    include_usage: bool
+    def __init__(self, parent: _Optional[str] = ..., include_revoked: _Optional[bool] = ..., include_expired: _Optional[bool] = ..., page_size: _Optional[int] = ..., page_token: _Optional[str] = ..., include_usage: _Optional[bool] = ...) -> None: ...
 
 class APITokenServiceListResponse(_message.Message):
-    __slots__ = ("api_tokens", "next_page_token")
+    __slots__ = ("api_tokens", "next_page_token", "usage")
     API_TOKENS_FIELD_NUMBER: _ClassVar[int]
     NEXT_PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    USAGE_FIELD_NUMBER: _ClassVar[int]
     api_tokens: _containers.RepeatedCompositeFieldContainer[APIToken]
     next_page_token: str
-    def __init__(self, api_tokens: _Optional[_Iterable[_Union[APIToken, _Mapping]]] = ..., next_page_token: _Optional[str] = ...) -> None: ...
+    usage: _containers.RepeatedCompositeFieldContainer[APITokenServiceGetUsageResponse]
+    def __init__(self, api_tokens: _Optional[_Iterable[_Union[APIToken, _Mapping]]] = ..., next_page_token: _Optional[str] = ..., usage: _Optional[_Iterable[_Union[APITokenServiceGetUsageResponse, _Mapping]]] = ...) -> None: ...
 
 class APITokenServiceGetSelfRequest(_message.Message):
     __slots__ = ()

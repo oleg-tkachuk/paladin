@@ -281,7 +281,7 @@ class CapabilityServiceGetBiscuitUsageResponse(_message.Message):
     def __init__(self, capability_id: _Optional[str] = ..., copies: _Optional[_Iterable[_Union[CapabilityBiscuitCopyUsage, _Mapping]]] = ...) -> None: ...
 
 class CapabilityServiceListRequest(_message.Message):
-    __slots__ = ("tenant_id", "principal_kind", "subject", "include_expired", "include_revoked", "page_size", "page_token", "dispositions", "sort_order", "session", "run_id")
+    __slots__ = ("tenant_id", "principal_kind", "subject", "include_expired", "include_revoked", "page_size", "page_token", "dispositions", "sort_order", "session", "run_id", "include_usage", "include_leases")
     TENANT_ID_FIELD_NUMBER: _ClassVar[int]
     PRINCIPAL_KIND_FIELD_NUMBER: _ClassVar[int]
     SUBJECT_FIELD_NUMBER: _ClassVar[int]
@@ -293,6 +293,8 @@ class CapabilityServiceListRequest(_message.Message):
     SORT_ORDER_FIELD_NUMBER: _ClassVar[int]
     SESSION_FIELD_NUMBER: _ClassVar[int]
     RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    INCLUDE_USAGE_FIELD_NUMBER: _ClassVar[int]
+    INCLUDE_LEASES_FIELD_NUMBER: _ClassVar[int]
     tenant_id: str
     principal_kind: PrincipalKind
     subject: str
@@ -304,15 +306,21 @@ class CapabilityServiceListRequest(_message.Message):
     sort_order: _pagination_pb2.SortOrder
     session: str
     run_id: str
-    def __init__(self, tenant_id: _Optional[str] = ..., principal_kind: _Optional[_Union[PrincipalKind, str]] = ..., subject: _Optional[str] = ..., include_expired: _Optional[bool] = ..., include_revoked: _Optional[bool] = ..., page_size: _Optional[int] = ..., page_token: _Optional[str] = ..., dispositions: _Optional[_Iterable[_Union[CapabilityDisposition, str]]] = ..., sort_order: _Optional[_Union[_pagination_pb2.SortOrder, str]] = ..., session: _Optional[str] = ..., run_id: _Optional[str] = ...) -> None: ...
+    include_usage: bool
+    include_leases: bool
+    def __init__(self, tenant_id: _Optional[str] = ..., principal_kind: _Optional[_Union[PrincipalKind, str]] = ..., subject: _Optional[str] = ..., include_expired: _Optional[bool] = ..., include_revoked: _Optional[bool] = ..., page_size: _Optional[int] = ..., page_token: _Optional[str] = ..., dispositions: _Optional[_Iterable[_Union[CapabilityDisposition, str]]] = ..., sort_order: _Optional[_Union[_pagination_pb2.SortOrder, str]] = ..., session: _Optional[str] = ..., run_id: _Optional[str] = ..., include_usage: _Optional[bool] = ..., include_leases: _Optional[bool] = ...) -> None: ...
 
 class CapabilityServiceListResponse(_message.Message):
-    __slots__ = ("capabilities", "next_page_token")
+    __slots__ = ("capabilities", "next_page_token", "usage", "leases")
     CAPABILITIES_FIELD_NUMBER: _ClassVar[int]
     NEXT_PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    USAGE_FIELD_NUMBER: _ClassVar[int]
+    LEASES_FIELD_NUMBER: _ClassVar[int]
     capabilities: _containers.RepeatedCompositeFieldContainer[Capability]
     next_page_token: str
-    def __init__(self, capabilities: _Optional[_Iterable[_Union[Capability, _Mapping]]] = ..., next_page_token: _Optional[str] = ...) -> None: ...
+    usage: _containers.RepeatedCompositeFieldContainer[CapabilityServiceGetUsageResponse]
+    leases: _containers.RepeatedCompositeFieldContainer[CapabilityLease]
+    def __init__(self, capabilities: _Optional[_Iterable[_Union[Capability, _Mapping]]] = ..., next_page_token: _Optional[str] = ..., usage: _Optional[_Iterable[_Union[CapabilityServiceGetUsageResponse, _Mapping]]] = ..., leases: _Optional[_Iterable[_Union[CapabilityLease, _Mapping]]] = ...) -> None: ...
 
 class CapabilityServiceGetRequest(_message.Message):
     __slots__ = ("id",)

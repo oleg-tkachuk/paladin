@@ -456,6 +456,10 @@ func (h *Handler) GetUsage(ctx context.Context, req *adminv1.CapabilityServiceGe
 	if err != nil {
 		return nil, h.answer("get usage", err, recordExceptions)
 	}
+	return usageToProto(u), nil
+}
+
+func usageToProto(u meter.Usage) *adminv1.CapabilityServiceGetUsageResponse {
 	return &adminv1.CapabilityServiceGetUsageResponse{
 		CapabilityId: u.CapabilityID.String(),
 		RequestCount: u.RequestCount,
@@ -463,7 +467,7 @@ func (h *Handler) GetUsage(ctx context.Context, req *adminv1.CapabilityServiceGe
 		// updated_at not surfaced today — the UsageStore.Get value
 		// doesn't carry it consistently across the postgres /
 		// metering decorators. Add when telemetry needs it.
-	}, nil
+	}
 }
 
 // ─── proto ↔ domain converters ──────────────────────────────────────────────
