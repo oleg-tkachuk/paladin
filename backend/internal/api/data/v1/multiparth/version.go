@@ -196,7 +196,8 @@ func (h *Handler) versionNotPending(ctx context.Context, sess Session, composite
 // settle's promote is, since the store consumed the upload.
 func (h *Handler) settleVersion(ctx context.Context, sess Session, anchor objecth.Location, a assembled, uploadID string) (assembled, error) {
 	placed := &statemachine.Placement{BackendID: anchor.BackendID, Bucket: anchor.Bucket, Settled: true}
-	promoted, err := h.versionSM.PromoteVersionInTx(ctx, sess.VersionID, placed, a.etag, a.size, "", "", statemachine.SourceRPC, nil)
+	promoted, err := h.versionSM.PromoteVersionInTx(ctx, sess.VersionID, placed, a.etag, a.size, "", "", statemachine.SourceRPC,
+		h.announceUploaded(ctx, sess.ObjectID))
 	if errors.Is(err, statemachine.ErrContentMismatch) {
 		return assembled{}, h.discardMismatchedVersion(ctx, sess, uploadID, err, anchor)
 	}

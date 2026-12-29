@@ -129,6 +129,9 @@ which settles the debt and emits in one tx. Shape follows
   implicit-mode CompleteObject does. The `changed` guard keeps emission
   exactly-once across the two producers. Same for the synchronous
   server-side CopyObject promote.
+- `CompleteMultipartUpload` and the BatchCopy executor record
+  `paladin.object.uploaded` on their promote's tx too, through
+  `worker.AnnounceUploaded`, which the reconciler shares.
 - Integration test: `backend/tests/integration/components/outbox_crash_test.go`
   (`-tags=integration`, testcontainers Postgres) asserts the invariant on
   a live DB for both seams — the statemachine (`PromoteToAvailableInTx`)

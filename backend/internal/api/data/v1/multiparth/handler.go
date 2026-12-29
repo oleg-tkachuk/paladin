@@ -19,6 +19,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/sdk/go/paladin"
 
 	"connectrpc.com/connect/v2"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/oleg-tkachuk/limes"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/apiutil"
@@ -35,6 +36,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/pgerr"
 	"github.com/oleg-tkachuk/paladin/backend/internal/uploadpolicy"
+	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
 	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
@@ -75,7 +77,7 @@ type Storage interface {
 
 // StateMachine is the slice of *statemachine.Transitioner the handler uses.
 type StateMachine interface {
-	PromoteToAvailable(ctx context.Context, objectID uuid.UUID, placed *statemachine.Placement, etag string, sizeBytes int64, checksum, sequencer string, source statemachine.Source) (bool, error)
+	PromoteToAvailableInTx(ctx context.Context, objectID uuid.UUID, placed *statemachine.Placement, etag string, sizeBytes int64, checksum, sequencer string, source statemachine.Source, onPromoted func(ctx context.Context, tx pgx.Tx) error) (bool, error)
 	DiscardFailed(ctx context.Context, objectID uuid.UUID, reason statemachine.FailureReason) error
 }
 
@@ -279,7 +281,8 @@ type Handler struct {
 	sm      StateMachine
 	ttl     presignttl.Policy
 	limits  uploadpolicy.Limits
-	quota   QuotaUpdater // optional
+	quota   QuotaUpdater          // optional
+	events  objecth.EventProducer // optional
 	log     *zap.Logger
 	// The new-version path (SetVersionSessions); optional.
 	versionStore VersionSessions
@@ -292,6 +295,21 @@ func (h *Handler) SetLogger(l *zap.Logger) { h.log = l }
 // SetQuotaUpdater attaches the optional usage hook called on
 // CompleteMultipartUpload after a successful promotion. nil = no-op.
 func (h *Handler) SetQuotaUpdater(q QuotaUpdater) { h.quota = q }
+
+// SetEventProducer attaches where a completed upload is announced, as
+// objecth.Handler's does: CompleteMultipartUpload emits
+// paladin.object.uploaded as CompleteObject does. nil announces nothing.
+func (h *Handler) SetEventProducer(p objecth.EventProducer) { h.events = p }
+
+// announceUploaded records paladin.object.uploaded for objectID on the
+// promote's transaction, in the caller's name.
+func (h *Handler) announceUploaded(ctx context.Context, objectID uuid.UUID) func(ctx context.Context, tx pgx.Tx) error {
+	a := worker.UploadAnnouncement{ObjectID: objectID}
+	if p, err := auth.PrincipalFromContext(ctx); err == nil {
+		a.Actor = p.Subject
+	}
+	return worker.AnnounceUploaded(h.events, a)
+}
 
 func NewHandler(repo Repository, storage Storage, policy cedar.Authorizer, sm StateMachine, ttl presignttl.Policy, limits uploadpolicy.Limits) *Handler {
 	return &Handler{repo: repo, storage: storage, policy: policy, sm: sm, ttl: ttl, limits: limits}

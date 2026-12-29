@@ -8,6 +8,8 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/batchh"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
@@ -89,7 +91,7 @@ func (f *fakeTransitions) DiscardFailed(context.Context, uuid.UUID, statemachine
 	return nil
 }
 
-func (f *fakeTransitions) PromoteToAvailable(context.Context, uuid.UUID, *statemachine.Placement, string, int64, string, string, statemachine.Source) (bool, error) {
+func (f *fakeTransitions) PromoteToAvailableInTx(context.Context, uuid.UUID, *statemachine.Placement, string, int64, string, string, statemachine.Source, func(context.Context, pgx.Tx) error) (bool, error) {
 	return false, nil
 }
 

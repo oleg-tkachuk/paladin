@@ -37,7 +37,8 @@ func (h *Handler) settle(ctx context.Context, sess Session, anchor objecth.Locat
 	// No sequencer from multipart completion, and no storage event is applied
 	// to it after: the anchor it would have to come from is settled.
 	placed := &statemachine.Placement{BackendID: anchor.BackendID, Bucket: anchor.Bucket, Settled: true}
-	changed, err := h.sm.PromoteToAvailable(ctx, sess.ObjectID, placed, a.etag, a.size, "", "", statemachine.SourceRPC)
+	changed, err := h.sm.PromoteToAvailableInTx(ctx, sess.ObjectID, placed, a.etag, a.size, "", "", statemachine.SourceRPC,
+		h.announceUploaded(ctx, sess.ObjectID))
 	switch {
 	case errors.Is(err, statemachine.ErrContentMismatch):
 		return assembled{}, h.discardMismatched(ctx, sess, uploadID, err, anchor)

@@ -6,6 +6,8 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
 )
 
@@ -73,7 +75,7 @@ type promotedSM struct {
 	changed bool
 }
 
-func (p promotedSM) PromoteToAvailable(context.Context, uuid.UUID, *statemachine.Placement, string, int64, string, string, statemachine.Source) (bool, error) {
+func (p promotedSM) PromoteToAvailableInTx(context.Context, uuid.UUID, *statemachine.Placement, string, int64, string, string, statemachine.Source, func(context.Context, pgx.Tx) error) (bool, error) {
 	return p.changed, nil
 }
 

@@ -6,6 +6,8 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
+
 	"connectrpc.com/connect/v2"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
@@ -21,7 +23,7 @@ type placingSM struct {
 	errs   []error
 }
 
-func (p *placingSM) PromoteToAvailable(_ context.Context, _ uuid.UUID, placed *statemachine.Placement, etag string, _ int64, _, _ string, _ statemachine.Source) (bool, error) {
+func (p *placingSM) PromoteToAvailableInTx(_ context.Context, _ uuid.UUID, placed *statemachine.Placement, etag string, _ int64, _, _ string, _ statemachine.Source, _ func(context.Context, pgx.Tx) error) (bool, error) {
 	p.placed = append(p.placed, *placed)
 	p.etags = append(p.etags, etag)
 	if len(p.errs) == 0 {

@@ -461,6 +461,7 @@ func BuildBackgroundJobs(deps *SharedDeps) []BackgroundJob {
 				Limits:      cfg.Limits.UploadLimits(),
 				Pending:     appObjects,
 				Operations:  adapters.NewOperationRepo(appQ, deps.Pool),
+				Events:      worker.NewEventRecorder(l.Named("batch-copy-events")),
 				Logger:      l.Named("batch-copy"),
 			},
 			batchh.OpBatchUpdateTags: &operations.BatchUpdateTagsExecutor{
