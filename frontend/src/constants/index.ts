@@ -55,6 +55,8 @@ export const STORAGE_KEYS = {
   savedViews: "paladin_saved_views",
   /** Whether the sidebar is collapsed: this screen's width, not the user's. */
   sidebarCollapsed: "paladin_sidebar_collapsed",
+  /** The sidebar groups the user opened or closed, by title. */
+  sidebarGroups: "paladin_sidebar_groups",
 } as const;
 
 /**

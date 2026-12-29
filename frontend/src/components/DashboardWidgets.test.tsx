@@ -168,9 +168,9 @@ describe("DashboardWidgets", () => {
 
     render(<DashboardWidgets />);
 
-    expect(await screen.findByText("BatchDelete")).toBeInTheDocument();
+    expect(await screen.findByText("Move to trash")).toBeInTheDocument();
     expect(screen.getByText(/1 failed/)).toBeInTheDocument();
-    expect(screen.queryByText("BatchCopy")).toBeNull();
+    expect(screen.queryByText("Copy objects")).toBeNull();
     expect(h.ops).toHaveBeenCalledWith(
       expect.objectContaining({ filter: "has_failures" }),
       expect.anything(),
@@ -185,10 +185,10 @@ describe("DashboardWidgets", () => {
     render(<DashboardWidgets />);
 
     expect(
-      await screen.findByText("Activity unavailable."),
+      await screen.findByText(/^Recent activity unavailable: /),
     ).toBeInTheDocument();
     expect(
-      await screen.findByText("Operations unavailable."),
+      await screen.findByText(/^Failed operations unavailable: /),
     ).toBeInTheDocument();
     for (const text of EMPTY_STATES) {
       expect(screen.queryByText(text)).toBeNull();
@@ -210,7 +210,7 @@ describe("DashboardWidgets", () => {
 
     expect(
       await screen.findByText(
-        "Summary unavailable: capability subsystem disabled; tenant budget unavailable",
+        "Budget alerts unavailable: capability subsystem disabled; tenant budget unavailable",
       ),
     ).toBeInTheDocument();
     expect(

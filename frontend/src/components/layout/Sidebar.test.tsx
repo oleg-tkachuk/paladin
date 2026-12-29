@@ -10,6 +10,7 @@ import {
   GROUP_LABEL_CLASS,
   SESSION_TENANT_GROUP,
   activeNavHref,
+  closedAtFirst,
   visibleNavigationGroups,
   type NavTarget,
 } from "./Sidebar";
@@ -133,6 +134,18 @@ describe("activeNavHref", () => {
     ["/somewhere-else", null],
   ])("%s lights %s", (path, want) => {
     expect(activeNavHref(path, targets)).toBe(want);
+  });
+});
+
+describe("closedAtFirst", () => {
+  // A tenant admin's own tenant is their work; a platform admin's is not.
+  it("keeps a tenant admin's own tenant open", () => {
+    expect(closedAtFirst(SESSION_TENANT_GROUP, [ROLES.tenantAdmin])).toBe(
+      false,
+    );
+    expect(closedAtFirst(SESSION_TENANT_GROUP, [ROLES.platformAdmin])).toBe(
+      true,
+    );
   });
 });
 
