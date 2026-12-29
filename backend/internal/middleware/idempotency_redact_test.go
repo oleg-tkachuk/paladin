@@ -97,8 +97,8 @@ func TestCarriesCredentials(t *testing.T) {
 		msg  interface{ ProtoReflect() protoreflect.Message }
 		want bool
 	}{
-		{&adminv1.CapabilityServiceIssueResponse{}, true},
-		{&adminv1.APITokenServiceCreateResponse{}, true},
+		{&adminv1.IssueCapabilityResponse{}, true},
+		{&adminv1.CreateAPITokenResponse{}, true},
 		{&iamv1.LoginResponse{}, true}, // through its TokenPair
 		{&iamv1.ResetPasswordResponse{}, true},
 		{&iamv1.UserSettings{}, false},

@@ -104,25 +104,25 @@ func TestTenantBudgetService_AuthorizesThroughTheAdminPlane(t *testing.T) {
 	other := mustCreateTenant(t, h.PoolMigrate, "budget-other")
 	plane := newBudgetPlane(t, h)
 	set := func(ctx context.Context, tenant uuid.UUID) error {
-		_, err := plane.client.Set(ctx, &adminv1.TenantBudgetServiceSetRequest{
+		_, err := plane.client.SetTenantBudget(ctx, &adminv1.SetTenantBudgetRequest{
 			TenantId:        tenant.String(),
 			ResourceVersion: firstBudgetVersion,
-			BudgetCeiling: &adminv1.TenantBudgetServiceSetRequest_MaxBudget{
+			BudgetCeiling: &adminv1.SetTenantBudgetRequest_MaxBudget{
 				MaxBudget: &money.Money{CurrencyCode: "USD", Units: budgetCeilingUnits},
 			},
 		})
 		return err
 	}
 	get := func(ctx context.Context, tenant uuid.UUID) error {
-		_, err := plane.client.Get(ctx, &adminv1.TenantBudgetServiceGetRequest{TenantId: tenant.String()})
+		_, err := plane.client.GetTenantBudget(ctx, &adminv1.GetTenantBudgetRequest{TenantId: tenant.String()})
 		return err
 	}
 	holds := func(ctx context.Context, tenant uuid.UUID) error {
-		_, err := plane.client.ListReservations(ctx, &adminv1.TenantBudgetServiceListReservationsRequest{TenantId: tenant.String()})
+		_, err := plane.client.ListReservations(ctx, &adminv1.ListReservationsRequest{TenantId: tenant.String()})
 		return err
 	}
 	summarize := func(ctx context.Context) error {
-		_, err := plane.client.Summarize(ctx, &adminv1.TenantBudgetServiceSummarizeRequest{})
+		_, err := plane.client.SummarizeTenantBudgets(ctx, &adminv1.SummarizeTenantBudgetsRequest{})
 		return err
 	}
 

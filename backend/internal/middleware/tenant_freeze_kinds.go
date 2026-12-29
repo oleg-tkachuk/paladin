@@ -28,7 +28,7 @@ const (
 
 // procedureKinds classifies every data-, admin- and IAM-plane RPC. Explicit, and
 // held complete by TestEveryRPCIsClassified: an idempotency level cannot do
-// it — DownloadObject and PresignDownload read and are not NO_SIDE_EFFECTS.
+// it — DownloadObject reads and is not NO_SIDE_EFFECTS.
 var procedureKinds = map[string]Kind{
 	// ─── data plane ────────────────────────────────────────────────────────
 	data.BatchServiceBatchDeleteObjectsProcedure:  Changes,
@@ -70,7 +70,6 @@ var procedureKinds = map[string]Kind{
 	data.OperationServiceCancelOperationProcedure:            Withdraws,
 	data.OperationServiceDismissOperationsProcedure:          Withdraws,
 	data.PresignServiceRegenerateUploadUrlProcedure:          Changes,
-	data.PresignServicePresignDownloadProcedure:              Reads,
 	data.ShareLinkServiceCreateShareLinkProcedure:            Changes,
 	data.ShareLinkServiceGetShareLinkProcedure:               Reads,
 	data.ShareLinkServiceListShareLinksProcedure:             Reads,
@@ -78,12 +77,12 @@ var procedureKinds = map[string]Kind{
 	data.StorageBootstrapServiceEnsureTenantStorageProcedure: Changes,
 
 	// ─── admin plane ───────────────────────────────────────────────────────
-	admin.APITokenServiceCreateProcedure:   Changes,
-	admin.APITokenServiceRevokeProcedure:   Withdraws,
-	admin.APITokenServiceListProcedure:     Reads,
-	admin.APITokenServiceGetProcedure:      Reads,
-	admin.APITokenServiceGetSelfProcedure:  Reads,
-	admin.APITokenServiceGetUsageProcedure: Reads,
+	admin.APITokenServiceCreateAPITokenProcedure:   Changes,
+	admin.APITokenServiceRevokeAPITokenProcedure:   Withdraws,
+	admin.APITokenServiceListAPITokensProcedure:    Reads,
+	admin.APITokenServiceGetAPITokenProcedure:      Reads,
+	admin.APITokenServiceGetSelfAPITokenProcedure:  Reads,
+	admin.APITokenServiceGetAPITokenUsageProcedure: Reads,
 
 	admin.AuditLogServiceListAuditLogProcedure:     Reads,
 	admin.AuditLogServiceGetAuditLogEntryProcedure: Reads,
@@ -129,20 +128,20 @@ var procedureKinds = map[string]Kind{
 	admin.BucketServiceListFailedReplicasProcedure: Reads,
 	admin.BucketServiceRedriveReplicasProcedure:    Changes,
 
-	admin.CapabilityServiceIssueProcedure:               Changes,
-	admin.CapabilityServiceDelegateProcedure:            Changes,
-	admin.CapabilityServiceRevokeProcedure:              Withdraws,
-	admin.CapabilityServiceRevokeBiscuitProcedure:       Withdraws,
-	admin.CapabilityServiceRevokeRunProcedure:           Withdraws,
-	admin.CapabilityServiceLeaseProcedure:               Changes,
-	admin.CapabilityServiceSettleLeaseProcedure:         Withdraws,
-	admin.CapabilityServiceGetLeaseProcedure:            Reads,
-	admin.CapabilityServiceGetBiscuitUsageProcedure:     Reads,
-	admin.CapabilityServiceListOperationGrantsProcedure: Reads,
-	admin.CapabilityServiceGetDefaultsProcedure:         Reads,
-	admin.CapabilityServiceGetProcedure:                 Reads,
-	admin.CapabilityServiceListProcedure:                Reads,
-	admin.CapabilityServiceGetUsageProcedure:            Reads,
+	admin.CapabilityServiceIssueCapabilityProcedure:       Changes,
+	admin.CapabilityServiceDelegateCapabilityProcedure:    Changes,
+	admin.CapabilityServiceRevokeCapabilityProcedure:      Withdraws,
+	admin.CapabilityServiceRevokeBiscuitProcedure:         Withdraws,
+	admin.CapabilityServiceRevokeRunProcedure:             Withdraws,
+	admin.CapabilityServiceLeaseCapabilityProcedure:       Changes,
+	admin.CapabilityServiceSettleLeaseProcedure:           Withdraws,
+	admin.CapabilityServiceGetLeaseProcedure:              Reads,
+	admin.CapabilityServiceGetBiscuitUsageProcedure:       Reads,
+	admin.CapabilityServiceListOperationGrantsProcedure:   Reads,
+	admin.CapabilityServiceGetCapabilityDefaultsProcedure: Reads,
+	admin.CapabilityServiceGetCapabilityProcedure:         Reads,
+	admin.CapabilityServiceListCapabilitiesProcedure:      Reads,
+	admin.CapabilityServiceGetCapabilityUsageProcedure:    Reads,
 
 	admin.CELServiceValidateProcedure: Reads,
 
@@ -191,10 +190,10 @@ var procedureKinds = map[string]Kind{
 	admin.SystemServiceListPlatformStatsTenantsProcedure: Reads,
 	admin.SystemServiceGetPlatformHealthProcedure:        Reads,
 
-	admin.TenantBudgetServiceGetProcedure:              Reads,
-	admin.TenantBudgetServiceSetProcedure:              Changes,
-	admin.TenantBudgetServiceSummarizeProcedure:        Reads,
-	admin.TenantBudgetServiceListReservationsProcedure: Reads,
+	admin.TenantBudgetServiceGetTenantBudgetProcedure:        Reads,
+	admin.TenantBudgetServiceSetTenantBudgetProcedure:        Changes,
+	admin.TenantBudgetServiceSummarizeTenantBudgetsProcedure: Reads,
+	admin.TenantBudgetServiceListReservationsProcedure:       Reads,
 
 	admin.TenantServiceCreateTenantProcedure:                 Changes,
 	admin.TenantServiceGetTenantProcedure:                    Lifecycle,

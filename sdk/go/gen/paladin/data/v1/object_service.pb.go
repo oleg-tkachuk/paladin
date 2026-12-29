@@ -1386,12 +1386,10 @@ type SetObjectRetentionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Object resource name: "tenants/{tenant_id}/collections/{ok}/objects/{id}".
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// GOVERNANCE | COMPLIANCE. Required.
-	//
-	// COMPLIANCE cannot be downgraded to GOVERNANCE and its window cannot be
-	// shortened by anyone, including a platform admin — that is what makes it
-	// usable as a regulatory control rather than a strong suggestion.
-	Mode string `protobuf:"bytes,2,opt,name=mode,proto3" json:"mode,omitempty"`
+	// Required. COMPLIANCE cannot be downgraded to GOVERNANCE and its window
+	// cannot be shortened by anyone, including a platform admin — that is what
+	// makes it usable as a regulatory control rather than a strong suggestion.
+	Mode v1.ObjectLockMode `protobuf:"varint,5,opt,name=mode,proto3,enum=paladin.common.v1.ObjectLockMode" json:"mode,omitempty"`
 	// When the retention expires. Must be in the future, and must not be
 	// earlier than an existing window unless the current mode is GOVERNANCE
 	// and bypass_governance_retention is set.
@@ -1441,11 +1439,11 @@ func (x *SetObjectRetentionRequest) GetName() string {
 	return ""
 }
 
-func (x *SetObjectRetentionRequest) GetMode() string {
+func (x *SetObjectRetentionRequest) GetMode() v1.ObjectLockMode {
 	if x != nil {
 		return x.Mode
 	}
-	return ""
+	return v1.ObjectLockMode(0)
 }
 
 func (x *SetObjectRetentionRequest) GetRetainUntil() *timestamppb.Timestamp {
@@ -2497,15 +2495,14 @@ const file_paladin_data_v1_object_service_proto_rawDesc = "" +
 	"\tpermanent\x18\x03 \x01(\bR\tpermanent\x12>\n" +
 	"\x1bbypass_governance_retention\x18\x04 \x01(\bR\x19bypassGovernanceRetention\"G\n" +
 	"\x14DeleteObjectResponse\x12/\n" +
-	"\x06object\x18\x01 \x01(\v2\x17.paladin.data.v1.ObjectR\x06object\"\xf5\x01\n" +
+	"\x06object\x18\x01 \x01(\v2\x17.paladin.data.v1.ObjectR\x06object\"\x8b\x02\n" +
 	"\x19SetObjectRetentionRequest\x12\x1e\n" +
 	"\x04name\x18\x01 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x121\n" +
-	"\x04mode\x18\x02 \x01(\tB\x1d\xbaH\x1ar\x18R\n" +
-	"GOVERNANCER\n" +
-	"COMPLIANCER\x04mode\x12E\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x12A\n" +
+	"\x04mode\x18\x05 \x01(\x0e2!.paladin.common.v1.ObjectLockModeB\n" +
+	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x04mode\x12E\n" +
 	"\fretain_until\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\vretainUntil\x12>\n" +
-	"\x1bbypass_governance_retention\x18\x04 \x01(\bR\x19bypassGovernanceRetention\"Z\n" +
+	"\x1bbypass_governance_retention\x18\x04 \x01(\bR\x19bypassGovernanceRetentionJ\x04\b\x02\x10\x03\"Z\n" +
 	"\x19SetObjectLegalHoldRequest\x12\x1e\n" +
 	"\x04name\x18\x01 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x12\x1d\n" +
@@ -2688,10 +2685,11 @@ var file_paladin_data_v1_object_service_proto_goTypes = []any{
 	(v1.CompletionMode)(0),              // 50: paladin.common.v1.CompletionMode
 	(*durationpb.Duration)(nil),         // 51: google.protobuf.Duration
 	(*fieldmaskpb.FieldMask)(nil),       // 52: google.protobuf.FieldMask
-	(TaintSignal)(0),                    // 53: paladin.data.v1.TaintSignal
-	(v1.SortOrder)(0),                   // 54: paladin.common.v1.SortOrder
-	(*v1.FacetCount)(nil),               // 55: paladin.common.v1.FacetCount
-	(ObjectState)(0),                    // 56: paladin.data.v1.ObjectState
+	(v1.ObjectLockMode)(0),              // 53: paladin.common.v1.ObjectLockMode
+	(TaintSignal)(0),                    // 54: paladin.data.v1.TaintSignal
+	(v1.SortOrder)(0),                   // 55: paladin.common.v1.SortOrder
+	(*v1.FacetCount)(nil),               // 56: paladin.common.v1.FacetCount
+	(ObjectState)(0),                    // 57: paladin.data.v1.ObjectState
 }
 var file_paladin_data_v1_object_service_proto_depIdxs = []int32{
 	42, // 0: paladin.data.v1.ObjectVersion.checksum:type_name -> paladin.data.v1.ChecksumDigest
@@ -2717,65 +2715,66 @@ var file_paladin_data_v1_object_service_proto_depIdxs = []int32{
 	38, // 20: paladin.data.v1.UpdateObjectRequest.metadata:type_name -> paladin.data.v1.UpdateObjectRequest.MetadataEntry
 	39, // 21: paladin.data.v1.UpdateObjectRequest.tags:type_name -> paladin.data.v1.UpdateObjectRequest.TagsEntry
 	47, // 22: paladin.data.v1.DeleteObjectResponse.object:type_name -> paladin.data.v1.Object
-	44, // 23: paladin.data.v1.SetObjectRetentionRequest.retain_until:type_name -> google.protobuf.Timestamp
-	53, // 24: paladin.data.v1.SetObjectTaintRequest.signals:type_name -> paladin.data.v1.TaintSignal
-	25, // 25: paladin.data.v1.CopyObjectRequest.metadata_override:type_name -> paladin.data.v1.MetadataOverride
-	26, // 26: paladin.data.v1.CopyObjectRequest.tags_override:type_name -> paladin.data.v1.TagsOverride
-	40, // 27: paladin.data.v1.MetadataOverride.metadata:type_name -> paladin.data.v1.MetadataOverride.MetadataEntry
-	41, // 28: paladin.data.v1.TagsOverride.tags:type_name -> paladin.data.v1.TagsOverride.TagsEntry
-	45, // 29: paladin.data.v1.ListObjectsRequest.page:type_name -> paladin.common.v1.PageRequest
-	54, // 30: paladin.data.v1.ListObjectsRequest.sort_order:type_name -> paladin.common.v1.SortOrder
-	29, // 31: paladin.data.v1.ListObjectsRequest.facets:type_name -> paladin.data.v1.ObjectFacets
-	47, // 32: paladin.data.v1.ListObjectsResponse.objects:type_name -> paladin.data.v1.Object
-	46, // 33: paladin.data.v1.ListObjectsResponse.page:type_name -> paladin.common.v1.PageResponse
-	55, // 34: paladin.data.v1.ListObjectsResponse.facet_counts:type_name -> paladin.common.v1.FacetCount
-	31, // 35: paladin.data.v1.ListObjectsResponse.tag_counts:type_name -> paladin.data.v1.ObjectTagCount
-	56, // 36: paladin.data.v1.ObjectFacets.states:type_name -> paladin.data.v1.ObjectState
-	1,  // 37: paladin.data.v1.ObjectFacets.content_categories:type_name -> paladin.data.v1.ObjectContentCategory
-	30, // 38: paladin.data.v1.ObjectFacets.tags:type_name -> paladin.data.v1.ObjectTag
-	9,  // 39: paladin.data.v1.ObjectService.UploadObject:input_type -> paladin.data.v1.UploadObjectRequest
-	11, // 40: paladin.data.v1.ObjectService.DownloadObject:input_type -> paladin.data.v1.DownloadObjectRequest
-	13, // 41: paladin.data.v1.ObjectService.GetObject:input_type -> paladin.data.v1.GetObjectRequest
-	14, // 42: paladin.data.v1.ObjectService.LookupObject:input_type -> paladin.data.v1.LookupObjectRequest
-	15, // 43: paladin.data.v1.ObjectService.UpdateObject:input_type -> paladin.data.v1.UpdateObjectRequest
-	16, // 44: paladin.data.v1.ObjectService.CompleteObject:input_type -> paladin.data.v1.CompleteObjectRequest
-	17, // 45: paladin.data.v1.ObjectService.DeleteObject:input_type -> paladin.data.v1.DeleteObjectRequest
-	23, // 46: paladin.data.v1.ObjectService.RestoreObject:input_type -> paladin.data.v1.RestoreObjectRequest
-	24, // 47: paladin.data.v1.ObjectService.CopyObject:input_type -> paladin.data.v1.CopyObjectRequest
-	27, // 48: paladin.data.v1.ObjectService.ListObjects:input_type -> paladin.data.v1.ListObjectsRequest
-	32, // 49: paladin.data.v1.ObjectService.CountObjects:input_type -> paladin.data.v1.CountObjectsRequest
-	3,  // 50: paladin.data.v1.ObjectService.ListObjectVersions:input_type -> paladin.data.v1.ListObjectVersionsRequest
-	5,  // 51: paladin.data.v1.ObjectService.GetObjectVersion:input_type -> paladin.data.v1.GetObjectVersionRequest
-	6,  // 52: paladin.data.v1.ObjectService.RestoreObjectVersion:input_type -> paladin.data.v1.RestoreObjectVersionRequest
-	7,  // 53: paladin.data.v1.ObjectService.DeleteObjectVersion:input_type -> paladin.data.v1.DeleteObjectVersionRequest
-	19, // 54: paladin.data.v1.ObjectService.SetObjectRetention:input_type -> paladin.data.v1.SetObjectRetentionRequest
-	20, // 55: paladin.data.v1.ObjectService.SetObjectLegalHold:input_type -> paladin.data.v1.SetObjectLegalHoldRequest
-	22, // 56: paladin.data.v1.ObjectService.GetObjectLock:input_type -> paladin.data.v1.GetObjectLockRequest
-	21, // 57: paladin.data.v1.ObjectService.SetObjectTaint:input_type -> paladin.data.v1.SetObjectTaintRequest
-	10, // 58: paladin.data.v1.ObjectService.UploadObject:output_type -> paladin.data.v1.UploadObjectResponse
-	12, // 59: paladin.data.v1.ObjectService.DownloadObject:output_type -> paladin.data.v1.DownloadObjectResponse
-	47, // 60: paladin.data.v1.ObjectService.GetObject:output_type -> paladin.data.v1.Object
-	47, // 61: paladin.data.v1.ObjectService.LookupObject:output_type -> paladin.data.v1.Object
-	47, // 62: paladin.data.v1.ObjectService.UpdateObject:output_type -> paladin.data.v1.Object
-	47, // 63: paladin.data.v1.ObjectService.CompleteObject:output_type -> paladin.data.v1.Object
-	18, // 64: paladin.data.v1.ObjectService.DeleteObject:output_type -> paladin.data.v1.DeleteObjectResponse
-	47, // 65: paladin.data.v1.ObjectService.RestoreObject:output_type -> paladin.data.v1.Object
-	47, // 66: paladin.data.v1.ObjectService.CopyObject:output_type -> paladin.data.v1.Object
-	28, // 67: paladin.data.v1.ObjectService.ListObjects:output_type -> paladin.data.v1.ListObjectsResponse
-	33, // 68: paladin.data.v1.ObjectService.CountObjects:output_type -> paladin.data.v1.CountObjectsResponse
-	4,  // 69: paladin.data.v1.ObjectService.ListObjectVersions:output_type -> paladin.data.v1.ListObjectVersionsResponse
-	2,  // 70: paladin.data.v1.ObjectService.GetObjectVersion:output_type -> paladin.data.v1.ObjectVersion
-	47, // 71: paladin.data.v1.ObjectService.RestoreObjectVersion:output_type -> paladin.data.v1.Object
-	8,  // 72: paladin.data.v1.ObjectService.DeleteObjectVersion:output_type -> paladin.data.v1.DeleteObjectVersionResponse
-	43, // 73: paladin.data.v1.ObjectService.SetObjectRetention:output_type -> paladin.data.v1.ObjectLockState
-	43, // 74: paladin.data.v1.ObjectService.SetObjectLegalHold:output_type -> paladin.data.v1.ObjectLockState
-	43, // 75: paladin.data.v1.ObjectService.GetObjectLock:output_type -> paladin.data.v1.ObjectLockState
-	47, // 76: paladin.data.v1.ObjectService.SetObjectTaint:output_type -> paladin.data.v1.Object
-	58, // [58:77] is the sub-list for method output_type
-	39, // [39:58] is the sub-list for method input_type
-	39, // [39:39] is the sub-list for extension type_name
-	39, // [39:39] is the sub-list for extension extendee
-	0,  // [0:39] is the sub-list for field type_name
+	53, // 23: paladin.data.v1.SetObjectRetentionRequest.mode:type_name -> paladin.common.v1.ObjectLockMode
+	44, // 24: paladin.data.v1.SetObjectRetentionRequest.retain_until:type_name -> google.protobuf.Timestamp
+	54, // 25: paladin.data.v1.SetObjectTaintRequest.signals:type_name -> paladin.data.v1.TaintSignal
+	25, // 26: paladin.data.v1.CopyObjectRequest.metadata_override:type_name -> paladin.data.v1.MetadataOverride
+	26, // 27: paladin.data.v1.CopyObjectRequest.tags_override:type_name -> paladin.data.v1.TagsOverride
+	40, // 28: paladin.data.v1.MetadataOverride.metadata:type_name -> paladin.data.v1.MetadataOverride.MetadataEntry
+	41, // 29: paladin.data.v1.TagsOverride.tags:type_name -> paladin.data.v1.TagsOverride.TagsEntry
+	45, // 30: paladin.data.v1.ListObjectsRequest.page:type_name -> paladin.common.v1.PageRequest
+	55, // 31: paladin.data.v1.ListObjectsRequest.sort_order:type_name -> paladin.common.v1.SortOrder
+	29, // 32: paladin.data.v1.ListObjectsRequest.facets:type_name -> paladin.data.v1.ObjectFacets
+	47, // 33: paladin.data.v1.ListObjectsResponse.objects:type_name -> paladin.data.v1.Object
+	46, // 34: paladin.data.v1.ListObjectsResponse.page:type_name -> paladin.common.v1.PageResponse
+	56, // 35: paladin.data.v1.ListObjectsResponse.facet_counts:type_name -> paladin.common.v1.FacetCount
+	31, // 36: paladin.data.v1.ListObjectsResponse.tag_counts:type_name -> paladin.data.v1.ObjectTagCount
+	57, // 37: paladin.data.v1.ObjectFacets.states:type_name -> paladin.data.v1.ObjectState
+	1,  // 38: paladin.data.v1.ObjectFacets.content_categories:type_name -> paladin.data.v1.ObjectContentCategory
+	30, // 39: paladin.data.v1.ObjectFacets.tags:type_name -> paladin.data.v1.ObjectTag
+	9,  // 40: paladin.data.v1.ObjectService.UploadObject:input_type -> paladin.data.v1.UploadObjectRequest
+	11, // 41: paladin.data.v1.ObjectService.DownloadObject:input_type -> paladin.data.v1.DownloadObjectRequest
+	13, // 42: paladin.data.v1.ObjectService.GetObject:input_type -> paladin.data.v1.GetObjectRequest
+	14, // 43: paladin.data.v1.ObjectService.LookupObject:input_type -> paladin.data.v1.LookupObjectRequest
+	15, // 44: paladin.data.v1.ObjectService.UpdateObject:input_type -> paladin.data.v1.UpdateObjectRequest
+	16, // 45: paladin.data.v1.ObjectService.CompleteObject:input_type -> paladin.data.v1.CompleteObjectRequest
+	17, // 46: paladin.data.v1.ObjectService.DeleteObject:input_type -> paladin.data.v1.DeleteObjectRequest
+	23, // 47: paladin.data.v1.ObjectService.RestoreObject:input_type -> paladin.data.v1.RestoreObjectRequest
+	24, // 48: paladin.data.v1.ObjectService.CopyObject:input_type -> paladin.data.v1.CopyObjectRequest
+	27, // 49: paladin.data.v1.ObjectService.ListObjects:input_type -> paladin.data.v1.ListObjectsRequest
+	32, // 50: paladin.data.v1.ObjectService.CountObjects:input_type -> paladin.data.v1.CountObjectsRequest
+	3,  // 51: paladin.data.v1.ObjectService.ListObjectVersions:input_type -> paladin.data.v1.ListObjectVersionsRequest
+	5,  // 52: paladin.data.v1.ObjectService.GetObjectVersion:input_type -> paladin.data.v1.GetObjectVersionRequest
+	6,  // 53: paladin.data.v1.ObjectService.RestoreObjectVersion:input_type -> paladin.data.v1.RestoreObjectVersionRequest
+	7,  // 54: paladin.data.v1.ObjectService.DeleteObjectVersion:input_type -> paladin.data.v1.DeleteObjectVersionRequest
+	19, // 55: paladin.data.v1.ObjectService.SetObjectRetention:input_type -> paladin.data.v1.SetObjectRetentionRequest
+	20, // 56: paladin.data.v1.ObjectService.SetObjectLegalHold:input_type -> paladin.data.v1.SetObjectLegalHoldRequest
+	22, // 57: paladin.data.v1.ObjectService.GetObjectLock:input_type -> paladin.data.v1.GetObjectLockRequest
+	21, // 58: paladin.data.v1.ObjectService.SetObjectTaint:input_type -> paladin.data.v1.SetObjectTaintRequest
+	10, // 59: paladin.data.v1.ObjectService.UploadObject:output_type -> paladin.data.v1.UploadObjectResponse
+	12, // 60: paladin.data.v1.ObjectService.DownloadObject:output_type -> paladin.data.v1.DownloadObjectResponse
+	47, // 61: paladin.data.v1.ObjectService.GetObject:output_type -> paladin.data.v1.Object
+	47, // 62: paladin.data.v1.ObjectService.LookupObject:output_type -> paladin.data.v1.Object
+	47, // 63: paladin.data.v1.ObjectService.UpdateObject:output_type -> paladin.data.v1.Object
+	47, // 64: paladin.data.v1.ObjectService.CompleteObject:output_type -> paladin.data.v1.Object
+	18, // 65: paladin.data.v1.ObjectService.DeleteObject:output_type -> paladin.data.v1.DeleteObjectResponse
+	47, // 66: paladin.data.v1.ObjectService.RestoreObject:output_type -> paladin.data.v1.Object
+	47, // 67: paladin.data.v1.ObjectService.CopyObject:output_type -> paladin.data.v1.Object
+	28, // 68: paladin.data.v1.ObjectService.ListObjects:output_type -> paladin.data.v1.ListObjectsResponse
+	33, // 69: paladin.data.v1.ObjectService.CountObjects:output_type -> paladin.data.v1.CountObjectsResponse
+	4,  // 70: paladin.data.v1.ObjectService.ListObjectVersions:output_type -> paladin.data.v1.ListObjectVersionsResponse
+	2,  // 71: paladin.data.v1.ObjectService.GetObjectVersion:output_type -> paladin.data.v1.ObjectVersion
+	47, // 72: paladin.data.v1.ObjectService.RestoreObjectVersion:output_type -> paladin.data.v1.Object
+	8,  // 73: paladin.data.v1.ObjectService.DeleteObjectVersion:output_type -> paladin.data.v1.DeleteObjectVersionResponse
+	43, // 74: paladin.data.v1.ObjectService.SetObjectRetention:output_type -> paladin.data.v1.ObjectLockState
+	43, // 75: paladin.data.v1.ObjectService.SetObjectLegalHold:output_type -> paladin.data.v1.ObjectLockState
+	43, // 76: paladin.data.v1.ObjectService.GetObjectLock:output_type -> paladin.data.v1.ObjectLockState
+	47, // 77: paladin.data.v1.ObjectService.SetObjectTaint:output_type -> paladin.data.v1.Object
+	59, // [59:78] is the sub-list for method output_type
+	40, // [40:59] is the sub-list for method input_type
+	40, // [40:40] is the sub-list for extension type_name
+	40, // [40:40] is the sub-list for extension extendee
+	0,  // [0:40] is the sub-list for field type_name
 }
 
 func init() { file_paladin_data_v1_object_service_proto_init() }

@@ -39,18 +39,18 @@ vi.mock("@/lib/connect/client", () => ({
   },
   capabilityClient: {
     // The message always carries its lists, empty ones included.
-    list: async (...args: unknown[]) => ({
+    listCapabilities: async (...args: unknown[]) => ({
       usage: [],
       leases: [],
       ...(await h.list(...args)),
     }),
-    getUsage: h.getUsage,
+    getCapabilityUsage: h.getUsage,
     getLease: h.getLease,
-    issue: h.issue,
-    revoke: h.revoke,
+    issueCapability: h.issue,
+    revokeCapability: h.revoke,
     revokeBiscuit: h.revokeBiscuit,
     getBiscuitUsage: h.getBiscuitUsage,
-    get: h.get,
+    getCapability: h.get,
     listOperationGrants: h.listOperationGrants,
   },
 }));
@@ -204,7 +204,7 @@ describe("CapabilitiesPage", () => {
       subject: "",
       dispositions: [CapabilityDisposition.ACTIVE],
       sortOrder: SortOrder.DESC,
-      pageToken: "",
+      page: { pageToken: "" },
     });
   });
 
@@ -444,7 +444,7 @@ describe("CapabilitiesPage", () => {
     expect(h.issue).not.toHaveBeenCalled();
   });
 
-  it("calls capabilityClient.issue when a subject is provided", async () => {
+  it("calls capabilityClient.issueCapability when a subject is provided", async () => {
     // Reject so the success path's token-reveal render is skipped; we only
     // assert the submit wires through to the client.
     h.issue.mockRejectedValue(new Error("boom"));
@@ -768,18 +768,18 @@ describe("CapabilitiesPage paging", () => {
     h.list
       .mockResolvedValueOnce({
         capabilities: [makeCap("cap-1")],
-        nextPageToken: "p2",
+        page: { nextPageToken: "p2" },
       })
       .mockResolvedValueOnce({
         capabilities: [makeCap("cap-2")],
-        nextPageToken: "",
+        page: { nextPageToken: "" },
       });
     render(<CapabilitiesPage />);
     await userEvent.click(
       await screen.findByRole("button", { name: "Load more" }),
     );
     await screen.findByText("Actions for capability cap-2");
-    expect(h.list.mock.calls[1][0].pageToken).toBe("p2");
+    expect(h.list.mock.calls[1][0].page.pageToken).toBe("p2");
     expect(
       screen.getByText("Actions for capability cap-1"),
     ).toBeInTheDocument();

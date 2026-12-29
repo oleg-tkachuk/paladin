@@ -25,40 +25,42 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// TenantBudgetServiceGetProcedure is the procedure name of the TenantBudgetService's Get RPC.
-	TenantBudgetServiceGetProcedure = "/paladin.admin.v1.TenantBudgetService/Get"
-	// TenantBudgetServiceSetProcedure is the procedure name of the TenantBudgetService's Set RPC.
-	TenantBudgetServiceSetProcedure = "/paladin.admin.v1.TenantBudgetService/Set"
-	// TenantBudgetServiceSummarizeProcedure is the procedure name of the TenantBudgetService's
-	// Summarize RPC.
-	TenantBudgetServiceSummarizeProcedure = "/paladin.admin.v1.TenantBudgetService/Summarize"
+	// TenantBudgetServiceGetTenantBudgetProcedure is the procedure name of the TenantBudgetService's
+	// GetTenantBudget RPC.
+	TenantBudgetServiceGetTenantBudgetProcedure = "/paladin.admin.v1.TenantBudgetService/GetTenantBudget"
+	// TenantBudgetServiceSetTenantBudgetProcedure is the procedure name of the TenantBudgetService's
+	// SetTenantBudget RPC.
+	TenantBudgetServiceSetTenantBudgetProcedure = "/paladin.admin.v1.TenantBudgetService/SetTenantBudget"
+	// TenantBudgetServiceSummarizeTenantBudgetsProcedure is the procedure name of the
+	// TenantBudgetService's SummarizeTenantBudgets RPC.
+	TenantBudgetServiceSummarizeTenantBudgetsProcedure = "/paladin.admin.v1.TenantBudgetService/SummarizeTenantBudgets"
 	// TenantBudgetServiceListReservationsProcedure is the procedure name of the TenantBudgetService's
 	// ListReservations RPC.
 	TenantBudgetServiceListReservationsProcedure = "/paladin.admin.v1.TenantBudgetService/ListReservations"
 )
 
 var (
-	tenantBudgetServiceGetSpec = sync.OnceValue(func() connect.Spec {
+	tenantBudgetServiceGetTenantBudgetSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
-			Schema:           v1.File_paladin_admin_v1_tenant_budget_service_proto.Services().ByName("TenantBudgetService").Methods().ByName("Get"),
-			Procedure:        TenantBudgetServiceGetProcedure,
+			Schema:           v1.File_paladin_admin_v1_tenant_budget_service_proto.Services().ByName("TenantBudgetService").Methods().ByName("GetTenantBudget"),
+			Procedure:        TenantBudgetServiceGetTenantBudgetProcedure,
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
-	tenantBudgetServiceSetSpec = sync.OnceValue(func() connect.Spec {
+	tenantBudgetServiceSetTenantBudgetSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
-			Schema:           v1.File_paladin_admin_v1_tenant_budget_service_proto.Services().ByName("TenantBudgetService").Methods().ByName("Set"),
-			Procedure:        TenantBudgetServiceSetProcedure,
+			Schema:           v1.File_paladin_admin_v1_tenant_budget_service_proto.Services().ByName("TenantBudgetService").Methods().ByName("SetTenantBudget"),
+			Procedure:        TenantBudgetServiceSetTenantBudgetProcedure,
 			IdempotencyLevel: connect.IdempotencyIdempotent,
 		}
 	})
-	tenantBudgetServiceSummarizeSpec = sync.OnceValue(func() connect.Spec {
+	tenantBudgetServiceSummarizeTenantBudgetsSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
-			Schema:           v1.File_paladin_admin_v1_tenant_budget_service_proto.Services().ByName("TenantBudgetService").Methods().ByName("Summarize"),
-			Procedure:        TenantBudgetServiceSummarizeProcedure,
+			Schema:           v1.File_paladin_admin_v1_tenant_budget_service_proto.Services().ByName("TenantBudgetService").Methods().ByName("SummarizeTenantBudgets"),
+			Procedure:        TenantBudgetServiceSummarizeTenantBudgetsProcedure,
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
@@ -74,27 +76,27 @@ var (
 
 // TenantBudgetServiceClient is a client for the paladin.admin.v1.TenantBudgetService service.
 type TenantBudgetServiceClient interface {
-	// Get returns the current snapshot for a tenant. Returns NOT_FOUND
-	// when the tenant has never had a budget configured AND has never
+	// GetTenantBudget returns the current snapshot for a tenant. Returns
+	// NOT_FOUND when the tenant has never had a budget configured AND has never
 	// been charged — distinct from "configured but unlimited" (cap=0).
-	Get(context.Context, *v1.TenantBudgetServiceGetRequest) (*v1.TenantBudgetServiceGetResponse, error)
-	// Set upserts the cap. ResetSpend=true rolls the accounting period
-	// and zeros spent_usd (typical: monthly billing close). false
+	GetTenantBudget(context.Context, *v1.GetTenantBudgetRequest) (*v1.GetTenantBudgetResponse, error)
+	// SetTenantBudget upserts the cap. ResetSpend=true rolls the accounting
+	// period and zeros spent_usd (typical: monthly billing close). false
 	// adjusts the cap mid-cycle without affecting accumulated spend.
-	Set(context.Context, *v1.TenantBudgetServiceSetRequest) (*v1.TenantBudgetServiceSetResponse, error)
-	// Summarize returns every tenant's budget snapshot joined with
+	SetTenantBudget(context.Context, *v1.SetTenantBudgetRequest) (*v1.SetTenantBudgetResponse, error)
+	// SummarizeTenantBudgets returns every tenant's budget snapshot joined with
 	// tenant identity (slug, display_name) + a derived utilisation
 	// percent. Drives the cross-tenant dashboard widget that surfaces
 	// tenants approaching caps. Platform-admin only.
 	//
 	// Filters keep the wire payload small on platforms with many
 	// tenants — typical operator query is "show me anyone over 80 %".
-	Summarize(context.Context, *v1.TenantBudgetServiceSummarizeRequest) (*v1.TenantBudgetServiceSummarizeResponse, error)
+	SummarizeTenantBudgets(context.Context, *v1.SummarizeTenantBudgetsRequest) (*v1.SummarizeTenantBudgetsResponse, error)
 	// ListReservations pages through the holds that make up a tenant's
 	// reserved amount: each a metered request's cost set aside until it
 	// settles, is released, or expires. Soonest to expire first; a hold past
 	// its expiry stays listed until it is released.
-	ListReservations(context.Context, *v1.TenantBudgetServiceListReservationsRequest) (*v1.TenantBudgetServiceListReservationsResponse, error)
+	ListReservations(context.Context, *v1.ListReservationsRequest) (*v1.ListReservationsResponse, error)
 }
 
 // NewTenantBudgetServiceClient constructs a client for the paladin.admin.v1.TenantBudgetService
@@ -106,27 +108,27 @@ func NewTenantBudgetServiceClient(client *connect.Client) TenantBudgetServiceCli
 // TenantBudgetServiceHandler is an implementation of the paladin.admin.v1.TenantBudgetService
 // service.
 type TenantBudgetServiceHandler interface {
-	// Get returns the current snapshot for a tenant. Returns NOT_FOUND
-	// when the tenant has never had a budget configured AND has never
+	// GetTenantBudget returns the current snapshot for a tenant. Returns
+	// NOT_FOUND when the tenant has never had a budget configured AND has never
 	// been charged — distinct from "configured but unlimited" (cap=0).
-	Get(context.Context, *v1.TenantBudgetServiceGetRequest) (*v1.TenantBudgetServiceGetResponse, error)
-	// Set upserts the cap. ResetSpend=true rolls the accounting period
-	// and zeros spent_usd (typical: monthly billing close). false
+	GetTenantBudget(context.Context, *v1.GetTenantBudgetRequest) (*v1.GetTenantBudgetResponse, error)
+	// SetTenantBudget upserts the cap. ResetSpend=true rolls the accounting
+	// period and zeros spent_usd (typical: monthly billing close). false
 	// adjusts the cap mid-cycle without affecting accumulated spend.
-	Set(context.Context, *v1.TenantBudgetServiceSetRequest) (*v1.TenantBudgetServiceSetResponse, error)
-	// Summarize returns every tenant's budget snapshot joined with
+	SetTenantBudget(context.Context, *v1.SetTenantBudgetRequest) (*v1.SetTenantBudgetResponse, error)
+	// SummarizeTenantBudgets returns every tenant's budget snapshot joined with
 	// tenant identity (slug, display_name) + a derived utilisation
 	// percent. Drives the cross-tenant dashboard widget that surfaces
 	// tenants approaching caps. Platform-admin only.
 	//
 	// Filters keep the wire payload small on platforms with many
 	// tenants — typical operator query is "show me anyone over 80 %".
-	Summarize(context.Context, *v1.TenantBudgetServiceSummarizeRequest) (*v1.TenantBudgetServiceSummarizeResponse, error)
+	SummarizeTenantBudgets(context.Context, *v1.SummarizeTenantBudgetsRequest) (*v1.SummarizeTenantBudgetsResponse, error)
 	// ListReservations pages through the holds that make up a tenant's
 	// reserved amount: each a metered request's cost set aside until it
 	// settles, is released, or expires. Soonest to expire first; a hold past
 	// its expiry stays listed until it is released.
-	ListReservations(context.Context, *v1.TenantBudgetServiceListReservationsRequest) (*v1.TenantBudgetServiceListReservationsResponse, error)
+	ListReservations(context.Context, *v1.ListReservationsRequest) (*v1.ListReservationsResponse, error)
 }
 
 // RegisterTenantBudgetServiceHandler registers svc as the paladin.admin.v1.TenantBudgetService
@@ -134,9 +136,9 @@ type TenantBudgetServiceHandler interface {
 func RegisterTenantBudgetServiceHandler(server *connect.Server, svc TenantBudgetServiceHandler) {
 	adapter := tenantBudgetServiceHandler{svc: svc}
 	server.Register(
-		connect.Method{Spec: tenantBudgetServiceGetSpec(), Handler: adapter.get},
-		connect.Method{Spec: tenantBudgetServiceSetSpec(), Handler: adapter.set},
-		connect.Method{Spec: tenantBudgetServiceSummarizeSpec(), Handler: adapter.summarize},
+		connect.Method{Spec: tenantBudgetServiceGetTenantBudgetSpec(), Handler: adapter.getTenantBudget},
+		connect.Method{Spec: tenantBudgetServiceSetTenantBudgetSpec(), Handler: adapter.setTenantBudget},
+		connect.Method{Spec: tenantBudgetServiceSummarizeTenantBudgetsSpec(), Handler: adapter.summarizeTenantBudgets},
 		connect.Method{Spec: tenantBudgetServiceListReservationsSpec(), Handler: adapter.listReservations},
 	)
 }
@@ -144,19 +146,19 @@ func RegisterTenantBudgetServiceHandler(server *connect.Server, svc TenantBudget
 // UnimplementedTenantBudgetServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedTenantBudgetServiceHandler struct{}
 
-func (UnimplementedTenantBudgetServiceHandler) Get(context.Context, *v1.TenantBudgetServiceGetRequest) (*v1.TenantBudgetServiceGetResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.TenantBudgetService.Get is not implemented")
+func (UnimplementedTenantBudgetServiceHandler) GetTenantBudget(context.Context, *v1.GetTenantBudgetRequest) (*v1.GetTenantBudgetResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.TenantBudgetService.GetTenantBudget is not implemented")
 }
 
-func (UnimplementedTenantBudgetServiceHandler) Set(context.Context, *v1.TenantBudgetServiceSetRequest) (*v1.TenantBudgetServiceSetResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.TenantBudgetService.Set is not implemented")
+func (UnimplementedTenantBudgetServiceHandler) SetTenantBudget(context.Context, *v1.SetTenantBudgetRequest) (*v1.SetTenantBudgetResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.TenantBudgetService.SetTenantBudget is not implemented")
 }
 
-func (UnimplementedTenantBudgetServiceHandler) Summarize(context.Context, *v1.TenantBudgetServiceSummarizeRequest) (*v1.TenantBudgetServiceSummarizeResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.TenantBudgetService.Summarize is not implemented")
+func (UnimplementedTenantBudgetServiceHandler) SummarizeTenantBudgets(context.Context, *v1.SummarizeTenantBudgetsRequest) (*v1.SummarizeTenantBudgetsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.TenantBudgetService.SummarizeTenantBudgets is not implemented")
 }
 
-func (UnimplementedTenantBudgetServiceHandler) ListReservations(context.Context, *v1.TenantBudgetServiceListReservationsRequest) (*v1.TenantBudgetServiceListReservationsResponse, error) {
+func (UnimplementedTenantBudgetServiceHandler) ListReservations(context.Context, *v1.ListReservationsRequest) (*v1.ListReservationsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.TenantBudgetService.ListReservations is not implemented")
 }
 
@@ -164,32 +166,32 @@ type tenantBudgetServiceClient struct {
 	client *connect.Client
 }
 
-func (c *tenantBudgetServiceClient) Get(ctx context.Context, req *v1.TenantBudgetServiceGetRequest) (*v1.TenantBudgetServiceGetResponse, error) {
-	var res v1.TenantBudgetServiceGetResponse
-	if err := c.client.CallUnary(ctx, tenantBudgetServiceGetSpec(), req, &res); err != nil {
+func (c *tenantBudgetServiceClient) GetTenantBudget(ctx context.Context, req *v1.GetTenantBudgetRequest) (*v1.GetTenantBudgetResponse, error) {
+	var res v1.GetTenantBudgetResponse
+	if err := c.client.CallUnary(ctx, tenantBudgetServiceGetTenantBudgetSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *tenantBudgetServiceClient) Set(ctx context.Context, req *v1.TenantBudgetServiceSetRequest) (*v1.TenantBudgetServiceSetResponse, error) {
-	var res v1.TenantBudgetServiceSetResponse
-	if err := c.client.CallUnary(ctx, tenantBudgetServiceSetSpec(), req, &res); err != nil {
+func (c *tenantBudgetServiceClient) SetTenantBudget(ctx context.Context, req *v1.SetTenantBudgetRequest) (*v1.SetTenantBudgetResponse, error) {
+	var res v1.SetTenantBudgetResponse
+	if err := c.client.CallUnary(ctx, tenantBudgetServiceSetTenantBudgetSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *tenantBudgetServiceClient) Summarize(ctx context.Context, req *v1.TenantBudgetServiceSummarizeRequest) (*v1.TenantBudgetServiceSummarizeResponse, error) {
-	var res v1.TenantBudgetServiceSummarizeResponse
-	if err := c.client.CallUnary(ctx, tenantBudgetServiceSummarizeSpec(), req, &res); err != nil {
+func (c *tenantBudgetServiceClient) SummarizeTenantBudgets(ctx context.Context, req *v1.SummarizeTenantBudgetsRequest) (*v1.SummarizeTenantBudgetsResponse, error) {
+	var res v1.SummarizeTenantBudgetsResponse
+	if err := c.client.CallUnary(ctx, tenantBudgetServiceSummarizeTenantBudgetsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *tenantBudgetServiceClient) ListReservations(ctx context.Context, req *v1.TenantBudgetServiceListReservationsRequest) (*v1.TenantBudgetServiceListReservationsResponse, error) {
-	var res v1.TenantBudgetServiceListReservationsResponse
+func (c *tenantBudgetServiceClient) ListReservations(ctx context.Context, req *v1.ListReservationsRequest) (*v1.ListReservationsResponse, error) {
+	var res v1.ListReservationsResponse
 	if err := c.client.CallUnary(ctx, tenantBudgetServiceListReservationsSpec(), req, &res); err != nil {
 		return nil, err
 	}
@@ -198,36 +200,36 @@ func (c *tenantBudgetServiceClient) ListReservations(ctx context.Context, req *v
 
 type tenantBudgetServiceHandler struct{ svc TenantBudgetServiceHandler }
 
-func (h tenantBudgetServiceHandler) get(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.TenantBudgetServiceGetRequest
+func (h tenantBudgetServiceHandler) getTenantBudget(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetTenantBudgetRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.Get(ctx, &req)
+	res, err := h.svc.GetTenantBudget(ctx, &req)
 	if err != nil {
 		return err
 	}
 	return stream.Send(res)
 }
 
-func (h tenantBudgetServiceHandler) set(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.TenantBudgetServiceSetRequest
+func (h tenantBudgetServiceHandler) setTenantBudget(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetTenantBudgetRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.Set(ctx, &req)
+	res, err := h.svc.SetTenantBudget(ctx, &req)
 	if err != nil {
 		return err
 	}
 	return stream.Send(res)
 }
 
-func (h tenantBudgetServiceHandler) summarize(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.TenantBudgetServiceSummarizeRequest
+func (h tenantBudgetServiceHandler) summarizeTenantBudgets(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SummarizeTenantBudgetsRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.Summarize(ctx, &req)
+	res, err := h.svc.SummarizeTenantBudgets(ctx, &req)
 	if err != nil {
 		return err
 	}
@@ -235,7 +237,7 @@ func (h tenantBudgetServiceHandler) summarize(ctx context.Context, _ connect.Spe
 }
 
 func (h tenantBudgetServiceHandler) listReservations(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.TenantBudgetServiceListReservationsRequest
+	var req v1.ListReservationsRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}

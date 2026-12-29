@@ -595,15 +595,6 @@ func TestFailRPCRefusesAMistake(t *testing.T) {
 	}
 }
 
-// presignDownload asks the fake for a download URL.
-func presignDownload(p *paladin.Paladin, req *datav1.PresignDownloadRequest) (*datav1.PresignDownloadResponse, error) {
-	resp, err := p.Data.Presign.PresignDownload(context.Background(), req)
-	if err != nil {
-		return nil, err
-	}
-	return resp, nil
-}
-
 // fetch GETs a presigned URL with its required headers, and overrides.
 func fetch(t *testing.T, signed *commonv1.PresignedUrl, override map[string]string) *http.Response {
 	t.Helper()
@@ -625,15 +616,15 @@ func fetch(t *testing.T, signed *commonv1.PresignedUrl, override map[string]stri
 	return resp
 }
 
-// A PresignDownload URL reads the object's bytes from the fake's storage,
+// A DownloadObject URL reads the object's bytes from the fake's storage,
 // expiring after the default TTL.
-func TestPresignDownloadReadsTheObject(t *testing.T) {
+func TestDownloadObjectReadsTheObject(t *testing.T) {
 	srv := paladintest.New(t)
 	p := srv.Connect()
 	body := []byte("presigned body")
 	obj := srv.Put(srv.Collection(), "k", "text/plain", body)
 	before := time.Now()
-	resp, err := presignDownload(p, &datav1.PresignDownloadRequest{Name: obj.GetName()})
+	resp, err := p.Data.Object.DownloadObject(context.Background(), &datav1.DownloadObjectRequest{Name: obj.GetName()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -641,11 +632,7 @@ func TestPresignDownloadReadsTheObject(t *testing.T) {
 	if signed.GetMethod() != http.MethodGet || len(signed.GetRequiredHeaders()) != 0 {
 		t.Errorf("url = %v, want a GET with no required headers", signed)
 	}
-	expires, err := time.Parse(time.RFC3339, signed.GetExpiresAtRfc3339())
-	if err != nil {
-		t.Fatalf("expires_at %q: %v", signed.GetExpiresAtRfc3339(), err)
-	}
-	// RFC 3339 here has whole seconds: allow one either way.
+	expires := signed.GetExpiresAt().AsTime()
 	if lo, hi := before.Add(paladintest.DefaultDownloadTTL-time.Second), time.Now().Add(paladintest.DefaultDownloadTTL+time.Second); expires.Before(lo) || expires.After(hi) {
 		t.Errorf("expires_at = %s, want about %s from now", expires, paladintest.DefaultDownloadTTL)
 	}
@@ -659,7 +646,7 @@ func TestPresignDownloadReadsTheObject(t *testing.T) {
 	}
 }
 
-func TestPresignDownloadHonoursTheRequest(t *testing.T) {
+func TestDownloadObjectHonoursTheRequest(t *testing.T) {
 	const (
 		ttl         = time.Hour
 		disposition = `attachment; filename="a.txt"`
@@ -667,17 +654,14 @@ func TestPresignDownloadHonoursTheRequest(t *testing.T) {
 	srv := paladintest.New(t)
 	p := srv.Connect()
 	obj := srv.Put(srv.Collection(), "k", "text/plain", []byte("x"))
-	resp, err := presignDownload(p, &datav1.PresignDownloadRequest{
+	resp, err := p.Data.Object.DownloadObject(context.Background(), &datav1.DownloadObjectRequest{
 		Name: obj.GetName(), Ttl: durationpb.New(ttl), ContentDisposition: disposition, RequireEtagMatch: true,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	signed := resp.GetDownloadUrl()
-	expires, err := time.Parse(time.RFC3339, signed.GetExpiresAtRfc3339())
-	if err != nil {
-		t.Fatal(err)
-	}
+	expires := signed.GetExpiresAt().AsTime()
 	if left := time.Until(expires); left < ttl-time.Minute || left > ttl+time.Second {
 		t.Errorf("expires in %s, want the requested %s", left, ttl)
 	}
@@ -693,7 +677,6 @@ func TestPresignDownloadHonoursTheRequest(t *testing.T) {
 	}
 }
 
-// PresignDownload refuses what the server refuses, with the server's codes.
 // testVersionID is a version a read names; the fake has none.
 const testVersionID = "0190a3b2-7c4d-7e8f-9a0b-eeeeeeeeeeee"
 
@@ -708,7 +691,8 @@ func TestDownloadObjectOfAVersionIsNotFound(t *testing.T) {
 	}
 }
 
-func TestPresignDownloadRefusesWhatTheServerRefuses(t *testing.T) {
+// DownloadObject refuses what the server refuses, with the server's codes.
+func TestDownloadObjectRefusesWhatTheServerRefuses(t *testing.T) {
 	srv := paladintest.New(t)
 	p := srv.Connect()
 	ctx := context.Background()
@@ -728,21 +712,21 @@ func TestPresignDownloadRefusesWhatTheServerRefuses(t *testing.T) {
 	unknown := paladin.ObjectName{CollectionName: srv.Collection(), Object: "00000000-0000-0000-0000-000000000000"}.String()
 	cases := []struct {
 		name string
-		req  *datav1.PresignDownloadRequest
+		req  *datav1.DownloadObjectRequest
 		code connect.Code
 	}{
-		{"pending", &datav1.PresignDownloadRequest{Name: pending}, connect.CodeFailedPrecondition},
-		{"failed, so gone", &datav1.PresignDownloadRequest{Name: failed}, connect.CodeNotFound},
-		{"unknown", &datav1.PresignDownloadRequest{Name: unknown}, connect.CodeNotFound},
-		{"not an object name", &datav1.PresignDownloadRequest{Name: "objects/x"}, connect.CodeInvalidArgument},
-		{"a negative ttl", &datav1.PresignDownloadRequest{Name: available.GetName(), Ttl: durationpb.New(-time.Second)}, connect.CodeInvalidArgument},
-		{"a ttl above the maximum", &datav1.PresignDownloadRequest{Name: available.GetName(), Ttl: durationpb.New(paladintest.MaxPresignTTL + time.Second)}, connect.CodeInvalidArgument},
+		{"pending", &datav1.DownloadObjectRequest{Name: pending}, connect.CodeFailedPrecondition},
+		{"failed, so gone", &datav1.DownloadObjectRequest{Name: failed}, connect.CodeNotFound},
+		{"unknown", &datav1.DownloadObjectRequest{Name: unknown}, connect.CodeNotFound},
+		{"not an object name", &datav1.DownloadObjectRequest{Name: "objects/x"}, connect.CodeInvalidArgument},
+		{"a negative ttl", &datav1.DownloadObjectRequest{Name: available.GetName(), Ttl: durationpb.New(-time.Second)}, connect.CodeInvalidArgument},
+		{"a ttl above the maximum", &datav1.DownloadObjectRequest{Name: available.GetName(), Ttl: durationpb.New(paladintest.MaxPresignTTL + time.Second)}, connect.CodeInvalidArgument},
 		// The collection keeps no versions, so a named one has no bytes to read.
-		{"a version", &datav1.PresignDownloadRequest{Name: available.GetName(), VersionId: testVersionID}, connect.CodeNotFound},
+		{"a version", &datav1.DownloadObjectRequest{Name: available.GetName(), VersionId: testVersionID}, connect.CodeNotFound},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := presignDownload(p, tc.req); connect.CodeOf(err) != tc.code {
+			if _, err := p.Data.Object.DownloadObject(context.Background(), tc.req); connect.CodeOf(err) != tc.code {
 				t.Errorf("err = %v, want %s", err, tc.code)
 			}
 		})

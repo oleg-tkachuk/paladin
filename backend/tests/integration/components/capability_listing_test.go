@@ -14,7 +14,7 @@ import (
 	capstore "github.com/oleg-tkachuk/paladin/backend/internal/capability/postgres"
 )
 
-// CapabilityService.List reads a tenant's records through the census, on the
+// CapabilityService.ListCapabilities reads a tenant's records through the census, on the
 // application role: an operator acting for a tenant lists that tenant's
 // records, each under its disposition, and no other tenant's; a caller
 // scoped to one tenant is refused another's, not shown an empty list.
@@ -75,7 +75,7 @@ func TestCapabilityListingIsTenantScoped(t *testing.T) {
 	}
 }
 
-// CapabilityService.List with no tenant reads every tenant's records in one
+// CapabilityService.ListCapabilities with no tenant reads every tenant's records in one
 // id order under the platform-wide read the handler sets
 // (auth.WithCrossTenantRead), each naming its tenant; a caller scoped to one
 // tenant asking for every tenant is refused, never narrowed to its own.
@@ -173,7 +173,7 @@ func TestRevokingAnAgentRun(t *testing.T) {
 	}
 }
 
-// CapabilityService.Get reads a capability's disposition through IsRevoked,
+// CapabilityService.GetCapability reads a capability's disposition through IsRevoked,
 // under the operator's scope for the capability's tenant: a child delegated
 // from a revoked parent is revoked, though it holds no revocation of its own.
 func TestCapabilityRevokedThroughItsParentUnderTheTenantScope(t *testing.T) {

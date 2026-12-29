@@ -81,8 +81,8 @@ func mintCopy(t *testing.T, owner uuid.UUID, template limes.Capability, as ...li
 	return v.Capability(), c
 }
 
-func revokeBiscuitReq() *adminv1.CapabilityServiceRevokeBiscuitRequest {
-	return &adminv1.CapabilityServiceRevokeBiscuitRequest{Token: "biscuit", Reason: "leaked"}
+func revokeBiscuitReq() *adminv1.RevokeBiscuitRequest {
+	return &adminv1.RevokeBiscuitRequest{Token: "biscuit", Reason: "leaked"}
 }
 
 func TestRevokeBiscuitListsTheCopy(t *testing.T) {

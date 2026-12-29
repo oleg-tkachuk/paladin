@@ -12,6 +12,7 @@ import (
 	unsafe "unsafe"
 
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
+	v1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	money "google.golang.org/genproto/googleapis/type/money"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -31,7 +32,7 @@ const (
 type TenantBudget struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	TenantId string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
-	// OCC token for Set. Empty means the row has never been written.
+	// OCC token for SetTenantBudget. Empty means the row has never been written.
 	ResourceVersion string                 `protobuf:"bytes,8,opt,name=resource_version,json=resourceVersion,proto3" json:"resource_version,omitempty"`
 	PeriodStart     *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=period_start,json=periodStart,proto3" json:"period_start,omitempty"`
 	// period_end is optional — NULL means open-ended.
@@ -179,27 +180,27 @@ func (*TenantBudget_MaxBudget) isTenantBudget_BudgetCeiling() {}
 
 func (*TenantBudget_UnlimitedBudget) isTenantBudget_BudgetCeiling() {}
 
-type TenantBudgetServiceGetRequest struct {
+type GetTenantBudgetRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TenantId      string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *TenantBudgetServiceGetRequest) Reset() {
-	*x = TenantBudgetServiceGetRequest{}
+func (x *GetTenantBudgetRequest) Reset() {
+	*x = GetTenantBudgetRequest{}
 	mi := &file_paladin_admin_v1_tenant_budget_service_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *TenantBudgetServiceGetRequest) String() string {
+func (x *GetTenantBudgetRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*TenantBudgetServiceGetRequest) ProtoMessage() {}
+func (*GetTenantBudgetRequest) ProtoMessage() {}
 
-func (x *TenantBudgetServiceGetRequest) ProtoReflect() protoreflect.Message {
+func (x *GetTenantBudgetRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_tenant_budget_service_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -211,39 +212,39 @@ func (x *TenantBudgetServiceGetRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use TenantBudgetServiceGetRequest.ProtoReflect.Descriptor instead.
-func (*TenantBudgetServiceGetRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetTenantBudgetRequest.ProtoReflect.Descriptor instead.
+func (*GetTenantBudgetRequest) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_tenant_budget_service_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *TenantBudgetServiceGetRequest) GetTenantId() string {
+func (x *GetTenantBudgetRequest) GetTenantId() string {
 	if x != nil {
 		return x.TenantId
 	}
 	return ""
 }
 
-type TenantBudgetServiceGetResponse struct {
+type GetTenantBudgetResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Budget        *TenantBudget          `protobuf:"bytes,1,opt,name=budget,proto3" json:"budget,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *TenantBudgetServiceGetResponse) Reset() {
-	*x = TenantBudgetServiceGetResponse{}
+func (x *GetTenantBudgetResponse) Reset() {
+	*x = GetTenantBudgetResponse{}
 	mi := &file_paladin_admin_v1_tenant_budget_service_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *TenantBudgetServiceGetResponse) String() string {
+func (x *GetTenantBudgetResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*TenantBudgetServiceGetResponse) ProtoMessage() {}
+func (*GetTenantBudgetResponse) ProtoMessage() {}
 
-func (x *TenantBudgetServiceGetResponse) ProtoReflect() protoreflect.Message {
+func (x *GetTenantBudgetResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_tenant_budget_service_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -255,24 +256,24 @@ func (x *TenantBudgetServiceGetResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use TenantBudgetServiceGetResponse.ProtoReflect.Descriptor instead.
-func (*TenantBudgetServiceGetResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetTenantBudgetResponse.ProtoReflect.Descriptor instead.
+func (*GetTenantBudgetResponse) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_tenant_budget_service_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *TenantBudgetServiceGetResponse) GetBudget() *TenantBudget {
+func (x *GetTenantBudgetResponse) GetBudget() *TenantBudget {
 	if x != nil {
 		return x.Budget
 	}
 	return nil
 }
 
-type TenantBudgetServiceSetRequest struct {
+type SetTenantBudgetRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	TenantId string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
 	// OCC, required. Two operators editing the same cap used to race with
 	//   last-write-wins and neither was told; the loser's change vanished while
-	//   its UI reported success. Pass the version from a prior Get; "0" asserts
+	//   its UI reported success. Pass the version from a prior GetTenantBudget; "0" asserts
 	//   no budget row exists yet, and is itself a conflict if one does.
 	ResourceVersion string `protobuf:"bytes,6,opt,name=resource_version,json=resourceVersion,proto3" json:"resource_version,omitempty"`
 	// reset_spend rolls the period: zeros spent, moves
@@ -289,27 +290,27 @@ type TenantBudgetServiceSetRequest struct {
 	//
 	// Types that are valid to be assigned to BudgetCeiling:
 	//
-	//	*TenantBudgetServiceSetRequest_MaxBudget
-	//	*TenantBudgetServiceSetRequest_UnlimitedBudget
-	BudgetCeiling isTenantBudgetServiceSetRequest_BudgetCeiling `protobuf_oneof:"budget_ceiling"`
+	//	*SetTenantBudgetRequest_MaxBudget
+	//	*SetTenantBudgetRequest_UnlimitedBudget
+	BudgetCeiling isSetTenantBudgetRequest_BudgetCeiling `protobuf_oneof:"budget_ceiling"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *TenantBudgetServiceSetRequest) Reset() {
-	*x = TenantBudgetServiceSetRequest{}
+func (x *SetTenantBudgetRequest) Reset() {
+	*x = SetTenantBudgetRequest{}
 	mi := &file_paladin_admin_v1_tenant_budget_service_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *TenantBudgetServiceSetRequest) String() string {
+func (x *SetTenantBudgetRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*TenantBudgetServiceSetRequest) ProtoMessage() {}
+func (*SetTenantBudgetRequest) ProtoMessage() {}
 
-func (x *TenantBudgetServiceSetRequest) ProtoReflect() protoreflect.Message {
+func (x *SetTenantBudgetRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_tenant_budget_service_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -321,106 +322,105 @@ func (x *TenantBudgetServiceSetRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use TenantBudgetServiceSetRequest.ProtoReflect.Descriptor instead.
-func (*TenantBudgetServiceSetRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use SetTenantBudgetRequest.ProtoReflect.Descriptor instead.
+func (*SetTenantBudgetRequest) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_tenant_budget_service_proto_rawDescGZIP(), []int{3}
 }
 
-func (x *TenantBudgetServiceSetRequest) GetTenantId() string {
+func (x *SetTenantBudgetRequest) GetTenantId() string {
 	if x != nil {
 		return x.TenantId
 	}
 	return ""
 }
 
-func (x *TenantBudgetServiceSetRequest) GetResourceVersion() string {
+func (x *SetTenantBudgetRequest) GetResourceVersion() string {
 	if x != nil {
 		return x.ResourceVersion
 	}
 	return ""
 }
 
-func (x *TenantBudgetServiceSetRequest) GetResetSpend() bool {
+func (x *SetTenantBudgetRequest) GetResetSpend() bool {
 	if x != nil {
 		return x.ResetSpend
 	}
 	return false
 }
 
-func (x *TenantBudgetServiceSetRequest) GetPeriodEnd() *timestamppb.Timestamp {
+func (x *SetTenantBudgetRequest) GetPeriodEnd() *timestamppb.Timestamp {
 	if x != nil {
 		return x.PeriodEnd
 	}
 	return nil
 }
 
-func (x *TenantBudgetServiceSetRequest) GetBudgetCeiling() isTenantBudgetServiceSetRequest_BudgetCeiling {
+func (x *SetTenantBudgetRequest) GetBudgetCeiling() isSetTenantBudgetRequest_BudgetCeiling {
 	if x != nil {
 		return x.BudgetCeiling
 	}
 	return nil
 }
 
-func (x *TenantBudgetServiceSetRequest) GetMaxBudget() *money.Money {
+func (x *SetTenantBudgetRequest) GetMaxBudget() *money.Money {
 	if x != nil {
-		if x, ok := x.BudgetCeiling.(*TenantBudgetServiceSetRequest_MaxBudget); ok {
+		if x, ok := x.BudgetCeiling.(*SetTenantBudgetRequest_MaxBudget); ok {
 			return x.MaxBudget
 		}
 	}
 	return nil
 }
 
-func (x *TenantBudgetServiceSetRequest) GetUnlimitedBudget() *UnlimitedBudget {
+func (x *SetTenantBudgetRequest) GetUnlimitedBudget() *UnlimitedBudget {
 	if x != nil {
-		if x, ok := x.BudgetCeiling.(*TenantBudgetServiceSetRequest_UnlimitedBudget); ok {
+		if x, ok := x.BudgetCeiling.(*SetTenantBudgetRequest_UnlimitedBudget); ok {
 			return x.UnlimitedBudget
 		}
 	}
 	return nil
 }
 
-type isTenantBudgetServiceSetRequest_BudgetCeiling interface {
-	isTenantBudgetServiceSetRequest_BudgetCeiling()
+type isSetTenantBudgetRequest_BudgetCeiling interface {
+	isSetTenantBudgetRequest_BudgetCeiling()
 }
 
-type TenantBudgetServiceSetRequest_MaxBudget struct {
+type SetTenantBudgetRequest_MaxBudget struct {
 	// max_budget is the cap, exact to the nano; a zero amount allows no
 	// spend.
 	MaxBudget *money.Money `protobuf:"bytes,8,opt,name=max_budget,json=maxBudget,proto3,oneof"`
 }
 
-type TenantBudgetServiceSetRequest_UnlimitedBudget struct {
+type SetTenantBudgetRequest_UnlimitedBudget struct {
 	// unlimited_budget lifts the cap. An empty currency_code keeps the unit
 	// the tenant has, or USD for a new row.
 	UnlimitedBudget *UnlimitedBudget `protobuf:"bytes,9,opt,name=unlimited_budget,json=unlimitedBudget,proto3,oneof"`
 }
 
-func (*TenantBudgetServiceSetRequest_MaxBudget) isTenantBudgetServiceSetRequest_BudgetCeiling() {}
+func (*SetTenantBudgetRequest_MaxBudget) isSetTenantBudgetRequest_BudgetCeiling() {}
 
-func (*TenantBudgetServiceSetRequest_UnlimitedBudget) isTenantBudgetServiceSetRequest_BudgetCeiling() {
-}
+func (*SetTenantBudgetRequest_UnlimitedBudget) isSetTenantBudgetRequest_BudgetCeiling() {}
 
-type TenantBudgetServiceSetResponse struct {
+type SetTenantBudgetResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Budget        *TenantBudget          `protobuf:"bytes,1,opt,name=budget,proto3" json:"budget,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *TenantBudgetServiceSetResponse) Reset() {
-	*x = TenantBudgetServiceSetResponse{}
+func (x *SetTenantBudgetResponse) Reset() {
+	*x = SetTenantBudgetResponse{}
 	mi := &file_paladin_admin_v1_tenant_budget_service_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *TenantBudgetServiceSetResponse) String() string {
+func (x *SetTenantBudgetResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*TenantBudgetServiceSetResponse) ProtoMessage() {}
+func (*SetTenantBudgetResponse) ProtoMessage() {}
 
-func (x *TenantBudgetServiceSetResponse) ProtoReflect() protoreflect.Message {
+func (x *SetTenantBudgetResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_tenant_budget_service_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -432,12 +432,12 @@ func (x *TenantBudgetServiceSetResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use TenantBudgetServiceSetResponse.ProtoReflect.Descriptor instead.
-func (*TenantBudgetServiceSetResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use SetTenantBudgetResponse.ProtoReflect.Descriptor instead.
+func (*SetTenantBudgetResponse) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_tenant_budget_service_proto_rawDescGZIP(), []int{4}
 }
 
-func (x *TenantBudgetServiceSetResponse) GetBudget() *TenantBudget {
+func (x *SetTenantBudgetResponse) GetBudget() *TenantBudget {
 	if x != nil {
 		return x.Budget
 	}
@@ -525,7 +525,7 @@ func (x *TenantBudgetSummary) GetUtilisationPct() float64 {
 	return 0
 }
 
-type TenantBudgetServiceSummarizeRequest struct {
+type SummarizeTenantBudgetsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// threshold_pct — include rows whose utilisation_pct >= threshold.
 	// 0 = no threshold (return everything matching the other filters).
@@ -538,31 +538,28 @@ type TenantBudgetServiceSummarizeRequest struct {
 	// tenants (deleted_at IS NOT NULL). The dashboard widget passes
 	// true; an admin auditing a recovery scenario sets false.
 	ExcludeInactive bool `protobuf:"varint,3,opt,name=exclude_inactive,json=excludeInactive,proto3" json:"exclude_inactive,omitempty"`
-	// limit — the page size. 0 = server default (50). The widget
-	// typically asks for 10.
-	Limit int32 `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
-	// page_token — the next_page_token of the previous page; empty for the
-	// first. Rows come most at risk first, then by tenant id. Spend moves
-	// between pages, so a tenant may show on two of them or on none.
-	PageToken     string `protobuf:"bytes,5,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// page — a page_size of 0 is the server's default (50); one above 500 is
+	// read as 500. Rows come most at risk first, then by tenant id. Spend
+	// moves between pages, so a tenant may show on two of them or on none.
+	Page          *v1.PageRequest `protobuf:"bytes,6,opt,name=page,proto3" json:"page,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *TenantBudgetServiceSummarizeRequest) Reset() {
-	*x = TenantBudgetServiceSummarizeRequest{}
+func (x *SummarizeTenantBudgetsRequest) Reset() {
+	*x = SummarizeTenantBudgetsRequest{}
 	mi := &file_paladin_admin_v1_tenant_budget_service_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *TenantBudgetServiceSummarizeRequest) String() string {
+func (x *SummarizeTenantBudgetsRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*TenantBudgetServiceSummarizeRequest) ProtoMessage() {}
+func (*SummarizeTenantBudgetsRequest) ProtoMessage() {}
 
-func (x *TenantBudgetServiceSummarizeRequest) ProtoReflect() protoreflect.Message {
+func (x *SummarizeTenantBudgetsRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_tenant_budget_service_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -574,69 +571,61 @@ func (x *TenantBudgetServiceSummarizeRequest) ProtoReflect() protoreflect.Messag
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use TenantBudgetServiceSummarizeRequest.ProtoReflect.Descriptor instead.
-func (*TenantBudgetServiceSummarizeRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use SummarizeTenantBudgetsRequest.ProtoReflect.Descriptor instead.
+func (*SummarizeTenantBudgetsRequest) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_tenant_budget_service_proto_rawDescGZIP(), []int{6}
 }
 
-func (x *TenantBudgetServiceSummarizeRequest) GetThresholdPct() float64 {
+func (x *SummarizeTenantBudgetsRequest) GetThresholdPct() float64 {
 	if x != nil {
 		return x.ThresholdPct
 	}
 	return 0
 }
 
-func (x *TenantBudgetServiceSummarizeRequest) GetUnlimitedOnly() bool {
+func (x *SummarizeTenantBudgetsRequest) GetUnlimitedOnly() bool {
 	if x != nil {
 		return x.UnlimitedOnly
 	}
 	return false
 }
 
-func (x *TenantBudgetServiceSummarizeRequest) GetExcludeInactive() bool {
+func (x *SummarizeTenantBudgetsRequest) GetExcludeInactive() bool {
 	if x != nil {
 		return x.ExcludeInactive
 	}
 	return false
 }
 
-func (x *TenantBudgetServiceSummarizeRequest) GetLimit() int32 {
+func (x *SummarizeTenantBudgetsRequest) GetPage() *v1.PageRequest {
 	if x != nil {
-		return x.Limit
+		return x.Page
 	}
-	return 0
+	return nil
 }
 
-func (x *TenantBudgetServiceSummarizeRequest) GetPageToken() string {
-	if x != nil {
-		return x.PageToken
-	}
-	return ""
-}
-
-type TenantBudgetServiceSummarizeResponse struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	Summaries []*TenantBudgetSummary `protobuf:"bytes,1,rep,name=summaries,proto3" json:"summaries,omitempty"`
-	// next_page_token fetches the next page; empty on the last one.
-	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+type SummarizeTenantBudgetsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Summaries     []*TenantBudgetSummary `protobuf:"bytes,1,rep,name=summaries,proto3" json:"summaries,omitempty"`
+	Page          *v1.PageResponse       `protobuf:"bytes,3,opt,name=page,proto3" json:"page,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *TenantBudgetServiceSummarizeResponse) Reset() {
-	*x = TenantBudgetServiceSummarizeResponse{}
+func (x *SummarizeTenantBudgetsResponse) Reset() {
+	*x = SummarizeTenantBudgetsResponse{}
 	mi := &file_paladin_admin_v1_tenant_budget_service_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *TenantBudgetServiceSummarizeResponse) String() string {
+func (x *SummarizeTenantBudgetsResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*TenantBudgetServiceSummarizeResponse) ProtoMessage() {}
+func (*SummarizeTenantBudgetsResponse) ProtoMessage() {}
 
-func (x *TenantBudgetServiceSummarizeResponse) ProtoReflect() protoreflect.Message {
+func (x *SummarizeTenantBudgetsResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_tenant_budget_service_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -648,51 +637,48 @@ func (x *TenantBudgetServiceSummarizeResponse) ProtoReflect() protoreflect.Messa
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use TenantBudgetServiceSummarizeResponse.ProtoReflect.Descriptor instead.
-func (*TenantBudgetServiceSummarizeResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use SummarizeTenantBudgetsResponse.ProtoReflect.Descriptor instead.
+func (*SummarizeTenantBudgetsResponse) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_tenant_budget_service_proto_rawDescGZIP(), []int{7}
 }
 
-func (x *TenantBudgetServiceSummarizeResponse) GetSummaries() []*TenantBudgetSummary {
+func (x *SummarizeTenantBudgetsResponse) GetSummaries() []*TenantBudgetSummary {
 	if x != nil {
 		return x.Summaries
 	}
 	return nil
 }
 
-func (x *TenantBudgetServiceSummarizeResponse) GetNextPageToken() string {
+func (x *SummarizeTenantBudgetsResponse) GetPage() *v1.PageResponse {
 	if x != nil {
-		return x.NextPageToken
+		return x.Page
 	}
-	return ""
+	return nil
 }
 
-type TenantBudgetServiceListReservationsRequest struct {
+type ListReservationsRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	TenantId string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
-	// page_size — 0 is the server's default.
-	PageSize int32 `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	// page_token — the next_page_token of the previous page; empty for the
-	// first. Each page is read on its own: the pages of a walk are no snapshot.
-	PageToken     string `protobuf:"bytes,3,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// page — each page is read on its own: the pages of a walk are no snapshot.
+	Page          *v1.PageRequest `protobuf:"bytes,4,opt,name=page,proto3" json:"page,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *TenantBudgetServiceListReservationsRequest) Reset() {
-	*x = TenantBudgetServiceListReservationsRequest{}
+func (x *ListReservationsRequest) Reset() {
+	*x = ListReservationsRequest{}
 	mi := &file_paladin_admin_v1_tenant_budget_service_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *TenantBudgetServiceListReservationsRequest) String() string {
+func (x *ListReservationsRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*TenantBudgetServiceListReservationsRequest) ProtoMessage() {}
+func (*ListReservationsRequest) ProtoMessage() {}
 
-func (x *TenantBudgetServiceListReservationsRequest) ProtoReflect() protoreflect.Message {
+func (x *ListReservationsRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_tenant_budget_service_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -704,55 +690,47 @@ func (x *TenantBudgetServiceListReservationsRequest) ProtoReflect() protoreflect
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use TenantBudgetServiceListReservationsRequest.ProtoReflect.Descriptor instead.
-func (*TenantBudgetServiceListReservationsRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use ListReservationsRequest.ProtoReflect.Descriptor instead.
+func (*ListReservationsRequest) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_tenant_budget_service_proto_rawDescGZIP(), []int{8}
 }
 
-func (x *TenantBudgetServiceListReservationsRequest) GetTenantId() string {
+func (x *ListReservationsRequest) GetTenantId() string {
 	if x != nil {
 		return x.TenantId
 	}
 	return ""
 }
 
-func (x *TenantBudgetServiceListReservationsRequest) GetPageSize() int32 {
+func (x *ListReservationsRequest) GetPage() *v1.PageRequest {
 	if x != nil {
-		return x.PageSize
+		return x.Page
 	}
-	return 0
+	return nil
 }
 
-func (x *TenantBudgetServiceListReservationsRequest) GetPageToken() string {
-	if x != nil {
-		return x.PageToken
-	}
-	return ""
-}
-
-type TenantBudgetServiceListReservationsResponse struct {
-	state        protoimpl.MessageState `protogen:"open.v1"`
-	Reservations []*TenantReservation   `protobuf:"bytes,1,rep,name=reservations,proto3" json:"reservations,omitempty"`
-	// next_page_token fetches the next page; empty on the last one.
-	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+type ListReservationsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Reservations  []*TenantReservation   `protobuf:"bytes,1,rep,name=reservations,proto3" json:"reservations,omitempty"`
+	Page          *v1.PageResponse       `protobuf:"bytes,3,opt,name=page,proto3" json:"page,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *TenantBudgetServiceListReservationsResponse) Reset() {
-	*x = TenantBudgetServiceListReservationsResponse{}
+func (x *ListReservationsResponse) Reset() {
+	*x = ListReservationsResponse{}
 	mi := &file_paladin_admin_v1_tenant_budget_service_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *TenantBudgetServiceListReservationsResponse) String() string {
+func (x *ListReservationsResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*TenantBudgetServiceListReservationsResponse) ProtoMessage() {}
+func (*ListReservationsResponse) ProtoMessage() {}
 
-func (x *TenantBudgetServiceListReservationsResponse) ProtoReflect() protoreflect.Message {
+func (x *ListReservationsResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_tenant_budget_service_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -764,23 +742,23 @@ func (x *TenantBudgetServiceListReservationsResponse) ProtoReflect() protoreflec
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use TenantBudgetServiceListReservationsResponse.ProtoReflect.Descriptor instead.
-func (*TenantBudgetServiceListReservationsResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use ListReservationsResponse.ProtoReflect.Descriptor instead.
+func (*ListReservationsResponse) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_tenant_budget_service_proto_rawDescGZIP(), []int{9}
 }
 
-func (x *TenantBudgetServiceListReservationsResponse) GetReservations() []*TenantReservation {
+func (x *ListReservationsResponse) GetReservations() []*TenantReservation {
 	if x != nil {
 		return x.Reservations
 	}
 	return nil
 }
 
-func (x *TenantBudgetServiceListReservationsResponse) GetNextPageToken() string {
+func (x *ListReservationsResponse) GetPage() *v1.PageResponse {
 	if x != nil {
-		return x.NextPageToken
+		return x.Page
 	}
-	return ""
+	return nil
 }
 
 // TenantReservation is one hold on a tenant's budget.
@@ -877,7 +855,7 @@ var File_paladin_admin_v1_tenant_budget_service_proto protoreflect.FileDescripto
 
 const file_paladin_admin_v1_tenant_budget_service_proto_rawDesc = "" +
 	"\n" +
-	",paladin/admin/v1/tenant_budget_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x17google/type/money.proto\x1a\x1cpaladin/admin/v1/types.proto\"\x94\x05\n" +
+	",paladin/admin/v1/tenant_budget_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x17google/type/money.proto\x1a\x1cpaladin/admin/v1/types.proto\x1a\"paladin/common/v1/pagination.proto\"\x94\x05\n" +
 	"\fTenantBudget\x12%\n" +
 	"\ttenant_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\btenantId\x12)\n" +
 	"\x10resource_version\x18\b \x01(\tR\x0fresourceVersion\x12B\n" +
@@ -893,12 +871,12 @@ const file_paladin_admin_v1_tenant_budget_service_proto_rawDesc = "" +
 	"\breserved\x18\x0e \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\breservedB\x10\n" +
 	"\x0ebudget_ceilingJ\x04\b\x02\x10\x03J\x04\b\x03\x10\x04J\x04\b\a\x10\bJ\x04\b\t\x10\n" +
 	"J\x04\b\n" +
-	"\x10\vR\x11max_budget_amountR\fspent_amountR\tunit_codeR\x11max_budget_microsR\fspent_micros\"F\n" +
-	"\x1dTenantBudgetServiceGetRequest\x12%\n" +
-	"\ttenant_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\btenantId\"X\n" +
-	"\x1eTenantBudgetServiceGetResponse\x126\n" +
-	"\x06budget\x18\x01 \x01(\v2\x1e.paladin.admin.v1.TenantBudgetR\x06budget\"\xcf\x04\n" +
-	"\x1dTenantBudgetServiceSetRequest\x12%\n" +
+	"\x10\vR\x11max_budget_amountR\fspent_amountR\tunit_codeR\x11max_budget_microsR\fspent_micros\"?\n" +
+	"\x16GetTenantBudgetRequest\x12%\n" +
+	"\ttenant_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\btenantId\"Q\n" +
+	"\x17GetTenantBudgetResponse\x126\n" +
+	"\x06budget\x18\x01 \x01(\v2\x1e.paladin.admin.v1.TenantBudgetR\x06budget\"\xc8\x04\n" +
+	"\x16SetTenantBudgetRequest\x12%\n" +
 	"\ttenant_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\btenantId\x125\n" +
 	"\x10resource_version\x18\x06 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x0fresourceVersion\x12\x1f\n" +
@@ -910,34 +888,31 @@ const file_paladin_admin_v1_tenant_budget_service_proto_rawDesc = "" +
 	"max_budget\x18\b \x01(\v2\x12.google.type.MoneyB\x98\x01\xbaH\x94\x01\xba\x01\x90\x01\n" +
 	"\x12money.non_negative\x12;an amount is not negative, and its nanos are 0 to 999999999\x1a=this.units >= 0 && this.nanos >= 0 && this.nanos <= 999999999H\x00R\tmaxBudget\x12N\n" +
 	"\x10unlimited_budget\x18\t \x01(\v2!.paladin.admin.v1.UnlimitedBudgetH\x00R\x0funlimitedBudgetB\x10\n" +
-	"\x0ebudget_ceilingJ\x04\b\x02\x10\x03J\x04\b\x05\x10\x06J\x04\b\a\x10\bR\x11max_budget_amountR\tunit_codeR\x11max_budget_micros\"X\n" +
-	"\x1eTenantBudgetServiceSetResponse\x126\n" +
+	"\x0ebudget_ceilingJ\x04\b\x02\x10\x03J\x04\b\x05\x10\x06J\x04\b\a\x10\bR\x11max_budget_amountR\tunit_codeR\x11max_budget_micros\"Q\n" +
+	"\x17SetTenantBudgetResponse\x126\n" +
 	"\x06budget\x18\x01 \x01(\v2\x1e.paladin.admin.v1.TenantBudgetR\x06budget\"\xca\x01\n" +
 	"\x13TenantBudgetSummary\x12\x1b\n" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x12\n" +
 	"\x04slug\x18\x02 \x01(\tR\x04slug\x12!\n" +
 	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\x126\n" +
 	"\x06budget\x18\x04 \x01(\v2\x1e.paladin.admin.v1.TenantBudgetR\x06budget\x12'\n" +
-	"\x0futilisation_pct\x18\x05 \x01(\x01R\x0eutilisationPct\"\x80\x02\n" +
-	"#TenantBudgetServiceSummarizeRequest\x12<\n" +
+	"\x0futilisation_pct\x18\x05 \x01(\x01R\x0eutilisationPct\"\x82\x02\n" +
+	"\x1dSummarizeTenantBudgetsRequest\x12<\n" +
 	"\rthreshold_pct\x18\x01 \x01(\x01B\x17\xbaH\x14\x12\x12\x19\x00\x00\x00\x00\x00\x00Y@)\x00\x00\x00\x00\x00\x00\x00\x00R\fthresholdPct\x12%\n" +
 	"\x0eunlimited_only\x18\x02 \x01(\bR\runlimitedOnly\x12)\n" +
-	"\x10exclude_inactive\x18\x03 \x01(\bR\x0fexcludeInactive\x12 \n" +
-	"\x05limit\x18\x04 \x01(\x05B\n" +
-	"\xbaH\a\x1a\x05\x18\xf4\x03(\x00R\x05limit\x12'\n" +
-	"\n" +
-	"page_token\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\x80@R\tpageToken\"\x93\x01\n" +
-	"$TenantBudgetServiceSummarizeResponse\x12C\n" +
-	"\tsummaries\x18\x01 \x03(\v2%.paladin.admin.v1.TenantBudgetSummaryR\tsummaries\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xa2\x01\n" +
-	"*TenantBudgetServiceListReservationsRequest\x12%\n" +
-	"\ttenant_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\btenantId\x12$\n" +
-	"\tpage_size\x18\x02 \x01(\x05B\a\xbaH\x04\x1a\x02(\x00R\bpageSize\x12'\n" +
-	"\n" +
-	"page_token\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80@R\tpageToken\"\x9e\x01\n" +
-	"+TenantBudgetServiceListReservationsResponse\x12G\n" +
-	"\freservations\x18\x01 \x03(\v2#.paladin.admin.v1.TenantReservationR\freservations\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xf3\x01\n" +
+	"\x10exclude_inactive\x18\x03 \x01(\bR\x0fexcludeInactive\x122\n" +
+	"\x04page\x18\x06 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04pageJ\x04\b\x04\x10\x05J\x04\b\x05\x10\x06R\x05limitR\n" +
+	"page_token\"\xb1\x01\n" +
+	"\x1eSummarizeTenantBudgetsResponse\x12C\n" +
+	"\tsummaries\x18\x01 \x03(\v2%.paladin.admin.v1.TenantBudgetSummaryR\tsummaries\x123\n" +
+	"\x04page\x18\x03 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04pageJ\x04\b\x02\x10\x03R\x0fnext_page_token\"\x97\x01\n" +
+	"\x17ListReservationsRequest\x12%\n" +
+	"\ttenant_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\btenantId\x122\n" +
+	"\x04page\x18\x04 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04pageJ\x04\b\x02\x10\x03J\x04\b\x03\x10\x04R\tpage_sizeR\n" +
+	"page_token\"\xaf\x01\n" +
+	"\x18ListReservationsResponse\x12G\n" +
+	"\freservations\x18\x01 \x03(\v2#.paladin.admin.v1.TenantReservationR\freservations\x123\n" +
+	"\x04page\x18\x03 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04pageJ\x04\b\x02\x10\x03R\x0fnext_page_token\"\xf3\x01\n" +
 	"\x11TenantReservation\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x03R\x02id\x12(\n" +
 	"\rcapability_id\x18\x02 \x01(\tB\x03\xe0A\x03R\fcapabilityId\x12/\n" +
@@ -945,12 +920,12 @@ const file_paladin_admin_v1_tenant_budget_service_proto_rawDesc = "" +
 	"\x02op\x18\x04 \x01(\tB\x03\xe0A\x03R\x02op\x12\x19\n" +
 	"\x05actor\x18\x05 \x01(\tB\x03\xe0A\x03R\x05actor\x12>\n" +
 	"\n" +
-	"expires_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\texpiresAt2\x8b\x04\n" +
-	"\x13TenantBudgetService\x12m\n" +
-	"\x03Get\x12/.paladin.admin.v1.TenantBudgetServiceGetRequest\x1a0.paladin.admin.v1.TenantBudgetServiceGetResponse\"\x03\x90\x02\x01\x12m\n" +
-	"\x03Set\x12/.paladin.admin.v1.TenantBudgetServiceSetRequest\x1a0.paladin.admin.v1.TenantBudgetServiceSetResponse\"\x03\x90\x02\x02\x12\x7f\n" +
-	"\tSummarize\x125.paladin.admin.v1.TenantBudgetServiceSummarizeRequest\x1a6.paladin.admin.v1.TenantBudgetServiceSummarizeResponse\"\x03\x90\x02\x01\x12\x94\x01\n" +
-	"\x10ListReservations\x12<.paladin.admin.v1.TenantBudgetServiceListReservationsRequest\x1a=.paladin.admin.v1.TenantBudgetServiceListReservationsResponse\"\x03\x90\x02\x01BLZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1b\x06proto3"
+	"expires_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\texpiresAt2\xe2\x03\n" +
+	"\x13TenantBudgetService\x12k\n" +
+	"\x0fGetTenantBudget\x12(.paladin.admin.v1.GetTenantBudgetRequest\x1a).paladin.admin.v1.GetTenantBudgetResponse\"\x03\x90\x02\x01\x12k\n" +
+	"\x0fSetTenantBudget\x12(.paladin.admin.v1.SetTenantBudgetRequest\x1a).paladin.admin.v1.SetTenantBudgetResponse\"\x03\x90\x02\x02\x12\x80\x01\n" +
+	"\x16SummarizeTenantBudgets\x12/.paladin.admin.v1.SummarizeTenantBudgetsRequest\x1a0.paladin.admin.v1.SummarizeTenantBudgetsResponse\"\x03\x90\x02\x01\x12n\n" +
+	"\x10ListReservations\x12).paladin.admin.v1.ListReservationsRequest\x1a*.paladin.admin.v1.ListReservationsResponse\"\x03\x90\x02\x01BLZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1b\x06proto3"
 
 var (
 	file_paladin_admin_v1_tenant_budget_service_proto_rawDescOnce sync.Once
@@ -966,20 +941,22 @@ func file_paladin_admin_v1_tenant_budget_service_proto_rawDescGZIP() []byte {
 
 var file_paladin_admin_v1_tenant_budget_service_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_paladin_admin_v1_tenant_budget_service_proto_goTypes = []any{
-	(*TenantBudget)(nil),                                // 0: paladin.admin.v1.TenantBudget
-	(*TenantBudgetServiceGetRequest)(nil),               // 1: paladin.admin.v1.TenantBudgetServiceGetRequest
-	(*TenantBudgetServiceGetResponse)(nil),              // 2: paladin.admin.v1.TenantBudgetServiceGetResponse
-	(*TenantBudgetServiceSetRequest)(nil),               // 3: paladin.admin.v1.TenantBudgetServiceSetRequest
-	(*TenantBudgetServiceSetResponse)(nil),              // 4: paladin.admin.v1.TenantBudgetServiceSetResponse
-	(*TenantBudgetSummary)(nil),                         // 5: paladin.admin.v1.TenantBudgetSummary
-	(*TenantBudgetServiceSummarizeRequest)(nil),         // 6: paladin.admin.v1.TenantBudgetServiceSummarizeRequest
-	(*TenantBudgetServiceSummarizeResponse)(nil),        // 7: paladin.admin.v1.TenantBudgetServiceSummarizeResponse
-	(*TenantBudgetServiceListReservationsRequest)(nil),  // 8: paladin.admin.v1.TenantBudgetServiceListReservationsRequest
-	(*TenantBudgetServiceListReservationsResponse)(nil), // 9: paladin.admin.v1.TenantBudgetServiceListReservationsResponse
-	(*TenantReservation)(nil),                           // 10: paladin.admin.v1.TenantReservation
-	(*timestamppb.Timestamp)(nil),                       // 11: google.protobuf.Timestamp
-	(*money.Money)(nil),                                 // 12: google.type.Money
-	(*UnlimitedBudget)(nil),                             // 13: paladin.admin.v1.UnlimitedBudget
+	(*TenantBudget)(nil),                   // 0: paladin.admin.v1.TenantBudget
+	(*GetTenantBudgetRequest)(nil),         // 1: paladin.admin.v1.GetTenantBudgetRequest
+	(*GetTenantBudgetResponse)(nil),        // 2: paladin.admin.v1.GetTenantBudgetResponse
+	(*SetTenantBudgetRequest)(nil),         // 3: paladin.admin.v1.SetTenantBudgetRequest
+	(*SetTenantBudgetResponse)(nil),        // 4: paladin.admin.v1.SetTenantBudgetResponse
+	(*TenantBudgetSummary)(nil),            // 5: paladin.admin.v1.TenantBudgetSummary
+	(*SummarizeTenantBudgetsRequest)(nil),  // 6: paladin.admin.v1.SummarizeTenantBudgetsRequest
+	(*SummarizeTenantBudgetsResponse)(nil), // 7: paladin.admin.v1.SummarizeTenantBudgetsResponse
+	(*ListReservationsRequest)(nil),        // 8: paladin.admin.v1.ListReservationsRequest
+	(*ListReservationsResponse)(nil),       // 9: paladin.admin.v1.ListReservationsResponse
+	(*TenantReservation)(nil),              // 10: paladin.admin.v1.TenantReservation
+	(*timestamppb.Timestamp)(nil),          // 11: google.protobuf.Timestamp
+	(*money.Money)(nil),                    // 12: google.type.Money
+	(*UnlimitedBudget)(nil),                // 13: paladin.admin.v1.UnlimitedBudget
+	(*v1.PageRequest)(nil),                 // 14: paladin.common.v1.PageRequest
+	(*v1.PageResponse)(nil),                // 15: paladin.common.v1.PageResponse
 }
 var file_paladin_admin_v1_tenant_budget_service_proto_depIdxs = []int32{
 	11, // 0: paladin.admin.v1.TenantBudget.period_start:type_name -> google.protobuf.Timestamp
@@ -989,29 +966,33 @@ var file_paladin_admin_v1_tenant_budget_service_proto_depIdxs = []int32{
 	13, // 4: paladin.admin.v1.TenantBudget.unlimited_budget:type_name -> paladin.admin.v1.UnlimitedBudget
 	12, // 5: paladin.admin.v1.TenantBudget.spent:type_name -> google.type.Money
 	12, // 6: paladin.admin.v1.TenantBudget.reserved:type_name -> google.type.Money
-	0,  // 7: paladin.admin.v1.TenantBudgetServiceGetResponse.budget:type_name -> paladin.admin.v1.TenantBudget
-	11, // 8: paladin.admin.v1.TenantBudgetServiceSetRequest.period_end:type_name -> google.protobuf.Timestamp
-	12, // 9: paladin.admin.v1.TenantBudgetServiceSetRequest.max_budget:type_name -> google.type.Money
-	13, // 10: paladin.admin.v1.TenantBudgetServiceSetRequest.unlimited_budget:type_name -> paladin.admin.v1.UnlimitedBudget
-	0,  // 11: paladin.admin.v1.TenantBudgetServiceSetResponse.budget:type_name -> paladin.admin.v1.TenantBudget
+	0,  // 7: paladin.admin.v1.GetTenantBudgetResponse.budget:type_name -> paladin.admin.v1.TenantBudget
+	11, // 8: paladin.admin.v1.SetTenantBudgetRequest.period_end:type_name -> google.protobuf.Timestamp
+	12, // 9: paladin.admin.v1.SetTenantBudgetRequest.max_budget:type_name -> google.type.Money
+	13, // 10: paladin.admin.v1.SetTenantBudgetRequest.unlimited_budget:type_name -> paladin.admin.v1.UnlimitedBudget
+	0,  // 11: paladin.admin.v1.SetTenantBudgetResponse.budget:type_name -> paladin.admin.v1.TenantBudget
 	0,  // 12: paladin.admin.v1.TenantBudgetSummary.budget:type_name -> paladin.admin.v1.TenantBudget
-	5,  // 13: paladin.admin.v1.TenantBudgetServiceSummarizeResponse.summaries:type_name -> paladin.admin.v1.TenantBudgetSummary
-	10, // 14: paladin.admin.v1.TenantBudgetServiceListReservationsResponse.reservations:type_name -> paladin.admin.v1.TenantReservation
-	12, // 15: paladin.admin.v1.TenantReservation.amount:type_name -> google.type.Money
-	11, // 16: paladin.admin.v1.TenantReservation.expires_at:type_name -> google.protobuf.Timestamp
-	1,  // 17: paladin.admin.v1.TenantBudgetService.Get:input_type -> paladin.admin.v1.TenantBudgetServiceGetRequest
-	3,  // 18: paladin.admin.v1.TenantBudgetService.Set:input_type -> paladin.admin.v1.TenantBudgetServiceSetRequest
-	6,  // 19: paladin.admin.v1.TenantBudgetService.Summarize:input_type -> paladin.admin.v1.TenantBudgetServiceSummarizeRequest
-	8,  // 20: paladin.admin.v1.TenantBudgetService.ListReservations:input_type -> paladin.admin.v1.TenantBudgetServiceListReservationsRequest
-	2,  // 21: paladin.admin.v1.TenantBudgetService.Get:output_type -> paladin.admin.v1.TenantBudgetServiceGetResponse
-	4,  // 22: paladin.admin.v1.TenantBudgetService.Set:output_type -> paladin.admin.v1.TenantBudgetServiceSetResponse
-	7,  // 23: paladin.admin.v1.TenantBudgetService.Summarize:output_type -> paladin.admin.v1.TenantBudgetServiceSummarizeResponse
-	9,  // 24: paladin.admin.v1.TenantBudgetService.ListReservations:output_type -> paladin.admin.v1.TenantBudgetServiceListReservationsResponse
-	21, // [21:25] is the sub-list for method output_type
-	17, // [17:21] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	14, // 13: paladin.admin.v1.SummarizeTenantBudgetsRequest.page:type_name -> paladin.common.v1.PageRequest
+	5,  // 14: paladin.admin.v1.SummarizeTenantBudgetsResponse.summaries:type_name -> paladin.admin.v1.TenantBudgetSummary
+	15, // 15: paladin.admin.v1.SummarizeTenantBudgetsResponse.page:type_name -> paladin.common.v1.PageResponse
+	14, // 16: paladin.admin.v1.ListReservationsRequest.page:type_name -> paladin.common.v1.PageRequest
+	10, // 17: paladin.admin.v1.ListReservationsResponse.reservations:type_name -> paladin.admin.v1.TenantReservation
+	15, // 18: paladin.admin.v1.ListReservationsResponse.page:type_name -> paladin.common.v1.PageResponse
+	12, // 19: paladin.admin.v1.TenantReservation.amount:type_name -> google.type.Money
+	11, // 20: paladin.admin.v1.TenantReservation.expires_at:type_name -> google.protobuf.Timestamp
+	1,  // 21: paladin.admin.v1.TenantBudgetService.GetTenantBudget:input_type -> paladin.admin.v1.GetTenantBudgetRequest
+	3,  // 22: paladin.admin.v1.TenantBudgetService.SetTenantBudget:input_type -> paladin.admin.v1.SetTenantBudgetRequest
+	6,  // 23: paladin.admin.v1.TenantBudgetService.SummarizeTenantBudgets:input_type -> paladin.admin.v1.SummarizeTenantBudgetsRequest
+	8,  // 24: paladin.admin.v1.TenantBudgetService.ListReservations:input_type -> paladin.admin.v1.ListReservationsRequest
+	2,  // 25: paladin.admin.v1.TenantBudgetService.GetTenantBudget:output_type -> paladin.admin.v1.GetTenantBudgetResponse
+	4,  // 26: paladin.admin.v1.TenantBudgetService.SetTenantBudget:output_type -> paladin.admin.v1.SetTenantBudgetResponse
+	7,  // 27: paladin.admin.v1.TenantBudgetService.SummarizeTenantBudgets:output_type -> paladin.admin.v1.SummarizeTenantBudgetsResponse
+	9,  // 28: paladin.admin.v1.TenantBudgetService.ListReservations:output_type -> paladin.admin.v1.ListReservationsResponse
+	25, // [25:29] is the sub-list for method output_type
+	21, // [21:25] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_paladin_admin_v1_tenant_budget_service_proto_init() }
@@ -1025,8 +1006,8 @@ func file_paladin_admin_v1_tenant_budget_service_proto_init() {
 		(*TenantBudget_UnlimitedBudget)(nil),
 	}
 	file_paladin_admin_v1_tenant_budget_service_proto_msgTypes[3].OneofWrappers = []any{
-		(*TenantBudgetServiceSetRequest_MaxBudget)(nil),
-		(*TenantBudgetServiceSetRequest_UnlimitedBudget)(nil),
+		(*SetTenantBudgetRequest_MaxBudget)(nil),
+		(*SetTenantBudgetRequest_UnlimitedBudget)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

@@ -183,7 +183,7 @@ cleanup() {
             [[ -n "$gone" ]] || echo "!!! bucket $bucket still exists after its delete" >&2
         fi
         for c in "${capabilities[@]+"${capabilities[@]}"}"; do
-            admin_rpc CapabilityService/Revoke "{\"id\":\"$c\",\"reason\":\"live smoke done\"}" >/dev/null
+            admin_rpc CapabilityService/RevokeCapability "{\"id\":\"$c\",\"reason\":\"live smoke done\"}" >/dev/null
         done
         if [[ -n "$slug" ]]; then
             rv=$(admin_rpc TenantService/GetTenant "{\"name\":\"tenants/$slug\"}" | jq -r '.resourceVersion // empty')
@@ -299,7 +299,7 @@ expect "unknown update_mask path refused" "$r" test "$(code_of "$r")" = "$CODE_I
 
 # ── a read-only capability may read versions but not restore one ────────────
 issue() {
-    admin_rpc CapabilityService/Issue "$(jq -cn --arg t "$tenant" --arg s "$1" --argjson ops "$2" \
+    admin_rpc CapabilityService/IssueCapability "$(jq -cn --arg t "$tenant" --arg s "$1" --argjson ops "$2" \
         --argjson ttl "$CAPABILITY_TTL_SECONDS" --argjson max "$CAPABILITY_MAX_REQUESTS" \
         '{subject:{kind:"PRINCIPAL_KIND_AGENT",tenantId:$t,subject:$s,agentType:"live-smoke"},audience:["data"],caveats:{ops:$ops,maxRequests:$max,unlimitedBudget:{}},ttlSeconds:$ttl}')"
 }
@@ -355,13 +355,13 @@ expect "redrive queued $n" "$r" test "$n" -ge 1
 # ── a request ceiling, delegation, the Biscuit form and a revoked chain ─────
 # Each capability is also for the admin plane, where Delegate takes it.
 issue_for() {
-    admin_rpc CapabilityService/Issue "$(jq -cn --arg t "$tenant" --arg s "$1" --argjson ops "$2" \
+    admin_rpc CapabilityService/IssueCapability "$(jq -cn --arg t "$tenant" --arg s "$1" --argjson ops "$2" \
         --argjson ttl "$CAPABILITY_TTL_SECONDS" --argjson max "$3" \
         '{subject:{kind:"PRINCIPAL_KIND_AGENT",tenantId:$t,subject:$s,agentType:"live-smoke"},audience:["data","admin"],caveats:{ops:$ops,maxRequests:$max,unlimitedBudget:{}},ttlSeconds:$ttl}')"
 }
 list_with() { cap_rpc "$1" ObjectService/ListObjects "{\"parent\":\"tenants/$tenant/collections/$COLLECTION\"}"; }
 delegate() {
-    admin_cap_rpc "$1" CapabilityService/Delegate "$(jq -cn --arg p "$2" --arg t "$tenant" \
+    admin_cap_rpc "$1" CapabilityService/DelegateCapability "$(jq -cn --arg p "$2" --arg t "$tenant" \
         --argjson max "$CHILD_MAX_REQUESTS" --argjson ttl "$CHILD_TTL_SECONDS" \
         '{parentId:$p,subject:{kind:"PRINCIPAL_KIND_AGENT",tenantId:$t,subject:"live-smoke-child",agentType:"live-smoke"},audience:["data"],caveats:{ops:["list"],maxRequests:$max},ttlSeconds:$ttl}')"
 }
@@ -377,7 +377,7 @@ done
 expect "a ceiling of $CEILING_REQUESTS admits $admitted" "admitted=$admitted" test "$admitted" -eq "$CEILING_REQUESTS"
 r=$(list_with "$capped")
 expect "the request past the ceiling is refused" "$r" test "$(code_of "$r")" = "$CODE_RESOURCE_EXHAUSTED"
-r=$(admin_rpc CapabilityService/GetUsage "{\"id\":\"$capped_id\"}")
+r=$(admin_rpc CapabilityService/GetCapabilityUsage "{\"id\":\"$capped_id\"}")
 expect "usage counts the admitted requests" "$r" test "$(printf %s "$r" | jq -r '.requestCount // "0"')" = "$CEILING_REQUESTS"
 
 # Managing capabilities spends no request: one at its limit still delegates.
@@ -390,7 +390,7 @@ r=$(list_with "$spent")
 expect "a capability at its limit is refused data" "$r" test "$(code_of "$r")" = "$CODE_RESOURCE_EXHAUSTED"
 r=$(delegate "$spent" "$spent_id")
 expect "a capability at its limit still delegates" "$r" test -n "$(printf %s "$r" | jq -r '.token // empty')"
-r=$(admin_rpc CapabilityService/GetUsage "{\"id\":\"$spent_id\"}")
+r=$(admin_rpc CapabilityService/GetCapabilityUsage "{\"id\":\"$spent_id\"}")
 expect "delegating spent no request" "$r" test "$(printf %s "$r" | jq -r '.requestCount // "0"')" = "$SPENT_LIMIT_REQUESTS"
 
 r=$(issue_for live-smoke-parent '["get","list","share"]' "$CAPABILITY_MAX_REQUESTS")
@@ -416,10 +416,10 @@ r=$(list_with "$noshare_biscuit")
 expect "its Biscuit form is admitted" "$r" test "$(code_of "$r")" = ok
 r=$(delegate "$noshare" "$noshare_id")
 expect "delegate without share is refused" "$r" test "$(code_of "$r")" = "$CODE_PERMISSION_DENIED"
-r=$(admin_cap_rpc "" CapabilityService/Delegate "{\"parentId\":\"$parent_id\"}")
+r=$(admin_cap_rpc "" CapabilityService/DelegateCapability "{\"parentId\":\"$parent_id\"}")
 expect "delegate with no capability presented is refused" "$r" test "$(code_of "$r")" = "$CODE_FAILED_PRECONDITION"
 
-r=$(admin_rpc CapabilityService/Revoke "{\"id\":\"$parent_id\",\"reason\":\"live smoke\"}")
+r=$(admin_rpc CapabilityService/RevokeCapability "{\"id\":\"$parent_id\",\"reason\":\"live smoke\"}")
 expect "revoke the parent" "$r" test "$(code_of "$r")" = ok
 r=$(list_with "$child")
 expect "the child of a revoked parent is refused" "$r" test "$(reason_of "$r")" = "$REASON_CAPABILITY_REVOKED"
@@ -436,7 +436,7 @@ r=$(delegate "$lessor" "$lessor_id")
 lessee=$(printf %s "$r" | jq -r '.token // empty')
 lessee_id=$(printf %s "$r" | jq -r '.capability.id // empty')
 capabilities+=("$lessee_id")
-r=$(admin_rpc CapabilityService/Lease "{\"id\":\"$lessee_id\",\"requests\":$LEASE_REQUESTS}")
+r=$(admin_rpc CapabilityService/LeaseCapability "{\"id\":\"$lessee_id\",\"requests\":$LEASE_REQUESTS}")
 expect "an operator leases requests to a delegated capability" "$r" \
     test "$(printf %s "$r" | jq -r '.lease.requests // "0"')" = "$LEASE_REQUESTS"
 for _ in $(seq "$LEASE_SPENT"); do list_with "$lessee" >/dev/null; done
@@ -445,29 +445,29 @@ expect "a request under the lease is counted on it" "$r" \
     test "$(printf %s "$r" | jq -r '.lease.requestsSpent // "0"')" = "$LEASE_SPENT"
 # The parent's own requests so far — Delegate is not one of them: settling
 # adds the lease's to them.
-before=$(admin_rpc CapabilityService/GetUsage "{\"id\":\"$lessor_id\"}" | jq -r '.requestCount // "0"')
+before=$(admin_rpc CapabilityService/GetCapabilityUsage "{\"id\":\"$lessor_id\"}" | jq -r '.requestCount // "0"')
 r=$(admin_rpc CapabilityService/SettleLease "{\"id\":\"$lessee_id\"}")
 expect "settling answers what the lease spent" "$r" \
     test "$(printf %s "$r" | jq -r '.lease.requestsSpent // "0"')" = "$LEASE_SPENT"
 r=$(admin_rpc CapabilityService/GetLease "{\"id\":\"$lessee_id\"}")
 expect "a settled lease is gone" "$r" test "$(code_of "$r")" = "$CODE_NOT_FOUND"
-r=$(admin_rpc CapabilityService/GetUsage "{\"id\":\"$lessor_id\"}")
+r=$(admin_rpc CapabilityService/GetCapabilityUsage "{\"id\":\"$lessor_id\"}")
 expect "what the lease spent reaches its parent" "$r" \
     test "$(printf %s "$r" | jq -r '.requestCount // "0"')" = "$((before + LEASE_SPENT))"
 
 # The orchestrator presenting its own capability leases for the child it
 # delegated, with no operator; one without share cannot lease at all.
-r=$(admin_cap_rpc "$lessor" CapabilityService/Lease "{\"id\":\"$lessee_id\",\"requests\":$LEASE_SPENT}")
+r=$(admin_cap_rpc "$lessor" CapabilityService/LeaseCapability "{\"id\":\"$lessee_id\",\"requests\":$LEASE_SPENT}")
 expect "an orchestrator leases for the capability it delegated" "$r" \
     test "$(printf %s "$r" | jq -r '.lease.requests // "0"')" = "$LEASE_SPENT"
 r=$(admin_cap_rpc "$lessor" CapabilityService/SettleLease "{\"id\":\"$lessee_id\"}")
 expect "the orchestrator settles that lease" "$r" test "$(code_of "$r")" = ok
-r=$(admin_cap_rpc "$noshare" CapabilityService/Lease "{\"id\":\"$noshare_id\",\"requests\":$LEASE_SPENT}")
+r=$(admin_cap_rpc "$noshare" CapabilityService/LeaseCapability "{\"id\":\"$noshare_id\",\"requests\":$LEASE_SPENT}")
 expect "a capability without share cannot lease" "$r" test "$(code_of "$r")" = "$CODE_PERMISSION_DENIED"
 
 # ── the platform-wide budget summary, with each filter ──────────────────────
 for body in '{}' '{"unlimitedOnly":true}' "{\"thresholdPct\":$SUMMARY_THRESHOLD_PCT}"; do
-    r=$(admin_rpc TenantBudgetService/Summarize "$body")
+    r=$(admin_rpc TenantBudgetService/SummarizeTenantBudgets "$body")
     expect "budget summary $body" "$r" test "$(code_of "$r")" = ok
 done
 
@@ -503,7 +503,7 @@ for pp in "${pod_ports[@]+"${pod_ports[@]}"}"; do
     r=$(list_on "$pp" "$spread")
     expect "replica :$pp admits the live token" "$r" test "$(code_of "$r")" = ok
 done
-admin_rpc CapabilityService/Revoke "{\"id\":\"$spread_id\",\"reason\":\"live smoke\"}" >/dev/null
+admin_rpc CapabilityService/RevokeCapability "{\"id\":\"$spread_id\",\"reason\":\"live smoke\"}" >/dev/null
 for pp in "${pod_ports[@]+"${pod_ports[@]}"}"; do
     r=$(list_on "$pp" "$spread")
     expect "replica :$pp refuses it right after the revocation" "$r" test "$(reason_of "$r")" = "$REASON_CAPABILITY_REVOKED"
@@ -518,14 +518,14 @@ capabilities+=("$census_parent_id")
 r=$(delegate "$census_parent" "$census_parent_id")
 expect "delegate a child to count" "$r" test -n "$(printf %s "$r" | jq -r '.token // empty')"
 before=$(stat_of revoked)
-admin_rpc CapabilityService/Revoke "{\"id\":\"$census_parent_id\",\"reason\":\"live smoke\"}" >/dev/null
+admin_rpc CapabilityService/RevokeCapability "{\"id\":\"$census_parent_id\",\"reason\":\"live smoke\"}" >/dev/null
 after=$(stat_of revoked)
 expect "revoking a parent counts it and its child as revoked ($before → $after)" "before=$before after=$after" \
     test "$((after - before))" -eq 2
 r=$(admin_rpc SystemService/ListPlatformStatsTenants '{"signal":"PLATFORM_STATS_SIGNAL_CAPABILITIES_EXPIRING"}')
 expect "the expiring drill-down names the smoke tenant" "$r" \
     test "$(printf %s "$r" | jq -r --arg t "$tenant" '[.tenants[]? | select(.tenantId == $t)] | length')" -ge 1
-r=$(admin_rpc CapabilityService/Get "{\"id\":\"$capped_id\"}")
+r=$(admin_rpc CapabilityService/GetCapability "{\"id\":\"$capped_id\"}")
 expect "the admin reads a capability of another tenant" "$r" test "$(code_of "$r")" = ok
 
 # ── billing reads the ledger by each granularity ────────────────────────────
@@ -549,7 +549,7 @@ purged_new=smoke-p$RANDOM
 r=$(admin_rpc TenantService/CreateTenant "{\"tenant\":{\"displayName\":\"Live smoke $purged_new\",\"slug\":\"$purged_new\"}}")
 purged_tenant=$(printf %s "$r" | jq -r '.id // .tenantId // (.name // "" | sub("tenants/";""))')
 purged_slug=$purged_new
-r=$(admin_rpc CapabilityService/Issue "$(jq -cn --arg t "$purged_tenant" --argjson ttl "$CAPABILITY_TTL_SECONDS" \
+r=$(admin_rpc CapabilityService/IssueCapability "$(jq -cn --arg t "$purged_tenant" --argjson ttl "$CAPABILITY_TTL_SECONDS" \
     '{subject:{kind:"PRINCIPAL_KIND_AGENT",tenantId:$t,subject:"live-smoke-purged",agentType:"live-smoke"},audience:["data"],caveats:{ops:["list"],maxRequests:1000,unlimitedBudget:{}},ttlSeconds:$ttl}')")
 doomed=$(printf %s "$r" | jq -r '.token // empty')
 list_purged() { cap_rpc "$1" ObjectService/ListObjects "{\"parent\":\"tenants/$purged_tenant/collections/$COLLECTION\"}"; }

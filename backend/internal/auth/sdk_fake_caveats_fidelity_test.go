@@ -264,7 +264,7 @@ func fakeSide(t *testing.T, fake *paladintest.Server, object string, tc fidelity
 	if tc.Requests > 0 {
 		caveats.RequestCeiling = &adminv1.CapabilityCaveats_MaxRequests{MaxRequests: tc.Requests}
 	}
-	resp, err := admin.Issue(context.Background(), &adminv1.CapabilityServiceIssueRequest{
+	resp, err := admin.IssueCapability(context.Background(), &adminv1.IssueCapabilityRequest{
 		Subject:  &adminv1.CapabilityPrincipal{Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_AGENT, TenantId: fake.Tenant(), Subject: captest.Subject},
 		Audience: tc.Audience,
 		Caveats:  caveats,

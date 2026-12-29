@@ -3,6 +3,7 @@ package apitokenh
 import (
 	"errors"
 	"fmt"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	"strings"
 	"testing"
 	"uuid"
@@ -23,7 +24,7 @@ import (
 const stubPlaintext = "paladin_pat_secret123"
 
 // unlimited is the rate-limit choice every Create must make.
-var unlimited = &adminv1.APITokenServiceCreateRequest_UnlimitedRate{UnlimitedRate: true}
+var unlimited = &adminv1.CreateAPITokenRequest_UnlimitedRate{UnlimitedRate: true}
 
 func logged(iss tokenIssuer, store api_token.Store) (*Handler, *observer.ObservedLogs) {
 	core, logs := observer.New(zapcore.DebugLevel)
@@ -49,7 +50,7 @@ func TestCreateTellsARefusalFromAFailure(t *testing.T) {
 			ctx := ctxAs(apiutil.RolePlatformAdmin)
 			p, _ := auth.PrincipalFromContext(ctx)
 			h, logs := logged(&stubIssuer{err: tc.err}, &fakeStore{})
-			_, err := h.Create(ctx, &adminv1.APITokenServiceCreateRequest{
+			_, err := h.CreateAPIToken(ctx, &adminv1.CreateAPITokenRequest{
 				Parent: "tenants/" + p.TenantID.String(), DisplayName: "svc", Audience: []string{"data"}, RateLimit: unlimited,
 			})
 			if code(err) != tc.code {
@@ -70,13 +71,13 @@ func TestCredentialChangesAreLoggedWithoutTheSecret(t *testing.T) {
 	store := &fakeStore{}
 	h, logs := logged(&stubIssuer{}, store)
 
-	res, err := h.Create(ctx, &adminv1.APITokenServiceCreateRequest{
+	res, err := h.CreateAPIToken(ctx, &adminv1.CreateAPITokenRequest{
 		Parent: "tenants/" + p.TenantID.String(), DisplayName: "svc", Audience: []string{"data"}, RateLimit: unlimited,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.Revoke(ctx, &adminv1.APITokenServiceRevokeRequest{Name: res.GetApiToken().GetName()}); err != nil {
+	if _, err := h.RevokeAPIToken(ctx, &adminv1.RevokeAPITokenRequest{Name: res.GetApiToken().GetName()}); err != nil {
 		t.Fatal(err)
 	}
 	for _, msg := range []string{"api token issued", "api token revoked"} {
@@ -102,11 +103,11 @@ func TestRefusedGrantsAreLogged(t *testing.T) {
 	ctx := ctxAs(apiutil.RoleTenantAdmin)
 	p, _ := auth.PrincipalFromContext(ctx)
 	h, logs := logged(&stubIssuer{}, &fakeStore{})
-	for _, req := range []*adminv1.APITokenServiceCreateRequest{
+	for _, req := range []*adminv1.CreateAPITokenRequest{
 		{Parent: "tenants/" + uuid.New().String(), DisplayName: "svc", Audience: []string{"data"}, RateLimit: unlimited},
 		{Parent: "tenants/" + p.TenantID.String(), DisplayName: "svc", Audience: []string{"data"}, RateLimit: unlimited, Roles: []string{apiutil.RolePlatformAdmin}},
 	} {
-		if _, err := h.Create(ctx, req); code(err) != connect.CodePermissionDenied {
+		if _, err := h.CreateAPIToken(ctx, req); code(err) != connect.CodePermissionDenied {
 			t.Fatalf("code = %v, want PermissionDenied", code(err))
 		}
 	}
@@ -137,7 +138,7 @@ func TestListTellsABadPageTokenFromAFailure(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h, logs := logged(&stubIssuer{}, &fakeStore{listErr: tc.err})
-			_, err := h.List(ctx, &adminv1.APITokenServiceListRequest{Parent: "tenants/" + p.TenantID.String(), PageToken: "x"})
+			_, err := h.ListAPITokens(ctx, &adminv1.ListAPITokensRequest{Parent: "tenants/" + p.TenantID.String(), Page: &commonv1.PageRequest{PageToken: "x"}})
 			if code(err) != tc.code {
 				t.Fatalf("code = %v, want %v", code(err), tc.code)
 			}

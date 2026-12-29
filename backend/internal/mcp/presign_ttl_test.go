@@ -15,20 +15,22 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/apiutil"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	datav1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1"
 	datav1connect "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1/paladindatav1connect"
 )
 
 // presignPlane records the TTL each presign RPC receives.
 type presignPlane struct {
+	datav1connect.UnimplementedObjectServiceHandler
 	datav1connect.UnimplementedPresignServiceHandler
 	datav1connect.UnimplementedMultipartUploadServiceHandler
 	ttls map[string]*durationpb.Duration
 }
 
-func (p *presignPlane) PresignDownload(_ context.Context, r *datav1.PresignDownloadRequest) (*datav1.PresignDownloadResponse, error) {
+func (p *presignPlane) DownloadObject(_ context.Context, r *datav1.DownloadObjectRequest) (*datav1.DownloadObjectResponse, error) {
 	p.ttls[toolPresignDownload] = r.GetTtl()
-	return &datav1.PresignDownloadResponse{}, nil
+	return &datav1.DownloadObjectResponse{Object: &datav1.Object{Name: testObjectName}, DownloadUrl: &commonv1.PresignedUrl{Url: testDownloadURL}}, nil
 }
 
 func (p *presignPlane) RegenerateUploadUrl(_ context.Context, r *datav1.RegenerateUploadUrlRequest) (*datav1.RegenerateUploadUrlResponse, error) {
@@ -46,6 +48,7 @@ const (
 	toolRegenerateUploadURL = "paladin_regenerate_upload_url"
 	toolPresignPart         = "paladin_presign_part"
 	testUploadID            = "upload-1"
+	testDownloadURL         = "https://store.test/object?sig=1"
 	firstPart               = 1
 	// testPartChecksum is a base64 digest; the plane fake does not check it.
 	testPartChecksum = "AAAAAA=="
@@ -67,6 +70,7 @@ func callPresignTool(t *testing.T, plane *presignPlane, tool string, args map[st
 	t.Helper()
 	mux := http.NewServeMux()
 	server := connect.NewServer()
+	datav1connect.RegisterObjectServiceHandler(server, plane)
 	datav1connect.RegisterPresignServiceHandler(server, plane)
 	datav1connect.RegisterMultipartUploadServiceHandler(server, plane)
 	connecthttp.Mount(mux, server)
@@ -149,5 +153,19 @@ func TestPresignTTLRefusesWhatADurationCannotHold(t *testing.T) {
 		if tc.refused && connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("ttl %d: code = %v, want invalid_argument", tc.seconds, connect.CodeOf(err))
 		}
+	}
+}
+
+// paladin_presign_download answers the URL without the object's metadata,
+// which DownloadObject returns beside it.
+func TestPresignDownloadToolAnswersTheURLAlone(t *testing.T) {
+	plane := &presignPlane{ttls: map[string]*durationpb.Duration{}}
+	res := callPresignTool(t, plane, toolPresignDownload, map[string]any{"name": testObjectName})
+	if res.IsError {
+		t.Fatal(res.Content[0].(*mcpsdk.TextContent).Text)
+	}
+	text := res.Content[0].(*mcpsdk.TextContent).Text
+	if !strings.Contains(text, testDownloadURL) || strings.Contains(text, testObjectName) {
+		t.Errorf("answered %s, want the URL and no object", text)
 	}
 }

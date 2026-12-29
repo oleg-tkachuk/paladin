@@ -426,7 +426,7 @@ func (s *ObjectServer) SetObjectRetention(ctx context.Context, req *pb.SetObject
 	out, err := s.Locks.SetRetention(ctx, objecth.SetRetentionInput{
 		Collection:       collection,
 		ObjectID:         objectID,
-		Mode:             m.GetMode(),
+		Mode:             convx.LockModeFromProto(m.GetMode()),
 		RetainUntil:      m.GetRetainUntil().AsTime(),
 		BypassGovernance: m.GetBypassGovernanceRetention(),
 	})

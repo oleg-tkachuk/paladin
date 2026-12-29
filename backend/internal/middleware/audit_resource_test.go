@@ -32,13 +32,13 @@ var (
 	namesItsResource = map[string]bool{
 		"/paladin.admin.v1.BackendService/CreateBackend":         true,
 		"/paladin.admin.v1.TenantService/CreateTenant":           true,
-		"/paladin.admin.v1.TenantBudgetService/Set":              true,
-		"/paladin.admin.v1.CapabilityService/Issue":              true,
-		"/paladin.admin.v1.CapabilityService/Delegate":           true,
-		"/paladin.admin.v1.CapabilityService/Revoke":             true,
+		"/paladin.admin.v1.TenantBudgetService/SetTenantBudget":  true,
+		"/paladin.admin.v1.CapabilityService/IssueCapability":    true,
+		"/paladin.admin.v1.CapabilityService/DelegateCapability": true,
+		"/paladin.admin.v1.CapabilityService/RevokeCapability":   true,
 		"/paladin.admin.v1.CapabilityService/RevokeBiscuit":      true,
 		"/paladin.admin.v1.CapabilityService/RevokeRun":          true,
-		"/paladin.admin.v1.CapabilityService/Lease":              true,
+		"/paladin.admin.v1.CapabilityService/LeaseCapability":    true,
 		"/paladin.admin.v1.CapabilityService/SettleLease":        true,
 		"/paladin.admin.v1.OAuthClientService/DeleteOAuthClient": true,
 	}

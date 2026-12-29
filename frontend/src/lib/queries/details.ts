@@ -51,13 +51,13 @@ export function capabilityDetailQuery(id: string) {
   return queryOptions({
     queryKey: [...CAPABILITY_RECORDS_KEY, id] as const,
     retry: false, // NotFound: no capability has the id, or it is not visible.
-    queryFn: ({ signal }) => capabilityClient.get({ id }, { signal }),
+    queryFn: ({ signal }) => capabilityClient.getCapability({ id }, { signal }),
   });
 }
 
 /**
  * What a capability has used: its requests and its spend, or "never" when it
- * has no usage row yet — GetUsage's NotFound is that answer, not a failure.
+ * has no usage row yet — GetCapabilityUsage's NotFound is that answer, not a failure.
  */
 export type CapabilityUsage =
   { requestCount: bigint; spent: Money | undefined } | "never";
@@ -68,7 +68,7 @@ export async function fetchCapabilityUsage(
   signal?: AbortSignal,
 ): Promise<CapabilityUsage> {
   try {
-    const u = await capabilityClient.getUsage(
+    const u = await capabilityClient.getCapabilityUsage(
       { id },
       notFoundIsAnswer({ signal }),
     );

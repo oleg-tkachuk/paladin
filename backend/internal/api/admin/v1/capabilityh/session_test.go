@@ -39,14 +39,14 @@ func TestGetAndListCarryTheGrant(t *testing.T) {
 	tenant := uuid.New()
 	rec := sessionRecord(tenant)
 
-	got, err := mkHandler(t, &recordStore{rec: rec}, nil, &allowAuthorizer{}).Get(adminCtx(), getReq(rec.Capability.ID.String()))
+	got, err := mkHandler(t, &recordStore{rec: rec}, nil, &allowAuthorizer{}).GetCapability(adminCtx(), getReq(rec.Capability.ID.String()))
 	if err != nil {
 		t.Fatal(err)
 	}
 	assertGrant(t, got.GetCapability(), rec)
 
 	listed, err := mkHandler(t, &recordingStore{listOut: []limes.RecordListing{{Record: rec}}}, nil, &allowAuthorizer{}).
-		List(adminCtx(), &adminv1.CapabilityServiceListRequest{TenantId: tenant.String()})
+		ListCapabilities(adminCtx(), &adminv1.ListCapabilitiesRequest{TenantId: tenant.String()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestGetAndListCarryTheGrant(t *testing.T) {
 // A capability issued outside a grant carries none of it.
 func TestACapabilityOutsideAGrantCarriesNone(t *testing.T) {
 	rec := limes.Record{Capability: mkParent(uuid.New(), limes.OpGet)}
-	got, err := mkHandler(t, &recordStore{rec: rec}, nil, &allowAuthorizer{}).Get(adminCtx(), getReq(rec.Capability.ID.String()))
+	got, err := mkHandler(t, &recordStore{rec: rec}, nil, &allowAuthorizer{}).GetCapability(adminCtx(), getReq(rec.Capability.ID.String()))
 	if err != nil {
 		t.Fatal(err)
 	}

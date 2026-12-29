@@ -8,21 +8,22 @@ import (
 	"time"
 
 	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 func TestUsable(t *testing.T) {
 	now := time.Date(2026, 10, 3, 12, 0, 0, 0, time.UTC)
 	for name, tc := range map[string]struct {
-		expires string
+		expires *timestamppb.Timestamp
 		want    bool
 	}{
-		"no expiry":                 {"", true},
-		"well inside":               {now.Add(time.Hour).Format(time.RFC3339), true},
-		"inside the skew":           {now.Add(PresignExpirySkew - time.Second).Format(time.RFC3339), false},
-		"expired":                   {now.Add(-time.Minute).Format(time.RFC3339), false},
-		"unparseable is not judged": {"soon", true},
+		"no expiry":             {nil, true},
+		"well inside":           {timestamppb.New(now.Add(time.Hour)), true},
+		"inside the skew":       {timestamppb.New(now.Add(PresignExpirySkew - time.Second)), false},
+		"expired":               {timestamppb.New(now.Add(-time.Minute)), false},
+		"invalid is not judged": {&timestamppb.Timestamp{Nanos: -1}, true},
 	} {
-		if got := usable(&commonv1.PresignedUrl{ExpiresAtRfc3339: tc.expires}, now); got != tc.want {
+		if got := usable(&commonv1.PresignedUrl{ExpiresAt: tc.expires}, now); got != tc.want {
 			t.Errorf("%s: usable = %v, want %v", name, got, tc.want)
 		}
 	}
@@ -86,7 +87,7 @@ func TestWithRetriesPresignsAfresh(t *testing.T) {
 	}
 
 	presigned = 0
-	stale := &commonv1.PresignedUrl{Url: "stale", ExpiresAtRfc3339: time.Now().Add(time.Second).Format(time.RFC3339)}
+	stale := &commonv1.PresignedUrl{Url: "stale", ExpiresAt: timestamppb.New(time.Now().Add(time.Second))}
 	_ = withRetries(ctx, 1, stale, presign, func(_ context.Context, s *commonv1.PresignedUrl) error {
 		if s.GetUrl() == "stale" {
 			t.Error("sent a URL inside the expiry skew")

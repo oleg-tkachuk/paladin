@@ -54,22 +54,3 @@ func TestRegenerateUploadURLAnswersTheBucketGate(t *testing.T) {
 		})
 	}
 }
-
-// A download URL is a read: a draining or provisioning bucket still serves it.
-func TestPresignGetPassesAReadableBucket(t *testing.T) {
-	for _, tc := range []struct {
-		name  string
-		state bucketgate.State
-	}{
-		{"draining", bucketgate.State{Enabled: true, ReadOnly: true, ProvisionState: bucketgate.ProvisionReady}},
-		{"provisioning", bucketgate.State{Enabled: true, ProvisionState: bucketgate.ProvisionPending}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			repo := &fakeRepo{lookupMetaFn: gatedLookup(tc.state, nil)}
-			if _, _, _, err := NewHandler(repo, &fakeStorage{}, allowPolicy(), testConfig(t)).
-				PresignGet(authedCtx(uuid.New()), "obj", validObjectID, "", 0, "", false); err != nil {
-				t.Fatalf("PresignGet on a %s bucket: %v", tc.name, err)
-			}
-		})
-	}
-}

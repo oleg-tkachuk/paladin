@@ -230,7 +230,7 @@ func objectToProto(o *objecth.Object) *pb.Object {
 	// unlocked" rather than "not reported here".
 	if o.Lock.Mode != "" || o.Lock.LegalHold || o.Lock.RetainUntil != nil {
 		out.Lock = &pb.ObjectLockState{
-			Mode:        o.Lock.Mode,
+			Mode:        convx.LockModeProto(o.Lock.Mode),
 			RetainUntil: convx.TsPtrProto(o.Lock.RetainUntil),
 			LegalHold:   o.Lock.LegalHold,
 		}
@@ -330,7 +330,7 @@ func presignedUrlProto(url, method string, headers map[string]string, expires ti
 		RequiredHeaders: headers,
 	}
 	if !expires.IsZero() {
-		out.ExpiresAtRfc3339 = expires.UTC().Format(time.RFC3339)
+		out.ExpiresAt = convx.TsProto(expires)
 	}
 	if postAction != "" {
 		out.PostPolicy = &commonpb.PresignedPostPolicy{

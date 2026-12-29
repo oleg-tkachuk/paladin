@@ -32,7 +32,7 @@ type issueFuzz struct {
 	requireBiscuit                      bool
 }
 
-func (c issueFuzz) request() *adminv1.CapabilityServiceIssueRequest {
+func (c issueFuzz) request() *adminv1.IssueCapabilityRequest {
 	caveats := &adminv1.CapabilityCaveats{
 		Ops:            []string{c.op},
 		RequestCeiling: &adminv1.CapabilityCaveats_UnlimitedRequests{UnlimitedRequests: true},
@@ -50,7 +50,7 @@ func (c issueFuzz) request() *adminv1.CapabilityServiceIssueRequest {
 	if c.cidr != "" {
 		caveats.SourceIpCidr = []string{c.cidr}
 	}
-	req := &adminv1.CapabilityServiceIssueRequest{
+	req := &adminv1.IssueCapabilityRequest{
 		Subject: &adminv1.CapabilityPrincipal{
 			Kind: adminv1.PrincipalKind(c.kind), TenantId: c.tenant, Subject: c.subject,
 		},
@@ -104,7 +104,7 @@ func FuzzIssue(f *testing.F) {
 			return
 		}
 		h := mkHandler(t, &fakeStore{}, nil, &allowAuthorizer{})
-		resp, err := h.Issue(adminCtx(), req)
+		resp, err := h.IssueCapability(adminCtx(), req)
 		fuzzassert.Refusal(t, err, issueCodes, tenant, subject, audience, op, prefix, uri, cidr, currency, jkt)
 		if err != nil || ttlSeconds == 0 {
 			return

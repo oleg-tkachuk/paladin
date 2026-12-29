@@ -150,7 +150,7 @@ func TestCapabilityPermit_ReadsTheOperationFromTheRequestOnly(t *testing.T) {
 
 // authzDelegate asks whether a principal of the given kind, whose request
 // stamped op, may delegate from a capability of a tenant, as
-// CapabilityService.Delegate asks: the tenant is the resource.
+// CapabilityService.DelegateCapability asks: the tenant is the resource.
 func authzDelegate(t *testing.T, kind, op string, sameTenant bool, policy string) Decision {
 	t.Helper()
 	tid := uuid.New()

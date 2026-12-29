@@ -25,7 +25,7 @@ import type { Message } from "@bufbuild/protobuf";
 export const file_paladin_data_v1_presign_service: GenFile =
   /*@__PURE__*/
   fileDesc(
-    "CiVwYWxhZGluL2RhdGEvdjEvcHJlc2lnbl9zZXJ2aWNlLnByb3RvEg9wYWxhZGluLmRhdGEudjEiXgoaUmVnZW5lcmF0ZVVwbG9hZFVybFJlcXVlc3QSGAoEbmFtZRgBIAEoCUIKukgHcgUQARiACBImCgN0dGwYAiABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24ijgEKG1JlZ2VuZXJhdGVVcGxvYWRVcmxSZXNwb25zZRIzCgp1cGxvYWRfdXJsGAEgASgLMh8ucGFsYWRpbi5jb21tb24udjEuUHJlc2lnbmVkVXJsEjoKD2NvbXBsZXRpb25fbW9kZRgCIAEoDjIhLnBhbGFkaW4uY29tbW9uLnYxLkNvbXBsZXRpb25Nb2RlIrsBChZQcmVzaWduRG93bmxvYWRSZXF1ZXN0EhgKBG5hbWUYASABKAlCCrpIB3IFEAEYgAgSJgoDdHRsGAIgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEiUKE2NvbnRlbnRfZGlzcG9zaXRpb24YAyABKAlCCLpIBXIDGIAIEhoKEnJlcXVpcmVfZXRhZ19tYXRjaBgEIAEoCBIcCgp2ZXJzaW9uX2lkGAUgASgJQgi6SAVyAxj/ASJQChdQcmVzaWduRG93bmxvYWRSZXNwb25zZRI1Cgxkb3dubG9hZF91cmwYASABKAsyHy5wYWxhZGluLmNvbW1vbi52MS5QcmVzaWduZWRVcmwy7QEKDlByZXNpZ25TZXJ2aWNlEnUKE1JlZ2VuZXJhdGVVcGxvYWRVcmwSKy5wYWxhZGluLmRhdGEudjEuUmVnZW5lcmF0ZVVwbG9hZFVybFJlcXVlc3QaLC5wYWxhZGluLmRhdGEudjEuUmVnZW5lcmF0ZVVwbG9hZFVybFJlc3BvbnNlIgOQAgISZAoPUHJlc2lnbkRvd25sb2FkEicucGFsYWRpbi5kYXRhLnYxLlByZXNpZ25Eb3dubG9hZFJlcXVlc3QaKC5wYWxhZGluLmRhdGEudjEuUHJlc2lnbkRvd25sb2FkUmVzcG9uc2VCSlpIZ2l0aHViLmNvbS9vbGVnLXRrYWNodWsvcGFsYWRpbi9zZGsvZ28vZ2VuL3BhbGFkaW4vZGF0YS92MTtwYWxhZGluZGF0YXYxYgZwcm90bzM",
+    "CiVwYWxhZGluL2RhdGEvdjEvcHJlc2lnbl9zZXJ2aWNlLnByb3RvEg9wYWxhZGluLmRhdGEudjEiXgoaUmVnZW5lcmF0ZVVwbG9hZFVybFJlcXVlc3QSGAoEbmFtZRgBIAEoCUIKukgHcgUQARiACBImCgN0dGwYAiABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24ijgEKG1JlZ2VuZXJhdGVVcGxvYWRVcmxSZXNwb25zZRIzCgp1cGxvYWRfdXJsGAEgASgLMh8ucGFsYWRpbi5jb21tb24udjEuUHJlc2lnbmVkVXJsEjoKD2NvbXBsZXRpb25fbW9kZRgCIAEoDjIhLnBhbGFkaW4uY29tbW9uLnYxLkNvbXBsZXRpb25Nb2RlMocBCg5QcmVzaWduU2VydmljZRJ1ChNSZWdlbmVyYXRlVXBsb2FkVXJsEisucGFsYWRpbi5kYXRhLnYxLlJlZ2VuZXJhdGVVcGxvYWRVcmxSZXF1ZXN0GiwucGFsYWRpbi5kYXRhLnYxLlJlZ2VuZXJhdGVVcGxvYWRVcmxSZXNwb25zZSIDkAICQkpaSGdpdGh1Yi5jb20vb2xlZy10a2FjaHVrL3BhbGFkaW4vc2RrL2dvL2dlbi9wYWxhZGluL2RhdGEvdjE7cGFsYWRpbmRhdGF2MWIGcHJvdG8z",
     [
       file_buf_validate_validate,
       file_google_protobuf_duration,
@@ -82,70 +82,8 @@ export const RegenerateUploadUrlResponseSchema: GenMessage<RegenerateUploadUrlRe
   messageDesc(file_paladin_data_v1_presign_service, 1);
 
 /**
- * @generated from message paladin.data.v1.PresignDownloadRequest
- */
-export type PresignDownloadRequest =
-  Message<"paladin.data.v1.PresignDownloadRequest"> & {
-    /**
-     * @generated from field: string name = 1;
-     */
-    name: string;
-
-    /**
-     * @generated from field: google.protobuf.Duration ttl = 2;
-     */
-    ttl?: Duration | undefined;
-
-    /**
-     * @generated from field: string content_disposition = 3;
-     */
-    contentDisposition: string;
-
-    /**
-     * As DownloadObjectRequest.require_etag_match.
-     *
-     * @generated from field: bool require_etag_match = 4;
-     */
-    requireEtagMatch: boolean;
-
-    /**
-     * As DownloadObjectRequest.version_id.
-     *
-     * @generated from field: string version_id = 5;
-     */
-    versionId: string;
-  };
-
-/**
- * Describes the message paladin.data.v1.PresignDownloadRequest.
- * Use `create(PresignDownloadRequestSchema)` to create a new message.
- */
-export const PresignDownloadRequestSchema: GenMessage<PresignDownloadRequest> =
-  /*@__PURE__*/
-  messageDesc(file_paladin_data_v1_presign_service, 2);
-
-/**
- * @generated from message paladin.data.v1.PresignDownloadResponse
- */
-export type PresignDownloadResponse =
-  Message<"paladin.data.v1.PresignDownloadResponse"> & {
-    /**
-     * @generated from field: paladin.common.v1.PresignedUrl download_url = 1;
-     */
-    downloadUrl?: PresignedUrl | undefined;
-  };
-
-/**
- * Describes the message paladin.data.v1.PresignDownloadResponse.
- * Use `create(PresignDownloadResponseSchema)` to create a new message.
- */
-export const PresignDownloadResponseSchema: GenMessage<PresignDownloadResponse> =
-  /*@__PURE__*/
-  messageDesc(file_paladin_data_v1_presign_service, 3);
-
-/**
- * PresignService regenerates URLs for already-registered objects.
- * Initial URL is bundled with UploadObject; this service handles refresh.
+ * PresignService regenerates the upload URL of an already-registered object.
+ * UploadObject answers the first one, and DownloadObject signs reads.
  *
  * @generated from service paladin.data.v1.PresignService
  */
@@ -161,16 +99,5 @@ export const PresignService: GenService<{
     methodKind: "unary";
     input: typeof RegenerateUploadUrlRequestSchema;
     output: typeof RegenerateUploadUrlResponseSchema;
-  };
-  /**
-   * PresignDownload issues a time-limited GET URL. TTL is capped by
-   * limits.presign.max_ttl; asking for longer is InvalidArgument.
-   *
-   * @generated from rpc paladin.data.v1.PresignService.PresignDownload
-   */
-  presignDownload: {
-    methodKind: "unary";
-    input: typeof PresignDownloadRequestSchema;
-    output: typeof PresignDownloadResponseSchema;
   };
 }> = /*@__PURE__*/ serviceDesc(file_paladin_data_v1_presign_service, 0);

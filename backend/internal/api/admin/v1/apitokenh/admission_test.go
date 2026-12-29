@@ -15,8 +15,8 @@ import (
 // filed in that tenant's trail. A caller the gate refuses admits nothing.
 func TestCreateAdmitsTheTenantItMintsFor(t *testing.T) {
 	target := uuid.New()
-	req := func() *adminv1.APITokenServiceCreateRequest {
-		return &adminv1.APITokenServiceCreateRequest{
+	req := func() *adminv1.CreateAPITokenRequest {
+		return &adminv1.CreateAPITokenRequest{
 			RateLimit: unlimitedRate(),
 			Parent:    "tenants/" + target.String(), DisplayName: "svc", Audience: []string{"data"},
 		}
@@ -31,7 +31,7 @@ func TestCreateAdmitsTheTenantItMintsFor(t *testing.T) {
 		t.Run(tc.role, func(t *testing.T) {
 			h := newHandler(&stubIssuer{}, &fakeStore{}, allowAuthorizer{})
 			ctx := apiutil.WithAdmissionSlot(ctxAsTenant(uuid.New(), tc.role))
-			_, _ = h.Create(ctx, req())
+			_, _ = h.CreateAPIToken(ctx, req())
 			if got := slices.Contains(apiutil.AdmittedTenants(ctx), target); got != tc.admitted {
 				t.Errorf("admitted to %s: %t, want %t", target, got, tc.admitted)
 			}

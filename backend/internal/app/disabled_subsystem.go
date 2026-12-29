@@ -67,55 +67,55 @@ type disabledCapabilityServiceHandler struct {
 	paladinadminv1connect.UnimplementedCapabilityServiceHandler
 }
 
-func (disabledCapabilityServiceHandler) Issue(ctx context.Context, _ *adminv1.CapabilityServiceIssueRequest) (*adminv1.CapabilityServiceIssueResponse, error) {
+func (disabledCapabilityServiceHandler) IssueCapability(ctx context.Context, _ *adminv1.IssueCapabilityRequest) (*adminv1.IssueCapabilityResponse, error) {
 	return nil, subsystemDisabledError(ctx, "capability", "config.capability.enabled")
 }
 
-func (disabledCapabilityServiceHandler) Delegate(ctx context.Context, _ *adminv1.CapabilityServiceDelegateRequest) (*adminv1.CapabilityServiceIssueResponse, error) {
+func (disabledCapabilityServiceHandler) DelegateCapability(ctx context.Context, _ *adminv1.DelegateCapabilityRequest) (*adminv1.IssueCapabilityResponse, error) {
 	return nil, subsystemDisabledError(ctx, "capability", "config.capability.enabled")
 }
 
-func (disabledCapabilityServiceHandler) Revoke(ctx context.Context, _ *adminv1.CapabilityServiceRevokeRequest) (*adminv1.CapabilityServiceRevokeResponse, error) {
+func (disabledCapabilityServiceHandler) RevokeCapability(ctx context.Context, _ *adminv1.RevokeCapabilityRequest) (*adminv1.RevokeCapabilityResponse, error) {
 	return nil, subsystemDisabledError(ctx, "capability", "config.capability.enabled")
 }
 
-func (disabledCapabilityServiceHandler) Lease(ctx context.Context, _ *adminv1.CapabilityServiceLeaseRequest) (*adminv1.CapabilityServiceLeaseResponse, error) {
+func (disabledCapabilityServiceHandler) LeaseCapability(ctx context.Context, _ *adminv1.LeaseCapabilityRequest) (*adminv1.LeaseCapabilityResponse, error) {
 	return nil, subsystemDisabledError(ctx, "capability", "config.capability.enabled")
 }
 
-func (disabledCapabilityServiceHandler) GetLease(ctx context.Context, _ *adminv1.CapabilityServiceGetLeaseRequest) (*adminv1.CapabilityServiceGetLeaseResponse, error) {
+func (disabledCapabilityServiceHandler) GetLease(ctx context.Context, _ *adminv1.GetLeaseRequest) (*adminv1.GetLeaseResponse, error) {
 	return nil, subsystemDisabledError(ctx, "capability", "config.capability.enabled")
 }
 
-func (disabledCapabilityServiceHandler) SettleLease(ctx context.Context, _ *adminv1.CapabilityServiceSettleLeaseRequest) (*adminv1.CapabilityServiceSettleLeaseResponse, error) {
+func (disabledCapabilityServiceHandler) SettleLease(ctx context.Context, _ *adminv1.SettleLeaseRequest) (*adminv1.SettleLeaseResponse, error) {
 	return nil, subsystemDisabledError(ctx, "capability", "config.capability.enabled")
 }
 
-func (disabledCapabilityServiceHandler) RevokeRun(ctx context.Context, _ *adminv1.CapabilityServiceRevokeRunRequest) (*adminv1.CapabilityServiceRevokeRunResponse, error) {
+func (disabledCapabilityServiceHandler) RevokeRun(ctx context.Context, _ *adminv1.RevokeRunRequest) (*adminv1.RevokeRunResponse, error) {
 	return nil, subsystemDisabledError(ctx, "capability", "config.capability.enabled")
 }
 
-func (disabledCapabilityServiceHandler) RevokeBiscuit(ctx context.Context, _ *adminv1.CapabilityServiceRevokeBiscuitRequest) (*adminv1.CapabilityServiceRevokeBiscuitResponse, error) {
+func (disabledCapabilityServiceHandler) RevokeBiscuit(ctx context.Context, _ *adminv1.RevokeBiscuitRequest) (*adminv1.RevokeBiscuitResponse, error) {
 	return nil, subsystemDisabledError(ctx, "capability", "config.capability.enabled")
 }
 
-func (disabledCapabilityServiceHandler) GetBiscuitUsage(ctx context.Context, _ *adminv1.CapabilityServiceGetBiscuitUsageRequest) (*adminv1.CapabilityServiceGetBiscuitUsageResponse, error) {
+func (disabledCapabilityServiceHandler) GetBiscuitUsage(ctx context.Context, _ *adminv1.GetBiscuitUsageRequest) (*adminv1.GetBiscuitUsageResponse, error) {
 	return nil, subsystemDisabledError(ctx, "capability", "config.capability.enabled")
 }
 
-func (disabledCapabilityServiceHandler) ListOperationGrants(ctx context.Context, _ *adminv1.CapabilityServiceListOperationGrantsRequest) (*adminv1.CapabilityServiceListOperationGrantsResponse, error) {
+func (disabledCapabilityServiceHandler) ListOperationGrants(ctx context.Context, _ *adminv1.ListOperationGrantsRequest) (*adminv1.ListOperationGrantsResponse, error) {
 	return nil, subsystemDisabledError(ctx, "capability", "config.capability.enabled")
 }
 
-func (disabledCapabilityServiceHandler) Get(ctx context.Context, _ *adminv1.CapabilityServiceGetRequest) (*adminv1.CapabilityServiceGetResponse, error) {
+func (disabledCapabilityServiceHandler) GetCapability(ctx context.Context, _ *adminv1.GetCapabilityRequest) (*adminv1.GetCapabilityResponse, error) {
 	return nil, subsystemDisabledError(ctx, "capability", "config.capability.enabled")
 }
 
-func (disabledCapabilityServiceHandler) List(ctx context.Context, _ *adminv1.CapabilityServiceListRequest) (*adminv1.CapabilityServiceListResponse, error) {
+func (disabledCapabilityServiceHandler) ListCapabilities(ctx context.Context, _ *adminv1.ListCapabilitiesRequest) (*adminv1.ListCapabilitiesResponse, error) {
 	return nil, subsystemDisabledError(ctx, "capability", "config.capability.enabled")
 }
 
-func (disabledCapabilityServiceHandler) GetUsage(ctx context.Context, _ *adminv1.CapabilityServiceGetUsageRequest) (*adminv1.CapabilityServiceGetUsageResponse, error) {
+func (disabledCapabilityServiceHandler) GetCapabilityUsage(ctx context.Context, _ *adminv1.GetCapabilityUsageRequest) (*adminv1.GetCapabilityUsageResponse, error) {
 	return nil, subsystemDisabledError(ctx, "capability", "config.capability.enabled")
 }
 
@@ -125,27 +125,27 @@ type disabledAPITokenServiceHandler struct {
 	paladinadminv1connect.UnimplementedAPITokenServiceHandler
 }
 
-func (disabledAPITokenServiceHandler) Create(ctx context.Context, _ *adminv1.APITokenServiceCreateRequest) (*adminv1.APITokenServiceCreateResponse, error) {
+func (disabledAPITokenServiceHandler) CreateAPIToken(ctx context.Context, _ *adminv1.CreateAPITokenRequest) (*adminv1.CreateAPITokenResponse, error) {
 	return nil, subsystemDisabledError(ctx, "api_token", "config.api_token.enabled")
 }
 
-func (disabledAPITokenServiceHandler) Revoke(ctx context.Context, _ *adminv1.APITokenServiceRevokeRequest) (*adminv1.APITokenServiceRevokeResponse, error) {
+func (disabledAPITokenServiceHandler) RevokeAPIToken(ctx context.Context, _ *adminv1.RevokeAPITokenRequest) (*adminv1.RevokeAPITokenResponse, error) {
 	return nil, subsystemDisabledError(ctx, "api_token", "config.api_token.enabled")
 }
 
-func (disabledAPITokenServiceHandler) List(ctx context.Context, _ *adminv1.APITokenServiceListRequest) (*adminv1.APITokenServiceListResponse, error) {
+func (disabledAPITokenServiceHandler) ListAPITokens(ctx context.Context, _ *adminv1.ListAPITokensRequest) (*adminv1.ListAPITokensResponse, error) {
 	return nil, subsystemDisabledError(ctx, "api_token", "config.api_token.enabled")
 }
 
-func (disabledAPITokenServiceHandler) Get(ctx context.Context, _ *adminv1.APITokenServiceGetRequest) (*adminv1.APITokenServiceGetResponse, error) {
+func (disabledAPITokenServiceHandler) GetAPIToken(ctx context.Context, _ *adminv1.GetAPITokenRequest) (*adminv1.GetAPITokenResponse, error) {
 	return nil, subsystemDisabledError(ctx, "api_token", "config.api_token.enabled")
 }
 
-func (disabledAPITokenServiceHandler) GetSelf(ctx context.Context, _ *adminv1.APITokenServiceGetSelfRequest) (*adminv1.APITokenServiceGetSelfResponse, error) {
+func (disabledAPITokenServiceHandler) GetSelfAPIToken(ctx context.Context, _ *adminv1.GetSelfAPITokenRequest) (*adminv1.GetSelfAPITokenResponse, error) {
 	return nil, subsystemDisabledError(ctx, "api_token", "config.api_token.enabled")
 }
 
-func (disabledAPITokenServiceHandler) GetUsage(ctx context.Context, _ *adminv1.APITokenServiceGetUsageRequest) (*adminv1.APITokenServiceGetUsageResponse, error) {
+func (disabledAPITokenServiceHandler) GetAPITokenUsage(ctx context.Context, _ *adminv1.GetAPITokenUsageRequest) (*adminv1.GetAPITokenUsageResponse, error) {
 	return nil, subsystemDisabledError(ctx, "api_token", "config.api_token.enabled")
 }
 
@@ -157,6 +157,6 @@ var (
 	_ paladinadminv1connect.APITokenServiceHandler   = disabledAPITokenServiceHandler{}
 )
 
-func (disabledCapabilityServiceHandler) GetDefaults(ctx context.Context, _ *adminv1.CapabilityServiceGetDefaultsRequest) (*adminv1.CapabilityServiceGetDefaultsResponse, error) {
+func (disabledCapabilityServiceHandler) GetCapabilityDefaults(ctx context.Context, _ *adminv1.GetCapabilityDefaultsRequest) (*adminv1.GetCapabilityDefaultsResponse, error) {
 	return nil, subsystemDisabledError(ctx, "capability", "config.capability.enabled")
 }

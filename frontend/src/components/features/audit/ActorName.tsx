@@ -61,7 +61,7 @@ export function ActorName({
   const token = useQuery({
     queryKey: ["actorName", "apiToken", tenantId, subject],
     queryFn: ({ signal }) =>
-      apiTokenClient.get(
+      apiTokenClient.getAPIToken(
         {
           name: `tenants/${tenantId}/apiTokens/${actor.kind === "apiToken" ? actor.id : ""}`,
         },
@@ -73,7 +73,7 @@ export function ActorName({
   const capability = useQuery({
     queryKey: ["actorName", "capability", subject],
     queryFn: ({ signal }) =>
-      capabilityClient.get(
+      capabilityClient.getCapability(
         { id: actor.kind === "capability" ? actor.id : "" },
         notFoundIsAnswer({ signal }),
       ),

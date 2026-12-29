@@ -333,14 +333,8 @@ message LifecycleNoncurrentExpiration {
 
 message ObjectLockConfig {
   bool enabled = 1;
-  ObjectLockMode default_mode = 2;
+  paladin.common.v1.ObjectLockMode default_mode = 2;
   google.protobuf.Duration default_retention = 3;
-}
-
-enum ObjectLockMode {
-  OBJECT_LOCK_MODE_UNSPECIFIED = 0;
-  OBJECT_LOCK_MODE_GOVERNANCE = 1; // bypassable by privileged role
-  OBJECT_LOCK_MODE_COMPLIANCE = 2; // not bypassable until expiry
 }
 
 message BucketVersioning {

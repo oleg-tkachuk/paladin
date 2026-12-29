@@ -145,8 +145,8 @@ func TestTenantIsolation_E2E(t *testing.T) {
 	})
 
 	read := func(tok string) error {
-		_, err := dataPlane(t, dataURL, tok).Presign.PresignDownload(ctx,
-			&datav1.PresignDownloadRequest{Name: obj.GetName()})
+		_, err := dataPlane(t, dataURL, tok).Object.DownloadObject(ctx,
+			&datav1.DownloadObjectRequest{Name: obj.GetName()})
 		return err
 	}
 	refused := func(name string, err error) {

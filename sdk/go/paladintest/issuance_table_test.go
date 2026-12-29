@@ -56,7 +56,7 @@ type issuanceCase struct {
 	Message string `json:"message"`
 }
 
-func answerOf(resp *adminv1.CapabilityServiceIssueResponse, err error) issuanceWant {
+func answerOf(resp *adminv1.IssueCapabilityResponse, err error) issuanceWant {
 	if err != nil {
 		return issuanceWant{Code: connect.CodeOf(err).String()}
 	}
@@ -98,7 +98,7 @@ func TestIssueAndDelegateAnswerAsTheTableSays(t *testing.T) {
 			if tc.NoBudgetCeiling {
 				caveats.BudgetCeiling = nil
 			}
-			req := &adminv1.CapabilityServiceIssueRequest{
+			req := &adminv1.IssueCapabilityRequest{
 				Subject:        &adminv1.CapabilityPrincipal{Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_AGENT, TenantId: srv.Tenant(), Subject: "agent:worker"},
 				Audience:       paladin.PlaneNames(paladin.PlaneData),
 				TtlSeconds:     issuanceTTLSeconds,
@@ -114,7 +114,7 @@ func TestIssueAndDelegateAnswerAsTheTableSays(t *testing.T) {
 			case notBeforePastExpiry:
 				req.NotBefore = timestamppb.New(time.Now().Add(time.Hour))
 			}
-			if got := answerOf(admin.Issue(ctx, req)); got != tc.Want {
+			if got := answerOf(admin.IssueCapability(ctx, req)); got != tc.Want {
 				t.Errorf("the fake answers %+v, the table %+v", got, tc.Want)
 			}
 		})
@@ -124,7 +124,7 @@ func TestIssueAndDelegateAnswerAsTheTableSays(t *testing.T) {
 			parentCaveats := tableCaveats(tc.ParentOps)
 			parentCaveats.ResourcePrefixes = tc.ParentPrefixes
 			parentCaveats.IdempotencyKeyRequired = tc.ParentIdempotencyKey
-			parent, err := admin.Issue(ctx, &adminv1.CapabilityServiceIssueRequest{
+			parent, err := admin.IssueCapability(ctx, &adminv1.IssueCapabilityRequest{
 				Subject:  &adminv1.CapabilityPrincipal{Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_AGENT, TenantId: srv.Tenant(), Subject: "agent:parent"},
 				Audience: paladin.PlaneNames(paladin.PlaneData, paladin.PlaneAdmin),
 				Caveats:  parentCaveats,
@@ -132,7 +132,7 @@ func TestIssueAndDelegateAnswerAsTheTableSays(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			req := &adminv1.CapabilityServiceDelegateRequest{
+			req := &adminv1.DelegateCapabilityRequest{
 				ParentId: parent.GetCapability().GetId(), TtlSeconds: delegateTTLSeconds, RequireBiscuit: tc.RequireBiscuit,
 			}
 			if tc.ChildOps != nil {
@@ -144,7 +144,7 @@ func TestIssueAndDelegateAnswerAsTheTableSays(t *testing.T) {
 			if tc.KeyBound {
 				req.ConfirmationJkt = testJKT
 			}
-			resp, err := srv.Connect(paladin.WithCapability(parent.GetToken())).Admin.Capability.Delegate(ctx, req)
+			resp, err := srv.Connect(paladin.WithCapability(parent.GetToken())).Admin.Capability.DelegateCapability(ctx, req)
 			if got := answerOf(resp, err); got != tc.Want {
 				t.Errorf("the fake answers %+v, the table %+v", got, tc.Want)
 			}

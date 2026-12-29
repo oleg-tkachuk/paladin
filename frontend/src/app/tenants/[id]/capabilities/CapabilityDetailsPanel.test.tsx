@@ -16,12 +16,12 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/connect/client", () => ({
   capabilityClient: {
-    get: h.get,
-    getUsage: h.getUsage,
+    getCapability: h.get,
+    getCapabilityUsage: h.getUsage,
     getLease: h.getLease,
     listOperationGrants: h.listOperationGrants,
   },
-  apiTokenClient: { get: h.getToken },
+  apiTokenClient: { getAPIToken: h.getToken },
 }));
 vi.mock("@/lib/utils", async (orig) => ({
   ...(await orig<typeof import("@/lib/utils")>()),

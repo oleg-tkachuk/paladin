@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 
-import { presignClient } from "@/lib/connect/client";
+import { objectClient } from "@/lib/connect/client";
 import type { PresignedUrl } from "@/gen/paladin/common/v1/resource_pb";
 import { ObjectState, type Object$ } from "@/gen/paladin/data/v1/types_pb";
 import { inlineDisposition } from "@/lib/download";
@@ -59,7 +59,7 @@ export function useObjectPreview(
     staleTime: (q) => lifetime(q.state.data) ?? QUERY_STALE_MS,
     refetchInterval: (q) => lifetime(q.state.data) ?? false,
     queryFn: async ({ signal }) => {
-      const res = await presignClient.presignDownload(
+      const res = await objectClient.downloadObject(
         {
           name: object!.name,
           contentDisposition: inlineDisposition(object!.key),

@@ -50,7 +50,7 @@ func TestDelegate_RefusalsAreLoggedAndMintNothing(t *testing.T) {
 			core, logs := observer.New(zapcore.DebugLevel)
 			h := NewHandler(m.Issuer, m.Verifier, store, nil, tc.policy).WithLogger(zap.New(core))
 
-			_, err := h.Delegate(auth.WithCapability(context.Background(), parent), delegateReq(parent))
+			_, err := h.DelegateCapability(auth.WithCapability(context.Background(), parent), delegateReq(parent))
 			if got := connect.CodeOf(err); got != tc.code {
 				t.Fatalf("code = %v, want %v (%v)", got, tc.code, err)
 			}

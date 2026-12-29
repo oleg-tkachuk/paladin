@@ -51,7 +51,7 @@ not the admin's own.
    ```
 
 3. **Which credential.** If the tenant has several API tokens, the token
-   usage (`APITokenService.GetUsage`) points at the busiest client.
+   usage (`APITokenService.GetAPITokenUsage`) points at the busiest client.
 
 ## Mitigation
 

@@ -32,9 +32,9 @@ const (
 	msgLeaseNotBelow     = "the presented capability leases only for itself or a capability delegated from it"
 )
 
-// Lease opens a lease on the capability named; on one it holds already, it
+// LeaseCapability opens a lease on the capability named; on one it holds already, it
 // settles that and opens a new one with what was left plus the request.
-func (s capabilityService) Lease(ctx context.Context, req *adminv1.CapabilityServiceLeaseRequest) (*adminv1.CapabilityServiceLeaseResponse, error) {
+func (s capabilityService) LeaseCapability(ctx context.Context, req *adminv1.LeaseCapabilityRequest) (*adminv1.LeaseCapabilityResponse, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	rec, err := s.leaseTargetLocked(ctx, req.GetId())
@@ -59,11 +59,11 @@ func (s capabilityService) Lease(ctx context.Context, req *adminv1.CapabilitySer
 		err = fmt.Errorf("lease %s: %w", req.GetId(), err)
 		return nil, limesRefusal(limesStatus(err, leaseExceptionCodes), err)
 	}
-	return &adminv1.CapabilityServiceLeaseResponse{Lease: leaseProto(l)}, nil
+	return &adminv1.LeaseCapabilityResponse{Lease: leaseProto(l)}, nil
 }
 
 // GetLease returns the lease a capability holds.
-func (s capabilityService) GetLease(ctx context.Context, req *adminv1.CapabilityServiceGetLeaseRequest) (*adminv1.CapabilityServiceGetLeaseResponse, error) {
+func (s capabilityService) GetLease(ctx context.Context, req *adminv1.GetLeaseRequest) (*adminv1.GetLeaseResponse, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, err := s.leaseTargetLocked(ctx, req.GetId()); err != nil {
@@ -77,11 +77,11 @@ func (s capabilityService) GetLease(ctx context.Context, req *adminv1.Capability
 	if err != nil {
 		return nil, limesRefusal(limesStatus(err, leaseExceptionCodes), err)
 	}
-	return &adminv1.CapabilityServiceGetLeaseResponse{Lease: leaseProto(l)}, nil
+	return &adminv1.GetLeaseResponse{Lease: leaseProto(l)}, nil
 }
 
 // SettleLease ends a capability's lease and returns it as it ended.
-func (s capabilityService) SettleLease(ctx context.Context, req *adminv1.CapabilityServiceSettleLeaseRequest) (*adminv1.CapabilityServiceSettleLeaseResponse, error) {
+func (s capabilityService) SettleLease(ctx context.Context, req *adminv1.SettleLeaseRequest) (*adminv1.SettleLeaseResponse, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, err := s.leaseTargetLocked(ctx, req.GetId()); err != nil {
@@ -96,7 +96,7 @@ func (s capabilityService) SettleLease(ctx context.Context, req *adminv1.Capabil
 		err = fmt.Errorf("settle lease %s: %w", req.GetId(), err)
 		return nil, limesRefusal(limesStatus(err, leaseExceptionCodes), err)
 	}
-	return &adminv1.CapabilityServiceSettleLeaseResponse{Lease: leaseProto(l)}, nil
+	return &adminv1.SettleLeaseResponse{Lease: leaseProto(l)}, nil
 }
 
 // leaseTargetLocked is the capability a lease call names, once the caller

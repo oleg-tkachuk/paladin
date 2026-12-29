@@ -6,7 +6,7 @@ import type { ComponentProps } from "react";
 import type { Badge } from "@/components/ui/badge";
 import { isExpired } from "./_constants";
 
-// A capability's status: its disposition as CapabilityService.List names it,
+// A capability's status: its disposition as CapabilityService.ListCapabilities names it,
 // the same rules the platform's capability counts use — revoked, itself or
 // through a revoked ancestor, over expired over active.
 

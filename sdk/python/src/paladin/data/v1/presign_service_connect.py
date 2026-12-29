@@ -23,7 +23,7 @@ from connectrpc.server import ConnectASGIApplication, ConnectWSGIApplication, DE
 from protobuf import DescService
 from pyqwest import Client, SyncClient
 
-from .presign_service_pb2 import DESCRIPTOR, PresignDownloadRequest, PresignDownloadResponse, RegenerateUploadUrlRequest, RegenerateUploadUrlResponse
+from .presign_service_pb2 import DESCRIPTOR, RegenerateUploadUrlRequest, RegenerateUploadUrlResponse
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Iterable, Mapping
@@ -41,21 +41,14 @@ _GZIP_COMPRESSION = GzipCompression()
 
 class PresignService(Protocol):
     """
-    PresignService regenerates URLs for already-registered objects.
-    Initial URL is bundled with UploadObject; this service handles refresh.
+    PresignService regenerates the upload URL of an already-registered object.
+    UploadObject answers the first one, and DownloadObject signs reads.
     """
     async def regenerate_upload_url(self, request: RegenerateUploadUrlRequest, ctx: RequestContext[RegenerateUploadUrlRequest, RegenerateUploadUrlResponse], /) -> RegenerateUploadUrlResponse:
         """
         RegenerateUploadUrl issues a fresh PUT URL for an object still PENDING —
         for when the first URL expired before the client finished. It is signed
         for the size, Content-Type and checksum the object was registered with.
-        """
-        raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
-
-    async def presign_download(self, request: PresignDownloadRequest, ctx: RequestContext[PresignDownloadRequest, PresignDownloadResponse], /) -> PresignDownloadResponse:
-        """
-        PresignDownload issues a time-limited GET URL. TTL is capped by
-        limits.presign.max_ttl; asking for longer is InvalidArgument.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -104,24 +97,13 @@ class PresignServiceASGIApplication(ConnectASGIApplication[PresignService]):
                 ),
                 function=service.regenerate_upload_url,
             ),
-            "/paladin.data.v1.PresignService/PresignDownload": Endpoint.unary(
-                method=MethodInfo(
-                    name="PresignDownload",
-                    service_name="paladin.data.v1.PresignService",
-                    input=PresignDownloadRequest,
-                    output=PresignDownloadResponse,
-                    idempotency_level=IdempotencyLevel.UNKNOWN,
-                    stream_type=StreamType.UNARY,
-                ),
-                function=service.presign_download,
-            ),
         }
 
 
 class PresignServiceClient(ConnectClient):
     """
-    PresignService regenerates URLs for already-registered objects.
-    Initial URL is bundled with UploadObject; this service handles refresh.
+    PresignService regenerates the upload URL of an already-registered object.
+    UploadObject answers the first one, and DownloadObject signs reads.
     """
     def __init__(
         self,
@@ -172,48 +154,17 @@ class PresignServiceClient(ConnectClient):
             headers=headers,
             timeout_ms=timeout_ms,
         )
-    async def presign_download(
-        self,
-        request: PresignDownloadRequest,
-        *,
-        headers: Headers | Mapping[str, str] | None = None, 
-        timeout_ms: int | None = None,
-    ) -> PresignDownloadResponse:
-        """
-        PresignDownload issues a time-limited GET URL. TTL is capped by
-        limits.presign.max_ttl; asking for longer is InvalidArgument.
-        """
-        return await self.execute_unary(
-            request=request,
-            method=MethodInfo(
-                name="PresignDownload",
-                service_name="paladin.data.v1.PresignService",
-                input=PresignDownloadRequest,
-                output=PresignDownloadResponse,
-                idempotency_level=IdempotencyLevel.UNKNOWN,
-                stream_type=StreamType.UNARY,
-            ),
-            headers=headers,
-            timeout_ms=timeout_ms,
-        )
 
 class PresignServiceSync(Protocol):
     """
-    PresignService regenerates URLs for already-registered objects.
-    Initial URL is bundled with UploadObject; this service handles refresh.
+    PresignService regenerates the upload URL of an already-registered object.
+    UploadObject answers the first one, and DownloadObject signs reads.
     """
     def regenerate_upload_url(self, request: RegenerateUploadUrlRequest, ctx: RequestContext[RegenerateUploadUrlRequest, RegenerateUploadUrlResponse], /) -> RegenerateUploadUrlResponse:
         """
         RegenerateUploadUrl issues a fresh PUT URL for an object still PENDING —
         for when the first URL expired before the client finished. It is signed
         for the size, Content-Type and checksum the object was registered with.
-        """
-        raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
-
-    def presign_download(self, request: PresignDownloadRequest, ctx: RequestContext[PresignDownloadRequest, PresignDownloadResponse], /) -> PresignDownloadResponse:
-        """
-        PresignDownload issues a time-limited GET URL. TTL is capped by
-        limits.presign.max_ttl; asking for longer is InvalidArgument.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -256,24 +207,13 @@ class PresignServiceWSGIApplication(ConnectWSGIApplication[PresignServiceSync]):
                 ),
                 function=service.regenerate_upload_url,
             ),
-            "/paladin.data.v1.PresignService/PresignDownload": EndpointSync.unary(
-                method=MethodInfo(
-                    name="PresignDownload",
-                    service_name="paladin.data.v1.PresignService",
-                    input=PresignDownloadRequest,
-                    output=PresignDownloadResponse,
-                    idempotency_level=IdempotencyLevel.UNKNOWN,
-                    stream_type=StreamType.UNARY,
-                ),
-                function=service.presign_download,
-            ),
         }
 
 
 class PresignServiceClientSync(ConnectClientSync):
     """
-    PresignService regenerates URLs for already-registered objects.
-    Initial URL is bundled with UploadObject; this service handles refresh.
+    PresignService regenerates the upload URL of an already-registered object.
+    UploadObject answers the first one, and DownloadObject signs reads.
     """
     def __init__(
         self,
@@ -319,30 +259,6 @@ class PresignServiceClientSync(ConnectClientSync):
                 input=RegenerateUploadUrlRequest,
                 output=RegenerateUploadUrlResponse,
                 idempotency_level=IdempotencyLevel.IDEMPOTENT,
-                stream_type=StreamType.UNARY,
-            ),
-            headers=headers,
-            timeout_ms=timeout_ms,
-        )
-    def presign_download(
-        self,
-        request: PresignDownloadRequest,
-        *,
-        headers: Headers | Mapping[str, str] | None = None, 
-        timeout_ms: int | None = None,
-    ) -> PresignDownloadResponse:
-        """
-        PresignDownload issues a time-limited GET URL. TTL is capped by
-        limits.presign.max_ttl; asking for longer is InvalidArgument.
-        """
-        return self.execute_unary(
-            request=request,
-            method=MethodInfo(
-                name="PresignDownload",
-                service_name="paladin.data.v1.PresignService",
-                input=PresignDownloadRequest,
-                output=PresignDownloadResponse,
-                idempotency_level=IdempotencyLevel.UNKNOWN,
                 stream_type=StreamType.UNARY,
             ),
             headers=headers,

@@ -25,7 +25,7 @@ export function RevokeTokenDialog({
   const handleRevoke = async () => {
     if (!token) return;
     try {
-      await apiTokenClient.revoke({ name: token.name });
+      await apiTokenClient.revokeAPIToken({ name: token.name });
       showNotification({
         type: "success",
         title: "Token revoked",

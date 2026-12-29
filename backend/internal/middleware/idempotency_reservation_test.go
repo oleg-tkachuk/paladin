@@ -147,7 +147,6 @@ func TestKeyOfAnotherPrincipalIsNotReplayed(t *testing.T) {
 func TestPresigningIsSkipped(t *testing.T) {
 	for _, proc := range []string{
 		paladindatav1connect.ObjectServiceDownloadObjectProcedure,
-		paladindatav1connect.PresignServicePresignDownloadProcedure,
 		paladindatav1connect.MultipartUploadServicePresignPartProcedure,
 	} {
 		if !presigningProcedures[proc] {

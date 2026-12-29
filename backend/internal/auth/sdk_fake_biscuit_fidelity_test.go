@@ -181,7 +181,7 @@ func fakeCopySide(t *testing.T, fake *paladintest.Server, object string, tc atte
 	for _, op := range tc.Ops {
 		ops = append(ops, paladin.Op(op))
 	}
-	resp, err := admin.Issue(context.Background(), &adminv1.CapabilityServiceIssueRequest{
+	resp, err := admin.IssueCapability(context.Background(), &adminv1.IssueCapabilityRequest{
 		Subject:  &adminv1.CapabilityPrincipal{Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_AGENT, TenantId: fake.Tenant(), Subject: captest.Subject},
 		Audience: tc.Audience,
 		Caveats: &adminv1.CapabilityCaveats{

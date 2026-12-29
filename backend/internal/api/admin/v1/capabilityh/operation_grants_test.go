@@ -15,7 +15,7 @@ import (
 // the built-in policy grants, not a copy of it.
 func TestListOperationGrants_ServesTheEngineTable(t *testing.T) {
 	h := mkHandler(t, &fakeStore{}, nil, &allowAuthorizer{})
-	resp, err := h.ListOperationGrants(adminCtx(), &adminv1.CapabilityServiceListOperationGrantsRequest{})
+	resp, err := h.ListOperationGrants(adminCtx(), &adminv1.ListOperationGrantsRequest{})
 	if err != nil {
 		t.Fatalf("ListOperationGrants: %v", err)
 	}
@@ -47,7 +47,7 @@ func TestListOperationGrants_ServesTheEngineTable(t *testing.T) {
 
 func TestListOperationGrants_NeedsReadCapability(t *testing.T) {
 	h := mkHandler(t, &fakeStore{}, nil, &denyAuthorizer{})
-	_, err := h.ListOperationGrants(adminCtx(), &adminv1.CapabilityServiceListOperationGrantsRequest{})
+	_, err := h.ListOperationGrants(adminCtx(), &adminv1.ListOperationGrantsRequest{})
 	if connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("err = %v, want PermissionDenied", err)
 	}
@@ -57,7 +57,7 @@ func TestListOperationGrants_NeedsReadCapability(t *testing.T) {
 // request with no TTL gets rather than guessing it.
 func TestGetDefaults_ServesTheIssuersDefaultTTL(t *testing.T) {
 	h := mkHandler(t, &fakeStore{}, nil, &allowAuthorizer{})
-	resp, err := h.GetDefaults(adminCtx(), &adminv1.CapabilityServiceGetDefaultsRequest{})
+	resp, err := h.GetCapabilityDefaults(adminCtx(), &adminv1.GetCapabilityDefaultsRequest{})
 	if err != nil {
 		t.Fatalf("GetDefaults: %v", err)
 	}
@@ -68,7 +68,7 @@ func TestGetDefaults_ServesTheIssuersDefaultTTL(t *testing.T) {
 
 func TestGetDefaults_NeedsReadCapability(t *testing.T) {
 	h := mkHandler(t, &fakeStore{}, nil, &denyAuthorizer{})
-	if _, err := h.GetDefaults(adminCtx(), &adminv1.CapabilityServiceGetDefaultsRequest{}); connect.CodeOf(err) != connect.CodePermissionDenied {
+	if _, err := h.GetCapabilityDefaults(adminCtx(), &adminv1.GetCapabilityDefaultsRequest{}); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("err = %v, want PermissionDenied", err)
 	}
 }

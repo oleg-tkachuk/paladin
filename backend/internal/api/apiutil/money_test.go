@@ -99,7 +99,7 @@ func withUnknownDouble(t *testing.T, msg proto.Message, num protowire.Number) {
 func TestRefuseRemovedFields(t *testing.T) {
 	removedBudgets := []proto.Message{
 		&adminv1.CapabilityCaveats{Ops: []string{"get"}},
-		&adminv1.TenantBudgetServiceSetRequest{TenantId: "t", ResourceVersion: "1"},
+		&adminv1.SetTenantBudgetRequest{TenantId: "t", ResourceVersion: "1"},
 	}
 	for _, msg := range removedBudgets {
 		t.Run(string(msg.ProtoReflect().Descriptor().Name()), func(t *testing.T) {

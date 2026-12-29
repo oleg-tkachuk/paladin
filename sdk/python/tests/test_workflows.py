@@ -175,7 +175,9 @@ def test_aupload_completes_the_version_it_was_answered_as(fake: Fake) -> None:
 def test_upload_of_a_version_fails_past_its_url(fake: Fake) -> None:
     fake.version, fake.expired_url = _VERSION, True
     with pytest.raises(VersionURLExpiredError):
-        upload(_data(fake), parent=PARENT, key="late.txt", content_type="text/plain", body=b"x", size=1)
+        upload(
+            _data(fake), parent=PARENT, key="late.txt", content_type="text/plain", body=b"x", size=1
+        )
 
 
 def test_upload_multipart_asks_to_replace(fake: Fake) -> None:

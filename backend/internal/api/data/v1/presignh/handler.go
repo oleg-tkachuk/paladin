@@ -1,10 +1,10 @@
-// Package presign implements the PresignService business logic.
+// Package presignh implements the PresignService business logic.
 //
-// Presign RPCs are distinct from UploadObject: they issue URLs for already-
-// registered objects (PUT resume, GET for consumers). They enforce Cedar at
-// signing time and never change an object's state; a fresh PUT URL moves the
-// PENDING row's reaper deadline with it. Multipart part URLs are minted by
-// MultipartUploadService, which owns the session they belong to.
+// RegenerateUploadUrl is distinct from UploadObject: it issues a URL for an
+// already-registered object. It enforces Cedar at signing time and never
+// changes an object's state; the fresh PUT URL moves the PENDING row's reaper
+// deadline with it. DownloadObject signs reads, and MultipartUploadService,
+// which owns the session, the URLs of parts.
 package presignh
 
 import (
@@ -41,10 +41,8 @@ type Config struct {
 }
 
 // Storage is the presigning half of objecth.Storage: the same arguments
-// UploadObject and DownloadObject sign with, so a URL from either RPC is
-// bound the same way.
+// UploadObject signs with, so a URL from either RPC is bound the same way.
 type Storage interface {
-	PresignGet(ctx context.Context, args objecth.PresignGetArgs) (url string, headers map[string]string, expiresAt time.Time, err error)
 	PresignPut(ctx context.Context, args objecth.PresignPutArgs) (url string, headers map[string]string, expiresAt time.Time, err error)
 }
 
@@ -61,9 +59,8 @@ type ObjectRef struct {
 	SizeBytes     *int64
 	ChecksumAlgo  string
 	ChecksumValue string // the checksum the object was registered with
-	ETag          string
-	// Stored is the bucket the object's bytes are in (ADR-0051), which a GET
-	// URL is signed for; nil on a PENDING object.
+	// Stored is the bucket the object's bytes are in (ADR-0051), which a
+	// share link's download is signed for; nil on a PENDING object.
 	Stored *objecth.BucketRef
 	// Upload is the bucket the object's upload URL was signed for, which a
 	// regenerated URL is signed for too; nil once settled.
@@ -101,13 +98,7 @@ type Handler struct {
 	policy  cedar.Authorizer
 	cfg     Config
 	log     *zap.Logger
-	// versions reads the version a GET names (ADR-0054); nil refuses every
-	// such GET as a wiring defect.
-	versions objecth.VersionGetter
 }
-
-// SetVersionGetter wires the store a GET of a version reads it from.
-func (h *Handler) SetVersionGetter(v objecth.VersionGetter) { h.versions = v }
 
 // SetLogger sets where each presign says how it ended. Unset, it says
 // nothing. No line carries a presigned URL.
@@ -115,95 +106,6 @@ func (h *Handler) SetLogger(l *zap.Logger) { h.log = l }
 
 func NewHandler(repo Repository, storage Storage, policy cedar.Authorizer, cfg Config) *Handler {
 	return &Handler{repo: repo, storage: storage, policy: policy, cfg: cfg, log: zap.NewNop()}
-}
-
-// PresignGet issues a download URL for the object's version versionID, the
-// current one when empty (ADR-0054). requireETagMatch binds it to that
-// version's ETag (signed If-Match), so it serves only these bytes.
-func (h *Handler) PresignGet(ctx context.Context, collection, objectIDStr, versionID string, ttl time.Duration, disposition string, requireETagMatch bool) (url string, hdrs map[string]string, exp time.Time, err error) {
-	// Instrumented with a defer rather than a wrapper: the connectshim
-	// coverage gate reads the body of the method the shim calls, and
-	// delegating to an unexported twin hid this method's authorize call from
-	// it. Named results are the cost of keeping the gate able to see the
-	// gating — a fair trade.
-	//
-	// Paladin never proxies bytes, so a presigned URL IS the transfer as far
-	// as the control plane is concerned. otelconnect counts the RPC; this
-	// counts whether it produced a usable URL.
-	start := time.Now()
-	defer func() {
-		metrics.RecordPresign(ctx, metrics.PresignOpGet, metrics.PresignOutcome(err), time.Since(start).Seconds())
-		h.logOutcome(ctx, opPresignGet, collection, err, objecth.VersionReadFields(versionID)...)
-	}()
-
-	tenantID, p, err := apiutil.ActingContext(ctx)
-	if err != nil {
-		return "", nil, time.Time{}, err
-	}
-	disposition, err = objecth.NormalizeContentDisposition(disposition)
-	if err != nil {
-		return "", nil, time.Time{}, err
-	}
-	objectID, obj, err := h.lookupObject(ctx, tenantID, collection, objectIDStr)
-	if err != nil {
-		return "", nil, time.Time{}, err
-	}
-	collection, key, state := obj.Collection, obj.Key, obj.State
-	if state != string(statemachine.StateAvailable) {
-		return "", nil, time.Time{}, rpcerr.WithReason(connect.Errorf(connect.CodeFailedPrecondition,
-			"object state %s does not allow GET", state), commonv1.ErrorReason_ERROR_REASON_OBJECT_STATE)
-	}
-	// A presigned URL grants its op on the object: the capability must
-	// allow both OpPresign (issuing the URL) and that op.
-	objectURI := paladin.ObjectResource(tenantID.String(), collection, key)
-	if err := auth.AssertCapabilityOp(ctx, auth.OpPresign, objectURI); err != nil {
-		return "", nil, time.Time{}, err
-	}
-	if err := auth.AssertCapabilityOp(ctx, presignGet.capOp, objectURI); err != nil {
-		return "", nil, time.Time{}, err
-	}
-	meta, ttl, err := h.resolve(ctx, tenantID, collection, presignGet, ttl)
-	if err != nil {
-		return "", nil, time.Time{}, err
-	}
-	if err := h.authorize(ctx, p, tenantID, collection, key, meta.BackendID, meta.BucketName, presignGet.action); err != nil {
-		return "", nil, time.Time{}, err
-	}
-	// The version read, before the budget burns: a refused read costs nothing.
-	read, err := objecth.ReadAsVersion(ctx, h.versions,
-		objecth.Object{ObjectID: objectID, StorageKey: obj.StorageKey, ETag: obj.ETag}, versionID)
-	if err != nil {
-		return "", nil, time.Time{}, err
-	}
-	obj.StorageKey, obj.ETag = read.StorageKey, read.ETag
-	// Capability budget burn — gates issuance for an over-budget caller
-	// before a usable URL is handed over (a no-op for a JWT caller or a zero
-	// ChargePerRequest).
-	if err := auth.ChargeRequest(ctx); err != nil {
-		return "", nil, time.Time{}, err
-	}
-	// Signed for the bucket the bytes are in, which the collection's binding
-	// need not be (ADR-0051).
-	at, err := obj.Stored.At(tenantID, collection, key, obj.StorageKey, bucketgate.Read)
-	if err != nil {
-		return "", nil, time.Time{}, objecth.MapResolveErr(err)
-	}
-	args := objecth.PresignGetArgs{
-		BackendID: at.BackendID, Bucket: at.Bucket, Path: at.Path,
-		TTL: ttl, ContentDisposition: disposition,
-	}
-	if requireETagMatch {
-		if obj.ETag == "" {
-			return "", nil, time.Time{}, rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition,
-				"the object has no recorded ETag to bind the URL to"), commonv1.ErrorReason_ERROR_REASON_UPLOAD_UNBOUND)
-		}
-		args.IfMatch = obj.ETag
-	}
-	url, hdrs, exp, err = h.storage.PresignGet(ctx, args)
-	if err != nil {
-		return "", nil, time.Time{}, rpcerr.New(connect.CodeInternal, fmt.Errorf("presign GET: %w", err))
-	}
-	return url, hdrs, exp, nil
 }
 
 // UploadURL is a regenerated PUT URL and how the upload completes.
@@ -231,7 +133,7 @@ func (h *Handler) RegenerateUploadURL(ctx context.Context, collection, objectIDS
 	start := time.Now()
 	defer func() {
 		metrics.RecordPresign(ctx, metrics.PresignOpPut, metrics.PresignOutcome(err), time.Since(start).Seconds())
-		h.logOutcome(ctx, opPresignPut, collection, err)
+		h.logOutcome(ctx, collection, err)
 	}()
 
 	tenantID, p, err := apiutil.ActingContext(ctx)
@@ -263,14 +165,14 @@ func (h *Handler) RegenerateUploadURL(ctx context.Context, collection, objectIDS
 	if err := auth.AssertCapabilityOp(ctx, auth.OpPresign, objectURI); err != nil {
 		return UploadURL{}, err
 	}
-	if err := auth.AssertCapabilityOp(ctx, presignPut.capOp, objectURI); err != nil {
+	if err := auth.AssertCapabilityOp(ctx, limes.OpPut, objectURI); err != nil {
 		return UploadURL{}, err
 	}
-	meta, ttl, err := h.resolve(ctx, tenantID, collection, presignPut, ttl)
+	meta, ttl, err := h.resolve(ctx, tenantID, collection, ttl)
 	if err != nil {
 		return UploadURL{}, err
 	}
-	if err := h.authorize(ctx, p, tenantID, collection, key, meta.BackendID, meta.BucketName, presignPut.action); err != nil {
+	if err := h.authorize(ctx, p, tenantID, collection, key, meta.BackendID, meta.BucketName); err != nil {
 		return UploadURL{}, err
 	}
 	at, ttl, err := h.anchoredPut(ctx, tenantID, obj, ttl)
@@ -327,24 +229,21 @@ func (h *Handler) anchoredPut(ctx context.Context, tenantID uuid.UUID, obj Objec
 	return at, ttl, nil
 }
 
-// authorize runs the Cedar check for a presign action. backendID/bucket carry
+// authorize runs the Cedar check for the presign. backendID/bucket carry
 // the resolved physical binding so the scope-enforcement built-in can confine a
 // bucket:/collection:-scoped PAT to its own bucket — callers resolve the bucket
 // (via LookupBucket) BEFORE calling this so a scoped principal is not
-// fail-closed on the write/read path. Empty backendID/bucket (binding not
+// fail-closed on the write path. Empty backendID/bucket (binding not
 // resolvable) leaves the resource without those scope keys, which only ever
 // denies a scoped principal — unscoped/roles-only callers are unaffected.
-func (h *Handler) authorize(ctx context.Context, p *auth.Principal, tenantID uuid.UUID, collection, key, backendID, bucket string, action cedar.Action) error {
-	return apiutil.Decide(ctx, h.policy, apiutil.CedarPrincipal(p), action,
+func (h *Handler) authorize(ctx context.Context, p *auth.Principal, tenantID uuid.UUID, collection, key, backendID, bucket string) error {
+	return apiutil.Decide(ctx, h.policy, apiutil.CedarPrincipal(p), cedar.ActionPresignPut,
 		&cedar.Resource{TenantID: tenantID, Collection: collection, Key: key, BackendID: backendID, BucketName: bucket},
 		cedar.RequestContext{})
 }
 
-// Operation names presign logs under.
-const (
-	opPresignGet = "presign get"
-	opPresignPut = "presign put"
-)
+// opPresignPut is the operation name a presign logs under.
+const opPresignPut = "presign put"
 
 // lookupObject parses the object id and reads the object the request names.
 // An object not in the collection answers NotFound; a store that fails is
@@ -369,8 +268,8 @@ func (h *Handler) lookupObject(ctx context.Context, tenantID uuid.UUID, collecti
 
 // logOutcome records how a presign ended: issued at debug, refused at warn,
 // failed at error. The URL is never logged; it is a bearer credential.
-func (h *Handler) logOutcome(ctx context.Context, op, collection string, err error, extra ...zap.Field) {
-	fields := append([]zap.Field{zap.String("op", op), zap.String("collection", collection)}, extra...)
+func (h *Handler) logOutcome(ctx context.Context, collection string, err error) {
+	fields := []zap.Field{zap.String("op", opPresignPut), zap.String("collection", collection)}
 	if tenant, terr := auth.EffectiveTenant(ctx); terr == nil {
 		fields = append(fields, zap.String("tenant_id", tenant.String()))
 	}
@@ -384,34 +283,16 @@ func (h *Handler) logOutcome(ctx context.Context, op, collection string, err err
 	}
 }
 
-// presignKind is what a presign of one direction checks: the capability op
-// the URL grants, the Cedar action, what it touches on the backend, and the
-// TTL ceiling.
-type presignKind struct {
-	capOp   limes.Op
-	ttlOp   presignttl.Op
-	action  cedar.Action
-	access  bucketgate.Access
-	ceiling func(uploadpolicy.Policy) time.Duration
-}
-
-var (
-	presignGet = presignKind{capOp: limes.OpGet, ttlOp: presignttl.OpGet, action: cedar.ActionPresignGet, access: bucketgate.Read,
-		ceiling: uploadpolicy.Policy.GetTTLCeiling}
-	presignPut = presignKind{capOp: limes.OpPut, ttlOp: presignttl.OpPut, action: cedar.ActionPresignPut, access: bucketgate.BytesWrite,
-		ceiling: uploadpolicy.Policy.PutTTLCeiling}
-)
-
-// resolve finds the (backend, bucket) the object lives in and the TTL a URL
-// of kind gets there. It runs BEFORE authorization, so a bucket- or
+// resolve finds the (backend, bucket) the object lives in and the TTL its
+// upload URL gets there. It runs BEFORE authorization, so a bucket- or
 // collection-scoped credential is enforced against the resolved bucket; the
 // same resolution routes the presign.
-func (h *Handler) resolve(ctx context.Context, tenantID uuid.UUID, collection string, kind presignKind, ttl time.Duration) (objecth.BucketMeta, time.Duration, error) {
-	meta, err := h.repo.LookupBucketMeta(ctx, tenantID, collection, kind.access)
+func (h *Handler) resolve(ctx context.Context, tenantID uuid.UUID, collection string, ttl time.Duration) (objecth.BucketMeta, time.Duration, error) {
+	meta, err := h.repo.LookupBucketMeta(ctx, tenantID, collection, bucketgate.BytesWrite)
 	if err != nil {
 		return objecth.BucketMeta{}, 0, objecth.MapResolveErr(err)
 	}
-	ttl, err = h.cfg.TTL.ResolveWithin(kind.ttlOp, ttl, kind.ceiling(uploadpolicy.For(h.cfg.Limits, meta.Constraints)))
+	ttl, err = h.cfg.TTL.ResolveWithin(presignttl.OpPut, ttl, uploadpolicy.For(h.cfg.Limits, meta.Constraints).PutTTLCeiling())
 	if err != nil {
 		return objecth.BucketMeta{}, 0, err
 	}

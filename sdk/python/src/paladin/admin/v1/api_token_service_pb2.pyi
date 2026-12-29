@@ -3,6 +3,7 @@ import datetime
 from buf.validate import validate_pb2 as _validate_pb2
 from google.protobuf import timestamp_pb2 as _timestamp_pb2
 from google.api import field_behavior_pb2 as _field_behavior_pb2
+from paladin.common.v1 import pagination_pb2 as _pagination_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
@@ -45,7 +46,7 @@ class APIToken(_message.Message):
     unlimited_rate: bool
     def __init__(self, name: _Optional[str] = ..., id: _Optional[str] = ..., tenant_id: _Optional[str] = ..., display_name: _Optional[str] = ..., prefix: _Optional[str] = ..., scopes: _Optional[_Iterable[str]] = ..., audience: _Optional[_Iterable[str]] = ..., roles: _Optional[_Iterable[str]] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., revoked_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., last_used_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., created_by: _Optional[str] = ..., rate_limit_rpm: _Optional[int] = ..., unlimited_rate: _Optional[bool] = ...) -> None: ...
 
-class APITokenServiceCreateRequest(_message.Message):
+class CreateAPITokenRequest(_message.Message):
     __slots__ = ("parent", "display_name", "ttl_seconds", "scopes", "audience", "rate_limit_rpm", "unlimited_rate", "roles")
     PARENT_FIELD_NUMBER: _ClassVar[int]
     DISPLAY_NAME_FIELD_NUMBER: _ClassVar[int]
@@ -65,7 +66,7 @@ class APITokenServiceCreateRequest(_message.Message):
     roles: _containers.RepeatedScalarFieldContainer[str]
     def __init__(self, parent: _Optional[str] = ..., display_name: _Optional[str] = ..., ttl_seconds: _Optional[int] = ..., scopes: _Optional[_Iterable[str]] = ..., audience: _Optional[_Iterable[str]] = ..., rate_limit_rpm: _Optional[int] = ..., unlimited_rate: _Optional[bool] = ..., roles: _Optional[_Iterable[str]] = ...) -> None: ...
 
-class APITokenServiceCreateResponse(_message.Message):
+class CreateAPITokenResponse(_message.Message):
     __slots__ = ("api_token", "token")
     API_TOKEN_FIELD_NUMBER: _ClassVar[int]
     TOKEN_FIELD_NUMBER: _ClassVar[int]
@@ -73,71 +74,69 @@ class APITokenServiceCreateResponse(_message.Message):
     token: str
     def __init__(self, api_token: _Optional[_Union[APIToken, _Mapping]] = ..., token: _Optional[str] = ...) -> None: ...
 
-class APITokenServiceRevokeRequest(_message.Message):
+class RevokeAPITokenRequest(_message.Message):
     __slots__ = ("name",)
     NAME_FIELD_NUMBER: _ClassVar[int]
     name: str
     def __init__(self, name: _Optional[str] = ...) -> None: ...
 
-class APITokenServiceRevokeResponse(_message.Message):
+class RevokeAPITokenResponse(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
 
-class APITokenServiceListRequest(_message.Message):
-    __slots__ = ("parent", "include_revoked", "include_expired", "page_size", "page_token", "include_usage")
+class ListAPITokensRequest(_message.Message):
+    __slots__ = ("parent", "include_revoked", "include_expired", "include_usage", "page")
     PARENT_FIELD_NUMBER: _ClassVar[int]
     INCLUDE_REVOKED_FIELD_NUMBER: _ClassVar[int]
     INCLUDE_EXPIRED_FIELD_NUMBER: _ClassVar[int]
-    PAGE_SIZE_FIELD_NUMBER: _ClassVar[int]
-    PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
     INCLUDE_USAGE_FIELD_NUMBER: _ClassVar[int]
+    PAGE_FIELD_NUMBER: _ClassVar[int]
     parent: str
     include_revoked: bool
     include_expired: bool
-    page_size: int
-    page_token: str
     include_usage: bool
-    def __init__(self, parent: _Optional[str] = ..., include_revoked: _Optional[bool] = ..., include_expired: _Optional[bool] = ..., page_size: _Optional[int] = ..., page_token: _Optional[str] = ..., include_usage: _Optional[bool] = ...) -> None: ...
+    page: _pagination_pb2.PageRequest
+    def __init__(self, parent: _Optional[str] = ..., include_revoked: _Optional[bool] = ..., include_expired: _Optional[bool] = ..., include_usage: _Optional[bool] = ..., page: _Optional[_Union[_pagination_pb2.PageRequest, _Mapping]] = ...) -> None: ...
 
-class APITokenServiceListResponse(_message.Message):
-    __slots__ = ("api_tokens", "next_page_token", "usage")
+class ListAPITokensResponse(_message.Message):
+    __slots__ = ("api_tokens", "usage", "page")
     API_TOKENS_FIELD_NUMBER: _ClassVar[int]
-    NEXT_PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
     USAGE_FIELD_NUMBER: _ClassVar[int]
+    PAGE_FIELD_NUMBER: _ClassVar[int]
     api_tokens: _containers.RepeatedCompositeFieldContainer[APIToken]
-    next_page_token: str
-    usage: _containers.RepeatedCompositeFieldContainer[APITokenServiceGetUsageResponse]
-    def __init__(self, api_tokens: _Optional[_Iterable[_Union[APIToken, _Mapping]]] = ..., next_page_token: _Optional[str] = ..., usage: _Optional[_Iterable[_Union[APITokenServiceGetUsageResponse, _Mapping]]] = ...) -> None: ...
+    usage: _containers.RepeatedCompositeFieldContainer[GetAPITokenUsageResponse]
+    page: _pagination_pb2.PageResponse
+    def __init__(self, api_tokens: _Optional[_Iterable[_Union[APIToken, _Mapping]]] = ..., usage: _Optional[_Iterable[_Union[GetAPITokenUsageResponse, _Mapping]]] = ..., page: _Optional[_Union[_pagination_pb2.PageResponse, _Mapping]] = ...) -> None: ...
 
-class APITokenServiceGetSelfRequest(_message.Message):
+class GetSelfAPITokenRequest(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
 
-class APITokenServiceGetSelfResponse(_message.Message):
+class GetSelfAPITokenResponse(_message.Message):
     __slots__ = ("api_token",)
     API_TOKEN_FIELD_NUMBER: _ClassVar[int]
     api_token: APIToken
     def __init__(self, api_token: _Optional[_Union[APIToken, _Mapping]] = ...) -> None: ...
 
-class APITokenServiceGetRequest(_message.Message):
+class GetAPITokenRequest(_message.Message):
     __slots__ = ("name",)
     NAME_FIELD_NUMBER: _ClassVar[int]
     name: str
     def __init__(self, name: _Optional[str] = ...) -> None: ...
 
-class APITokenServiceGetResponse(_message.Message):
+class GetAPITokenResponse(_message.Message):
     __slots__ = ("api_token",)
     API_TOKEN_FIELD_NUMBER: _ClassVar[int]
     api_token: APIToken
     def __init__(self, api_token: _Optional[_Union[APIToken, _Mapping]] = ...) -> None: ...
 
-class APITokenServiceGetUsageRequest(_message.Message):
+class GetAPITokenUsageRequest(_message.Message):
     __slots__ = ("name",)
     NAME_FIELD_NUMBER: _ClassVar[int]
     name: str
     def __init__(self, name: _Optional[str] = ...) -> None: ...
 
-class APITokenServiceGetUsageResponse(_message.Message):
+class GetAPITokenUsageResponse(_message.Message):
     __slots__ = ("name", "limit_rpm", "current_bucket_count", "previous_bucket_count", "weighted_count", "window_resets_at", "last_used_at")
     NAME_FIELD_NUMBER: _ClassVar[int]
     LIMIT_RPM_FIELD_NUMBER: _ClassVar[int]

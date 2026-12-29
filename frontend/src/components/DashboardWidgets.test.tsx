@@ -23,7 +23,7 @@ vi.mock("@/context/AuthContext", () => ({
 vi.mock("@/lib/connect/client", () => ({
   auditClient: { listAuditLog: h.audit },
   adminOperationClient: { listOperations: h.ops },
-  tenantBudgetClient: { summarize: h.budget },
+  tenantBudgetClient: { summarizeTenantBudgets: h.budget },
   tenantClient: { listTenants: h.tenants },
   billingClient: { listTenantTimeSeries: h.series },
 }));

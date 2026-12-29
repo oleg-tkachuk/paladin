@@ -1,3 +1,5 @@
+import { timestampMs } from "@bufbuild/protobuf/wkt";
+
 import type { PresignedUrl } from "@/gen/paladin/common/v1/resource_pb";
 
 /**
@@ -66,27 +68,25 @@ export function retryable(err: unknown): boolean {
   return err.status === 0 || RETRYABLE_STATUS.has(err.status) || expired(err);
 }
 
-/** Whether a URL still has PRESIGN_EXPIRY_SKEW_MS left; one with no expiry,
- *  or an unreadable one, is taken as usable. */
+/** Whether a URL still has PRESIGN_EXPIRY_SKEW_MS left; one with no expiry
+ *  is taken as usable. */
 export function usable(
-  signed: Pick<PresignedUrl, "expiresAtRfc3339">,
+  signed: Pick<PresignedUrl, "expiresAt">,
   now: number = Date.now(),
 ): boolean {
-  if (!signed.expiresAtRfc3339) return true;
-  const at = Date.parse(signed.expiresAtRfc3339);
-  if (Number.isNaN(at)) return true;
+  if (!signed.expiresAt) return true;
+  const at = timestampMs(signed.expiresAt);
   return at - now > PRESIGN_EXPIRY_SKEW_MS;
 }
 
 /** Milliseconds until a URL should be presigned again; 0 when it already
  *  should, undefined when it has no expiry. */
 export function msUntilStale(
-  signed: Pick<PresignedUrl, "expiresAtRfc3339">,
+  signed: Pick<PresignedUrl, "expiresAt">,
   now: number = Date.now(),
 ): number | undefined {
-  if (!signed.expiresAtRfc3339) return undefined;
-  const at = Date.parse(signed.expiresAtRfc3339);
-  if (Number.isNaN(at)) return undefined;
+  if (!signed.expiresAt) return undefined;
+  const at = timestampMs(signed.expiresAt);
   return Math.max(0, at - now - PRESIGN_EXPIRY_SKEW_MS);
 }
 

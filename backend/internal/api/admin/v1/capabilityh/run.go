@@ -38,7 +38,7 @@ const errRevokeRunAcrossTenants = "revoking another tenant's run requires platfo
 // RevokeRun revokes every capability of one agent run in a tenant, and
 // releases their holds: the caller's own tenant's run, or for a caller
 // spanning tenants any tenant's. A repeat revokes nothing and reports none.
-func (h *Handler) RevokeRun(ctx context.Context, req *adminv1.CapabilityServiceRevokeRunRequest) (*adminv1.CapabilityServiceRevokeRunResponse, error) {
+func (h *Handler) RevokeRun(ctx context.Context, req *adminv1.RevokeRunRequest) (*adminv1.RevokeRunResponse, error) {
 	caller, err := h.authorize(ctx, cedar.ActionRevokeCapability)
 	if err != nil {
 		return nil, err
@@ -67,5 +67,5 @@ func (h *Handler) RevokeRun(ctx context.Context, req *adminv1.CapabilityServiceR
 	// The audit row names the run under its tenant, so it shows in that
 	// tenant's trail.
 	apiutil.StashResource(ctx, apiutil.TenantNamePrefix+tenant.String()+runsSegment+run.String())
-	return &adminv1.CapabilityServiceRevokeRunResponse{Revoked: revoked}, nil
+	return &adminv1.RevokeRunResponse{Revoked: revoked}, nil
 }

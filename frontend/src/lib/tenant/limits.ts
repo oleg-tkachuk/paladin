@@ -1,7 +1,7 @@
 // Whether a tenant is near or at its limits, from the two platform-wide
 // reads that answer it: the tenants with quota rows at or near a cap
 // (SystemService.ListPlatformStatsTenants) and the tenants whose budget
-// utilisation crossed the alert threshold (TenantBudgetService.Summarize).
+// utilisation crossed the alert threshold (TenantBudgetService.SummarizeTenantBudgets).
 // Pure, so every page that tells a tenant's limits reads them one way.
 
 import type { TenantBudget } from "@/gen/paladin/admin/v1/tenant_budget_service_pb";

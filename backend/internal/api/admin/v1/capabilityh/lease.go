@@ -48,10 +48,10 @@ var leaseExceptions = auth.Exceptions{
 	meter.CodeLeasingDisabled: {Code: connect.CodeFailedPrecondition, Reason: commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED},
 }
 
-// Lease holds budget and requests of a capability's chain for it, or adds to
+// LeaseCapability holds budget and requests of a capability's chain for it, or adds to
 // the lease it holds. It hands out the chain's budget as issuing does, so it
 // is gated as Issue is, or by a presented capability (leaseTarget).
-func (h *Handler) Lease(ctx context.Context, req *adminv1.CapabilityServiceLeaseRequest) (*adminv1.CapabilityServiceLeaseResponse, error) {
+func (h *Handler) LeaseCapability(ctx context.Context, req *adminv1.LeaseCapabilityRequest) (*adminv1.LeaseCapabilityResponse, error) {
 	ctx, id, err := h.leaseTarget(ctx, cedar.ActionIssueCapability, req.GetId())
 	if err != nil {
 		return nil, err
@@ -74,11 +74,11 @@ func (h *Handler) Lease(ctx context.Context, req *adminv1.CapabilityServiceLease
 		return nil, h.answer("lease", fmt.Errorf("lease %s: %w", id, err), leaseExceptions)
 	}
 	stashCapabilityInScope(ctx, id)
-	return &adminv1.CapabilityServiceLeaseResponse{Lease: leaseToProto(lease)}, nil
+	return &adminv1.LeaseCapabilityResponse{Lease: leaseToProto(lease)}, nil
 }
 
 // GetLease returns the lease a capability holds.
-func (h *Handler) GetLease(ctx context.Context, req *adminv1.CapabilityServiceGetLeaseRequest) (*adminv1.CapabilityServiceGetLeaseResponse, error) {
+func (h *Handler) GetLease(ctx context.Context, req *adminv1.GetLeaseRequest) (*adminv1.GetLeaseResponse, error) {
 	ctx, id, err := h.leaseTarget(ctx, cedar.ActionReadCapability, req.GetId())
 	if err != nil {
 		return nil, err
@@ -87,11 +87,11 @@ func (h *Handler) GetLease(ctx context.Context, req *adminv1.CapabilityServiceGe
 	if err != nil {
 		return nil, h.answer("get lease", err, leaseExceptions)
 	}
-	return &adminv1.CapabilityServiceGetLeaseResponse{Lease: leaseToProto(lease)}, nil
+	return &adminv1.GetLeaseResponse{Lease: leaseToProto(lease)}, nil
 }
 
 // SettleLease ends a capability's lease, charging the chain what it spent.
-func (h *Handler) SettleLease(ctx context.Context, req *adminv1.CapabilityServiceSettleLeaseRequest) (*adminv1.CapabilityServiceSettleLeaseResponse, error) {
+func (h *Handler) SettleLease(ctx context.Context, req *adminv1.SettleLeaseRequest) (*adminv1.SettleLeaseResponse, error) {
 	ctx, id, err := h.leaseTarget(ctx, cedar.ActionIssueCapability, req.GetId())
 	if err != nil {
 		return nil, err
@@ -106,7 +106,7 @@ func (h *Handler) SettleLease(ctx context.Context, req *adminv1.CapabilityServic
 		return nil, h.answer("settle lease", fmt.Errorf("settle lease %s: %w", id, err), leaseExceptions)
 	}
 	stashCapabilityInScope(ctx, id)
-	return &adminv1.CapabilityServiceSettleLeaseResponse{Lease: leaseToProto(lease)}, nil
+	return &adminv1.SettleLeaseResponse{Lease: leaseToProto(lease)}, nil
 }
 
 // leaseTarget parses the capability a lease RPC names, gates the call, and
@@ -184,7 +184,7 @@ func (h *Handler) presentedLeaseTarget(ctx context.Context, verified limes.Verif
 // leaseAmount is the amount req leases, in subject's unit: none when it names
 // none. An amount in another unit is refused rather than read as the
 // subject's.
-func leaseAmount(subject limes.MeterSubject, req *adminv1.CapabilityServiceLeaseRequest) (limes.Nanos, error) {
+func leaseAmount(subject limes.MeterSubject, req *adminv1.LeaseCapabilityRequest) (limes.Nanos, error) {
 	if req.GetAmount() == nil {
 		return 0, nil
 	}

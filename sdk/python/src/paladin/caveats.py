@@ -1,4 +1,4 @@
-"""Caveats ``CapabilityService.Issue`` takes, checked before they are sent.
+"""Caveats ``CapabilityService.IssueCapability`` takes, checked before they are sent.
 
 Issue refuses caveats that name no operation, name one the server does not
 know, or leave the request or the budget ceiling unset. ``unlimited_caveats``

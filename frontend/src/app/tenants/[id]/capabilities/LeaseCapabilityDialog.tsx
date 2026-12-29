@@ -64,7 +64,7 @@ export function LeaseCapabilityDialog({
   const handleLease = async () => {
     if (!id || !parsed || parsed.error !== undefined) return;
     try {
-      await capabilityClient.lease(parsed.request);
+      await capabilityClient.leaseCapability(parsed.request);
       showNotification({
         type: "success",
         title: "Budget leased",

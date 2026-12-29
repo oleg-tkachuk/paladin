@@ -48,7 +48,6 @@ func (r *PresignRepo) LookupObject(ctx context.Context, tenantID uuid.UUID, coll
 		SizeBytes:     row.Object.SizeBytes,
 		ChecksumAlgo:  checksumAlgoName(row.Object.ChecksumAlgorithm),
 		ChecksumValue: derefStr(row.Object.Checksum),
-		ETag:          derefStr(row.Object.Etag),
 		Stored: bucketRefFrom(row.PlacementBackendName, row.PlacementBucketName,
 			row.PlacementEnabled, row.PlacementReadOnly, row.PlacementProvisionState),
 		Upload: bucketRefFrom(row.UploadBackendName, row.UploadBucketName,
@@ -57,8 +56,7 @@ func (r *PresignRepo) LookupObject(ctx context.Context, tenantID uuid.UUID, coll
 }
 
 // LookupBucketMeta is the object repository's resolution, so presign shares
-// its disabled-backend and read-only-drain gates: access is Read for a GET
-// URL and BytesWrite for a PUT URL.
+// its disabled-backend and read-only-drain gates.
 func (r *PresignRepo) LookupBucketMeta(ctx context.Context, tenantID uuid.UUID, collection string, access bucketgate.Access) (objecth.BucketMeta, error) {
 	return NewObjectRepo(r.q, r.pool).LookupBucketMeta(ctx, tenantID, collection, access)
 }

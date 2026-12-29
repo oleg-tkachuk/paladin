@@ -134,7 +134,7 @@ export function CreateTokenDialog({
 
     setCreating(true);
     try {
-      const res = await apiTokenClient.create({
+      const res = await apiTokenClient.createAPIToken({
         parent: `tenants/${tenantId}`,
         displayName: name.trim(),
         ttlSeconds: BigInt(ttlSeconds ?? 0),

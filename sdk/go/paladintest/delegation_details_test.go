@@ -114,7 +114,7 @@ func TestDelegateTellsWhatWasTooWide(t *testing.T) {
 	admin := srv.Connect(paladin.WithBearerToken(srv.IssueBearerToken(srv.Tenant()))).Admin.Capability
 	parent := issue(t, admin, issueRequest(srv, paladin.OpGet, paladin.OpShare))
 	as := srv.Connect(paladin.WithCapability(parent.GetToken())).Admin.Capability
-	_, err := as.Delegate(context.Background(), &adminv1.CapabilityServiceDelegateRequest{
+	_, err := as.DelegateCapability(context.Background(), &adminv1.DelegateCapabilityRequest{
 		ParentId: parent.GetCapability().GetId(),
 		Caveats:  &adminv1.CapabilityCaveats{Ops: paladin.OpNames(paladin.OpPut)},
 	})

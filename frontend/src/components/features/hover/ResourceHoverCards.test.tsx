@@ -15,7 +15,7 @@ vi.mock("@/lib/connect/client", () => ({
   tenantClient: { getTenant: h.getTenant },
   bucketClient: { getBucket: h.getBucket },
   userClient: { getUser: h.getUser },
-  capabilityClient: { get: h.get },
+  capabilityClient: { getCapability: h.get },
   collectionClient: {},
 }));
 

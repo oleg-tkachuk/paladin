@@ -853,18 +853,18 @@ func registerReadTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 		Name:        "paladin_get_tenant_budget",
 		Description: "Read a tenant's capability budget: the cap, what has been spent this period, and the unit.",
 	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in tenantIDArgs) (*mcpsdk.CallToolResult, any, error) {
-		return jsonResult(c.Budget.Get(ctx, &adminv1.TenantBudgetServiceGetRequest{TenantId: in.TenantID}))
+		return jsonResult(c.Budget.GetTenantBudget(ctx, &adminv1.GetTenantBudgetRequest{TenantId: in.TenantID}))
 	})
 
 	addTool(s, filter, &mcpsdk.Tool{
 		Name:        "paladin_budget_summary",
 		Description: "Summarise capability budgets across tenants, optionally only those near or over their cap (admin profile only).",
 	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in budgetSummaryArgs) (*mcpsdk.CallToolResult, any, error) {
-		return jsonResult(c.Budget.Summarize(ctx, &adminv1.TenantBudgetServiceSummarizeRequest{
+		return jsonResult(c.Budget.SummarizeTenantBudgets(ctx, &adminv1.SummarizeTenantBudgetsRequest{
 			ThresholdPct:    in.ThresholdPct,
 			UnlimitedOnly:   in.UnlimitedOnly,
 			ExcludeInactive: in.ExcludeInactive,
-			Limit:           in.Limit,
+			Page:            &commonv1.PageRequest{PageSize: in.Limit},
 		}))
 	})
 
@@ -1240,7 +1240,7 @@ func registerWriteTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 		Name:        "paladin_presign_download",
 		Description: "Issue a presigned GET URL for an existing AVAILABLE object. Agent fetches bytes directly from S3.",
 	}, func(ctx context.Context, call *mcpsdk.CallToolRequest, in presignDownloadArgs) (*mcpsdk.CallToolResult, any, error) {
-		req := &datav1.PresignDownloadRequest{
+		req := &datav1.DownloadObjectRequest{
 			Name:               in.Name,
 			ContentDisposition: in.ContentDisposition,
 			RequireEtagMatch:   in.RequireETagMatch,
@@ -1251,7 +1251,12 @@ func registerWriteTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 			return nil, nil, err
 		}
 		req.Ttl = ttl
-		return jsonResult(c.Presign.PresignDownload(ctx, req))
+		resp, err := c.Object.DownloadObject(ctx, req)
+		if err != nil {
+			return jsonResult(resp, err)
+		}
+		// The URL alone: paladin_get_object answers the metadata.
+		return jsonResult(&datav1.DownloadObjectResponse{DownloadUrl: resp.GetDownloadUrl()}, nil)
 	})
 
 	// ─── Share links ───────────────────────────────────────────────────

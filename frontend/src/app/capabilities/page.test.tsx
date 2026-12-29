@@ -21,7 +21,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/components/layout/PageHeader", () => ({ PageHeader: () => null }));
 vi.mock("@/lib/connect/client", () => ({
-  capabilityClient: { list: h.list },
+  capabilityClient: { listCapabilities: h.list },
   tenantClient: { listTenants: h.tenants },
 }));
 
@@ -63,7 +63,10 @@ describe("/capabilities", () => {
   });
 
   it("lists every tenant's, each under its tenant, the active ones first asked for", async () => {
-    h.list.mockResolvedValue({ capabilities: [CAP], nextPageToken: "" });
+    h.list.mockResolvedValue({
+      capabilities: [CAP],
+      page: { nextPageToken: "" },
+    });
     render(<PlatformCapabilitiesPage />);
     const row = await screen.findByRole("row", { name: /mcp-relay/ });
     expect(
@@ -88,7 +91,10 @@ describe("/capabilities", () => {
 
   // Paged on the server: the remembered choice is what the page asks for.
   it("asks for the states chosen on an earlier visit", async () => {
-    h.list.mockResolvedValue({ capabilities: [CAP], nextPageToken: "" });
+    h.list.mockResolvedValue({
+      capabilities: [CAP],
+      page: { nextPageToken: "" },
+    });
     render(<PlatformCapabilitiesPage />, {
       preferences: rememberedFacets(TABLE_IDS.capabilities, {
         [CAPABILITY_FACETS[0].id]: [REVOKED_STATE],
@@ -106,14 +112,17 @@ describe("/capabilities", () => {
 
   it("names a tenant it cannot find by its id", async () => {
     h.tenants.mockResolvedValue({ tenants: [], page: { nextPageToken: "" } });
-    h.list.mockResolvedValue({ capabilities: [CAP], nextPageToken: "" });
+    h.list.mockResolvedValue({
+      capabilities: [CAP],
+      page: { nextPageToken: "" },
+    });
     render(<PlatformCapabilitiesPage />);
     const row = await screen.findByRole("row", { name: /mcp-relay/ });
     expect(within(row).getByRole("link", { name: ACME })).toBeInTheDocument();
   });
 
   it("says what the list is for when there is none", async () => {
-    h.list.mockResolvedValue({ capabilities: [], nextPageToken: "" });
+    h.list.mockResolvedValue({ capabilities: [], page: { nextPageToken: "" } });
     render(<PlatformCapabilitiesPage />);
     expect(await screen.findByText("No capabilities yet.")).toBeInTheDocument();
   });
@@ -140,7 +149,10 @@ describe("/capabilities", () => {
       (h.save.mock.calls[0][0] as string).replace(CSV_BYTE_ORDER_MARK, "");
 
     it("writes the rows shown when every page is loaded", async () => {
-      h.list.mockResolvedValue({ capabilities: [CAP], nextPageToken: "" });
+      h.list.mockResolvedValue({
+        capabilities: [CAP],
+        page: { nextPageToken: "" },
+      });
       render(<PlatformCapabilitiesPage />);
       await screen.findByRole("row", { name: /mcp-relay/ });
       await userEvent.click(
@@ -159,15 +171,15 @@ describe("/capabilities", () => {
       h.list
         .mockResolvedValueOnce({
           capabilities: [cap("a", "relay-b")],
-          nextPageToken: "more",
+          page: { nextPageToken: "more" },
         })
         .mockResolvedValueOnce({
           capabilities: [cap("a", "relay-b"), cap("x", "other")],
-          nextPageToken: "p2",
+          page: { nextPageToken: "p2" },
         })
         .mockResolvedValueOnce({
           capabilities: [cap("c", "relay-a")],
-          nextPageToken: "",
+          page: { nextPageToken: "" },
         });
       const user = userEvent.setup();
       render(<PlatformCapabilitiesPage />);
@@ -183,10 +195,9 @@ describe("/capabilities", () => {
       const [, second, third] = h.list.mock.calls.map(([req]) => req);
       expect(second).toMatchObject({
         dispositions: [CapabilityDisposition.ACTIVE],
-        pageSize: EXPORT_PAGE_SIZE,
-        pageToken: "",
+        page: { pageSize: EXPORT_PAGE_SIZE, pageToken: "" },
       });
-      expect(third).toMatchObject({ pageToken: "p2" });
+      expect(third).toMatchObject({ page: { pageToken: "p2" } });
       const principals = saved()
         .split("\r\n")
         .slice(1, -1)

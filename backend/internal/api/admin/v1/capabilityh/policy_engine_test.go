@@ -28,7 +28,7 @@ func TestList_CapabilityIssuerMayListAnotherTenant(t *testing.T) {
 	h := mkHandler(t, store, nil, cedartest.Engine(""))
 	other := uuid.New()
 
-	if _, err := h.List(callerCtx(uuid.New(), roleCapabilityIssuer), &adminv1.CapabilityServiceListRequest{
+	if _, err := h.ListCapabilities(callerCtx(uuid.New(), roleCapabilityIssuer), &adminv1.ListCapabilitiesRequest{
 		TenantId: other.String(),
 	}); err != nil {
 		t.Fatalf("List as capability-issuer: %v", err)
@@ -46,7 +46,7 @@ func TestDelegate_CapabilityIssuerIsRefused(t *testing.T) {
 	parent := mintParent(t, m, limes.OpGet, limes.OpShare)
 	h := NewHandler(m.Issuer, m.Verifier, m.Store, nil, cedartest.Engine(""))
 
-	_, err := h.Delegate(callerCtx(uuid.New(), roleCapabilityIssuer), delegateReq(parent))
+	_, err := h.DelegateCapability(callerCtx(uuid.New(), roleCapabilityIssuer), delegateReq(parent))
 	if codeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("code = %v, want FailedPrecondition", codeOf(err))
 	}
@@ -67,7 +67,7 @@ func TestDelegate_BuiltinPolicyAllowsShare(t *testing.T) {
 	parent := mintParent(t, m, limes.OpGet, limes.OpShare)
 	h := NewHandler(m.Issuer, m.Verifier, m.Store, nil, cedartest.Engine(""))
 
-	resp, err := h.Delegate(presentedCtx(parent), delegateReq(parent))
+	resp, err := h.DelegateCapability(presentedCtx(parent), delegateReq(parent))
 	if err != nil {
 		t.Fatalf("delegate: %v", err)
 	}
@@ -83,7 +83,7 @@ func TestDelegate_TenantPolicyCanForbid(t *testing.T) {
 	parent := mintParent(t, m, limes.OpGet, limes.OpShare)
 	h := NewHandler(m.Issuer, m.Verifier, m.Store, nil, cedartest.Engine(forbidDelegation))
 
-	_, err := h.Delegate(presentedCtx(parent), delegateReq(parent))
+	_, err := h.DelegateCapability(presentedCtx(parent), delegateReq(parent))
 	if codeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("code = %v, want PermissionDenied (%v)", codeOf(err), err)
 	}
@@ -100,15 +100,15 @@ func TestCapabilityActions_DeniedWithoutAGrant(t *testing.T) {
 	own := uuid.New()
 	ctx := callerCtx(own)
 
-	_, issueErr := h.Issue(ctx, &adminv1.CapabilityServiceIssueRequest{
+	_, issueErr := h.IssueCapability(ctx, &adminv1.IssueCapabilityRequest{
 		Subject: &adminv1.CapabilityPrincipal{
 			Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_USER, TenantId: own.String(), Subject: "self",
 		},
 		Audience: []string{"paladin-data"}, TtlSeconds: 300,
 		Caveats: openCaveats(limes.OpGet),
 	})
-	_, revokeErr := h.Revoke(ctx, &adminv1.CapabilityServiceRevokeRequest{Id: uuid.New().String()})
-	_, listErr := h.List(ctx, &adminv1.CapabilityServiceListRequest{TenantId: own.String()})
+	_, revokeErr := h.RevokeCapability(ctx, &adminv1.RevokeCapabilityRequest{Id: uuid.New().String()})
+	_, listErr := h.ListCapabilities(ctx, &adminv1.ListCapabilitiesRequest{TenantId: own.String()})
 
 	for call, err := range map[string]error{"Issue": issueErr, "Revoke": revokeErr, "List": listErr} {
 		if codeOf(err) != connect.CodePermissionDenied {

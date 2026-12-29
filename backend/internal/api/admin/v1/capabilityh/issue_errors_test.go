@@ -40,8 +40,8 @@ var errDriver = errors.New(`capability/postgres: insert: ERROR: insert or update
 // store_unavailable, which the caller retries.
 var errDBDown = fmt.Errorf("capability/postgres: %w: connection refused", limes.ErrStoreUnavailable)
 
-func issueRequest(tenant uuid.UUID) *adminv1.CapabilityServiceIssueRequest {
-	return &adminv1.CapabilityServiceIssueRequest{
+func issueRequest(tenant uuid.UUID) *adminv1.IssueCapabilityRequest {
+	return &adminv1.IssueCapabilityRequest{
 		Subject: &adminv1.CapabilityPrincipal{
 			Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_SERVICE, TenantId: tenant.String(), Subject: "svc",
 		},
@@ -72,7 +72,7 @@ func TestIssueAnswersAFailureByItsKind(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			store := &failingInsertStore{err: tc.err}
 			h := mkHandler(t, store, nil, &allowAuthorizer{})
-			_, err := h.Issue(adminCtx(), issueRequest(uuid.New()))
+			_, err := h.IssueCapability(adminCtx(), issueRequest(uuid.New()))
 			assertKind(t, err, tc.code, tc.reason)
 		})
 	}
@@ -87,7 +87,7 @@ func TestDelegateAnswersAFailureByItsKind(t *testing.T) {
 			parent := mintParent(t, m, limes.OpGet, limes.OpShare)
 			store.err = tc.err
 			h := NewHandler(m.Issuer, m.Verifier, store, nil, &allowAuthorizer{})
-			_, err := h.Delegate(auth.WithCapability(context.Background(), parent), delegateReq(parent))
+			_, err := h.DelegateCapability(auth.WithCapability(context.Background(), parent), delegateReq(parent))
 			assertKind(t, err, tc.code, tc.reason)
 		})
 	}
@@ -100,7 +100,7 @@ func TestIssueStillRefusesAMalformedRequest(t *testing.T) {
 	h := mkHandler(t, store, nil, &allowAuthorizer{})
 	req := issueRequest(uuid.New())
 	req.Audience = []string{""}
-	_, err := h.Issue(adminCtx(), req)
+	_, err := h.IssueCapability(adminCtx(), req)
 	assertKind(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_INVALID_ARGUMENT)
 }
 
@@ -151,7 +151,7 @@ func TestIssueRefusesAnUnsetCeiling(t *testing.T) {
 			h := mkHandler(t, store, nil, &allowAuthorizer{})
 			req := issueRequest(uuid.New())
 			clear(req.Caveats)
-			_, err := h.Issue(adminCtx(), req)
+			_, err := h.IssueCapability(adminCtx(), req)
 			if connect.CodeOf(err) != connect.CodeInvalidArgument {
 				t.Errorf("err = %v, want InvalidArgument before the store is reached", err)
 			}
@@ -184,7 +184,7 @@ func TestDelegateAnswersALineageRefusal(t *testing.T) {
 			parent := mintParent(t, m, limes.OpGet, limes.OpShare)
 			store.err = tc.err
 			h := NewHandler(m.Issuer, m.Verifier, store, nil, &allowAuthorizer{})
-			_, err := h.Delegate(auth.WithCapability(context.Background(), parent), delegateReq(parent))
+			_, err := h.DelegateCapability(auth.WithCapability(context.Background(), parent), delegateReq(parent))
 			if got := connect.CodeOf(err); got != tc.code {
 				t.Fatalf("err = %v (%v), want %v", err, got, tc.code)
 			}
@@ -215,7 +215,7 @@ func TestDelegateTellsWhatWasTooWide(t *testing.T) {
 	h := NewHandler(m.Issuer, m.Verifier, store, nil, &allowAuthorizer{})
 	req := delegateReq(parent)
 	req.Caveats = openCaveats(limes.OpPut)
-	_, err := h.Delegate(auth.WithCapability(context.Background(), parent), req)
+	_, err := h.DelegateCapability(auth.WithCapability(context.Background(), parent), req)
 	ce, ok := errors.AsType[*connect.Error](err)
 	const want = "The delegation asks for more than its parent holds: an op is not among the parent's"
 	if !ok || ce.Code() != connect.CodePermissionDenied || ce.Message() != want {

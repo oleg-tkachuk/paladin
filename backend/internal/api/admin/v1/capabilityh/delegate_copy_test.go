@@ -22,11 +22,11 @@ func TestDelegate_CapabilityPath_NarrowsFromThePresentedParent(t *testing.T) {
 
 	wider := delegateReq(parent)
 	wider.Caveats = &adminv1.CapabilityCaveats{Ops: []string{string(limes.OpGet), string(limes.OpPut)}}
-	if _, err := h.Delegate(ctx, wider); codeOf(err) != connect.CodePermissionDenied {
+	if _, err := h.DelegateCapability(ctx, wider); codeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("a child gained put the parent lacks: code = %v (%v)", codeOf(err), err)
 	}
 
-	resp, err := h.Delegate(ctx, delegateReq(parent))
+	resp, err := h.DelegateCapability(ctx, delegateReq(parent))
 	if err != nil {
 		t.Fatalf("inheriting delegate: %v", err)
 	}
@@ -54,7 +54,7 @@ func TestDelegate_CapabilityPath_RefusesABiscuitCopy(t *testing.T) {
 			copied, _ := m.Attenuated(t, parent, a)
 			h := delegateHandler(m, &allowAuthorizer{})
 
-			_, err := h.Delegate(auth.WithCapability(context.Background(), copied), delegateReq(parent))
+			_, err := h.DelegateCapability(auth.WithCapability(context.Background(), copied), delegateReq(parent))
 			if codeOf(err) != connect.CodeFailedPrecondition {
 				t.Fatalf("code = %v, want FailedPrecondition (%v)", codeOf(err), err)
 			}

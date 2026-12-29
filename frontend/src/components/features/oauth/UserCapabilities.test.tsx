@@ -56,7 +56,10 @@ describe("UserCapabilities", () => {
   });
 
   it("lists what acts for the user, the active ones first asked for", async () => {
-    h.list.mockResolvedValue({ capabilities: [ACTIVE], nextPageToken: "" });
+    h.list.mockResolvedValue({
+      capabilities: [ACTIVE],
+      page: { nextPageToken: "" },
+    });
     render(<UserCapabilities userName={USER} own />);
     const r = await row(ACTIVE.clientId);
     expect(within(r).getByText("read, list")).toBeInTheDocument();
@@ -66,8 +69,7 @@ describe("UserCapabilities", () => {
         name: USER,
         grantId: "",
         states: [UserCapability_State.ACTIVE],
-        pageSize: 50,
-        pageToken: "",
+        page: { pageSize: 50, pageToken: "" },
       },
       expect.anything(),
     );
@@ -76,7 +78,7 @@ describe("UserCapabilities", () => {
   // Opening on the active ones and finding none is an empty list, which says
   // what it is for; clearing the state asks for every state.
   it("says what the list is for when nothing acts for the user", async () => {
-    h.list.mockResolvedValue({ capabilities: [], nextPageToken: "" });
+    h.list.mockResolvedValue({ capabilities: [], page: { nextPageToken: "" } });
     render(<UserCapabilities userName={USER} own />);
     expect(await screen.findByText("No capabilities yet.")).toBeInTheDocument();
     expect(screen.getByText(/exchanges its token/)).toBeInTheDocument();
@@ -84,7 +86,7 @@ describe("UserCapabilities", () => {
 
   it("asks for every state once the filters are cleared", async () => {
     window.history.replaceState(null, "", "/my-capabilities?grant=grant-1");
-    h.list.mockResolvedValue({ capabilities: [], nextPageToken: "" });
+    h.list.mockResolvedValue({ capabilities: [], page: { nextPageToken: "" } });
     render(<UserCapabilities userName={USER} own />);
     fireEvent.click(
       await screen.findByRole("button", { name: "Clear filters" }),
@@ -106,7 +108,10 @@ describe("UserCapabilities", () => {
 
   // The list is paged on the server: the remembered choice is what it asks for.
   it("asks for the states chosen on an earlier visit", async () => {
-    h.list.mockResolvedValue({ capabilities: [REVOKED], nextPageToken: "" });
+    h.list.mockResolvedValue({
+      capabilities: [REVOKED],
+      page: { nextPageToken: "" },
+    });
     render(<UserCapabilities userName={USER} own />, {
       preferences: rememberedFacets(TABLE_IDS.userCapabilities, {
         [USER_CAPABILITY_FACETS[0].id]: [REVOKED_STATE],
@@ -121,7 +126,10 @@ describe("UserCapabilities", () => {
   });
 
   it("says why a revoked one was revoked", async () => {
-    h.list.mockResolvedValue({ capabilities: [REVOKED], nextPageToken: "" });
+    h.list.mockResolvedValue({
+      capabilities: [REVOKED],
+      page: { nextPageToken: "" },
+    });
     render(<UserCapabilities userName={USER} own />);
     expect(
       within(await row(REVOKED.clientId)).getByText(REVOKED.revocationReason),
@@ -134,7 +142,10 @@ describe("UserCapabilities", () => {
     [true, "/applications?apps.id=grant-1"],
     [false, "/users/t1/u1?apps.id=grant-1"],
   ])("links each to its grant (own: %s)", async (own, href) => {
-    h.list.mockResolvedValue({ capabilities: [ACTIVE], nextPageToken: "" });
+    h.list.mockResolvedValue({
+      capabilities: [ACTIVE],
+      page: { nextPageToken: "" },
+    });
     render(<UserCapabilities userName={USER} own={own} />);
     const link = within(await row(ACTIVE.clientId)).getByRole("link", {
       name: "Open grant",
@@ -144,7 +155,10 @@ describe("UserCapabilities", () => {
 
   it("narrows to the grant its link names, until told otherwise", async () => {
     window.history.replaceState(null, "", "/my-capabilities?grant=grant-1");
-    h.list.mockResolvedValue({ capabilities: [ACTIVE], nextPageToken: "" });
+    h.list.mockResolvedValue({
+      capabilities: [ACTIVE],
+      page: { nextPageToken: "" },
+    });
     render(<UserCapabilities userName={USER} own />);
     await row(ACTIVE.clientId);
     expect(h.list).toHaveBeenLastCalledWith(
@@ -162,17 +176,22 @@ describe("UserCapabilities", () => {
 
   it("reads the next page on asking", async () => {
     h.list
-      .mockResolvedValueOnce({ capabilities: [ACTIVE], nextPageToken: "p2" })
+      .mockResolvedValueOnce({
+        capabilities: [ACTIVE],
+        page: { nextPageToken: "p2" },
+      })
       .mockResolvedValueOnce({
         capabilities: [{ ...ACTIVE, id: "cap-3", clientId: "third-agent" }],
-        nextPageToken: "",
+        page: { nextPageToken: "" },
       });
     render(<UserCapabilities userName={USER} own />);
     await row(ACTIVE.clientId);
     fireEvent.click(screen.getByRole("button", { name: "Show more" }));
     await row("third-agent");
     expect(h.list).toHaveBeenLastCalledWith(
-      expect.objectContaining({ pageToken: "p2" }),
+      expect.objectContaining({
+        page: expect.objectContaining({ pageToken: "p2" }),
+      }),
       expect.anything(),
     );
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
@@ -180,7 +199,10 @@ describe("UserCapabilities", () => {
 
   it("says when the list cannot be read, and reads it again", async () => {
     h.list.mockRejectedValueOnce(new Error("unavailable"));
-    h.list.mockResolvedValue({ capabilities: [ACTIVE], nextPageToken: "" });
+    h.list.mockResolvedValue({
+      capabilities: [ACTIVE],
+      page: { nextPageToken: "" },
+    });
     render(<UserCapabilities userName={USER} own />);
     fireEvent.click(await screen.findByRole("button", { name: /retry/i }));
     await row(ACTIVE.clientId);
@@ -202,9 +224,18 @@ describe("UserCapabilities export", () => {
 
   it("reads every page of the same listing, with a revoked one's reason", async () => {
     h.list
-      .mockResolvedValueOnce({ capabilities: [ACTIVE], nextPageToken: "more" })
-      .mockResolvedValueOnce({ capabilities: [ACTIVE], nextPageToken: "p2" })
-      .mockResolvedValueOnce({ capabilities: [REVOKED], nextPageToken: "" });
+      .mockResolvedValueOnce({
+        capabilities: [ACTIVE],
+        page: { nextPageToken: "more" },
+      })
+      .mockResolvedValueOnce({
+        capabilities: [ACTIVE],
+        page: { nextPageToken: "p2" },
+      })
+      .mockResolvedValueOnce({
+        capabilities: [REVOKED],
+        page: { nextPageToken: "" },
+      });
     render(<UserCapabilities userName={USER} own />);
     await row(ACTIVE.clientId);
     fireEvent.click(screen.getByRole("button", { name: EXPORT_CSV_LABEL }));
@@ -213,10 +244,11 @@ describe("UserCapabilities export", () => {
       name: USER,
       grantId: "",
       states: [UserCapability_State.ACTIVE],
-      pageSize: EXPORT_PAGE_SIZE,
-      pageToken: "",
+      page: { pageSize: EXPORT_PAGE_SIZE, pageToken: "" },
     });
-    expect(h.list.mock.calls[2][0]).toMatchObject({ pageToken: "p2" });
+    expect(h.list.mock.calls[2][0]).toMatchObject({
+      page: { pageToken: "p2" },
+    });
     const [header, ...rows] = savedLines(h.save);
     expect(header).toBe(
       '"Application","May","State","Issued","Expires","Grant"',

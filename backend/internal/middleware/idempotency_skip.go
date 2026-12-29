@@ -35,7 +35,7 @@ import (
 // before the response is stored, and a repeated key whose response type
 // carries one is answered with AlreadyExists rather than replayed: the token
 // was delivered once, to the first call, and was never written to
-// idempotency_keys. The same holds for APITokenService/Create and for
+// idempotency_keys. The same holds for APITokenService/CreateAPIToken and for
 // UserService/ResetPassword's generated password.
 var CredentialMintingProcedures = map[string]bool{
 	paladiniamv1connect.AuthServiceLoginProcedure:            true,
@@ -53,6 +53,5 @@ var CredentialMintingProcedures = map[string]bool{
 // repeat has to find what the first call created.
 var presigningProcedures = map[string]bool{
 	paladindatav1connect.ObjectServiceDownloadObjectProcedure:       true,
-	paladindatav1connect.PresignServicePresignDownloadProcedure:     true,
 	paladindatav1connect.MultipartUploadServicePresignPartProcedure: true,
 }

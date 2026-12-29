@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 
 import pytest
 from data_plane_fake import PARENT, Fake
+from google.protobuf.timestamp_pb2 import Timestamp
 
 import paladin
 import paladin.transfer as transfer_module
@@ -372,17 +373,15 @@ def test_crc32c_is_not_verified_without_the_extra(
     assert download(data, obj.name) == BODY
 
 
-# Consumers parsed expires_at_rfc3339 themselves; presign_expiry is the reading
-# the SDK's own retry logic uses.
+# presign_expiry is the reading the SDK's own retry logic uses.
 @pytest.mark.parametrize(
-    ("raw", "want"),
+    ("sent", "want"),
     [
-        ("2026-10-06T12:00:00Z", datetime(2026, 10, 6, 12, tzinfo=UTC)),
-        ("2026-10-06T15:00:00+03:00", datetime(2026, 10, 6, 12, tzinfo=UTC)),
-        ("", None),
-        ("tomorrow", None),
+        (Timestamp(seconds=1_800_000_000), datetime(2027, 1, 15, 8, tzinfo=UTC)),
+        (None, None),
+        (Timestamp(nanos=-1), None),
     ],
-    ids=["an RFC 3339 instant", "an offset", "none sent", "not a time"],
+    ids=["an instant", "none sent", "not a time"],
 )
-def test_presign_expiry(raw: str, want: datetime | None) -> None:
-    assert paladin.presign_expiry(resource_pb2.PresignedUrl(expires_at_rfc3339=raw)) == want
+def test_presign_expiry(sent: Timestamp | None, want: datetime | None) -> None:
+    assert paladin.presign_expiry(resource_pb2.PresignedUrl(expires_at=sent)) == want

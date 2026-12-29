@@ -144,9 +144,6 @@ func (answeringMultipart) AbortMultipartUpload(context.Context, string, multipar
 
 type answeringPresign struct{}
 
-func (answeringPresign) PresignGet(context.Context, string, string, string, time.Duration, string, bool) (string, map[string]string, time.Time, error) {
-	return answeredURL, nil, time.Now(), nil
-}
 func (answeringPresign) RegenerateUploadURL(context.Context, string, string, time.Duration) (presignh.UploadURL, error) {
 	return presignh.UploadURL{URL: answeredURL}, nil
 }
@@ -232,7 +229,6 @@ func TestDataShimsCarryTheHandlersAnswer(t *testing.T) {
 			"ListDistinctTags": {"env", "prod", nextPage},
 		}},
 		"Presign": {&PresignServer{H: answeringPresign{}}, shimtest.Answers{
-			"PresignDownload":     {answeredURL},
 			"RegenerateUploadUrl": {answeredURL},
 		}},
 		"Operation": {&OperationServer{H: answeringOperations{}}, shimtest.Answers{

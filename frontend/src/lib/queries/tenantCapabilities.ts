@@ -1,4 +1,4 @@
-// A tenant's live capabilities, every page of them as CapabilityService.List
+// A tenant's live capabilities, every page of them as CapabilityService.ListCapabilities
 // gives them: what the tenant's topology draws its principals from.
 import { queryOptions } from "@tanstack/react-query";
 
@@ -16,15 +16,15 @@ export function liveCapabilitiesQuery(tenantId: string) {
     enabled: tenantId !== "",
     queryFn: ({ signal }) =>
       listAllPages(async (pageToken) => {
-        const res = await capabilityClient.list(
+        const res = await capabilityClient.listCapabilities(
           {
             tenantId,
             dispositions: [CapabilityDisposition.ACTIVE],
-            pageToken,
+            page: { pageToken },
           },
           { signal },
         );
-        return { items: res.capabilities, next: res.nextPageToken };
+        return { items: res.capabilities, next: res.page?.nextPageToken ?? "" };
       }),
   });
 }

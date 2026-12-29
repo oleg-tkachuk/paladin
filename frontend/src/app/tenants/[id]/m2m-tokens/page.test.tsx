@@ -24,12 +24,12 @@ const h = vi.hoisted(() => ({
 vi.mock("@/lib/connect/client", () => ({
   apiTokenClient: {
     // The message always carries its lists, empty ones included.
-    list: async (...args: unknown[]) => ({
+    listAPITokens: async (...args: unknown[]) => ({
       usage: [],
       ...(await h.list(...args)),
     }),
-    create: h.create,
-    revoke: h.revoke,
+    createAPIToken: h.create,
+    revokeAPIToken: h.revoke,
   },
 }));
 vi.mock("../tenant-context", () => ({
@@ -95,7 +95,7 @@ describe("M2MTokensPage", () => {
     expect(h.create).not.toHaveBeenCalled();
   });
 
-  it("calls apiTokenClient.create when a name is provided", async () => {
+  it("calls apiTokenClient.createAPIToken when a name is provided", async () => {
     // Reject so the reveal panel render is skipped; we only assert the submit
     // wires through to the client.
     h.create.mockRejectedValue(new Error("boom"));
@@ -237,11 +237,11 @@ describe("M2MTokensPage paging", () => {
   // revoked from the page that lists tokens.
   it("reads every page of tokens", async () => {
     h.list
-      .mockResolvedValueOnce({ apiTokens: [], nextPageToken: "p2" })
-      .mockResolvedValueOnce({ apiTokens: [], nextPageToken: "" });
+      .mockResolvedValueOnce({ apiTokens: [], page: { nextPageToken: "p2" } })
+      .mockResolvedValueOnce({ apiTokens: [], page: { nextPageToken: "" } });
     render(<M2MTokensPage />);
     await waitFor(() => expect(h.list).toHaveBeenCalledTimes(2));
-    expect(h.list.mock.calls[1][0].pageToken).toBe("p2");
+    expect(h.list.mock.calls[1][0].page.pageToken).toBe("p2");
   });
 });
 

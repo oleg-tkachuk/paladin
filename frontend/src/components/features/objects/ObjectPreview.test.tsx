@@ -6,9 +6,9 @@ import { PresignedUrlSchema } from "@/gen/paladin/common/v1/resource_pb";
 import { ObjectSchema, ObjectState } from "@/gen/paladin/data/v1/types_pb";
 import { TEXT_PREVIEW_MAX_BYTES } from "@/lib/objectPreview";
 
-const h = vi.hoisted(() => ({ presignDownload: vi.fn() }));
+const h = vi.hoisted(() => ({ downloadObject: vi.fn() }));
 vi.mock("@/lib/connect/client", () => ({
-  presignClient: { presignDownload: h.presignDownload },
+  objectClient: { downloadObject: h.downloadObject },
 }));
 
 import { ObjectPreview, PREVIEW_UNAVAILABLE } from "./ObjectPreview";
@@ -31,7 +31,7 @@ const fetchMock = vi.fn();
 beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
   fetchMock.mockReset();
-  h.presignDownload.mockReset();
+  h.downloadObject.mockReset();
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -82,7 +82,7 @@ describe("ObjectPreview", () => {
   // The download URL is signed as an attachment; a frame would save it.
   it("frames a PDF on a URL of its own, signed inline", async () => {
     const inline = "https://s3.test/b/key?sig=inline";
-    h.presignDownload.mockResolvedValue({
+    h.downloadObject.mockResolvedValue({
       downloadUrl: create(PresignedUrlSchema, { url: inline }),
     });
     render(
@@ -95,7 +95,7 @@ describe("ObjectPreview", () => {
       "src",
       inline,
     );
-    expect(h.presignDownload).toHaveBeenCalledWith(
+    expect(h.downloadObject).toHaveBeenCalledWith(
       expect.objectContaining({
         contentDisposition: expect.stringMatching(/^inline;/),
       }),
@@ -112,6 +112,6 @@ describe("ObjectPreview", () => {
     );
     expect(screen.getByText("application/octet-stream")).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(h.presignDownload).not.toHaveBeenCalled();
+    expect(h.downloadObject).not.toHaveBeenCalled();
   });
 });

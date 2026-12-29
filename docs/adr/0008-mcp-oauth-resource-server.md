@@ -72,7 +72,7 @@ and never self-minted (an agent issuing its own capability stays in
   consent, `/token`, dynamic client registration (RFC 7591), the
   `oauth_clients` / `oauth_authorization_codes` / refresh-rotation storage,
   audience-binding enforcement (RFC 8707), and the consent UI. Until then,
-  tokens come from `AuthService.Login` / `APITokenService.Create`.
+  tokens come from `AuthService.Login` / `APITokenService.CreateAPIToken`.
 - ~~Open decision (shared with "Phase 5b.1 — drop user-authn IAM, accept
   OIDC"): whether the AS is Paladin IAM or a federated OIDC IdP.~~ **Resolved
   2026-06-30:** the AS is **Paladin IAM** ([ADR-0009](0009-oauth-authorization-server.md)).

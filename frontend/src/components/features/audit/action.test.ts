@@ -17,17 +17,29 @@ describe("parseAuditAction", () => {
       { name: "CreateUser", scope: "iam · UserService", kind: "create" },
     ],
     [
-      "/paladin.admin.v1.CapabilityService/Issue",
-      { name: "Issue", scope: "admin · CapabilityService", kind: "create" },
+      "/paladin.admin.v1.CapabilityService/IssueCapability",
+      {
+        name: "IssueCapability",
+        scope: "admin · CapabilityService",
+        kind: "create",
+      },
     ],
     // The old substring palette read "Budget" as a get and painted it info.
     [
-      "/paladin.admin.v1.TenantBudgetService/Set",
-      { name: "Set", scope: "admin · TenantBudgetService", kind: "change" },
+      "/paladin.admin.v1.TenantBudgetService/SetTenantBudget",
+      {
+        name: "SetTenantBudget",
+        scope: "admin · TenantBudgetService",
+        kind: "change",
+      },
     ],
     [
-      "/paladin.admin.v1.TenantBudgetService/Summarize",
-      { name: "Summarize", scope: "admin · TenantBudgetService", kind: "read" },
+      "/paladin.admin.v1.TenantBudgetService/SummarizeTenantBudgets",
+      {
+        name: "SummarizeTenantBudgets",
+        scope: "admin · TenantBudgetService",
+        kind: "read",
+      },
     ],
     [
       "/paladin.iam.v1.AuthService/ExchangeAudience",

@@ -27,9 +27,9 @@ func (h *Handler) WithCopyUsage(reader meter.CopyUsageReader) *Handler {
 
 // GetBiscuitUsage reports the limits in force on one copy of a capability's
 // Biscuit and what each has counted. Same permission and scoping as
-// GetUsage: a caller confined to its own tenant learns nothing about another
+// GetCapabilityUsage: a caller confined to its own tenant learns nothing about another
 // tenant's capability, not even that it exists.
-func (h *Handler) GetBiscuitUsage(ctx context.Context, req *adminv1.CapabilityServiceGetBiscuitUsageRequest) (*adminv1.CapabilityServiceGetBiscuitUsageResponse, error) {
+func (h *Handler) GetBiscuitUsage(ctx context.Context, req *adminv1.GetBiscuitUsageRequest) (*adminv1.GetBiscuitUsageResponse, error) {
 	caller, err := h.authorize(ctx, cedar.ActionReadCapability)
 	if err != nil {
 		return nil, err
@@ -58,7 +58,7 @@ func (h *Handler) GetBiscuitUsage(ctx context.Context, req *adminv1.CapabilitySe
 		return nil, err
 	}
 	out := copyUsageRows(copies, byID, record.Capability.Caveats.Budget.UnitCode)
-	return &adminv1.CapabilityServiceGetBiscuitUsageResponse{
+	return &adminv1.GetBiscuitUsageResponse{
 		CapabilityId: c.CapabilityID().String(),
 		Copies:       out,
 	}, nil

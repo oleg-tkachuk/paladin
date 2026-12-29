@@ -16,7 +16,7 @@ import (
 const sealed = "biscuit-token"
 
 func TestBiscuitOf(t *testing.T) {
-	got, err := paladin.BiscuitOf(&adminv1.CapabilityServiceIssueResponse{
+	got, err := paladin.BiscuitOf(&adminv1.IssueCapabilityResponse{
 		Biscuit: sealed, BiscuitStatus: adminv1.BiscuitStatus_BISCUIT_STATUS_ISSUED,
 	})
 	if err != nil || got != sealed {
@@ -28,7 +28,7 @@ func TestBiscuitOf(t *testing.T) {
 		// A server too old to say: no Biscuit is no Biscuit.
 		adminv1.BiscuitStatus_BISCUIT_STATUS_UNSPECIFIED,
 	} {
-		got, err := paladin.BiscuitOf(&adminv1.CapabilityServiceIssueResponse{BiscuitStatus: status})
+		got, err := paladin.BiscuitOf(&adminv1.IssueCapabilityResponse{BiscuitStatus: status})
 		if got != "" || !errors.Is(err, paladin.ErrNoBiscuit) || !strings.Contains(err.Error(), status.String()) {
 			t.Errorf("%v: %q, %v; want ErrNoBiscuit naming the status", status, got, err)
 		}
@@ -40,25 +40,25 @@ func TestBiscuitOf(t *testing.T) {
 func TestCredentialOf(t *testing.T) {
 	const token = "jwt-token"
 	cases := map[string]struct {
-		resp *adminv1.CapabilityServiceIssueResponse
+		resp *adminv1.IssueCapabilityResponse
 		want paladin.Credential
 	}{
 		"issued": {
-			&adminv1.CapabilityServiceIssueResponse{Token: token, Biscuit: sealed, BiscuitStatus: adminv1.BiscuitStatus_BISCUIT_STATUS_ISSUED},
+			&adminv1.IssueCapabilityResponse{Token: token, Biscuit: sealed, BiscuitStatus: adminv1.BiscuitStatus_BISCUIT_STATUS_ISSUED},
 			paladin.Credential{Value: sealed, Form: paladin.FormBiscuit, BiscuitStatus: adminv1.BiscuitStatus_BISCUIT_STATUS_ISSUED},
 		},
 		"key-bound": {
-			&adminv1.CapabilityServiceIssueResponse{Token: token, BiscuitStatus: adminv1.BiscuitStatus_BISCUIT_STATUS_KEY_BOUND},
+			&adminv1.IssueCapabilityResponse{Token: token, BiscuitStatus: adminv1.BiscuitStatus_BISCUIT_STATUS_KEY_BOUND},
 			paladin.Credential{Value: token, Form: paladin.FormToken, BiscuitStatus: adminv1.BiscuitStatus_BISCUIT_STATUS_KEY_BOUND},
 		},
 		"not yet valid": {
-			&adminv1.CapabilityServiceIssueResponse{Token: token, BiscuitStatus: adminv1.BiscuitStatus_BISCUIT_STATUS_NOT_YET_VALID},
+			&adminv1.IssueCapabilityResponse{Token: token, BiscuitStatus: adminv1.BiscuitStatus_BISCUIT_STATUS_NOT_YET_VALID},
 			paladin.Credential{Value: token, Form: paladin.FormToken, BiscuitStatus: adminv1.BiscuitStatus_BISCUIT_STATUS_NOT_YET_VALID},
 		},
 		// A server too old to name a status: a Biscuit beside it is not
 		// trusted to be one, and the token is presented.
 		"unspecified": {
-			&adminv1.CapabilityServiceIssueResponse{Token: token, Biscuit: sealed},
+			&adminv1.IssueCapabilityResponse{Token: token, Biscuit: sealed},
 			paladin.Credential{Value: token, Form: paladin.FormToken},
 		},
 	}
@@ -68,7 +68,7 @@ func TestCredentialOf(t *testing.T) {
 			t.Errorf("%s: %+v, %v; want %+v", name, got, err, tc.want)
 		}
 	}
-	if _, err := paladin.CredentialOf(&adminv1.CapabilityServiceIssueResponse{}); !errors.Is(err, paladin.ErrNoCredential) {
+	if _, err := paladin.CredentialOf(&adminv1.IssueCapabilityResponse{}); !errors.Is(err, paladin.ErrNoCredential) {
 		t.Errorf("an empty answer: %v, want ErrNoCredential", err)
 	}
 	if paladin.FormToken.String() != "token" || paladin.FormBiscuit.String() != "biscuit" {
@@ -80,13 +80,13 @@ func TestCredentialOf(t *testing.T) {
 // ErrNoCredential.
 func TestTokenOf(t *testing.T) {
 	const token = "jwt-token"
-	got, err := paladin.TokenOf(&adminv1.CapabilityServiceIssueResponse{
+	got, err := paladin.TokenOf(&adminv1.IssueCapabilityResponse{
 		Token: token, Biscuit: sealed, BiscuitStatus: adminv1.BiscuitStatus_BISCUIT_STATUS_ISSUED,
 	})
 	if err != nil || got != token {
 		t.Fatalf("TokenOf = %q, %v; want the token", got, err)
 	}
-	got, err = paladin.TokenOf(&adminv1.CapabilityServiceIssueResponse{
+	got, err = paladin.TokenOf(&adminv1.IssueCapabilityResponse{
 		Biscuit: sealed, BiscuitStatus: adminv1.BiscuitStatus_BISCUIT_STATUS_ISSUED,
 	})
 	if got != "" || !errors.Is(err, paladin.ErrNoCredential) {

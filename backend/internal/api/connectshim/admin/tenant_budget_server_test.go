@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	"math"
 	"strings"
 	"testing"
@@ -169,8 +170,8 @@ func newServer(store TenantBudgetStore) *TenantBudgetServer {
 // Summarize pages through the store's cursor, both ways.
 func TestTenantBudgetServer_Summarize_Pages(t *testing.T) {
 	store := &fakeUsageStore{listNext: "next-page"}
-	resp, err := newServer(store).Summarize(asPlatformAdmin(context.Background()), &pb.TenantBudgetServiceSummarizeRequest{
-		Limit: 2, PageToken: "this-page",
+	resp, err := newServer(store).SummarizeTenantBudgets(asPlatformAdmin(context.Background()), &pb.SummarizeTenantBudgetsRequest{
+		Page: &commonv1.PageRequest{PageSize: 2, PageToken: "this-page"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -178,16 +179,16 @@ func TestTenantBudgetServer_Summarize_Pages(t *testing.T) {
 	if store.lastList.Cursor != "this-page" || store.lastList.Limit != 2 {
 		t.Errorf("store asked for %+v; want the page token and limit sent", store.lastList)
 	}
-	if resp.GetNextPageToken() != "next-page" {
-		t.Errorf("next_page_token = %q, want the store's cursor", resp.GetNextPageToken())
+	if resp.GetPage().GetNextPageToken() != "next-page" {
+		t.Errorf("next_page_token = %q, want the store's cursor", resp.GetPage().GetNextPageToken())
 	}
 }
 
 // A page token the store cannot read is the caller's to fix.
 func TestTenantBudgetServer_Summarize_BadPageToken(t *testing.T) {
 	store := &fakeUsageStore{listErr: fmt.Errorf("%w: cursor", limes.ErrInvalidRequest)}
-	_, err := newServer(store).Summarize(asPlatformAdmin(context.Background()), &pb.TenantBudgetServiceSummarizeRequest{
-		PageToken: "garbage",
+	_, err := newServer(store).SummarizeTenantBudgets(asPlatformAdmin(context.Background()), &pb.SummarizeTenantBudgetsRequest{
+		Page: &commonv1.PageRequest{PageToken: "garbage"},
 	})
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument", connect.CodeOf(err))
@@ -197,7 +198,7 @@ func TestTenantBudgetServer_Summarize_BadPageToken(t *testing.T) {
 func TestTenantBudgetServer_Get_NotFound(t *testing.T) {
 	srv := newServer(&fakeUsageStore{})
 	tenantID := uuid.New()
-	_, err := srv.Get(asPlatformAdmin(context.Background()), &pb.TenantBudgetServiceGetRequest{
+	_, err := srv.GetTenantBudget(asPlatformAdmin(context.Background()), &pb.GetTenantBudgetRequest{
 		TenantId: tenantID.String(),
 	})
 	if err == nil {
@@ -214,7 +215,7 @@ func TestTenantBudgetServer_Get_NotFound(t *testing.T) {
 func TestTenantBudgetServer_Get_StoreFailureIsUnavailable(t *testing.T) {
 	const storeText = "pgstore: dial tcp 10.0.0.7:5432: connection refused"
 	srv := newServer(&fakeUsageStore{getErr: fmt.Errorf("%w: %s", limes.ErrStoreUnavailable, storeText)})
-	_, err := srv.Get(asPlatformAdmin(context.Background()), &pb.TenantBudgetServiceGetRequest{TenantId: uuid.New().String()})
+	_, err := srv.GetTenantBudget(asPlatformAdmin(context.Background()), &pb.GetTenantBudgetRequest{TenantId: uuid.New().String()})
 	if connect.CodeOf(err) != connect.CodeUnavailable || strings.Contains(err.Error(), storeText) {
 		t.Errorf("err = %v, want Unavailable without the store's text", err)
 	}
@@ -232,7 +233,7 @@ func TestTenantBudgetServer_SetThenGet_RoundTrip(t *testing.T) {
 	srv := newServer(store)
 	tenantID := uuid.New()
 
-	setRes, err := srv.Set(asPlatformAdmin(context.Background()), &pb.TenantBudgetServiceSetRequest{
+	setRes, err := srv.SetTenantBudget(asPlatformAdmin(context.Background()), &pb.SetTenantBudgetRequest{
 		TenantId:      tenantID.String(),
 		BudgetCeiling: limitOf(&money.Money{CurrencyCode: "USD", Units: 100}),
 		ResetSpend:    true,
@@ -244,7 +245,7 @@ func TestTenantBudgetServer_SetThenGet_RoundTrip(t *testing.T) {
 		t.Errorf("max_budget: got %v, want %v", got, want)
 	}
 
-	getRes, err := srv.Get(asPlatformAdmin(context.Background()), &pb.TenantBudgetServiceGetRequest{
+	getRes, err := srv.GetTenantBudget(asPlatformAdmin(context.Background()), &pb.GetTenantBudgetRequest{
 		TenantId: tenantID.String(),
 	})
 	if err != nil {
@@ -261,7 +262,7 @@ func TestTenantBudgetServer_Set_NamesTheBudgetForTheAuditLog(t *testing.T) {
 	srv := newServer(&fakeUsageStore{})
 	tenantID := uuid.New()
 	ctx := apiutil.WithResourceSlot(asPlatformAdmin(context.Background()))
-	if _, err := srv.Set(ctx, &pb.TenantBudgetServiceSetRequest{
+	if _, err := srv.SetTenantBudget(ctx, &pb.SetTenantBudgetRequest{
 		TenantId:      tenantID.String(),
 		BudgetCeiling: limitOf(&money.Money{CurrencyCode: "USD", Units: 100}),
 	}); err != nil {
@@ -281,7 +282,7 @@ func TestTenantBudgetServer_Set_NamesTheBudgetForTheAuditLog(t *testing.T) {
 func TestTenantBudgetServer_Set_RefusesTheRemovedDouble(t *testing.T) {
 	store := &fakeUsageStore{}
 	srv := newServer(store)
-	old := &pb.TenantBudgetServiceSetRequest{TenantId: uuid.New().String()}
+	old := &pb.SetTenantBudgetRequest{TenantId: uuid.New().String()}
 	removed := old.ProtoReflect().Descriptor().ReservedRanges().Get(0)[0]
 	raw, err := proto.Marshal(old)
 	if err != nil {
@@ -292,14 +293,14 @@ func TestTenantBudgetServer_Set_RefusesTheRemovedDouble(t *testing.T) {
 	if err := proto.Unmarshal(raw, old); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.Set(asPlatformAdmin(context.Background()), old); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := srv.SetTenantBudget(asPlatformAdmin(context.Background()), old); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("err = %v, want InvalidArgument", err)
 	}
 }
 
 func TestTenantBudgetServer_NilUsageStore_Unavailable(t *testing.T) {
 	srv := NewTenantBudgetServer(nil, nil, budgetPolicy())
-	_, err := srv.Get(asPlatformAdmin(context.Background()), &pb.TenantBudgetServiceGetRequest{
+	_, err := srv.GetTenantBudget(asPlatformAdmin(context.Background()), &pb.GetTenantBudgetRequest{
 		TenantId: uuid.New().String(),
 	})
 	var connErr *connect.Error
@@ -316,7 +317,7 @@ func TestTenantBudgetServer_Set_NonUSDUnit(t *testing.T) {
 	srv := newServer(store)
 	tenantID := uuid.New()
 
-	setRes, err := srv.Set(asPlatformAdmin(context.Background()), &pb.TenantBudgetServiceSetRequest{
+	setRes, err := srv.SetTenantBudget(asPlatformAdmin(context.Background()), &pb.SetTenantBudgetRequest{
 		TenantId:      tenantID.String(),
 		BudgetCeiling: limitOf(&money.Money{CurrencyCode: "EUR", Units: 250}),
 		ResetSpend:    true,
@@ -333,7 +334,7 @@ func TestTenantBudgetServer_Set_NonUSDUnit(t *testing.T) {
 // the boundary with CodeInvalidArgument.
 func TestTenantBudgetServer_Set_BadUnit(t *testing.T) {
 	srv := newServer(&fakeUsageStore{})
-	_, err := srv.Set(asPlatformAdmin(context.Background()), &pb.TenantBudgetServiceSetRequest{
+	_, err := srv.SetTenantBudget(asPlatformAdmin(context.Background()), &pb.SetTenantBudgetRequest{
 		TenantId:      uuid.New().String(),
 		BudgetCeiling: limitOf(&money.Money{CurrencyCode: "XYZ", Units: 1}),
 	})
@@ -345,7 +346,7 @@ func TestTenantBudgetServer_Set_BadUnit(t *testing.T) {
 
 func TestTenantBudgetServer_BadTenantID(t *testing.T) {
 	srv := newServer(&fakeUsageStore{})
-	_, err := srv.Get(asPlatformAdmin(context.Background()), &pb.TenantBudgetServiceGetRequest{
+	_, err := srv.GetTenantBudget(asPlatformAdmin(context.Background()), &pb.GetTenantBudgetRequest{
 		TenantId: "not-a-uuid",
 	})
 	var connErr *connect.Error
@@ -358,7 +359,7 @@ func TestTenantBudgetServer_BadTenantID(t *testing.T) {
 // send on the next edit and every second write is a conflict.
 func TestTenantBudgetServer_Set_ReturnsNewVersion(t *testing.T) {
 	srv := newServer(&fakeUsageStore{})
-	res, err := srv.Set(asPlatformAdmin(context.Background()), &pb.TenantBudgetServiceSetRequest{
+	res, err := srv.SetTenantBudget(asPlatformAdmin(context.Background()), &pb.SetTenantBudgetRequest{
 		TenantId:      uuid.New().String(),
 		BudgetCeiling: limitOf(&money.Money{CurrencyCode: "USD", Units: 10}),
 	})
@@ -378,14 +379,14 @@ func TestTenantBudgetServer_Set_StaleVersionIsAborted(t *testing.T) {
 	srv := newServer(store)
 	tenantID := uuid.New().String()
 
-	if _, err := srv.Set(asPlatformAdmin(context.Background()), &pb.TenantBudgetServiceSetRequest{
+	if _, err := srv.SetTenantBudget(asPlatformAdmin(context.Background()), &pb.SetTenantBudgetRequest{
 		TenantId:      tenantID,
 		BudgetCeiling: limitOf(&money.Money{CurrencyCode: "USD", Units: 10}),
 	}); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 
-	_, err := srv.Set(asPlatformAdmin(context.Background()), &pb.TenantBudgetServiceSetRequest{
+	_, err := srv.SetTenantBudget(asPlatformAdmin(context.Background()), &pb.SetTenantBudgetRequest{
 		TenantId:        tenantID,
 		BudgetCeiling:   limitOf(&money.Money{CurrencyCode: "USD", Units: 999}),
 		ResourceVersion: "1234",
@@ -399,7 +400,7 @@ func TestTenantBudgetServer_Set_StaleVersionIsAborted(t *testing.T) {
 // An unparseable version is a malformed request, not a conflict.
 func TestTenantBudgetServer_Set_BadVersionIsInvalidArgument(t *testing.T) {
 	srv := newServer(&fakeUsageStore{})
-	_, err := srv.Set(asPlatformAdmin(context.Background()), &pb.TenantBudgetServiceSetRequest{
+	_, err := srv.SetTenantBudget(asPlatformAdmin(context.Background()), &pb.SetTenantBudgetRequest{
 		TenantId:        uuid.New().String(),
 		BudgetCeiling:   limitOf(&money.Money{CurrencyCode: "USD", Units: 1}),
 		ResourceVersion: "not-a-number",
@@ -421,7 +422,7 @@ func TestTenantBudgetServer_Set_MapsTheStoresRefusals(t *testing.T) {
 	}
 	for storeErr, want := range cases {
 		srv := newServer(&fakeUsageStore{setErr: storeErr})
-		_, err := srv.Set(asPlatformAdmin(context.Background()), &pb.TenantBudgetServiceSetRequest{
+		_, err := srv.SetTenantBudget(asPlatformAdmin(context.Background()), &pb.SetTenantBudgetRequest{
 			TenantId:      uuid.New().String(),
 			BudgetCeiling: limitOf(&money.Money{CurrencyCode: "EUR", Units: 1}),
 		})
@@ -442,18 +443,18 @@ const (
 // tenants, the tenants at or past a threshold, or every tenant.
 func TestTenantBudgetServer_Summarize_PicksTheFilter(t *testing.T) {
 	cases := map[string]struct {
-		req           *pb.TenantBudgetServiceSummarizeRequest
+		req           *pb.SummarizeTenantBudgetsRequest
 		wantFilter    meter.TenantBudgetFilter
 		wantThreshold int
 	}{
-		"unlimited only": {&pb.TenantBudgetServiceSummarizeRequest{UnlimitedOnly: true}, meter.TenantBudgetFilterUnlimited, 0},
-		"a threshold":    {&pb.TenantBudgetServiceSummarizeRequest{ThresholdPct: summaryThresholdPct}, meter.TenantBudgetFilterAtOrPast, summaryThresholdBasisPoints},
-		"no filter":      {&pb.TenantBudgetServiceSummarizeRequest{}, meter.TenantBudgetFilterAll, 0},
+		"unlimited only": {&pb.SummarizeTenantBudgetsRequest{UnlimitedOnly: true}, meter.TenantBudgetFilterUnlimited, 0},
+		"a threshold":    {&pb.SummarizeTenantBudgetsRequest{ThresholdPct: summaryThresholdPct}, meter.TenantBudgetFilterAtOrPast, summaryThresholdBasisPoints},
+		"no filter":      {&pb.SummarizeTenantBudgetsRequest{}, meter.TenantBudgetFilterAll, 0},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			store := &fakeUsageStore{}
-			if _, err := newServer(store).Summarize(asPlatformAdmin(context.Background()), tc.req); err != nil {
+			if _, err := newServer(store).SummarizeTenantBudgets(asPlatformAdmin(context.Background()), tc.req); err != nil {
 				t.Fatal(err)
 			}
 			if store.lastList.Filter != tc.wantFilter || store.lastList.ThresholdBasisPoints != tc.wantThreshold {
@@ -506,7 +507,7 @@ func newSummaryFixture() summaryFixture {
 // the id — and reports its utilisation, 0 for an unlimited tenant.
 func TestTenantBudgetServer_Summarize_JoinsTenantNames(t *testing.T) {
 	f := newSummaryFixture()
-	resp, err := NewTenantBudgetServer(f.store, f.names, budgetPolicy()).Summarize(asPlatformAdmin(context.Background()), &pb.TenantBudgetServiceSummarizeRequest{})
+	resp, err := NewTenantBudgetServer(f.store, f.names, budgetPolicy()).SummarizeTenantBudgets(asPlatformAdmin(context.Background()), &pb.SummarizeTenantBudgetsRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -544,7 +545,7 @@ func TestTenantBudgetServer_Summarize_JoinsTenantNames(t *testing.T) {
 func TestTenantBudgetServer_Summarize_ExcludesInactiveTenants(t *testing.T) {
 	f := newSummaryFixture()
 	f.store.listNext = "next-page"
-	resp, err := NewTenantBudgetServer(f.store, f.names, budgetPolicy()).Summarize(asPlatformAdmin(context.Background()), &pb.TenantBudgetServiceSummarizeRequest{
+	resp, err := NewTenantBudgetServer(f.store, f.names, budgetPolicy()).SummarizeTenantBudgets(asPlatformAdmin(context.Background()), &pb.SummarizeTenantBudgetsRequest{
 		ExcludeInactive: true,
 	})
 	if err != nil {
@@ -557,8 +558,8 @@ func TestTenantBudgetServer_Summarize_ExcludesInactiveTenants(t *testing.T) {
 	if len(kept) != 2 || !kept[f.bounded.String()] || !kept[f.unlimited.String()] {
 		t.Errorf("kept %v; want only the bounded and unlimited tenants", kept)
 	}
-	if resp.GetNextPageToken() != f.store.listNext {
-		t.Errorf("next_page_token = %q, want the store's cursor", resp.GetNextPageToken())
+	if resp.GetPage().GetNextPageToken() != f.store.listNext {
+		t.Errorf("next_page_token = %q, want the store's cursor", resp.GetPage().GetNextPageToken())
 	}
 }
 
@@ -566,7 +567,7 @@ func TestTenantBudgetServer_Summarize_ExcludesInactiveTenants(t *testing.T) {
 func TestTenantBudgetServer_Summarize_NamesFailureIsInternal(t *testing.T) {
 	f := newSummaryFixture()
 	f.names.err = errors.New("db down")
-	_, err := NewTenantBudgetServer(f.store, f.names, budgetPolicy()).Summarize(asPlatformAdmin(context.Background()), &pb.TenantBudgetServiceSummarizeRequest{})
+	_, err := NewTenantBudgetServer(f.store, f.names, budgetPolicy()).SummarizeTenantBudgets(asPlatformAdmin(context.Background()), &pb.SummarizeTenantBudgetsRequest{})
 	if connect.CodeOf(err) != connect.CodeInternal {
 		t.Fatalf("code = %v, want Internal", connect.CodeOf(err))
 	}
@@ -576,24 +577,24 @@ func TestTenantBudgetServer_Summarize_NamesFailureIsInternal(t *testing.T) {
 // sets neither is refused rather than read as either.
 func TestTenantBudgetServer_Set_Ceilings(t *testing.T) {
 	cases := map[string]struct {
-		ceiling *pb.TenantBudgetServiceSetRequest
+		ceiling *pb.SetTenantBudgetRequest
 		want    limes.BudgetCeiling
 	}{
-		"zero allows nothing": {&pb.TenantBudgetServiceSetRequest{BudgetCeiling: limitOf(&money.Money{CurrencyCode: fakePlatformUnit})}, limes.BudgetCeiling{UnitCode: fakePlatformUnit}},
+		"zero allows nothing": {&pb.SetTenantBudgetRequest{BudgetCeiling: limitOf(&money.Money{CurrencyCode: fakePlatformUnit})}, limes.BudgetCeiling{UnitCode: fakePlatformUnit}},
 		"bounded": {
-			&pb.TenantBudgetServiceSetRequest{BudgetCeiling: limitOf(&money.Money{CurrencyCode: fakePlatformUnit, Units: boundedCeilingUnits})},
+			&pb.SetTenantBudgetRequest{BudgetCeiling: limitOf(&money.Money{CurrencyCode: fakePlatformUnit, Units: boundedCeilingUnits})},
 			limes.BudgetCeiling{Max: boundedCeilingUnits * limes.NanosPerUnit, UnitCode: fakePlatformUnit},
 		},
 		// A ceiling that names no unit reaches the store without one, which
 		// keeps the tenant's (capabilitypg.UsageStore).
-		"unlimited": {&pb.TenantBudgetServiceSetRequest{BudgetCeiling: unlimitedIn("")}, limes.BudgetCeiling{Unlimited: true}},
+		"unlimited": {&pb.SetTenantBudgetRequest{BudgetCeiling: unlimitedIn("")}, limes.BudgetCeiling{Unlimited: true}},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			store := &fakeUsageStore{}
 			req := tc.ceiling
 			req.TenantId = uuid.New().String()
-			res, err := newServer(store).Set(asPlatformAdmin(context.Background()), req)
+			res, err := newServer(store).SetTenantBudget(asPlatformAdmin(context.Background()), req)
 			if err != nil {
 				t.Fatalf("Set: %v", err)
 			}
@@ -611,7 +612,7 @@ func TestTenantBudgetServer_Set_Ceilings(t *testing.T) {
 
 func TestTenantBudgetServer_Set_RefusesAnUnsetCeiling(t *testing.T) {
 	store := &fakeUsageStore{}
-	_, err := newServer(store).Set(asPlatformAdmin(context.Background()), &pb.TenantBudgetServiceSetRequest{TenantId: uuid.New().String()})
+	_, err := newServer(store).SetTenantBudget(asPlatformAdmin(context.Background()), &pb.SetTenantBudgetRequest{TenantId: uuid.New().String()})
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("err = %v, want InvalidArgument", err)
 	}
@@ -625,7 +626,7 @@ func TestTenantBudgetServer_Set_RefusesAnUnsetCeiling(t *testing.T) {
 func TestTenantBudgetServer_Set_UnlimitedUnit(t *testing.T) {
 	for unit, want := range map[string]string{"": "", "EUR": "EUR"} {
 		store := &fakeUsageStore{}
-		if _, err := newServer(store).Set(asPlatformAdmin(context.Background()), &pb.TenantBudgetServiceSetRequest{
+		if _, err := newServer(store).SetTenantBudget(asPlatformAdmin(context.Background()), &pb.SetTenantBudgetRequest{
 			TenantId: uuid.New().String(), BudgetCeiling: unlimitedIn(unit),
 		}); err != nil {
 			t.Fatalf("%q: %v", unit, err)
@@ -637,13 +638,13 @@ func TestTenantBudgetServer_Set_UnlimitedUnit(t *testing.T) {
 }
 
 // limitOf is a Set request's budget limit.
-func limitOf(m *money.Money) *pb.TenantBudgetServiceSetRequest_MaxBudget {
-	return &pb.TenantBudgetServiceSetRequest_MaxBudget{MaxBudget: m}
+func limitOf(m *money.Money) *pb.SetTenantBudgetRequest_MaxBudget {
+	return &pb.SetTenantBudgetRequest_MaxBudget{MaxBudget: m}
 }
 
 // unlimitedIn is a Set request's unlimited budget in unit.
-func unlimitedIn(unit string) *pb.TenantBudgetServiceSetRequest_UnlimitedBudget {
-	return &pb.TenantBudgetServiceSetRequest_UnlimitedBudget{UnlimitedBudget: &pb.UnlimitedBudget{CurrencyCode: unit}}
+func unlimitedIn(unit string) *pb.SetTenantBudgetRequest_UnlimitedBudget {
+	return &pb.SetTenantBudgetRequest_UnlimitedBudget{UnlimitedBudget: &pb.UnlimitedBudget{CurrencyCode: unit}}
 }
 
 // A percentage threshold reaches limes in basis points, to the nearest one.
@@ -667,8 +668,8 @@ func TestTenantBudgetServer_ListReservations(t *testing.T) {
 		}},
 		reservationsNext: "next-page",
 	}
-	resp, err := newServer(store).ListReservations(asPlatformAdmin(context.Background()), &pb.TenantBudgetServiceListReservationsRequest{
-		TenantId: tenant.String(), PageSize: 7, PageToken: "this-page",
+	resp, err := newServer(store).ListReservations(asPlatformAdmin(context.Background()), &pb.ListReservationsRequest{
+		TenantId: tenant.String(), Page: &commonv1.PageRequest{PageSize: 7, PageToken: "this-page"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -679,7 +680,7 @@ func TestTenantBudgetServer_ListReservations(t *testing.T) {
 	if store.actingOn != tenant {
 		t.Errorf("read acting on %s, want the tenant %s, whose rows RLS shows", store.actingOn, tenant)
 	}
-	if resp.GetNextPageToken() != "next-page" || len(resp.GetReservations()) != 1 {
+	if resp.GetPage().GetNextPageToken() != "next-page" || len(resp.GetReservations()) != 1 {
 		t.Fatalf("response = %v, want one hold and the next page", resp)
 	}
 	r := resp.GetReservations()[0]
@@ -697,14 +698,14 @@ func TestTenantBudgetServer_ListReservations(t *testing.T) {
 func TestTenantBudgetServer_ListReservations_Refusals(t *testing.T) {
 	cases := map[string]struct {
 		srv  *TenantBudgetServer
-		req  *pb.TenantBudgetServiceListReservationsRequest
+		req  *pb.ListReservationsRequest
 		want connect.Code
 	}{
-		"subsystem off": {NewTenantBudgetServer(nil, nil, budgetPolicy()), &pb.TenantBudgetServiceListReservationsRequest{TenantId: uuid.New().String()}, connect.CodeUnavailable},
-		"no tenant id":  {newServer(&fakeUsageStore{}), &pb.TenantBudgetServiceListReservationsRequest{TenantId: "acme"}, connect.CodeInvalidArgument},
+		"subsystem off": {NewTenantBudgetServer(nil, nil, budgetPolicy()), &pb.ListReservationsRequest{TenantId: uuid.New().String()}, connect.CodeUnavailable},
+		"no tenant id":  {newServer(&fakeUsageStore{}), &pb.ListReservationsRequest{TenantId: "acme"}, connect.CodeInvalidArgument},
 		"bad page token": {
 			newServer(&fakeUsageStore{reservationsErr: fmt.Errorf("%w: cursor", limes.ErrInvalidRequest)}),
-			&pb.TenantBudgetServiceListReservationsRequest{TenantId: uuid.New().String(), PageToken: "x"},
+			&pb.ListReservationsRequest{TenantId: uuid.New().String(), Page: &commonv1.PageRequest{PageToken: "x"}},
 			connect.CodeInvalidArgument,
 		},
 	}
@@ -723,7 +724,7 @@ func TestTenantBudgetServer_Get_Reserved(t *testing.T) {
 	store := &fakeUsageStore{budgets: map[uuid.UUID]meter.TenantBudget{tenant: {
 		TenantID: tenant, Ceiling: limes.BudgetCeiling{Unlimited: true, UnitCode: "EUR"}, ReservedAmount: 2 * limes.NanosPerUnit,
 	}}}
-	resp, err := newServer(store).Get(asPlatformAdmin(context.Background()), &pb.TenantBudgetServiceGetRequest{TenantId: tenant.String()})
+	resp, err := newServer(store).GetTenantBudget(asPlatformAdmin(context.Background()), &pb.GetTenantBudgetRequest{TenantId: tenant.String()})
 	if err != nil {
 		t.Fatal(err)
 	}

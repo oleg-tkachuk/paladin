@@ -49,7 +49,7 @@ func ParseRV(s string) (int64, error) {
 //
 // The schema's min_len lets "0" through, and expected_version=0 disables the
 // check in SQL, so a zero that reached the store was a blind write answered
-// with success. SetQuota and TenantBudgetService/Set use ParseRV instead:
+// with success. SetQuota and TenantBudgetService/SetTenantBudget use ParseRV instead:
 // there "0" asserts that no row exists yet.
 func RequireRV(s string) (int64, error) {
 	rv, err := ParseRV(s)
@@ -96,4 +96,34 @@ func TsPtrProto(t *time.Time) *timestamppb.Timestamp {
 		return nil
 	}
 	return TsProto(*t)
+}
+
+// The names the domain and the database give the object-lock modes.
+const (
+	lockModeGovernance = "GOVERNANCE"
+	lockModeCompliance = "COMPLIANCE"
+)
+
+// LockModeProto names a domain lock mode in the contract; none is unspecified.
+func LockModeProto(mode string) commonpb.ObjectLockMode {
+	switch mode {
+	case lockModeGovernance:
+		return commonpb.ObjectLockMode_OBJECT_LOCK_MODE_GOVERNANCE
+	case lockModeCompliance:
+		return commonpb.ObjectLockMode_OBJECT_LOCK_MODE_COMPLIANCE
+	default:
+		return commonpb.ObjectLockMode_OBJECT_LOCK_MODE_UNSPECIFIED
+	}
+}
+
+// LockModeFromProto is the domain's name of a lock mode, "" for unspecified.
+func LockModeFromProto(mode commonpb.ObjectLockMode) string {
+	switch mode {
+	case commonpb.ObjectLockMode_OBJECT_LOCK_MODE_GOVERNANCE:
+		return lockModeGovernance
+	case commonpb.ObjectLockMode_OBJECT_LOCK_MODE_COMPLIANCE:
+		return lockModeCompliance
+	default:
+		return ""
+	}
 }

@@ -19,7 +19,7 @@ const CAPABILITY = "9f6c0f15-de3c-4b2a-8c1d-7f00fed54c48";
 
 const ENTRY = create(AuditLogEntrySchema, {
   entryId: "entry-1",
-  action: "/paladin.admin.v1.CapabilityService/Revoke",
+  action: "/paladin.admin.v1.CapabilityService/RevokeCapability",
   actorSubject: "apikey:c96e0f84-b32b-405d-81af-2a091f0faea6",
   actorTenantId: TENANT,
   actorAudience: "paladin-admin",

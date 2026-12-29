@@ -95,7 +95,7 @@ export default function TenantBudgetPage() {
     retry: false, // queryFn toasts real failures; NotFound is a normal state.
     queryFn: async ({ signal }) => {
       try {
-        const res = await tenantBudgetClient.get(
+        const res = await tenantBudgetClient.getTenantBudget(
           { tenantId },
           notFoundIsAnswer({ signal }),
         );
@@ -209,7 +209,7 @@ export default function TenantBudgetPage() {
     }
     setSubmitting(true);
     try {
-      await tenantBudgetClient.set({
+      await tenantBudgetClient.setTenantBudget({
         tenantId,
         budgetCeiling: budgetCeiling(unlimited, cap, unit),
         resetSpend,

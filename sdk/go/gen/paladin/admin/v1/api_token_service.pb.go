@@ -12,6 +12,7 @@ import (
 	unsafe "unsafe"
 
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
+	v1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -26,14 +27,14 @@ const (
 )
 
 // APIToken is the metadata view returned by every RPC. The plaintext
-// is delivered separately as `token` on Create and never elsewhere.
+// is delivered separately as `token` on CreateAPIToken and never elsewhere.
 type APIToken struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Resource name: "tenants/{tenant}/apiTokens/{id}".
 	//
 	// Field 3 used to be `name` meaning the operator's LABEL, which made this
 	// service the only one in the API where `name` was not a resource name — and
-	// left Revoke / GetUsage addressed by a bare uuid that carries no tenant. An
+	// left RevokeAPIToken / GetAPITokenUsage addressed by a bare uuid that carries no tenant. An
 	// id without its parent cannot be scoped, and under the row-level security on
 	// api_tokens that is not a nuisance but a deadlock: to set the acting tenant
 	// you must know whose token it is, and to learn that you must first read the
@@ -50,7 +51,7 @@ type APIToken struct {
 	Scopes   []string `protobuf:"bytes,5,rep,name=scopes,proto3" json:"scopes,omitempty"`
 	Audience []string `protobuf:"bytes,6,rep,name=audience,proto3" json:"audience,omitempty"`
 	// roles the token's principal carries — see
-	// APITokenServiceCreateRequest.roles. Returned so an operator listing tokens
+	// CreateAPITokenRequest.roles. Returned so an operator listing tokens
 	// can see which ones carry authority beyond their tenant.
 	Roles      []string               `protobuf:"bytes,13,rep,name=roles,proto3" json:"roles,omitempty"`
 	ExpiresAt  *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
@@ -233,7 +234,7 @@ func (*APIToken_RateLimitRpm) isAPIToken_RateLimit() {}
 
 func (*APIToken_UnlimitedRate) isAPIToken_RateLimit() {}
 
-type APITokenServiceCreateRequest struct {
+type CreateAPITokenRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Parent: "tenants/{tenant}". Was a bare tenant_id uuid.
 	Parent string `protobuf:"bytes,1,opt,name=parent,proto3" json:"parent,omitempty"`
@@ -253,9 +254,9 @@ type APITokenServiceCreateRequest struct {
 	//
 	// Types that are valid to be assigned to RateLimit:
 	//
-	//	*APITokenServiceCreateRequest_RateLimitRpm
-	//	*APITokenServiceCreateRequest_UnlimitedRate
-	RateLimit isAPITokenServiceCreateRequest_RateLimit `protobuf_oneof:"rate_limit"`
+	//	*CreateAPITokenRequest_RateLimitRpm
+	//	*CreateAPITokenRequest_UnlimitedRate
+	RateLimit isCreateAPITokenRequest_RateLimit `protobuf_oneof:"rate_limit"`
 	// roles the token's principal carries, so a machine caller can satisfy a
 	// role-gated policy without logging in as a human user and managing a
 	// session.
@@ -270,20 +271,20 @@ type APITokenServiceCreateRequest struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *APITokenServiceCreateRequest) Reset() {
-	*x = APITokenServiceCreateRequest{}
+func (x *CreateAPITokenRequest) Reset() {
+	*x = CreateAPITokenRequest{}
 	mi := &file_paladin_admin_v1_api_token_service_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *APITokenServiceCreateRequest) String() string {
+func (x *CreateAPITokenRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*APITokenServiceCreateRequest) ProtoMessage() {}
+func (*CreateAPITokenRequest) ProtoMessage() {}
 
-func (x *APITokenServiceCreateRequest) ProtoReflect() protoreflect.Message {
+func (x *CreateAPITokenRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_api_token_service_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -295,97 +296,97 @@ func (x *APITokenServiceCreateRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use APITokenServiceCreateRequest.ProtoReflect.Descriptor instead.
-func (*APITokenServiceCreateRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use CreateAPITokenRequest.ProtoReflect.Descriptor instead.
+func (*CreateAPITokenRequest) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_api_token_service_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *APITokenServiceCreateRequest) GetParent() string {
+func (x *CreateAPITokenRequest) GetParent() string {
 	if x != nil {
 		return x.Parent
 	}
 	return ""
 }
 
-func (x *APITokenServiceCreateRequest) GetDisplayName() string {
+func (x *CreateAPITokenRequest) GetDisplayName() string {
 	if x != nil {
 		return x.DisplayName
 	}
 	return ""
 }
 
-func (x *APITokenServiceCreateRequest) GetTtlSeconds() int64 {
+func (x *CreateAPITokenRequest) GetTtlSeconds() int64 {
 	if x != nil {
 		return x.TtlSeconds
 	}
 	return 0
 }
 
-func (x *APITokenServiceCreateRequest) GetScopes() []string {
+func (x *CreateAPITokenRequest) GetScopes() []string {
 	if x != nil {
 		return x.Scopes
 	}
 	return nil
 }
 
-func (x *APITokenServiceCreateRequest) GetAudience() []string {
+func (x *CreateAPITokenRequest) GetAudience() []string {
 	if x != nil {
 		return x.Audience
 	}
 	return nil
 }
 
-func (x *APITokenServiceCreateRequest) GetRateLimit() isAPITokenServiceCreateRequest_RateLimit {
+func (x *CreateAPITokenRequest) GetRateLimit() isCreateAPITokenRequest_RateLimit {
 	if x != nil {
 		return x.RateLimit
 	}
 	return nil
 }
 
-func (x *APITokenServiceCreateRequest) GetRateLimitRpm() int32 {
+func (x *CreateAPITokenRequest) GetRateLimitRpm() int32 {
 	if x != nil {
-		if x, ok := x.RateLimit.(*APITokenServiceCreateRequest_RateLimitRpm); ok {
+		if x, ok := x.RateLimit.(*CreateAPITokenRequest_RateLimitRpm); ok {
 			return x.RateLimitRpm
 		}
 	}
 	return 0
 }
 
-func (x *APITokenServiceCreateRequest) GetUnlimitedRate() bool {
+func (x *CreateAPITokenRequest) GetUnlimitedRate() bool {
 	if x != nil {
-		if x, ok := x.RateLimit.(*APITokenServiceCreateRequest_UnlimitedRate); ok {
+		if x, ok := x.RateLimit.(*CreateAPITokenRequest_UnlimitedRate); ok {
 			return x.UnlimitedRate
 		}
 	}
 	return false
 }
 
-func (x *APITokenServiceCreateRequest) GetRoles() []string {
+func (x *CreateAPITokenRequest) GetRoles() []string {
 	if x != nil {
 		return x.Roles
 	}
 	return nil
 }
 
-type isAPITokenServiceCreateRequest_RateLimit interface {
-	isAPITokenServiceCreateRequest_RateLimit()
+type isCreateAPITokenRequest_RateLimit interface {
+	isCreateAPITokenRequest_RateLimit()
 }
 
-type APITokenServiceCreateRequest_RateLimitRpm struct {
+type CreateAPITokenRequest_RateLimitRpm struct {
 	// rate_limit_rpm caps requests per minute; 0 admits none.
 	RateLimitRpm int32 `protobuf:"varint,6,opt,name=rate_limit_rpm,json=rateLimitRpm,proto3,oneof"`
 }
 
-type APITokenServiceCreateRequest_UnlimitedRate struct {
+type CreateAPITokenRequest_UnlimitedRate struct {
 	// unlimited_rate sets no cap. Only true is meaningful.
 	UnlimitedRate bool `protobuf:"varint,8,opt,name=unlimited_rate,json=unlimitedRate,proto3,oneof"`
 }
 
-func (*APITokenServiceCreateRequest_RateLimitRpm) isAPITokenServiceCreateRequest_RateLimit() {}
+func (*CreateAPITokenRequest_RateLimitRpm) isCreateAPITokenRequest_RateLimit() {}
 
-func (*APITokenServiceCreateRequest_UnlimitedRate) isAPITokenServiceCreateRequest_RateLimit() {}
+func (*CreateAPITokenRequest_UnlimitedRate) isCreateAPITokenRequest_RateLimit() {}
 
-type APITokenServiceCreateResponse struct {
+type CreateAPITokenResponse struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	ApiToken *APIToken              `protobuf:"bytes,1,opt,name=api_token,json=apiToken,proto3" json:"api_token,omitempty"`
 	// The full `paladin_pat_…` plaintext. Returned exactly once. Store it
@@ -395,20 +396,20 @@ type APITokenServiceCreateResponse struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *APITokenServiceCreateResponse) Reset() {
-	*x = APITokenServiceCreateResponse{}
+func (x *CreateAPITokenResponse) Reset() {
+	*x = CreateAPITokenResponse{}
 	mi := &file_paladin_admin_v1_api_token_service_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *APITokenServiceCreateResponse) String() string {
+func (x *CreateAPITokenResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*APITokenServiceCreateResponse) ProtoMessage() {}
+func (*CreateAPITokenResponse) ProtoMessage() {}
 
-func (x *APITokenServiceCreateResponse) ProtoReflect() protoreflect.Message {
+func (x *CreateAPITokenResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_api_token_service_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -420,26 +421,26 @@ func (x *APITokenServiceCreateResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use APITokenServiceCreateResponse.ProtoReflect.Descriptor instead.
-func (*APITokenServiceCreateResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use CreateAPITokenResponse.ProtoReflect.Descriptor instead.
+func (*CreateAPITokenResponse) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_api_token_service_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *APITokenServiceCreateResponse) GetApiToken() *APIToken {
+func (x *CreateAPITokenResponse) GetApiToken() *APIToken {
 	if x != nil {
 		return x.ApiToken
 	}
 	return nil
 }
 
-func (x *APITokenServiceCreateResponse) GetToken() string {
+func (x *CreateAPITokenResponse) GetToken() string {
 	if x != nil {
 		return x.Token
 	}
 	return ""
 }
 
-type APITokenServiceRevokeRequest struct {
+type RevokeAPITokenRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// "tenants/{tenant}/apiTokens/{id}". The tenant segment is what lets the
 	// handler authorise the crossing and then scope the query; a bare id could
@@ -449,20 +450,20 @@ type APITokenServiceRevokeRequest struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *APITokenServiceRevokeRequest) Reset() {
-	*x = APITokenServiceRevokeRequest{}
+func (x *RevokeAPITokenRequest) Reset() {
+	*x = RevokeAPITokenRequest{}
 	mi := &file_paladin_admin_v1_api_token_service_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *APITokenServiceRevokeRequest) String() string {
+func (x *RevokeAPITokenRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*APITokenServiceRevokeRequest) ProtoMessage() {}
+func (*RevokeAPITokenRequest) ProtoMessage() {}
 
-func (x *APITokenServiceRevokeRequest) ProtoReflect() protoreflect.Message {
+func (x *RevokeAPITokenRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_api_token_service_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -474,38 +475,38 @@ func (x *APITokenServiceRevokeRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use APITokenServiceRevokeRequest.ProtoReflect.Descriptor instead.
-func (*APITokenServiceRevokeRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use RevokeAPITokenRequest.ProtoReflect.Descriptor instead.
+func (*RevokeAPITokenRequest) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_api_token_service_proto_rawDescGZIP(), []int{3}
 }
 
-func (x *APITokenServiceRevokeRequest) GetName() string {
+func (x *RevokeAPITokenRequest) GetName() string {
 	if x != nil {
 		return x.Name
 	}
 	return ""
 }
 
-type APITokenServiceRevokeResponse struct {
+type RevokeAPITokenResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *APITokenServiceRevokeResponse) Reset() {
-	*x = APITokenServiceRevokeResponse{}
+func (x *RevokeAPITokenResponse) Reset() {
+	*x = RevokeAPITokenResponse{}
 	mi := &file_paladin_admin_v1_api_token_service_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *APITokenServiceRevokeResponse) String() string {
+func (x *RevokeAPITokenResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*APITokenServiceRevokeResponse) ProtoMessage() {}
+func (*RevokeAPITokenResponse) ProtoMessage() {}
 
-func (x *APITokenServiceRevokeResponse) ProtoReflect() protoreflect.Message {
+func (x *RevokeAPITokenResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_api_token_service_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -517,40 +518,40 @@ func (x *APITokenServiceRevokeResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use APITokenServiceRevokeResponse.ProtoReflect.Descriptor instead.
-func (*APITokenServiceRevokeResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use RevokeAPITokenResponse.ProtoReflect.Descriptor instead.
+func (*RevokeAPITokenResponse) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_api_token_service_proto_rawDescGZIP(), []int{4}
 }
 
-type APITokenServiceListRequest struct {
+type ListAPITokensRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Parent: "tenants/{tenant}".
 	Parent         string `protobuf:"bytes,1,opt,name=parent,proto3" json:"parent,omitempty"`
 	IncludeRevoked bool   `protobuf:"varint,2,opt,name=include_revoked,json=includeRevoked,proto3" json:"include_revoked,omitempty"`
 	IncludeExpired bool   `protobuf:"varint,3,opt,name=include_expired,json=includeExpired,proto3" json:"include_expired,omitempty"`
-	PageSize       int32  `protobuf:"varint,4,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	PageToken      string `protobuf:"bytes,5,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	// include_usage answers with the usage of each listed token that is neither
-	// revoked nor expired, as GetUsage reads it, so that a list takes one call.
-	IncludeUsage  bool `protobuf:"varint,6,opt,name=include_usage,json=includeUsage,proto3" json:"include_usage,omitempty"`
+	// revoked nor expired, as GetAPITokenUsage reads it, so that a list takes
+	// one call.
+	IncludeUsage  bool            `protobuf:"varint,6,opt,name=include_usage,json=includeUsage,proto3" json:"include_usage,omitempty"`
+	Page          *v1.PageRequest `protobuf:"bytes,7,opt,name=page,proto3" json:"page,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *APITokenServiceListRequest) Reset() {
-	*x = APITokenServiceListRequest{}
+func (x *ListAPITokensRequest) Reset() {
+	*x = ListAPITokensRequest{}
 	mi := &file_paladin_admin_v1_api_token_service_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *APITokenServiceListRequest) String() string {
+func (x *ListAPITokensRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*APITokenServiceListRequest) ProtoMessage() {}
+func (*ListAPITokensRequest) ProtoMessage() {}
 
-func (x *APITokenServiceListRequest) ProtoReflect() protoreflect.Message {
+func (x *ListAPITokensRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_api_token_service_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -562,78 +563,71 @@ func (x *APITokenServiceListRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use APITokenServiceListRequest.ProtoReflect.Descriptor instead.
-func (*APITokenServiceListRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use ListAPITokensRequest.ProtoReflect.Descriptor instead.
+func (*ListAPITokensRequest) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_api_token_service_proto_rawDescGZIP(), []int{5}
 }
 
-func (x *APITokenServiceListRequest) GetParent() string {
+func (x *ListAPITokensRequest) GetParent() string {
 	if x != nil {
 		return x.Parent
 	}
 	return ""
 }
 
-func (x *APITokenServiceListRequest) GetIncludeRevoked() bool {
+func (x *ListAPITokensRequest) GetIncludeRevoked() bool {
 	if x != nil {
 		return x.IncludeRevoked
 	}
 	return false
 }
 
-func (x *APITokenServiceListRequest) GetIncludeExpired() bool {
+func (x *ListAPITokensRequest) GetIncludeExpired() bool {
 	if x != nil {
 		return x.IncludeExpired
 	}
 	return false
 }
 
-func (x *APITokenServiceListRequest) GetPageSize() int32 {
-	if x != nil {
-		return x.PageSize
-	}
-	return 0
-}
-
-func (x *APITokenServiceListRequest) GetPageToken() string {
-	if x != nil {
-		return x.PageToken
-	}
-	return ""
-}
-
-func (x *APITokenServiceListRequest) GetIncludeUsage() bool {
+func (x *ListAPITokensRequest) GetIncludeUsage() bool {
 	if x != nil {
 		return x.IncludeUsage
 	}
 	return false
 }
 
-type APITokenServiceListResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ApiTokens     []*APIToken            `protobuf:"bytes,1,rep,name=api_tokens,json=apiTokens,proto3" json:"api_tokens,omitempty"`
-	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+func (x *ListAPITokensRequest) GetPage() *v1.PageRequest {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+type ListAPITokensResponse struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ApiTokens []*APIToken            `protobuf:"bytes,1,rep,name=api_tokens,json=apiTokens,proto3" json:"api_tokens,omitempty"`
 	// usage, when include_usage asked for it. A live token without an entry is
 	// one whose counters could not be read.
-	Usage         []*APITokenServiceGetUsageResponse `protobuf:"bytes,3,rep,name=usage,proto3" json:"usage,omitempty"`
+	Usage         []*GetAPITokenUsageResponse `protobuf:"bytes,3,rep,name=usage,proto3" json:"usage,omitempty"`
+	Page          *v1.PageResponse            `protobuf:"bytes,4,opt,name=page,proto3" json:"page,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *APITokenServiceListResponse) Reset() {
-	*x = APITokenServiceListResponse{}
+func (x *ListAPITokensResponse) Reset() {
+	*x = ListAPITokensResponse{}
 	mi := &file_paladin_admin_v1_api_token_service_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *APITokenServiceListResponse) String() string {
+func (x *ListAPITokensResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*APITokenServiceListResponse) ProtoMessage() {}
+func (*ListAPITokensResponse) ProtoMessage() {}
 
-func (x *APITokenServiceListResponse) ProtoReflect() protoreflect.Message {
+func (x *ListAPITokensResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_api_token_service_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -645,52 +639,52 @@ func (x *APITokenServiceListResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use APITokenServiceListResponse.ProtoReflect.Descriptor instead.
-func (*APITokenServiceListResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use ListAPITokensResponse.ProtoReflect.Descriptor instead.
+func (*ListAPITokensResponse) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_api_token_service_proto_rawDescGZIP(), []int{6}
 }
 
-func (x *APITokenServiceListResponse) GetApiTokens() []*APIToken {
+func (x *ListAPITokensResponse) GetApiTokens() []*APIToken {
 	if x != nil {
 		return x.ApiTokens
 	}
 	return nil
 }
 
-func (x *APITokenServiceListResponse) GetNextPageToken() string {
-	if x != nil {
-		return x.NextPageToken
-	}
-	return ""
-}
-
-func (x *APITokenServiceListResponse) GetUsage() []*APITokenServiceGetUsageResponse {
+func (x *ListAPITokensResponse) GetUsage() []*GetAPITokenUsageResponse {
 	if x != nil {
 		return x.Usage
 	}
 	return nil
 }
 
-type APITokenServiceGetSelfRequest struct {
+func (x *ListAPITokensResponse) GetPage() *v1.PageResponse {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+type GetSelfAPITokenRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *APITokenServiceGetSelfRequest) Reset() {
-	*x = APITokenServiceGetSelfRequest{}
+func (x *GetSelfAPITokenRequest) Reset() {
+	*x = GetSelfAPITokenRequest{}
 	mi := &file_paladin_admin_v1_api_token_service_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *APITokenServiceGetSelfRequest) String() string {
+func (x *GetSelfAPITokenRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*APITokenServiceGetSelfRequest) ProtoMessage() {}
+func (*GetSelfAPITokenRequest) ProtoMessage() {}
 
-func (x *APITokenServiceGetSelfRequest) ProtoReflect() protoreflect.Message {
+func (x *GetSelfAPITokenRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_api_token_service_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -702,32 +696,32 @@ func (x *APITokenServiceGetSelfRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use APITokenServiceGetSelfRequest.ProtoReflect.Descriptor instead.
-func (*APITokenServiceGetSelfRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetSelfAPITokenRequest.ProtoReflect.Descriptor instead.
+func (*GetSelfAPITokenRequest) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_api_token_service_proto_rawDescGZIP(), []int{7}
 }
 
-type APITokenServiceGetSelfResponse struct {
+type GetSelfAPITokenResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ApiToken      *APIToken              `protobuf:"bytes,1,opt,name=api_token,json=apiToken,proto3" json:"api_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *APITokenServiceGetSelfResponse) Reset() {
-	*x = APITokenServiceGetSelfResponse{}
+func (x *GetSelfAPITokenResponse) Reset() {
+	*x = GetSelfAPITokenResponse{}
 	mi := &file_paladin_admin_v1_api_token_service_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *APITokenServiceGetSelfResponse) String() string {
+func (x *GetSelfAPITokenResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*APITokenServiceGetSelfResponse) ProtoMessage() {}
+func (*GetSelfAPITokenResponse) ProtoMessage() {}
 
-func (x *APITokenServiceGetSelfResponse) ProtoReflect() protoreflect.Message {
+func (x *GetSelfAPITokenResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_api_token_service_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -739,19 +733,19 @@ func (x *APITokenServiceGetSelfResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use APITokenServiceGetSelfResponse.ProtoReflect.Descriptor instead.
-func (*APITokenServiceGetSelfResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetSelfAPITokenResponse.ProtoReflect.Descriptor instead.
+func (*GetSelfAPITokenResponse) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_api_token_service_proto_rawDescGZIP(), []int{8}
 }
 
-func (x *APITokenServiceGetSelfResponse) GetApiToken() *APIToken {
+func (x *GetSelfAPITokenResponse) GetApiToken() *APIToken {
 	if x != nil {
 		return x.ApiToken
 	}
 	return nil
 }
 
-type APITokenServiceGetRequest struct {
+type GetAPITokenRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// "tenants/{tenant}/apiTokens/{id}".
 	Name          string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -759,20 +753,20 @@ type APITokenServiceGetRequest struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *APITokenServiceGetRequest) Reset() {
-	*x = APITokenServiceGetRequest{}
+func (x *GetAPITokenRequest) Reset() {
+	*x = GetAPITokenRequest{}
 	mi := &file_paladin_admin_v1_api_token_service_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *APITokenServiceGetRequest) String() string {
+func (x *GetAPITokenRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*APITokenServiceGetRequest) ProtoMessage() {}
+func (*GetAPITokenRequest) ProtoMessage() {}
 
-func (x *APITokenServiceGetRequest) ProtoReflect() protoreflect.Message {
+func (x *GetAPITokenRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_api_token_service_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -784,39 +778,39 @@ func (x *APITokenServiceGetRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use APITokenServiceGetRequest.ProtoReflect.Descriptor instead.
-func (*APITokenServiceGetRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetAPITokenRequest.ProtoReflect.Descriptor instead.
+func (*GetAPITokenRequest) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_api_token_service_proto_rawDescGZIP(), []int{9}
 }
 
-func (x *APITokenServiceGetRequest) GetName() string {
+func (x *GetAPITokenRequest) GetName() string {
 	if x != nil {
 		return x.Name
 	}
 	return ""
 }
 
-type APITokenServiceGetResponse struct {
+type GetAPITokenResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ApiToken      *APIToken              `protobuf:"bytes,1,opt,name=api_token,json=apiToken,proto3" json:"api_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *APITokenServiceGetResponse) Reset() {
-	*x = APITokenServiceGetResponse{}
+func (x *GetAPITokenResponse) Reset() {
+	*x = GetAPITokenResponse{}
 	mi := &file_paladin_admin_v1_api_token_service_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *APITokenServiceGetResponse) String() string {
+func (x *GetAPITokenResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*APITokenServiceGetResponse) ProtoMessage() {}
+func (*GetAPITokenResponse) ProtoMessage() {}
 
-func (x *APITokenServiceGetResponse) ProtoReflect() protoreflect.Message {
+func (x *GetAPITokenResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_api_token_service_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -828,19 +822,19 @@ func (x *APITokenServiceGetResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use APITokenServiceGetResponse.ProtoReflect.Descriptor instead.
-func (*APITokenServiceGetResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetAPITokenResponse.ProtoReflect.Descriptor instead.
+func (*GetAPITokenResponse) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_api_token_service_proto_rawDescGZIP(), []int{10}
 }
 
-func (x *APITokenServiceGetResponse) GetApiToken() *APIToken {
+func (x *GetAPITokenResponse) GetApiToken() *APIToken {
 	if x != nil {
 		return x.ApiToken
 	}
 	return nil
 }
 
-type APITokenServiceGetUsageRequest struct {
+type GetAPITokenUsageRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// "tenants/{tenant}/apiTokens/{id}".
 	Name          string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -848,20 +842,20 @@ type APITokenServiceGetUsageRequest struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *APITokenServiceGetUsageRequest) Reset() {
-	*x = APITokenServiceGetUsageRequest{}
+func (x *GetAPITokenUsageRequest) Reset() {
+	*x = GetAPITokenUsageRequest{}
 	mi := &file_paladin_admin_v1_api_token_service_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *APITokenServiceGetUsageRequest) String() string {
+func (x *GetAPITokenUsageRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*APITokenServiceGetUsageRequest) ProtoMessage() {}
+func (*GetAPITokenUsageRequest) ProtoMessage() {}
 
-func (x *APITokenServiceGetUsageRequest) ProtoReflect() protoreflect.Message {
+func (x *GetAPITokenUsageRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_api_token_service_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -873,19 +867,19 @@ func (x *APITokenServiceGetUsageRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use APITokenServiceGetUsageRequest.ProtoReflect.Descriptor instead.
-func (*APITokenServiceGetUsageRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetAPITokenUsageRequest.ProtoReflect.Descriptor instead.
+func (*GetAPITokenUsageRequest) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_api_token_service_proto_rawDescGZIP(), []int{11}
 }
 
-func (x *APITokenServiceGetUsageRequest) GetName() string {
+func (x *GetAPITokenUsageRequest) GetName() string {
 	if x != nil {
 		return x.Name
 	}
 	return ""
 }
 
-type APITokenServiceGetUsageResponse struct {
+type GetAPITokenUsageResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Echoes the resource name the usage was read for.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -910,20 +904,20 @@ type APITokenServiceGetUsageResponse struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *APITokenServiceGetUsageResponse) Reset() {
-	*x = APITokenServiceGetUsageResponse{}
+func (x *GetAPITokenUsageResponse) Reset() {
+	*x = GetAPITokenUsageResponse{}
 	mi := &file_paladin_admin_v1_api_token_service_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *APITokenServiceGetUsageResponse) String() string {
+func (x *GetAPITokenUsageResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*APITokenServiceGetUsageResponse) ProtoMessage() {}
+func (*GetAPITokenUsageResponse) ProtoMessage() {}
 
-func (x *APITokenServiceGetUsageResponse) ProtoReflect() protoreflect.Message {
+func (x *GetAPITokenUsageResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_paladin_admin_v1_api_token_service_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -935,54 +929,54 @@ func (x *APITokenServiceGetUsageResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use APITokenServiceGetUsageResponse.ProtoReflect.Descriptor instead.
-func (*APITokenServiceGetUsageResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetAPITokenUsageResponse.ProtoReflect.Descriptor instead.
+func (*GetAPITokenUsageResponse) Descriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_api_token_service_proto_rawDescGZIP(), []int{12}
 }
 
-func (x *APITokenServiceGetUsageResponse) GetName() string {
+func (x *GetAPITokenUsageResponse) GetName() string {
 	if x != nil {
 		return x.Name
 	}
 	return ""
 }
 
-func (x *APITokenServiceGetUsageResponse) GetLimitRpm() int32 {
+func (x *GetAPITokenUsageResponse) GetLimitRpm() int32 {
 	if x != nil && x.LimitRpm != nil {
 		return *x.LimitRpm
 	}
 	return 0
 }
 
-func (x *APITokenServiceGetUsageResponse) GetCurrentBucketCount() int64 {
+func (x *GetAPITokenUsageResponse) GetCurrentBucketCount() int64 {
 	if x != nil {
 		return x.CurrentBucketCount
 	}
 	return 0
 }
 
-func (x *APITokenServiceGetUsageResponse) GetPreviousBucketCount() int64 {
+func (x *GetAPITokenUsageResponse) GetPreviousBucketCount() int64 {
 	if x != nil {
 		return x.PreviousBucketCount
 	}
 	return 0
 }
 
-func (x *APITokenServiceGetUsageResponse) GetWeightedCount() float64 {
+func (x *GetAPITokenUsageResponse) GetWeightedCount() float64 {
 	if x != nil {
 		return x.WeightedCount
 	}
 	return 0
 }
 
-func (x *APITokenServiceGetUsageResponse) GetWindowResetsAt() *timestamppb.Timestamp {
+func (x *GetAPITokenUsageResponse) GetWindowResetsAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.WindowResetsAt
 	}
 	return nil
 }
 
-func (x *APITokenServiceGetUsageResponse) GetLastUsedAt() *timestamppb.Timestamp {
+func (x *GetAPITokenUsageResponse) GetLastUsedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.LastUsedAt
 	}
@@ -993,7 +987,7 @@ var File_paladin_admin_v1_api_token_service_proto protoreflect.FileDescriptor
 
 const file_paladin_admin_v1_api_token_service_proto_rawDesc = "" +
 	"\n" +
-	"(paladin/admin/v1/api_token_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1fgoogle/api/field_behavior.proto\"\xe5\x04\n" +
+	"(paladin/admin/v1/api_token_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\"paladin/common/v1/pagination.proto\"\xe5\x04\n" +
 	"\bAPIToken\x12\x17\n" +
 	"\x04name\x18\x0e \x01(\tB\x03\xe0A\bR\x04name\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x03R\x02id\x12 \n" +
@@ -1017,8 +1011,8 @@ const file_paladin_admin_v1_api_token_service_proto_rawDesc = "" +
 	"\x0erate_limit_rpm\x18\f \x01(\x05H\x00R\frateLimitRpm\x12'\n" +
 	"\x0eunlimited_rate\x18\x0f \x01(\bH\x00R\runlimitedRateB\f\n" +
 	"\n" +
-	"rate_limit\"\x8b\x03\n" +
-	"\x1cAPITokenServiceCreateRequest\x12\"\n" +
+	"rate_limit\"\x84\x03\n" +
+	"\x15CreateAPITokenRequest\x12\"\n" +
 	"\x06parent\x18\x01 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x06parent\x12-\n" +
 	"\fdisplay_name\x18\x02 \x01(\tB\n" +
@@ -1031,40 +1025,39 @@ const file_paladin_admin_v1_api_token_service_proto_rawDesc = "" +
 	"\x0eunlimited_rate\x18\b \x01(\bB\a\xbaH\x04j\x02\b\x01H\x00R\runlimitedRate\x12%\n" +
 	"\x05roles\x18\a \x03(\tB\x0f\xbaH\f\x92\x01\t\x10d\"\x05r\x03\x18\xff\x01R\x05rolesB\f\n" +
 	"\n" +
-	"rate_limit\"s\n" +
-	"\x1dAPITokenServiceCreateResponse\x127\n" +
+	"rate_limit\"l\n" +
+	"\x16CreateAPITokenResponse\x127\n" +
 	"\tapi_token\x18\x01 \x01(\v2\x1a.paladin.admin.v1.APITokenR\bapiToken\x12\x19\n" +
-	"\x05token\x18\x02 \x01(\tB\x03\x80\x01\x01R\x05token\">\n" +
-	"\x1cAPITokenServiceRevokeRequest\x12\x1e\n" +
+	"\x05token\x18\x02 \x01(\tB\x03\x80\x01\x01R\x05token\"7\n" +
+	"\x15RevokeAPITokenRequest\x12\x1e\n" +
 	"\x04name\x18\x01 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"\x1f\n" +
-	"\x1dAPITokenServiceRevokeResponse\"\x86\x02\n" +
-	"\x1aAPITokenServiceListRequest\x12\"\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"\x18\n" +
+	"\x16RevokeAPITokenResponse\"\x88\x02\n" +
+	"\x14ListAPITokensRequest\x12\"\n" +
 	"\x06parent\x18\x01 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x06parent\x12'\n" +
 	"\x0finclude_revoked\x18\x02 \x01(\bR\x0eincludeRevoked\x12'\n" +
-	"\x0finclude_expired\x18\x03 \x01(\bR\x0eincludeExpired\x12$\n" +
-	"\tpage_size\x18\x04 \x01(\x05B\a\xbaH\x04\x1a\x02(\x00R\bpageSize\x12'\n" +
+	"\x0finclude_expired\x18\x03 \x01(\bR\x0eincludeExpired\x12#\n" +
+	"\rinclude_usage\x18\x06 \x01(\bR\fincludeUsage\x122\n" +
+	"\x04page\x18\a \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04pageJ\x04\b\x04\x10\x05J\x04\b\x05\x10\x06R\tpage_sizeR\n" +
+	"page_token\"\xe0\x01\n" +
+	"\x15ListAPITokensResponse\x129\n" +
 	"\n" +
-	"page_token\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\x80@R\tpageToken\x12#\n" +
-	"\rinclude_usage\x18\x06 \x01(\bR\fincludeUsage\"\xc9\x01\n" +
-	"\x1bAPITokenServiceListResponse\x129\n" +
-	"\n" +
-	"api_tokens\x18\x01 \x03(\v2\x1a.paladin.admin.v1.APITokenR\tapiTokens\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12G\n" +
-	"\x05usage\x18\x03 \x03(\v21.paladin.admin.v1.APITokenServiceGetUsageResponseR\x05usage\"\x1f\n" +
-	"\x1dAPITokenServiceGetSelfRequest\"Y\n" +
-	"\x1eAPITokenServiceGetSelfResponse\x127\n" +
-	"\tapi_token\x18\x01 \x01(\v2\x1a.paladin.admin.v1.APITokenR\bapiToken\";\n" +
-	"\x19APITokenServiceGetRequest\x12\x1e\n" +
+	"api_tokens\x18\x01 \x03(\v2\x1a.paladin.admin.v1.APITokenR\tapiTokens\x12@\n" +
+	"\x05usage\x18\x03 \x03(\v2*.paladin.admin.v1.GetAPITokenUsageResponseR\x05usage\x123\n" +
+	"\x04page\x18\x04 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04pageJ\x04\b\x02\x10\x03R\x0fnext_page_token\"\x18\n" +
+	"\x16GetSelfAPITokenRequest\"R\n" +
+	"\x17GetSelfAPITokenResponse\x127\n" +
+	"\tapi_token\x18\x01 \x01(\v2\x1a.paladin.admin.v1.APITokenR\bapiToken\"4\n" +
+	"\x12GetAPITokenRequest\x12\x1e\n" +
 	"\x04name\x18\x01 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"U\n" +
-	"\x1aAPITokenServiceGetResponse\x127\n" +
-	"\tapi_token\x18\x01 \x01(\v2\x1a.paladin.admin.v1.APITokenR\bapiToken\"@\n" +
-	"\x1eAPITokenServiceGetUsageRequest\x12\x1e\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"N\n" +
+	"\x13GetAPITokenResponse\x127\n" +
+	"\tapi_token\x18\x01 \x01(\v2\x1a.paladin.admin.v1.APITokenR\bapiToken\"9\n" +
+	"\x17GetAPITokenUsageRequest\x12\x1e\n" +
 	"\x04name\x18\x01 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"\xf6\x02\n" +
-	"\x1fAPITokenServiceGetUsageResponse\x12\x12\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"\xef\x02\n" +
+	"\x18GetAPITokenUsageResponse\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\tlimit_rpm\x18\x02 \x01(\x05H\x00R\blimitRpm\x88\x01\x01\x120\n" +
 	"\x14current_bucket_count\x18\x03 \x01(\x03R\x12currentBucketCount\x122\n" +
@@ -1074,14 +1067,14 @@ const file_paladin_admin_v1_api_token_service_proto_rawDesc = "" +
 	"\flast_used_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"lastUsedAtB\f\n" +
 	"\n" +
-	"_limit_rpm2\xa6\x05\n" +
-	"\x0fAPITokenService\x12i\n" +
-	"\x06Create\x12..paladin.admin.v1.APITokenServiceCreateRequest\x1a/.paladin.admin.v1.APITokenServiceCreateResponse\x12n\n" +
-	"\x06Revoke\x12..paladin.admin.v1.APITokenServiceRevokeRequest\x1a/.paladin.admin.v1.APITokenServiceRevokeResponse\"\x03\x90\x02\x02\x12h\n" +
-	"\x04List\x12,.paladin.admin.v1.APITokenServiceListRequest\x1a-.paladin.admin.v1.APITokenServiceListResponse\"\x03\x90\x02\x01\x12e\n" +
-	"\x03Get\x12+.paladin.admin.v1.APITokenServiceGetRequest\x1a,.paladin.admin.v1.APITokenServiceGetResponse\"\x03\x90\x02\x01\x12q\n" +
-	"\aGetSelf\x12/.paladin.admin.v1.APITokenServiceGetSelfRequest\x1a0.paladin.admin.v1.APITokenServiceGetSelfResponse\"\x03\x90\x02\x01\x12t\n" +
-	"\bGetUsage\x120.paladin.admin.v1.APITokenServiceGetUsageRequest\x1a1.paladin.admin.v1.APITokenServiceGetUsageResponse\"\x03\x90\x02\x01BLZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1b\x06proto3"
+	"_limit_rpm2\x85\x05\n" +
+	"\x0fAPITokenService\x12c\n" +
+	"\x0eCreateAPIToken\x12'.paladin.admin.v1.CreateAPITokenRequest\x1a(.paladin.admin.v1.CreateAPITokenResponse\x12h\n" +
+	"\x0eRevokeAPIToken\x12'.paladin.admin.v1.RevokeAPITokenRequest\x1a(.paladin.admin.v1.RevokeAPITokenResponse\"\x03\x90\x02\x02\x12e\n" +
+	"\rListAPITokens\x12&.paladin.admin.v1.ListAPITokensRequest\x1a'.paladin.admin.v1.ListAPITokensResponse\"\x03\x90\x02\x01\x12_\n" +
+	"\vGetAPIToken\x12$.paladin.admin.v1.GetAPITokenRequest\x1a%.paladin.admin.v1.GetAPITokenResponse\"\x03\x90\x02\x01\x12k\n" +
+	"\x0fGetSelfAPIToken\x12(.paladin.admin.v1.GetSelfAPITokenRequest\x1a).paladin.admin.v1.GetSelfAPITokenResponse\"\x03\x90\x02\x01\x12n\n" +
+	"\x10GetAPITokenUsage\x12).paladin.admin.v1.GetAPITokenUsageRequest\x1a*.paladin.admin.v1.GetAPITokenUsageResponse\"\x03\x90\x02\x01BLZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1b\x06proto3"
 
 var (
 	file_paladin_admin_v1_api_token_service_proto_rawDescOnce sync.Once
@@ -1097,50 +1090,54 @@ func file_paladin_admin_v1_api_token_service_proto_rawDescGZIP() []byte {
 
 var file_paladin_admin_v1_api_token_service_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_paladin_admin_v1_api_token_service_proto_goTypes = []any{
-	(*APIToken)(nil),                        // 0: paladin.admin.v1.APIToken
-	(*APITokenServiceCreateRequest)(nil),    // 1: paladin.admin.v1.APITokenServiceCreateRequest
-	(*APITokenServiceCreateResponse)(nil),   // 2: paladin.admin.v1.APITokenServiceCreateResponse
-	(*APITokenServiceRevokeRequest)(nil),    // 3: paladin.admin.v1.APITokenServiceRevokeRequest
-	(*APITokenServiceRevokeResponse)(nil),   // 4: paladin.admin.v1.APITokenServiceRevokeResponse
-	(*APITokenServiceListRequest)(nil),      // 5: paladin.admin.v1.APITokenServiceListRequest
-	(*APITokenServiceListResponse)(nil),     // 6: paladin.admin.v1.APITokenServiceListResponse
-	(*APITokenServiceGetSelfRequest)(nil),   // 7: paladin.admin.v1.APITokenServiceGetSelfRequest
-	(*APITokenServiceGetSelfResponse)(nil),  // 8: paladin.admin.v1.APITokenServiceGetSelfResponse
-	(*APITokenServiceGetRequest)(nil),       // 9: paladin.admin.v1.APITokenServiceGetRequest
-	(*APITokenServiceGetResponse)(nil),      // 10: paladin.admin.v1.APITokenServiceGetResponse
-	(*APITokenServiceGetUsageRequest)(nil),  // 11: paladin.admin.v1.APITokenServiceGetUsageRequest
-	(*APITokenServiceGetUsageResponse)(nil), // 12: paladin.admin.v1.APITokenServiceGetUsageResponse
-	(*timestamppb.Timestamp)(nil),           // 13: google.protobuf.Timestamp
+	(*APIToken)(nil),                 // 0: paladin.admin.v1.APIToken
+	(*CreateAPITokenRequest)(nil),    // 1: paladin.admin.v1.CreateAPITokenRequest
+	(*CreateAPITokenResponse)(nil),   // 2: paladin.admin.v1.CreateAPITokenResponse
+	(*RevokeAPITokenRequest)(nil),    // 3: paladin.admin.v1.RevokeAPITokenRequest
+	(*RevokeAPITokenResponse)(nil),   // 4: paladin.admin.v1.RevokeAPITokenResponse
+	(*ListAPITokensRequest)(nil),     // 5: paladin.admin.v1.ListAPITokensRequest
+	(*ListAPITokensResponse)(nil),    // 6: paladin.admin.v1.ListAPITokensResponse
+	(*GetSelfAPITokenRequest)(nil),   // 7: paladin.admin.v1.GetSelfAPITokenRequest
+	(*GetSelfAPITokenResponse)(nil),  // 8: paladin.admin.v1.GetSelfAPITokenResponse
+	(*GetAPITokenRequest)(nil),       // 9: paladin.admin.v1.GetAPITokenRequest
+	(*GetAPITokenResponse)(nil),      // 10: paladin.admin.v1.GetAPITokenResponse
+	(*GetAPITokenUsageRequest)(nil),  // 11: paladin.admin.v1.GetAPITokenUsageRequest
+	(*GetAPITokenUsageResponse)(nil), // 12: paladin.admin.v1.GetAPITokenUsageResponse
+	(*timestamppb.Timestamp)(nil),    // 13: google.protobuf.Timestamp
+	(*v1.PageRequest)(nil),           // 14: paladin.common.v1.PageRequest
+	(*v1.PageResponse)(nil),          // 15: paladin.common.v1.PageResponse
 }
 var file_paladin_admin_v1_api_token_service_proto_depIdxs = []int32{
 	13, // 0: paladin.admin.v1.APIToken.expires_at:type_name -> google.protobuf.Timestamp
 	13, // 1: paladin.admin.v1.APIToken.revoked_at:type_name -> google.protobuf.Timestamp
 	13, // 2: paladin.admin.v1.APIToken.last_used_at:type_name -> google.protobuf.Timestamp
 	13, // 3: paladin.admin.v1.APIToken.created_at:type_name -> google.protobuf.Timestamp
-	0,  // 4: paladin.admin.v1.APITokenServiceCreateResponse.api_token:type_name -> paladin.admin.v1.APIToken
-	0,  // 5: paladin.admin.v1.APITokenServiceListResponse.api_tokens:type_name -> paladin.admin.v1.APIToken
-	12, // 6: paladin.admin.v1.APITokenServiceListResponse.usage:type_name -> paladin.admin.v1.APITokenServiceGetUsageResponse
-	0,  // 7: paladin.admin.v1.APITokenServiceGetSelfResponse.api_token:type_name -> paladin.admin.v1.APIToken
-	0,  // 8: paladin.admin.v1.APITokenServiceGetResponse.api_token:type_name -> paladin.admin.v1.APIToken
-	13, // 9: paladin.admin.v1.APITokenServiceGetUsageResponse.window_resets_at:type_name -> google.protobuf.Timestamp
-	13, // 10: paladin.admin.v1.APITokenServiceGetUsageResponse.last_used_at:type_name -> google.protobuf.Timestamp
-	1,  // 11: paladin.admin.v1.APITokenService.Create:input_type -> paladin.admin.v1.APITokenServiceCreateRequest
-	3,  // 12: paladin.admin.v1.APITokenService.Revoke:input_type -> paladin.admin.v1.APITokenServiceRevokeRequest
-	5,  // 13: paladin.admin.v1.APITokenService.List:input_type -> paladin.admin.v1.APITokenServiceListRequest
-	9,  // 14: paladin.admin.v1.APITokenService.Get:input_type -> paladin.admin.v1.APITokenServiceGetRequest
-	7,  // 15: paladin.admin.v1.APITokenService.GetSelf:input_type -> paladin.admin.v1.APITokenServiceGetSelfRequest
-	11, // 16: paladin.admin.v1.APITokenService.GetUsage:input_type -> paladin.admin.v1.APITokenServiceGetUsageRequest
-	2,  // 17: paladin.admin.v1.APITokenService.Create:output_type -> paladin.admin.v1.APITokenServiceCreateResponse
-	4,  // 18: paladin.admin.v1.APITokenService.Revoke:output_type -> paladin.admin.v1.APITokenServiceRevokeResponse
-	6,  // 19: paladin.admin.v1.APITokenService.List:output_type -> paladin.admin.v1.APITokenServiceListResponse
-	10, // 20: paladin.admin.v1.APITokenService.Get:output_type -> paladin.admin.v1.APITokenServiceGetResponse
-	8,  // 21: paladin.admin.v1.APITokenService.GetSelf:output_type -> paladin.admin.v1.APITokenServiceGetSelfResponse
-	12, // 22: paladin.admin.v1.APITokenService.GetUsage:output_type -> paladin.admin.v1.APITokenServiceGetUsageResponse
-	17, // [17:23] is the sub-list for method output_type
-	11, // [11:17] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	0,  // 4: paladin.admin.v1.CreateAPITokenResponse.api_token:type_name -> paladin.admin.v1.APIToken
+	14, // 5: paladin.admin.v1.ListAPITokensRequest.page:type_name -> paladin.common.v1.PageRequest
+	0,  // 6: paladin.admin.v1.ListAPITokensResponse.api_tokens:type_name -> paladin.admin.v1.APIToken
+	12, // 7: paladin.admin.v1.ListAPITokensResponse.usage:type_name -> paladin.admin.v1.GetAPITokenUsageResponse
+	15, // 8: paladin.admin.v1.ListAPITokensResponse.page:type_name -> paladin.common.v1.PageResponse
+	0,  // 9: paladin.admin.v1.GetSelfAPITokenResponse.api_token:type_name -> paladin.admin.v1.APIToken
+	0,  // 10: paladin.admin.v1.GetAPITokenResponse.api_token:type_name -> paladin.admin.v1.APIToken
+	13, // 11: paladin.admin.v1.GetAPITokenUsageResponse.window_resets_at:type_name -> google.protobuf.Timestamp
+	13, // 12: paladin.admin.v1.GetAPITokenUsageResponse.last_used_at:type_name -> google.protobuf.Timestamp
+	1,  // 13: paladin.admin.v1.APITokenService.CreateAPIToken:input_type -> paladin.admin.v1.CreateAPITokenRequest
+	3,  // 14: paladin.admin.v1.APITokenService.RevokeAPIToken:input_type -> paladin.admin.v1.RevokeAPITokenRequest
+	5,  // 15: paladin.admin.v1.APITokenService.ListAPITokens:input_type -> paladin.admin.v1.ListAPITokensRequest
+	9,  // 16: paladin.admin.v1.APITokenService.GetAPIToken:input_type -> paladin.admin.v1.GetAPITokenRequest
+	7,  // 17: paladin.admin.v1.APITokenService.GetSelfAPIToken:input_type -> paladin.admin.v1.GetSelfAPITokenRequest
+	11, // 18: paladin.admin.v1.APITokenService.GetAPITokenUsage:input_type -> paladin.admin.v1.GetAPITokenUsageRequest
+	2,  // 19: paladin.admin.v1.APITokenService.CreateAPIToken:output_type -> paladin.admin.v1.CreateAPITokenResponse
+	4,  // 20: paladin.admin.v1.APITokenService.RevokeAPIToken:output_type -> paladin.admin.v1.RevokeAPITokenResponse
+	6,  // 21: paladin.admin.v1.APITokenService.ListAPITokens:output_type -> paladin.admin.v1.ListAPITokensResponse
+	10, // 22: paladin.admin.v1.APITokenService.GetAPIToken:output_type -> paladin.admin.v1.GetAPITokenResponse
+	8,  // 23: paladin.admin.v1.APITokenService.GetSelfAPIToken:output_type -> paladin.admin.v1.GetSelfAPITokenResponse
+	12, // 24: paladin.admin.v1.APITokenService.GetAPITokenUsage:output_type -> paladin.admin.v1.GetAPITokenUsageResponse
+	19, // [19:25] is the sub-list for method output_type
+	13, // [13:19] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_paladin_admin_v1_api_token_service_proto_init() }
@@ -1153,8 +1150,8 @@ func file_paladin_admin_v1_api_token_service_proto_init() {
 		(*APIToken_UnlimitedRate)(nil),
 	}
 	file_paladin_admin_v1_api_token_service_proto_msgTypes[1].OneofWrappers = []any{
-		(*APITokenServiceCreateRequest_RateLimitRpm)(nil),
-		(*APITokenServiceCreateRequest_UnlimitedRate)(nil),
+		(*CreateAPITokenRequest_RateLimitRpm)(nil),
+		(*CreateAPITokenRequest_UnlimitedRate)(nil),
 	}
 	file_paladin_admin_v1_api_token_service_proto_msgTypes[12].OneofWrappers = []any{}
 	type x struct{}

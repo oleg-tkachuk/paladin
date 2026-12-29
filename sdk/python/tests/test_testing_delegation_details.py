@@ -41,15 +41,15 @@ def test_the_fake_tells_the_tables_details() -> None:
 @pytest.mark.parametrize(
     ("rule", "child"),
     [
-        ("op", pb.CapabilityServiceDelegateRequest(caveats=pb.CapabilityCaveats(ops=[Op.PUT]))),
-        ("audience", pb.CapabilityServiceDelegateRequest(audience=[str(p) for p in paladin.Plane])),
+        ("op", pb.DelegateCapabilityRequest(caveats=pb.CapabilityCaveats(ops=[Op.PUT]))),
+        ("audience", pb.DelegateCapabilityRequest(audience=[str(p) for p in paladin.Plane])),
     ],
 )
-def test_delegate_tells_what_was_too_wide(rule: str, child: pb.CapabilityServiceDelegateRequest) -> None:
+def test_delegate_tells_what_was_too_wide(rule: str, child: pb.DelegateCapabilityRequest) -> None:
     with FakePaladin(strict_auth=True) as fake:
         admin = fake.connect(bearer_token=fake.issue_bearer_token(fake.tenant)).admin.capability
-        parent = admin.issue(
-            pb.CapabilityServiceIssueRequest(
+        parent = admin.issue_capability(
+            pb.IssueCapabilityRequest(
                 subject=pb.CapabilityPrincipal(
                     kind=pb.PRINCIPAL_KIND_AGENT, tenant_id=fake.tenant, subject="agent:worker"
                 ),
@@ -63,7 +63,7 @@ def test_delegate_tells_what_was_too_wide(rule: str, child: pb.CapabilityService
         )
         child.parent_id = parent.capability.id
         with pytest.raises(ConnectError) as refused:
-            fake.connect(capability=parent.token).admin.capability.delegate(child)
+            fake.connect(capability=parent.token).admin.capability.delegate_capability(child)
     assert refused.value.code == Code.PERMISSION_DENIED
     assert limes_code(refused.value) == _LIMES_DELEGATION_TOO_WIDE
     assert refused.value.message == (

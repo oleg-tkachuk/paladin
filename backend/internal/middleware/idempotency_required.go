@@ -24,16 +24,16 @@ var keyRequired = map[string]bool{
 	admin.EventSubscriptionServiceCreateSubscriptionProcedure: true,
 	admin.BackendServiceCreateBackendProcedure:                true,
 	admin.CollectionServiceCreateCollectionProcedure:          true,
-	admin.APITokenServiceCreateProcedure:                      true,
-	admin.CapabilityServiceIssueProcedure:                     true,
+	admin.APITokenServiceCreateAPITokenProcedure:              true,
+	admin.CapabilityServiceIssueCapabilityProcedure:           true,
 	data.ShareLinkServiceCreateShareLinkProcedure:             true,
 	iam.UserServiceCreateUserProcedure:                        true,
 
 	// Mints a child capability, as Issue mints a parent.
-	admin.CapabilityServiceDelegateProcedure: true,
+	admin.CapabilityServiceDelegateCapabilityProcedure: true,
 
 	// Adds to the open lease: a repeat holds the amount twice.
-	admin.CapabilityServiceLeaseProcedure: true,
+	admin.CapabilityServiceLeaseCapabilityProcedure: true,
 
 	// Keeps the current secret ref as the previous one: a repeat overwrites it
 	// with the new ref, and the grace period no longer covers the old secret.
@@ -63,7 +63,6 @@ var keyRequired = map[string]bool{
 
 	// Signs a URL and stores nothing.
 	data.ObjectServiceDownloadObjectProcedure:       false,
-	data.PresignServicePresignDownloadProcedure:     false,
 	data.MultipartUploadServicePresignPartProcedure: false,
 
 	// Delivers a synthetic event; a second one is a second test.

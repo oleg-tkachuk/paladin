@@ -13,7 +13,7 @@ vi.mock("@/context/AuthContext", () => ({
 }));
 vi.mock("@/lib/connect/client", () => ({
   adminSystemClient: { listPlatformStatsTenants: h.listPlatformStatsTenants },
-  tenantBudgetClient: { summarize: h.summarize },
+  tenantBudgetClient: { summarizeTenantBudgets: h.summarize },
 }));
 
 import { PlatformStatsSignal } from "@/gen/paladin/admin/v1/system_service_pb";
@@ -39,7 +39,7 @@ const budgetPage = (ids: string[], nextPageToken = "") => ({
     budget: { tenantId },
     utilisationPct: 90,
   })),
-  nextPageToken,
+  page: { nextPageToken },
 });
 
 /** Answers each quota signal from its own pages. */
@@ -102,9 +102,9 @@ describe("useTenantLimitSignals", () => {
       thresholdPct: BUDGET_ALERT_THRESHOLD,
       excludeInactive: true,
       unlimitedOnly: false,
-      pageToken: "",
+      page: expect.objectContaining({ pageToken: "" }),
     });
-    expect(h.summarize.mock.calls[1][0].pageToken).toBe("tok-2");
+    expect(h.summarize.mock.calls[1][0].page.pageToken).toBe("tok-2");
   });
 
   it("stops at the page ceiling instead of following a token forever", async () => {

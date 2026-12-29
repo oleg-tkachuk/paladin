@@ -181,7 +181,7 @@ func TestTenantReservationsAreListedUnderRowLevelSecurity(t *testing.T) {
 	tenantAdmin := auth.WithPrincipal(ctx, &auth.Principal{TenantID: f.tenant, Subject: "admin@tenant", Roles: []string{apiutil.RoleTenantAdmin}})
 	platformAdmin := auth.WithPrincipal(ctx, &auth.Principal{TenantID: uuid.New(), Subject: "root@platform", Roles: []string{apiutil.RolePlatformAdmin}})
 
-	resp, err := srv.ListReservations(tenantAdmin, &pb.TenantBudgetServiceListReservationsRequest{TenantId: f.tenant.String()})
+	resp, err := srv.ListReservations(tenantAdmin, &pb.ListReservationsRequest{TenantId: f.tenant.String()})
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}
@@ -189,7 +189,7 @@ func TestTenantReservationsAreListedUnderRowLevelSecurity(t *testing.T) {
 		got[0].GetCapabilityId() != f.child.String() || got[0].GetAmount().GetUnits() != 15 || got[0].GetActor() != "agent" {
 		t.Errorf("listed %v, want the one hold %s of 15 by agent", got, r.ID)
 	}
-	other, err := srv.ListReservations(platformAdmin, &pb.TenantBudgetServiceListReservationsRequest{TenantId: uuid.New().String()})
+	other, err := srv.ListReservations(platformAdmin, &pb.ListReservationsRequest{TenantId: uuid.New().String()})
 	if err != nil || len(other.GetReservations()) != 0 {
 		t.Errorf("another tenant: %v, %v; want no hold", other.GetReservations(), err)
 	}

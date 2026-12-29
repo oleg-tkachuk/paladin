@@ -31,13 +31,13 @@ const (
 	descendingCursor = "paladintest_desc_"
 )
 
-// List pages through a tenant's capabilities as the server does: of a
+// ListCapabilities pages through a tenant's capabilities as the server does: of a
 // principal kind and a subject when the request names them, of the
 // dispositions it names — the active ones and those the deprecated include
 // flags add when it names none — in id order, which is issue order, each
 // with its disposition. Revoked is a capability revoked itself or through an
 // ancestor, over expired, over active.
-func (s capabilityService) List(ctx context.Context, req *adminv1.CapabilityServiceListRequest) (*adminv1.CapabilityServiceListResponse, error) {
+func (s capabilityService) ListCapabilities(ctx context.Context, req *adminv1.ListCapabilitiesRequest) (*adminv1.ListCapabilitiesResponse, error) {
 	if s.strictAuth {
 		caller, err := s.principalTenant(requestHeader(ctx))
 		if err != nil {
@@ -48,10 +48,10 @@ func (s capabilityService) List(ctx context.Context, req *adminv1.CapabilityServ
 		}
 	}
 	if req.GetIncludeUsage() {
-		return nil, connect.NewError(connect.CodeUnimplemented, "the fake answers no usage, as it serves no GetUsage")
+		return nil, connect.NewError(connect.CodeUnimplemented, "the fake answers no usage, as it serves no GetCapabilityUsage")
 	}
 	descending := req.GetSortOrder() == commonv1.SortOrder_SORT_ORDER_DESC
-	after, err := listCursor(req.GetPageToken(), descending, listFilters(req))
+	after, err := listCursor(req.GetPage().GetPageToken(), descending, listFilters(req))
 	if err != nil {
 		return nil, err
 	}
@@ -89,15 +89,15 @@ func (s capabilityService) List(ctx context.Context, req *adminv1.CapabilityServ
 		}
 		return n
 	})
-	out := &adminv1.CapabilityServiceListResponse{Capabilities: []*adminv1.Capability{}}
-	limit := limes.PageLimit(int(req.GetPageSize()))
+	out := &adminv1.ListCapabilitiesResponse{Capabilities: []*adminv1.Capability{}, Page: &commonv1.PageResponse{}}
+	limit := limes.PageLimit(int(req.GetPage().GetPageSize()))
 	if len(listed) > limit {
 		listed = listed[:limit]
 		prefix := ascendingCursor
 		if descending {
 			prefix = descendingCursor
 		}
-		out.NextPageToken = prefix + listFilters(req) + cursorSeparator + listed[len(listed)-1].GetId()
+		out.Page.NextPageToken = prefix + listFilters(req) + cursorSeparator + listed[len(listed)-1].GetId()
 	}
 	out.Capabilities = append(out.Capabilities, listed...)
 	if req.GetIncludeLeases() {
@@ -133,7 +133,7 @@ func (s capabilityService) listedLeases(ctx context.Context, listed []*adminv1.C
 
 // listDispositions is what req lists: its dispositions, or, when it names
 // none, the active capabilities and those its deprecated include flags add.
-func listDispositions(req *adminv1.CapabilityServiceListRequest) []adminv1.CapabilityDisposition {
+func listDispositions(req *adminv1.ListCapabilitiesRequest) []adminv1.CapabilityDisposition {
 	if named := req.GetDispositions(); len(named) > 0 {
 		return named
 	}
@@ -153,7 +153,7 @@ const cursorSeparator = "_"
 // listFilters names what req lists, as the server's cursor holds it: the
 // tenant (limes binds a cursor to it), the principal kind, the subject, the
 // session and the set of dispositions, in any order.
-func listFilters(req *adminv1.CapabilityServiceListRequest) string {
+func listFilters(req *adminv1.ListCapabilitiesRequest) string {
 	ds := slices.Clone(listDispositions(req))
 	slices.Sort(ds)
 	sum := sha256.Sum256(fmt.Appendf(nil, "%s\x00%d\x00%s\x00%s\x00%v", req.GetTenantId(), req.GetPrincipalKind(), req.GetSubject(), req.GetSession(), ds))

@@ -54,7 +54,7 @@ import { MAX_LIST_PAGES } from "@/hooks/useBuckets";
 import { notFoundIsAnswer } from "@/lib/connect/expected";
 import type {
   TenantBudget,
-  TenantBudgetServiceGetResponse,
+  GetTenantBudgetResponse,
 } from "@/gen/paladin/admin/v1/tenant_budget_service_pb";
 import type { AuditLogEntry } from "@/gen/paladin/admin/v1/types_pb";
 import { API_PAGE_SIZE_MAX } from "@/constants";
@@ -198,8 +198,8 @@ export default function TenantOverviewPage() {
     let cancelled = false;
     (async () => {
       try {
-        const res: TenantBudgetServiceGetResponse =
-          await tenantBudgetClient.get(
+        const res: GetTenantBudgetResponse =
+          await tenantBudgetClient.getTenantBudget(
             { tenantId: tenant.tenantId },
             notFoundIsAnswer(),
           );

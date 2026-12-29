@@ -9,42 +9,39 @@ import "google/protobuf/timestamp.proto";
 import "google/api/field_behavior.proto";
 import "google/type/money.proto";
 import "paladin/admin/v1/types.proto";
+import "paladin/common/v1/pagination.proto";
 
 // TenantBudgetService manages the per-tenant aggregate USD spend cap
 // for the capability subsystem (cfg.Capability.* + `tenant_budgets` in
 // `001_initial_schema.sql`). Distinct from QuotaService — quotas are bytes /
 // object counts; budgets are capability-spend dollars.
 //
-// Naming: methods carry the `TenantBudgetService` prefix on their
-// request types to satisfy buf STANDARD lint when bare verbs (Get /
-// Set / Reset) collide with other admin services.
-//
 // Authorization: platform-admin / tenant-admin only. The capability
 // path that emits charges goes through the regular Cedar gate; this
 // service is the operator surface for setting / inspecting the cap.
 service TenantBudgetService {
-  // Get returns the current snapshot for a tenant. Returns NOT_FOUND
-  // when the tenant has never had a budget configured AND has never
+  // GetTenantBudget returns the current snapshot for a tenant. Returns
+  // NOT_FOUND when the tenant has never had a budget configured AND has never
   // been charged — distinct from "configured but unlimited" (cap=0).
-  rpc Get(TenantBudgetServiceGetRequest) returns (TenantBudgetServiceGetResponse) {
+  rpc GetTenantBudget(GetTenantBudgetRequest) returns (GetTenantBudgetResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // Set upserts the cap. ResetSpend=true rolls the accounting period
-  // and zeros spent_usd (typical: monthly billing close). false
+  // SetTenantBudget upserts the cap. ResetSpend=true rolls the accounting
+  // period and zeros spent_usd (typical: monthly billing close). false
   // adjusts the cap mid-cycle without affecting accumulated spend.
-  rpc Set(TenantBudgetServiceSetRequest) returns (TenantBudgetServiceSetResponse) {
+  rpc SetTenantBudget(SetTenantBudgetRequest) returns (SetTenantBudgetResponse) {
     option idempotency_level = IDEMPOTENT;
   }
 
-  // Summarize returns every tenant's budget snapshot joined with
+  // SummarizeTenantBudgets returns every tenant's budget snapshot joined with
   // tenant identity (slug, display_name) + a derived utilisation
   // percent. Drives the cross-tenant dashboard widget that surfaces
   // tenants approaching caps. Platform-admin only.
   //
   // Filters keep the wire payload small on platforms with many
   // tenants — typical operator query is "show me anyone over 80 %".
-  rpc Summarize(TenantBudgetServiceSummarizeRequest) returns (TenantBudgetServiceSummarizeResponse) {
+  rpc SummarizeTenantBudgets(SummarizeTenantBudgetsRequest) returns (SummarizeTenantBudgetsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
@@ -52,7 +49,7 @@ service TenantBudgetService {
   // reserved amount: each a metered request's cost set aside until it
   // settles, is released, or expires. Soonest to expire first; a hold past
   // its expiry stays listed until it is released.
-  rpc ListReservations(TenantBudgetServiceListReservationsRequest) returns (TenantBudgetServiceListReservationsResponse) {
+  rpc ListReservations(ListReservationsRequest) returns (ListReservationsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 }
@@ -62,7 +59,7 @@ service TenantBudgetService {
 message TenantBudget {
   string tenant_id = 1 [(buf.validate.field).string.uuid = true];
 
-  // OCC token for Set. Empty means the row has never been written.
+  // OCC token for SetTenantBudget. Empty means the row has never been written.
   string resource_version = 8;
 
   // The doubles max_budget_amount and spent_amount, replaced by
@@ -97,20 +94,20 @@ message TenantBudget {
   google.type.Money reserved = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
-message TenantBudgetServiceGetRequest {
+message GetTenantBudgetRequest {
   string tenant_id = 1 [(buf.validate.field).string.uuid = true];
 }
 
-message TenantBudgetServiceGetResponse {
+message GetTenantBudgetResponse {
   TenantBudget budget = 1;
 }
 
-message TenantBudgetServiceSetRequest {
+message SetTenantBudgetRequest {
   string tenant_id = 1 [(buf.validate.field).string.uuid = true];
 
   // OCC, required. Two operators editing the same cap used to race with
   //   last-write-wins and neither was told; the loser's change vanished while
-  //   its UI reported success. Pass the version from a prior Get; "0" asserts
+  //   its UI reported success. Pass the version from a prior GetTenantBudget; "0" asserts
   //   no budget row exists yet, and is itself a conflict if one does.
   string resource_version = 6 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
 
@@ -150,7 +147,7 @@ message TenantBudgetServiceSetRequest {
   }
 }
 
-message TenantBudgetServiceSetResponse {
+message SetTenantBudgetResponse {
   TenantBudget budget = 1;
 }
 
@@ -167,7 +164,7 @@ message TenantBudgetSummary {
   double utilisation_pct = 5;
 }
 
-message TenantBudgetServiceSummarizeRequest {
+message SummarizeTenantBudgetsRequest {
   // threshold_pct — include rows whose utilisation_pct >= threshold.
   // 0 = no threshold (return everything matching the other filters).
   double threshold_pct = 1 [(buf.validate.field).double = {gte: 0, lte: 100}];
@@ -182,35 +179,35 @@ message TenantBudgetServiceSummarizeRequest {
   // true; an admin auditing a recovery scenario sets false.
   bool exclude_inactive = 3;
 
-  // limit — the page size. 0 = server default (50). The widget
-  // typically asks for 10.
-  int32 limit = 4 [(buf.validate.field).int32 = {gte: 0, lte: 500}];
+  reserved 4, 5;
+  reserved "limit", "page_token";
 
-  // page_token — the next_page_token of the previous page; empty for the
-  // first. Rows come most at risk first, then by tenant id. Spend moves
-  // between pages, so a tenant may show on two of them or on none.
-  string page_token = 5 [(buf.validate.field).string.max_len = 8192];
+  // page — a page_size of 0 is the server's default (50); one above 500 is
+  // read as 500. Rows come most at risk first, then by tenant id. Spend
+  // moves between pages, so a tenant may show on two of them or on none.
+  paladin.common.v1.PageRequest page = 6;
 }
 
-message TenantBudgetServiceSummarizeResponse {
+message SummarizeTenantBudgetsResponse {
   repeated TenantBudgetSummary summaries = 1;
-  // next_page_token fetches the next page; empty on the last one.
-  string next_page_token = 2;
+  reserved 2;
+  reserved "next_page_token";
+  paladin.common.v1.PageResponse page = 3;
 }
 
-message TenantBudgetServiceListReservationsRequest {
+message ListReservationsRequest {
   string tenant_id = 1 [(buf.validate.field).string.uuid = true];
-  // page_size — 0 is the server's default.
-  int32 page_size = 2 [(buf.validate.field).int32.gte = 0];
-  // page_token — the next_page_token of the previous page; empty for the
-  // first. Each page is read on its own: the pages of a walk are no snapshot.
-  string page_token = 3 [(buf.validate.field).string.max_len = 8192];
+  reserved 2, 3;
+  reserved "page_size", "page_token";
+  // page — each page is read on its own: the pages of a walk are no snapshot.
+  paladin.common.v1.PageRequest page = 4;
 }
 
-message TenantBudgetServiceListReservationsResponse {
+message ListReservationsResponse {
   repeated TenantReservation reservations = 1;
-  // next_page_token fetches the next page; empty on the last one.
-  string next_page_token = 2;
+  reserved 2;
+  reserved "next_page_token";
+  paladin.common.v1.PageResponse page = 3;
 }
 
 // TenantReservation is one hold on a tenant's budget.

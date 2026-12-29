@@ -55,7 +55,7 @@ outcomes only add to the total. limes counts a charge in another currency as
 2. **`tenant_budget_exceeded`: the tenant's budget is spent.** This is the tenant
    budget (`TenantBudgetService`), not storage quotas (`QuotaService`).
    Read it in the console (*Tenants → \<tenant\> → Budget*) or with
-   `TenantBudgetService.Get` / `Summarize`: `max_budget` against `spent`.
+   `TenantBudgetService.GetTenantBudget` / `SummarizeTenantBudgets`: `max_budget` against `spent`.
    A `max_budget` of zero refuses every charge; `unlimited_budget` refuses
    none.
 
@@ -63,24 +63,24 @@ outcomes only add to the total. limes counts a charge in another currency as
    counter, an ancestor's or the tenant's budget already counts in one unit,
    and the charge — always in the capability's own unit — names another.
    Every retry fails the same way. Issue the capability in the tenant's unit,
-   or reset the tenant budget's spend with `TenantBudgetService.Set` before
+   or reset the tenant budget's spend with `TenantBudgetService.SetTenantBudget` before
    moving it to the new one.
 
 4. **`budget_exceeded`: a capability's budget is spent.** Find which
    one in the console (*Tenants → \<tenant\> → Capabilities*) or with
-   `CapabilityService.List` and `GetUsage`. For a delegated capability the
-   refusing budget may be an ancestor's; `GetUsage` on each in the chain
+   `CapabilityService.ListCapabilities` and `GetCapabilityUsage`. For a delegated capability the
+   refusing budget may be an ancestor's; `GetCapabilityUsage` on each in the chain
    shows which.
 
 5. **`request_limit_exceeded`: a request limit is spent.** The capability's
    `max_requests`, an ancestor's, a Biscuit copy's quota or a lease's
-   requests. `CapabilityService.GetUsage` shows the requests counted against
+   requests. `CapabilityService.GetCapabilityUsage` shows the requests counted against
    each capability in the chain; `GetLease` a lease's.
 
 ## Mitigation
 
 - **Tenant budget.** If the spend is legitimate, raise it with
-  `TenantBudgetService.Set`; with `ResetSpend` it also zeroes the spend, for
+  `TenantBudgetService.SetTenantBudget`; with `ResetSpend` it also zeroes the spend, for
   a new billing period. If it is not, the refusals are the budget doing its
   job — find the client spending it.
 - **Capability budget.** A capability's budget is signed into it and cannot
@@ -88,7 +88,7 @@ outcomes only add to the total. limes counts a charge in another currency as
   `max_budget` and have the client switch to it.
 - **Request limit.** Signed in like the budget: issue a new capability with
   a larger `max_requests`. A lease's requests are topped up with
-  `CapabilityService.Lease`.
+  `CapabilityService.LeaseCapability`.
 
 ## Escalation / notes
 

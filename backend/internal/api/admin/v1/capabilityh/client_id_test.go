@@ -42,7 +42,7 @@ func TestIssueGrantsTheCallersOAuthClient(t *testing.T) {
 				Subject: "operator", TenantID: uuid.New(), Roles: []string{"platform.admin"},
 				OAuthClientID: tc.client,
 			})
-			if _, err := h.Issue(ctx, &adminv1.CapabilityServiceIssueRequest{
+			if _, err := h.IssueCapability(ctx, &adminv1.IssueCapabilityRequest{
 				Subject: &adminv1.CapabilityPrincipal{
 					Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_USER, TenantId: uuid.New().String(), Subject: "alice",
 				},

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import type { ReactNode } from "react";
 
 import { ObjectState, TaintSignal } from "@/gen/paladin/data/v1/types_pb";
@@ -8,15 +9,15 @@ import { PRESIGN_EXPIRY_SKEW_MS } from "@/lib/upload/retry";
 
 const h = vi.hoisted(() => ({
   lookupObject: vi.fn(),
-  presignDownload: vi.fn(),
+  downloadObject: vi.fn(),
   setObjectTaint: vi.fn(),
 }));
 vi.mock("@/lib/connect/client", () => ({
   objectClient: {
     lookupObject: h.lookupObject,
     setObjectTaint: h.setObjectTaint,
+    downloadObject: h.downloadObject,
   },
-  presignClient: { presignDownload: h.presignDownload },
 }));
 vi.mock("@/context/AuthContext", () => ({
   useAuth: () => ({ user: { tenantId: "t1" } }),
@@ -50,12 +51,12 @@ describe("useObject", () => {
       key: "docs/report.pdf",
       state: ObjectState.AVAILABLE,
     });
-    h.presignDownload.mockResolvedValue({
-      downloadUrl: { url: "https://s3/x", expiresAtRfc3339: "" },
+    h.downloadObject.mockResolvedValue({
+      downloadUrl: { url: "https://s3/x", expiresAt: undefined },
     });
     renderHook(() => useObject("docs/report.pdf"), { wrapper });
-    await waitFor(() => expect(h.presignDownload).toHaveBeenCalled());
-    expect(h.presignDownload).toHaveBeenCalledWith(
+    await waitFor(() => expect(h.downloadObject).toHaveBeenCalled());
+    expect(h.downloadObject).toHaveBeenCalledWith(
       {
         name: "tenants/t1/collections/default/objects/o1",
         contentDisposition: "attachment; filename*=UTF-8''report.pdf",
@@ -71,14 +72,9 @@ describe("downloadUrlLifetime", () => {
 
   it("is how long the URL stays usable", () => {
     const left = 60_000;
-    const expiresAtRfc3339 = new Date(
-      now + PRESIGN_EXPIRY_SKEW_MS + left,
-    ).toISOString();
+    const expiresAt = timestampFromMs(now + PRESIGN_EXPIRY_SKEW_MS + left);
     expect(
-      downloadUrlLifetime(
-        { object, downloadUrl: { expiresAtRfc3339 } as never },
-        now,
-      ),
+      downloadUrlLifetime({ object, downloadUrl: { expiresAt } as never }, now),
     ).toBe(left);
   });
 
@@ -102,7 +98,7 @@ describe("useObject setTaint", () => {
 
   it("sends the signals for this object and reloads it", async () => {
     h.lookupObject.mockResolvedValue(OBJECT);
-    h.presignDownload.mockResolvedValue({ downloadUrl: null });
+    h.downloadObject.mockResolvedValue({ downloadUrl: null });
     h.setObjectTaint.mockResolvedValue({ ...OBJECT, taint: [TaintSignal.PII] });
     const { result } = renderHook(() => useObject("docs/report.pdf"), {
       wrapper,
@@ -121,7 +117,7 @@ describe("useObject setTaint", () => {
 
   it("passes a refusal on to the caller", async () => {
     h.lookupObject.mockResolvedValue(OBJECT);
-    h.presignDownload.mockResolvedValue({ downloadUrl: null });
+    h.downloadObject.mockResolvedValue({ downloadUrl: null });
     h.setObjectTaint.mockRejectedValue(new Error("permission denied"));
     const { result } = renderHook(() => useObject("docs/report.pdf"), {
       wrapper,

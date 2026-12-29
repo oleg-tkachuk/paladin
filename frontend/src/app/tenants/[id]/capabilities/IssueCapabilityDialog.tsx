@@ -230,7 +230,7 @@ export function IssueCapabilityDialog({
     setSubmitError(null);
     setIssuing(true);
     try {
-      const res = await capabilityClient.issue({
+      const res = await capabilityClient.issueCapability({
         subject: {
           kind: Number(issuePrincipalKind),
           tenantId,

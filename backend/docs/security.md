@@ -13,8 +13,8 @@ a kind, a tenant and a role set.
 |---|---|---|---|
 | User access token | JWT, ES256, one per audience (`paladin-data`, `paladin-admin`, `paladin-iam`) | `AuthService.Login`, `RefreshToken`, `ExchangeAudience`, `SwitchTenant` | signed by the `iam` role with the key at `auth.session_key_path`, the one role that holds it (ADR-0047); every other role verifies by the JWKS at `auth.jwks_url` |
 | Refresh token | JWT, ES256, audience `paladin-iam` | `Login`, rotation in `RefreshToken` | stored by jti in `refresh_tokens`; rotation and reuse detection below |
-| API token | opaque, `TokenPrefix` + random body (`internal/auth/api_token/format.go`) | `APITokenService.Create` | stored as a keyed SHA-256 digest; per-token rate limit counted where `middleware.rate_limit.backend` says (ADR-0046) |
-| Capability token | JWT, `alg: Ed25519` (RFC 9864), `typ: at+jwt` (RFC 9068) under a `limes:` kid ([limes](https://github.com/oleg-tkachuk/limes)), or its Biscuit form; in `X-Paladin-Capability`, `Authorization: Capability <token>` or, for a key-bound one, `Authorization: DPoP <token>` | `CapabilityService.Issue` | budgeted, delegable only by narrowing, revocable (a Biscuit copy can be revoked alone); a key-bound capability (`cnf.jkt`) also needs a DPoP proof; [limes](https://github.com/oleg-tkachuk/limes) |
+| API token | opaque, `TokenPrefix` + random body (`internal/auth/api_token/format.go`) | `APITokenService.CreateAPIToken` | stored as a keyed SHA-256 digest; per-token rate limit counted where `middleware.rate_limit.backend` says (ADR-0046) |
+| Capability token | JWT, `alg: Ed25519` (RFC 9864), `typ: at+jwt` (RFC 9068) under a `limes:` kid ([limes](https://github.com/oleg-tkachuk/limes)), or its Biscuit form; in `X-Paladin-Capability`, `Authorization: Capability <token>` or, for a key-bound one, `Authorization: DPoP <token>` | `CapabilityService.IssueCapability` | budgeted, delegable only by narrowing, revocable (a Biscuit copy can be revoked alone); a key-bound capability (`cnf.jkt`) also needs a DPoP proof; [limes](https://github.com/oleg-tkachuk/limes) |
 
 For MCP clients, the api role serves an OAuth 2.1 authorization server under
 `/oauth/*` ([ADR-0009](../../docs/adr/0009-oauth-authorization-server.md)) and
@@ -29,7 +29,7 @@ for a token of the plane a tool calls
 the agent's key, so it forwards an agent's key-bound capability only once the
 agent has delegated it to the bridge. With `mcp.dpop_key` set the bridge holds
 a key of its own, `paladin_get_bridge_key` returns its thumbprint, and the
-agent calls `CapabilityService.Delegate` itself, with its own proof and the
+agent calls `CapabilityService.DelegateCapability` itself, with its own proof and the
 share op, naming that thumbprint as `confirmation_jkt`. The child goes to the
 bridge in `X-Paladin-Capability`, and the bridge proves possession on every
 call it forwards. The bridge is then the child's holder: a copy of the child

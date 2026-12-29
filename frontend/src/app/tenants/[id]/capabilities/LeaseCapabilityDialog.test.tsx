@@ -8,7 +8,7 @@ const h = vi.hoisted(() => ({
   notify: vi.fn(),
 }));
 vi.mock("@/lib/connect/client", () => ({
-  capabilityClient: { lease: h.lease, settleLease: h.settleLease },
+  capabilityClient: { leaseCapability: h.lease, settleLease: h.settleLease },
 }));
 vi.mock("@/components/ui/Notification", () => ({
   useNotification: () => ({ showNotification: h.notify }),

@@ -63,17 +63,15 @@ def retryable(err: BaseException) -> bool:
 
 
 def presign_expiry(signed: Any) -> datetime | None:
-    """When a presigned URL stops working, from its ``expires_at_rfc3339``, as
-    an aware UTC ``datetime``; None when the server sent none or one that does
-    not parse. Treat it as an upper bound: the signer may clamp a TTL further."""
-    raw = getattr(signed, "expires_at_rfc3339", "")
-    if not raw:
+    """When a presigned URL stops working, from its ``expires_at``, as an aware
+    UTC ``datetime``; None when the server sent none or an invalid one. Treat
+    it as an upper bound: the signer may clamp a TTL further."""
+    if not signed.HasField("expires_at"):
         return None
     try:
-        exp = datetime.fromisoformat(raw)
-    except ValueError:
+        return signed.expires_at.ToDatetime(tzinfo=UTC)
+    except (ValueError, OverflowError):
         return None
-    return exp if exp.tzinfo is not None else exp.replace(tzinfo=UTC)
 
 
 def usable(signed: Any, now: float | None = None) -> bool:

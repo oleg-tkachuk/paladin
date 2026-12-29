@@ -12,11 +12,11 @@ import (
 // ListOperationGrants serves cedar.CapabilityOperationGrants: what each
 // capability operation unlocks with no tenant policy. It reads no tenant, so
 // a caller who may read capabilities at all sees the same table.
-func (h *Handler) ListOperationGrants(ctx context.Context, _ *adminv1.CapabilityServiceListOperationGrantsRequest) (*adminv1.CapabilityServiceListOperationGrantsResponse, error) {
+func (h *Handler) ListOperationGrants(ctx context.Context, _ *adminv1.ListOperationGrantsRequest) (*adminv1.ListOperationGrantsResponse, error) {
 	if _, err := h.authorize(ctx, cedar.ActionReadCapability); err != nil {
 		return nil, err
 	}
-	return &adminv1.CapabilityServiceListOperationGrantsResponse{Grants: operationGrantsToProto(cedar.CapabilityOperationGrants)}, nil
+	return &adminv1.ListOperationGrantsResponse{Grants: operationGrantsToProto(cedar.CapabilityOperationGrants)}, nil
 }
 
 func operationGrantsToProto(rows []cedar.CapabilityOperationGrant) []*adminv1.CapabilityOperationGrant {
@@ -46,13 +46,13 @@ var grantBasisToProto = map[cedar.GrantBasis]adminv1.CapabilityGrantBasis{
 	cedar.GrantCaveatsOnly:  adminv1.CapabilityGrantBasis_CAPABILITY_GRANT_BASIS_CAVEATS_ONLY,
 }
 
-// GetDefaults answers what Issue gives a request that leaves a setting out:
+// GetCapabilityDefaults answers what Issue gives a request that leaves a setting out:
 // the issuer's own default lifetime, so a client can say what "no TTL" means
 // rather than guess it. Gated as ListOperationGrants, which is the same for
 // every caller too.
-func (h *Handler) GetDefaults(ctx context.Context, _ *adminv1.CapabilityServiceGetDefaultsRequest) (*adminv1.CapabilityServiceGetDefaultsResponse, error) {
+func (h *Handler) GetCapabilityDefaults(ctx context.Context, _ *adminv1.GetCapabilityDefaultsRequest) (*adminv1.GetCapabilityDefaultsResponse, error) {
 	if _, err := h.authorize(ctx, cedar.ActionReadCapability); err != nil {
 		return nil, err
 	}
-	return &adminv1.CapabilityServiceGetDefaultsResponse{DefaultTtl: durationpb.New(h.issuer.DefaultTTL())}, nil
+	return &adminv1.GetCapabilityDefaultsResponse{DefaultTtl: durationpb.New(h.issuer.DefaultTTL())}, nil
 }

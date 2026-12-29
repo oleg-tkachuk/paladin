@@ -318,34 +318,22 @@ func lifecycleFromProto(rules []*pb.LifecycleRule) []admindomain.LifecycleRule {
 }
 
 func lockToProto(l admindomain.ObjectLockConfig) *pb.ObjectLockConfig {
-	out := &pb.ObjectLockConfig{
+	return &pb.ObjectLockConfig{
 		Enabled:          l.Enabled,
+		DefaultMode:      convx.LockModeProto(l.DefaultMode),
 		DefaultRetention: durationpb.New(l.DefaultRetention),
 	}
-	switch l.DefaultMode {
-	case "GOVERNANCE":
-		out.DefaultMode = pb.ObjectLockMode_OBJECT_LOCK_MODE_GOVERNANCE
-	case "COMPLIANCE":
-		out.DefaultMode = pb.ObjectLockMode_OBJECT_LOCK_MODE_COMPLIANCE
-	}
-	return out
 }
 
 func lockFromProto(p *pb.ObjectLockConfig) admindomain.ObjectLockConfig {
 	if p == nil {
 		return admindomain.ObjectLockConfig{}
 	}
-	out := admindomain.ObjectLockConfig{
+	return admindomain.ObjectLockConfig{
 		Enabled:          p.GetEnabled(),
+		DefaultMode:      convx.LockModeFromProto(p.GetDefaultMode()),
 		DefaultRetention: p.GetDefaultRetention().AsDuration(),
 	}
-	switch p.GetDefaultMode() {
-	case pb.ObjectLockMode_OBJECT_LOCK_MODE_GOVERNANCE:
-		out.DefaultMode = "GOVERNANCE"
-	case pb.ObjectLockMode_OBJECT_LOCK_MODE_COMPLIANCE:
-		out.DefaultMode = "COMPLIANCE"
-	}
-	return out
 }
 
 func versioningToProto(v admindomain.BucketVersioning) *pb.BucketVersioning {

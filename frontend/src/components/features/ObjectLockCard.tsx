@@ -17,9 +17,12 @@ import {
   SelectValue,
 } from "@/components/ui/Select";
 import { T } from "@/lib/ui/typography";
+import { ObjectLockMode } from "@/gen/paladin/common/v1/resource_pb";
 import { useObjectLock } from "@/hooks/useObjectLock";
 import { useTenantChangesBlocked } from "@/app/tenants/[id]/tenant-context";
 import { formatDateTime } from "@/lib/format/locale";
+
+type LockModeName = keyof typeof ObjectLockMode;
 
 /**
  * Object Lock card (ADR-0013).
@@ -44,9 +47,7 @@ export function ObjectLockCard({ objectName }: { objectName: string }) {
   const { lock, isLoading, error, setRetention, setLegalHold } =
     useObjectLock(objectName);
 
-  const [mode, setMode] = React.useState<"GOVERNANCE" | "COMPLIANCE">(
-    "GOVERNANCE",
-  );
+  const [mode, setMode] = React.useState(ObjectLockMode.GOVERNANCE);
   const [until, setUntil] = React.useState("");
   const [bypass, setBypass] = React.useState(false);
   const [confirming, setConfirming] = React.useState(false);
@@ -58,6 +59,7 @@ export function ObjectLockCard({ objectName }: { objectName: string }) {
     ? new Date(Number(lock.retainUntil.seconds) * 1000)
     : null;
   const retained = activeUntil !== null && activeUntil > new Date();
+  const modeName = ObjectLockMode[lock?.mode ?? ObjectLockMode.UNSPECIFIED];
   const held = lock?.legalHold ?? false;
 
   const apply = async () => {
@@ -99,9 +101,13 @@ export function ObjectLockCard({ objectName }: { objectName: string }) {
         </CardTitle>
         {retained && (
           <Badge
-            variant={lock?.mode === "COMPLIANCE" ? "destructive" : "secondary"}
+            variant={
+              lock?.mode === ObjectLockMode.COMPLIANCE
+                ? "destructive"
+                : "secondary"
+            }
           >
-            {lock?.mode}
+            {modeName}
           </Badge>
         )}
       </CardHeader>
@@ -114,12 +120,12 @@ export function ObjectLockCard({ objectName }: { objectName: string }) {
             <div className="space-y-1">
               {retained ? (
                 <p className={T.hint}>
-                  Retained under <strong>{lock?.mode}</strong> until{" "}
+                  Retained under <strong>{modeName}</strong> until{" "}
                   <time dateTime={activeUntil?.toISOString()}>
                     {activeUntil ? formatDateTime(activeUntil) : null}
                   </time>
                   .{" "}
-                  {lock?.mode === "COMPLIANCE"
+                  {lock?.mode === ObjectLockMode.COMPLIANCE
                     ? "This window cannot be shortened by anyone."
                     : "Shortening this window requires the governance bypass."}
                 </p>
@@ -137,9 +143,9 @@ export function ObjectLockCard({ objectName }: { objectName: string }) {
               </label>
               <div className="flex flex-wrap items-center gap-2">
                 <SelectRoot
-                  value={mode}
+                  value={ObjectLockMode[mode]}
                   onValueChange={(v) => {
-                    setMode(v as "GOVERNANCE" | "COMPLIANCE");
+                    setMode(ObjectLockMode[v as LockModeName]);
                     setConfirming(false);
                   }}
                 >
@@ -164,7 +170,7 @@ export function ObjectLockCard({ objectName }: { objectName: string }) {
                 />
               </div>
 
-              {mode === "COMPLIANCE" && (
+              {mode === ObjectLockMode.COMPLIANCE && (
                 <p className={T.hint}>
                   COMPLIANCE cannot be shortened, downgraded or removed — not by
                   a tenant admin, not by a platform admin, not by you. The
@@ -172,7 +178,7 @@ export function ObjectLockCard({ objectName }: { objectName: string }) {
                 </p>
               )}
 
-              {retained && lock?.mode === "GOVERNANCE" && (
+              {retained && lock?.mode === ObjectLockMode.GOVERNANCE && (
                 <label className="flex items-center gap-2">
                   <Switch checked={bypass} onCheckedChange={setBypass} />
                   <span className={T.hint}>
@@ -183,7 +189,7 @@ export function ObjectLockCard({ objectName }: { objectName: string }) {
                 </label>
               )}
 
-              {mode === "COMPLIANCE" && !confirming ? (
+              {mode === ObjectLockMode.COMPLIANCE && !confirming ? (
                 <Button
                   variant="outline"
                   disabled={!until || saving || frozen}
@@ -199,7 +205,7 @@ export function ObjectLockCard({ objectName }: { objectName: string }) {
                     title={changesBlocked ?? undefined}
                     onClick={apply}
                   >
-                    {mode === "COMPLIANCE"
+                    {mode === ObjectLockMode.COMPLIANCE
                       ? "Yes — pin permanently until that date"
                       : "Apply retention"}
                   </Button>

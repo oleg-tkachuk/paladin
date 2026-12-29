@@ -371,55 +371,6 @@ func (EventTarget) EnumDescriptor() ([]byte, []int) {
 	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{5}
 }
 
-type ObjectLockMode int32
-
-const (
-	ObjectLockMode_OBJECT_LOCK_MODE_UNSPECIFIED ObjectLockMode = 0
-	ObjectLockMode_OBJECT_LOCK_MODE_GOVERNANCE  ObjectLockMode = 1 // bypassable by privileged role
-	ObjectLockMode_OBJECT_LOCK_MODE_COMPLIANCE  ObjectLockMode = 2 // not bypassable until expiry
-)
-
-// Enum value maps for ObjectLockMode.
-var (
-	ObjectLockMode_name = map[int32]string{
-		0: "OBJECT_LOCK_MODE_UNSPECIFIED",
-		1: "OBJECT_LOCK_MODE_GOVERNANCE",
-		2: "OBJECT_LOCK_MODE_COMPLIANCE",
-	}
-	ObjectLockMode_value = map[string]int32{
-		"OBJECT_LOCK_MODE_UNSPECIFIED": 0,
-		"OBJECT_LOCK_MODE_GOVERNANCE":  1,
-		"OBJECT_LOCK_MODE_COMPLIANCE":  2,
-	}
-)
-
-func (x ObjectLockMode) Enum() *ObjectLockMode {
-	p := new(ObjectLockMode)
-	*p = x
-	return p
-}
-
-func (x ObjectLockMode) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (ObjectLockMode) Descriptor() protoreflect.EnumDescriptor {
-	return file_paladin_admin_v1_types_proto_enumTypes[6].Descriptor()
-}
-
-func (ObjectLockMode) Type() protoreflect.EnumType {
-	return &file_paladin_admin_v1_types_proto_enumTypes[6]
-}
-
-func (x ObjectLockMode) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use ObjectLockMode.Descriptor instead.
-func (ObjectLockMode) EnumDescriptor() ([]byte, []int) {
-	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{6}
-}
-
 // Who may read a collection's objects.
 type CollectionAccess int32
 
@@ -456,11 +407,11 @@ func (x CollectionAccess) String() string {
 }
 
 func (CollectionAccess) Descriptor() protoreflect.EnumDescriptor {
-	return file_paladin_admin_v1_types_proto_enumTypes[7].Descriptor()
+	return file_paladin_admin_v1_types_proto_enumTypes[6].Descriptor()
 }
 
 func (CollectionAccess) Type() protoreflect.EnumType {
-	return &file_paladin_admin_v1_types_proto_enumTypes[7]
+	return &file_paladin_admin_v1_types_proto_enumTypes[6]
 }
 
 func (x CollectionAccess) Number() protoreflect.EnumNumber {
@@ -469,7 +420,7 @@ func (x CollectionAccess) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CollectionAccess.Descriptor instead.
 func (CollectionAccess) EnumDescriptor() ([]byte, []int) {
-	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{7}
+	return file_paladin_admin_v1_types_proto_rawDescGZIP(), []int{6}
 }
 
 // UnlimitedBudget is a budget ceiling with no limit, in a currency. It is
@@ -1667,7 +1618,7 @@ func (x *LifecycleNoncurrentExpiration) GetKeepNewest() uint32 {
 type ObjectLockConfig struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	Enabled          bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	DefaultMode      ObjectLockMode         `protobuf:"varint,2,opt,name=default_mode,json=defaultMode,proto3,enum=paladin.admin.v1.ObjectLockMode" json:"default_mode,omitempty"`
+	DefaultMode      v1.ObjectLockMode      `protobuf:"varint,2,opt,name=default_mode,json=defaultMode,proto3,enum=paladin.common.v1.ObjectLockMode" json:"default_mode,omitempty"`
 	DefaultRetention *durationpb.Duration   `protobuf:"bytes,3,opt,name=default_retention,json=defaultRetention,proto3" json:"default_retention,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
@@ -1710,11 +1661,11 @@ func (x *ObjectLockConfig) GetEnabled() bool {
 	return false
 }
 
-func (x *ObjectLockConfig) GetDefaultMode() ObjectLockMode {
+func (x *ObjectLockConfig) GetDefaultMode() v1.ObjectLockMode {
 	if x != nil {
 		return x.DefaultMode
 	}
-	return ObjectLockMode_OBJECT_LOCK_MODE_UNSPECIFIED
+	return v1.ObjectLockMode(0)
 }
 
 func (x *ObjectLockConfig) GetDefaultRetention() *durationpb.Duration {
@@ -3478,10 +3429,10 @@ const file_paladin_admin_v1_types_proto_rawDesc = "" +
 	"\x1dLifecycleNoncurrentExpiration\x12/\n" +
 	"\x05after\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\x05after\x12\x1f\n" +
 	"\vkeep_newest\x18\x02 \x01(\rR\n" +
-	"keepNewest\"\xb9\x01\n" +
+	"keepNewest\"\xba\x01\n" +
 	"\x10ObjectLockConfig\x12\x18\n" +
-	"\aenabled\x18\x01 \x01(\bR\aenabled\x12C\n" +
-	"\fdefault_mode\x18\x02 \x01(\x0e2 .paladin.admin.v1.ObjectLockModeR\vdefaultMode\x12F\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\x12D\n" +
+	"\fdefault_mode\x18\x02 \x01(\x0e2!.paladin.common.v1.ObjectLockModeR\vdefaultMode\x12F\n" +
 	"\x11default_retention\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\x10defaultRetention\"^\n" +
 	"\x10BucketVersioning\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x120\n" +
@@ -3671,11 +3622,7 @@ const file_paladin_admin_v1_types_proto_rawDesc = "" +
 	"\x18EVENT_TARGET_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11EVENT_TARGET_NONE\x10\x01\x12\x14\n" +
 	"\x10EVENT_TARGET_SQS\x10\x02\x12\x16\n" +
-	"\x12EVENT_TARGET_REDIS\x10\x03*t\n" +
-	"\x0eObjectLockMode\x12 \n" +
-	"\x1cOBJECT_LOCK_MODE_UNSPECIFIED\x10\x00\x12\x1f\n" +
-	"\x1bOBJECT_LOCK_MODE_GOVERNANCE\x10\x01\x12\x1f\n" +
-	"\x1bOBJECT_LOCK_MODE_COMPLIANCE\x10\x02*w\n" +
+	"\x12EVENT_TARGET_REDIS\x10\x03*w\n" +
 	"\x10CollectionAccess\x12!\n" +
 	"\x1dCOLLECTION_ACCESS_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19COLLECTION_ACCESS_PRIVATE\x10\x01\x12!\n" +
@@ -3693,7 +3640,7 @@ func file_paladin_admin_v1_types_proto_rawDescGZIP() []byte {
 	return file_paladin_admin_v1_types_proto_rawDescData
 }
 
-var file_paladin_admin_v1_types_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
+var file_paladin_admin_v1_types_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
 var file_paladin_admin_v1_types_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_paladin_admin_v1_types_proto_goTypes = []any{
 	(StorageFeature)(0),                   // 0: paladin.admin.v1.StorageFeature
@@ -3702,101 +3649,101 @@ var file_paladin_admin_v1_types_proto_goTypes = []any{
 	(StorageKind)(0),                      // 3: paladin.admin.v1.StorageKind
 	(SseType)(0),                          // 4: paladin.admin.v1.SseType
 	(EventTarget)(0),                      // 5: paladin.admin.v1.EventTarget
-	(ObjectLockMode)(0),                   // 6: paladin.admin.v1.ObjectLockMode
-	(CollectionAccess)(0),                 // 7: paladin.admin.v1.CollectionAccess
-	(*UnlimitedBudget)(nil),               // 8: paladin.admin.v1.UnlimitedBudget
-	(*StorageBackend)(nil),                // 9: paladin.admin.v1.StorageBackend
-	(*StorageFeatureSupport)(nil),         // 10: paladin.admin.v1.StorageFeatureSupport
-	(*ServerSideEncryption)(nil),          // 11: paladin.admin.v1.ServerSideEncryption
-	(*EventSourceConfig)(nil),             // 12: paladin.admin.v1.EventSourceConfig
-	(*Bucket)(nil),                        // 13: paladin.admin.v1.Bucket
-	(*BucketConstraints)(nil),             // 14: paladin.admin.v1.BucketConstraints
-	(*LifecycleRule)(nil),                 // 15: paladin.admin.v1.LifecycleRule
-	(*LifecycleTransition)(nil),           // 16: paladin.admin.v1.LifecycleTransition
-	(*LifecycleExpiration)(nil),           // 17: paladin.admin.v1.LifecycleExpiration
-	(*LifecycleNoncurrentExpiration)(nil), // 18: paladin.admin.v1.LifecycleNoncurrentExpiration
-	(*ObjectLockConfig)(nil),              // 19: paladin.admin.v1.ObjectLockConfig
-	(*BucketVersioning)(nil),              // 20: paladin.admin.v1.BucketVersioning
-	(*BucketReplication)(nil),             // 21: paladin.admin.v1.BucketReplication
-	(*Tenant)(nil),                        // 22: paladin.admin.v1.Tenant
-	(*Collection)(nil),                    // 23: paladin.admin.v1.Collection
-	(*CollectionUsage)(nil),               // 24: paladin.admin.v1.CollectionUsage
-	(*Quota)(nil),                         // 25: paladin.admin.v1.Quota
-	(*QuotaUsage)(nil),                    // 26: paladin.admin.v1.QuotaUsage
-	(*AuditLogEntry)(nil),                 // 27: paladin.admin.v1.AuditLogEntry
-	(*EventSubscription)(nil),             // 28: paladin.admin.v1.EventSubscription
-	(*EventSink)(nil),                     // 29: paladin.admin.v1.EventSink
-	(*HttpSink)(nil),                      // 30: paladin.admin.v1.HttpSink
-	(*KafkaSink)(nil),                     // 31: paladin.admin.v1.KafkaSink
-	(*SqsSink)(nil),                       // 32: paladin.admin.v1.SqsSink
-	(*RabbitMqSink)(nil),                  // 33: paladin.admin.v1.RabbitMqSink
-	(*NatsSink)(nil),                      // 34: paladin.admin.v1.NatsSink
-	nil,                                   // 35: paladin.admin.v1.Bucket.LabelsEntry
-	nil,                                   // 36: paladin.admin.v1.Tenant.LabelsEntry
-	(*timestamppb.Timestamp)(nil),         // 37: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),           // 38: google.protobuf.Duration
-	(v1.ChecksumAlgorithm)(0),             // 39: paladin.common.v1.ChecksumAlgorithm
+	(CollectionAccess)(0),                 // 6: paladin.admin.v1.CollectionAccess
+	(*UnlimitedBudget)(nil),               // 7: paladin.admin.v1.UnlimitedBudget
+	(*StorageBackend)(nil),                // 8: paladin.admin.v1.StorageBackend
+	(*StorageFeatureSupport)(nil),         // 9: paladin.admin.v1.StorageFeatureSupport
+	(*ServerSideEncryption)(nil),          // 10: paladin.admin.v1.ServerSideEncryption
+	(*EventSourceConfig)(nil),             // 11: paladin.admin.v1.EventSourceConfig
+	(*Bucket)(nil),                        // 12: paladin.admin.v1.Bucket
+	(*BucketConstraints)(nil),             // 13: paladin.admin.v1.BucketConstraints
+	(*LifecycleRule)(nil),                 // 14: paladin.admin.v1.LifecycleRule
+	(*LifecycleTransition)(nil),           // 15: paladin.admin.v1.LifecycleTransition
+	(*LifecycleExpiration)(nil),           // 16: paladin.admin.v1.LifecycleExpiration
+	(*LifecycleNoncurrentExpiration)(nil), // 17: paladin.admin.v1.LifecycleNoncurrentExpiration
+	(*ObjectLockConfig)(nil),              // 18: paladin.admin.v1.ObjectLockConfig
+	(*BucketVersioning)(nil),              // 19: paladin.admin.v1.BucketVersioning
+	(*BucketReplication)(nil),             // 20: paladin.admin.v1.BucketReplication
+	(*Tenant)(nil),                        // 21: paladin.admin.v1.Tenant
+	(*Collection)(nil),                    // 22: paladin.admin.v1.Collection
+	(*CollectionUsage)(nil),               // 23: paladin.admin.v1.CollectionUsage
+	(*Quota)(nil),                         // 24: paladin.admin.v1.Quota
+	(*QuotaUsage)(nil),                    // 25: paladin.admin.v1.QuotaUsage
+	(*AuditLogEntry)(nil),                 // 26: paladin.admin.v1.AuditLogEntry
+	(*EventSubscription)(nil),             // 27: paladin.admin.v1.EventSubscription
+	(*EventSink)(nil),                     // 28: paladin.admin.v1.EventSink
+	(*HttpSink)(nil),                      // 29: paladin.admin.v1.HttpSink
+	(*KafkaSink)(nil),                     // 30: paladin.admin.v1.KafkaSink
+	(*SqsSink)(nil),                       // 31: paladin.admin.v1.SqsSink
+	(*RabbitMqSink)(nil),                  // 32: paladin.admin.v1.RabbitMqSink
+	(*NatsSink)(nil),                      // 33: paladin.admin.v1.NatsSink
+	nil,                                   // 34: paladin.admin.v1.Bucket.LabelsEntry
+	nil,                                   // 35: paladin.admin.v1.Tenant.LabelsEntry
+	(*timestamppb.Timestamp)(nil),         // 36: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),           // 37: google.protobuf.Duration
+	(v1.ChecksumAlgorithm)(0),             // 38: paladin.common.v1.ChecksumAlgorithm
+	(v1.ObjectLockMode)(0),                // 39: paladin.common.v1.ObjectLockMode
 	(v1.CompletionMode)(0),                // 40: paladin.common.v1.CompletionMode
 }
 var file_paladin_admin_v1_types_proto_depIdxs = []int32{
 	3,  // 0: paladin.admin.v1.StorageBackend.kind:type_name -> paladin.admin.v1.StorageKind
-	11, // 1: paladin.admin.v1.StorageBackend.sse:type_name -> paladin.admin.v1.ServerSideEncryption
-	12, // 2: paladin.admin.v1.StorageBackend.events:type_name -> paladin.admin.v1.EventSourceConfig
-	37, // 3: paladin.admin.v1.StorageBackend.created_at:type_name -> google.protobuf.Timestamp
-	37, // 4: paladin.admin.v1.StorageBackend.updated_at:type_name -> google.protobuf.Timestamp
-	37, // 5: paladin.admin.v1.StorageBackend.previous_credentials_valid_until:type_name -> google.protobuf.Timestamp
-	37, // 6: paladin.admin.v1.StorageBackend.health_checked_at:type_name -> google.protobuf.Timestamp
-	10, // 7: paladin.admin.v1.StorageBackend.features:type_name -> paladin.admin.v1.StorageFeatureSupport
+	10, // 1: paladin.admin.v1.StorageBackend.sse:type_name -> paladin.admin.v1.ServerSideEncryption
+	11, // 2: paladin.admin.v1.StorageBackend.events:type_name -> paladin.admin.v1.EventSourceConfig
+	36, // 3: paladin.admin.v1.StorageBackend.created_at:type_name -> google.protobuf.Timestamp
+	36, // 4: paladin.admin.v1.StorageBackend.updated_at:type_name -> google.protobuf.Timestamp
+	36, // 5: paladin.admin.v1.StorageBackend.previous_credentials_valid_until:type_name -> google.protobuf.Timestamp
+	36, // 6: paladin.admin.v1.StorageBackend.health_checked_at:type_name -> google.protobuf.Timestamp
+	9,  // 7: paladin.admin.v1.StorageBackend.features:type_name -> paladin.admin.v1.StorageFeatureSupport
 	2,  // 8: paladin.admin.v1.StorageBackend.compatibility:type_name -> paladin.admin.v1.StorageCompatibility
 	0,  // 9: paladin.admin.v1.StorageFeatureSupport.feature:type_name -> paladin.admin.v1.StorageFeature
 	1,  // 10: paladin.admin.v1.StorageFeatureSupport.support:type_name -> paladin.admin.v1.FeatureSupport
-	37, // 11: paladin.admin.v1.StorageFeatureSupport.checked_at:type_name -> google.protobuf.Timestamp
+	36, // 11: paladin.admin.v1.StorageFeatureSupport.checked_at:type_name -> google.protobuf.Timestamp
 	4,  // 12: paladin.admin.v1.ServerSideEncryption.type:type_name -> paladin.admin.v1.SseType
 	5,  // 13: paladin.admin.v1.EventSourceConfig.target:type_name -> paladin.admin.v1.EventTarget
-	38, // 14: paladin.admin.v1.EventSourceConfig.poll_interval:type_name -> google.protobuf.Duration
-	14, // 15: paladin.admin.v1.Bucket.constraints:type_name -> paladin.admin.v1.BucketConstraints
-	15, // 16: paladin.admin.v1.Bucket.lifecycle_rules:type_name -> paladin.admin.v1.LifecycleRule
-	19, // 17: paladin.admin.v1.Bucket.object_lock:type_name -> paladin.admin.v1.ObjectLockConfig
-	20, // 18: paladin.admin.v1.Bucket.versioning:type_name -> paladin.admin.v1.BucketVersioning
-	21, // 19: paladin.admin.v1.Bucket.replication:type_name -> paladin.admin.v1.BucketReplication
-	35, // 20: paladin.admin.v1.Bucket.labels:type_name -> paladin.admin.v1.Bucket.LabelsEntry
-	37, // 21: paladin.admin.v1.Bucket.created_at:type_name -> google.protobuf.Timestamp
-	37, // 22: paladin.admin.v1.Bucket.updated_at:type_name -> google.protobuf.Timestamp
-	38, // 23: paladin.admin.v1.BucketConstraints.max_presign_put_ttl:type_name -> google.protobuf.Duration
-	38, // 24: paladin.admin.v1.BucketConstraints.max_presign_get_ttl:type_name -> google.protobuf.Duration
-	39, // 25: paladin.admin.v1.BucketConstraints.required_checksum_algorithm:type_name -> paladin.common.v1.ChecksumAlgorithm
-	16, // 26: paladin.admin.v1.LifecycleRule.transition:type_name -> paladin.admin.v1.LifecycleTransition
-	17, // 27: paladin.admin.v1.LifecycleRule.expiration:type_name -> paladin.admin.v1.LifecycleExpiration
-	18, // 28: paladin.admin.v1.LifecycleRule.noncurrent_expiration:type_name -> paladin.admin.v1.LifecycleNoncurrentExpiration
-	38, // 29: paladin.admin.v1.LifecycleTransition.after:type_name -> google.protobuf.Duration
-	38, // 30: paladin.admin.v1.LifecycleExpiration.after:type_name -> google.protobuf.Duration
-	38, // 31: paladin.admin.v1.LifecycleNoncurrentExpiration.after:type_name -> google.protobuf.Duration
-	6,  // 32: paladin.admin.v1.ObjectLockConfig.default_mode:type_name -> paladin.admin.v1.ObjectLockMode
-	38, // 33: paladin.admin.v1.ObjectLockConfig.default_retention:type_name -> google.protobuf.Duration
-	36, // 34: paladin.admin.v1.Tenant.labels:type_name -> paladin.admin.v1.Tenant.LabelsEntry
-	37, // 35: paladin.admin.v1.Tenant.created_at:type_name -> google.protobuf.Timestamp
-	37, // 36: paladin.admin.v1.Tenant.updated_at:type_name -> google.protobuf.Timestamp
-	37, // 37: paladin.admin.v1.Tenant.deleted_at:type_name -> google.protobuf.Timestamp
-	37, // 38: paladin.admin.v1.Tenant.purge_eligible_at:type_name -> google.protobuf.Timestamp
+	37, // 14: paladin.admin.v1.EventSourceConfig.poll_interval:type_name -> google.protobuf.Duration
+	13, // 15: paladin.admin.v1.Bucket.constraints:type_name -> paladin.admin.v1.BucketConstraints
+	14, // 16: paladin.admin.v1.Bucket.lifecycle_rules:type_name -> paladin.admin.v1.LifecycleRule
+	18, // 17: paladin.admin.v1.Bucket.object_lock:type_name -> paladin.admin.v1.ObjectLockConfig
+	19, // 18: paladin.admin.v1.Bucket.versioning:type_name -> paladin.admin.v1.BucketVersioning
+	20, // 19: paladin.admin.v1.Bucket.replication:type_name -> paladin.admin.v1.BucketReplication
+	34, // 20: paladin.admin.v1.Bucket.labels:type_name -> paladin.admin.v1.Bucket.LabelsEntry
+	36, // 21: paladin.admin.v1.Bucket.created_at:type_name -> google.protobuf.Timestamp
+	36, // 22: paladin.admin.v1.Bucket.updated_at:type_name -> google.protobuf.Timestamp
+	37, // 23: paladin.admin.v1.BucketConstraints.max_presign_put_ttl:type_name -> google.protobuf.Duration
+	37, // 24: paladin.admin.v1.BucketConstraints.max_presign_get_ttl:type_name -> google.protobuf.Duration
+	38, // 25: paladin.admin.v1.BucketConstraints.required_checksum_algorithm:type_name -> paladin.common.v1.ChecksumAlgorithm
+	15, // 26: paladin.admin.v1.LifecycleRule.transition:type_name -> paladin.admin.v1.LifecycleTransition
+	16, // 27: paladin.admin.v1.LifecycleRule.expiration:type_name -> paladin.admin.v1.LifecycleExpiration
+	17, // 28: paladin.admin.v1.LifecycleRule.noncurrent_expiration:type_name -> paladin.admin.v1.LifecycleNoncurrentExpiration
+	37, // 29: paladin.admin.v1.LifecycleTransition.after:type_name -> google.protobuf.Duration
+	37, // 30: paladin.admin.v1.LifecycleExpiration.after:type_name -> google.protobuf.Duration
+	37, // 31: paladin.admin.v1.LifecycleNoncurrentExpiration.after:type_name -> google.protobuf.Duration
+	39, // 32: paladin.admin.v1.ObjectLockConfig.default_mode:type_name -> paladin.common.v1.ObjectLockMode
+	37, // 33: paladin.admin.v1.ObjectLockConfig.default_retention:type_name -> google.protobuf.Duration
+	35, // 34: paladin.admin.v1.Tenant.labels:type_name -> paladin.admin.v1.Tenant.LabelsEntry
+	36, // 35: paladin.admin.v1.Tenant.created_at:type_name -> google.protobuf.Timestamp
+	36, // 36: paladin.admin.v1.Tenant.updated_at:type_name -> google.protobuf.Timestamp
+	36, // 37: paladin.admin.v1.Tenant.deleted_at:type_name -> google.protobuf.Timestamp
+	36, // 38: paladin.admin.v1.Tenant.purge_eligible_at:type_name -> google.protobuf.Timestamp
 	40, // 39: paladin.admin.v1.Collection.completion_mode:type_name -> paladin.common.v1.CompletionMode
-	14, // 40: paladin.admin.v1.Collection.constraints:type_name -> paladin.admin.v1.BucketConstraints
-	37, // 41: paladin.admin.v1.Collection.created_at:type_name -> google.protobuf.Timestamp
-	37, // 42: paladin.admin.v1.Collection.updated_at:type_name -> google.protobuf.Timestamp
-	7,  // 43: paladin.admin.v1.Collection.access:type_name -> paladin.admin.v1.CollectionAccess
-	24, // 44: paladin.admin.v1.Collection.usage:type_name -> paladin.admin.v1.CollectionUsage
-	37, // 45: paladin.admin.v1.CollectionUsage.last_committed_at:type_name -> google.protobuf.Timestamp
-	26, // 46: paladin.admin.v1.Quota.usage:type_name -> paladin.admin.v1.QuotaUsage
-	37, // 47: paladin.admin.v1.Quota.updated_at:type_name -> google.protobuf.Timestamp
-	37, // 48: paladin.admin.v1.QuotaUsage.last_reset_at:type_name -> google.protobuf.Timestamp
-	37, // 49: paladin.admin.v1.AuditLogEntry.at:type_name -> google.protobuf.Timestamp
-	29, // 50: paladin.admin.v1.EventSubscription.sink:type_name -> paladin.admin.v1.EventSink
-	37, // 51: paladin.admin.v1.EventSubscription.created_at:type_name -> google.protobuf.Timestamp
-	37, // 52: paladin.admin.v1.EventSubscription.updated_at:type_name -> google.protobuf.Timestamp
-	30, // 53: paladin.admin.v1.EventSink.http:type_name -> paladin.admin.v1.HttpSink
-	31, // 54: paladin.admin.v1.EventSink.kafka:type_name -> paladin.admin.v1.KafkaSink
-	32, // 55: paladin.admin.v1.EventSink.sqs:type_name -> paladin.admin.v1.SqsSink
-	34, // 56: paladin.admin.v1.EventSink.nats:type_name -> paladin.admin.v1.NatsSink
-	33, // 57: paladin.admin.v1.EventSink.rabbitmq:type_name -> paladin.admin.v1.RabbitMqSink
+	13, // 40: paladin.admin.v1.Collection.constraints:type_name -> paladin.admin.v1.BucketConstraints
+	36, // 41: paladin.admin.v1.Collection.created_at:type_name -> google.protobuf.Timestamp
+	36, // 42: paladin.admin.v1.Collection.updated_at:type_name -> google.protobuf.Timestamp
+	6,  // 43: paladin.admin.v1.Collection.access:type_name -> paladin.admin.v1.CollectionAccess
+	23, // 44: paladin.admin.v1.Collection.usage:type_name -> paladin.admin.v1.CollectionUsage
+	36, // 45: paladin.admin.v1.CollectionUsage.last_committed_at:type_name -> google.protobuf.Timestamp
+	25, // 46: paladin.admin.v1.Quota.usage:type_name -> paladin.admin.v1.QuotaUsage
+	36, // 47: paladin.admin.v1.Quota.updated_at:type_name -> google.protobuf.Timestamp
+	36, // 48: paladin.admin.v1.QuotaUsage.last_reset_at:type_name -> google.protobuf.Timestamp
+	36, // 49: paladin.admin.v1.AuditLogEntry.at:type_name -> google.protobuf.Timestamp
+	28, // 50: paladin.admin.v1.EventSubscription.sink:type_name -> paladin.admin.v1.EventSink
+	36, // 51: paladin.admin.v1.EventSubscription.created_at:type_name -> google.protobuf.Timestamp
+	36, // 52: paladin.admin.v1.EventSubscription.updated_at:type_name -> google.protobuf.Timestamp
+	29, // 53: paladin.admin.v1.EventSink.http:type_name -> paladin.admin.v1.HttpSink
+	30, // 54: paladin.admin.v1.EventSink.kafka:type_name -> paladin.admin.v1.KafkaSink
+	31, // 55: paladin.admin.v1.EventSink.sqs:type_name -> paladin.admin.v1.SqsSink
+	33, // 56: paladin.admin.v1.EventSink.nats:type_name -> paladin.admin.v1.NatsSink
+	32, // 57: paladin.admin.v1.EventSink.rabbitmq:type_name -> paladin.admin.v1.RabbitMqSink
 	58, // [58:58] is the sub-list for method output_type
 	58, // [58:58] is the sub-list for method input_type
 	58, // [58:58] is the sub-list for extension type_name
@@ -3827,7 +3774,7 @@ func file_paladin_admin_v1_types_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_paladin_admin_v1_types_proto_rawDesc), len(file_paladin_admin_v1_types_proto_rawDesc)),
-			NumEnums:      8,
+			NumEnums:      7,
 			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   0,

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@/test/utils";
 import userEvent from "@testing-library/user-event";
 
+import { ObjectLockMode } from "@/gen/paladin/common/v1/resource_pb";
 import { ObjectState } from "@/gen/paladin/data/v1/types_pb";
 import type { Object$ } from "@/gen/paladin/data/v1/types_pb";
 import {
@@ -17,7 +18,7 @@ vi.mock("next/navigation", async (importOriginal) => ({
 }));
 vi.mock("@/hooks/useObjectLock", () => ({
   useObjectLock: () => ({
-    lock: { mode: "GOVERNANCE", legalHold: false },
+    lock: { mode: ObjectLockMode.GOVERNANCE, legalHold: false },
     isLoading: false,
     error: null,
     setRetention: vi.fn(),

@@ -18,7 +18,7 @@ func TestAuditSkipsReadsAndSessionOperations(t *testing.T) {
 		skip bool
 	}{
 		"a read the contract declares, named like a verb": {
-			connect.Spec{Procedure: "/paladin.admin.v1.TenantBudgetService/Summarize", IdempotencyLevel: connect.IdempotencyNoSideEffects}, true},
+			connect.Spec{Procedure: "/paladin.admin.v1.TenantBudgetService/SummarizeTenantBudgets", IdempotencyLevel: connect.IdempotencyNoSideEffects}, true},
 		"an export the contract declares": {
 			connect.Spec{Procedure: "/paladin.admin.v1.AuditService/ExportAuditLog", IdempotencyLevel: connect.IdempotencyNoSideEffects}, true},
 		"a read declaring nothing, named like one": {
@@ -28,7 +28,7 @@ func TestAuditSkipsReadsAndSessionOperations(t *testing.T) {
 		"login": {
 			connect.Spec{Procedure: "/paladin.iam.v1.AuthService/Login"}, true},
 		"an idempotent mutation": {
-			connect.Spec{Procedure: "/paladin.admin.v1.CapabilityService/Revoke", IdempotencyLevel: connect.IdempotencyIdempotent}, false},
+			connect.Spec{Procedure: "/paladin.admin.v1.CapabilityService/RevokeCapability", IdempotencyLevel: connect.IdempotencyIdempotent}, false},
 		"a mutation declaring nothing": {
 			connect.Spec{Procedure: "/paladin.admin.v1.TenantService/CreateTenant"}, false},
 		"a mutation whose name merely contains a read verb": {
@@ -53,7 +53,6 @@ func TestAuditSkipsURLIssuingDataPlaneCalls(t *testing.T) {
 	a := &auditInterceptor{}
 	for procedure, skip := range map[string]bool{
 		paladindatav1connect.ObjectServiceDownloadObjectProcedure:                   true,
-		paladindatav1connect.PresignServicePresignDownloadProcedure:                 true,
 		paladindatav1connect.MultipartUploadServicePresignPartProcedure:             true,
 		paladindatav1connect.PresignServiceRegenerateUploadUrlProcedure:             false,
 		paladindatav1connect.ObjectServiceUploadObjectProcedure:                     false,

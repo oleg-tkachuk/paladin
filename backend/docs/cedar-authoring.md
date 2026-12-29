@@ -142,7 +142,7 @@ from `ManageBucket` and `ManageCollection`, so holding those is not enough to
 publish ([ADR-0027](../../docs/adr/0027-public-collections.md)).
 `ManageOAuthClient` (deleting an OAuth client) is also held to
 `platform.admin` by the handler.
-`DelegateCapability` is the exception to "the caller's own": `Delegate` asks
+`DelegateCapability` is the exception to "the caller's own": it asks
 it with the presented capability as the principal (`kind` `capability`, no
 roles) and that capability's tenant as the resource, whatever else the request
 authenticates as. A tenant `forbid` on it stops delegation in that tenant:

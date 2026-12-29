@@ -652,7 +652,7 @@ export interface SeededCapability {
 }
 
 /**
- * Issue a capability token via CapabilityService.Issue. Minimal
+ * Issue a capability token via CapabilityService.IssueCapability. Minimal
  * caveats — single op `get`, empty prefixes, a finite request limit and
  * no budget limit.
  * The actual caveat shape doesn't matter for US4's tests; we
@@ -679,7 +679,7 @@ export async function seedCapability(opts: {
   const client = capabilityAdminClient({
     idempotencyKey: opts.idempotencyKey,
   });
-  const res = await client.issue({
+  const res = await client.issueCapability({
     subject: {
       kind: PrincipalKind.AGENT,
       tenantId: opts.tenantId,
@@ -1192,13 +1192,13 @@ export async function clearTenantDefaultBinding(
  */
 export async function revokeM2MToken(name: string): Promise<void> {
   const client = createClient(APITokenService, adminTransport());
-  await client.revoke({ name });
+  await client.revokeAPIToken({ name });
 }
 
 export async function m2mTokensOf(tenantId: string): Promise<
   {
     // The RESOURCE name — tenants/{t}/apiTokens/{id} — which is what Revoke
-    // and GetUsage take. A bare id no longer addresses a token: it carries no
+    // and GetAPITokenUsage take. A bare id no longer addresses a token: it carries no
     // tenant, so it cannot be scoped past row-level security.
     name: string;
     displayName: string;
@@ -1214,14 +1214,13 @@ export async function m2mTokensOf(tenantId: string): Promise<
   const tokens = [];
   let pageToken = "";
   do {
-    const res = await client.list({
+    const res = await client.listAPITokens({
       parent: `tenants/${tenantId}`,
       includeRevoked: true,
-      pageSize: 200,
-      pageToken,
+      page: { pageSize: 200, pageToken },
     });
     tokens.push(...res.apiTokens);
-    pageToken = res.nextPageToken;
+    pageToken = res.page?.nextPageToken ?? "";
   } while (pageToken);
   return tokens.map((t) => ({
     name: t.name,
@@ -1549,7 +1548,7 @@ export async function tenantBudget(tenantId: string): Promise<{
 } | null> {
   const client = createClient(TenantBudgetService, adminTransport());
   try {
-    const res = await client.get({ tenantId });
+    const res = await client.getTenantBudget({ tenantId });
     const ceiling = res.budget?.budgetCeiling;
     return {
       maxBudgetAmount:
@@ -1953,7 +1952,7 @@ export async function setTenantBudget(args: {
     throw new Error(`setTenantBudget: ${args.maxBudgetAmount} is not a budget`);
   }
   const client = createClient(TenantBudgetService, adminTransport());
-  const res = await client.set({
+  const res = await client.setTenantBudget({
     tenantId: args.tenantId,
     budgetCeiling: { case: "maxBudget", value: maxBudget },
     resetSpend: args.resetSpend ?? false,

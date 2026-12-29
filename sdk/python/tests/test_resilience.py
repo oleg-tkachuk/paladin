@@ -360,15 +360,16 @@ NOW_RFC3339 = "2027-01-15T08:00:00Z"
     ("expires", "usable"),
     [
         ("", True),
-        ("not a time", True),
         ("2027-01-15T08:00:00Z", False),
         ("2027-01-15T08:00:29Z", False),
         ("2027-01-15T08:00:31Z", True),
     ],
-    ids=["no expiry", "unreadable", "expired", "inside the skew", "past the skew"],
+    ids=["no expiry", "expired", "inside the skew", "past the skew"],
 )
 def test_a_url_near_its_expiry_is_not_sent(expires: str, usable: bool) -> None:
-    signed = resource_pb2.PresignedUrl(url="http://x", expires_at_rfc3339=expires)
+    signed = resource_pb2.PresignedUrl(url="http://x")
+    if expires:
+        signed.expires_at.FromJsonString(expires)
     assert _retry.usable(signed, NOW) is usable
 
 

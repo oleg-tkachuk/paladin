@@ -25,12 +25,15 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// CapabilityServiceIssueProcedure is the procedure name of the CapabilityService's Issue RPC.
-	CapabilityServiceIssueProcedure = "/paladin.admin.v1.CapabilityService/Issue"
-	// CapabilityServiceDelegateProcedure is the procedure name of the CapabilityService's Delegate RPC.
-	CapabilityServiceDelegateProcedure = "/paladin.admin.v1.CapabilityService/Delegate"
-	// CapabilityServiceRevokeProcedure is the procedure name of the CapabilityService's Revoke RPC.
-	CapabilityServiceRevokeProcedure = "/paladin.admin.v1.CapabilityService/Revoke"
+	// CapabilityServiceIssueCapabilityProcedure is the procedure name of the CapabilityService's
+	// IssueCapability RPC.
+	CapabilityServiceIssueCapabilityProcedure = "/paladin.admin.v1.CapabilityService/IssueCapability"
+	// CapabilityServiceDelegateCapabilityProcedure is the procedure name of the CapabilityService's
+	// DelegateCapability RPC.
+	CapabilityServiceDelegateCapabilityProcedure = "/paladin.admin.v1.CapabilityService/DelegateCapability"
+	// CapabilityServiceRevokeCapabilityProcedure is the procedure name of the CapabilityService's
+	// RevokeCapability RPC.
+	CapabilityServiceRevokeCapabilityProcedure = "/paladin.admin.v1.CapabilityService/RevokeCapability"
 	// CapabilityServiceRevokeRunProcedure is the procedure name of the CapabilityService's RevokeRun
 	// RPC.
 	CapabilityServiceRevokeRunProcedure = "/paladin.admin.v1.CapabilityService/RevokeRun"
@@ -40,14 +43,18 @@ const (
 	// CapabilityServiceGetBiscuitUsageProcedure is the procedure name of the CapabilityService's
 	// GetBiscuitUsage RPC.
 	CapabilityServiceGetBiscuitUsageProcedure = "/paladin.admin.v1.CapabilityService/GetBiscuitUsage"
-	// CapabilityServiceGetProcedure is the procedure name of the CapabilityService's Get RPC.
-	CapabilityServiceGetProcedure = "/paladin.admin.v1.CapabilityService/Get"
-	// CapabilityServiceListProcedure is the procedure name of the CapabilityService's List RPC.
-	CapabilityServiceListProcedure = "/paladin.admin.v1.CapabilityService/List"
-	// CapabilityServiceGetUsageProcedure is the procedure name of the CapabilityService's GetUsage RPC.
-	CapabilityServiceGetUsageProcedure = "/paladin.admin.v1.CapabilityService/GetUsage"
-	// CapabilityServiceLeaseProcedure is the procedure name of the CapabilityService's Lease RPC.
-	CapabilityServiceLeaseProcedure = "/paladin.admin.v1.CapabilityService/Lease"
+	// CapabilityServiceGetCapabilityProcedure is the procedure name of the CapabilityService's
+	// GetCapability RPC.
+	CapabilityServiceGetCapabilityProcedure = "/paladin.admin.v1.CapabilityService/GetCapability"
+	// CapabilityServiceListCapabilitiesProcedure is the procedure name of the CapabilityService's
+	// ListCapabilities RPC.
+	CapabilityServiceListCapabilitiesProcedure = "/paladin.admin.v1.CapabilityService/ListCapabilities"
+	// CapabilityServiceGetCapabilityUsageProcedure is the procedure name of the CapabilityService's
+	// GetCapabilityUsage RPC.
+	CapabilityServiceGetCapabilityUsageProcedure = "/paladin.admin.v1.CapabilityService/GetCapabilityUsage"
+	// CapabilityServiceLeaseCapabilityProcedure is the procedure name of the CapabilityService's
+	// LeaseCapability RPC.
+	CapabilityServiceLeaseCapabilityProcedure = "/paladin.admin.v1.CapabilityService/LeaseCapability"
 	// CapabilityServiceGetLeaseProcedure is the procedure name of the CapabilityService's GetLease RPC.
 	CapabilityServiceGetLeaseProcedure = "/paladin.admin.v1.CapabilityService/GetLease"
 	// CapabilityServiceSettleLeaseProcedure is the procedure name of the CapabilityService's
@@ -56,31 +63,31 @@ const (
 	// CapabilityServiceListOperationGrantsProcedure is the procedure name of the CapabilityService's
 	// ListOperationGrants RPC.
 	CapabilityServiceListOperationGrantsProcedure = "/paladin.admin.v1.CapabilityService/ListOperationGrants"
-	// CapabilityServiceGetDefaultsProcedure is the procedure name of the CapabilityService's
-	// GetDefaults RPC.
-	CapabilityServiceGetDefaultsProcedure = "/paladin.admin.v1.CapabilityService/GetDefaults"
+	// CapabilityServiceGetCapabilityDefaultsProcedure is the procedure name of the CapabilityService's
+	// GetCapabilityDefaults RPC.
+	CapabilityServiceGetCapabilityDefaultsProcedure = "/paladin.admin.v1.CapabilityService/GetCapabilityDefaults"
 )
 
 var (
-	capabilityServiceIssueSpec = sync.OnceValue(func() connect.Spec {
+	capabilityServiceIssueCapabilitySpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_paladin_admin_v1_capability_service_proto.Services().ByName("CapabilityService").Methods().ByName("Issue"),
-			Procedure:  CapabilityServiceIssueProcedure,
+			Schema:     v1.File_paladin_admin_v1_capability_service_proto.Services().ByName("CapabilityService").Methods().ByName("IssueCapability"),
+			Procedure:  CapabilityServiceIssueCapabilityProcedure,
 		}
 	})
-	capabilityServiceDelegateSpec = sync.OnceValue(func() connect.Spec {
+	capabilityServiceDelegateCapabilitySpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_paladin_admin_v1_capability_service_proto.Services().ByName("CapabilityService").Methods().ByName("Delegate"),
-			Procedure:  CapabilityServiceDelegateProcedure,
+			Schema:     v1.File_paladin_admin_v1_capability_service_proto.Services().ByName("CapabilityService").Methods().ByName("DelegateCapability"),
+			Procedure:  CapabilityServiceDelegateCapabilityProcedure,
 		}
 	})
-	capabilityServiceRevokeSpec = sync.OnceValue(func() connect.Spec {
+	capabilityServiceRevokeCapabilitySpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
-			Schema:           v1.File_paladin_admin_v1_capability_service_proto.Services().ByName("CapabilityService").Methods().ByName("Revoke"),
-			Procedure:        CapabilityServiceRevokeProcedure,
+			Schema:           v1.File_paladin_admin_v1_capability_service_proto.Services().ByName("CapabilityService").Methods().ByName("RevokeCapability"),
+			Procedure:        CapabilityServiceRevokeCapabilityProcedure,
 			IdempotencyLevel: connect.IdempotencyIdempotent,
 		}
 	})
@@ -108,35 +115,35 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
-	capabilityServiceGetSpec = sync.OnceValue(func() connect.Spec {
+	capabilityServiceGetCapabilitySpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
-			Schema:           v1.File_paladin_admin_v1_capability_service_proto.Services().ByName("CapabilityService").Methods().ByName("Get"),
-			Procedure:        CapabilityServiceGetProcedure,
+			Schema:           v1.File_paladin_admin_v1_capability_service_proto.Services().ByName("CapabilityService").Methods().ByName("GetCapability"),
+			Procedure:        CapabilityServiceGetCapabilityProcedure,
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
-	capabilityServiceListSpec = sync.OnceValue(func() connect.Spec {
+	capabilityServiceListCapabilitiesSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
-			Schema:           v1.File_paladin_admin_v1_capability_service_proto.Services().ByName("CapabilityService").Methods().ByName("List"),
-			Procedure:        CapabilityServiceListProcedure,
+			Schema:           v1.File_paladin_admin_v1_capability_service_proto.Services().ByName("CapabilityService").Methods().ByName("ListCapabilities"),
+			Procedure:        CapabilityServiceListCapabilitiesProcedure,
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
-	capabilityServiceGetUsageSpec = sync.OnceValue(func() connect.Spec {
+	capabilityServiceGetCapabilityUsageSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
-			Schema:           v1.File_paladin_admin_v1_capability_service_proto.Services().ByName("CapabilityService").Methods().ByName("GetUsage"),
-			Procedure:        CapabilityServiceGetUsageProcedure,
+			Schema:           v1.File_paladin_admin_v1_capability_service_proto.Services().ByName("CapabilityService").Methods().ByName("GetCapabilityUsage"),
+			Procedure:        CapabilityServiceGetCapabilityUsageProcedure,
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
-	capabilityServiceLeaseSpec = sync.OnceValue(func() connect.Spec {
+	capabilityServiceLeaseCapabilitySpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_paladin_admin_v1_capability_service_proto.Services().ByName("CapabilityService").Methods().ByName("Lease"),
-			Procedure:  CapabilityServiceLeaseProcedure,
+			Schema:     v1.File_paladin_admin_v1_capability_service_proto.Services().ByName("CapabilityService").Methods().ByName("LeaseCapability"),
+			Procedure:  CapabilityServiceLeaseCapabilityProcedure,
 		}
 	})
 	capabilityServiceGetLeaseSpec = sync.OnceValue(func() connect.Spec {
@@ -162,11 +169,11 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
-	capabilityServiceGetDefaultsSpec = sync.OnceValue(func() connect.Spec {
+	capabilityServiceGetCapabilityDefaultsSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
-			Schema:           v1.File_paladin_admin_v1_capability_service_proto.Services().ByName("CapabilityService").Methods().ByName("GetDefaults"),
-			Procedure:        CapabilityServiceGetDefaultsProcedure,
+			Schema:           v1.File_paladin_admin_v1_capability_service_proto.Services().ByName("CapabilityService").Methods().ByName("GetCapabilityDefaults"),
+			Procedure:        CapabilityServiceGetCapabilityDefaultsProcedure,
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
@@ -174,7 +181,7 @@ var (
 
 // CapabilityServiceClient is a client for the paladin.admin.v1.CapabilityService service.
 type CapabilityServiceClient interface {
-	// Issue mints a top-level capability for a principal. Caller is
+	// IssueCapability mints a top-level capability for a principal. Caller is
 	// platform-admin or a delegating service. Returns the typed
 	// capability metadata plus the compact JWT in `token`.
 	//
@@ -183,49 +190,50 @@ type CapabilityServiceClient interface {
 	// FAILED_PRECONDITION with reason TENANT_ALREADY_DELETED when it is in the
 	// trash; INTERNAL when the store or the signer fails — a request worth
 	// retrying, not a bad one.
-	Issue(context.Context, *v1.CapabilityServiceIssueRequest) (*v1.CapabilityServiceIssueResponse, error)
-	// Delegate issues a strictly-narrower child capability under a
+	IssueCapability(context.Context, *v1.IssueCapabilityRequest) (*v1.IssueCapabilityResponse, error)
+	// DelegateCapability issues a strictly-narrower child capability under a
 	// parent the caller already holds. Narrowing is enforced at issuance:
 	// widening attempts fail before any token is emitted.
 	//
-	// Errors as Issue's, plus PERMISSION_DENIED for a child wider than its
-	// parent and FAILED_PRECONDITION for a parent revoked or expired.
-	Delegate(context.Context, *v1.CapabilityServiceDelegateRequest) (*v1.CapabilityServiceIssueResponse, error)
-	// Revoke adds the supplied capability ID to the revocation list.
+	// Errors as IssueCapability's, plus PERMISSION_DENIED for a child wider
+	// than its parent and FAILED_PRECONDITION for a parent revoked or expired.
+	DelegateCapability(context.Context, *v1.DelegateCapabilityRequest) (*v1.IssueCapabilityResponse, error)
+	// RevokeCapability adds the supplied capability ID to the revocation list.
 	// CascadeChildren=true revokes every descendant in the delegation
 	// tree. Idempotent — re-revoking a revoked capability is a no-op, and the
 	// response says so, with the entry that stands.
-	Revoke(context.Context, *v1.CapabilityServiceRevokeRequest) (*v1.CapabilityServiceRevokeResponse, error)
+	RevokeCapability(context.Context, *v1.RevokeCapabilityRequest) (*v1.RevokeCapabilityResponse, error)
 	// RevokeRun revokes every capability of one agent run in a tenant — the
 	// run's own, and through them those delegated from them — and releases
 	// their holds at once: an agent gone wrong stopped in one call. Idempotent;
 	// a repeat revokes nothing and reports none.
-	RevokeRun(context.Context, *v1.CapabilityServiceRevokeRunRequest) (*v1.CapabilityServiceRevokeRunResponse, error)
+	RevokeRun(context.Context, *v1.RevokeRunRequest) (*v1.RevokeRunResponse, error)
 	// RevokeBiscuit revokes one copy of a capability's Biscuit: the copy
 	// `token` is, and every copy attenuated from it. The capability, the copy
 	// it was attenuated from and its other copies keep working; revoke the
 	// capability to stop them all. Idempotent.
-	RevokeBiscuit(context.Context, *v1.CapabilityServiceRevokeBiscuitRequest) (*v1.CapabilityServiceRevokeBiscuitResponse, error)
+	RevokeBiscuit(context.Context, *v1.RevokeBiscuitRequest) (*v1.RevokeBiscuitResponse, error)
 	// GetBiscuitUsage returns the limits in force on one copy of a
 	// capability's Biscuit — its own and those of the copies it was attenuated
 	// from — with what has been counted against each. A copy gets limits only
 	// by attenuation; one under none returns no copies.
-	GetBiscuitUsage(context.Context, *v1.CapabilityServiceGetBiscuitUsageRequest) (*v1.CapabilityServiceGetBiscuitUsageResponse, error)
-	// Get returns one capability as it is on record: the capability with its
-	// disposition, who asked for it, and its own revocation if it has one.
-	// NOT_FOUND when no capability has the id, or the caller cannot see it.
-	Get(context.Context, *v1.CapabilityServiceGetRequest) (*v1.CapabilityServiceGetResponse, error)
-	// List pages through a tenant's capabilities, each with its disposition:
-	// every one of them, or those of a principal kind, a subject and the
-	// dispositions asked for. Cursor-paginated. With no tenant_id it pages
-	// every tenant's in one order, for a caller spanning tenants.
-	List(context.Context, *v1.CapabilityServiceListRequest) (*v1.CapabilityServiceListResponse, error)
-	// GetUsage returns the runtime counters for a capability:
+	GetBiscuitUsage(context.Context, *v1.GetBiscuitUsageRequest) (*v1.GetBiscuitUsageResponse, error)
+	// GetCapability returns one capability as it is on record: the capability
+	// with its disposition, who asked for it, and its own revocation if it has
+	// one. NOT_FOUND when no capability has the id, or the caller cannot see
+	// it.
+	GetCapability(context.Context, *v1.GetCapabilityRequest) (*v1.GetCapabilityResponse, error)
+	// ListCapabilities pages through a tenant's capabilities, each with its
+	// disposition: every one of them, or those of a principal kind, a subject
+	// and the dispositions asked for. Cursor-paginated. With no tenant_id it
+	// pages every tenant's in one order, for a caller spanning tenants.
+	ListCapabilities(context.Context, *v1.ListCapabilitiesRequest) (*v1.ListCapabilitiesResponse, error)
+	// GetCapabilityUsage returns the runtime counters for a capability:
 	// request_count (vs Caveats.max_requests) and spent
 	// (vs Caveats.max_budget). Returns NOT_FOUND when the
 	// capability has never been used (no requests, no charges).
-	GetUsage(context.Context, *v1.CapabilityServiceGetUsageRequest) (*v1.CapabilityServiceGetUsageResponse, error)
-	// Lease holds budget and requests of a capability's chain for it in
+	GetCapabilityUsage(context.Context, *v1.GetCapabilityUsageRequest) (*v1.GetCapabilityUsageResponse, error)
+	// LeaseCapability holds budget and requests of a capability's chain for it in
 	// advance, so its charges and bumps, and those of the capabilities
 	// delegated from it, lock its own counters rather than every ancestor's
 	// and the tenant's. Asked again while the lease is open, it settles that
@@ -233,7 +241,7 @@ type CapabilityServiceClient interface {
 	// opens a new one under a new id, holding what the old one had left plus
 	// this request.
 	//
-	// Gated as Issue, or, for a caller presenting a capability, by that
+	// Gated as IssueCapability, or, for a caller presenting a capability, by that
 	// capability alone: one holding the share op leases for itself or for a
 	// capability delegated from it, as an orchestrator hands its sub-agents
 	// budget. GetLease and SettleLease are gated the same way.
@@ -242,23 +250,23 @@ type CapabilityServiceClient interface {
 	// FAILED_PRECONDITION with limes code lease_nested under an ancestor that
 	// holds a lease, or leasing_disabled while the deployment has leasing off;
 	// INVALID_ARGUMENT for a Biscuit copy, nothing to lease, or another unit.
-	Lease(context.Context, *v1.CapabilityServiceLeaseRequest) (*v1.CapabilityServiceLeaseResponse, error)
+	LeaseCapability(context.Context, *v1.LeaseCapabilityRequest) (*v1.LeaseCapabilityResponse, error)
 	// GetLease returns the lease a capability holds, open or expired and not
 	// yet settled. NOT_FOUND when it holds none.
-	GetLease(context.Context, *v1.CapabilityServiceGetLeaseRequest) (*v1.CapabilityServiceGetLeaseResponse, error)
+	GetLease(context.Context, *v1.GetLeaseRequest) (*v1.GetLeaseResponse, error)
 	// SettleLease ends a capability's lease: what it spent is charged to every
 	// ancestor and the tenant, the rest released. NOT_FOUND when it holds none.
-	SettleLease(context.Context, *v1.CapabilityServiceSettleLeaseRequest) (*v1.CapabilityServiceSettleLeaseResponse, error)
+	SettleLease(context.Context, *v1.SettleLeaseRequest) (*v1.SettleLeaseResponse, error)
 	// ListOperationGrants returns, for each capability operation, what it
 	// unlocks in the capability's own tenant with no tenant policy (ADR-0038),
 	// and on what basis: the built-in policy's actions, a tenant policy, the
 	// operation it is asserted beside, or the caveats alone. The same for every
 	// caller; it reads no tenant.
-	ListOperationGrants(context.Context, *v1.CapabilityServiceListOperationGrantsRequest) (*v1.CapabilityServiceListOperationGrantsResponse, error)
-	// GetDefaults returns what Issue gives a request that leaves a setting
-	// out: the lifetime of one naming no ttl_seconds. The same for every
-	// caller; it reads no tenant.
-	GetDefaults(context.Context, *v1.CapabilityServiceGetDefaultsRequest) (*v1.CapabilityServiceGetDefaultsResponse, error)
+	ListOperationGrants(context.Context, *v1.ListOperationGrantsRequest) (*v1.ListOperationGrantsResponse, error)
+	// GetCapabilityDefaults returns what IssueCapability gives a request that
+	// leaves a setting out: the lifetime of one naming no ttl_seconds. The same
+	// for every caller; it reads no tenant.
+	GetCapabilityDefaults(context.Context, *v1.GetCapabilityDefaultsRequest) (*v1.GetCapabilityDefaultsResponse, error)
 }
 
 // NewCapabilityServiceClient constructs a client for the paladin.admin.v1.CapabilityService
@@ -269,7 +277,7 @@ func NewCapabilityServiceClient(client *connect.Client) CapabilityServiceClient 
 
 // CapabilityServiceHandler is an implementation of the paladin.admin.v1.CapabilityService service.
 type CapabilityServiceHandler interface {
-	// Issue mints a top-level capability for a principal. Caller is
+	// IssueCapability mints a top-level capability for a principal. Caller is
 	// platform-admin or a delegating service. Returns the typed
 	// capability metadata plus the compact JWT in `token`.
 	//
@@ -278,49 +286,50 @@ type CapabilityServiceHandler interface {
 	// FAILED_PRECONDITION with reason TENANT_ALREADY_DELETED when it is in the
 	// trash; INTERNAL when the store or the signer fails — a request worth
 	// retrying, not a bad one.
-	Issue(context.Context, *v1.CapabilityServiceIssueRequest) (*v1.CapabilityServiceIssueResponse, error)
-	// Delegate issues a strictly-narrower child capability under a
+	IssueCapability(context.Context, *v1.IssueCapabilityRequest) (*v1.IssueCapabilityResponse, error)
+	// DelegateCapability issues a strictly-narrower child capability under a
 	// parent the caller already holds. Narrowing is enforced at issuance:
 	// widening attempts fail before any token is emitted.
 	//
-	// Errors as Issue's, plus PERMISSION_DENIED for a child wider than its
-	// parent and FAILED_PRECONDITION for a parent revoked or expired.
-	Delegate(context.Context, *v1.CapabilityServiceDelegateRequest) (*v1.CapabilityServiceIssueResponse, error)
-	// Revoke adds the supplied capability ID to the revocation list.
+	// Errors as IssueCapability's, plus PERMISSION_DENIED for a child wider
+	// than its parent and FAILED_PRECONDITION for a parent revoked or expired.
+	DelegateCapability(context.Context, *v1.DelegateCapabilityRequest) (*v1.IssueCapabilityResponse, error)
+	// RevokeCapability adds the supplied capability ID to the revocation list.
 	// CascadeChildren=true revokes every descendant in the delegation
 	// tree. Idempotent — re-revoking a revoked capability is a no-op, and the
 	// response says so, with the entry that stands.
-	Revoke(context.Context, *v1.CapabilityServiceRevokeRequest) (*v1.CapabilityServiceRevokeResponse, error)
+	RevokeCapability(context.Context, *v1.RevokeCapabilityRequest) (*v1.RevokeCapabilityResponse, error)
 	// RevokeRun revokes every capability of one agent run in a tenant — the
 	// run's own, and through them those delegated from them — and releases
 	// their holds at once: an agent gone wrong stopped in one call. Idempotent;
 	// a repeat revokes nothing and reports none.
-	RevokeRun(context.Context, *v1.CapabilityServiceRevokeRunRequest) (*v1.CapabilityServiceRevokeRunResponse, error)
+	RevokeRun(context.Context, *v1.RevokeRunRequest) (*v1.RevokeRunResponse, error)
 	// RevokeBiscuit revokes one copy of a capability's Biscuit: the copy
 	// `token` is, and every copy attenuated from it. The capability, the copy
 	// it was attenuated from and its other copies keep working; revoke the
 	// capability to stop them all. Idempotent.
-	RevokeBiscuit(context.Context, *v1.CapabilityServiceRevokeBiscuitRequest) (*v1.CapabilityServiceRevokeBiscuitResponse, error)
+	RevokeBiscuit(context.Context, *v1.RevokeBiscuitRequest) (*v1.RevokeBiscuitResponse, error)
 	// GetBiscuitUsage returns the limits in force on one copy of a
 	// capability's Biscuit — its own and those of the copies it was attenuated
 	// from — with what has been counted against each. A copy gets limits only
 	// by attenuation; one under none returns no copies.
-	GetBiscuitUsage(context.Context, *v1.CapabilityServiceGetBiscuitUsageRequest) (*v1.CapabilityServiceGetBiscuitUsageResponse, error)
-	// Get returns one capability as it is on record: the capability with its
-	// disposition, who asked for it, and its own revocation if it has one.
-	// NOT_FOUND when no capability has the id, or the caller cannot see it.
-	Get(context.Context, *v1.CapabilityServiceGetRequest) (*v1.CapabilityServiceGetResponse, error)
-	// List pages through a tenant's capabilities, each with its disposition:
-	// every one of them, or those of a principal kind, a subject and the
-	// dispositions asked for. Cursor-paginated. With no tenant_id it pages
-	// every tenant's in one order, for a caller spanning tenants.
-	List(context.Context, *v1.CapabilityServiceListRequest) (*v1.CapabilityServiceListResponse, error)
-	// GetUsage returns the runtime counters for a capability:
+	GetBiscuitUsage(context.Context, *v1.GetBiscuitUsageRequest) (*v1.GetBiscuitUsageResponse, error)
+	// GetCapability returns one capability as it is on record: the capability
+	// with its disposition, who asked for it, and its own revocation if it has
+	// one. NOT_FOUND when no capability has the id, or the caller cannot see
+	// it.
+	GetCapability(context.Context, *v1.GetCapabilityRequest) (*v1.GetCapabilityResponse, error)
+	// ListCapabilities pages through a tenant's capabilities, each with its
+	// disposition: every one of them, or those of a principal kind, a subject
+	// and the dispositions asked for. Cursor-paginated. With no tenant_id it
+	// pages every tenant's in one order, for a caller spanning tenants.
+	ListCapabilities(context.Context, *v1.ListCapabilitiesRequest) (*v1.ListCapabilitiesResponse, error)
+	// GetCapabilityUsage returns the runtime counters for a capability:
 	// request_count (vs Caveats.max_requests) and spent
 	// (vs Caveats.max_budget). Returns NOT_FOUND when the
 	// capability has never been used (no requests, no charges).
-	GetUsage(context.Context, *v1.CapabilityServiceGetUsageRequest) (*v1.CapabilityServiceGetUsageResponse, error)
-	// Lease holds budget and requests of a capability's chain for it in
+	GetCapabilityUsage(context.Context, *v1.GetCapabilityUsageRequest) (*v1.GetCapabilityUsageResponse, error)
+	// LeaseCapability holds budget and requests of a capability's chain for it in
 	// advance, so its charges and bumps, and those of the capabilities
 	// delegated from it, lock its own counters rather than every ancestor's
 	// and the tenant's. Asked again while the lease is open, it settles that
@@ -328,7 +337,7 @@ type CapabilityServiceHandler interface {
 	// opens a new one under a new id, holding what the old one had left plus
 	// this request.
 	//
-	// Gated as Issue, or, for a caller presenting a capability, by that
+	// Gated as IssueCapability, or, for a caller presenting a capability, by that
 	// capability alone: one holding the share op leases for itself or for a
 	// capability delegated from it, as an orchestrator hands its sub-agents
 	// budget. GetLease and SettleLease are gated the same way.
@@ -337,23 +346,23 @@ type CapabilityServiceHandler interface {
 	// FAILED_PRECONDITION with limes code lease_nested under an ancestor that
 	// holds a lease, or leasing_disabled while the deployment has leasing off;
 	// INVALID_ARGUMENT for a Biscuit copy, nothing to lease, or another unit.
-	Lease(context.Context, *v1.CapabilityServiceLeaseRequest) (*v1.CapabilityServiceLeaseResponse, error)
+	LeaseCapability(context.Context, *v1.LeaseCapabilityRequest) (*v1.LeaseCapabilityResponse, error)
 	// GetLease returns the lease a capability holds, open or expired and not
 	// yet settled. NOT_FOUND when it holds none.
-	GetLease(context.Context, *v1.CapabilityServiceGetLeaseRequest) (*v1.CapabilityServiceGetLeaseResponse, error)
+	GetLease(context.Context, *v1.GetLeaseRequest) (*v1.GetLeaseResponse, error)
 	// SettleLease ends a capability's lease: what it spent is charged to every
 	// ancestor and the tenant, the rest released. NOT_FOUND when it holds none.
-	SettleLease(context.Context, *v1.CapabilityServiceSettleLeaseRequest) (*v1.CapabilityServiceSettleLeaseResponse, error)
+	SettleLease(context.Context, *v1.SettleLeaseRequest) (*v1.SettleLeaseResponse, error)
 	// ListOperationGrants returns, for each capability operation, what it
 	// unlocks in the capability's own tenant with no tenant policy (ADR-0038),
 	// and on what basis: the built-in policy's actions, a tenant policy, the
 	// operation it is asserted beside, or the caveats alone. The same for every
 	// caller; it reads no tenant.
-	ListOperationGrants(context.Context, *v1.CapabilityServiceListOperationGrantsRequest) (*v1.CapabilityServiceListOperationGrantsResponse, error)
-	// GetDefaults returns what Issue gives a request that leaves a setting
-	// out: the lifetime of one naming no ttl_seconds. The same for every
-	// caller; it reads no tenant.
-	GetDefaults(context.Context, *v1.CapabilityServiceGetDefaultsRequest) (*v1.CapabilityServiceGetDefaultsResponse, error)
+	ListOperationGrants(context.Context, *v1.ListOperationGrantsRequest) (*v1.ListOperationGrantsResponse, error)
+	// GetCapabilityDefaults returns what IssueCapability gives a request that
+	// leaves a setting out: the lifetime of one naming no ttl_seconds. The same
+	// for every caller; it reads no tenant.
+	GetCapabilityDefaults(context.Context, *v1.GetCapabilityDefaultsRequest) (*v1.GetCapabilityDefaultsResponse, error)
 }
 
 // RegisterCapabilityServiceHandler registers svc as the paladin.admin.v1.CapabilityService
@@ -361,193 +370,193 @@ type CapabilityServiceHandler interface {
 func RegisterCapabilityServiceHandler(server *connect.Server, svc CapabilityServiceHandler) {
 	adapter := capabilityServiceHandler{svc: svc}
 	server.Register(
-		connect.Method{Spec: capabilityServiceIssueSpec(), Handler: adapter.issue},
-		connect.Method{Spec: capabilityServiceDelegateSpec(), Handler: adapter.delegate},
-		connect.Method{Spec: capabilityServiceRevokeSpec(), Handler: adapter.revoke},
+		connect.Method{Spec: capabilityServiceIssueCapabilitySpec(), Handler: adapter.issueCapability},
+		connect.Method{Spec: capabilityServiceDelegateCapabilitySpec(), Handler: adapter.delegateCapability},
+		connect.Method{Spec: capabilityServiceRevokeCapabilitySpec(), Handler: adapter.revokeCapability},
 		connect.Method{Spec: capabilityServiceRevokeRunSpec(), Handler: adapter.revokeRun},
 		connect.Method{Spec: capabilityServiceRevokeBiscuitSpec(), Handler: adapter.revokeBiscuit},
 		connect.Method{Spec: capabilityServiceGetBiscuitUsageSpec(), Handler: adapter.getBiscuitUsage},
-		connect.Method{Spec: capabilityServiceGetSpec(), Handler: adapter.get},
-		connect.Method{Spec: capabilityServiceListSpec(), Handler: adapter.list},
-		connect.Method{Spec: capabilityServiceGetUsageSpec(), Handler: adapter.getUsage},
-		connect.Method{Spec: capabilityServiceLeaseSpec(), Handler: adapter.lease},
+		connect.Method{Spec: capabilityServiceGetCapabilitySpec(), Handler: adapter.getCapability},
+		connect.Method{Spec: capabilityServiceListCapabilitiesSpec(), Handler: adapter.listCapabilities},
+		connect.Method{Spec: capabilityServiceGetCapabilityUsageSpec(), Handler: adapter.getCapabilityUsage},
+		connect.Method{Spec: capabilityServiceLeaseCapabilitySpec(), Handler: adapter.leaseCapability},
 		connect.Method{Spec: capabilityServiceGetLeaseSpec(), Handler: adapter.getLease},
 		connect.Method{Spec: capabilityServiceSettleLeaseSpec(), Handler: adapter.settleLease},
 		connect.Method{Spec: capabilityServiceListOperationGrantsSpec(), Handler: adapter.listOperationGrants},
-		connect.Method{Spec: capabilityServiceGetDefaultsSpec(), Handler: adapter.getDefaults},
+		connect.Method{Spec: capabilityServiceGetCapabilityDefaultsSpec(), Handler: adapter.getCapabilityDefaults},
 	)
 }
 
 // UnimplementedCapabilityServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedCapabilityServiceHandler struct{}
 
-func (UnimplementedCapabilityServiceHandler) Issue(context.Context, *v1.CapabilityServiceIssueRequest) (*v1.CapabilityServiceIssueResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.CapabilityService.Issue is not implemented")
+func (UnimplementedCapabilityServiceHandler) IssueCapability(context.Context, *v1.IssueCapabilityRequest) (*v1.IssueCapabilityResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.CapabilityService.IssueCapability is not implemented")
 }
 
-func (UnimplementedCapabilityServiceHandler) Delegate(context.Context, *v1.CapabilityServiceDelegateRequest) (*v1.CapabilityServiceIssueResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.CapabilityService.Delegate is not implemented")
+func (UnimplementedCapabilityServiceHandler) DelegateCapability(context.Context, *v1.DelegateCapabilityRequest) (*v1.IssueCapabilityResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.CapabilityService.DelegateCapability is not implemented")
 }
 
-func (UnimplementedCapabilityServiceHandler) Revoke(context.Context, *v1.CapabilityServiceRevokeRequest) (*v1.CapabilityServiceRevokeResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.CapabilityService.Revoke is not implemented")
+func (UnimplementedCapabilityServiceHandler) RevokeCapability(context.Context, *v1.RevokeCapabilityRequest) (*v1.RevokeCapabilityResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.CapabilityService.RevokeCapability is not implemented")
 }
 
-func (UnimplementedCapabilityServiceHandler) RevokeRun(context.Context, *v1.CapabilityServiceRevokeRunRequest) (*v1.CapabilityServiceRevokeRunResponse, error) {
+func (UnimplementedCapabilityServiceHandler) RevokeRun(context.Context, *v1.RevokeRunRequest) (*v1.RevokeRunResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.CapabilityService.RevokeRun is not implemented")
 }
 
-func (UnimplementedCapabilityServiceHandler) RevokeBiscuit(context.Context, *v1.CapabilityServiceRevokeBiscuitRequest) (*v1.CapabilityServiceRevokeBiscuitResponse, error) {
+func (UnimplementedCapabilityServiceHandler) RevokeBiscuit(context.Context, *v1.RevokeBiscuitRequest) (*v1.RevokeBiscuitResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.CapabilityService.RevokeBiscuit is not implemented")
 }
 
-func (UnimplementedCapabilityServiceHandler) GetBiscuitUsage(context.Context, *v1.CapabilityServiceGetBiscuitUsageRequest) (*v1.CapabilityServiceGetBiscuitUsageResponse, error) {
+func (UnimplementedCapabilityServiceHandler) GetBiscuitUsage(context.Context, *v1.GetBiscuitUsageRequest) (*v1.GetBiscuitUsageResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.CapabilityService.GetBiscuitUsage is not implemented")
 }
 
-func (UnimplementedCapabilityServiceHandler) Get(context.Context, *v1.CapabilityServiceGetRequest) (*v1.CapabilityServiceGetResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.CapabilityService.Get is not implemented")
+func (UnimplementedCapabilityServiceHandler) GetCapability(context.Context, *v1.GetCapabilityRequest) (*v1.GetCapabilityResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.CapabilityService.GetCapability is not implemented")
 }
 
-func (UnimplementedCapabilityServiceHandler) List(context.Context, *v1.CapabilityServiceListRequest) (*v1.CapabilityServiceListResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.CapabilityService.List is not implemented")
+func (UnimplementedCapabilityServiceHandler) ListCapabilities(context.Context, *v1.ListCapabilitiesRequest) (*v1.ListCapabilitiesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.CapabilityService.ListCapabilities is not implemented")
 }
 
-func (UnimplementedCapabilityServiceHandler) GetUsage(context.Context, *v1.CapabilityServiceGetUsageRequest) (*v1.CapabilityServiceGetUsageResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.CapabilityService.GetUsage is not implemented")
+func (UnimplementedCapabilityServiceHandler) GetCapabilityUsage(context.Context, *v1.GetCapabilityUsageRequest) (*v1.GetCapabilityUsageResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.CapabilityService.GetCapabilityUsage is not implemented")
 }
 
-func (UnimplementedCapabilityServiceHandler) Lease(context.Context, *v1.CapabilityServiceLeaseRequest) (*v1.CapabilityServiceLeaseResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.CapabilityService.Lease is not implemented")
+func (UnimplementedCapabilityServiceHandler) LeaseCapability(context.Context, *v1.LeaseCapabilityRequest) (*v1.LeaseCapabilityResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.CapabilityService.LeaseCapability is not implemented")
 }
 
-func (UnimplementedCapabilityServiceHandler) GetLease(context.Context, *v1.CapabilityServiceGetLeaseRequest) (*v1.CapabilityServiceGetLeaseResponse, error) {
+func (UnimplementedCapabilityServiceHandler) GetLease(context.Context, *v1.GetLeaseRequest) (*v1.GetLeaseResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.CapabilityService.GetLease is not implemented")
 }
 
-func (UnimplementedCapabilityServiceHandler) SettleLease(context.Context, *v1.CapabilityServiceSettleLeaseRequest) (*v1.CapabilityServiceSettleLeaseResponse, error) {
+func (UnimplementedCapabilityServiceHandler) SettleLease(context.Context, *v1.SettleLeaseRequest) (*v1.SettleLeaseResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.CapabilityService.SettleLease is not implemented")
 }
 
-func (UnimplementedCapabilityServiceHandler) ListOperationGrants(context.Context, *v1.CapabilityServiceListOperationGrantsRequest) (*v1.CapabilityServiceListOperationGrantsResponse, error) {
+func (UnimplementedCapabilityServiceHandler) ListOperationGrants(context.Context, *v1.ListOperationGrantsRequest) (*v1.ListOperationGrantsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.CapabilityService.ListOperationGrants is not implemented")
 }
 
-func (UnimplementedCapabilityServiceHandler) GetDefaults(context.Context, *v1.CapabilityServiceGetDefaultsRequest) (*v1.CapabilityServiceGetDefaultsResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.CapabilityService.GetDefaults is not implemented")
+func (UnimplementedCapabilityServiceHandler) GetCapabilityDefaults(context.Context, *v1.GetCapabilityDefaultsRequest) (*v1.GetCapabilityDefaultsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.CapabilityService.GetCapabilityDefaults is not implemented")
 }
 
 type capabilityServiceClient struct {
 	client *connect.Client
 }
 
-func (c *capabilityServiceClient) Issue(ctx context.Context, req *v1.CapabilityServiceIssueRequest) (*v1.CapabilityServiceIssueResponse, error) {
-	var res v1.CapabilityServiceIssueResponse
-	if err := c.client.CallUnary(ctx, capabilityServiceIssueSpec(), req, &res); err != nil {
+func (c *capabilityServiceClient) IssueCapability(ctx context.Context, req *v1.IssueCapabilityRequest) (*v1.IssueCapabilityResponse, error) {
+	var res v1.IssueCapabilityResponse
+	if err := c.client.CallUnary(ctx, capabilityServiceIssueCapabilitySpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *capabilityServiceClient) Delegate(ctx context.Context, req *v1.CapabilityServiceDelegateRequest) (*v1.CapabilityServiceIssueResponse, error) {
-	var res v1.CapabilityServiceIssueResponse
-	if err := c.client.CallUnary(ctx, capabilityServiceDelegateSpec(), req, &res); err != nil {
+func (c *capabilityServiceClient) DelegateCapability(ctx context.Context, req *v1.DelegateCapabilityRequest) (*v1.IssueCapabilityResponse, error) {
+	var res v1.IssueCapabilityResponse
+	if err := c.client.CallUnary(ctx, capabilityServiceDelegateCapabilitySpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *capabilityServiceClient) Revoke(ctx context.Context, req *v1.CapabilityServiceRevokeRequest) (*v1.CapabilityServiceRevokeResponse, error) {
-	var res v1.CapabilityServiceRevokeResponse
-	if err := c.client.CallUnary(ctx, capabilityServiceRevokeSpec(), req, &res); err != nil {
+func (c *capabilityServiceClient) RevokeCapability(ctx context.Context, req *v1.RevokeCapabilityRequest) (*v1.RevokeCapabilityResponse, error) {
+	var res v1.RevokeCapabilityResponse
+	if err := c.client.CallUnary(ctx, capabilityServiceRevokeCapabilitySpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *capabilityServiceClient) RevokeRun(ctx context.Context, req *v1.CapabilityServiceRevokeRunRequest) (*v1.CapabilityServiceRevokeRunResponse, error) {
-	var res v1.CapabilityServiceRevokeRunResponse
+func (c *capabilityServiceClient) RevokeRun(ctx context.Context, req *v1.RevokeRunRequest) (*v1.RevokeRunResponse, error) {
+	var res v1.RevokeRunResponse
 	if err := c.client.CallUnary(ctx, capabilityServiceRevokeRunSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *capabilityServiceClient) RevokeBiscuit(ctx context.Context, req *v1.CapabilityServiceRevokeBiscuitRequest) (*v1.CapabilityServiceRevokeBiscuitResponse, error) {
-	var res v1.CapabilityServiceRevokeBiscuitResponse
+func (c *capabilityServiceClient) RevokeBiscuit(ctx context.Context, req *v1.RevokeBiscuitRequest) (*v1.RevokeBiscuitResponse, error) {
+	var res v1.RevokeBiscuitResponse
 	if err := c.client.CallUnary(ctx, capabilityServiceRevokeBiscuitSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *capabilityServiceClient) GetBiscuitUsage(ctx context.Context, req *v1.CapabilityServiceGetBiscuitUsageRequest) (*v1.CapabilityServiceGetBiscuitUsageResponse, error) {
-	var res v1.CapabilityServiceGetBiscuitUsageResponse
+func (c *capabilityServiceClient) GetBiscuitUsage(ctx context.Context, req *v1.GetBiscuitUsageRequest) (*v1.GetBiscuitUsageResponse, error) {
+	var res v1.GetBiscuitUsageResponse
 	if err := c.client.CallUnary(ctx, capabilityServiceGetBiscuitUsageSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *capabilityServiceClient) Get(ctx context.Context, req *v1.CapabilityServiceGetRequest) (*v1.CapabilityServiceGetResponse, error) {
-	var res v1.CapabilityServiceGetResponse
-	if err := c.client.CallUnary(ctx, capabilityServiceGetSpec(), req, &res); err != nil {
+func (c *capabilityServiceClient) GetCapability(ctx context.Context, req *v1.GetCapabilityRequest) (*v1.GetCapabilityResponse, error) {
+	var res v1.GetCapabilityResponse
+	if err := c.client.CallUnary(ctx, capabilityServiceGetCapabilitySpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *capabilityServiceClient) List(ctx context.Context, req *v1.CapabilityServiceListRequest) (*v1.CapabilityServiceListResponse, error) {
-	var res v1.CapabilityServiceListResponse
-	if err := c.client.CallUnary(ctx, capabilityServiceListSpec(), req, &res); err != nil {
+func (c *capabilityServiceClient) ListCapabilities(ctx context.Context, req *v1.ListCapabilitiesRequest) (*v1.ListCapabilitiesResponse, error) {
+	var res v1.ListCapabilitiesResponse
+	if err := c.client.CallUnary(ctx, capabilityServiceListCapabilitiesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *capabilityServiceClient) GetUsage(ctx context.Context, req *v1.CapabilityServiceGetUsageRequest) (*v1.CapabilityServiceGetUsageResponse, error) {
-	var res v1.CapabilityServiceGetUsageResponse
-	if err := c.client.CallUnary(ctx, capabilityServiceGetUsageSpec(), req, &res); err != nil {
+func (c *capabilityServiceClient) GetCapabilityUsage(ctx context.Context, req *v1.GetCapabilityUsageRequest) (*v1.GetCapabilityUsageResponse, error) {
+	var res v1.GetCapabilityUsageResponse
+	if err := c.client.CallUnary(ctx, capabilityServiceGetCapabilityUsageSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *capabilityServiceClient) Lease(ctx context.Context, req *v1.CapabilityServiceLeaseRequest) (*v1.CapabilityServiceLeaseResponse, error) {
-	var res v1.CapabilityServiceLeaseResponse
-	if err := c.client.CallUnary(ctx, capabilityServiceLeaseSpec(), req, &res); err != nil {
+func (c *capabilityServiceClient) LeaseCapability(ctx context.Context, req *v1.LeaseCapabilityRequest) (*v1.LeaseCapabilityResponse, error) {
+	var res v1.LeaseCapabilityResponse
+	if err := c.client.CallUnary(ctx, capabilityServiceLeaseCapabilitySpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *capabilityServiceClient) GetLease(ctx context.Context, req *v1.CapabilityServiceGetLeaseRequest) (*v1.CapabilityServiceGetLeaseResponse, error) {
-	var res v1.CapabilityServiceGetLeaseResponse
+func (c *capabilityServiceClient) GetLease(ctx context.Context, req *v1.GetLeaseRequest) (*v1.GetLeaseResponse, error) {
+	var res v1.GetLeaseResponse
 	if err := c.client.CallUnary(ctx, capabilityServiceGetLeaseSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *capabilityServiceClient) SettleLease(ctx context.Context, req *v1.CapabilityServiceSettleLeaseRequest) (*v1.CapabilityServiceSettleLeaseResponse, error) {
-	var res v1.CapabilityServiceSettleLeaseResponse
+func (c *capabilityServiceClient) SettleLease(ctx context.Context, req *v1.SettleLeaseRequest) (*v1.SettleLeaseResponse, error) {
+	var res v1.SettleLeaseResponse
 	if err := c.client.CallUnary(ctx, capabilityServiceSettleLeaseSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *capabilityServiceClient) ListOperationGrants(ctx context.Context, req *v1.CapabilityServiceListOperationGrantsRequest) (*v1.CapabilityServiceListOperationGrantsResponse, error) {
-	var res v1.CapabilityServiceListOperationGrantsResponse
+func (c *capabilityServiceClient) ListOperationGrants(ctx context.Context, req *v1.ListOperationGrantsRequest) (*v1.ListOperationGrantsResponse, error) {
+	var res v1.ListOperationGrantsResponse
 	if err := c.client.CallUnary(ctx, capabilityServiceListOperationGrantsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *capabilityServiceClient) GetDefaults(ctx context.Context, req *v1.CapabilityServiceGetDefaultsRequest) (*v1.CapabilityServiceGetDefaultsResponse, error) {
-	var res v1.CapabilityServiceGetDefaultsResponse
-	if err := c.client.CallUnary(ctx, capabilityServiceGetDefaultsSpec(), req, &res); err != nil {
+func (c *capabilityServiceClient) GetCapabilityDefaults(ctx context.Context, req *v1.GetCapabilityDefaultsRequest) (*v1.GetCapabilityDefaultsResponse, error) {
+	var res v1.GetCapabilityDefaultsResponse
+	if err := c.client.CallUnary(ctx, capabilityServiceGetCapabilityDefaultsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -555,36 +564,36 @@ func (c *capabilityServiceClient) GetDefaults(ctx context.Context, req *v1.Capab
 
 type capabilityServiceHandler struct{ svc CapabilityServiceHandler }
 
-func (h capabilityServiceHandler) issue(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.CapabilityServiceIssueRequest
+func (h capabilityServiceHandler) issueCapability(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.IssueCapabilityRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.Issue(ctx, &req)
+	res, err := h.svc.IssueCapability(ctx, &req)
 	if err != nil {
 		return err
 	}
 	return stream.Send(res)
 }
 
-func (h capabilityServiceHandler) delegate(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.CapabilityServiceDelegateRequest
+func (h capabilityServiceHandler) delegateCapability(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DelegateCapabilityRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.Delegate(ctx, &req)
+	res, err := h.svc.DelegateCapability(ctx, &req)
 	if err != nil {
 		return err
 	}
 	return stream.Send(res)
 }
 
-func (h capabilityServiceHandler) revoke(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.CapabilityServiceRevokeRequest
+func (h capabilityServiceHandler) revokeCapability(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RevokeCapabilityRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.Revoke(ctx, &req)
+	res, err := h.svc.RevokeCapability(ctx, &req)
 	if err != nil {
 		return err
 	}
@@ -592,7 +601,7 @@ func (h capabilityServiceHandler) revoke(ctx context.Context, _ connect.Spec, st
 }
 
 func (h capabilityServiceHandler) revokeRun(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.CapabilityServiceRevokeRunRequest
+	var req v1.RevokeRunRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
@@ -604,7 +613,7 @@ func (h capabilityServiceHandler) revokeRun(ctx context.Context, _ connect.Spec,
 }
 
 func (h capabilityServiceHandler) revokeBiscuit(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.CapabilityServiceRevokeBiscuitRequest
+	var req v1.RevokeBiscuitRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
@@ -616,7 +625,7 @@ func (h capabilityServiceHandler) revokeBiscuit(ctx context.Context, _ connect.S
 }
 
 func (h capabilityServiceHandler) getBiscuitUsage(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.CapabilityServiceGetBiscuitUsageRequest
+	var req v1.GetBiscuitUsageRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
@@ -627,48 +636,48 @@ func (h capabilityServiceHandler) getBiscuitUsage(ctx context.Context, _ connect
 	return stream.Send(res)
 }
 
-func (h capabilityServiceHandler) get(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.CapabilityServiceGetRequest
+func (h capabilityServiceHandler) getCapability(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetCapabilityRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.Get(ctx, &req)
+	res, err := h.svc.GetCapability(ctx, &req)
 	if err != nil {
 		return err
 	}
 	return stream.Send(res)
 }
 
-func (h capabilityServiceHandler) list(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.CapabilityServiceListRequest
+func (h capabilityServiceHandler) listCapabilities(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListCapabilitiesRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.List(ctx, &req)
+	res, err := h.svc.ListCapabilities(ctx, &req)
 	if err != nil {
 		return err
 	}
 	return stream.Send(res)
 }
 
-func (h capabilityServiceHandler) getUsage(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.CapabilityServiceGetUsageRequest
+func (h capabilityServiceHandler) getCapabilityUsage(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetCapabilityUsageRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.GetUsage(ctx, &req)
+	res, err := h.svc.GetCapabilityUsage(ctx, &req)
 	if err != nil {
 		return err
 	}
 	return stream.Send(res)
 }
 
-func (h capabilityServiceHandler) lease(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.CapabilityServiceLeaseRequest
+func (h capabilityServiceHandler) leaseCapability(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.LeaseCapabilityRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.Lease(ctx, &req)
+	res, err := h.svc.LeaseCapability(ctx, &req)
 	if err != nil {
 		return err
 	}
@@ -676,7 +685,7 @@ func (h capabilityServiceHandler) lease(ctx context.Context, _ connect.Spec, str
 }
 
 func (h capabilityServiceHandler) getLease(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.CapabilityServiceGetLeaseRequest
+	var req v1.GetLeaseRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
@@ -688,7 +697,7 @@ func (h capabilityServiceHandler) getLease(ctx context.Context, _ connect.Spec, 
 }
 
 func (h capabilityServiceHandler) settleLease(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.CapabilityServiceSettleLeaseRequest
+	var req v1.SettleLeaseRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
@@ -700,7 +709,7 @@ func (h capabilityServiceHandler) settleLease(ctx context.Context, _ connect.Spe
 }
 
 func (h capabilityServiceHandler) listOperationGrants(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.CapabilityServiceListOperationGrantsRequest
+	var req v1.ListOperationGrantsRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
@@ -711,12 +720,12 @@ func (h capabilityServiceHandler) listOperationGrants(ctx context.Context, _ con
 	return stream.Send(res)
 }
 
-func (h capabilityServiceHandler) getDefaults(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.CapabilityServiceGetDefaultsRequest
+func (h capabilityServiceHandler) getCapabilityDefaults(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetCapabilityDefaultsRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.GetDefaults(ctx, &req)
+	res, err := h.svc.GetCapabilityDefaults(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -30,8 +30,8 @@ def _foreign() -> dict[str, str]:
     does not trust."""
     with FakePaladin() as other:
         admin = other.connect(bearer_token=other.issue_bearer_token(other.tenant)).admin.capability
-        resp = admin.issue(
-            pb.CapabilityServiceIssueRequest(
+        resp = admin.issue_capability(
+            pb.IssueCapabilityRequest(
                 subject=pb.CapabilityPrincipal(
                     kind=pb.PRINCIPAL_KIND_AGENT, tenant_id=other.tenant, subject="agent:x"
                 ),

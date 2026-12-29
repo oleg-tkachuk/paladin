@@ -46,8 +46,8 @@ const (
 	outerReservedAmount = "0.5"
 )
 
-func biscuitUsageReq() *adminv1.CapabilityServiceGetBiscuitUsageRequest {
-	return &adminv1.CapabilityServiceGetBiscuitUsageRequest{Token: "biscuit"}
+func biscuitUsageReq() *adminv1.GetBiscuitUsageRequest {
+	return &adminv1.GetBiscuitUsageRequest{Token: "biscuit"}
 }
 
 // Every limit in force is reported, innermost first, with its counters; a

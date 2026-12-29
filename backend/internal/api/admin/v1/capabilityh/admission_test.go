@@ -23,7 +23,7 @@ func TestCapabilityIssuerAdmitsTheTenantItActsIn(t *testing.T) {
 	t.Run("issue", func(t *testing.T) {
 		h := mkHandler(t, &fakeStore{}, nil, cedartest.Engine(""))
 		ctx := apiutil.WithAdmissionSlot(issuerCtx(uuid.New()))
-		if _, err := h.Issue(ctx, &adminv1.CapabilityServiceIssueRequest{
+		if _, err := h.IssueCapability(ctx, &adminv1.IssueCapabilityRequest{
 			Subject: &adminv1.CapabilityPrincipal{
 				Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_USER, TenantId: other.String(), Subject: "svc",
 			},
@@ -54,7 +54,7 @@ func TestCapabilityIssuerAdmitsTheTenantItActsIn(t *testing.T) {
 		store := &lookupStore{recordingStore: recordingStore{fakeStore: fakeStore{cap: &target}}}
 		h := mkHandler(t, store, nil, &allowAuthorizer{})
 		ctx := apiutil.WithAdmissionSlot(issuerCtx(uuid.New()))
-		if _, err := h.Revoke(ctx, &adminv1.CapabilityServiceRevokeRequest{Id: target.ID.String()}); err != nil {
+		if _, err := h.RevokeCapability(ctx, &adminv1.RevokeCapabilityRequest{Id: target.ID.String()}); err != nil {
 			t.Fatalf("revoke: %v", err)
 		}
 		if !slices.Contains(apiutil.AdmittedTenants(ctx), other) {

@@ -19,7 +19,7 @@ const copyRequests = 2
 
 // sealed issues a capability with ops for the data and admin planes and
 // returns its Biscuit, which the fake seals as the server does.
-func sealed(t *testing.T, srv *paladintest.Server, mutate func(*adminv1.CapabilityServiceIssueRequest), ops ...paladin.Op) *adminv1.CapabilityServiceIssueResponse {
+func sealed(t *testing.T, srv *paladintest.Server, mutate func(*adminv1.IssueCapabilityRequest), ops ...paladin.Op) *adminv1.IssueCapabilityResponse {
 	t.Helper()
 	admin := srv.Connect(paladin.WithBearerToken(srv.IssueBearerToken(srv.Tenant()))).Admin.Capability
 	req := issueRequest(srv, ops...)
@@ -140,7 +140,7 @@ func TestACopyFollowsItsCapability(t *testing.T) {
 		resp := sealed(t, srv, nil, paladin.OpGet)
 		narrowed := srv.Connect(paladin.WithCapability(attenuated(t, resp.GetBiscuit(), paladin.Attenuation{Ops: []paladin.Op{paladin.OpGet}})))
 		admin := srv.Connect(paladin.WithBearerToken(srv.IssueBearerToken(srv.Tenant()))).Admin.Capability
-		if _, err := admin.Revoke(context.Background(), &adminv1.CapabilityServiceRevokeRequest{Id: resp.GetCapability().GetId()}); err != nil {
+		if _, err := admin.RevokeCapability(context.Background(), &adminv1.RevokeCapabilityRequest{Id: resp.GetCapability().GetId()}); err != nil {
 			t.Fatal(err)
 		}
 		wantRefused(t, getObject(narrowed, obj), capabilityRevoked)
@@ -148,7 +148,7 @@ func TestACopyFollowsItsCapability(t *testing.T) {
 	t.Run("its request ceiling", func(t *testing.T) {
 		srv := paladintest.New(t, paladintest.WithStrictAuth())
 		obj := srv.Put(srv.Collection(), "k", "text/plain", []byte("x"))
-		resp := sealed(t, srv, func(r *adminv1.CapabilityServiceIssueRequest) {
+		resp := sealed(t, srv, func(r *adminv1.IssueCapabilityRequest) {
 			r.Caveats.RequestCeiling = &adminv1.CapabilityCaveats_MaxRequests{MaxRequests: copyRequests}
 		}, paladin.OpGet)
 		full := srv.Connect(paladin.WithCapability(resp.GetBiscuit()))
@@ -171,8 +171,8 @@ func TestACopyCannotDelegate(t *testing.T) {
 	srv := paladintest.New(t, paladintest.WithStrictAuth())
 	resp := sealed(t, srv, nil, paladin.OpGet, paladin.OpShare)
 	copied := attenuated(t, resp.GetBiscuit(), paladin.Attenuation{Ops: []paladin.Op{paladin.OpGet, paladin.OpShare}})
-	_, err := srv.Connect(paladin.WithCapability(copied)).Admin.Capability.Delegate(context.Background(),
-		&adminv1.CapabilityServiceDelegateRequest{ParentId: resp.GetCapability().GetId()})
+	_, err := srv.Connect(paladin.WithCapability(copied)).Admin.Capability.DelegateCapability(context.Background(),
+		&adminv1.DelegateCapabilityRequest{ParentId: resp.GetCapability().GetId()})
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("err = %v, want FailedPrecondition", err)
 	}

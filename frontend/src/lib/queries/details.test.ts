@@ -3,7 +3,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 
 const h = vi.hoisted(() => ({ getUsage: vi.fn() }));
 vi.mock("@/lib/connect/client", () => ({
-  capabilityClient: { getUsage: h.getUsage },
+  capabilityClient: { getCapabilityUsage: h.getUsage },
 }));
 
 import { fetchCapabilityUsage } from "./details";

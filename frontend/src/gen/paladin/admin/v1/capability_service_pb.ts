@@ -25,7 +25,11 @@ import type { Money } from "../../../google/type/money_pb";
 import { file_google_type_money } from "../../../google/type/money_pb";
 import type { UnlimitedBudget } from "./types_pb";
 import { file_paladin_admin_v1_types } from "./types_pb";
-import type { SortOrder } from "../../common/v1/pagination_pb";
+import type {
+  PageRequest,
+  PageResponse,
+  SortOrder,
+} from "../../common/v1/pagination_pb";
 import { file_paladin_common_v1_pagination } from "../../common/v1/pagination_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -35,7 +39,7 @@ import type { Message } from "@bufbuild/protobuf";
 export const file_paladin_admin_v1_capability_service: GenFile =
   /*@__PURE__*/
   fileDesc(
-    "CilwYWxhZGluL2FkbWluL3YxL2NhcGFiaWxpdHlfc2VydmljZS5wcm90bxIQcGFsYWRpbi5hZG1pbi52MSK7AgoTQ2FwYWJpbGl0eVByaW5jaXBhbBI5CgRraW5kGAEgASgOMh8ucGFsYWRpbi5hZG1pbi52MS5QcmluY2lwYWxLaW5kQgq6SAeCAQQQASAAEhsKCXRlbmFudF9pZBgCIAEoCUIIukgFcgOwAQESGwoHc3ViamVjdBgDIAEoCUIKukgHcgUQARiACBIcCgphZ2VudF90eXBlGAogASgJQgi6SAVyAxj/ARIfCg1hZ2VudF92ZXJzaW9uGAsgASgJQgi6SAVyAxj/ARIYCgZydW5faWQYDCABKAlCCLpIBXIDGP8BEh8KDXBhcmVudF9ydW5faWQYDSABKAlCCLpIBXIDGP8BEhcKBW1vZGVsGA4gASgJQgi6SAVyAxj/ARIcCgptY3BfY2xpZW50GA8gASgJQgi6SAVyAxj/ASL9BQoRQ2FwYWJpbGl0eUNhdmVhdHMSHgoDb3BzGAEgAygJQhG6SA6SAQsIARBkIgVyAxj/ARIqChFyZXNvdXJjZV9wcmVmaXhlcxgCIAMoCUIPukgMkgEJEGQiBXIDGIAQEiYKDXJlc291cmNlX3VyaXMYAyADKAlCD7pIDJIBCRBkIgVyAxiAEBIaChJhbGxvd190YWludGVkX3JlYWQYBiABKAgSIAoYaWRlbXBvdGVuY3lfa2V5X3JlcXVpcmVkGAcgASgIEicKDnNvdXJjZV9pcF9jaWRyGAggAygJQg+6SAySAQkQZCIFcgMY/wESHwoMbWF4X3JlcXVlc3RzGAwgASgDQge6SAQiAigBSAASJQoSdW5saW1pdGVkX3JlcXVlc3RzGA0gASgIQge6SARqAggBSAASwwEKCm1heF9idWRnZXQYCyABKAsyEi5nb29nbGUudHlwZS5Nb25leUKYAbpIlAG6AZABChJtb25leS5ub25fbmVnYXRpdmUSO2FuIGFtb3VudCBpcyBub3QgbmVnYXRpdmUsIGFuZCBpdHMgbmFub3MgYXJlIDAgdG8gOTk5OTk5OTk5Gj10aGlzLnVuaXRzID49IDAgJiYgdGhpcy5uYW5vcyA+PSAwICYmIHRoaXMubmFub3MgPD0gOTk5OTk5OTk5SAESPQoQdW5saW1pdGVkX2J1ZGdldBgOIAEoCzIhLnBhbGFkaW4uYWRtaW4udjEuVW5saW1pdGVkQnVkZ2V0SAESHQoKbWF4X2NvcGllcxgPIAEoA0IHukgEIgIoAEgCEiMKEHVubGltaXRlZF9jb3BpZXMYECABKAhCB7pIBGoCCAFIAkIRCg9yZXF1ZXN0X2NlaWxpbmdCEAoOYnVkZ2V0X2NlaWxpbmdCDgoMY29weV9jZWlsaW5nSgQIBBAFSgQIBRAGSgQICRAKSgQIChALUhFtYXhfYnVkZ2V0X2Ftb3VudFIJdW5pdF9jb2RlUhFtYXhfYnVkZ2V0X21pY3JvcyLCBAoKQ2FwYWJpbGl0eRIPCgJpZBgBIAEoCUID4EEDEhMKBmlzc3VlchgCIAEoCUID4EEDEjYKB3N1YmplY3QYAyABKAsyJS5wYWxhZGluLmFkbWluLnYxLkNhcGFiaWxpdHlQcmluY2lwYWwSEAoIYXVkaWVuY2UYBCADKAkSNAoHY2F2ZWF0cxgFIAEoCzIjLnBhbGFkaW4uYWRtaW4udjEuQ2FwYWJpbGl0eUNhdmVhdHMSMgoJaXNzdWVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjMKCm5vdF9iZWZvcmUYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSMwoKZXhwaXJlc19hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxIRCglwYXJlbnRfaWQYCSABKAkSGAoQY29uZmlybWF0aW9uX2prdBgLIAEoCRJBCgtkaXNwb3NpdGlvbhgMIAEoDjInLnBhbGFkaW4uYWRtaW4udjEuQ2FwYWJpbGl0eURpc3Bvc2l0aW9uQgPgQQMSFAoHc2Vzc2lvbhgNIAEoCUID4EEDEkAKDG9uX2JlaGFsZl9vZhgOIAEoCzIlLnBhbGFkaW4uYWRtaW4udjEuQ2FwYWJpbGl0eVByaW5jaXBhbEID4EEDEhYKCWNsaWVudF9pZBgPIAEoCUID4EEDSgQIChALUgpnZW5lcmF0aW9uIuICCh1DYXBhYmlsaXR5U2VydmljZUlzc3VlUmVxdWVzdBI+CgdzdWJqZWN0GAEgASgLMiUucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5UHJpbmNpcGFsQga6SAPIAQESIwoIYXVkaWVuY2UYAiADKAlCEbpIDpIBCwgBEGQiBXIDGP8BEjwKB2NhdmVhdHMYAyABKAsyIy5wYWxhZGluLmFkbWluLnYxLkNhcGFiaWxpdHlDYXZlYXRzQga6SAPIAQESHAoLdHRsX3NlY29uZHMYBCABKANCB7pIBCICKAASLgoKbm90X2JlZm9yZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNwoQY29uZmlybWF0aW9uX2prdBgGIAEoCUIdukga2AEBchUyE15bQS1aYS16MC05Xy1dezQzfSQSFwoPcmVxdWlyZV9iaXNjdWl0GAcgASgIIroBCh5DYXBhYmlsaXR5U2VydmljZUlzc3VlUmVzcG9uc2USMAoKY2FwYWJpbGl0eRgBIAEoCzIcLnBhbGFkaW4uYWRtaW4udjEuQ2FwYWJpbGl0eRISCgV0b2tlbhgCIAEoCUIDgAEBEhQKB2Jpc2N1aXQYAyABKAlCA4ABARI8Cg5iaXNjdWl0X3N0YXR1cxgEIAEoDjIfLnBhbGFkaW4uYWRtaW4udjEuQmlzY3VpdFN0YXR1c0ID4EEDIvACCiBDYXBhYmlsaXR5U2VydmljZURlbGVnYXRlUmVxdWVzdBIbCglwYXJlbnRfaWQYASABKAlCCLpIBXIDsAEBEjYKB3N1YmplY3QYAiABKAsyJS5wYWxhZGluLmFkbWluLnYxLkNhcGFiaWxpdHlQcmluY2lwYWwSIQoIYXVkaWVuY2UYAyADKAlCD7pIDJIBCRBkIgVyAxj/ARI0CgdjYXZlYXRzGAQgASgLMiMucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5Q2F2ZWF0cxIcCgt0dGxfc2Vjb25kcxgFIAEoA0IHukgEIgIoABIuCgpub3RfYmVmb3JlGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI3ChBjb25maXJtYXRpb25famt0GAcgASgJQh26SBrYAQFyFTITXltBLVphLXowLTlfLV17NDN9JBIXCg9yZXF1aXJlX2Jpc2N1aXQYCCABKAgiagoeQ2FwYWJpbGl0eVNlcnZpY2VSZXZva2VSZXF1ZXN0EhQKAmlkGAEgASgJQgi6SAVyA7ABARIYCgZyZWFzb24YAiABKAlCCLpIBXIDGIAIEhgKEGNhc2NhZGVfY2hpbGRyZW4YAyABKAgidAohQ2FwYWJpbGl0eVNlcnZpY2VSZXZva2VSdW5SZXF1ZXN0EhsKCXRlbmFudF9pZBgBIAEoCUIIukgFcgOwAQESGAoGcnVuX2lkGAIgASgJQgi6SAVyA7ABARIYCgZyZWFzb24YAyABKAlCCLpIBXIDGIAIIjoKIkNhcGFiaWxpdHlTZXJ2aWNlUmV2b2tlUnVuUmVzcG9uc2USFAoHcmV2b2tlZBgBIAEoA0ID4EEDIr4BCh9DYXBhYmlsaXR5U2VydmljZVJldm9rZVJlc3BvbnNlEhwKD2FscmVhZHlfcmV2b2tlZBgBIAEoCEID4EEDEj8KCnJldm9jYXRpb24YAiABKAsyJi5wYWxhZGluLmFkbWluLnYxLkNhcGFiaWxpdHlSZXZvY2F0aW9uQgPgQQMSPAoGYmVmb3JlGAMgASgOMicucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5RGlzcG9zaXRpb25CA+BBAyJgCiVDYXBhYmlsaXR5U2VydmljZVJldm9rZUJpc2N1aXRSZXF1ZXN0Eh0KBXRva2VuGAEgASgJQg6AAQG6SAhyBhABGICABBIYCgZyZWFzb24YAiABKAlCCLpIBXIDGIAIIp4BCiZDYXBhYmlsaXR5U2VydmljZVJldm9rZUJpc2N1aXRSZXNwb25zZRIVCg1jYXBhYmlsaXR5X2lkGAEgASgJEhwKD2FscmVhZHlfcmV2b2tlZBgCIAEoCEID4EEDEj8KCnJldm9jYXRpb24YAyABKAsyJi5wYWxhZGluLmFkbWluLnYxLkNhcGFiaWxpdHlSZXZvY2F0aW9uQgPgQQMiSAonQ2FwYWJpbGl0eVNlcnZpY2VHZXRCaXNjdWl0VXNhZ2VSZXF1ZXN0Eh0KBXRva2VuGAEgASgJQg6AAQG6SAhyBhABGICABCKrAgoaQ2FwYWJpbGl0eUJpc2N1aXRDb3B5VXNhZ2USFQoNcmV2b2NhdGlvbl9pZBgBIAEoDBIZCgxtYXhfcmVxdWVzdHMYAiABKANIAIgBARImCgptYXhfYnVkZ2V0GAcgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXkSFQoNcmVxdWVzdF9jb3VudBgEIAEoAxIhCgVzcGVudBgIIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5EiQKCHJlc2VydmVkGAkgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCDwoNX21heF9yZXF1ZXN0c0oECAMQBEoECAUQBkoECAYQB1IRbWF4X2J1ZGdldF9taWNyb3NSDHNwZW50X21pY3Jvc1IPcmVzZXJ2ZWRfbWljcm9zIpABCihDYXBhYmlsaXR5U2VydmljZUdldEJpc2N1aXRVc2FnZVJlc3BvbnNlEhUKDWNhcGFiaWxpdHlfaWQYASABKAkSPAoGY29waWVzGAMgAygLMiwucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5QmlzY3VpdENvcHlVc2FnZUoECAIQA1IJdW5pdF9jb2RlIvsDChxDYXBhYmlsaXR5U2VydmljZUxpc3RSZXF1ZXN0Eh4KCXRlbmFudF9pZBgBIAEoCUILukgI2AEBcgOwAQESQQoOcHJpbmNpcGFsX2tpbmQYAiABKA4yHy5wYWxhZGluLmFkbWluLnYxLlByaW5jaXBhbEtpbmRCCLpIBYIBAhABEhkKB3N1YmplY3QYAyABKAlCCLpIBXIDGIAIEhsKD2luY2x1ZGVfZXhwaXJlZBgEIAEoCEICGAESGwoPaW5jbHVkZV9yZXZva2VkGAUgASgIQgIYARIaCglwYWdlX3NpemUYBiABKAVCB7pIBBoCKAASHAoKcGFnZV90b2tlbhgHIAEoCUIIukgFcgMYgEASUAoMZGlzcG9zaXRpb25zGAggAygOMicucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5RGlzcG9zaXRpb25CEbpIDpIBCxBkIgeCAQQQASAAEjAKCnNvcnRfb3JkZXIYCSABKA4yHC5wYWxhZGluLmNvbW1vbi52MS5Tb3J0T3JkZXISGQoHc2Vzc2lvbhgKIAEoCUIIukgFcgMYgAgSGwoGcnVuX2lkGAsgASgJQgu6SAjYAQFyA7ABARIVCg1pbmNsdWRlX3VzYWdlGAwgASgIEhYKDmluY2x1ZGVfbGVhc2VzGA0gASgIIuMBCh1DYXBhYmlsaXR5U2VydmljZUxpc3RSZXNwb25zZRIyCgxjYXBhYmlsaXRpZXMYASADKAsyHC5wYWxhZGluLmFkbWluLnYxLkNhcGFiaWxpdHkSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJEkIKBXVzYWdlGAMgAygLMjMucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5U2VydmljZUdldFVzYWdlUmVzcG9uc2USMQoGbGVhc2VzGAQgAygLMiEucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5TGVhc2UiMwobQ2FwYWJpbGl0eVNlcnZpY2VHZXRSZXF1ZXN0EhQKAmlkGAEgASgJQgi6SAVyA7ABASJ2ChRDYXBhYmlsaXR5UmV2b2NhdGlvbhIuCgpyZXZva2VkX2F0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZyZWFzb24YAiABKAkSDQoFYWN0b3IYAyABKAkSDwoHY2FzY2FkZRgEIAEoCCKGAgocQ2FwYWJpbGl0eVNlcnZpY2VHZXRSZXNwb25zZRIwCgpjYXBhYmlsaXR5GAEgASgLMhwucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5EjgKCWlzc3VlZF9ieRgCIAEoCzIlLnBhbGFkaW4uYWRtaW4udjEuQ2FwYWJpbGl0eVByaW5jaXBhbBI6CgpyZXZvY2F0aW9uGAMgASgLMiYucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5UmV2b2NhdGlvbhI+CgpzdG9wcGVkX2J5GAQgASgLMiUucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5U3RvcHBlZEJ5QgPgQQMiaAoTQ2FwYWJpbGl0eVN0b3BwZWRCeRIVCg1jYXBhYmlsaXR5X2lkGAEgASgJEjoKCnJldm9jYXRpb24YAiABKAsyJi5wYWxhZGluLmFkbWluLnYxLkNhcGFiaWxpdHlSZXZvY2F0aW9uIjgKIENhcGFiaWxpdHlTZXJ2aWNlR2V0VXNhZ2VSZXF1ZXN0EhQKAmlkGAEgASgJQgi6SAVyA7ABASLdAQohQ2FwYWJpbGl0eVNlcnZpY2VHZXRVc2FnZVJlc3BvbnNlEhUKDWNhcGFiaWxpdHlfaWQYASABKAkSFQoNcmVxdWVzdF9jb3VudBgCIAEoAxIuCgp1cGRhdGVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIhCgVzcGVudBgHIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5SgQIAxAESgQIBRAGSgQIBhAHUgxzcGVudF9hbW91bnRSCXVuaXRfY29kZVIMc3BlbnRfbWljcm9zIpwBCh1DYXBhYmlsaXR5U2VydmljZUxlYXNlUmVxdWVzdBIUCgJpZBgBIAEoCUIIukgFcgOwAQESIgoGYW1vdW50GAIgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXkSGQoIcmVxdWVzdHMYAyABKANCB7pIBCICKAASJgoDdHRsGAQgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uIlcKHkNhcGFiaWxpdHlTZXJ2aWNlTGVhc2VSZXNwb25zZRI1CgVsZWFzZRgBIAEoCzIhLnBhbGFkaW4uYWRtaW4udjEuQ2FwYWJpbGl0eUxlYXNlQgPgQQMiOAogQ2FwYWJpbGl0eVNlcnZpY2VHZXRMZWFzZVJlcXVlc3QSFAoCaWQYASABKAlCCLpIBXIDsAEBIloKIUNhcGFiaWxpdHlTZXJ2aWNlR2V0TGVhc2VSZXNwb25zZRI1CgVsZWFzZRgBIAEoCzIhLnBhbGFkaW4uYWRtaW4udjEuQ2FwYWJpbGl0eUxlYXNlQgPgQQMiOwojQ2FwYWJpbGl0eVNlcnZpY2VTZXR0bGVMZWFzZVJlcXVlc3QSFAoCaWQYASABKAlCCLpIBXIDsAEBIl0KJENhcGFiaWxpdHlTZXJ2aWNlU2V0dGxlTGVhc2VSZXNwb25zZRI1CgVsZWFzZRgBIAEoCzIhLnBhbGFkaW4uYWRtaW4udjEuQ2FwYWJpbGl0eUxlYXNlQgPgQQMi6AEKD0NhcGFiaWxpdHlMZWFzZRIKCgJpZBgBIAEoCRIVCg1jYXBhYmlsaXR5X2lkGAIgASgJEhEKCXRlbmFudF9pZBgDIAEoCRIiCgZhbW91bnQYBCABKAsyEi5nb29nbGUudHlwZS5Nb25leRIhCgVzcGVudBgFIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5EhAKCHJlcXVlc3RzGAYgASgDEhYKDnJlcXVlc3RzX3NwZW50GAcgASgDEi4KCmV4cGlyZXNfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIi0KK0NhcGFiaWxpdHlTZXJ2aWNlTGlzdE9wZXJhdGlvbkdyYW50c1JlcXVlc3QiagosQ2FwYWJpbGl0eVNlcnZpY2VMaXN0T3BlcmF0aW9uR3JhbnRzUmVzcG9uc2USOgoGZ3JhbnRzGAEgAygLMioucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5T3BlcmF0aW9uR3JhbnQilgEKGENhcGFiaWxpdHlPcGVyYXRpb25HcmFudBIKCgJvcBgBIAEoCRIPCgdhY3Rpb25zGAIgAygJEjUKBWJhc2lzGAMgASgOMiYucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5R3JhbnRCYXNpcxISCgpwYWlyZWRfb3BzGAQgAygJEhIKCnByb2NlZHVyZXMYBSADKAkiJQojQ2FwYWJpbGl0eVNlcnZpY2VHZXREZWZhdWx0c1JlcXVlc3QiVgokQ2FwYWJpbGl0eVNlcnZpY2VHZXREZWZhdWx0c1Jlc3BvbnNlEi4KC2RlZmF1bHRfdHRsGAEgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uKn4KDVByaW5jaXBhbEtpbmQSHgoaUFJJTkNJUEFMX0tJTkRfVU5TUEVDSUZJRUQQABIXChNQUklOQ0lQQUxfS0lORF9VU0VSEAESGAoUUFJJTkNJUEFMX0tJTkRfQUdFTlQQAhIaChZQUklOQ0lQQUxfS0lORF9TRVJWSUNFEAMqqgEKFUNhcGFiaWxpdHlEaXNwb3NpdGlvbhImCiJDQVBBQklMSVRZX0RJU1BPU0lUSU9OX1VOU1BFQ0lGSUVEEAASIQodQ0FQQUJJTElUWV9ESVNQT1NJVElPTl9BQ1RJVkUQARIiCh5DQVBBQklMSVRZX0RJU1BPU0lUSU9OX0VYUElSRUQQAhIiCh5DQVBBQklMSVRZX0RJU1BPU0lUSU9OX1JFVk9LRUQQAyqwAQoNQmlzY3VpdFN0YXR1cxIeChpCSVNDVUlUX1NUQVRVU19VTlNQRUNJRklFRBAAEhkKFUJJU0NVSVRfU1RBVFVTX0lTU1VFRBABEiQKHEJJU0NVSVRfU1RBVFVTX05PVF9TSEFSRUFCTEUQAhoCCAESHAoYQklTQ1VJVF9TVEFUVVNfS0VZX0JPVU5EEAMSIAocQklTQ1VJVF9TVEFUVVNfTk9UX1lFVF9WQUxJRBAEKtgBChRDYXBhYmlsaXR5R3JhbnRCYXNpcxImCiJDQVBBQklMSVRZX0dSQU5UX0JBU0lTX1VOU1BFQ0lGSUVEEAASIgoeQ0FQQUJJTElUWV9HUkFOVF9CQVNJU19CVUlMVElOEAESKAokQ0FQQUJJTElUWV9HUkFOVF9CQVNJU19URU5BTlRfUE9MSUNZEAISIQodQ0FQQUJJTElUWV9HUkFOVF9CQVNJU19QQUlSRUQQAxInCiNDQVBBQklMSVRZX0dSQU5UX0JBU0lTX0NBVkVBVFNfT05MWRAEMtMNChFDYXBhYmlsaXR5U2VydmljZRJqCgVJc3N1ZRIvLnBhbGFkaW4uYWRtaW4udjEuQ2FwYWJpbGl0eVNlcnZpY2VJc3N1ZVJlcXVlc3QaMC5wYWxhZGluLmFkbWluLnYxLkNhcGFiaWxpdHlTZXJ2aWNlSXNzdWVSZXNwb25zZRJwCghEZWxlZ2F0ZRIyLnBhbGFkaW4uYWRtaW4udjEuQ2FwYWJpbGl0eVNlcnZpY2VEZWxlZ2F0ZVJlcXVlc3QaMC5wYWxhZGluLmFkbWluLnYxLkNhcGFiaWxpdHlTZXJ2aWNlSXNzdWVSZXNwb25zZRJyCgZSZXZva2USMC5wYWxhZGluLmFkbWluLnYxLkNhcGFiaWxpdHlTZXJ2aWNlUmV2b2tlUmVxdWVzdBoxLnBhbGFkaW4uYWRtaW4udjEuQ2FwYWJpbGl0eVNlcnZpY2VSZXZva2VSZXNwb25zZSIDkAICEnsKCVJldm9rZVJ1bhIzLnBhbGFkaW4uYWRtaW4udjEuQ2FwYWJpbGl0eVNlcnZpY2VSZXZva2VSdW5SZXF1ZXN0GjQucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5U2VydmljZVJldm9rZVJ1blJlc3BvbnNlIgOQAgIShwEKDVJldm9rZUJpc2N1aXQSNy5wYWxhZGluLmFkbWluLnYxLkNhcGFiaWxpdHlTZXJ2aWNlUmV2b2tlQmlzY3VpdFJlcXVlc3QaOC5wYWxhZGluLmFkbWluLnYxLkNhcGFiaWxpdHlTZXJ2aWNlUmV2b2tlQmlzY3VpdFJlc3BvbnNlIgOQAgISjQEKD0dldEJpc2N1aXRVc2FnZRI5LnBhbGFkaW4uYWRtaW4udjEuQ2FwYWJpbGl0eVNlcnZpY2VHZXRCaXNjdWl0VXNhZ2VSZXF1ZXN0GjoucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5U2VydmljZUdldEJpc2N1aXRVc2FnZVJlc3BvbnNlIgOQAgESaQoDR2V0Ei0ucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5U2VydmljZUdldFJlcXVlc3QaLi5wYWxhZGluLmFkbWluLnYxLkNhcGFiaWxpdHlTZXJ2aWNlR2V0UmVzcG9uc2UiA5ACARJsCgRMaXN0Ei4ucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5U2VydmljZUxpc3RSZXF1ZXN0Gi8ucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5U2VydmljZUxpc3RSZXNwb25zZSIDkAIBEngKCEdldFVzYWdlEjIucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5U2VydmljZUdldFVzYWdlUmVxdWVzdBozLnBhbGFkaW4uYWRtaW4udjEuQ2FwYWJpbGl0eVNlcnZpY2VHZXRVc2FnZVJlc3BvbnNlIgOQAgESagoFTGVhc2USLy5wYWxhZGluLmFkbWluLnYxLkNhcGFiaWxpdHlTZXJ2aWNlTGVhc2VSZXF1ZXN0GjAucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5U2VydmljZUxlYXNlUmVzcG9uc2USeAoIR2V0TGVhc2USMi5wYWxhZGluLmFkbWluLnYxLkNhcGFiaWxpdHlTZXJ2aWNlR2V0TGVhc2VSZXF1ZXN0GjMucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5U2VydmljZUdldExlYXNlUmVzcG9uc2UiA5ACARJ8CgtTZXR0bGVMZWFzZRI1LnBhbGFkaW4uYWRtaW4udjEuQ2FwYWJpbGl0eVNlcnZpY2VTZXR0bGVMZWFzZVJlcXVlc3QaNi5wYWxhZGluLmFkbWluLnYxLkNhcGFiaWxpdHlTZXJ2aWNlU2V0dGxlTGVhc2VSZXNwb25zZRKZAQoTTGlzdE9wZXJhdGlvbkdyYW50cxI9LnBhbGFkaW4uYWRtaW4udjEuQ2FwYWJpbGl0eVNlcnZpY2VMaXN0T3BlcmF0aW9uR3JhbnRzUmVxdWVzdBo+LnBhbGFkaW4uYWRtaW4udjEuQ2FwYWJpbGl0eVNlcnZpY2VMaXN0T3BlcmF0aW9uR3JhbnRzUmVzcG9uc2UiA5ACARKBAQoLR2V0RGVmYXVsdHMSNS5wYWxhZGluLmFkbWluLnYxLkNhcGFiaWxpdHlTZXJ2aWNlR2V0RGVmYXVsdHNSZXF1ZXN0GjYucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5U2VydmljZUdldERlZmF1bHRzUmVzcG9uc2UiA5ACAUJMWkpnaXRodWIuY29tL29sZWctdGthY2h1ay9wYWxhZGluL3Nkay9nby9nZW4vcGFsYWRpbi9hZG1pbi92MTtwYWxhZGluYWRtaW52MWIGcHJvdG8z",
+    "CilwYWxhZGluL2FkbWluL3YxL2NhcGFiaWxpdHlfc2VydmljZS5wcm90bxIQcGFsYWRpbi5hZG1pbi52MSK7AgoTQ2FwYWJpbGl0eVByaW5jaXBhbBI5CgRraW5kGAEgASgOMh8ucGFsYWRpbi5hZG1pbi52MS5QcmluY2lwYWxLaW5kQgq6SAeCAQQQASAAEhsKCXRlbmFudF9pZBgCIAEoCUIIukgFcgOwAQESGwoHc3ViamVjdBgDIAEoCUIKukgHcgUQARiACBIcCgphZ2VudF90eXBlGAogASgJQgi6SAVyAxj/ARIfCg1hZ2VudF92ZXJzaW9uGAsgASgJQgi6SAVyAxj/ARIYCgZydW5faWQYDCABKAlCCLpIBXIDGP8BEh8KDXBhcmVudF9ydW5faWQYDSABKAlCCLpIBXIDGP8BEhcKBW1vZGVsGA4gASgJQgi6SAVyAxj/ARIcCgptY3BfY2xpZW50GA8gASgJQgi6SAVyAxj/ASL9BQoRQ2FwYWJpbGl0eUNhdmVhdHMSHgoDb3BzGAEgAygJQhG6SA6SAQsIARBkIgVyAxj/ARIqChFyZXNvdXJjZV9wcmVmaXhlcxgCIAMoCUIPukgMkgEJEGQiBXIDGIAQEiYKDXJlc291cmNlX3VyaXMYAyADKAlCD7pIDJIBCRBkIgVyAxiAEBIaChJhbGxvd190YWludGVkX3JlYWQYBiABKAgSIAoYaWRlbXBvdGVuY3lfa2V5X3JlcXVpcmVkGAcgASgIEicKDnNvdXJjZV9pcF9jaWRyGAggAygJQg+6SAySAQkQZCIFcgMY/wESHwoMbWF4X3JlcXVlc3RzGAwgASgDQge6SAQiAigBSAASJQoSdW5saW1pdGVkX3JlcXVlc3RzGA0gASgIQge6SARqAggBSAASwwEKCm1heF9idWRnZXQYCyABKAsyEi5nb29nbGUudHlwZS5Nb25leUKYAbpIlAG6AZABChJtb25leS5ub25fbmVnYXRpdmUSO2FuIGFtb3VudCBpcyBub3QgbmVnYXRpdmUsIGFuZCBpdHMgbmFub3MgYXJlIDAgdG8gOTk5OTk5OTk5Gj10aGlzLnVuaXRzID49IDAgJiYgdGhpcy5uYW5vcyA+PSAwICYmIHRoaXMubmFub3MgPD0gOTk5OTk5OTk5SAESPQoQdW5saW1pdGVkX2J1ZGdldBgOIAEoCzIhLnBhbGFkaW4uYWRtaW4udjEuVW5saW1pdGVkQnVkZ2V0SAESHQoKbWF4X2NvcGllcxgPIAEoA0IHukgEIgIoAEgCEiMKEHVubGltaXRlZF9jb3BpZXMYECABKAhCB7pIBGoCCAFIAkIRCg9yZXF1ZXN0X2NlaWxpbmdCEAoOYnVkZ2V0X2NlaWxpbmdCDgoMY29weV9jZWlsaW5nSgQIBBAFSgQIBRAGSgQICRAKSgQIChALUhFtYXhfYnVkZ2V0X2Ftb3VudFIJdW5pdF9jb2RlUhFtYXhfYnVkZ2V0X21pY3JvcyLCBAoKQ2FwYWJpbGl0eRIPCgJpZBgBIAEoCUID4EEDEhMKBmlzc3VlchgCIAEoCUID4EEDEjYKB3N1YmplY3QYAyABKAsyJS5wYWxhZGluLmFkbWluLnYxLkNhcGFiaWxpdHlQcmluY2lwYWwSEAoIYXVkaWVuY2UYBCADKAkSNAoHY2F2ZWF0cxgFIAEoCzIjLnBhbGFkaW4uYWRtaW4udjEuQ2FwYWJpbGl0eUNhdmVhdHMSMgoJaXNzdWVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjMKCm5vdF9iZWZvcmUYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSMwoKZXhwaXJlc19hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxIRCglwYXJlbnRfaWQYCSABKAkSGAoQY29uZmlybWF0aW9uX2prdBgLIAEoCRJBCgtkaXNwb3NpdGlvbhgMIAEoDjInLnBhbGFkaW4uYWRtaW4udjEuQ2FwYWJpbGl0eURpc3Bvc2l0aW9uQgPgQQMSFAoHc2Vzc2lvbhgNIAEoCUID4EEDEkAKDG9uX2JlaGFsZl9vZhgOIAEoCzIlLnBhbGFkaW4uYWRtaW4udjEuQ2FwYWJpbGl0eVByaW5jaXBhbEID4EEDEhYKCWNsaWVudF9pZBgPIAEoCUID4EEDSgQIChALUgpnZW5lcmF0aW9uItsCChZJc3N1ZUNhcGFiaWxpdHlSZXF1ZXN0Ej4KB3N1YmplY3QYASABKAsyJS5wYWxhZGluLmFkbWluLnYxLkNhcGFiaWxpdHlQcmluY2lwYWxCBrpIA8gBARIjCghhdWRpZW5jZRgCIAMoCUIRukgOkgELCAEQZCIFcgMY/wESPAoHY2F2ZWF0cxgDIAEoCzIjLnBhbGFkaW4uYWRtaW4udjEuQ2FwYWJpbGl0eUNhdmVhdHNCBrpIA8gBARIcCgt0dGxfc2Vjb25kcxgEIAEoA0IHukgEIgIoABIuCgpub3RfYmVmb3JlGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI3ChBjb25maXJtYXRpb25famt0GAYgASgJQh26SBrYAQFyFTITXltBLVphLXowLTlfLV17NDN9JBIXCg9yZXF1aXJlX2Jpc2N1aXQYByABKAgiswEKF0lzc3VlQ2FwYWJpbGl0eVJlc3BvbnNlEjAKCmNhcGFiaWxpdHkYASABKAsyHC5wYWxhZGluLmFkbWluLnYxLkNhcGFiaWxpdHkSEgoFdG9rZW4YAiABKAlCA4ABARIUCgdiaXNjdWl0GAMgASgJQgOAAQESPAoOYmlzY3VpdF9zdGF0dXMYBCABKA4yHy5wYWxhZGluLmFkbWluLnYxLkJpc2N1aXRTdGF0dXNCA+BBAyLpAgoZRGVsZWdhdGVDYXBhYmlsaXR5UmVxdWVzdBIbCglwYXJlbnRfaWQYASABKAlCCLpIBXIDsAEBEjYKB3N1YmplY3QYAiABKAsyJS5wYWxhZGluLmFkbWluLnYxLkNhcGFiaWxpdHlQcmluY2lwYWwSIQoIYXVkaWVuY2UYAyADKAlCD7pIDJIBCRBkIgVyAxj/ARI0CgdjYXZlYXRzGAQgASgLMiMucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5Q2F2ZWF0cxIcCgt0dGxfc2Vjb25kcxgFIAEoA0IHukgEIgIoABIuCgpub3RfYmVmb3JlGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI3ChBjb25maXJtYXRpb25famt0GAcgASgJQh26SBrYAQFyFTITXltBLVphLXowLTlfLV17NDN9JBIXCg9yZXF1aXJlX2Jpc2N1aXQYCCABKAgiYwoXUmV2b2tlQ2FwYWJpbGl0eVJlcXVlc3QSFAoCaWQYASABKAlCCLpIBXIDsAEBEhgKBnJlYXNvbhgCIAEoCUIIukgFcgMYgAgSGAoQY2FzY2FkZV9jaGlsZHJlbhgDIAEoCCJjChBSZXZva2VSdW5SZXF1ZXN0EhsKCXRlbmFudF9pZBgBIAEoCUIIukgFcgOwAQESGAoGcnVuX2lkGAIgASgJQgi6SAVyA7ABARIYCgZyZWFzb24YAyABKAlCCLpIBXIDGIAIIikKEVJldm9rZVJ1blJlc3BvbnNlEhQKB3Jldm9rZWQYASABKANCA+BBAyK3AQoYUmV2b2tlQ2FwYWJpbGl0eVJlc3BvbnNlEhwKD2FscmVhZHlfcmV2b2tlZBgBIAEoCEID4EEDEj8KCnJldm9jYXRpb24YAiABKAsyJi5wYWxhZGluLmFkbWluLnYxLkNhcGFiaWxpdHlSZXZvY2F0aW9uQgPgQQMSPAoGYmVmb3JlGAMgASgOMicucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5RGlzcG9zaXRpb25CA+BBAyJPChRSZXZva2VCaXNjdWl0UmVxdWVzdBIdCgV0b2tlbhgBIAEoCUIOgAEBukgIcgYQARiAgAQSGAoGcmVhc29uGAIgASgJQgi6SAVyAxiACCKNAQoVUmV2b2tlQmlzY3VpdFJlc3BvbnNlEhUKDWNhcGFiaWxpdHlfaWQYASABKAkSHAoPYWxyZWFkeV9yZXZva2VkGAIgASgIQgPgQQMSPwoKcmV2b2NhdGlvbhgDIAEoCzImLnBhbGFkaW4uYWRtaW4udjEuQ2FwYWJpbGl0eVJldm9jYXRpb25CA+BBAyI3ChZHZXRCaXNjdWl0VXNhZ2VSZXF1ZXN0Eh0KBXRva2VuGAEgASgJQg6AAQG6SAhyBhABGICABCKrAgoaQ2FwYWJpbGl0eUJpc2N1aXRDb3B5VXNhZ2USFQoNcmV2b2NhdGlvbl9pZBgBIAEoDBIZCgxtYXhfcmVxdWVzdHMYAiABKANIAIgBARImCgptYXhfYnVkZ2V0GAcgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXkSFQoNcmVxdWVzdF9jb3VudBgEIAEoAxIhCgVzcGVudBgIIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5EiQKCHJlc2VydmVkGAkgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCDwoNX21heF9yZXF1ZXN0c0oECAMQBEoECAUQBkoECAYQB1IRbWF4X2J1ZGdldF9taWNyb3NSDHNwZW50X21pY3Jvc1IPcmVzZXJ2ZWRfbWljcm9zIn8KF0dldEJpc2N1aXRVc2FnZVJlc3BvbnNlEhUKDWNhcGFiaWxpdHlfaWQYASABKAkSPAoGY29waWVzGAMgAygLMiwucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5QmlzY3VpdENvcHlVc2FnZUoECAIQA1IJdW5pdF9jb2RlIo0EChdMaXN0Q2FwYWJpbGl0aWVzUmVxdWVzdBIeCgl0ZW5hbnRfaWQYASABKAlCC7pICNgBAXIDsAEBEkEKDnByaW5jaXBhbF9raW5kGAIgASgOMh8ucGFsYWRpbi5hZG1pbi52MS5QcmluY2lwYWxLaW5kQgi6SAWCAQIQARIZCgdzdWJqZWN0GAMgASgJQgi6SAVyAxiACBIbCg9pbmNsdWRlX2V4cGlyZWQYBCABKAhCAhgBEhsKD2luY2x1ZGVfcmV2b2tlZBgFIAEoCEICGAESUAoMZGlzcG9zaXRpb25zGAggAygOMicucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5RGlzcG9zaXRpb25CEbpIDpIBCxBkIgeCAQQQASAAEjAKCnNvcnRfb3JkZXIYCSABKA4yHC5wYWxhZGluLmNvbW1vbi52MS5Tb3J0T3JkZXISGQoHc2Vzc2lvbhgKIAEoCUIIukgFcgMYgAgSGwoGcnVuX2lkGAsgASgJQgu6SAjYAQFyA7ABARIVCg1pbmNsdWRlX3VzYWdlGAwgASgIEhYKDmluY2x1ZGVfbGVhc2VzGA0gASgIEiwKBHBhZ2UYDiABKAsyHi5wYWxhZGluLmNvbW1vbi52MS5QYWdlUmVxdWVzdEoECAYQB0oECAcQCFIJcGFnZV9zaXplUgpwYWdlX3Rva2VuIoQCChhMaXN0Q2FwYWJpbGl0aWVzUmVzcG9uc2USMgoMY2FwYWJpbGl0aWVzGAEgAygLMhwucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5EjsKBXVzYWdlGAMgAygLMiwucGFsYWRpbi5hZG1pbi52MS5HZXRDYXBhYmlsaXR5VXNhZ2VSZXNwb25zZRIxCgZsZWFzZXMYBCADKAsyIS5wYWxhZGluLmFkbWluLnYxLkNhcGFiaWxpdHlMZWFzZRItCgRwYWdlGAUgASgLMh8ucGFsYWRpbi5jb21tb24udjEuUGFnZVJlc3BvbnNlSgQIAhADUg9uZXh0X3BhZ2VfdG9rZW4iLAoUR2V0Q2FwYWJpbGl0eVJlcXVlc3QSFAoCaWQYASABKAlCCLpIBXIDsAEBInYKFENhcGFiaWxpdHlSZXZvY2F0aW9uEi4KCnJldm9rZWRfYXQYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBnJlYXNvbhgCIAEoCRINCgVhY3RvchgDIAEoCRIPCgdjYXNjYWRlGAQgASgIIv8BChVHZXRDYXBhYmlsaXR5UmVzcG9uc2USMAoKY2FwYWJpbGl0eRgBIAEoCzIcLnBhbGFkaW4uYWRtaW4udjEuQ2FwYWJpbGl0eRI4Cglpc3N1ZWRfYnkYAiABKAsyJS5wYWxhZGluLmFkbWluLnYxLkNhcGFiaWxpdHlQcmluY2lwYWwSOgoKcmV2b2NhdGlvbhgDIAEoCzImLnBhbGFkaW4uYWRtaW4udjEuQ2FwYWJpbGl0eVJldm9jYXRpb24SPgoKc3RvcHBlZF9ieRgEIAEoCzIlLnBhbGFkaW4uYWRtaW4udjEuQ2FwYWJpbGl0eVN0b3BwZWRCeUID4EEDImgKE0NhcGFiaWxpdHlTdG9wcGVkQnkSFQoNY2FwYWJpbGl0eV9pZBgBIAEoCRI6CgpyZXZvY2F0aW9uGAIgASgLMiYucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5UmV2b2NhdGlvbiIxChlHZXRDYXBhYmlsaXR5VXNhZ2VSZXF1ZXN0EhQKAmlkGAEgASgJQgi6SAVyA7ABASLWAQoaR2V0Q2FwYWJpbGl0eVVzYWdlUmVzcG9uc2USFQoNY2FwYWJpbGl0eV9pZBgBIAEoCRIVCg1yZXF1ZXN0X2NvdW50GAIgASgDEi4KCnVwZGF0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiEKBXNwZW50GAcgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlKBAgDEARKBAgFEAZKBAgGEAdSDHNwZW50X2Ftb3VudFIJdW5pdF9jb2RlUgxzcGVudF9taWNyb3MilQEKFkxlYXNlQ2FwYWJpbGl0eVJlcXVlc3QSFAoCaWQYASABKAlCCLpIBXIDsAEBEiIKBmFtb3VudBgCIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5EhkKCHJlcXVlc3RzGAMgASgDQge6SAQiAigAEiYKA3R0bBgEIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbiJQChdMZWFzZUNhcGFiaWxpdHlSZXNwb25zZRI1CgVsZWFzZRgBIAEoCzIhLnBhbGFkaW4uYWRtaW4udjEuQ2FwYWJpbGl0eUxlYXNlQgPgQQMiJwoPR2V0TGVhc2VSZXF1ZXN0EhQKAmlkGAEgASgJQgi6SAVyA7ABASJJChBHZXRMZWFzZVJlc3BvbnNlEjUKBWxlYXNlGAEgASgLMiEucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5TGVhc2VCA+BBAyIqChJTZXR0bGVMZWFzZVJlcXVlc3QSFAoCaWQYASABKAlCCLpIBXIDsAEBIkwKE1NldHRsZUxlYXNlUmVzcG9uc2USNQoFbGVhc2UYASABKAsyIS5wYWxhZGluLmFkbWluLnYxLkNhcGFiaWxpdHlMZWFzZUID4EEDIugBCg9DYXBhYmlsaXR5TGVhc2USCgoCaWQYASABKAkSFQoNY2FwYWJpbGl0eV9pZBgCIAEoCRIRCgl0ZW5hbnRfaWQYAyABKAkSIgoGYW1vdW50GAQgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXkSIQoFc3BlbnQYBSABKAsyEi5nb29nbGUudHlwZS5Nb25leRIQCghyZXF1ZXN0cxgGIAEoAxIWCg5yZXF1ZXN0c19zcGVudBgHIAEoAxIuCgpleHBpcmVzX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIcChpMaXN0T3BlcmF0aW9uR3JhbnRzUmVxdWVzdCJZChtMaXN0T3BlcmF0aW9uR3JhbnRzUmVzcG9uc2USOgoGZ3JhbnRzGAEgAygLMioucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5T3BlcmF0aW9uR3JhbnQilgEKGENhcGFiaWxpdHlPcGVyYXRpb25HcmFudBIKCgJvcBgBIAEoCRIPCgdhY3Rpb25zGAIgAygJEjUKBWJhc2lzGAMgASgOMiYucGFsYWRpbi5hZG1pbi52MS5DYXBhYmlsaXR5R3JhbnRCYXNpcxISCgpwYWlyZWRfb3BzGAQgAygJEhIKCnByb2NlZHVyZXMYBSADKAkiHgocR2V0Q2FwYWJpbGl0eURlZmF1bHRzUmVxdWVzdCJPCh1HZXRDYXBhYmlsaXR5RGVmYXVsdHNSZXNwb25zZRIuCgtkZWZhdWx0X3R0bBgBIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbip+Cg1QcmluY2lwYWxLaW5kEh4KGlBSSU5DSVBBTF9LSU5EX1VOU1BFQ0lGSUVEEAASFwoTUFJJTkNJUEFMX0tJTkRfVVNFUhABEhgKFFBSSU5DSVBBTF9LSU5EX0FHRU5UEAISGgoWUFJJTkNJUEFMX0tJTkRfU0VSVklDRRADKqoBChVDYXBhYmlsaXR5RGlzcG9zaXRpb24SJgoiQ0FQQUJJTElUWV9ESVNQT1NJVElPTl9VTlNQRUNJRklFRBAAEiEKHUNBUEFCSUxJVFlfRElTUE9TSVRJT05fQUNUSVZFEAESIgoeQ0FQQUJJTElUWV9ESVNQT1NJVElPTl9FWFBJUkVEEAISIgoeQ0FQQUJJTElUWV9ESVNQT1NJVElPTl9SRVZPS0VEEAMqsAEKDUJpc2N1aXRTdGF0dXMSHgoaQklTQ1VJVF9TVEFUVVNfVU5TUEVDSUZJRUQQABIZChVCSVNDVUlUX1NUQVRVU19JU1NVRUQQARIkChxCSVNDVUlUX1NUQVRVU19OT1RfU0hBUkVBQkxFEAIaAggBEhwKGEJJU0NVSVRfU1RBVFVTX0tFWV9CT1VORBADEiAKHEJJU0NVSVRfU1RBVFVTX05PVF9ZRVRfVkFMSUQQBCrYAQoUQ2FwYWJpbGl0eUdyYW50QmFzaXMSJgoiQ0FQQUJJTElUWV9HUkFOVF9CQVNJU19VTlNQRUNJRklFRBAAEiIKHkNBUEFCSUxJVFlfR1JBTlRfQkFTSVNfQlVJTFRJThABEigKJENBUEFCSUxJVFlfR1JBTlRfQkFTSVNfVEVOQU5UX1BPTElDWRACEiEKHUNBUEFCSUxJVFlfR1JBTlRfQkFTSVNfUEFJUkVEEAMSJwojQ0FQQUJJTElUWV9HUkFOVF9CQVNJU19DQVZFQVRTX09OTFkQBDLpCwoRQ2FwYWJpbGl0eVNlcnZpY2USZgoPSXNzdWVDYXBhYmlsaXR5EigucGFsYWRpbi5hZG1pbi52MS5Jc3N1ZUNhcGFiaWxpdHlSZXF1ZXN0GikucGFsYWRpbi5hZG1pbi52MS5Jc3N1ZUNhcGFiaWxpdHlSZXNwb25zZRJsChJEZWxlZ2F0ZUNhcGFiaWxpdHkSKy5wYWxhZGluLmFkbWluLnYxLkRlbGVnYXRlQ2FwYWJpbGl0eVJlcXVlc3QaKS5wYWxhZGluLmFkbWluLnYxLklzc3VlQ2FwYWJpbGl0eVJlc3BvbnNlEm4KEFJldm9rZUNhcGFiaWxpdHkSKS5wYWxhZGluLmFkbWluLnYxLlJldm9rZUNhcGFiaWxpdHlSZXF1ZXN0GioucGFsYWRpbi5hZG1pbi52MS5SZXZva2VDYXBhYmlsaXR5UmVzcG9uc2UiA5ACAhJZCglSZXZva2VSdW4SIi5wYWxhZGluLmFkbWluLnYxLlJldm9rZVJ1blJlcXVlc3QaIy5wYWxhZGluLmFkbWluLnYxLlJldm9rZVJ1blJlc3BvbnNlIgOQAgISZQoNUmV2b2tlQmlzY3VpdBImLnBhbGFkaW4uYWRtaW4udjEuUmV2b2tlQmlzY3VpdFJlcXVlc3QaJy5wYWxhZGluLmFkbWluLnYxLlJldm9rZUJpc2N1aXRSZXNwb25zZSIDkAICEmsKD0dldEJpc2N1aXRVc2FnZRIoLnBhbGFkaW4uYWRtaW4udjEuR2V0QmlzY3VpdFVzYWdlUmVxdWVzdBopLnBhbGFkaW4uYWRtaW4udjEuR2V0QmlzY3VpdFVzYWdlUmVzcG9uc2UiA5ACARJlCg1HZXRDYXBhYmlsaXR5EiYucGFsYWRpbi5hZG1pbi52MS5HZXRDYXBhYmlsaXR5UmVxdWVzdBonLnBhbGFkaW4uYWRtaW4udjEuR2V0Q2FwYWJpbGl0eVJlc3BvbnNlIgOQAgESbgoQTGlzdENhcGFiaWxpdGllcxIpLnBhbGFkaW4uYWRtaW4udjEuTGlzdENhcGFiaWxpdGllc1JlcXVlc3QaKi5wYWxhZGluLmFkbWluLnYxLkxpc3RDYXBhYmlsaXRpZXNSZXNwb25zZSIDkAIBEnQKEkdldENhcGFiaWxpdHlVc2FnZRIrLnBhbGFkaW4uYWRtaW4udjEuR2V0Q2FwYWJpbGl0eVVzYWdlUmVxdWVzdBosLnBhbGFkaW4uYWRtaW4udjEuR2V0Q2FwYWJpbGl0eVVzYWdlUmVzcG9uc2UiA5ACARJmCg9MZWFzZUNhcGFiaWxpdHkSKC5wYWxhZGluLmFkbWluLnYxLkxlYXNlQ2FwYWJpbGl0eVJlcXVlc3QaKS5wYWxhZGluLmFkbWluLnYxLkxlYXNlQ2FwYWJpbGl0eVJlc3BvbnNlElYKCEdldExlYXNlEiEucGFsYWRpbi5hZG1pbi52MS5HZXRMZWFzZVJlcXVlc3QaIi5wYWxhZGluLmFkbWluLnYxLkdldExlYXNlUmVzcG9uc2UiA5ACARJaCgtTZXR0bGVMZWFzZRIkLnBhbGFkaW4uYWRtaW4udjEuU2V0dGxlTGVhc2VSZXF1ZXN0GiUucGFsYWRpbi5hZG1pbi52MS5TZXR0bGVMZWFzZVJlc3BvbnNlEncKE0xpc3RPcGVyYXRpb25HcmFudHMSLC5wYWxhZGluLmFkbWluLnYxLkxpc3RPcGVyYXRpb25HcmFudHNSZXF1ZXN0Gi0ucGFsYWRpbi5hZG1pbi52MS5MaXN0T3BlcmF0aW9uR3JhbnRzUmVzcG9uc2UiA5ACARJ9ChVHZXRDYXBhYmlsaXR5RGVmYXVsdHMSLi5wYWxhZGluLmFkbWluLnYxLkdldENhcGFiaWxpdHlEZWZhdWx0c1JlcXVlc3QaLy5wYWxhZGluLmFkbWluLnYxLkdldENhcGFiaWxpdHlEZWZhdWx0c1Jlc3BvbnNlIgOQAgFCTFpKZ2l0aHViLmNvbS9vbGVnLXRrYWNodWsvcGFsYWRpbi9zZGsvZ28vZ2VuL3BhbGFkaW4vYWRtaW4vdjE7cGFsYWRpbmFkbWludjFiBnByb3RvMw",
     [
       file_buf_validate_validate,
       file_google_protobuf_duration,
@@ -89,8 +93,8 @@ export type CapabilityPrincipal =
 
     /**
      * parent_run_id is the run_id of the agent a delegated agent capability
-     * was delegated from. The server sets it on Delegate; a request naming
-     * another run is refused.
+     * was delegated from. The server sets it on DelegateCapability; a request
+     * naming another run is refused.
      *
      * @generated from field: string parent_run_id = 13;
      */
@@ -119,8 +123,8 @@ export const CapabilityPrincipalSchema: GenMessage<CapabilityPrincipal> =
  * CapabilityCaveats mirrors the in-process capability.Caveats struct.
  * Empty repeated fields = "no restriction on that axis". The request and
  * budget ceilings are explicit: each is a limit, where 0 allows nothing, or
- * unlimited. Issue refuses caveats that set neither; Delegate reads an unset
- * ceiling as the parent's own.
+ * unlimited. IssueCapability refuses caveats that set neither;
+ * DelegateCapability reads an unset ceiling as the parent's own.
  *
  * @generated from message paladin.admin.v1.CapabilityCaveats
  */
@@ -209,7 +213,8 @@ export type CapabilityCaveats =
       | {
           /**
            * unlimited_budget sets no limit; an empty currency_code is the
-           * parent's unit on Delegate and the platform's currency on Issue.
+           * parent's unit on DelegateCapability and the platform's currency on
+           * IssueCapability.
            *
            * @generated from field: paladin.admin.v1.UnlimitedBudget unlimited_budget = 14;
            */
@@ -221,8 +226,9 @@ export type CapabilityCaveats =
     /**
      * copy_ceiling is how many Biscuit copies of the capability, and of every
      * capability delegated from it, set limits of their own and are counted.
-     * Unset is unlimited_copies on Issue and the parent's ceiling on Delegate;
-     * the server counts at most its own bound per capability either way.
+     * Unset is unlimited_copies on IssueCapability and the parent's ceiling on
+     * DelegateCapability; the server counts at most its own bound per
+     * capability either way.
      *
      * @generated from oneof paladin.admin.v1.CapabilityCaveats.copy_ceiling
      */
@@ -321,8 +327,8 @@ export type Capability = Message<"paladin.admin.v1.Capability"> & {
   confirmationJkt: string;
 
   /**
-   * disposition is what the capability is now. List and Get set it; the
-   * other RPCs leave it unspecified.
+   * disposition is what the capability is now. ListCapabilities and
+   * GetCapability set it; the other RPCs leave it unspecified.
    *
    * @generated from field: paladin.admin.v1.CapabilityDisposition disposition = 12;
    */
@@ -332,7 +338,8 @@ export type Capability = Message<"paladin.admin.v1.Capability"> & {
    * session is the OAuth grant's session the capability was exchanged
    * under — its refresh-token family, the grant's id — or its parent's.
    * Revoking the grant revokes every capability of its session. Empty for
-   * one issued outside an OAuth grant. List and Get set it.
+   * one issued outside an OAuth grant. ListCapabilities and GetCapability set
+   * it.
    *
    * @generated from field: string session = 13;
    */
@@ -365,10 +372,10 @@ export const CapabilitySchema: GenMessage<Capability> =
   messageDesc(file_paladin_admin_v1_capability_service, 2);
 
 /**
- * @generated from message paladin.admin.v1.CapabilityServiceIssueRequest
+ * @generated from message paladin.admin.v1.IssueCapabilityRequest
  */
-export type CapabilityServiceIssueRequest =
-  Message<"paladin.admin.v1.CapabilityServiceIssueRequest"> & {
+export type IssueCapabilityRequest =
+  Message<"paladin.admin.v1.IssueCapabilityRequest"> & {
     /**
      * @generated from field: paladin.admin.v1.CapabilityPrincipal subject = 1;
      */
@@ -417,18 +424,18 @@ export type CapabilityServiceIssueRequest =
   };
 
 /**
- * Describes the message paladin.admin.v1.CapabilityServiceIssueRequest.
- * Use `create(CapabilityServiceIssueRequestSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.IssueCapabilityRequest.
+ * Use `create(IssueCapabilityRequestSchema)` to create a new message.
  */
-export const CapabilityServiceIssueRequestSchema: GenMessage<CapabilityServiceIssueRequest> =
+export const IssueCapabilityRequestSchema: GenMessage<IssueCapabilityRequest> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_capability_service, 3);
 
 /**
- * @generated from message paladin.admin.v1.CapabilityServiceIssueResponse
+ * @generated from message paladin.admin.v1.IssueCapabilityResponse
  */
-export type CapabilityServiceIssueResponse =
-  Message<"paladin.admin.v1.CapabilityServiceIssueResponse"> & {
+export type IssueCapabilityResponse =
+  Message<"paladin.admin.v1.IssueCapabilityResponse"> & {
     /**
      * @generated from field: paladin.admin.v1.Capability capability = 1;
      */
@@ -461,18 +468,18 @@ export type CapabilityServiceIssueResponse =
   };
 
 /**
- * Describes the message paladin.admin.v1.CapabilityServiceIssueResponse.
- * Use `create(CapabilityServiceIssueResponseSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.IssueCapabilityResponse.
+ * Use `create(IssueCapabilityResponseSchema)` to create a new message.
  */
-export const CapabilityServiceIssueResponseSchema: GenMessage<CapabilityServiceIssueResponse> =
+export const IssueCapabilityResponseSchema: GenMessage<IssueCapabilityResponse> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_capability_service, 4);
 
 /**
- * @generated from message paladin.admin.v1.CapabilityServiceDelegateRequest
+ * @generated from message paladin.admin.v1.DelegateCapabilityRequest
  */
-export type CapabilityServiceDelegateRequest =
-  Message<"paladin.admin.v1.CapabilityServiceDelegateRequest"> & {
+export type DelegateCapabilityRequest =
+  Message<"paladin.admin.v1.DelegateCapabilityRequest"> & {
     /**
      * parent_id is the capability the caller is narrowing under. The
      * server fetches it from the store; the caller need not keep the
@@ -518,7 +525,7 @@ export type CapabilityServiceDelegateRequest =
 
     /**
      * require_biscuit refuses a child that could not be sealed as a Biscuit,
-     * as CapabilityServiceIssueRequest.require_biscuit does.
+     * as IssueCapabilityRequest.require_biscuit does.
      *
      * @generated from field: bool require_biscuit = 8;
      */
@@ -526,18 +533,18 @@ export type CapabilityServiceDelegateRequest =
   };
 
 /**
- * Describes the message paladin.admin.v1.CapabilityServiceDelegateRequest.
- * Use `create(CapabilityServiceDelegateRequestSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.DelegateCapabilityRequest.
+ * Use `create(DelegateCapabilityRequestSchema)` to create a new message.
  */
-export const CapabilityServiceDelegateRequestSchema: GenMessage<CapabilityServiceDelegateRequest> =
+export const DelegateCapabilityRequestSchema: GenMessage<DelegateCapabilityRequest> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_capability_service, 5);
 
 /**
- * @generated from message paladin.admin.v1.CapabilityServiceRevokeRequest
+ * @generated from message paladin.admin.v1.RevokeCapabilityRequest
  */
-export type CapabilityServiceRevokeRequest =
-  Message<"paladin.admin.v1.CapabilityServiceRevokeRequest"> & {
+export type RevokeCapabilityRequest =
+  Message<"paladin.admin.v1.RevokeCapabilityRequest"> & {
     /**
      * @generated from field: string id = 1;
      */
@@ -555,51 +562,50 @@ export type CapabilityServiceRevokeRequest =
   };
 
 /**
- * Describes the message paladin.admin.v1.CapabilityServiceRevokeRequest.
- * Use `create(CapabilityServiceRevokeRequestSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.RevokeCapabilityRequest.
+ * Use `create(RevokeCapabilityRequestSchema)` to create a new message.
  */
-export const CapabilityServiceRevokeRequestSchema: GenMessage<CapabilityServiceRevokeRequest> =
+export const RevokeCapabilityRequestSchema: GenMessage<RevokeCapabilityRequest> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_capability_service, 6);
 
 /**
- * @generated from message paladin.admin.v1.CapabilityServiceRevokeRunRequest
+ * @generated from message paladin.admin.v1.RevokeRunRequest
  */
-export type CapabilityServiceRevokeRunRequest =
-  Message<"paladin.admin.v1.CapabilityServiceRevokeRunRequest"> & {
-    /**
-     * tenant_id is the tenant whose capabilities of the run to revoke.
-     *
-     * @generated from field: string tenant_id = 1;
-     */
-    tenantId: string;
+export type RevokeRunRequest = Message<"paladin.admin.v1.RevokeRunRequest"> & {
+  /**
+   * tenant_id is the tenant whose capabilities of the run to revoke.
+   *
+   * @generated from field: string tenant_id = 1;
+   */
+  tenantId: string;
 
-    /**
-     * run_id is the agent run, as its capabilities' subject.run_id names it.
-     *
-     * @generated from field: string run_id = 2;
-     */
-    runId: string;
+  /**
+   * run_id is the agent run, as its capabilities' subject.run_id names it.
+   *
+   * @generated from field: string run_id = 2;
+   */
+  runId: string;
 
-    /**
-     * @generated from field: string reason = 3;
-     */
-    reason: string;
-  };
+  /**
+   * @generated from field: string reason = 3;
+   */
+  reason: string;
+};
 
 /**
- * Describes the message paladin.admin.v1.CapabilityServiceRevokeRunRequest.
- * Use `create(CapabilityServiceRevokeRunRequestSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.RevokeRunRequest.
+ * Use `create(RevokeRunRequestSchema)` to create a new message.
  */
-export const CapabilityServiceRevokeRunRequestSchema: GenMessage<CapabilityServiceRevokeRunRequest> =
+export const RevokeRunRequestSchema: GenMessage<RevokeRunRequest> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_capability_service, 7);
 
 /**
- * @generated from message paladin.admin.v1.CapabilityServiceRevokeRunResponse
+ * @generated from message paladin.admin.v1.RevokeRunResponse
  */
-export type CapabilityServiceRevokeRunResponse =
-  Message<"paladin.admin.v1.CapabilityServiceRevokeRunResponse"> & {
+export type RevokeRunResponse =
+  Message<"paladin.admin.v1.RevokeRunResponse"> & {
     /**
      * revoked is how many capabilities this call revoked: none on a repeat.
      *
@@ -609,18 +615,18 @@ export type CapabilityServiceRevokeRunResponse =
   };
 
 /**
- * Describes the message paladin.admin.v1.CapabilityServiceRevokeRunResponse.
- * Use `create(CapabilityServiceRevokeRunResponseSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.RevokeRunResponse.
+ * Use `create(RevokeRunResponseSchema)` to create a new message.
  */
-export const CapabilityServiceRevokeRunResponseSchema: GenMessage<CapabilityServiceRevokeRunResponse> =
+export const RevokeRunResponseSchema: GenMessage<RevokeRunResponse> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_capability_service, 8);
 
 /**
- * @generated from message paladin.admin.v1.CapabilityServiceRevokeResponse
+ * @generated from message paladin.admin.v1.RevokeCapabilityResponse
  */
-export type CapabilityServiceRevokeResponse =
-  Message<"paladin.admin.v1.CapabilityServiceRevokeResponse"> & {
+export type RevokeCapabilityResponse =
+  Message<"paladin.admin.v1.RevokeCapabilityResponse"> & {
     /**
      * already_revoked is a capability that had a revocation entry of its own
      * before the call, so the call wrote none: the first entry stands. One
@@ -651,18 +657,18 @@ export type CapabilityServiceRevokeResponse =
   };
 
 /**
- * Describes the message paladin.admin.v1.CapabilityServiceRevokeResponse.
- * Use `create(CapabilityServiceRevokeResponseSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.RevokeCapabilityResponse.
+ * Use `create(RevokeCapabilityResponseSchema)` to create a new message.
  */
-export const CapabilityServiceRevokeResponseSchema: GenMessage<CapabilityServiceRevokeResponse> =
+export const RevokeCapabilityResponseSchema: GenMessage<RevokeCapabilityResponse> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_capability_service, 9);
 
 /**
- * @generated from message paladin.admin.v1.CapabilityServiceRevokeBiscuitRequest
+ * @generated from message paladin.admin.v1.RevokeBiscuitRequest
  */
-export type CapabilityServiceRevokeBiscuitRequest =
-  Message<"paladin.admin.v1.CapabilityServiceRevokeBiscuitRequest"> & {
+export type RevokeBiscuitRequest =
+  Message<"paladin.admin.v1.RevokeBiscuitRequest"> & {
     /**
      * token is the Biscuit copy to revoke, exactly as its holder presents it.
      *
@@ -677,18 +683,18 @@ export type CapabilityServiceRevokeBiscuitRequest =
   };
 
 /**
- * Describes the message paladin.admin.v1.CapabilityServiceRevokeBiscuitRequest.
- * Use `create(CapabilityServiceRevokeBiscuitRequestSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.RevokeBiscuitRequest.
+ * Use `create(RevokeBiscuitRequestSchema)` to create a new message.
  */
-export const CapabilityServiceRevokeBiscuitRequestSchema: GenMessage<CapabilityServiceRevokeBiscuitRequest> =
+export const RevokeBiscuitRequestSchema: GenMessage<RevokeBiscuitRequest> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_capability_service, 10);
 
 /**
- * @generated from message paladin.admin.v1.CapabilityServiceRevokeBiscuitResponse
+ * @generated from message paladin.admin.v1.RevokeBiscuitResponse
  */
-export type CapabilityServiceRevokeBiscuitResponse =
-  Message<"paladin.admin.v1.CapabilityServiceRevokeBiscuitResponse"> & {
+export type RevokeBiscuitResponse =
+  Message<"paladin.admin.v1.RevokeBiscuitResponse"> & {
     /**
      * capability_id is the capability the revoked copy belongs to.
      *
@@ -715,18 +721,18 @@ export type CapabilityServiceRevokeBiscuitResponse =
   };
 
 /**
- * Describes the message paladin.admin.v1.CapabilityServiceRevokeBiscuitResponse.
- * Use `create(CapabilityServiceRevokeBiscuitResponseSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.RevokeBiscuitResponse.
+ * Use `create(RevokeBiscuitResponseSchema)` to create a new message.
  */
-export const CapabilityServiceRevokeBiscuitResponseSchema: GenMessage<CapabilityServiceRevokeBiscuitResponse> =
+export const RevokeBiscuitResponseSchema: GenMessage<RevokeBiscuitResponse> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_capability_service, 11);
 
 /**
- * @generated from message paladin.admin.v1.CapabilityServiceGetBiscuitUsageRequest
+ * @generated from message paladin.admin.v1.GetBiscuitUsageRequest
  */
-export type CapabilityServiceGetBiscuitUsageRequest =
-  Message<"paladin.admin.v1.CapabilityServiceGetBiscuitUsageRequest"> & {
+export type GetBiscuitUsageRequest =
+  Message<"paladin.admin.v1.GetBiscuitUsageRequest"> & {
     /**
      * token is the Biscuit copy, exactly as its holder presents it.
      *
@@ -736,10 +742,10 @@ export type CapabilityServiceGetBiscuitUsageRequest =
   };
 
 /**
- * Describes the message paladin.admin.v1.CapabilityServiceGetBiscuitUsageRequest.
- * Use `create(CapabilityServiceGetBiscuitUsageRequestSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.GetBiscuitUsageRequest.
+ * Use `create(GetBiscuitUsageRequestSchema)` to create a new message.
  */
-export const CapabilityServiceGetBiscuitUsageRequestSchema: GenMessage<CapabilityServiceGetBiscuitUsageRequest> =
+export const GetBiscuitUsageRequestSchema: GenMessage<GetBiscuitUsageRequest> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_capability_service, 12);
 
@@ -799,10 +805,10 @@ export const CapabilityBiscuitCopyUsageSchema: GenMessage<CapabilityBiscuitCopyU
   messageDesc(file_paladin_admin_v1_capability_service, 13);
 
 /**
- * @generated from message paladin.admin.v1.CapabilityServiceGetBiscuitUsageResponse
+ * @generated from message paladin.admin.v1.GetBiscuitUsageResponse
  */
-export type CapabilityServiceGetBiscuitUsageResponse =
-  Message<"paladin.admin.v1.CapabilityServiceGetBiscuitUsageResponse"> & {
+export type GetBiscuitUsageResponse =
+  Message<"paladin.admin.v1.GetBiscuitUsageResponse"> & {
     /**
      * @generated from field: string capability_id = 1;
      */
@@ -818,18 +824,18 @@ export type CapabilityServiceGetBiscuitUsageResponse =
   };
 
 /**
- * Describes the message paladin.admin.v1.CapabilityServiceGetBiscuitUsageResponse.
- * Use `create(CapabilityServiceGetBiscuitUsageResponseSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.GetBiscuitUsageResponse.
+ * Use `create(GetBiscuitUsageResponseSchema)` to create a new message.
  */
-export const CapabilityServiceGetBiscuitUsageResponseSchema: GenMessage<CapabilityServiceGetBiscuitUsageResponse> =
+export const GetBiscuitUsageResponseSchema: GenMessage<GetBiscuitUsageResponse> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_capability_service, 14);
 
 /**
- * @generated from message paladin.admin.v1.CapabilityServiceListRequest
+ * @generated from message paladin.admin.v1.ListCapabilitiesRequest
  */
-export type CapabilityServiceListRequest =
-  Message<"paladin.admin.v1.CapabilityServiceListRequest"> & {
+export type ListCapabilitiesRequest =
+  Message<"paladin.admin.v1.ListCapabilitiesRequest"> & {
     /**
      * tenant_id is the tenant whose capabilities to list. Empty lists every
      * tenant's together, each naming its tenant in subject.tenant_id; only a
@@ -872,16 +878,6 @@ export type CapabilityServiceListRequest =
     includeRevoked: boolean;
 
     /**
-     * @generated from field: int32 page_size = 6;
-     */
-    pageSize: number;
-
-    /**
-     * @generated from field: string page_token = 7;
-     */
-    pageToken: string;
-
-    /**
      * dispositions lists the capabilities of any of these. Empty, the active
      * ones, and those include_expired and include_revoked add.
      *
@@ -916,8 +912,8 @@ export type CapabilityServiceListRequest =
     runId: string;
 
     /**
-     * include_usage answers with each listed capability's usage, as GetUsage
-     * reads it, so that a list takes one call.
+     * include_usage answers with each listed capability's usage, as
+     * GetCapabilityUsage reads it, so that a list takes one call.
      *
      * @generated from field: bool include_usage = 12;
      */
@@ -930,38 +926,38 @@ export type CapabilityServiceListRequest =
      * @generated from field: bool include_leases = 13;
      */
     includeLeases: boolean;
+
+    /**
+     * @generated from field: paladin.common.v1.PageRequest page = 14;
+     */
+    page?: PageRequest | undefined;
   };
 
 /**
- * Describes the message paladin.admin.v1.CapabilityServiceListRequest.
- * Use `create(CapabilityServiceListRequestSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.ListCapabilitiesRequest.
+ * Use `create(ListCapabilitiesRequestSchema)` to create a new message.
  */
-export const CapabilityServiceListRequestSchema: GenMessage<CapabilityServiceListRequest> =
+export const ListCapabilitiesRequestSchema: GenMessage<ListCapabilitiesRequest> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_capability_service, 15);
 
 /**
- * @generated from message paladin.admin.v1.CapabilityServiceListResponse
+ * @generated from message paladin.admin.v1.ListCapabilitiesResponse
  */
-export type CapabilityServiceListResponse =
-  Message<"paladin.admin.v1.CapabilityServiceListResponse"> & {
+export type ListCapabilitiesResponse =
+  Message<"paladin.admin.v1.ListCapabilitiesResponse"> & {
     /**
      * @generated from field: repeated paladin.admin.v1.Capability capabilities = 1;
      */
     capabilities: Capability[];
 
     /**
-     * @generated from field: string next_page_token = 2;
-     */
-    nextPageToken: string;
-
-    /**
      * usage, when include_usage asked for it: one entry for each of
      * capabilities that has been used. One without an entry never was.
      *
-     * @generated from field: repeated paladin.admin.v1.CapabilityServiceGetUsageResponse usage = 3;
+     * @generated from field: repeated paladin.admin.v1.GetCapabilityUsageResponse usage = 3;
      */
-    usage: CapabilityServiceGetUsageResponse[];
+    usage: GetCapabilityUsageResponse[];
 
     /**
      * leases, when include_leases asked for them: one entry for each of
@@ -970,21 +966,26 @@ export type CapabilityServiceListResponse =
      * @generated from field: repeated paladin.admin.v1.CapabilityLease leases = 4;
      */
     leases: CapabilityLease[];
+
+    /**
+     * @generated from field: paladin.common.v1.PageResponse page = 5;
+     */
+    page?: PageResponse | undefined;
   };
 
 /**
- * Describes the message paladin.admin.v1.CapabilityServiceListResponse.
- * Use `create(CapabilityServiceListResponseSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.ListCapabilitiesResponse.
+ * Use `create(ListCapabilitiesResponseSchema)` to create a new message.
  */
-export const CapabilityServiceListResponseSchema: GenMessage<CapabilityServiceListResponse> =
+export const ListCapabilitiesResponseSchema: GenMessage<ListCapabilitiesResponse> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_capability_service, 16);
 
 /**
- * @generated from message paladin.admin.v1.CapabilityServiceGetRequest
+ * @generated from message paladin.admin.v1.GetCapabilityRequest
  */
-export type CapabilityServiceGetRequest =
-  Message<"paladin.admin.v1.CapabilityServiceGetRequest"> & {
+export type GetCapabilityRequest =
+  Message<"paladin.admin.v1.GetCapabilityRequest"> & {
     /**
      * @generated from field: string id = 1;
      */
@@ -992,10 +993,10 @@ export type CapabilityServiceGetRequest =
   };
 
 /**
- * Describes the message paladin.admin.v1.CapabilityServiceGetRequest.
- * Use `create(CapabilityServiceGetRequestSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.GetCapabilityRequest.
+ * Use `create(GetCapabilityRequestSchema)` to create a new message.
  */
-export const CapabilityServiceGetRequestSchema: GenMessage<CapabilityServiceGetRequest> =
+export const GetCapabilityRequestSchema: GenMessage<GetCapabilityRequest> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_capability_service, 17);
 
@@ -1039,10 +1040,10 @@ export const CapabilityRevocationSchema: GenMessage<CapabilityRevocation> =
   messageDesc(file_paladin_admin_v1_capability_service, 18);
 
 /**
- * @generated from message paladin.admin.v1.CapabilityServiceGetResponse
+ * @generated from message paladin.admin.v1.GetCapabilityResponse
  */
-export type CapabilityServiceGetResponse =
-  Message<"paladin.admin.v1.CapabilityServiceGetResponse"> & {
+export type GetCapabilityResponse =
+  Message<"paladin.admin.v1.GetCapabilityResponse"> & {
     /**
      * @generated from field: paladin.admin.v1.Capability capability = 1;
      */
@@ -1075,10 +1076,10 @@ export type CapabilityServiceGetResponse =
   };
 
 /**
- * Describes the message paladin.admin.v1.CapabilityServiceGetResponse.
- * Use `create(CapabilityServiceGetResponseSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.GetCapabilityResponse.
+ * Use `create(GetCapabilityResponseSchema)` to create a new message.
  */
-export const CapabilityServiceGetResponseSchema: GenMessage<CapabilityServiceGetResponse> =
+export const GetCapabilityResponseSchema: GenMessage<GetCapabilityResponse> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_capability_service, 19);
 
@@ -1112,10 +1113,10 @@ export const CapabilityStoppedBySchema: GenMessage<CapabilityStoppedBy> =
   messageDesc(file_paladin_admin_v1_capability_service, 20);
 
 /**
- * @generated from message paladin.admin.v1.CapabilityServiceGetUsageRequest
+ * @generated from message paladin.admin.v1.GetCapabilityUsageRequest
  */
-export type CapabilityServiceGetUsageRequest =
-  Message<"paladin.admin.v1.CapabilityServiceGetUsageRequest"> & {
+export type GetCapabilityUsageRequest =
+  Message<"paladin.admin.v1.GetCapabilityUsageRequest"> & {
     /**
      * @generated from field: string id = 1;
      */
@@ -1123,18 +1124,18 @@ export type CapabilityServiceGetUsageRequest =
   };
 
 /**
- * Describes the message paladin.admin.v1.CapabilityServiceGetUsageRequest.
- * Use `create(CapabilityServiceGetUsageRequestSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.GetCapabilityUsageRequest.
+ * Use `create(GetCapabilityUsageRequestSchema)` to create a new message.
  */
-export const CapabilityServiceGetUsageRequestSchema: GenMessage<CapabilityServiceGetUsageRequest> =
+export const GetCapabilityUsageRequestSchema: GenMessage<GetCapabilityUsageRequest> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_capability_service, 21);
 
 /**
- * @generated from message paladin.admin.v1.CapabilityServiceGetUsageResponse
+ * @generated from message paladin.admin.v1.GetCapabilityUsageResponse
  */
-export type CapabilityServiceGetUsageResponse =
-  Message<"paladin.admin.v1.CapabilityServiceGetUsageResponse"> & {
+export type GetCapabilityUsageResponse =
+  Message<"paladin.admin.v1.GetCapabilityUsageResponse"> & {
     /**
      * @generated from field: string capability_id = 1;
      */
@@ -1159,18 +1160,18 @@ export type CapabilityServiceGetUsageResponse =
   };
 
 /**
- * Describes the message paladin.admin.v1.CapabilityServiceGetUsageResponse.
- * Use `create(CapabilityServiceGetUsageResponseSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.GetCapabilityUsageResponse.
+ * Use `create(GetCapabilityUsageResponseSchema)` to create a new message.
  */
-export const CapabilityServiceGetUsageResponseSchema: GenMessage<CapabilityServiceGetUsageResponse> =
+export const GetCapabilityUsageResponseSchema: GenMessage<GetCapabilityUsageResponse> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_capability_service, 22);
 
 /**
- * @generated from message paladin.admin.v1.CapabilityServiceLeaseRequest
+ * @generated from message paladin.admin.v1.LeaseCapabilityRequest
  */
-export type CapabilityServiceLeaseRequest =
-  Message<"paladin.admin.v1.CapabilityServiceLeaseRequest"> & {
+export type LeaseCapabilityRequest =
+  Message<"paladin.admin.v1.LeaseCapabilityRequest"> & {
     /**
      * id is the capability the lease is for.
      *
@@ -1204,18 +1205,18 @@ export type CapabilityServiceLeaseRequest =
   };
 
 /**
- * Describes the message paladin.admin.v1.CapabilityServiceLeaseRequest.
- * Use `create(CapabilityServiceLeaseRequestSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.LeaseCapabilityRequest.
+ * Use `create(LeaseCapabilityRequestSchema)` to create a new message.
  */
-export const CapabilityServiceLeaseRequestSchema: GenMessage<CapabilityServiceLeaseRequest> =
+export const LeaseCapabilityRequestSchema: GenMessage<LeaseCapabilityRequest> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_capability_service, 23);
 
 /**
- * @generated from message paladin.admin.v1.CapabilityServiceLeaseResponse
+ * @generated from message paladin.admin.v1.LeaseCapabilityResponse
  */
-export type CapabilityServiceLeaseResponse =
-  Message<"paladin.admin.v1.CapabilityServiceLeaseResponse"> & {
+export type LeaseCapabilityResponse =
+  Message<"paladin.admin.v1.LeaseCapabilityResponse"> & {
     /**
      * @generated from field: paladin.admin.v1.CapabilityLease lease = 1;
      */
@@ -1223,56 +1224,54 @@ export type CapabilityServiceLeaseResponse =
   };
 
 /**
- * Describes the message paladin.admin.v1.CapabilityServiceLeaseResponse.
- * Use `create(CapabilityServiceLeaseResponseSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.LeaseCapabilityResponse.
+ * Use `create(LeaseCapabilityResponseSchema)` to create a new message.
  */
-export const CapabilityServiceLeaseResponseSchema: GenMessage<CapabilityServiceLeaseResponse> =
+export const LeaseCapabilityResponseSchema: GenMessage<LeaseCapabilityResponse> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_capability_service, 24);
 
 /**
- * @generated from message paladin.admin.v1.CapabilityServiceGetLeaseRequest
+ * @generated from message paladin.admin.v1.GetLeaseRequest
  */
-export type CapabilityServiceGetLeaseRequest =
-  Message<"paladin.admin.v1.CapabilityServiceGetLeaseRequest"> & {
-    /**
-     * @generated from field: string id = 1;
-     */
-    id: string;
-  };
+export type GetLeaseRequest = Message<"paladin.admin.v1.GetLeaseRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
 
 /**
- * Describes the message paladin.admin.v1.CapabilityServiceGetLeaseRequest.
- * Use `create(CapabilityServiceGetLeaseRequestSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.GetLeaseRequest.
+ * Use `create(GetLeaseRequestSchema)` to create a new message.
  */
-export const CapabilityServiceGetLeaseRequestSchema: GenMessage<CapabilityServiceGetLeaseRequest> =
+export const GetLeaseRequestSchema: GenMessage<GetLeaseRequest> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_capability_service, 25);
 
 /**
- * @generated from message paladin.admin.v1.CapabilityServiceGetLeaseResponse
+ * @generated from message paladin.admin.v1.GetLeaseResponse
  */
-export type CapabilityServiceGetLeaseResponse =
-  Message<"paladin.admin.v1.CapabilityServiceGetLeaseResponse"> & {
-    /**
-     * @generated from field: paladin.admin.v1.CapabilityLease lease = 1;
-     */
-    lease?: CapabilityLease | undefined;
-  };
+export type GetLeaseResponse = Message<"paladin.admin.v1.GetLeaseResponse"> & {
+  /**
+   * @generated from field: paladin.admin.v1.CapabilityLease lease = 1;
+   */
+  lease?: CapabilityLease | undefined;
+};
 
 /**
- * Describes the message paladin.admin.v1.CapabilityServiceGetLeaseResponse.
- * Use `create(CapabilityServiceGetLeaseResponseSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.GetLeaseResponse.
+ * Use `create(GetLeaseResponseSchema)` to create a new message.
  */
-export const CapabilityServiceGetLeaseResponseSchema: GenMessage<CapabilityServiceGetLeaseResponse> =
+export const GetLeaseResponseSchema: GenMessage<GetLeaseResponse> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_capability_service, 26);
 
 /**
- * @generated from message paladin.admin.v1.CapabilityServiceSettleLeaseRequest
+ * @generated from message paladin.admin.v1.SettleLeaseRequest
  */
-export type CapabilityServiceSettleLeaseRequest =
-  Message<"paladin.admin.v1.CapabilityServiceSettleLeaseRequest"> & {
+export type SettleLeaseRequest =
+  Message<"paladin.admin.v1.SettleLeaseRequest"> & {
     /**
      * @generated from field: string id = 1;
      */
@@ -1280,18 +1279,18 @@ export type CapabilityServiceSettleLeaseRequest =
   };
 
 /**
- * Describes the message paladin.admin.v1.CapabilityServiceSettleLeaseRequest.
- * Use `create(CapabilityServiceSettleLeaseRequestSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.SettleLeaseRequest.
+ * Use `create(SettleLeaseRequestSchema)` to create a new message.
  */
-export const CapabilityServiceSettleLeaseRequestSchema: GenMessage<CapabilityServiceSettleLeaseRequest> =
+export const SettleLeaseRequestSchema: GenMessage<SettleLeaseRequest> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_capability_service, 27);
 
 /**
- * @generated from message paladin.admin.v1.CapabilityServiceSettleLeaseResponse
+ * @generated from message paladin.admin.v1.SettleLeaseResponse
  */
-export type CapabilityServiceSettleLeaseResponse =
-  Message<"paladin.admin.v1.CapabilityServiceSettleLeaseResponse"> & {
+export type SettleLeaseResponse =
+  Message<"paladin.admin.v1.SettleLeaseResponse"> & {
     /**
      * lease is the lease as it ended.
      *
@@ -1301,10 +1300,10 @@ export type CapabilityServiceSettleLeaseResponse =
   };
 
 /**
- * Describes the message paladin.admin.v1.CapabilityServiceSettleLeaseResponse.
- * Use `create(CapabilityServiceSettleLeaseResponseSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.SettleLeaseResponse.
+ * Use `create(SettleLeaseResponseSchema)` to create a new message.
  */
-export const CapabilityServiceSettleLeaseResponseSchema: GenMessage<CapabilityServiceSettleLeaseResponse> =
+export const SettleLeaseResponseSchema: GenMessage<SettleLeaseResponse> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_capability_service, 28);
 
@@ -1376,24 +1375,24 @@ export const CapabilityLeaseSchema: GenMessage<CapabilityLease> =
   messageDesc(file_paladin_admin_v1_capability_service, 29);
 
 /**
- * @generated from message paladin.admin.v1.CapabilityServiceListOperationGrantsRequest
+ * @generated from message paladin.admin.v1.ListOperationGrantsRequest
  */
-export type CapabilityServiceListOperationGrantsRequest =
-  Message<"paladin.admin.v1.CapabilityServiceListOperationGrantsRequest"> & {};
+export type ListOperationGrantsRequest =
+  Message<"paladin.admin.v1.ListOperationGrantsRequest"> & {};
 
 /**
- * Describes the message paladin.admin.v1.CapabilityServiceListOperationGrantsRequest.
- * Use `create(CapabilityServiceListOperationGrantsRequestSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.ListOperationGrantsRequest.
+ * Use `create(ListOperationGrantsRequestSchema)` to create a new message.
  */
-export const CapabilityServiceListOperationGrantsRequestSchema: GenMessage<CapabilityServiceListOperationGrantsRequest> =
+export const ListOperationGrantsRequestSchema: GenMessage<ListOperationGrantsRequest> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_capability_service, 30);
 
 /**
- * @generated from message paladin.admin.v1.CapabilityServiceListOperationGrantsResponse
+ * @generated from message paladin.admin.v1.ListOperationGrantsResponse
  */
-export type CapabilityServiceListOperationGrantsResponse =
-  Message<"paladin.admin.v1.CapabilityServiceListOperationGrantsResponse"> & {
+export type ListOperationGrantsResponse =
+  Message<"paladin.admin.v1.ListOperationGrantsResponse"> & {
     /**
      * One per operation a capability's caveats can name, in the order the
      * console lists them.
@@ -1404,10 +1403,10 @@ export type CapabilityServiceListOperationGrantsResponse =
   };
 
 /**
- * Describes the message paladin.admin.v1.CapabilityServiceListOperationGrantsResponse.
- * Use `create(CapabilityServiceListOperationGrantsResponseSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.ListOperationGrantsResponse.
+ * Use `create(ListOperationGrantsResponseSchema)` to create a new message.
  */
-export const CapabilityServiceListOperationGrantsResponseSchema: GenMessage<CapabilityServiceListOperationGrantsResponse> =
+export const ListOperationGrantsResponseSchema: GenMessage<ListOperationGrantsResponse> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_capability_service, 31);
 
@@ -1464,27 +1463,27 @@ export const CapabilityOperationGrantSchema: GenMessage<CapabilityOperationGrant
   messageDesc(file_paladin_admin_v1_capability_service, 32);
 
 /**
- * @generated from message paladin.admin.v1.CapabilityServiceGetDefaultsRequest
+ * @generated from message paladin.admin.v1.GetCapabilityDefaultsRequest
  */
-export type CapabilityServiceGetDefaultsRequest =
-  Message<"paladin.admin.v1.CapabilityServiceGetDefaultsRequest"> & {};
+export type GetCapabilityDefaultsRequest =
+  Message<"paladin.admin.v1.GetCapabilityDefaultsRequest"> & {};
 
 /**
- * Describes the message paladin.admin.v1.CapabilityServiceGetDefaultsRequest.
- * Use `create(CapabilityServiceGetDefaultsRequestSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.GetCapabilityDefaultsRequest.
+ * Use `create(GetCapabilityDefaultsRequestSchema)` to create a new message.
  */
-export const CapabilityServiceGetDefaultsRequestSchema: GenMessage<CapabilityServiceGetDefaultsRequest> =
+export const GetCapabilityDefaultsRequestSchema: GenMessage<GetCapabilityDefaultsRequest> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_capability_service, 33);
 
 /**
- * @generated from message paladin.admin.v1.CapabilityServiceGetDefaultsResponse
+ * @generated from message paladin.admin.v1.GetCapabilityDefaultsResponse
  */
-export type CapabilityServiceGetDefaultsResponse =
-  Message<"paladin.admin.v1.CapabilityServiceGetDefaultsResponse"> & {
+export type GetCapabilityDefaultsResponse =
+  Message<"paladin.admin.v1.GetCapabilityDefaultsResponse"> & {
     /**
-     * default_ttl is the lifetime Issue gives a capability whose request sets
-     * no ttl_seconds: the issuer's own (capability.default_ttl).
+     * default_ttl is the lifetime IssueCapability gives a capability whose
+     * request sets no ttl_seconds: the issuer's own (capability.default_ttl).
      *
      * @generated from field: google.protobuf.Duration default_ttl = 1;
      */
@@ -1492,10 +1491,10 @@ export type CapabilityServiceGetDefaultsResponse =
   };
 
 /**
- * Describes the message paladin.admin.v1.CapabilityServiceGetDefaultsResponse.
- * Use `create(CapabilityServiceGetDefaultsResponseSchema)` to create a new message.
+ * Describes the message paladin.admin.v1.GetCapabilityDefaultsResponse.
+ * Use `create(GetCapabilityDefaultsResponseSchema)` to create a new message.
  */
-export const CapabilityServiceGetDefaultsResponseSchema: GenMessage<CapabilityServiceGetDefaultsResponse> =
+export const GetCapabilityDefaultsResponseSchema: GenMessage<GetCapabilityDefaultsResponse> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_capability_service, 34);
 
@@ -1571,9 +1570,9 @@ export const CapabilityDispositionSchema: GenEnum<CapabilityDisposition> =
   enumDesc(file_paladin_admin_v1_capability_service, 1);
 
 /**
- * BiscuitStatus is whether an Issue or Delegate answer carries the
- * capability's Biscuit, and why it does not when it does not. The server
- * always names one; UNSPECIFIED is a server too old to say.
+ * BiscuitStatus is whether an IssueCapability or DelegateCapability answer
+ * carries the capability's Biscuit, and why it does not when it does not. The
+ * server always names one; UNSPECIFIED is a server too old to say.
  *
  * @generated from enum paladin.admin.v1.BiscuitStatus
  */
@@ -1683,17 +1682,11 @@ export const CapabilityGrantBasisSchema: GenEnum<CapabilityGrantBasis> =
  * verifies signature + audience + expiry + revocation locally — no
  * per-request RPC to this service.
  *
- * Naming: request / response types use the `CapabilityService<Method>`
- * prefix because the bare RPC verbs (Issue / Revoke / List) collide
- * with other admin services in the same proto package. The verbose
- * prefix is what buf STANDARD lint requires when method names alone
- * aren't unique.
- *
  * @generated from service paladin.admin.v1.CapabilityService
  */
 export const CapabilityService: GenService<{
   /**
-   * Issue mints a top-level capability for a principal. Caller is
+   * IssueCapability mints a top-level capability for a principal. Caller is
    * platform-admin or a delegating service. Returns the typed
    * capability metadata plus the compact JWT in `token`.
    *
@@ -1703,40 +1696,40 @@ export const CapabilityService: GenService<{
    * trash; INTERNAL when the store or the signer fails — a request worth
    * retrying, not a bad one.
    *
-   * @generated from rpc paladin.admin.v1.CapabilityService.Issue
+   * @generated from rpc paladin.admin.v1.CapabilityService.IssueCapability
    */
-  issue: {
+  issueCapability: {
     methodKind: "unary";
-    input: typeof CapabilityServiceIssueRequestSchema;
-    output: typeof CapabilityServiceIssueResponseSchema;
+    input: typeof IssueCapabilityRequestSchema;
+    output: typeof IssueCapabilityResponseSchema;
   };
   /**
-   * Delegate issues a strictly-narrower child capability under a
+   * DelegateCapability issues a strictly-narrower child capability under a
    * parent the caller already holds. Narrowing is enforced at issuance:
    * widening attempts fail before any token is emitted.
    *
-   * Errors as Issue's, plus PERMISSION_DENIED for a child wider than its
-   * parent and FAILED_PRECONDITION for a parent revoked or expired.
+   * Errors as IssueCapability's, plus PERMISSION_DENIED for a child wider
+   * than its parent and FAILED_PRECONDITION for a parent revoked or expired.
    *
-   * @generated from rpc paladin.admin.v1.CapabilityService.Delegate
+   * @generated from rpc paladin.admin.v1.CapabilityService.DelegateCapability
    */
-  delegate: {
+  delegateCapability: {
     methodKind: "unary";
-    input: typeof CapabilityServiceDelegateRequestSchema;
-    output: typeof CapabilityServiceIssueResponseSchema;
+    input: typeof DelegateCapabilityRequestSchema;
+    output: typeof IssueCapabilityResponseSchema;
   };
   /**
-   * Revoke adds the supplied capability ID to the revocation list.
+   * RevokeCapability adds the supplied capability ID to the revocation list.
    * CascadeChildren=true revokes every descendant in the delegation
    * tree. Idempotent — re-revoking a revoked capability is a no-op, and the
    * response says so, with the entry that stands.
    *
-   * @generated from rpc paladin.admin.v1.CapabilityService.Revoke
+   * @generated from rpc paladin.admin.v1.CapabilityService.RevokeCapability
    */
-  revoke: {
+  revokeCapability: {
     methodKind: "unary";
-    input: typeof CapabilityServiceRevokeRequestSchema;
-    output: typeof CapabilityServiceRevokeResponseSchema;
+    input: typeof RevokeCapabilityRequestSchema;
+    output: typeof RevokeCapabilityResponseSchema;
   };
   /**
    * RevokeRun revokes every capability of one agent run in a tenant — the
@@ -1748,8 +1741,8 @@ export const CapabilityService: GenService<{
    */
   revokeRun: {
     methodKind: "unary";
-    input: typeof CapabilityServiceRevokeRunRequestSchema;
-    output: typeof CapabilityServiceRevokeRunResponseSchema;
+    input: typeof RevokeRunRequestSchema;
+    output: typeof RevokeRunResponseSchema;
   };
   /**
    * RevokeBiscuit revokes one copy of a capability's Biscuit: the copy
@@ -1761,8 +1754,8 @@ export const CapabilityService: GenService<{
    */
   revokeBiscuit: {
     methodKind: "unary";
-    input: typeof CapabilityServiceRevokeBiscuitRequestSchema;
-    output: typeof CapabilityServiceRevokeBiscuitResponseSchema;
+    input: typeof RevokeBiscuitRequestSchema;
+    output: typeof RevokeBiscuitResponseSchema;
   };
   /**
    * GetBiscuitUsage returns the limits in force on one copy of a
@@ -1774,49 +1767,50 @@ export const CapabilityService: GenService<{
    */
   getBiscuitUsage: {
     methodKind: "unary";
-    input: typeof CapabilityServiceGetBiscuitUsageRequestSchema;
-    output: typeof CapabilityServiceGetBiscuitUsageResponseSchema;
+    input: typeof GetBiscuitUsageRequestSchema;
+    output: typeof GetBiscuitUsageResponseSchema;
   };
   /**
-   * Get returns one capability as it is on record: the capability with its
-   * disposition, who asked for it, and its own revocation if it has one.
-   * NOT_FOUND when no capability has the id, or the caller cannot see it.
+   * GetCapability returns one capability as it is on record: the capability
+   * with its disposition, who asked for it, and its own revocation if it has
+   * one. NOT_FOUND when no capability has the id, or the caller cannot see
+   * it.
    *
-   * @generated from rpc paladin.admin.v1.CapabilityService.Get
+   * @generated from rpc paladin.admin.v1.CapabilityService.GetCapability
    */
-  get: {
+  getCapability: {
     methodKind: "unary";
-    input: typeof CapabilityServiceGetRequestSchema;
-    output: typeof CapabilityServiceGetResponseSchema;
+    input: typeof GetCapabilityRequestSchema;
+    output: typeof GetCapabilityResponseSchema;
   };
   /**
-   * List pages through a tenant's capabilities, each with its disposition:
-   * every one of them, or those of a principal kind, a subject and the
-   * dispositions asked for. Cursor-paginated. With no tenant_id it pages
-   * every tenant's in one order, for a caller spanning tenants.
+   * ListCapabilities pages through a tenant's capabilities, each with its
+   * disposition: every one of them, or those of a principal kind, a subject
+   * and the dispositions asked for. Cursor-paginated. With no tenant_id it
+   * pages every tenant's in one order, for a caller spanning tenants.
    *
-   * @generated from rpc paladin.admin.v1.CapabilityService.List
+   * @generated from rpc paladin.admin.v1.CapabilityService.ListCapabilities
    */
-  list: {
+  listCapabilities: {
     methodKind: "unary";
-    input: typeof CapabilityServiceListRequestSchema;
-    output: typeof CapabilityServiceListResponseSchema;
+    input: typeof ListCapabilitiesRequestSchema;
+    output: typeof ListCapabilitiesResponseSchema;
   };
   /**
-   * GetUsage returns the runtime counters for a capability:
+   * GetCapabilityUsage returns the runtime counters for a capability:
    * request_count (vs Caveats.max_requests) and spent
    * (vs Caveats.max_budget). Returns NOT_FOUND when the
    * capability has never been used (no requests, no charges).
    *
-   * @generated from rpc paladin.admin.v1.CapabilityService.GetUsage
+   * @generated from rpc paladin.admin.v1.CapabilityService.GetCapabilityUsage
    */
-  getUsage: {
+  getCapabilityUsage: {
     methodKind: "unary";
-    input: typeof CapabilityServiceGetUsageRequestSchema;
-    output: typeof CapabilityServiceGetUsageResponseSchema;
+    input: typeof GetCapabilityUsageRequestSchema;
+    output: typeof GetCapabilityUsageResponseSchema;
   };
   /**
-   * Lease holds budget and requests of a capability's chain for it in
+   * LeaseCapability holds budget and requests of a capability's chain for it in
    * advance, so its charges and bumps, and those of the capabilities
    * delegated from it, lock its own counters rather than every ancestor's
    * and the tenant's. Asked again while the lease is open, it settles that
@@ -1824,7 +1818,7 @@ export const CapabilityService: GenService<{
    * opens a new one under a new id, holding what the old one had left plus
    * this request.
    *
-   * Gated as Issue, or, for a caller presenting a capability, by that
+   * Gated as IssueCapability, or, for a caller presenting a capability, by that
    * capability alone: one holding the share op leases for itself or for a
    * capability delegated from it, as an orchestrator hands its sub-agents
    * budget. GetLease and SettleLease are gated the same way.
@@ -1834,12 +1828,12 @@ export const CapabilityService: GenService<{
    * holds a lease, or leasing_disabled while the deployment has leasing off;
    * INVALID_ARGUMENT for a Biscuit copy, nothing to lease, or another unit.
    *
-   * @generated from rpc paladin.admin.v1.CapabilityService.Lease
+   * @generated from rpc paladin.admin.v1.CapabilityService.LeaseCapability
    */
-  lease: {
+  leaseCapability: {
     methodKind: "unary";
-    input: typeof CapabilityServiceLeaseRequestSchema;
-    output: typeof CapabilityServiceLeaseResponseSchema;
+    input: typeof LeaseCapabilityRequestSchema;
+    output: typeof LeaseCapabilityResponseSchema;
   };
   /**
    * GetLease returns the lease a capability holds, open or expired and not
@@ -1849,8 +1843,8 @@ export const CapabilityService: GenService<{
    */
   getLease: {
     methodKind: "unary";
-    input: typeof CapabilityServiceGetLeaseRequestSchema;
-    output: typeof CapabilityServiceGetLeaseResponseSchema;
+    input: typeof GetLeaseRequestSchema;
+    output: typeof GetLeaseResponseSchema;
   };
   /**
    * SettleLease ends a capability's lease: what it spent is charged to every
@@ -1860,8 +1854,8 @@ export const CapabilityService: GenService<{
    */
   settleLease: {
     methodKind: "unary";
-    input: typeof CapabilityServiceSettleLeaseRequestSchema;
-    output: typeof CapabilityServiceSettleLeaseResponseSchema;
+    input: typeof SettleLeaseRequestSchema;
+    output: typeof SettleLeaseResponseSchema;
   };
   /**
    * ListOperationGrants returns, for each capability operation, what it
@@ -1874,19 +1868,19 @@ export const CapabilityService: GenService<{
    */
   listOperationGrants: {
     methodKind: "unary";
-    input: typeof CapabilityServiceListOperationGrantsRequestSchema;
-    output: typeof CapabilityServiceListOperationGrantsResponseSchema;
+    input: typeof ListOperationGrantsRequestSchema;
+    output: typeof ListOperationGrantsResponseSchema;
   };
   /**
-   * GetDefaults returns what Issue gives a request that leaves a setting
-   * out: the lifetime of one naming no ttl_seconds. The same for every
-   * caller; it reads no tenant.
+   * GetCapabilityDefaults returns what IssueCapability gives a request that
+   * leaves a setting out: the lifetime of one naming no ttl_seconds. The same
+   * for every caller; it reads no tenant.
    *
-   * @generated from rpc paladin.admin.v1.CapabilityService.GetDefaults
+   * @generated from rpc paladin.admin.v1.CapabilityService.GetCapabilityDefaults
    */
-  getDefaults: {
+  getCapabilityDefaults: {
     methodKind: "unary";
-    input: typeof CapabilityServiceGetDefaultsRequestSchema;
-    output: typeof CapabilityServiceGetDefaultsResponseSchema;
+    input: typeof GetCapabilityDefaultsRequestSchema;
+    output: typeof GetCapabilityDefaultsResponseSchema;
   };
 }> = /*@__PURE__*/ serviceDesc(file_paladin_admin_v1_capability_service, 0);

@@ -71,8 +71,8 @@ describe("idempotencyInterceptor", () => {
   it("stamps the RPCs whose repeat nobody has promised anything about", () => {
     for (const m of [
       BucketService.method.createBucket,
-      CapabilityService.method.issue,
-      CapabilityService.method.delegate,
+      CapabilityService.method.issueCapability,
+      CapabilityService.method.delegateCapability,
       ObjectService.method.uploadObject,
       ObjectService.method.completeObject,
       ObjectService.method.copyObject,

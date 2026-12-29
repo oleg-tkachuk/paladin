@@ -28,7 +28,7 @@ import (
 	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 )
 
-// Drives Issue / Revoke / List / GetUsage through the handler with the
+// Drives Issue / Revoke / List / GetCapabilityUsage through the handler with the
 // package's existing fakes. The Cedar gate is asserted per RPC — these mint
 // and revoke authority, so an ungated path is the worst failure mode here.
 
@@ -139,7 +139,7 @@ func TestIssueMintsAToken(t *testing.T) {
 	h := mkHandler(t, store, nil, &allowAuthorizer{})
 	tenant := uuid.New()
 
-	resp, err := h.Issue(adminCtx(), &adminv1.CapabilityServiceIssueRequest{
+	resp, err := h.IssueCapability(adminCtx(), &adminv1.IssueCapabilityRequest{
 		Subject: &adminv1.CapabilityPrincipal{
 			Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_USER, TenantId: tenant.String(), Subject: "alice",
 		},
@@ -169,7 +169,7 @@ func TestIssueMintsAToken(t *testing.T) {
 // hand on as it is.
 func TestIssueSealsABiscuitWithoutShare(t *testing.T) {
 	h := mkHandler(t, &fakeStore{}, nil, &allowAuthorizer{})
-	resp, err := h.Issue(adminCtx(), &adminv1.CapabilityServiceIssueRequest{
+	resp, err := h.IssueCapability(adminCtx(), &adminv1.IssueCapabilityRequest{
 		Subject: &adminv1.CapabilityPrincipal{
 			Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_USER, TenantId: uuid.New().String(), Subject: "alice",
 		},
@@ -202,7 +202,7 @@ func TestIssueKeyBoundGetsNoBiscuit(t *testing.T) {
 	}
 	h := mkHandler(t, &fakeStore{}, nil, &allowAuthorizer{})
 
-	resp, err := h.Issue(adminCtx(), &adminv1.CapabilityServiceIssueRequest{
+	resp, err := h.IssueCapability(adminCtx(), &adminv1.IssueCapabilityRequest{
 		Subject: &adminv1.CapabilityPrincipal{
 			Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_USER, TenantId: uuid.New().String(), Subject: "alice",
 		},
@@ -230,7 +230,7 @@ const notBeforeLead = time.Hour
 func TestIssueNotYetValidGetsNoBiscuit(t *testing.T) {
 	h := mkHandler(t, &fakeStore{}, nil, &allowAuthorizer{})
 
-	resp, err := h.Issue(adminCtx(), &adminv1.CapabilityServiceIssueRequest{
+	resp, err := h.IssueCapability(adminCtx(), &adminv1.IssueCapabilityRequest{
 		Subject: &adminv1.CapabilityPrincipal{
 			Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_USER, TenantId: uuid.New().String(), Subject: "alice",
 		},
@@ -254,7 +254,7 @@ func TestIssueIsCedarGated(t *testing.T) {
 	store := &fakeStore{}
 	h := mkHandler(t, store, nil, &denyAuthorizer{})
 
-	_, err := h.Issue(adminCtx(), &adminv1.CapabilityServiceIssueRequest{
+	_, err := h.IssueCapability(adminCtx(), &adminv1.IssueCapabilityRequest{
 		Subject: &adminv1.CapabilityPrincipal{TenantId: uuid.New().String()},
 	})
 	if codeOf(err) != connect.CodePermissionDenied {
@@ -267,13 +267,13 @@ func TestIssueRejectsBadSubject(t *testing.T) {
 	store := &fakeStore{}
 	h := mkHandler(t, store, nil, &allowAuthorizer{})
 
-	for name, req := range map[string]*adminv1.CapabilityServiceIssueRequest{
+	for name, req := range map[string]*adminv1.IssueCapabilityRequest{
 		"no subject":  {},
 		"bad tenant":  {Subject: &adminv1.CapabilityPrincipal{TenantId: "nope"}},
 		"bad lineage": {Subject: &adminv1.CapabilityPrincipal{Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_AGENT, TenantId: uuid.New().String(), RunId: "nope"}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := h.Issue(adminCtx(), req)
+			_, err := h.IssueCapability(adminCtx(), req)
 			if codeOf(err) != connect.CodeInvalidArgument {
 				t.Errorf("code = %v, want InvalidArgument", codeOf(err))
 			}
@@ -288,7 +288,7 @@ func TestRevokeForwardsArgs(t *testing.T) {
 	h := mkHandler(t, store, nil, &allowAuthorizer{})
 	id := uuid.New()
 
-	_, err := h.Revoke(adminCtx(), &adminv1.CapabilityServiceRevokeRequest{
+	_, err := h.RevokeCapability(adminCtx(), &adminv1.RevokeCapabilityRequest{
 		Id: id.String(), Reason: "leaked", CascadeChildren: true,
 	})
 	if err != nil {
@@ -314,7 +314,7 @@ func TestRevokeIsCedarGated(t *testing.T) {
 	store := &recordingStore{}
 	h := mkHandler(t, store, nil, &denyAuthorizer{})
 
-	_, err := h.Revoke(adminCtx(), &adminv1.CapabilityServiceRevokeRequest{
+	_, err := h.RevokeCapability(adminCtx(), &adminv1.RevokeCapabilityRequest{
 		Id: uuid.New().String(),
 	})
 	if codeOf(err) != connect.CodePermissionDenied {
@@ -329,7 +329,7 @@ func TestRevokeRejectsBadID(t *testing.T) {
 	store := &recordingStore{}
 	h := mkHandler(t, store, nil, &allowAuthorizer{})
 
-	_, err := h.Revoke(adminCtx(), &adminv1.CapabilityServiceRevokeRequest{Id: "nope"})
+	_, err := h.RevokeCapability(adminCtx(), &adminv1.RevokeCapabilityRequest{Id: "nope"})
 	if codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument", codeOf(err))
 	}
@@ -351,7 +351,7 @@ func TestRevokeSaysWhatItDid(t *testing.T) {
 			PriorDisposition: before,
 		}}
 		h := mkHandler(t, store, nil, &allowAuthorizer{})
-		resp, err := h.Revoke(adminCtx(), &adminv1.CapabilityServiceRevokeRequest{Id: uuid.New().String(), Reason: "second"})
+		resp, err := h.RevokeCapability(adminCtx(), &adminv1.RevokeCapabilityRequest{Id: uuid.New().String(), Reason: "second"})
 		if err != nil {
 			t.Fatalf("Revoke: %v", err)
 		}
@@ -369,7 +369,7 @@ func TestRevokeStoreErrorIsUnavailable(t *testing.T) {
 	store := &recordingStore{revokeErr: errDBDown}
 	h := mkHandler(t, store, nil, &allowAuthorizer{})
 
-	_, err := h.Revoke(adminCtx(), &adminv1.CapabilityServiceRevokeRequest{
+	_, err := h.RevokeCapability(adminCtx(), &adminv1.RevokeCapabilityRequest{
 		Id: uuid.New().String(),
 	})
 	if codeOf(err) != connect.CodeUnavailable {
@@ -384,7 +384,7 @@ func TestListForwardsFiltersAndPaging(t *testing.T) {
 	store := &recordingStore{listNext: "cursor-2"}
 	h := mkHandler(t, store, nil, &allowAuthorizer{})
 
-	resp, err := h.List(adminCtx(), &adminv1.CapabilityServiceListRequest{
+	resp, err := h.ListCapabilities(adminCtx(), &adminv1.ListCapabilitiesRequest{
 		TenantId:      tenant.String(),
 		PrincipalKind: adminv1.PrincipalKind_PRINCIPAL_KIND_AGENT,
 		Subject:       "agent-1",
@@ -394,8 +394,7 @@ func TestListForwardsFiltersAndPaging(t *testing.T) {
 			adminv1.CapabilityDisposition_CAPABILITY_DISPOSITION_REVOKED,
 		},
 		SortOrder: commonv1.SortOrder_SORT_ORDER_DESC,
-		PageToken: "cursor-1",
-		PageSize:  25,
+		Page:      &commonv1.PageRequest{PageToken: "cursor-1", PageSize: 25},
 	})
 	if err != nil {
 		t.Fatalf("List: %v", err)
@@ -416,8 +415,8 @@ func TestListForwardsFiltersAndPaging(t *testing.T) {
 	if diff := cmp.Diff(want, *store.listArgs); diff != "" {
 		t.Errorf("ListRecords request (-want +got):\n%s", diff)
 	}
-	if resp.GetNextPageToken() != "cursor-2" {
-		t.Errorf("next token = %q", resp.GetNextPageToken())
+	if resp.GetPage().GetNextPageToken() != "cursor-2" {
+		t.Errorf("next token = %q", resp.GetPage().GetNextPageToken())
 	}
 }
 
@@ -427,7 +426,7 @@ func TestListATenantAlone(t *testing.T) {
 	store := &recordingStore{}
 	h := mkHandler(t, store, nil, &allowAuthorizer{})
 
-	if _, err := h.List(adminCtx(), &adminv1.CapabilityServiceListRequest{TenantId: uuid.New().String()}); err != nil {
+	if _, err := h.ListCapabilities(adminCtx(), &adminv1.ListCapabilitiesRequest{TenantId: uuid.New().String()}); err != nil {
 		t.Fatalf("List: %v", err)
 	}
 	a := store.listArgs
@@ -446,7 +445,7 @@ func TestListEveryTenant(t *testing.T) {
 			ctx := auth.WithPrincipal(context.Background(), &auth.Principal{
 				Subject: "operator", TenantID: uuid.New(), Roles: []string{role},
 			})
-			if _, err := h.List(ctx, &adminv1.CapabilityServiceListRequest{Subject: "agent-1"}); err != nil {
+			if _, err := h.ListCapabilities(ctx, &adminv1.ListCapabilitiesRequest{Subject: "agent-1"}); err != nil {
 				t.Fatalf("List: %v", err)
 			}
 			a := store.listArgs
@@ -465,7 +464,7 @@ func TestListEveryTenant(t *testing.T) {
 func TestListEveryTenantRefusedToATenantAdmin(t *testing.T) {
 	store := &recordingStore{}
 	h := mkHandler(t, store, nil, &allowAuthorizer{})
-	_, err := h.List(tenantCtx(uuid.New()), &adminv1.CapabilityServiceListRequest{})
+	_, err := h.ListCapabilities(tenantCtx(uuid.New()), &adminv1.ListCapabilitiesRequest{})
 	if codeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("code = %v, want PermissionDenied", codeOf(err))
 	}
@@ -479,7 +478,7 @@ func TestListOneTenantActsForIt(t *testing.T) {
 	store := &recordingStore{}
 	h := mkHandler(t, store, nil, &allowAuthorizer{})
 	tenant := uuid.New()
-	if _, err := h.List(adminCtx(), &adminv1.CapabilityServiceListRequest{TenantId: tenant.String()}); err != nil {
+	if _, err := h.ListCapabilities(adminCtx(), &adminv1.ListCapabilitiesRequest{TenantId: tenant.String()}); err != nil {
 		t.Fatal(err)
 	}
 	if store.listArgs.AllTenants || store.listCrossTenant || store.listActing != tenant {
@@ -503,13 +502,13 @@ func TestListDispositionsFromTheIncludeFlags(t *testing.T) {
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			//nolint:staticcheck // SA1019: the deprecated flags are what this pins
-			got := listDispositions(&adminv1.CapabilityServiceListRequest{IncludeExpired: tc.expired, IncludeRevoked: tc.revoked})
+			got := listDispositions(&adminv1.ListCapabilitiesRequest{IncludeExpired: tc.expired, IncludeRevoked: tc.revoked})
 			if !slices.Equal(got, tc.want) {
 				t.Errorf("dispositions = %v, want %v", got, tc.want)
 			}
 		})
 	}
-	named := listDispositions(&adminv1.CapabilityServiceListRequest{
+	named := listDispositions(&adminv1.ListCapabilitiesRequest{
 		IncludeExpired: true, //nolint:staticcheck // SA1019: as above
 		Dispositions:   []adminv1.CapabilityDisposition{adminv1.CapabilityDisposition_CAPABILITY_DISPOSITION_REVOKED},
 	})
@@ -534,7 +533,7 @@ func TestListGivesEachCapabilityItsDisposition(t *testing.T) {
 	}
 	h := mkHandler(t, store, nil, &allowAuthorizer{})
 
-	resp, err := h.List(adminCtx(), &adminv1.CapabilityServiceListRequest{TenantId: uuid.New().String()})
+	resp, err := h.ListCapabilities(adminCtx(), &adminv1.ListCapabilitiesRequest{TenantId: uuid.New().String()})
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -565,7 +564,7 @@ func TestListUnwiredIsUnavailable(t *testing.T) {
 	m := newMinter(t, &fakeStore{})
 	h := NewHandler(m.Issuer, m.Verifier, &fakeStore{}, nil, &allowAuthorizer{})
 
-	_, err := h.List(adminCtx(), &adminv1.CapabilityServiceListRequest{TenantId: uuid.New().String()})
+	_, err := h.ListCapabilities(adminCtx(), &adminv1.ListCapabilitiesRequest{TenantId: uuid.New().String()})
 	if codeOf(err) != connect.CodeUnavailable {
 		t.Fatalf("code = %v, want Unavailable", codeOf(err))
 	}
@@ -575,7 +574,7 @@ func TestListEmptyIsNotNil(t *testing.T) {
 	store := &recordingStore{}
 	h := mkHandler(t, store, nil, &allowAuthorizer{})
 
-	resp, err := h.List(adminCtx(), &adminv1.CapabilityServiceListRequest{
+	resp, err := h.ListCapabilities(adminCtx(), &adminv1.ListCapabilitiesRequest{
 		TenantId: uuid.New().String(),
 	})
 	if err != nil {
@@ -590,7 +589,7 @@ func TestListIsCedarGated(t *testing.T) {
 	store := &recordingStore{}
 	h := mkHandler(t, store, nil, &denyAuthorizer{})
 
-	_, err := h.List(adminCtx(), &adminv1.CapabilityServiceListRequest{
+	_, err := h.ListCapabilities(adminCtx(), &adminv1.ListCapabilitiesRequest{
 		TenantId: uuid.New().String(),
 	})
 	if codeOf(err) != connect.CodePermissionDenied {
@@ -602,7 +601,7 @@ func TestListRejectsBadTenant(t *testing.T) {
 	store := &recordingStore{}
 	h := mkHandler(t, store, nil, &allowAuthorizer{})
 
-	_, err := h.List(adminCtx(), &adminv1.CapabilityServiceListRequest{TenantId: "nope"})
+	_, err := h.ListCapabilities(adminCtx(), &adminv1.ListCapabilitiesRequest{TenantId: "nope"})
 	if codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument", codeOf(err))
 	}
@@ -612,7 +611,7 @@ func TestListStoreErrorIsUnavailable(t *testing.T) {
 	store := &recordingStore{listErr: errDBDown}
 	h := mkHandler(t, store, nil, &allowAuthorizer{})
 
-	_, err := h.List(adminCtx(), &adminv1.CapabilityServiceListRequest{
+	_, err := h.ListCapabilities(adminCtx(), &adminv1.ListCapabilitiesRequest{
 		TenantId: uuid.New().String(),
 	})
 	if codeOf(err) != connect.CodeUnavailable {
@@ -625,15 +624,15 @@ func TestListBadPageTokenIsInvalidArgument(t *testing.T) {
 	store := &recordingStore{listErr: fmt.Errorf("%w: cursor", limes.ErrInvalidRequest)}
 	h := mkHandler(t, store, nil, &allowAuthorizer{})
 
-	_, err := h.List(adminCtx(), &adminv1.CapabilityServiceListRequest{
-		TenantId: uuid.New().String(), PageToken: "garbage",
+	_, err := h.ListCapabilities(adminCtx(), &adminv1.ListCapabilitiesRequest{
+		TenantId: uuid.New().String(), Page: &commonv1.PageRequest{PageToken: "garbage"},
 	})
 	if codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument", codeOf(err))
 	}
 }
 
-// ─── GetUsage ──────────────────────────────────────────────────────────────
+// ─── GetCapabilityUsage ──────────────────────────────────────────────────────────────
 
 // An unwired counter store must be visibly Unavailable rather than reporting
 // zero usage, which would read as "this capability spent nothing".
@@ -641,7 +640,7 @@ func TestGetUsageUnwiredIsUnavailable(t *testing.T) {
 	store := &fakeStore{}
 	h := mkHandler(t, store, nil, &allowAuthorizer{})
 
-	_, err := h.GetUsage(adminCtx(), &adminv1.CapabilityServiceGetUsageRequest{
+	_, err := h.GetCapabilityUsage(adminCtx(), &adminv1.GetCapabilityUsageRequest{
 		Id: uuid.New().String(),
 	})
 	if codeOf(err) != connect.CodeUnavailable {
@@ -657,7 +656,7 @@ func TestGetUsageReturnsCounters(t *testing.T) {
 	}}
 	h := mkHandler(t, store, usage, &allowAuthorizer{})
 
-	resp, err := h.GetUsage(adminCtx(), &adminv1.CapabilityServiceGetUsageRequest{
+	resp, err := h.GetCapabilityUsage(adminCtx(), &adminv1.GetCapabilityUsageRequest{
 		Id: id.String(),
 	})
 	if err != nil {
@@ -678,7 +677,7 @@ func TestGetUsageAnswersNoUnitAsNoUnit(t *testing.T) {
 	usage := &fakeUsage{out: meter.Usage{CapabilityID: uuid.New()}}
 	h := mkHandler(t, store, usage, &allowAuthorizer{})
 
-	resp, err := h.GetUsage(adminCtx(), &adminv1.CapabilityServiceGetUsageRequest{
+	resp, err := h.GetCapabilityUsage(adminCtx(), &adminv1.GetCapabilityUsageRequest{
 		Id: uuid.New().String(),
 	})
 	if err != nil {
@@ -694,7 +693,7 @@ func TestGetUsageNotFound(t *testing.T) {
 	usage := &fakeUsage{err: meter.ErrUsageNotFound}
 	h := mkHandler(t, store, usage, &allowAuthorizer{})
 
-	_, err := h.GetUsage(adminCtx(), &adminv1.CapabilityServiceGetUsageRequest{
+	_, err := h.GetCapabilityUsage(adminCtx(), &adminv1.GetCapabilityUsageRequest{
 		Id: uuid.New().String(),
 	})
 	if codeOf(err) != connect.CodeNotFound {
@@ -707,7 +706,7 @@ func TestGetUsageStoreErrorIsUnavailable(t *testing.T) {
 	usage := &fakeUsage{err: errDBDown}
 	h := mkHandler(t, store, usage, &allowAuthorizer{})
 
-	_, err := h.GetUsage(adminCtx(), &adminv1.CapabilityServiceGetUsageRequest{
+	_, err := h.GetCapabilityUsage(adminCtx(), &adminv1.GetCapabilityUsageRequest{
 		Id: uuid.New().String(),
 	})
 	if codeOf(err) != connect.CodeUnavailable {
@@ -719,7 +718,7 @@ func TestGetUsageRejectsBadID(t *testing.T) {
 	store := &fakeStore{}
 	h := mkHandler(t, store, &fakeUsage{}, &allowAuthorizer{})
 
-	_, err := h.GetUsage(adminCtx(), &adminv1.CapabilityServiceGetUsageRequest{Id: "nope"})
+	_, err := h.GetCapabilityUsage(adminCtx(), &adminv1.GetCapabilityUsageRequest{Id: "nope"})
 	if codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument", codeOf(err))
 	}
@@ -729,7 +728,7 @@ func TestGetUsageIsCedarGated(t *testing.T) {
 	store := &fakeStore{}
 	h := mkHandler(t, store, &fakeUsage{}, &denyAuthorizer{})
 
-	_, err := h.GetUsage(adminCtx(), &adminv1.CapabilityServiceGetUsageRequest{
+	_, err := h.GetCapabilityUsage(adminCtx(), &adminv1.GetCapabilityUsageRequest{
 		Id: uuid.New().String(),
 	})
 	if codeOf(err) != connect.CodePermissionDenied {
@@ -756,7 +755,7 @@ func TestIssue_NonPlatformAdminCannotIssueForAnotherTenant(t *testing.T) {
 	h := mkHandler(t, store, nil, &allowAuthorizer{})
 	caller, victim := uuid.New(), uuid.New()
 
-	_, err := h.Issue(tenantCtx(caller), &adminv1.CapabilityServiceIssueRequest{
+	_, err := h.IssueCapability(tenantCtx(caller), &adminv1.IssueCapabilityRequest{
 		Subject: &adminv1.CapabilityPrincipal{
 			Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_USER, TenantId: victim.String(), Subject: "victim",
 		},
@@ -776,7 +775,7 @@ func TestIssue_TenantAdminMayIssueForItsOwnTenant(t *testing.T) {
 	h := mkHandler(t, store, nil, &allowAuthorizer{})
 	own := uuid.New()
 
-	_, err := h.Issue(tenantCtx(own), &adminv1.CapabilityServiceIssueRequest{
+	_, err := h.IssueCapability(tenantCtx(own), &adminv1.IssueCapabilityRequest{
 		Subject: &adminv1.CapabilityPrincipal{
 			Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_USER, TenantId: own.String(), Subject: "self",
 		},
@@ -796,7 +795,7 @@ func TestIssue_PlatformAdminMayIssueForAnotherTenant(t *testing.T) {
 	store := &fakeStore{}
 	h := mkHandler(t, store, nil, cedartest.Engine(""))
 
-	_, err := h.Issue(adminCtx(), &adminv1.CapabilityServiceIssueRequest{
+	_, err := h.IssueCapability(adminCtx(), &adminv1.IssueCapabilityRequest{
 		Subject: &adminv1.CapabilityPrincipal{
 			Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_USER, TenantId: uuid.New().String(), Subject: "svc",
 		},
@@ -828,7 +827,7 @@ func TestIssue_CapabilityIssuerMayIssueForAnotherTenant(t *testing.T) {
 	store := &fakeStore{}
 	h := mkHandler(t, store, nil, cedartest.Engine(""))
 
-	_, err := h.Issue(issuerCtx(uuid.New()), &adminv1.CapabilityServiceIssueRequest{
+	_, err := h.IssueCapability(issuerCtx(uuid.New()), &adminv1.IssueCapabilityRequest{
 		Subject: &adminv1.CapabilityPrincipal{
 			Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_USER, TenantId: uuid.New().String(), Subject: "svc",
 		},
@@ -862,7 +861,7 @@ func callerCtx(tenant uuid.UUID, roles ...string) context.Context {
 	})
 }
 
-// Revoke and GetUsage name a capability by id alone, and its rows are
+// Revoke and GetCapabilityUsage name a capability by id alone, and its rows are
 // RLS-isolated by its own tenant. A platform admin's connection is scoped to
 // the platform tenant, so before this both answered NotFound for every
 // capability the admin had just issued to a tenant.
@@ -888,12 +887,12 @@ func TestRevokeAndGetUsageActOnTheCapabilitysTenant(t *testing.T) {
 			usage := &fakeUsage{out: meter.Usage{CapabilityID: target.ID}}
 			h := mkHandler(t, store, usage, cedartest.Engine(tc.tenantPolicy))
 
-			if _, err := h.Revoke(tc.ctx, &adminv1.CapabilityServiceRevokeRequest{
+			if _, err := h.RevokeCapability(tc.ctx, &adminv1.RevokeCapabilityRequest{
 				Id: target.ID.String(),
 			}); err != nil {
 				t.Fatalf("Revoke: %v", err)
 			}
-			if _, err := h.GetUsage(tc.ctx, &adminv1.CapabilityServiceGetUsageRequest{
+			if _, err := h.GetCapabilityUsage(tc.ctx, &adminv1.GetCapabilityUsageRequest{
 				Id: target.ID.String(),
 			}); err != nil {
 				t.Fatalf("GetUsage: %v", err)
@@ -929,7 +928,7 @@ func TestRevokeUnknownIDIsNotFoundForAnAdmin(t *testing.T) {
 	store := &recordingStore{revokeErr: limes.ErrNotFound}
 	h := mkHandler(t, store, nil, &allowAuthorizer{})
 
-	_, err := h.Revoke(adminCtx(), &adminv1.CapabilityServiceRevokeRequest{
+	_, err := h.RevokeCapability(adminCtx(), &adminv1.RevokeCapabilityRequest{
 		Id: uuid.New().String(),
 	})
 	if codeOf(err) != connect.CodeNotFound {

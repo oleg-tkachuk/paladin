@@ -1,4 +1,4 @@
-// Every tenant's capabilities together, as CapabilityService.List pages them
+// Every tenant's capabilities together, as CapabilityService.ListCapabilities pages them
 // with no tenant, newest first: the platform's index, for a caller spanning
 // tenants.
 import { infiniteQueryOptions } from "@tanstack/react-query";
@@ -29,13 +29,12 @@ export function listPlatformCapabilities(
   pageToken: string,
   signal?: AbortSignal,
 ) {
-  return capabilityClient.list(
+  return capabilityClient.listCapabilities(
     {
       tenantId: "",
       dispositions: [...dispositions],
       sortOrder: SortOrder.DESC,
-      pageSize,
-      pageToken,
+      page: { pageSize, pageToken },
     },
     { signal },
   );
@@ -56,7 +55,7 @@ export function platformCapabilitiesQuery(
         pageParam,
         signal,
       ),
-    getNextPageParam: (last) => last.nextPageToken || undefined,
+    getNextPageParam: (last) => last.page?.nextPageToken || undefined,
   });
 }
 
@@ -71,6 +70,6 @@ export function platformCapabilitiesExportPages(
       pageToken,
       signal,
     );
-    return { rows: res.capabilities, next: res.nextPageToken };
+    return { rows: res.capabilities, next: res.page?.nextPageToken ?? "" };
   };
 }

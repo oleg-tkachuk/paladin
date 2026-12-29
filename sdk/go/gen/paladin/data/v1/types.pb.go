@@ -12,6 +12,7 @@ import (
 	unsafe "unsafe"
 
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
+	v1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -458,8 +459,9 @@ func (x *ChecksumDigest) GetPartSizeBytes() int64 {
 }
 
 type ObjectLockState struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Mode          string                 `protobuf:"bytes,1,opt,name=mode,proto3" json:"mode,omitempty"` // GOVERNANCE | COMPLIANCE
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Unspecified without a retention.
+	Mode          v1.ObjectLockMode      `protobuf:"varint,4,opt,name=mode,proto3,enum=paladin.common.v1.ObjectLockMode" json:"mode,omitempty"`
 	RetainUntil   *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=retain_until,json=retainUntil,proto3" json:"retain_until,omitempty"`
 	LegalHold     bool                   `protobuf:"varint,3,opt,name=legal_hold,json=legalHold,proto3" json:"legal_hold,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -496,11 +498,11 @@ func (*ObjectLockState) Descriptor() ([]byte, []int) {
 	return file_paladin_data_v1_types_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *ObjectLockState) GetMode() string {
+func (x *ObjectLockState) GetMode() v1.ObjectLockMode {
 	if x != nil {
 		return x.Mode
 	}
-	return ""
+	return v1.ObjectLockMode(0)
 }
 
 func (x *ObjectLockState) GetRetainUntil() *timestamppb.Timestamp {
@@ -715,7 +717,7 @@ var File_paladin_data_v1_types_proto protoreflect.FileDescriptor
 
 const file_paladin_data_v1_types_proto_rawDesc = "" +
 	"\n" +
-	"\x1bpaladin/data/v1/types.proto\x12\x0fpaladin.data.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1fgoogle/api/field_behavior.proto\"\xdf\n" +
+	"\x1bpaladin/data/v1/types.proto\x12\x0fpaladin.data.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a paladin/common/v1/resource.proto\"\xdf\n" +
 	"\n" +
 	"\x06Object\x12\x17\n" +
 	"\x04name\x18\x01 \x01(\tB\x03\xe0A\bR\x04name\x12 \n" +
@@ -759,12 +761,12 @@ const file_paladin_data_v1_types_proto_rawDesc = "" +
 	"\x0eChecksumDigest\x12\x1c\n" +
 	"\talgorithm\x18\x01 \x01(\tR\talgorithm\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value\x12+\n" +
-	"\x0fpart_size_bytes\x18\x03 \x01(\x03B\x03\xe0A\x03R\rpartSizeBytes\"\x88\x01\n" +
-	"\x0fObjectLockState\x12\x12\n" +
-	"\x04mode\x18\x01 \x01(\tR\x04mode\x12B\n" +
+	"\x0fpart_size_bytes\x18\x03 \x01(\x03B\x03\xe0A\x03R\rpartSizeBytes\"\xb1\x01\n" +
+	"\x0fObjectLockState\x125\n" +
+	"\x04mode\x18\x04 \x01(\x0e2!.paladin.common.v1.ObjectLockModeR\x04mode\x12B\n" +
 	"\fretain_until\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\vretainUntil\x12\x1d\n" +
 	"\n" +
-	"legal_hold\x18\x03 \x01(\bR\tlegalHold\"r\n" +
+	"legal_hold\x18\x03 \x01(\bR\tlegalHoldJ\x04\b\x01\x10\x02\"r\n" +
 	"\x11PhysicalPlacement\x12\x1d\n" +
 	"\n" +
 	"backend_id\x18\x01 \x01(\tR\tbackendId\x12\x1b\n" +
@@ -821,6 +823,7 @@ var file_paladin_data_v1_types_proto_goTypes = []any{
 	nil,                           // 8: paladin.data.v1.Object.MetadataEntry
 	nil,                           // 9: paladin.data.v1.Object.TagsEntry
 	(*timestamppb.Timestamp)(nil), // 10: google.protobuf.Timestamp
+	(v1.ObjectLockMode)(0),        // 11: paladin.common.v1.ObjectLockMode
 }
 var file_paladin_data_v1_types_proto_depIdxs = []int32{
 	1,  // 0: paladin.data.v1.Object.state:type_name -> paladin.data.v1.ObjectState
@@ -835,13 +838,14 @@ var file_paladin_data_v1_types_proto_depIdxs = []int32{
 	4,  // 9: paladin.data.v1.Object.lock:type_name -> paladin.data.v1.ObjectLockState
 	5,  // 10: paladin.data.v1.Object.placement:type_name -> paladin.data.v1.PhysicalPlacement
 	0,  // 11: paladin.data.v1.Object.taint:type_name -> paladin.data.v1.TaintSignal
-	10, // 12: paladin.data.v1.ObjectLockState.retain_until:type_name -> google.protobuf.Timestamp
-	10, // 13: paladin.data.v1.PartInfo.uploaded_at:type_name -> google.protobuf.Timestamp
-	14, // [14:14] is the sub-list for method output_type
-	14, // [14:14] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	11, // 12: paladin.data.v1.ObjectLockState.mode:type_name -> paladin.common.v1.ObjectLockMode
+	10, // 13: paladin.data.v1.ObjectLockState.retain_until:type_name -> google.protobuf.Timestamp
+	10, // 14: paladin.data.v1.PartInfo.uploaded_at:type_name -> google.protobuf.Timestamp
+	15, // [15:15] is the sub-list for method output_type
+	15, // [15:15] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_paladin_data_v1_types_proto_init() }

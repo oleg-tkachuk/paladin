@@ -52,9 +52,9 @@ def _chain(fake: FakePaladin) -> tuple[dict[str, str], dict[str, str]]:
     each role's id and the token it presents."""
     admin = fake.connect(bearer_token=fake.issue_bearer_token(fake.tenant)).admin.capability
 
-    def root(*ops: Op) -> pb.CapabilityServiceIssueResponse:
-        return admin.issue(
-            pb.CapabilityServiceIssueRequest(
+    def root(*ops: Op) -> pb.IssueCapabilityResponse:
+        return admin.issue_capability(
+            pb.IssueCapabilityRequest(
                 subject=pb.CapabilityPrincipal(
                     kind=pb.PRINCIPAL_KIND_AGENT, tenant_id=fake.tenant, subject="agent:lease"
                 ),
@@ -63,11 +63,9 @@ def _chain(fake: FakePaladin) -> tuple[dict[str, str], dict[str, str]]:
             )
         )
 
-    def delegate(
-        parent: pb.CapabilityServiceIssueResponse, *ops: Op
-    ) -> pb.CapabilityServiceIssueResponse:
-        return fake.connect(capability=parent.token).admin.capability.delegate(
-            pb.CapabilityServiceDelegateRequest(
+    def delegate(parent: pb.IssueCapabilityResponse, *ops: Op) -> pb.IssueCapabilityResponse:
+        return fake.connect(capability=parent.token).admin.capability.delegate_capability(
+            pb.DelegateCapabilityRequest(
                 parent_id=parent.capability.id,
                 ttl_seconds=_DELEGATE_TTL_SECONDS,
                 caveats=_caveats(*ops),
@@ -79,7 +77,7 @@ def _chain(fake: FakePaladin) -> tuple[dict[str, str], dict[str, str]]:
     sibling = delegate(holder, Op.GET, Op.SHARE)
     grandchild = delegate(child, Op.GET)
     revoked = delegate(holder, Op.GET)
-    admin.revoke(pb.CapabilityServiceRevokeRequest(id=revoked.capability.id))
+    admin.revoke_capability(pb.RevokeCapabilityRequest(id=revoked.capability.id))
     stranger = root(Op.GET)
     roles = {
         "holder": holder,
@@ -133,16 +131,14 @@ def test_a_lease_call_answers_as_the_table_says(case: dict[str, Any]) -> None:
         for i, step in enumerate(case["steps"]):
             target = str(uuid.uuid4()) if step["of"] == _UNKNOWN else ids[step["of"]]
             calls = {
-                "revoke": lambda t=target: operator.revoke(pb.CapabilityServiceRevokeRequest(id=t)),
-                "lease": lambda t=target, s=step: client.lease(
-                    pb.CapabilityServiceLeaseRequest(id=t, requests=s.get("requests", 0))
+                "revoke": lambda t=target: operator.revoke_capability(
+                    pb.RevokeCapabilityRequest(id=t)
                 ),
-                "get_lease": lambda t=target: client.get_lease(
-                    pb.CapabilityServiceGetLeaseRequest(id=t)
+                "lease": lambda t=target, s=step: client.lease_capability(
+                    pb.LeaseCapabilityRequest(id=t, requests=s.get("requests", 0))
                 ),
-                "settle_lease": lambda t=target: client.settle_lease(
-                    pb.CapabilityServiceSettleLeaseRequest(id=t)
-                ),
+                "get_lease": lambda t=target: client.get_lease(pb.GetLeaseRequest(id=t)),
+                "settle_lease": lambda t=target: client.settle_lease(pb.SettleLeaseRequest(id=t)),
             }
             got, lease, message = _answer(calls[step["call"]])
             assert got == _want(step), f"step {i} ({step['call']} of {step['of']})"
@@ -174,8 +170,8 @@ def test_a_lease_is_held_against_the_chains_ceilings_as_the_table_says(
     with FakePaladin(strict_auth=True) as fake:
         obj = fake.put(fake.collection(), _CEILING_KEY, "text/plain", b"x")
         operator = fake.connect(bearer_token=fake.issue_bearer_token(fake.tenant)).admin.capability
-        parent = operator.issue(
-            pb.CapabilityServiceIssueRequest(
+        parent = operator.issue_capability(
+            pb.IssueCapabilityRequest(
                 subject=pb.CapabilityPrincipal(
                     kind=pb.PRINCIPAL_KIND_AGENT, tenant_id=fake.tenant, subject="agent:lease"
                 ),
@@ -183,8 +179,8 @@ def test_a_lease_is_held_against_the_chains_ceilings_as_the_table_says(
                 caveats=_ceiling(case["parent_max_requests"]),
             )
         )
-        child = fake.connect(capability=parent.token).admin.capability.delegate(
-            pb.CapabilityServiceDelegateRequest(
+        child = fake.connect(capability=parent.token).admin.capability.delegate_capability(
+            pb.DelegateCapabilityRequest(
                 parent_id=parent.capability.id,
                 ttl_seconds=_DELEGATE_TTL_SECONDS,
                 caveats=_ceiling(case["child_max_requests"]),
@@ -197,11 +193,11 @@ def test_a_lease_is_held_against_the_chains_ceilings_as_the_table_says(
                 _REQUEST: lambda t=target: fake.connect(capability=t.token).data.object.get_object(
                     object_service_pb2.GetObjectRequest(name=obj.name)
                 ),
-                "lease": lambda t=target, s=step: operator.lease(
-                    pb.CapabilityServiceLeaseRequest(id=t.capability.id, requests=s["requests"])
+                "lease": lambda t=target, s=step: operator.lease_capability(
+                    pb.LeaseCapabilityRequest(id=t.capability.id, requests=s["requests"])
                 ),
                 "settle_lease": lambda t=target: operator.settle_lease(
-                    pb.CapabilityServiceSettleLeaseRequest(id=t.capability.id)
+                    pb.SettleLeaseRequest(id=t.capability.id)
                 ),
             }
             got, _, _ = _answer(calls[step["call"]])
@@ -213,8 +209,8 @@ def test_a_top_up_of_an_expired_lease_holds_only_the_top_up() -> None:
     which holds only what it asks for, as limes's store opens it."""
     with FakePaladin(strict_auth=True) as fake:
         operator = fake.connect(bearer_token=fake.issue_bearer_token(fake.tenant)).admin.capability
-        issued = operator.issue(
-            pb.CapabilityServiceIssueRequest(
+        issued = operator.issue_capability(
+            pb.IssueCapabilityRequest(
                 subject=pb.CapabilityPrincipal(
                     kind=pb.PRINCIPAL_KIND_AGENT, tenant_id=fake.tenant, subject="agent:lease"
                 ),
@@ -223,11 +219,9 @@ def test_a_top_up_of_an_expired_lease_holds_only_the_top_up() -> None:
             )
         )
         target = issued.capability.id
-        first = operator.lease(pb.CapabilityServiceLeaseRequest(id=target, requests=2)).lease
+        first = operator.lease_capability(pb.LeaseCapabilityRequest(id=target, requests=2)).lease
         with fake._lock:
-            fake._leases[target].expires_at.FromDatetime(
-                datetime.now(UTC) - timedelta(seconds=1)
-            )
-        second = operator.lease(pb.CapabilityServiceLeaseRequest(id=target, requests=3)).lease
+            fake._leases[target].expires_at.FromDatetime(datetime.now(UTC) - timedelta(seconds=1))
+        second = operator.lease_capability(pb.LeaseCapabilityRequest(id=target, requests=3)).lease
         assert second.id != first.id
         assert second.requests == 3

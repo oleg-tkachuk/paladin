@@ -242,10 +242,10 @@ func TestCheckRefusal_APITokenService(t *testing.T) {
 	client := paladinadminv1connect.NewAPITokenServiceClient(plane.conn)
 	wantCheckRefusal(t, plane.ctx(t), connect.CodeInvalidArgument, []checkRefusal{
 		{"Create api_tokens_rate_limit_rpm_check", func(ctx context.Context) error {
-			_, err := client.Create(ctx, &pbadmin.APITokenServiceCreateRequest{
+			_, err := client.CreateAPIToken(ctx, &pbadmin.CreateAPITokenRequest{
 				Parent: "tenants/" + tenant.String(), DisplayName: "check",
 				Audience:  []string{auth.AudienceData},
-				RateLimit: &pbadmin.APITokenServiceCreateRequest_RateLimitRpm{RateLimitRpm: -1},
+				RateLimit: &pbadmin.CreateAPITokenRequest_RateLimitRpm{RateLimitRpm: -1},
 			})
 			return err
 		}},
@@ -259,9 +259,9 @@ func TestCheckRefusal_TenantBudgetService(t *testing.T) {
 	client := paladinadminv1connect.NewTenantBudgetServiceClient(plane.conn)
 	set := func(units int64, nanos int32) func(context.Context) error {
 		return func(ctx context.Context) error {
-			_, err := client.Set(ctx, &pbadmin.TenantBudgetServiceSetRequest{
+			_, err := client.SetTenantBudget(ctx, &pbadmin.SetTenantBudgetRequest{
 				TenantId: tenant.String(), ResourceVersion: firstBudgetVersion,
-				BudgetCeiling: &pbadmin.TenantBudgetServiceSetRequest_MaxBudget{
+				BudgetCeiling: &pbadmin.SetTenantBudgetRequest_MaxBudget{
 					MaxBudget: &money.Money{CurrencyCode: checkUnitCode, Units: units, Nanos: nanos},
 				},
 			})
@@ -280,7 +280,7 @@ func TestCheckRefusal_CapabilityService(t *testing.T) {
 	plane := newCheckAdminPlane(t, h, tenant)
 	ctx := plane.ctx(t)
 	client := paladinadminv1connect.NewCapabilityServiceClient(plane.conn)
-	issued, err := client.Issue(ctx(), &pbadmin.CapabilityServiceIssueRequest{
+	issued, err := client.IssueCapability(ctx(), &pbadmin.IssueCapabilityRequest{
 		Subject:  &pbadmin.CapabilityPrincipal{Kind: pbadmin.PrincipalKind_PRINCIPAL_KIND_AGENT, TenantId: tenant.String(), Subject: "agent:check"},
 		Audience: paladin.PlaneNames(paladin.PlaneData),
 		Caveats: &pbadmin.CapabilityCaveats{
@@ -294,7 +294,7 @@ func TestCheckRefusal_CapabilityService(t *testing.T) {
 	}
 	lease := func(units int64, requests int64) func(context.Context) error {
 		return func(ctx context.Context) error {
-			_, err := client.Lease(ctx, &pbadmin.CapabilityServiceLeaseRequest{
+			_, err := client.LeaseCapability(ctx, &pbadmin.LeaseCapabilityRequest{
 				Id:       issued.GetCapability().GetId(),
 				Amount:   &money.Money{CurrencyCode: checkUnitCode, Units: units},
 				Requests: requests,

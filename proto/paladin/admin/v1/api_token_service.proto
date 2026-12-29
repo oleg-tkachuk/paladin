@@ -7,6 +7,7 @@ option go_package = "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1
 import "buf/validate/validate.proto";
 import "google/protobuf/timestamp.proto";
 import "google/api/field_behavior.proto";
+import "paladin/common/v1/pagination.proto";
 
 // APITokenService manages hashed-bearer M2M tokens (`paladin_pat_…`). Distinct
 // from capability tokens (CapabilityService) which serve agent-runtime
@@ -14,65 +15,61 @@ import "google/api/field_behavior.proto";
 // service credentials that follow the Hatchet / GitHub PATs / Stripe
 // pattern: stored as argon2id PHC hash, plaintext returned exactly
 // once at creation.
-//
-// Naming: request / response types use the `APITokenService<Method>`
-// prefix because the bare verbs (Create / Revoke / List) collide with
-// other admin services in the same proto package — buf STANDARD lint
-// requires the prefix when method names alone aren't unique.
 service APITokenService {
-  // Create mints a new API token. Plaintext is returned exactly once
+  // CreateAPIToken mints a new API token. Plaintext is returned exactly once
   // in `token`; afterwards only the hash is persisted. Caller MUST
   // treat the returned `token` as a write-once secret — the service
   // can't recover it.
-  rpc Create(APITokenServiceCreateRequest) returns (APITokenServiceCreateResponse);
+  rpc CreateAPIToken(CreateAPITokenRequest) returns (CreateAPITokenResponse);
 
-  // Revoke marks a token as revoked at NOW(). Idempotent — re-revoking
+  // RevokeAPIToken marks a token as revoked at NOW(). Idempotent — re-revoking
   // a revoked token is a no-op. Cannot be undone; caller mints a new
   // one to replace.
-  rpc Revoke(APITokenServiceRevokeRequest) returns (APITokenServiceRevokeResponse) {
+  rpc RevokeAPIToken(RevokeAPITokenRequest) returns (RevokeAPITokenResponse) {
     option idempotency_level = IDEMPOTENT;
   }
 
-  // List enumerates tokens for a tenant. Paginated cursor-style. The
+  // ListAPITokens enumerates tokens for a tenant. Paginated cursor-style. The
   // `token_hash` is never returned; callers see metadata only.
-  rpc List(APITokenServiceListRequest) returns (APITokenServiceListResponse) {
+  rpc ListAPITokens(ListAPITokensRequest) returns (ListAPITokensResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // Get reads one token's metadata by its resource name, so a reader that
-  // holds only a token's id — an audit entry's apikey:<id> actor — can name
-  // it without listing its tenant's tokens. NOT_FOUND when it does not exist.
-  rpc Get(APITokenServiceGetRequest) returns (APITokenServiceGetResponse) {
+  // GetAPIToken reads one token's metadata by its resource name, so a reader
+  // that holds only a token's id — an audit entry's apikey:<id> actor — can
+  // name it without listing its tenant's tokens. NOT_FOUND when it does not
+  // exist.
+  rpc GetAPIToken(GetAPITokenRequest) returns (GetAPITokenResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // GetSelf introspects the API token attached to the calling request,
+  // GetSelfAPIToken introspects the API token attached to the calling request,
   // if any. Returns NOT_FOUND when the request was authenticated via
   // JWT or capability instead of an API token. Used by clients that
   // want to display "you are authenticated as token X" without an
   // out-of-band lookup.
-  rpc GetSelf(APITokenServiceGetSelfRequest) returns (APITokenServiceGetSelfResponse) {
+  rpc GetSelfAPIToken(GetSelfAPITokenRequest) returns (GetSelfAPITokenResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // GetUsage returns a readonly snapshot of a token's current rate-
+  // GetAPITokenUsage returns a readonly snapshot of a token's current rate-
   // limit consumption — current/previous bucket counters, the
   // weighted sliding-window count, and when the window rolls. Does
   // NOT bump the bucket; safe to poll from a Web UI dashboard.
   // Returns NOT_FOUND when the token id doesn't exist.
-  rpc GetUsage(APITokenServiceGetUsageRequest) returns (APITokenServiceGetUsageResponse) {
+  rpc GetAPITokenUsage(GetAPITokenUsageRequest) returns (GetAPITokenUsageResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 }
 
 // APIToken is the metadata view returned by every RPC. The plaintext
-// is delivered separately as `token` on Create and never elsewhere.
+// is delivered separately as `token` on CreateAPIToken and never elsewhere.
 message APIToken {
   // Resource name: "tenants/{tenant}/apiTokens/{id}".
   //
   // Field 3 used to be `name` meaning the operator's LABEL, which made this
   // service the only one in the API where `name` was not a resource name — and
-  // left Revoke / GetUsage addressed by a bare uuid that carries no tenant. An
+  // left RevokeAPIToken / GetAPITokenUsage addressed by a bare uuid that carries no tenant. An
   // id without its parent cannot be scoped, and under the row-level security on
   // api_tokens that is not a nuisance but a deadlock: to set the acting tenant
   // you must know whose token it is, and to learn that you must first read the
@@ -89,7 +86,7 @@ message APIToken {
   repeated string scopes = 5;
   repeated string audience = 6;
   // roles the token's principal carries — see
-  // APITokenServiceCreateRequest.roles. Returned so an operator listing tokens
+  // CreateAPITokenRequest.roles. Returned so an operator listing tokens
   // can see which ones carry authority beyond their tenant.
   repeated string roles = 13;
   google.protobuf.Timestamp expires_at = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
@@ -106,7 +103,7 @@ message APIToken {
   }
 }
 
-message APITokenServiceCreateRequest {
+message CreateAPITokenRequest {
   // Parent: "tenants/{tenant}". Was a bare tenant_id uuid.
   string parent = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   // display_name is the operator's label for the token, not a resource name.
@@ -150,67 +147,71 @@ message APITokenServiceCreateRequest {
   ];
 }
 
-message APITokenServiceCreateResponse {
+message CreateAPITokenResponse {
   APIToken api_token = 1;
   // The full `paladin_pat_…` plaintext. Returned exactly once. Store it
   // securely on the consuming side; it cannot be recovered.
   string token = 2 [debug_redact = true];
 }
 
-message APITokenServiceRevokeRequest {
+message RevokeAPITokenRequest {
   // "tenants/{tenant}/apiTokens/{id}". The tenant segment is what lets the
   // handler authorise the crossing and then scope the query; a bare id could
   // do neither.
   string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
-message APITokenServiceRevokeResponse {
+message RevokeAPITokenResponse {
   // Empty on success. Forward-compat slot for future fields.
 }
 
-message APITokenServiceListRequest {
+message ListAPITokensRequest {
   // Parent: "tenants/{tenant}".
   string parent = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   bool include_revoked = 2;
   bool include_expired = 3;
-  int32 page_size = 4 [(buf.validate.field).int32.gte = 0];
-  string page_token = 5 [(buf.validate.field).string.max_len = 8192];
+  reserved 4, 5;
+  reserved "page_size", "page_token";
   // include_usage answers with the usage of each listed token that is neither
-  // revoked nor expired, as GetUsage reads it, so that a list takes one call.
+  // revoked nor expired, as GetAPITokenUsage reads it, so that a list takes
+  // one call.
   bool include_usage = 6;
+  paladin.common.v1.PageRequest page = 7;
 }
 
-message APITokenServiceListResponse {
+message ListAPITokensResponse {
   repeated APIToken api_tokens = 1;
-  string next_page_token = 2;
+  reserved 2;
+  reserved "next_page_token";
   // usage, when include_usage asked for it. A live token without an entry is
   // one whose counters could not be read.
-  repeated APITokenServiceGetUsageResponse usage = 3;
+  repeated GetAPITokenUsageResponse usage = 3;
+  paladin.common.v1.PageResponse page = 4;
 }
 
-message APITokenServiceGetSelfRequest {
+message GetSelfAPITokenRequest {
   // Empty — the call's auth context identifies the token.
 }
 
-message APITokenServiceGetSelfResponse {
+message GetSelfAPITokenResponse {
   APIToken api_token = 1;
 }
 
-message APITokenServiceGetRequest {
+message GetAPITokenRequest {
   // "tenants/{tenant}/apiTokens/{id}".
   string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
-message APITokenServiceGetResponse {
+message GetAPITokenResponse {
   APIToken api_token = 1;
 }
 
-message APITokenServiceGetUsageRequest {
+message GetAPITokenUsageRequest {
   // "tenants/{tenant}/apiTokens/{id}".
   string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 }
 
-message APITokenServiceGetUsageResponse {
+message GetAPITokenUsageResponse {
   // Echoes the resource name the usage was read for.
   string name = 1;
   // limit_rpm mirrors the token's cap; absent when it has none, and the

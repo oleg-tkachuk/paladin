@@ -2,6 +2,7 @@ package iam
 
 import (
 	"context"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	"slices"
 	"testing"
 	"time"
@@ -35,11 +36,10 @@ func TestListUserCapabilities_ForwardsThePageAndAnswersIt(t *testing.T) {
 	}}
 	srv := &UserServer{H: h}
 	got, err := srv.ListUserCapabilities(context.Background(), &pb.ListUserCapabilitiesRequest{
-		Name:      "tenants/" + tenant.String() + "/users/" + user.String(),
-		States:    []pb.UserCapability_State{pb.UserCapability_STATE_EXPIRED, pb.UserCapability_STATE_REVOKED},
-		PageSize:  5,
-		PageToken: "cursor",
-		GrantId:   grant.String(),
+		Name:    "tenants/" + tenant.String() + "/users/" + user.String(),
+		States:  []pb.UserCapability_State{pb.UserCapability_STATE_EXPIRED, pb.UserCapability_STATE_REVOKED},
+		Page:    &commonv1.PageRequest{PageSize: 5, PageToken: "cursor"},
+		GrantId: grant.String(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -51,8 +51,8 @@ func TestListUserCapabilities_ForwardsThePageAndAnswersIt(t *testing.T) {
 	if !slices.Equal(h.asked.Dispositions, wantDispositions) || h.asked.Size != 5 || h.asked.Token != "cursor" || h.asked.Grant != grant.String() {
 		t.Errorf("asked %+v, want dispositions %v, size 5, token cursor, grant %s", h.asked, wantDispositions, grant)
 	}
-	if len(got.GetCapabilities()) != 1 || got.GetNextPageToken() != "next" {
-		t.Errorf("answered %d capabilities, next %q; want 1, next", len(got.GetCapabilities()), got.GetNextPageToken())
+	if len(got.GetCapabilities()) != 1 || got.GetPage().GetNextPageToken() != "next" {
+		t.Errorf("answered %d capabilities, next %q; want 1, next", len(got.GetCapabilities()), got.GetPage().GetNextPageToken())
 	}
 }
 

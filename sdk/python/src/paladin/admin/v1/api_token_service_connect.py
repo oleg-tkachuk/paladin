@@ -23,7 +23,7 @@ from connectrpc.server import ConnectASGIApplication, ConnectWSGIApplication, DE
 from protobuf import DescService
 from pyqwest import Client, SyncClient
 
-from .api_token_service_pb2 import APITokenServiceCreateRequest, APITokenServiceCreateResponse, APITokenServiceGetRequest, APITokenServiceGetResponse, APITokenServiceGetSelfRequest, APITokenServiceGetSelfResponse, APITokenServiceGetUsageRequest, APITokenServiceGetUsageResponse, APITokenServiceListRequest, APITokenServiceListResponse, APITokenServiceRevokeRequest, APITokenServiceRevokeResponse, DESCRIPTOR
+from .api_token_service_pb2 import CreateAPITokenRequest, CreateAPITokenResponse, DESCRIPTOR, GetAPITokenRequest, GetAPITokenResponse, GetAPITokenUsageRequest, GetAPITokenUsageResponse, GetSelfAPITokenRequest, GetSelfAPITokenResponse, ListAPITokensRequest, ListAPITokensResponse, RevokeAPITokenRequest, RevokeAPITokenResponse
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Iterable, Mapping
@@ -47,47 +47,43 @@ class APITokenService(Protocol):
     service credentials that follow the Hatchet / GitHub PATs / Stripe
     pattern: stored as argon2id PHC hash, plaintext returned exactly
     once at creation.
-
-    Naming: request / response types use the `APITokenService<Method>`
-    prefix because the bare verbs (Create / Revoke / List) collide with
-    other admin services in the same proto package — buf STANDARD lint
-    requires the prefix when method names alone aren't unique.
     """
-    async def create(self, request: APITokenServiceCreateRequest, ctx: RequestContext[APITokenServiceCreateRequest, APITokenServiceCreateResponse], /) -> APITokenServiceCreateResponse:
+    async def create_api_token(self, request: CreateAPITokenRequest, ctx: RequestContext[CreateAPITokenRequest, CreateAPITokenResponse], /) -> CreateAPITokenResponse:
         """
-        Create mints a new API token. Plaintext is returned exactly once
+        CreateAPIToken mints a new API token. Plaintext is returned exactly once
         in `token`; afterwards only the hash is persisted. Caller MUST
         treat the returned `token` as a write-once secret — the service
         can't recover it.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    async def revoke(self, request: APITokenServiceRevokeRequest, ctx: RequestContext[APITokenServiceRevokeRequest, APITokenServiceRevokeResponse], /) -> APITokenServiceRevokeResponse:
+    async def revoke_api_token(self, request: RevokeAPITokenRequest, ctx: RequestContext[RevokeAPITokenRequest, RevokeAPITokenResponse], /) -> RevokeAPITokenResponse:
         """
-        Revoke marks a token as revoked at NOW(). Idempotent — re-revoking
+        RevokeAPIToken marks a token as revoked at NOW(). Idempotent — re-revoking
         a revoked token is a no-op. Cannot be undone; caller mints a new
         one to replace.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    async def list(self, request: APITokenServiceListRequest, ctx: RequestContext[APITokenServiceListRequest, APITokenServiceListResponse], /) -> APITokenServiceListResponse:
+    async def list_api_tokens(self, request: ListAPITokensRequest, ctx: RequestContext[ListAPITokensRequest, ListAPITokensResponse], /) -> ListAPITokensResponse:
         """
-        List enumerates tokens for a tenant. Paginated cursor-style. The
+        ListAPITokens enumerates tokens for a tenant. Paginated cursor-style. The
         `token_hash` is never returned; callers see metadata only.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    async def get(self, request: APITokenServiceGetRequest, ctx: RequestContext[APITokenServiceGetRequest, APITokenServiceGetResponse], /) -> APITokenServiceGetResponse:
+    async def get_api_token(self, request: GetAPITokenRequest, ctx: RequestContext[GetAPITokenRequest, GetAPITokenResponse], /) -> GetAPITokenResponse:
         """
-        Get reads one token's metadata by its resource name, so a reader that
-        holds only a token's id — an audit entry's apikey:<id> actor — can name
-        it without listing its tenant's tokens. NOT_FOUND when it does not exist.
+        GetAPIToken reads one token's metadata by its resource name, so a reader
+        that holds only a token's id — an audit entry's apikey:<id> actor — can
+        name it without listing its tenant's tokens. NOT_FOUND when it does not
+        exist.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    async def get_self(self, request: APITokenServiceGetSelfRequest, ctx: RequestContext[APITokenServiceGetSelfRequest, APITokenServiceGetSelfResponse], /) -> APITokenServiceGetSelfResponse:
+    async def get_self_api_token(self, request: GetSelfAPITokenRequest, ctx: RequestContext[GetSelfAPITokenRequest, GetSelfAPITokenResponse], /) -> GetSelfAPITokenResponse:
         """
-        GetSelf introspects the API token attached to the calling request,
+        GetSelfAPIToken introspects the API token attached to the calling request,
         if any. Returns NOT_FOUND when the request was authenticated via
         JWT or capability instead of an API token. Used by clients that
         want to display "you are authenticated as token X" without an
@@ -95,9 +91,9 @@ class APITokenService(Protocol):
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    async def get_usage(self, request: APITokenServiceGetUsageRequest, ctx: RequestContext[APITokenServiceGetUsageRequest, APITokenServiceGetUsageResponse], /) -> APITokenServiceGetUsageResponse:
+    async def get_api_token_usage(self, request: GetAPITokenUsageRequest, ctx: RequestContext[GetAPITokenUsageRequest, GetAPITokenUsageResponse], /) -> GetAPITokenUsageResponse:
         """
-        GetUsage returns a readonly snapshot of a token's current rate-
+        GetAPITokenUsage returns a readonly snapshot of a token's current rate-
         limit consumption — current/previous bucket counters, the
         weighted sliding-window count, and when the window rolls. Does
         NOT bump the bucket; safe to poll from a Web UI dashboard.
@@ -139,71 +135,71 @@ class APITokenServiceASGIApplication(ConnectASGIApplication[APITokenService]):
 
     def _build_endpoints(self, service: APITokenService) -> Mapping[str, Endpoint]:
         return {
-            "/paladin.admin.v1.APITokenService/Create": Endpoint.unary(
+            "/paladin.admin.v1.APITokenService/CreateAPIToken": Endpoint.unary(
                 method=MethodInfo(
-                    name="Create",
+                    name="CreateAPIToken",
                     service_name="paladin.admin.v1.APITokenService",
-                    input=APITokenServiceCreateRequest,
-                    output=APITokenServiceCreateResponse,
+                    input=CreateAPITokenRequest,
+                    output=CreateAPITokenResponse,
                     idempotency_level=IdempotencyLevel.UNKNOWN,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.create,
+                function=service.create_api_token,
             ),
-            "/paladin.admin.v1.APITokenService/Revoke": Endpoint.unary(
+            "/paladin.admin.v1.APITokenService/RevokeAPIToken": Endpoint.unary(
                 method=MethodInfo(
-                    name="Revoke",
+                    name="RevokeAPIToken",
                     service_name="paladin.admin.v1.APITokenService",
-                    input=APITokenServiceRevokeRequest,
-                    output=APITokenServiceRevokeResponse,
+                    input=RevokeAPITokenRequest,
+                    output=RevokeAPITokenResponse,
                     idempotency_level=IdempotencyLevel.IDEMPOTENT,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.revoke,
+                function=service.revoke_api_token,
             ),
-            "/paladin.admin.v1.APITokenService/List": Endpoint.unary(
+            "/paladin.admin.v1.APITokenService/ListAPITokens": Endpoint.unary(
                 method=MethodInfo(
-                    name="List",
+                    name="ListAPITokens",
                     service_name="paladin.admin.v1.APITokenService",
-                    input=APITokenServiceListRequest,
-                    output=APITokenServiceListResponse,
+                    input=ListAPITokensRequest,
+                    output=ListAPITokensResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.list,
+                function=service.list_api_tokens,
             ),
-            "/paladin.admin.v1.APITokenService/Get": Endpoint.unary(
+            "/paladin.admin.v1.APITokenService/GetAPIToken": Endpoint.unary(
                 method=MethodInfo(
-                    name="Get",
+                    name="GetAPIToken",
                     service_name="paladin.admin.v1.APITokenService",
-                    input=APITokenServiceGetRequest,
-                    output=APITokenServiceGetResponse,
+                    input=GetAPITokenRequest,
+                    output=GetAPITokenResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.get,
+                function=service.get_api_token,
             ),
-            "/paladin.admin.v1.APITokenService/GetSelf": Endpoint.unary(
+            "/paladin.admin.v1.APITokenService/GetSelfAPIToken": Endpoint.unary(
                 method=MethodInfo(
-                    name="GetSelf",
+                    name="GetSelfAPIToken",
                     service_name="paladin.admin.v1.APITokenService",
-                    input=APITokenServiceGetSelfRequest,
-                    output=APITokenServiceGetSelfResponse,
+                    input=GetSelfAPITokenRequest,
+                    output=GetSelfAPITokenResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.get_self,
+                function=service.get_self_api_token,
             ),
-            "/paladin.admin.v1.APITokenService/GetUsage": Endpoint.unary(
+            "/paladin.admin.v1.APITokenService/GetAPITokenUsage": Endpoint.unary(
                 method=MethodInfo(
-                    name="GetUsage",
+                    name="GetAPITokenUsage",
                     service_name="paladin.admin.v1.APITokenService",
-                    input=APITokenServiceGetUsageRequest,
-                    output=APITokenServiceGetUsageResponse,
+                    input=GetAPITokenUsageRequest,
+                    output=GetAPITokenUsageResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.get_usage,
+                function=service.get_api_token_usage,
             ),
         }
 
@@ -216,11 +212,6 @@ class APITokenServiceClient(ConnectClient):
     service credentials that follow the Hatchet / GitHub PATs / Stripe
     pattern: stored as argon2id PHC hash, plaintext returned exactly
     once at creation.
-
-    Naming: request / response types use the `APITokenService<Method>`
-    prefix because the bare verbs (Create / Revoke / List) collide with
-    other admin services in the same proto package — buf STANDARD lint
-    requires the prefix when method names alone aren't unique.
     """
     def __init__(
         self,
@@ -246,15 +237,15 @@ class APITokenServiceClient(ConnectClient):
             interceptors=interceptors,
             http_client=http_client,
         )
-    async def create(
+    async def create_api_token(
         self,
-        request: APITokenServiceCreateRequest,
+        request: CreateAPITokenRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
-    ) -> APITokenServiceCreateResponse:
+    ) -> CreateAPITokenResponse:
         """
-        Create mints a new API token. Plaintext is returned exactly once
+        CreateAPIToken mints a new API token. Plaintext is returned exactly once
         in `token`; afterwards only the hash is persisted. Caller MUST
         treat the returned `token` as a write-once secret — the service
         can't recover it.
@@ -262,60 +253,60 @@ class APITokenServiceClient(ConnectClient):
         return await self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="Create",
+                name="CreateAPIToken",
                 service_name="paladin.admin.v1.APITokenService",
-                input=APITokenServiceCreateRequest,
-                output=APITokenServiceCreateResponse,
+                input=CreateAPITokenRequest,
+                output=CreateAPITokenResponse,
                 idempotency_level=IdempotencyLevel.UNKNOWN,
                 stream_type=StreamType.UNARY,
             ),
             headers=headers,
             timeout_ms=timeout_ms,
         )
-    async def revoke(
+    async def revoke_api_token(
         self,
-        request: APITokenServiceRevokeRequest,
+        request: RevokeAPITokenRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
-    ) -> APITokenServiceRevokeResponse:
+    ) -> RevokeAPITokenResponse:
         """
-        Revoke marks a token as revoked at NOW(). Idempotent — re-revoking
+        RevokeAPIToken marks a token as revoked at NOW(). Idempotent — re-revoking
         a revoked token is a no-op. Cannot be undone; caller mints a new
         one to replace.
         """
         return await self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="Revoke",
+                name="RevokeAPIToken",
                 service_name="paladin.admin.v1.APITokenService",
-                input=APITokenServiceRevokeRequest,
-                output=APITokenServiceRevokeResponse,
+                input=RevokeAPITokenRequest,
+                output=RevokeAPITokenResponse,
                 idempotency_level=IdempotencyLevel.IDEMPOTENT,
                 stream_type=StreamType.UNARY,
             ),
             headers=headers,
             timeout_ms=timeout_ms,
         )
-    async def list(
+    async def list_api_tokens(
         self,
-        request: APITokenServiceListRequest,
+        request: ListAPITokensRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> APITokenServiceListResponse:
+    ) -> ListAPITokensResponse:
         """
-        List enumerates tokens for a tenant. Paginated cursor-style. The
+        ListAPITokens enumerates tokens for a tenant. Paginated cursor-style. The
         `token_hash` is never returned; callers see metadata only.
         """
         return await self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="List",
+                name="ListAPITokens",
                 service_name="paladin.admin.v1.APITokenService",
-                input=APITokenServiceListRequest,
-                output=APITokenServiceListResponse,
+                input=ListAPITokensRequest,
+                output=ListAPITokensResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),
@@ -323,26 +314,27 @@ class APITokenServiceClient(ConnectClient):
             timeout_ms=timeout_ms,
             use_get=use_get,
         )
-    async def get(
+    async def get_api_token(
         self,
-        request: APITokenServiceGetRequest,
+        request: GetAPITokenRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> APITokenServiceGetResponse:
+    ) -> GetAPITokenResponse:
         """
-        Get reads one token's metadata by its resource name, so a reader that
-        holds only a token's id — an audit entry's apikey:<id> actor — can name
-        it without listing its tenant's tokens. NOT_FOUND when it does not exist.
+        GetAPIToken reads one token's metadata by its resource name, so a reader
+        that holds only a token's id — an audit entry's apikey:<id> actor — can
+        name it without listing its tenant's tokens. NOT_FOUND when it does not
+        exist.
         """
         return await self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="Get",
+                name="GetAPIToken",
                 service_name="paladin.admin.v1.APITokenService",
-                input=APITokenServiceGetRequest,
-                output=APITokenServiceGetResponse,
+                input=GetAPITokenRequest,
+                output=GetAPITokenResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),
@@ -350,16 +342,16 @@ class APITokenServiceClient(ConnectClient):
             timeout_ms=timeout_ms,
             use_get=use_get,
         )
-    async def get_self(
+    async def get_self_api_token(
         self,
-        request: APITokenServiceGetSelfRequest,
+        request: GetSelfAPITokenRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> APITokenServiceGetSelfResponse:
+    ) -> GetSelfAPITokenResponse:
         """
-        GetSelf introspects the API token attached to the calling request,
+        GetSelfAPIToken introspects the API token attached to the calling request,
         if any. Returns NOT_FOUND when the request was authenticated via
         JWT or capability instead of an API token. Used by clients that
         want to display "you are authenticated as token X" without an
@@ -368,10 +360,10 @@ class APITokenServiceClient(ConnectClient):
         return await self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="GetSelf",
+                name="GetSelfAPIToken",
                 service_name="paladin.admin.v1.APITokenService",
-                input=APITokenServiceGetSelfRequest,
-                output=APITokenServiceGetSelfResponse,
+                input=GetSelfAPITokenRequest,
+                output=GetSelfAPITokenResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),
@@ -379,16 +371,16 @@ class APITokenServiceClient(ConnectClient):
             timeout_ms=timeout_ms,
             use_get=use_get,
         )
-    async def get_usage(
+    async def get_api_token_usage(
         self,
-        request: APITokenServiceGetUsageRequest,
+        request: GetAPITokenUsageRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> APITokenServiceGetUsageResponse:
+    ) -> GetAPITokenUsageResponse:
         """
-        GetUsage returns a readonly snapshot of a token's current rate-
+        GetAPITokenUsage returns a readonly snapshot of a token's current rate-
         limit consumption — current/previous bucket counters, the
         weighted sliding-window count, and when the window rolls. Does
         NOT bump the bucket; safe to poll from a Web UI dashboard.
@@ -397,10 +389,10 @@ class APITokenServiceClient(ConnectClient):
         return await self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="GetUsage",
+                name="GetAPITokenUsage",
                 service_name="paladin.admin.v1.APITokenService",
-                input=APITokenServiceGetUsageRequest,
-                output=APITokenServiceGetUsageResponse,
+                input=GetAPITokenUsageRequest,
+                output=GetAPITokenUsageResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),
@@ -417,47 +409,43 @@ class APITokenServiceSync(Protocol):
     service credentials that follow the Hatchet / GitHub PATs / Stripe
     pattern: stored as argon2id PHC hash, plaintext returned exactly
     once at creation.
-
-    Naming: request / response types use the `APITokenService<Method>`
-    prefix because the bare verbs (Create / Revoke / List) collide with
-    other admin services in the same proto package — buf STANDARD lint
-    requires the prefix when method names alone aren't unique.
     """
-    def create(self, request: APITokenServiceCreateRequest, ctx: RequestContext[APITokenServiceCreateRequest, APITokenServiceCreateResponse], /) -> APITokenServiceCreateResponse:
+    def create_api_token(self, request: CreateAPITokenRequest, ctx: RequestContext[CreateAPITokenRequest, CreateAPITokenResponse], /) -> CreateAPITokenResponse:
         """
-        Create mints a new API token. Plaintext is returned exactly once
+        CreateAPIToken mints a new API token. Plaintext is returned exactly once
         in `token`; afterwards only the hash is persisted. Caller MUST
         treat the returned `token` as a write-once secret — the service
         can't recover it.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    def revoke(self, request: APITokenServiceRevokeRequest, ctx: RequestContext[APITokenServiceRevokeRequest, APITokenServiceRevokeResponse], /) -> APITokenServiceRevokeResponse:
+    def revoke_api_token(self, request: RevokeAPITokenRequest, ctx: RequestContext[RevokeAPITokenRequest, RevokeAPITokenResponse], /) -> RevokeAPITokenResponse:
         """
-        Revoke marks a token as revoked at NOW(). Idempotent — re-revoking
+        RevokeAPIToken marks a token as revoked at NOW(). Idempotent — re-revoking
         a revoked token is a no-op. Cannot be undone; caller mints a new
         one to replace.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    def list(self, request: APITokenServiceListRequest, ctx: RequestContext[APITokenServiceListRequest, APITokenServiceListResponse], /) -> APITokenServiceListResponse:
+    def list_api_tokens(self, request: ListAPITokensRequest, ctx: RequestContext[ListAPITokensRequest, ListAPITokensResponse], /) -> ListAPITokensResponse:
         """
-        List enumerates tokens for a tenant. Paginated cursor-style. The
+        ListAPITokens enumerates tokens for a tenant. Paginated cursor-style. The
         `token_hash` is never returned; callers see metadata only.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    def get(self, request: APITokenServiceGetRequest, ctx: RequestContext[APITokenServiceGetRequest, APITokenServiceGetResponse], /) -> APITokenServiceGetResponse:
+    def get_api_token(self, request: GetAPITokenRequest, ctx: RequestContext[GetAPITokenRequest, GetAPITokenResponse], /) -> GetAPITokenResponse:
         """
-        Get reads one token's metadata by its resource name, so a reader that
-        holds only a token's id — an audit entry's apikey:<id> actor — can name
-        it without listing its tenant's tokens. NOT_FOUND when it does not exist.
+        GetAPIToken reads one token's metadata by its resource name, so a reader
+        that holds only a token's id — an audit entry's apikey:<id> actor — can
+        name it without listing its tenant's tokens. NOT_FOUND when it does not
+        exist.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    def get_self(self, request: APITokenServiceGetSelfRequest, ctx: RequestContext[APITokenServiceGetSelfRequest, APITokenServiceGetSelfResponse], /) -> APITokenServiceGetSelfResponse:
+    def get_self_api_token(self, request: GetSelfAPITokenRequest, ctx: RequestContext[GetSelfAPITokenRequest, GetSelfAPITokenResponse], /) -> GetSelfAPITokenResponse:
         """
-        GetSelf introspects the API token attached to the calling request,
+        GetSelfAPIToken introspects the API token attached to the calling request,
         if any. Returns NOT_FOUND when the request was authenticated via
         JWT or capability instead of an API token. Used by clients that
         want to display "you are authenticated as token X" without an
@@ -465,9 +453,9 @@ class APITokenServiceSync(Protocol):
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    def get_usage(self, request: APITokenServiceGetUsageRequest, ctx: RequestContext[APITokenServiceGetUsageRequest, APITokenServiceGetUsageResponse], /) -> APITokenServiceGetUsageResponse:
+    def get_api_token_usage(self, request: GetAPITokenUsageRequest, ctx: RequestContext[GetAPITokenUsageRequest, GetAPITokenUsageResponse], /) -> GetAPITokenUsageResponse:
         """
-        GetUsage returns a readonly snapshot of a token's current rate-
+        GetAPITokenUsage returns a readonly snapshot of a token's current rate-
         limit consumption — current/previous bucket counters, the
         weighted sliding-window count, and when the window rolls. Does
         NOT bump the bucket; safe to poll from a Web UI dashboard.
@@ -503,71 +491,71 @@ class APITokenServiceWSGIApplication(ConnectWSGIApplication[APITokenServiceSync]
 
     def _build_endpoints(self, service: APITokenServiceSync) -> Mapping[str, EndpointSync]:
         return {
-            "/paladin.admin.v1.APITokenService/Create": EndpointSync.unary(
+            "/paladin.admin.v1.APITokenService/CreateAPIToken": EndpointSync.unary(
                 method=MethodInfo(
-                    name="Create",
+                    name="CreateAPIToken",
                     service_name="paladin.admin.v1.APITokenService",
-                    input=APITokenServiceCreateRequest,
-                    output=APITokenServiceCreateResponse,
+                    input=CreateAPITokenRequest,
+                    output=CreateAPITokenResponse,
                     idempotency_level=IdempotencyLevel.UNKNOWN,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.create,
+                function=service.create_api_token,
             ),
-            "/paladin.admin.v1.APITokenService/Revoke": EndpointSync.unary(
+            "/paladin.admin.v1.APITokenService/RevokeAPIToken": EndpointSync.unary(
                 method=MethodInfo(
-                    name="Revoke",
+                    name="RevokeAPIToken",
                     service_name="paladin.admin.v1.APITokenService",
-                    input=APITokenServiceRevokeRequest,
-                    output=APITokenServiceRevokeResponse,
+                    input=RevokeAPITokenRequest,
+                    output=RevokeAPITokenResponse,
                     idempotency_level=IdempotencyLevel.IDEMPOTENT,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.revoke,
+                function=service.revoke_api_token,
             ),
-            "/paladin.admin.v1.APITokenService/List": EndpointSync.unary(
+            "/paladin.admin.v1.APITokenService/ListAPITokens": EndpointSync.unary(
                 method=MethodInfo(
-                    name="List",
+                    name="ListAPITokens",
                     service_name="paladin.admin.v1.APITokenService",
-                    input=APITokenServiceListRequest,
-                    output=APITokenServiceListResponse,
+                    input=ListAPITokensRequest,
+                    output=ListAPITokensResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.list,
+                function=service.list_api_tokens,
             ),
-            "/paladin.admin.v1.APITokenService/Get": EndpointSync.unary(
+            "/paladin.admin.v1.APITokenService/GetAPIToken": EndpointSync.unary(
                 method=MethodInfo(
-                    name="Get",
+                    name="GetAPIToken",
                     service_name="paladin.admin.v1.APITokenService",
-                    input=APITokenServiceGetRequest,
-                    output=APITokenServiceGetResponse,
+                    input=GetAPITokenRequest,
+                    output=GetAPITokenResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.get,
+                function=service.get_api_token,
             ),
-            "/paladin.admin.v1.APITokenService/GetSelf": EndpointSync.unary(
+            "/paladin.admin.v1.APITokenService/GetSelfAPIToken": EndpointSync.unary(
                 method=MethodInfo(
-                    name="GetSelf",
+                    name="GetSelfAPIToken",
                     service_name="paladin.admin.v1.APITokenService",
-                    input=APITokenServiceGetSelfRequest,
-                    output=APITokenServiceGetSelfResponse,
+                    input=GetSelfAPITokenRequest,
+                    output=GetSelfAPITokenResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.get_self,
+                function=service.get_self_api_token,
             ),
-            "/paladin.admin.v1.APITokenService/GetUsage": EndpointSync.unary(
+            "/paladin.admin.v1.APITokenService/GetAPITokenUsage": EndpointSync.unary(
                 method=MethodInfo(
-                    name="GetUsage",
+                    name="GetAPITokenUsage",
                     service_name="paladin.admin.v1.APITokenService",
-                    input=APITokenServiceGetUsageRequest,
-                    output=APITokenServiceGetUsageResponse,
+                    input=GetAPITokenUsageRequest,
+                    output=GetAPITokenUsageResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
-                function=service.get_usage,
+                function=service.get_api_token_usage,
             ),
         }
 
@@ -580,11 +568,6 @@ class APITokenServiceClientSync(ConnectClientSync):
     service credentials that follow the Hatchet / GitHub PATs / Stripe
     pattern: stored as argon2id PHC hash, plaintext returned exactly
     once at creation.
-
-    Naming: request / response types use the `APITokenService<Method>`
-    prefix because the bare verbs (Create / Revoke / List) collide with
-    other admin services in the same proto package — buf STANDARD lint
-    requires the prefix when method names alone aren't unique.
     """
     def __init__(
         self,
@@ -610,15 +593,15 @@ class APITokenServiceClientSync(ConnectClientSync):
             interceptors=interceptors,
             http_client=http_client,
         )
-    def create(
+    def create_api_token(
         self,
-        request: APITokenServiceCreateRequest,
+        request: CreateAPITokenRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
-    ) -> APITokenServiceCreateResponse:
+    ) -> CreateAPITokenResponse:
         """
-        Create mints a new API token. Plaintext is returned exactly once
+        CreateAPIToken mints a new API token. Plaintext is returned exactly once
         in `token`; afterwards only the hash is persisted. Caller MUST
         treat the returned `token` as a write-once secret — the service
         can't recover it.
@@ -626,60 +609,60 @@ class APITokenServiceClientSync(ConnectClientSync):
         return self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="Create",
+                name="CreateAPIToken",
                 service_name="paladin.admin.v1.APITokenService",
-                input=APITokenServiceCreateRequest,
-                output=APITokenServiceCreateResponse,
+                input=CreateAPITokenRequest,
+                output=CreateAPITokenResponse,
                 idempotency_level=IdempotencyLevel.UNKNOWN,
                 stream_type=StreamType.UNARY,
             ),
             headers=headers,
             timeout_ms=timeout_ms,
         )
-    def revoke(
+    def revoke_api_token(
         self,
-        request: APITokenServiceRevokeRequest,
+        request: RevokeAPITokenRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
-    ) -> APITokenServiceRevokeResponse:
+    ) -> RevokeAPITokenResponse:
         """
-        Revoke marks a token as revoked at NOW(). Idempotent — re-revoking
+        RevokeAPIToken marks a token as revoked at NOW(). Idempotent — re-revoking
         a revoked token is a no-op. Cannot be undone; caller mints a new
         one to replace.
         """
         return self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="Revoke",
+                name="RevokeAPIToken",
                 service_name="paladin.admin.v1.APITokenService",
-                input=APITokenServiceRevokeRequest,
-                output=APITokenServiceRevokeResponse,
+                input=RevokeAPITokenRequest,
+                output=RevokeAPITokenResponse,
                 idempotency_level=IdempotencyLevel.IDEMPOTENT,
                 stream_type=StreamType.UNARY,
             ),
             headers=headers,
             timeout_ms=timeout_ms,
         )
-    def list(
+    def list_api_tokens(
         self,
-        request: APITokenServiceListRequest,
+        request: ListAPITokensRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> APITokenServiceListResponse:
+    ) -> ListAPITokensResponse:
         """
-        List enumerates tokens for a tenant. Paginated cursor-style. The
+        ListAPITokens enumerates tokens for a tenant. Paginated cursor-style. The
         `token_hash` is never returned; callers see metadata only.
         """
         return self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="List",
+                name="ListAPITokens",
                 service_name="paladin.admin.v1.APITokenService",
-                input=APITokenServiceListRequest,
-                output=APITokenServiceListResponse,
+                input=ListAPITokensRequest,
+                output=ListAPITokensResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),
@@ -687,26 +670,27 @@ class APITokenServiceClientSync(ConnectClientSync):
             timeout_ms=timeout_ms,
             use_get=use_get,
         )
-    def get(
+    def get_api_token(
         self,
-        request: APITokenServiceGetRequest,
+        request: GetAPITokenRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> APITokenServiceGetResponse:
+    ) -> GetAPITokenResponse:
         """
-        Get reads one token's metadata by its resource name, so a reader that
-        holds only a token's id — an audit entry's apikey:<id> actor — can name
-        it without listing its tenant's tokens. NOT_FOUND when it does not exist.
+        GetAPIToken reads one token's metadata by its resource name, so a reader
+        that holds only a token's id — an audit entry's apikey:<id> actor — can
+        name it without listing its tenant's tokens. NOT_FOUND when it does not
+        exist.
         """
         return self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="Get",
+                name="GetAPIToken",
                 service_name="paladin.admin.v1.APITokenService",
-                input=APITokenServiceGetRequest,
-                output=APITokenServiceGetResponse,
+                input=GetAPITokenRequest,
+                output=GetAPITokenResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),
@@ -714,16 +698,16 @@ class APITokenServiceClientSync(ConnectClientSync):
             timeout_ms=timeout_ms,
             use_get=use_get,
         )
-    def get_self(
+    def get_self_api_token(
         self,
-        request: APITokenServiceGetSelfRequest,
+        request: GetSelfAPITokenRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> APITokenServiceGetSelfResponse:
+    ) -> GetSelfAPITokenResponse:
         """
-        GetSelf introspects the API token attached to the calling request,
+        GetSelfAPIToken introspects the API token attached to the calling request,
         if any. Returns NOT_FOUND when the request was authenticated via
         JWT or capability instead of an API token. Used by clients that
         want to display "you are authenticated as token X" without an
@@ -732,10 +716,10 @@ class APITokenServiceClientSync(ConnectClientSync):
         return self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="GetSelf",
+                name="GetSelfAPIToken",
                 service_name="paladin.admin.v1.APITokenService",
-                input=APITokenServiceGetSelfRequest,
-                output=APITokenServiceGetSelfResponse,
+                input=GetSelfAPITokenRequest,
+                output=GetSelfAPITokenResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),
@@ -743,16 +727,16 @@ class APITokenServiceClientSync(ConnectClientSync):
             timeout_ms=timeout_ms,
             use_get=use_get,
         )
-    def get_usage(
+    def get_api_token_usage(
         self,
-        request: APITokenServiceGetUsageRequest,
+        request: GetAPITokenUsageRequest,
         *,
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> APITokenServiceGetUsageResponse:
+    ) -> GetAPITokenUsageResponse:
         """
-        GetUsage returns a readonly snapshot of a token's current rate-
+        GetAPITokenUsage returns a readonly snapshot of a token's current rate-
         limit consumption — current/previous bucket counters, the
         weighted sliding-window count, and when the window rolls. Does
         NOT bump the bucket; safe to poll from a Web UI dashboard.
@@ -761,10 +745,10 @@ class APITokenServiceClientSync(ConnectClientSync):
         return self.execute_unary(
             request=request,
             method=MethodInfo(
-                name="GetUsage",
+                name="GetAPITokenUsage",
                 service_name="paladin.admin.v1.APITokenService",
-                input=APITokenServiceGetUsageRequest,
-                output=APITokenServiceGetUsageResponse,
+                input=GetAPITokenUsageRequest,
+                output=GetAPITokenUsageResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),

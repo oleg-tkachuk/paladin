@@ -366,7 +366,7 @@ func buildCapabilityAuth(cfg config.Capability, deps *SharedDeps, own capability
 		Leeway:         leeway,
 		NoLeeway:       noLeeway,
 		// Every capability is also handed out as a Biscuit its holder can
-		// narrow offline (CapabilityService.Issue), so every plane takes one.
+		// narrow offline (CapabilityService.IssueCapability), so every plane takes one.
 		// The capability interceptor passes a copy's own limits to the usage
 		// store, which counts them (limes.copy_usage).
 		Biscuit: &limes.BiscuitConfig{Form: biscuit.Form(), Revocations: cache, MeterCopies: true},

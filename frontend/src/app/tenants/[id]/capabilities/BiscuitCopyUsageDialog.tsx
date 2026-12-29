@@ -27,7 +27,7 @@ import { errorMessage } from "@/hooks/errorContract";
 import { formatMoney } from "@/lib/format/money";
 import type {
   CapabilityBiscuitCopyUsage,
-  CapabilityServiceGetBiscuitUsageResponse,
+  GetBiscuitUsageResponse,
 } from "@/gen/paladin/admin/v1/capability_service_pb";
 import type { Money } from "@/gen/google/type/money_pb";
 import { isJWT, shortRevocationId } from "./_biscuit";
@@ -60,8 +60,7 @@ export function BiscuitCopyUsageDialog({
   const { showNotification } = useNotification();
   const [token, setToken] = useState("");
   const [loading, setLoading] = useState(false);
-  const [result, setResult] =
-    useState<CapabilityServiceGetBiscuitUsageResponse | null>(null);
+  const [result, setResult] = useState<GetBiscuitUsageResponse | null>(null);
 
   const trimmed = token.trim();
   const jwt = isJWT(trimmed);

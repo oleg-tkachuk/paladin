@@ -1,6 +1,6 @@
 """Offline attenuation of a capability's Biscuit form.
 
-``CapabilityService.Issue`` and ``Delegate`` return ``biscuit`` beside
+``CapabilityService.IssueCapability`` and ``Delegate`` return ``biscuit`` beside
 ``token``: the same capability as a Biscuit v3 token, which its holder can
 narrow with no key and no call to the server. ``attenuate`` appends a block
 that restricts it; nobody, the holder included, can remove the block again,
@@ -64,7 +64,7 @@ class NoBiscuitError(Exception):
         )
 
 
-def biscuit_of(resp: capability_service_pb2.CapabilityServiceIssueResponse) -> str:
+def biscuit_of(resp: capability_service_pb2.IssueCapabilityResponse) -> str:
     """The Biscuit an Issue or Delegate answer carries.
 
     Raises ``NoBiscuitError`` naming the answer's ``biscuit_status`` when it
@@ -113,7 +113,7 @@ class NoCredentialError(Exception):
         )
 
 
-def credential_of(resp: capability_service_pb2.CapabilityServiceIssueResponse) -> Credential:
+def credential_of(resp: capability_service_pb2.IssueCapabilityResponse) -> Credential:
     """What to present for the capability an Issue or Delegate answer
     carries: its Biscuit when ``biscuit_status`` is ``ISSUED``, its token
     otherwise, with the status that says why.
@@ -130,7 +130,7 @@ def credential_of(resp: capability_service_pb2.CapabilityServiceIssueResponse) -
     raise NoCredentialError(status)
 
 
-def token_of(resp: capability_service_pb2.CapabilityServiceIssueResponse) -> str:
+def token_of(resp: capability_service_pb2.IssueCapabilityResponse) -> str:
     """The token an Issue or Delegate answer carries, whatever Biscuit comes
     beside it: for a caller that presents the capability as issued and never
     narrows it offline. Raises ``NoCredentialError`` for an answer without one.

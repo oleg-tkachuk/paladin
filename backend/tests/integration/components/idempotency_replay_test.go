@@ -10,7 +10,7 @@
 // partitioned table — so every write raised 42P10 ("no unique or exclusion
 // constraint matching the ON CONFLICT"). The idempotency interceptor
 // swallows Put errors, so memoization silently never happened and admin
-// double-submits (CapabilityService.Issue, CreateTenant, …) duplicated
+// double-submits (CapabilityService.IssueCapability, CreateTenant, …) duplicated
 // resources.
 //
 // A memStore unit test cannot catch this — the failure lives in the SQL
@@ -103,7 +103,7 @@ func TestIdempotencyReplayAgainstPartitionedTable(t *testing.T) {
 	}
 
 	repo := adapters.NewIdempotencyRepo(sqlc.New(pool))
-	const method = "/paladin.admin.v1.CapabilityService/Issue"
+	const method = "/paladin.admin.v1.CapabilityService/IssueCapability"
 	key := uuid.New().String()
 	rec := middleware.IdempotencyRecord{
 		Response:    []byte("capability-response-bytes"),

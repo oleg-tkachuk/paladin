@@ -27,7 +27,7 @@ const (
 	// OpDelete deletes a resource.
 	OpDelete Op = "delete"
 	// OpShare delegates a narrower capability through
-	// CapabilityService.Delegate. A Biscuit needs none: its holder narrows it
+	// CapabilityService.DelegateCapability. A Biscuit needs none: its holder narrows it
 	// offline.
 	OpShare Op = "share"
 	// OpManage administers: tenants, policy.

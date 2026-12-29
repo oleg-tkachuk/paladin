@@ -43,8 +43,7 @@ export function listUserCapabilities(
       name: f.userName,
       grantId: f.grant,
       states: [...f.states],
-      pageSize,
-      pageToken,
+      page: { pageSize, pageToken },
     },
     { signal },
   );
@@ -59,7 +58,7 @@ export function userCapabilitiesQuery(f: UserCapabilitiesFilter) {
     initialPageParam: "",
     queryFn: ({ pageParam, signal }) =>
       listUserCapabilities(f, USER_CAPABILITIES_PAGE_SIZE, pageParam, signal),
-    getNextPageParam: (last) => last.nextPageToken || undefined,
+    getNextPageParam: (last) => last.page?.nextPageToken || undefined,
   });
 }
 
@@ -74,6 +73,6 @@ export function userCapabilitiesExportPages(
       pageToken,
       signal,
     );
-    return { rows: res.capabilities, next: res.nextPageToken };
+    return { rows: res.capabilities, next: res.page?.nextPageToken ?? "" };
   };
 }

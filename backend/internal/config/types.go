@@ -1450,7 +1450,7 @@ type Capability struct {
 	// limes.MaxRevocationCacheStale is refused at startup.
 	RevocationCacheMaxStale time.Duration `yaml:"revocation_cache_max_stale" json:"revocation_cache_max_stale"`
 
-	// BudgetLeases lets CapabilityService.Lease open budget leases. Turn it
+	// BudgetLeases lets CapabilityService.LeaseCapability open budget leases. Turn it
 	// on only once every replica runs a release that knows leases; off, a
 	// Lease is refused with limes code leasing_disabled. Default true.
 	BudgetLeases bool `yaml:"budget_leases" json:"budget_leases"`

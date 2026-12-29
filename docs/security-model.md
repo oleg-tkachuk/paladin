@@ -36,9 +36,9 @@ closed with a pointer here.
   `backend/internal/config/weak_secrets.go`. A report that a default
   credential is publicly readable is not a finding; a report that the gate
   can be evaded is.
-- **A presigned URL leaves no audit row.** `DownloadObject`,
-  `PresignDownload` and `PresignPart` are access, not change: the audit log
-  records every data-plane write, and these three only hand back a URL. Each
+- **A presigned URL leaves no audit row.** `DownloadObject`
+  and `PresignPart` are access, not change: the audit log records every
+  data-plane write, and these two only hand back a URL. Each
   is still counted in the presign metrics.
   `features.authz_decision_log`, off as shipped, samples who was allowed or
   refused such reads for policy replay (ADR-0055); it is not an audit trail.

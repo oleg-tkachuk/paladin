@@ -141,13 +141,13 @@ const TOKEN_SEARCH = (t: APIToken) => [
 // returned exactly once. Scoped per-tenant + per-audience + per-role,
 // optionally rate-limited via a sliding-window counter.
 //
-//   • List   — APITokenService.List for the active tenant.
-//   • Create — APITokenService.Create returns the cleartext token ONCE.
+//   • List   — APITokenService.ListAPITokens for the active tenant.
+//   • Create — APITokenService.CreateAPIToken returns the cleartext token ONCE.
 //              Dialog flips into a reveal panel; user must ack before
 //              we drop it from memory.
-//   • Revoke — APITokenService.Revoke; idempotent on the server.
+//   • Revoke — APITokenService.RevokeAPIToken; idempotent on the server.
 //
-//   • Usage  — APITokenService.List with include_usage; sliding-window snapshot
+//   • Usage  — APITokenService.ListAPITokens with include_usage; sliding-window snapshot
 //              of the live tokens. Rendered as
 //              weighted / limit with "resets in Xs" subtitle.
 
@@ -177,13 +177,12 @@ export default function M2MTokensPage() {
         const usage: UsageMap = new Map();
         const apiTokens = await listAllPages((pageToken) =>
           apiTokenClient
-            .list(
+            .listAPITokens(
               {
                 parent: `tenants/${tenantId}`,
                 includeRevoked: true,
                 includeExpired: true,
-                pageSize: API_PAGE_SIZE_MAX,
-                pageToken,
+                page: { pageSize: API_PAGE_SIZE_MAX, pageToken },
                 includeUsage: true,
               },
               { signal },
@@ -202,7 +201,7 @@ export default function M2MTokensPage() {
                     : 0,
                 });
               }
-              return { items: r.apiTokens, next: r.nextPageToken };
+              return { items: r.apiTokens, next: r.page?.nextPageToken ?? "" };
             }),
         );
         return { tokens: apiTokens, usage };

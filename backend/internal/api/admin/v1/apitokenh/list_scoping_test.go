@@ -51,8 +51,8 @@ func (r *recordingStore) ListByTenant(ctx context.Context, a api_token.ListByTen
 	return nil, "", nil
 }
 
-func listReq(tenantID uuid.UUID) *adminv1.APITokenServiceListRequest {
-	return &adminv1.APITokenServiceListRequest{
+func listReq(tenantID uuid.UUID) *adminv1.ListAPITokensRequest {
+	return &adminv1.ListAPITokensRequest{
 		Parent: "tenants/" + tenantID.String(),
 	}
 }
@@ -63,7 +63,7 @@ func TestListRefusesAForeignTenant(t *testing.T) {
 
 	// tenant.admin asking for somebody else's tenant. The answer has to be a
 	// refusal the caller can act on, not a page they will read as "empty".
-	_, err := h.List(ctxAs("tenant.admin"), listReq(uuid.New()))
+	_, err := h.ListAPITokens(ctxAs("tenant.admin"), listReq(uuid.New()))
 	if code(err) != connect.CodePermissionDenied {
 		t.Fatalf("code = %v, want PermissionDenied", code(err))
 	}
@@ -81,7 +81,7 @@ func TestListAllowsACallerTheirOwnTenant(t *testing.T) {
 	})
 	p, _ := auth.PrincipalFromContext(ctx)
 
-	if _, err := h.List(ctx, listReq(p.TenantID)); err != nil {
+	if _, err := h.ListAPITokens(ctx, listReq(p.TenantID)); err != nil {
 		t.Fatalf("a caller was refused their own tenant: %v", err)
 	}
 	if store.sawTenant != p.TenantID {
@@ -98,8 +98,8 @@ func TestRevokeCrossesTenantsForPlatformAdmin(t *testing.T) {
 	h := newHandler(&stubIssuer{}, store, allowAuthorizer{})
 	target, tokenID := uuid.New(), uuid.New()
 
-	if _, err := h.Revoke(ctxAs("platform.admin"),
-		&adminv1.APITokenServiceRevokeRequest{
+	if _, err := h.RevokeAPIToken(ctxAs("platform.admin"),
+		&adminv1.RevokeAPITokenRequest{
 			Name: "tenants/" + target.String() + "/apiTokens/" + tokenID.String(),
 		}); err != nil {
 		t.Fatalf("platform.admin could not revoke another tenant's token: %v", err)
@@ -114,8 +114,8 @@ func TestRevokeRefusesAForeignTenant(t *testing.T) {
 	store := &recordingStore{}
 	h := newHandler(&stubIssuer{}, store, allowAuthorizer{})
 
-	_, err := h.Revoke(ctxAs("tenant.admin"),
-		&adminv1.APITokenServiceRevokeRequest{
+	_, err := h.RevokeAPIToken(ctxAs("tenant.admin"),
+		&adminv1.RevokeAPITokenRequest{
 			Name: "tenants/" + uuid.New().String() + "/apiTokens/" + uuid.New().String(),
 		})
 	if code(err) != connect.CodePermissionDenied {
@@ -131,8 +131,8 @@ func TestRevokeRejectsABareId(t *testing.T) {
 
 	// The old shape. It is refused rather than guessed at: an id without its
 	// parent has no scope, and inferring one is what this change removes.
-	_, err := h.Revoke(ctxAs("platform.admin"),
-		&adminv1.APITokenServiceRevokeRequest{Name: uuid.New().String()})
+	_, err := h.RevokeAPIToken(ctxAs("platform.admin"),
+		&adminv1.RevokeAPITokenRequest{Name: uuid.New().String()})
 	if code(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument", code(err))
 	}
@@ -143,7 +143,7 @@ func TestListLetsPlatformAdminCrossAndTellsRLS(t *testing.T) {
 	h := newHandler(&stubIssuer{}, store, allowAuthorizer{})
 	target := uuid.New()
 
-	if _, err := h.List(ctxAs("platform.admin"), listReq(target)); err != nil {
+	if _, err := h.ListAPITokens(ctxAs("platform.admin"), listReq(target)); err != nil {
 		t.Fatalf("platform.admin was refused: %v", err)
 	}
 	if store.sawTenant != target {

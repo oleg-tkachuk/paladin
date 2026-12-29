@@ -1797,8 +1797,12 @@ func (h *Handler) DownloadObject(ctx context.Context, collection, objectID, vers
 	}, cedar.ActionPresignGet, obj.SizeBytes, obj.ContentType); err != nil {
 		return nil, err
 	}
+	// The version read, before the budget burns: a refused read costs nothing.
 	read, err := ReadAsVersion(ctx, h.versionGetter(), obj, versionID)
 	if err != nil {
+		return nil, err
+	}
+	if err := auth.ChargeRequest(ctx); err != nil {
 		return nil, err
 	}
 	out, err := h.presignDownload(ctx, tenantID, collection, read, ttl, disposition, requireETagMatch)

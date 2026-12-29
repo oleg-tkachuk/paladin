@@ -134,7 +134,7 @@ the same commit. Treat this file like a runtime invariant.
   model step never queue behind. A lease holds the chain's budget until it
   is settled or expires, so an agent leasing too much starves its siblings
   in the tenant of budget meanwhile — a new way to hurt them, on the
-  narrowest surface. `CapabilityService.Lease`, `GetLease` and
+  narrowest surface. `CapabilityService.LeaseCapability`, `GetLease` and
   `SettleLease` stay on the admin API, where an operator or an orchestrator
   presenting a capability with share calls them; `DefaultAlwaysDeny`'s
   `paladin_capability_*` already keeps them off the bridge.
