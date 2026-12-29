@@ -1,7 +1,7 @@
 import consoleContract from "../../../server/contract/contract.json";
 import { describe, expect, it } from "vitest";
 
-import { SECTION, scopeFor, sectionFor } from "./sections";
+import { SECTION, collectionPageOf, scopeFor, sectionFor } from "./sections";
 
 describe("sectionFor", () => {
   it.each([
@@ -65,5 +65,19 @@ describe("the pages the server's redirects lead to", () => {
   it("are the sections the sidebar links to", () => {
     expect(SECTION.health).toBe(consoleContract.healthPath);
     expect(SECTION.storageBackends).toBe(consoleContract.storageBackendsPath);
+  });
+});
+
+describe("collectionPageOf", () => {
+  it.each([
+    ["/tenants/acme/collections/docs", "collection"],
+    ["/tenants/acme/collections/docs/objects", "collection"],
+    ["/tenants/acme/collections/docs/trash", "collection"],
+    ["/tenants/acme/collections/docs/objects/a%2Fb.txt", "object"],
+    ["/tenants/acme/collections", null],
+    ["/tenants/acme", null],
+    ["/collections", null],
+  ])("%s is %s", (path, want) => {
+    expect(collectionPageOf(path)).toBe(want);
   });
 });

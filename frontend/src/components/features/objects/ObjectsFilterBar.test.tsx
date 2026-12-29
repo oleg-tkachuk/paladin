@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@/test/utils";
 import userEvent from "@testing-library/user-event";
 
 import type { FacetControl } from "@/hooks/useTableFacets";
@@ -7,6 +7,7 @@ import { OBJECT_FACETS, OBJECT_FACET_TAG } from "@/lib/objectFacets";
 import { FACET_COUNTING } from "@/lib/table/facets";
 
 import { ObjectsFilterBar, type FilterState } from "./ObjectsFilterBar";
+import { TableScope } from "@/components/ui/TableScope";
 import { SAVED_FACETS_LABEL } from "@/components/ui/TableToolbar";
 import { CLEAR_FILTERS_LABEL } from "@/components/ui/EmptyState";
 import { EXPORT_CSV_LABEL } from "@/components/ui/ExportCsvButton";
@@ -189,19 +190,46 @@ describe("ObjectsFilterBar status", () => {
   });
 });
 
-// The refresh sat last in the wrapping row of filters and fell onto a line
-// of its own; it belongs with the search, on the line every width keeps.
-describe("ObjectsFilterBar refresh", () => {
-  it("sits in the search row, named, and refreshes", async () => {
-    const props = bar();
-    const row = screen.getByTestId("objects-search-row");
-    expect(
-      within(row).getByPlaceholderText(/Search objects/),
-    ).toBeInTheDocument();
+describe("ObjectsFilterBar toolbar", () => {
+  it("is searched, refreshed and acted on like every other list", async () => {
+    const props = barProps();
+    render(<ObjectsFilterBar {...props} actions={<button>Upload</button>} />);
+    fireEvent.change(
+      screen.getByRole("searchbox", { name: "Search objects" }),
+      { target: { value: "report" } },
+    );
+    expect(props.onFilterChange).toHaveBeenCalledWith({ search: "report" });
     await userEvent.click(
-      within(row).getByRole("button", { name: "Refresh the object list" }),
+      screen.getByRole("button", { name: "Refresh the object list" }),
     );
     expect(props.onRefresh).toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Upload" })).toBeInTheDocument();
+  });
+
+  it("lists the subfolders' objects too when asked", async () => {
+    const props = bar();
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Include subfolders" }),
+    );
+    expect(props.onFilterChange).toHaveBeenCalledWith({ recursive: true });
+  });
+
+  it("offers its columns in the list's settings menu", async () => {
+    const props = barProps();
+    render(
+      <TableScope id="objects">
+        <ObjectsFilterBar {...props} visibleColumns={new Set(["size"])} />
+      </TableScope>,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Table settings" }),
+    );
+    const size = screen.getByRole("menuitemcheckbox", { name: "Size" });
+    expect(size).toBeChecked();
+    await userEvent.click(size);
+    expect(props.onToggleColumn).toHaveBeenCalledWith("size");
+    // Open still, for the next one.
+    expect(size).toBeInTheDocument();
   });
 });
 
