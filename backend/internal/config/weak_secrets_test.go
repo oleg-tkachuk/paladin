@@ -74,6 +74,38 @@ func TestWeakSecretGateRejectsCommittedDefaults(t *testing.T) {
 			},
 			field: "storage.backends.primary.auth.secret_key",
 		},
+		{
+			name:   "password in the runtime DSN",
+			mutate: func(c *Config) { c.Datastores.Postgres.DSN = "postgres://paladin_app:paladin@db:5432/paladin" },
+			field:  "datastores.postgres.dsn",
+		},
+		{
+			name:   "password in a keyword DSN",
+			mutate: func(c *Config) { c.Datastores.Postgres.MigrateDSN = "host=db user=paladin password=paladin" },
+			field:  "datastores.postgres.migrate_dsn",
+		},
+		{
+			name:   "password in the reaper DSN",
+			mutate: func(c *Config) { c.Datastores.Postgres.ReaperDSN = "postgres://r:change-me@db/paladin" },
+			field:  "datastores.postgres.reaper_dsn",
+		},
+		{
+			name:   "password in the replica DSN",
+			mutate: func(c *Config) { c.Datastores.Postgres.Replica.DSN = "postgres://r:change-me@db/paladin" },
+			field:  "datastores.postgres.replica.dsn",
+		},
+		{
+			name:   "password in the ingest broker URL",
+			mutate: func(c *Config) { c.Ingest.RabbitMQ.URL = "amqp://paladin:paladin@mq:5672/" },
+			field:  "ingest.rabbitmq.url",
+		},
+		{
+			name: "seed client secret",
+			mutate: func(c *Config) {
+				c.Auth.OAuth.SeedClients = []OAuthSeedClient{{ClientID: "mcp", ClientSecret: "compose-mcp-exchange-secret"}}
+			},
+			field: "auth.oauth.seed_clients[mcp].client_secret",
+		},
 	}
 
 	for _, tc := range tests {
@@ -92,6 +124,17 @@ func TestWeakSecretGateRejectsCommittedDefaults(t *testing.T) {
 				t.Errorf("error must name %s, got: %v", tc.field, err)
 			}
 		})
+	}
+}
+
+// Called directly: a config Validate accepts up to this gate needs the whole
+// MCP OAuth block.
+func TestWeakSecretGateRejectsTheExchangeClientSecret(t *testing.T) {
+	c := weakSecretConfig()
+	c.MCP.OAuth.Exchange.ClientSecret = "compose-mcp-exchange-secret"
+	const field = "mcp.oauth.exchange.client_secret"
+	if err := validateNoWeakSecrets(&c); err == nil || !strings.Contains(err.Error(), field) {
+		t.Errorf("validateNoWeakSecrets = %v, want it to name %s", err, field)
 	}
 }
 
@@ -158,6 +201,7 @@ func TestWeakSecretsCoverCommittedDefaults(t *testing.T) {
 		"password:",
 		"secret_key:",
 		"shared_secret:",
+		"client_secret:",
 		"health_snapshot_token:",
 	}
 

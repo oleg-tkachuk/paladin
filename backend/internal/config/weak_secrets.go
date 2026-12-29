@@ -2,8 +2,11 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"sort"
 	"strings"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // Weak-secret gate.
@@ -71,6 +74,7 @@ var weakSecretValues = map[string]bool{
 	"minioadmin":                        true,
 	"paladin-e2e-access":                true,
 	"paladin-e2e-secret-key":            true,
+	"compose-mcp-exchange-secret":       true,
 }
 
 // weakSecretMarkers are substrings that mark a value as a fill-me-in
@@ -137,6 +141,17 @@ func validateNoWeakSecrets(c *Config) error {
 		"datastores.valkey.password":           c.Datastores.Valkey.Password,
 		"runtime.health_snapshot_token":        c.Runtime.HealthSnapshotToken,
 		"ingest.webhook.shared_secret":         c.Ingest.Webhook.SharedSecret,
+		"ingest.nats.token":                    c.Ingest.NATS.Token,
+		"ingest.rabbitmq.url":                  urlPassword(c.Ingest.RabbitMQ.URL),
+		"capability.dpop_nonce.key":            c.Capability.DPoPNonce.Key,
+		"mcp.oauth.exchange.client_secret":     c.MCP.OAuth.Exchange.ClientSecret,
+		"datastores.postgres.dsn":              dsnPassword(c.Datastores.Postgres.DSN),
+		"datastores.postgres.migrate_dsn":      dsnPassword(c.Datastores.Postgres.MigrateDSN),
+		"datastores.postgres.reaper_dsn":       dsnPassword(c.Datastores.Postgres.ReaperDSN),
+		"datastores.postgres.replica.dsn":      dsnPassword(c.Datastores.Postgres.Replica.DSN),
+	}
+	for _, sc := range c.Auth.OAuth.SeedClients {
+		candidates[fmt.Sprintf("auth.oauth.seed_clients[%s].client_secret", sc.ClientID)] = sc.ClientSecret
 	}
 	if c.Bootstrap.Admin.Enabled {
 		candidates["bootstrap.admin.password"] = c.Bootstrap.Admin.Password
@@ -167,6 +182,29 @@ func validateNoWeakSecrets(c *Config) error {
 		c.App.Env,
 		strings.Join(offenders, "\n  "),
 		strings.Join(sortedDisposableEnvs(), ", "))
+}
+
+// dsnPassword is the password a Postgres DSN carries, in either of its forms,
+// or empty. A DSN that does not parse is reported where it is connected.
+func dsnPassword(dsn string) string {
+	if dsn == "" {
+		return ""
+	}
+	cfg, err := pgconn.ParseConfig(dsn)
+	if err != nil {
+		return ""
+	}
+	return cfg.Password
+}
+
+// urlPassword is the password in a URL's userinfo, or empty.
+func urlPassword(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	pw, _ := u.User.Password()
+	return pw
 }
 
 // sortedDisposableEnvs renders disposableEnvs for the error message, with the
