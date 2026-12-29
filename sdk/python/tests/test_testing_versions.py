@@ -24,6 +24,7 @@ KEY_TAKEN = "an object already exists at this key in the collection"
 NO_BYTES = "the object has no version by that id with bytes to read"
 NOT_OF_OBJECT = "version does not belong to the named object"
 NOT_FOUND = "object version not found"
+RV_REQUIRED = "resource_version is required"
 LAST_VERSION = (
     "the version is the object's last one with bytes; delete the object with DeleteObject"
 )
@@ -170,6 +171,16 @@ def test_restore_and_delete_a_version(versioned: FakePaladin) -> None:
             )
         )
     _refused(err, Code.ABORTED)
+    with pytest.raises(ConnectError) as err:
+        objects.restore_object_version(
+            object_service_pb2.RestoreObjectVersionRequest(name=oldest.name, resource_version="0")
+        )
+    _refused(err, Code.INVALID_ARGUMENT, RV_REQUIRED)
+    with pytest.raises(ConnectError) as err:
+        objects.delete_object(
+            object_service_pb2.DeleteObjectRequest(name=obj.name, resource_version="0")
+        )
+    _refused(err, Code.INVALID_ARGUMENT, RV_REQUIRED)
     restored = objects.restore_object_version(
         object_service_pb2.RestoreObjectVersionRequest(name=oldest.name, resource_version=rv)
     )

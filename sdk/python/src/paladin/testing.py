@@ -2905,9 +2905,11 @@ class FakePaladin(
         if not request.resource_version:
             raise ConnectError(Code.INVALID_ARGUMENT, _MSG_RV_REQUIRED)
         try:
-            int(request.resource_version)
+            version = int(request.resource_version)
         except ValueError as err:
             raise ConnectError(Code.INVALID_ARGUMENT, f"invalid resource_version: {err}") from err
+        if version < 1:
+            raise ConnectError(Code.INVALID_ARGUMENT, _MSG_RV_REQUIRED)
         name = _parse_version_name(request.name)
         o = self._object_of_locked(str(name.object))
         self._allow_locked(ctx, request, self._object_uri(o), str(op))
@@ -3279,11 +3281,14 @@ def _bump(o: _Object) -> None:
 
 def _check_version(o: _Object, version: str) -> None:
     """Refuse a resource_version that is not the object's, as the server
-    does: not a number is INVALID_ARGUMENT, another one ABORTED."""
+    does: not a number, or one below 1, is INVALID_ARGUMENT, another one
+    ABORTED."""
     try:
-        int(version)
+        number = int(version)
     except ValueError as err:
         raise _with_reason(Code.INVALID_ARGUMENT, f"invalid resource_version: {err}") from err
+    if number < 1:
+        raise _with_reason(Code.INVALID_ARGUMENT, _MSG_RV_REQUIRED)
     if version != o.msg.resource_version:
         raise _with_reason(Code.ABORTED, "resource_version mismatch")
 
