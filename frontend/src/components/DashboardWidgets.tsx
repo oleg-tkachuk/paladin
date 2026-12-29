@@ -508,15 +508,24 @@ function BudgetAlertRow({
             style={{ width: `${Math.min(100, pct)}%` }}
           />
         </div>
-        <p className="mt-0.5 text-muted-foreground">
-          {formatMoney(spent, { fallbackUnit: unit })} /{" "}
-          {formatMoney(cap, { fallbackUnit: unit })}
-        </p>
-        {trend && trend.length > 0 ? (
-          <div role="img" aria-label={TREND_LABEL} title={TREND_LABEL}>
-            <Sparkline data={trend} className="h-6 text-muted-foreground" />
-          </div>
-        ) : null}
+        {/* The trend beside the figures, not under them: a row twice as tall
+            stretched the cards beside this one with nothing to fill them. */}
+        <div className="mt-0.5 flex items-center justify-between gap-3">
+          <p className="truncate text-muted-foreground">
+            {formatMoney(spent, { fallbackUnit: unit })} /{" "}
+            {formatMoney(cap, { fallbackUnit: unit })}
+          </p>
+          {trend && trend.length > 0 ? (
+            <div
+              role="img"
+              aria-label={TREND_LABEL}
+              title={TREND_LABEL}
+              className="w-20 shrink-0"
+            >
+              <Sparkline data={trend} className="h-4 text-muted-foreground" />
+            </div>
+          ) : null}
+        </div>
       </Link>
     </li>
   );

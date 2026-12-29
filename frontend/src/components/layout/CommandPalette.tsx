@@ -653,34 +653,34 @@ export function CommandPalette() {
       />
 
       {/* Palette Container */}
-      <div className="relative w-full max-w-2xl bg-background/95 rounded-4xl overflow-hidden shadow-overlay border border-border animate-bounce-in">
+      <div className="relative w-full max-w-2xl bg-background/95 rounded-xl overflow-hidden shadow-overlay border border-border animate-bounce-in">
         <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-primary to-transparent opacity-50" />
 
-        <div className="p-6 border-b border-border flex items-center gap-4">
+        <div className="px-4 py-3 border-b border-border flex items-center gap-3">
           <div className="relative">
             {isSearching ? (
-              <div className="w-6 h-6 border-2 border-primary/20 border-t-indigo-500 rounded-full animate-spin" />
+              <div className="size-5 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />
             ) : (
-              <MagnifyingGlassIcon className="w-6 h-6 text-primary" />
+              <MagnifyingGlassIcon className="size-5 text-primary" />
             )}
           </div>
           <input
             autoFocus
             type="text"
             placeholder="Type to search objects, run actions, or navigate..."
-            className="bg-transparent border-none focus:ring-0 text-foreground placeholder-muted-foreground w-full text-xl font-medium outline-none"
+            className="bg-transparent border-none focus:ring-0 text-foreground placeholder-muted-foreground w-full text-base outline-none"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
           <div className="flex items-center gap-2">
-            <span className="px-2 py-1 rounded-lg bg-foreground/5 border border-border text-xs font-bold text-muted-foreground uppercase tracking-wider">
-              ESC
+            <span className="px-1.5 py-0.5 rounded bg-foreground/5 border border-border text-xs font-medium text-muted-foreground">
+              Esc
             </span>
           </div>
         </div>
 
         <div
-          className="max-h-[60vh] overflow-y-auto p-3 scrollbar-hide"
+          className="max-h-[60vh] overflow-y-auto p-2"
           ref={scrollContainerRef}
         >
           {/*
@@ -707,46 +707,40 @@ export function CommandPalette() {
                   setIsOpen(false);
                 }}
                 className={cn(
-                  "w-full flex items-center justify-between p-4 rounded-2xl transition-all border group relative",
+                  "w-full flex items-center justify-between gap-3 px-2.5 py-1.5 pointer-coarse:py-2.5 rounded-lg transition-colors border group relative",
                   ACTIVE_ON_POPOVER,
                   index === selectedIndex
-                    ? cn(ACTIVE_SURFACE, "shadow-raised")
+                    ? ACTIVE_SURFACE
                     : "bg-transparent border-transparent hover:bg-foreground/[0.02]",
                 )}
                 onMouseEnter={() => setSelectedIndex(index)}
               >
                 {index === selectedIndex && (
-                  <div className="absolute left-0 w-1 h-6 bg-primary rounded-r-full" />
+                  <div className="absolute left-0 w-0.5 h-5 bg-primary rounded-r-full" />
                 )}
-                <div className="flex items-center gap-4 text-left">
+                <div className="flex min-w-0 items-center gap-3 text-left">
                   <div
-                    className={`w-12 h-12 rounded-xl flex items-center justify-center transition-colors ${
+                    className={`size-8 shrink-0 rounded-md flex items-center justify-center transition-colors ${
                       index === selectedIndex
                         ? "bg-primary/20 text-primary"
                         : "bg-foreground/5 text-muted-foreground group-hover:bg-foreground/10"
                     }`}
                   >
-                    <result.icon className="w-6 h-6" />
+                    <result.icon className="size-4" />
                   </div>
                   <div className="min-w-0">
-                    <div
-                      className={`text-sm font-bold truncate ${
-                        index === selectedIndex
-                          ? "text-foreground"
-                          : "text-foreground"
-                      }`}
-                    >
+                    <div className="truncate text-sm font-medium text-foreground">
                       {result.title}
                     </div>
                     {result.subtitle && (
-                      <div className="text-xs text-muted-foreground truncate mt-0.5 font-medium uppercase tracking-wider">
+                      <div className="text-xs text-muted-foreground truncate">
                         {result.subtitle}
                       </div>
                     )}
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex shrink-0 items-center gap-3">
                   {result.shortcut && <KeyChord chord={result.shortcut} />}
                   {index === selectedIndex && (
                     <ArrowRightIcon className="w-4 h-4 text-primary animate-slide-right" />
@@ -772,7 +766,7 @@ export function CommandPalette() {
                     ? "No matches among the sources that answered"
                     : `No matches found for \u201c${query}\u201d`}
                 </p>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   {failedSources.length > 0
                     ? "The banner above names which"
                     : "Try searching for something else"}
@@ -782,7 +776,7 @@ export function CommandPalette() {
           ) : null}
         </div>
 
-        <div className="p-4 bg-foreground/[0.02] border-t border-border flex items-center justify-between text-xs font-bold text-muted-foreground uppercase tracking-wider">
+        <div className="px-4 py-2.5 bg-foreground/[0.02] border-t border-border flex items-center justify-between text-xs text-muted-foreground">
           <div className="flex gap-6">
             <span className="flex items-center gap-2">
               <kbd className="px-1.5 py-0.5 rounded bg-foreground/5 border border-border text-muted-foreground">
@@ -806,7 +800,7 @@ export function CommandPalette() {
               {scopedTenantSlug ? (
                 <>
                   Scope:{" "}
-                  <span className="text-primary font-mono normal-case tracking-normal">
+                  <span className="text-primary font-mono">
                     {scopedTenantSlug}
                   </span>
                 </>

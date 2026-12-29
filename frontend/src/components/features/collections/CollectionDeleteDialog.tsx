@@ -38,7 +38,7 @@ export function CollectionDeleteDialog({
         </p>
       }
       warning="Collections have no trash: the delete is immediate and cannot be undone."
-      confirmText="Delete Collection"
+      confirmText="Delete collection"
       // No trash, and its policy goes with it: the name is typed, so the
       // Collection deleted is the one meant and not its neighbour's row.
       typeToConfirm={target?.collection}

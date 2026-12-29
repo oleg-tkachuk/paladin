@@ -56,6 +56,10 @@ function bar(filter: Partial<FilterState> = {}) {
   return props;
 }
 
+/** Opens the filters, which sit behind one button. */
+const openFilters = () =>
+  userEvent.click(screen.getByRole("button", { name: /^Filters/ }));
+
 describe("ObjectsFilterBar remembered facets", () => {
   it("says the list opened on remembered choices, and clears them", async () => {
     const clear = vi.fn();
@@ -98,16 +102,16 @@ describe("ObjectsFilterBar saved views", () => {
   it("applies a view from the keyboard", async () => {
     const props = bar();
     await userEvent.click(screen.getByRole("button", { name: /Views/ }));
-    screen.getByRole("menuitem", { name: /Pending only/ }).focus();
+    screen.getByRole("menuitem", { name: "Pending only" }).focus();
     await userEvent.keyboard("{Enter}");
     expect(props.onApplyView).toHaveBeenCalledWith(VIEW);
   });
 
-  it("names the delete button, and deleting does not apply the view", async () => {
+  it("names the delete item, and deleting does not apply the view", async () => {
     const props = bar();
     await userEvent.click(screen.getByRole("button", { name: /Views/ }));
     await userEvent.click(
-      screen.getByRole("button", { name: "Delete view Pending only" }),
+      screen.getByRole("menuitem", { name: "Delete view Pending only" }),
     );
     expect(props.onDeleteView).toHaveBeenCalledWith("Pending only");
     expect(props.onApplyView).not.toHaveBeenCalled();
@@ -117,6 +121,7 @@ describe("ObjectsFilterBar saved views", () => {
 describe("ObjectsFilterBar content type and metadata", () => {
   it("offers every content category as a facet, Other among them", async () => {
     const props = bar();
+    await openFilters();
     await userEvent.click(
       screen.getByRole("button", { name: "Filter by content type" }),
     );
@@ -141,6 +146,7 @@ describe("ObjectsFilterBar content type and metadata", () => {
 
   it("applies a metadata facet on Enter, not per keystroke", async () => {
     const props = bar();
+    await openFilters();
     const input = screen.getByRole("textbox", { name: "Filter by metadata" });
     await userEvent.type(input, " owner =ops");
     expect(props.onFilterChange).not.toHaveBeenCalled();
@@ -151,6 +157,7 @@ describe("ObjectsFilterBar content type and metadata", () => {
 
   it("leaves text without a key unapplied, and clears on an empty field", async () => {
     const props = bar({ meta: "owner=ops" });
+    await openFilters();
     const input = screen.getByRole("textbox", { name: "Filter by metadata" });
     expect(input).toHaveValue("owner=ops");
     await userEvent.clear(input);
@@ -163,15 +170,41 @@ describe("ObjectsFilterBar content type and metadata", () => {
   });
 });
 
-describe("ObjectsFilterBar layout", () => {
-  // The status, type and metadata filters sat in a row that could not wrap,
-  // so on a narrow screen the metadata field ran past the card and the window.
-  // jsdom has no layout, so this pins the class that lets the row wrap; the
-  // overflow itself was measured in a browser.
-  it("lets the filter row wrap", () => {
+describe("ObjectsFilterBar filters button", () => {
+  // Status, type, tag and metadata took a second row above the list.
+  it("keeps the filters behind one button until it is pressed", async () => {
     bar();
-    const row = screen.getByLabelText("Filter by metadata").parentElement!;
-    expect(row).toHaveClass("flex-wrap");
+    expect(screen.queryByLabelText("Filter by metadata")).toBeNull();
+    expect(screen.queryByLabelText("Filter by status")).toBeNull();
+    await openFilters();
+    expect(screen.getByLabelText("Filter by metadata")).toBeInTheDocument();
+    expect(screen.getByLabelText("Filter by status")).toBeInTheDocument();
+  });
+
+  it("says how many are on while they are out of sight", () => {
+    const props = barProps({ tag: "env=prod", meta: "owner=ops" });
+    const [status, type] = props.facets;
+    render(
+      <ObjectsFilterBar
+        {...props}
+        facets={[{ ...status!, selected: ["pending"] }, type!]}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "Filters, 3 on" }),
+    ).toBeInTheDocument();
+  });
+
+  // The field applies on blur, and closing the popover removes it.
+  it("applies typed metadata when a press outside closes it", async () => {
+    const props = bar();
+    await openFilters();
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Filter by metadata" }),
+      "owner=ops",
+    );
+    await userEvent.click(document.body);
+    expect(props.onFilterChange).toHaveBeenCalledWith({ meta: "owner=ops" });
   });
 });
 
@@ -179,6 +212,7 @@ describe("ObjectsFilterBar status", () => {
   // A failed object is deleted, so there is no FAILED state to filter on.
   it("offers the states an object can be in, and no Failed", async () => {
     bar();
+    await openFilters();
     await userEvent.click(
       screen.getByRole("button", { name: "Filter by status" }),
     );
@@ -245,6 +279,7 @@ describe("ObjectsFilterBar tag filter", () => {
         tagCounts={{ counts, counting: FACET_COUNTING.exact, truncated: false }}
       />,
     );
+    await openFilters();
     await userEvent.click(screen.getByLabelText("Filter by tag"));
     expect(screen.getByRole("option", { name: "env: prod · 3" })).toBeTruthy();
     expect(screen.getByRole("option", { name: "env: dev · 0" })).toBeTruthy();

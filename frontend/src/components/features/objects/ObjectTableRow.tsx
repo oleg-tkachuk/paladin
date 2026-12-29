@@ -2,7 +2,7 @@
 
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import React from "react";
+import React, { useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { Object$ } from "@/gen/paladin/data/v1/types_pb";
@@ -19,10 +19,13 @@ import {
   XMarkIcon,
   DocumentDuplicateIcon,
   ArrowRightCircleIcon,
-  EllipsisVerticalIcon,
 } from "@heroicons/react/24/outline";
 import { ObjectTagBadge } from "@/components/features/ObjectTagBadge";
-import { Dropdown } from "@/components/ui/Dropdown";
+import {
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import { RowMenu } from "@/components/ui/RowMenu";
 import { useTenantChangesBlocked } from "@/app/tenants/[id]/tenant-context";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { cn, formatDate, timestampToDate } from "@/lib/utils";
@@ -100,6 +103,7 @@ export const ObjectTableRow = React.memo(function ObjectTableRow({
   onGenerateDownloadUrl,
 }: ObjectTableRowProps) {
   const changesBlocked = useTenantChangesBlocked();
+  const tagsOpened = useRef(false);
   // Detail link is `<current-pathname>/<key>` — the row is rendered
   // inside the Collection Objects tab (/tenants/<id>/collections/<collection>/
   // objects) since Phase 5, so detail = same path + storage key.
@@ -333,136 +337,102 @@ export const ObjectTableRow = React.memo(function ObjectTableRow({
       {/* Actions */}
       {visibleColumns.has("actions") && (
         <td className="p-2 text-right" onClick={(e) => e.stopPropagation()}>
-          <div className="flex justify-end items-center">
-            <Dropdown align="right" width="w-56">
-              <Dropdown.Trigger
-                // Icon-only: without a name this announces as "button" and
-                // gives no clue which row it belongs to.
-                ariaLabel={`Actions for ${obj.key}`}
-                className={cn(
-                  "p-1.5 rounded-lg transition-all flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent",
-                )}
-                activeClassName="bg-primary text-primary-foreground shadow-raised"
+          <RowMenu
+            label={`Actions for ${obj.key}`}
+            // Editing tags puts the focus in the row's own field; handing it
+            // back to this button would take it out again.
+            onCloseAutoFocus={(e) => {
+              if (tagsOpened.current) e.preventDefault();
+              tagsOpened.current = false;
+            }}
+          >
+            <DropdownMenuItem asChild>
+              <Link href={detailHref}>
+                <EyeIcon className="size-4" />
+                View details
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onInspect(obj.key)}>
+              <InformationCircleIcon className="size-4" />
+              Quick inspect
+            </DropdownMenuItem>
+            {!changesBlocked && (
+              <DropdownMenuItem
+                onSelect={() => {
+                  tagsOpened.current = true;
+                  onStartInlineEdit(obj);
+                }}
               >
-                <EllipsisVerticalIcon className="w-5 h-5" />
-              </Dropdown.Trigger>
-              <Dropdown.Menu className="py-1">
-                <Dropdown.Item className="p-0">
-                  <Link
-                    href={detailHref}
-                    className="w-full flex items-center gap-3 px-3 py-1.5 text-xs font-bold text-foreground hover:bg-accent transition-colors"
-                  >
-                    <EyeIcon className="w-4 h-4 text-primary" />
-                    View Details
-                  </Link>
-                </Dropdown.Item>
-                <Dropdown.Item
-                  className="p-0"
-                  onClick={() => onInspect(obj.key)}
+                <TagIcon className="size-4" />
+                Edit tags
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onSelect={() => onCopyToClipboard(obj.objectId, "Object ID")}
+            >
+              <ClipboardIcon className="size-4" />
+              Copy ID
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={() => {
+                const urlPromise = onGenerateDownloadUrl(
+                  obj.key,
+                  obj.collection,
+                ).then((url) => {
+                  if (!url?.url) throw new Error("Link generation failed");
+                  return url.url;
+                });
+                onCopyToClipboard(urlPromise, "Download Link");
+              }}
+            >
+              <ArrowDownTrayIcon className="size-4" />
+              Copy download link
+            </DropdownMenuItem>
+            {onCopy && onMove && !changesBlocked && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={() =>
+                    onCopy({ key: obj.key, collection: obj.collection })
+                  }
                 >
-                  <div className="w-full flex items-center gap-3 px-3 py-1.5 text-xs font-bold text-foreground hover:bg-accent transition-colors">
-                    <InformationCircleIcon className="w-4 h-4 text-primary" />
-                    Quick Inspect
-                  </div>
-                </Dropdown.Item>
-                {!changesBlocked && (
-                  <Dropdown.Item
-                    className="p-0"
-                    onClick={() => onStartInlineEdit(obj)}
-                  >
-                    <div className="w-full flex items-center gap-3 px-3 py-1.5 text-xs font-bold text-foreground hover:bg-accent transition-colors">
-                      <TagIcon className="w-4 h-4 text-primary" />
-                      Apply Labels
-                    </div>
-                  </Dropdown.Item>
-                )}
-                <Dropdown.Item
-                  className="p-0"
-                  onClick={() => onCopyToClipboard(obj.objectId, "Object ID")}
+                  <DocumentDuplicateIcon className="size-4" />
+                  Copy object
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() =>
+                    onMove({ key: obj.key, collection: obj.collection })
+                  }
                 >
-                  <div className="w-full flex items-center gap-3 px-3 py-1.5 text-xs font-bold text-foreground hover:bg-accent transition-colors">
-                    <ClipboardIcon className="w-4 h-4 text-muted-foreground" />
-                    Copy ID
-                  </div>
-                </Dropdown.Item>
-                <div className="h-px bg-border my-0.5" />
-                <Dropdown.Item
-                  className="p-0"
-                  onClick={() => {
-                    const urlPromise = onGenerateDownloadUrl(
-                      obj.key,
-                      obj.collection,
-                    ).then((url) => {
-                      if (!url?.url) throw new Error("Link generation failed");
-                      return url.url;
-                    });
-                    onCopyToClipboard(urlPromise, "Download Link");
-                  }}
+                  <ArrowRightCircleIcon className="size-4" />
+                  Move object
+                </DropdownMenuItem>
+              </>
+            )}
+            <DropdownMenuSeparator />
+            {changesBlocked ? (
+              <p className="max-w-56 px-1.5 py-1 text-xs text-muted-foreground">
+                {changesBlocked}
+              </p>
+            ) : (
+              <>
+                {onSoftDelete && (
+                  <DropdownMenuItem onSelect={() => onSoftDelete(obj)}>
+                    <TrashIcon className="size-4" />
+                    Move to trash
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem
+                  variant="destructive"
+                  onSelect={() => onHardDelete(obj)}
                 >
-                  <div className="w-full flex items-center gap-3 px-3 py-1.5 text-xs font-bold text-foreground hover:bg-accent transition-colors">
-                    <ArrowDownTrayIcon className="w-4 h-4 text-success" />
-                    Copy Download Link
-                  </div>
-                </Dropdown.Item>
-                {onCopy && onMove && !changesBlocked && (
-                  <>
-                    <div className="h-px bg-border my-0.5" />
-                    <Dropdown.Item
-                      className="p-0"
-                      onClick={() =>
-                        onCopy({ key: obj.key, collection: obj.collection })
-                      }
-                    >
-                      <div className="w-full flex items-center gap-3 px-3 py-1.5 text-xs font-bold text-foreground hover:bg-accent transition-colors">
-                        <DocumentDuplicateIcon className="w-4 h-4 text-chart-4" />
-                        Copy Object
-                      </div>
-                    </Dropdown.Item>
-                    <Dropdown.Item
-                      className="p-0"
-                      onClick={() =>
-                        onMove({ key: obj.key, collection: obj.collection })
-                      }
-                    >
-                      <div className="w-full flex items-center gap-3 px-3 py-1.5 text-xs font-bold text-foreground hover:bg-accent transition-colors">
-                        <ArrowRightCircleIcon className="w-4 h-4 text-chart-5" />
-                        Move Object
-                      </div>
-                    </Dropdown.Item>
-                  </>
-                )}
-                <div className="h-px bg-border my-0.5" />
-                {changesBlocked ? (
-                  <p className="max-w-56 px-3 py-1.5 text-xs text-muted-foreground">
-                    {changesBlocked}
-                  </p>
-                ) : (
-                  <>
-                    {onSoftDelete && (
-                      <Dropdown.Item
-                        className="p-0"
-                        onClick={() => onSoftDelete(obj)}
-                      >
-                        <div className="w-full flex items-center gap-3 px-3 py-1.5 text-xs font-bold text-foreground hover:text-destructive hover:bg-destructive/10 transition-colors">
-                          <TrashIcon className="w-4 h-4 text-destructive/60" />
-                          Soft Delete
-                        </div>
-                      </Dropdown.Item>
-                    )}
-                    <Dropdown.Item
-                      className="p-0"
-                      onClick={() => onHardDelete(obj)}
-                    >
-                      <div className="w-full flex items-center gap-3 px-3 py-1.5 text-xs font-bold text-destructive hover:bg-destructive/20 transition-colors">
-                        <ExclamationTriangleIcon className="w-4 h-4" />
-                        Hard Delete
-                      </div>
-                    </Dropdown.Item>
-                  </>
-                )}
-              </Dropdown.Menu>
-            </Dropdown>
-          </div>
+                  <ExclamationTriangleIcon className="size-4" />
+                  Delete permanently
+                </DropdownMenuItem>
+              </>
+            )}
+          </RowMenu>
         </td>
       )}
     </tr>

@@ -29,12 +29,14 @@ const FORBID_UPLOADS = `forbid(principal, action == Action::"PutObject", resourc
  * Select the first available target so the editor unlocks.
  *
  * Scope defaults to Tenant; the Target combobox is populated from it. Until
- * one is chosen the textarea stays disabled, which is the behaviour the first
+ * one is chosen the page shows no editor, which is the behaviour the second
  * test pins — every other test here has to get past it.
  */
 async function pickFirstTarget(page: import("@playwright/test").Page) {
   const editor = page.getByLabel("Cedar policy");
-  await expect(editor).toBeDisabled({ timeout: 15_000 });
+  await expect(page.getByText(/pick a target above/i)).toBeVisible({
+    timeout: 15_000,
+  });
 
   // Two comboboxes precede the template picker: scope, then target.
   const target = page.getByRole("combobox").nth(1);
@@ -51,20 +53,20 @@ test.describe("Cedar policy editor", () => {
 
     await expect(page.getByText(/^Scope$/)).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/^Target$/)).toBeVisible();
-    await expect(page.getByLabel("Cedar policy")).toBeVisible();
   });
 
-  test("the editor is inert until a target is chosen", async ({ page }) => {
+  test("there is no editor until a target is chosen", async ({ page }) => {
     await loginAsAdmin(page);
     await gotoSettled(page, "/policies");
 
-    // Stronger than a disabled Save: the textarea itself is locked, so a
-    // policy cannot even be drafted with nowhere to put it. The placeholder
-    // says why, rather than leaving the operator to guess at a dead field.
-    const editor = page.getByLabel("Cedar policy");
-    await expect(editor).toBeDisabled({ timeout: 15_000 });
-    await expect(editor).toHaveAttribute("placeholder", /pick a target/i);
-    await expect(page.getByRole("button", { name: /^Save$/ })).toBeDisabled();
+    // Stronger than a disabled Save: a policy cannot even be drafted with
+    // nowhere to put it, and the page says what to do instead of leaving the
+    // operator to guess at a dead field.
+    await expect(page.getByText(/pick a target above/i)).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByLabel("Cedar policy")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Save$/ })).toHaveCount(0);
   });
 
   test("Validate reports a broken policy without saving it", async ({

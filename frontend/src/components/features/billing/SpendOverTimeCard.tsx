@@ -15,7 +15,7 @@ import { T } from "@/lib/ui/typography";
 import { cn } from "@/lib/utils";
 
 import { GRANULARITIES } from "./period";
-import { Segmented } from "./Segmented";
+import { Segmented } from "@/components/ui/Segmented";
 import { SpendChart } from "./SpendChart";
 import type { Granularity } from "./spendSeries";
 import { pointSpent, type SpendStats } from "./spendStats";

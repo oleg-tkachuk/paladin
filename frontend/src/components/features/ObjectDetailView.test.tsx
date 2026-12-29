@@ -121,7 +121,7 @@ describe("ObjectDetailView", () => {
 
   it("edits and saves tags", async () => {
     render(<ObjectDetailView collection="o1" />);
-    // The Tags card "Edit" button (not the header "Edit Metadata").
+    // The Tags card "Edit" button (not the header "Edit metadata").
     await userEvent.click(screen.getByRole("button", { name: "Edit" }));
     // The key input upper-cases as you type, so "owner" lands as "OWNER".
     await userEvent.type(screen.getByLabelText("New tag key"), "owner");
@@ -138,10 +138,10 @@ describe("ObjectDetailView", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Object actions" }),
     );
-    await userEvent.click(screen.getByText("Move to Trash"));
+    await userEvent.click(screen.getByText("Move to trash"));
     // ConfirmModal action button.
     await userEvent.click(
-      screen.getByRole("button", { name: "Move to Trash" }),
+      screen.getByRole("button", { name: "Move to trash" }),
     );
     await waitFor(() => expect(h.softDeleteObject).toHaveBeenCalled());
   });
@@ -151,7 +151,7 @@ describe("ObjectDetailView", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Object actions" }),
     );
-    await userEvent.click(screen.getByText("Permanently Delete"));
+    await userEvent.click(screen.getByText("Delete permanently"));
     const purge = screen.getByRole("button", { name: "Delete Forever" });
     expect(purge).toBeDisabled();
     await typeToConfirm("purge");
@@ -173,7 +173,7 @@ describe("ObjectDetailView", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Object actions" }),
     );
-    expect(screen.queryByText("Move to Trash")).not.toBeInTheDocument();
-    expect(screen.getByText("Permanently Delete")).toBeInTheDocument();
+    expect(screen.queryByText("Move to trash")).not.toBeInTheDocument();
+    expect(screen.getByText("Delete permanently")).toBeInTheDocument();
   });
 });

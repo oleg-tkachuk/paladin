@@ -1,7 +1,6 @@
 import {
   ArrowDownTrayIcon,
   ArrowPathIcon,
-  EllipsisHorizontalIcon,
   PencilSquareIcon,
   ShareIcon,
   TrashIcon,
@@ -10,7 +9,8 @@ import {
 
 import { ObjectState } from "@/gen/paladin/data/v1/types_pb";
 import { Button } from "@/components/ui/button";
-import { Dropdown } from "@/components/ui/Dropdown";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { RowMenu } from "@/components/ui/RowMenu";
 import { useTenantChangesBlocked } from "@/app/tenants/[id]/tenant-context";
 
 /**
@@ -45,17 +45,15 @@ export function ObjectDetailActions({
     <div className="flex items-center gap-2">
       <Button
         variant="outline"
-        size="sm"
         disabled={Boolean(changesBlocked)}
         title={changesBlocked ?? undefined}
         onClick={onEdit}
       >
         <PencilSquareIcon className="size-4" />
-        <span className="hidden sm:inline">Edit Metadata</span>
+        <span className="hidden sm:inline">Edit metadata</span>
       </Button>
       <Button
         variant="outline"
-        size="sm"
         disabled={Boolean(changesBlocked) || state !== ObjectState.AVAILABLE}
         title={changesBlocked ?? undefined}
         onClick={onShare}
@@ -63,46 +61,35 @@ export function ObjectDetailActions({
         <ShareIcon className="size-4" />
         <span className="hidden sm:inline">Share</span>
       </Button>
-      <Button size="sm" onClick={onDownload}>
+      <Button onClick={onDownload}>
         <ArrowDownTrayIcon className="size-4" />
         Download
       </Button>
-      <Dropdown align="right" width="w-56">
-        <Dropdown.Trigger disabled={Boolean(changesBlocked)}>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            aria-label="Object actions"
-            disabled={Boolean(changesBlocked)}
-            title={changesBlocked ?? undefined}
-          >
-            <EllipsisHorizontalIcon className="size-4" />
-          </Button>
-        </Dropdown.Trigger>
-        <Dropdown.Menu className="py-1">
-          {state === ObjectState.DELETED ? (
-            <Dropdown.Item onClick={() => onAction("restore")}>
-              <span className="flex items-center gap-2">
-                <ArrowPathIcon className="size-4" />
-                Restore Object
-              </span>
-            </Dropdown.Item>
-          ) : publicObject ? null : (
-            <Dropdown.Item onClick={() => onAction("trash")}>
-              <span className="flex items-center gap-2">
-                <TrashIcon className="size-4" />
-                Move to Trash
-              </span>
-            </Dropdown.Item>
-          )}
-          <Dropdown.Item onClick={() => onAction("purge")}>
-            <span className="flex items-center gap-2 text-destructive">
-              <XMarkIcon className="size-4" />
-              Permanently Delete
-            </span>
-          </Dropdown.Item>
-        </Dropdown.Menu>
-      </Dropdown>
+      <RowMenu
+        label="Object actions"
+        variant="outline"
+        disabled={Boolean(changesBlocked)}
+        title={changesBlocked ?? undefined}
+      >
+        {state === ObjectState.DELETED ? (
+          <DropdownMenuItem onSelect={() => onAction("restore")}>
+            <ArrowPathIcon className="size-4" />
+            Restore object
+          </DropdownMenuItem>
+        ) : publicObject ? null : (
+          <DropdownMenuItem onSelect={() => onAction("trash")}>
+            <TrashIcon className="size-4" />
+            Move to trash
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem
+          variant="destructive"
+          onSelect={() => onAction("purge")}
+        >
+          <XMarkIcon className="size-4" />
+          Delete permanently
+        </DropdownMenuItem>
+      </RowMenu>
     </div>
   );
 }

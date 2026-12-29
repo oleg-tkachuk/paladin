@@ -8,7 +8,7 @@ import {
 
 describe("tenantTabState", () => {
   it.each([
-    ["", "Overview", "Overview"],
+    ["", "Overview", "Summary"],
     ["topology", "Overview", "Topology"],
     ["collections", "Collections", "Collections"],
     ["buckets", "Storage", "Buckets"],

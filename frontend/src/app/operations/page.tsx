@@ -18,6 +18,7 @@ import { LiveToggle } from "@/components/ui/LiveToggle";
 import { liveState } from "@/lib/live";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
+import { Segmented } from "@/components/ui/Segmented";
 import { Badge } from "@/components/ui/badge";
 import { ListPage } from "@/components/layout/templates/ListPage";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -186,7 +187,6 @@ export default function OperationsPage() {
                 {mine ? (
                   <Button
                     variant="outline"
-                    size="sm"
                     disabled={finished === 0}
                     onClick={() => void dismiss([])}
                   >
@@ -217,20 +217,12 @@ export default function OperationsPage() {
                 view: (ops) => ops.filter((op) => operationMatches(op, search)),
               })}
             >
-              <div role="group" aria-label="Whose" className="flex gap-1">
-                {SCOPES.map((s) => (
-                  <Button
-                    key={s.value}
-                    type="button"
-                    size="sm"
-                    variant={s.value === scope ? "secondary" : "ghost"}
-                    aria-pressed={s.value === scope}
-                    onClick={() => setScope(s.value)}
-                  >
-                    {s.label}
-                  </Button>
-                ))}
-              </div>
+              <Segmented
+                label="Whose"
+                options={SCOPES}
+                value={scope}
+                onChange={setScope}
+              />
               <label className={cn(T.hint, "flex items-center gap-2")}>
                 <Switch
                   checked={failuresOnly}

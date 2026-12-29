@@ -219,7 +219,7 @@ test.describe("US6 — Object lifecycle", () => {
     await objectRow(page, obj.key)
       .getByRole("button", { name: `Actions for ${obj.key}` })
       .click();
-    await page.getByText("Soft Delete", { exact: true }).click();
+    await page.getByText("Move to trash", { exact: true }).click();
 
     await expect(objectRow(page, obj.key)).toHaveCount(0, { timeout: 10_000 });
   });

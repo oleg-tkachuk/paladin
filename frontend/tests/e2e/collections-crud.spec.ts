@@ -39,7 +39,7 @@ function collectionsURL(tenantId: string): string {
  * covered button still fails.
  */
 async function openCreateDialog(page: import("@playwright/test").Page) {
-  const newBtn = page.getByRole("button", { name: /New Collection/ });
+  const newBtn = page.getByRole("button", { name: /New collection/ });
   await expect(newBtn).toBeVisible({ timeout: 20_000 });
   await newBtn.click({ force: true });
   await expect(page.getByRole("dialog")).toBeVisible({ timeout: 15_000 });
@@ -120,7 +120,7 @@ test.describe("Collections CRUD", () => {
       dialog.getByRole("combobox", { name: /^Bucket/ }),
     ).toBeDisabled();
     await expect(
-      dialog.getByRole("button", { name: /^Create Collection$/ }),
+      dialog.getByRole("button", { name: /^Create collection$/ }),
     ).toBeDisabled();
   });
 
@@ -162,7 +162,7 @@ test.describe("Collections CRUD", () => {
       new RegExp(`^${physical.bucketId}(\\s|$)`),
     );
 
-    const submit = dialog.getByRole("button", { name: /^Create Collection$/ });
+    const submit = dialog.getByRole("button", { name: /^Create collection$/ });
     await expect(submit).toBeEnabled();
     await submit.click({ force: true });
 
@@ -220,7 +220,7 @@ test.describe("Collections CRUD", () => {
         name: `Type ${collection.collection} to confirm`,
       })
       .fill(collection.collection);
-    const confirm = page.getByRole("button", { name: /^Delete Collection$/ });
+    const confirm = page.getByRole("button", { name: /^Delete collection$/ });
     await expect(confirm).toBeVisible({ timeout: 15_000 });
     await confirm.click({ timeout: 20_000 });
 

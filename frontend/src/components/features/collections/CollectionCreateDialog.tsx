@@ -52,7 +52,7 @@ interface CollectionCreateDialogProps {
 }
 
 /**
- * New Collection — one dialog for the cross-tenant list and a tenant's own,
+ * New collection — one dialog for the cross-tenant list and a tenant's own,
  * which each carried a copy. The Collection is created in the signed-in
  * tenant (useCollections), which is why the tenant page offers it only there.
  *
@@ -191,11 +191,11 @@ export function CollectionCreateDialog({
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="New Collection"
+      title="New collection"
       description="A path in your tenant, stored in one S3 bucket."
       width="lg"
       onSubmit={() => void handleCreate()}
-      submitLabel="Create Collection"
+      submitLabel="Create collection"
       submittingLabel="Provisioning…"
       submitting={submitting}
       blockedReason={blockedReason}

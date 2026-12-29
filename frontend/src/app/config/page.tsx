@@ -11,6 +11,7 @@ import { RefreshButton } from "@/components/ui/RefreshButton";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useNotification } from "@/components/ui/Notification";
 import { Button } from "@/components/ui/button";
+import { Segmented } from "@/components/ui/Segmented";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -128,7 +129,6 @@ export default function ConfigPage() {
             <RefreshButton onClick={() => void refresh()} busy={loading} />
             <Button
               variant="outline"
-              size="sm"
               onClick={() => void copy(config ?? "", "The configuration")}
               disabled={!config}
             >
@@ -304,26 +304,15 @@ function CompareView({
   }, [running, other]);
   return (
     <Card className="space-y-3 p-4">
-      <div role="group" aria-label="Compare against" className="flex gap-1">
-        {(
-          [
-            ["defaults", "Defaults"],
-            ["pasted", "A pasted config.yaml"],
-          ] as const
-        ).map(([value, label]) => (
-          <Button
-            key={value}
-            type="button"
-            size="sm"
-            variant={source === value ? "secondary" : "ghost"}
-            aria-pressed={source === value}
-            disabled={value === "defaults" && !defaults}
-            onClick={() => setSource(value)}
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
+      <Segmented
+        label="Compare against"
+        options={[
+          { value: "defaults", label: "Defaults", disabled: !defaults },
+          { value: "pasted", label: "A pasted config.yaml" },
+        ]}
+        value={source}
+        onChange={setSource}
+      />
       {source === "defaults" ? (
         <p className={T.hint}>
           What this deployment changed: every setting the schema defaults,

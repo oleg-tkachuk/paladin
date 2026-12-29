@@ -30,6 +30,7 @@ import { useShell } from "@/context/ShellContext";
 import type { Operation } from "@/gen/paladin/admin/v1/operation_service_pb";
 
 import { Button } from "@/components/ui/button";
+import { Segmented } from "@/components/ui/Segmented";
 import {
   Sheet,
   SheetContent,
@@ -259,24 +260,12 @@ export function BackgroundOpsDrawer() {
               </Button>
             </div>
           </div>
-          <div role="group" aria-label="Show" className="flex flex-wrap gap-1">
-            {OP_VIEWS.map((f) => (
-              <Button
-                key={f.value}
-                type="button"
-                size="xs"
-                variant={f.value === filter ? "secondary" : "ghost"}
-                aria-pressed={f.value === filter}
-                onClick={() => setFilter(f.value)}
-                className="gap-1.5"
-              >
-                {f.label}{" "}
-                <span className="tabular-nums text-muted-foreground">
-                  {counts[f.value]}
-                </span>
-              </Button>
-            ))}
-          </div>
+          <Segmented
+            label="Show"
+            options={OP_VIEWS.map((f) => ({ ...f, count: counts[f.value] }))}
+            value={filter}
+            onChange={setFilter}
+          />
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
           {loading && ops.length === 0 ? (

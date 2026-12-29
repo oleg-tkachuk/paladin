@@ -62,7 +62,7 @@ async function open(
   return { create, onCreated, rerender: () => rerender(dialog()) };
 }
 
-const submit = () => screen.getByRole("button", { name: "Create Collection" });
+const submit = () => screen.getByRole("button", { name: "Create collection" });
 
 describe("CollectionCreateDialog", () => {
   beforeEach(() => {

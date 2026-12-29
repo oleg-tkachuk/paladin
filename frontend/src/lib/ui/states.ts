@@ -87,3 +87,13 @@ export const CHECKED_OPTION = "has-[[data-state=checked]]:border-active";
 
 /** border-active over a dialog's surface rather than a card's. */
 export const ACTIVE_ON_POPOVER = "[--active-ground:var(--popover)]";
+
+/**
+ * A set of choices of which one is on, shared by Tabs and Segmented: a muted
+ * track, and the choice that is on raised off it.
+ */
+export const SEGMENT_TRACK = "rounded-lg bg-muted/70 p-1 ring-1 ring-border";
+export const SEGMENT =
+  "inline-flex h-full items-center justify-center gap-1.5 rounded-md px-3 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground";
+export const SEGMENT_ON =
+  "bg-card font-medium text-foreground shadow-raised ring-1 ring-border";

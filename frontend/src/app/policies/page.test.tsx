@@ -121,13 +121,16 @@ describe("PoliciesPage", () => {
     expect(screen.getByRole("tab", { name: /Replay/i })).toBeInTheDocument();
   });
 
-  it("shows the Cedar editor textarea and a disabled reload until a target is picked", () => {
+  it("asks for a target, with no editor and nothing to reload until one is picked", () => {
     render(<PoliciesPage />);
     expect(
       screen.getByRole("button", { name: "Reload policy" }),
     ).toBeDisabled();
-    // The editor tab is the default — its policy <textarea> is present.
-    expect(screen.getAllByRole("textbox").length).toBeGreaterThan(0);
+    expect(
+      screen.getByText("Pick a target above to load its policy."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
   });
 
   // The target select read a failed tenant list as "No tenants available"

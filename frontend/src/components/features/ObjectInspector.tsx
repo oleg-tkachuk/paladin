@@ -272,7 +272,7 @@ export function ObjectInspector({
                 onClick={() => setPending("restore")}
               >
                 <ArrowPathIcon className="size-4" />
-                Restore Object
+                Restore object
               </Button>
             ) : (
               <div
@@ -325,7 +325,7 @@ export function ObjectInspector({
         onConfirm={runPending}
         loading={busy}
         type="warning"
-        title="Move to Trash?"
+        title="Move to trash?"
         message={
           <p>
             <span className="font-mono text-foreground break-all">
@@ -335,7 +335,7 @@ export function ObjectInspector({
           </p>
         }
         warning="It stays restorable from the Trash tab until it is purged."
-        confirmText="Move to Trash"
+        confirmText="Move to trash"
       />
       <ConfirmModal
         isOpen={pending === "restore"}

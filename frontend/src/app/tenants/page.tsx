@@ -1,5 +1,6 @@
 "use client";
 
+import { RowMenu } from "@/components/ui/RowMenu";
 import { RefreshButton } from "@/components/ui/RefreshButton";
 import { tenantDetailQuery } from "@/lib/queries/details";
 import { IntentTableRow } from "@/components/ui/IntentTableRow";
@@ -19,7 +20,6 @@ import Link from "next/link";
 import {
   ArrowRightIcon,
   BuildingOfficeIcon,
-  EllipsisHorizontalIcon,
   PencilSquareIcon,
   PlusIcon,
   TrashIcon,
@@ -47,11 +47,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { T } from "@/lib/ui/typography";
@@ -225,7 +222,7 @@ export default function TenantsPage() {
               actions={
                 <>
                   <ViewModeSwitcher value={view} onChange={setView} />
-                  <Button size="sm" onClick={() => setCreateOpen(true)}>
+                  <Button onClick={() => setCreateOpen(true)}>
                     <PlusIcon className="size-4" />
                     New tenant
                   </Button>
@@ -271,13 +268,14 @@ export default function TenantsPage() {
           <TableHeader>
             <TableRow>
               <SortableHead
-                className="@md:w-55"
+                className="@md:w-55 @5xl:w-1/4"
                 label={COLUMNS.slug.header}
                 column="slug"
                 current={sort}
                 onSort={handleSort}
               />
               <SortableHead
+                className="@5xl:w-1/4"
                 label={COLUMNS.displayName.header}
                 column="displayName"
                 current={sort}
@@ -286,7 +284,7 @@ export default function TenantsPage() {
               <TableHead className="hidden @4xl:table-cell">
                 {COLUMNS.bucket.header}
               </TableHead>
-              <TableHead className="hidden @md:table-cell">
+              <TableHead className="hidden @md:table-cell @5xl:w-1/4">
                 {COLUMNS.labels.header}
               </TableHead>
               <TableHead className="hidden @5xl:table-cell w-70">
@@ -385,7 +383,7 @@ export default function TenantsPage() {
                       the others leave and truncates there, one line a row,
                       with the whole name in the tooltip. On a phone's card it
                       is a line of its own, as wide as its text. */}
-                  <TableCell className="w-full @md:max-w-0">
+                  <TableCell className="w-full @md:max-w-0 @5xl:w-1/4">
                     <Link
                       href={detailHref}
                       title={tenant.displayName || undefined}
@@ -447,38 +445,26 @@ export default function TenantsPage() {
                     </span>
                   </TableCell>
                   <TableCell className="text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-8 opacity-60 group-hover:opacity-100"
-                          aria-label={`Actions for ${tenant.tenantId}`}
-                        >
-                          <EllipsisHorizontalIcon className="size-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem asChild>
-                          <Link href={detailHref}>
-                            <ArrowRightIcon className="size-4" />
-                            Open tenant
-                          </Link>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => setEditing(tenant)}>
-                          <PencilSquareIcon className="size-4" />
-                          Edit tenant
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          variant="destructive"
-                          onSelect={() => setDeleteTarget(tenant)}
-                        >
-                          <TrashIcon className="size-4" />
-                          Delete tenant
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                    <RowMenu label={`Actions for ${tenant.tenantId}`}>
+                      <DropdownMenuItem asChild>
+                        <Link href={detailHref}>
+                          <ArrowRightIcon className="size-4" />
+                          Open tenant
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => setEditing(tenant)}>
+                        <PencilSquareIcon className="size-4" />
+                        Edit tenant
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        variant="destructive"
+                        onSelect={() => setDeleteTarget(tenant)}
+                      >
+                        <TrashIcon className="size-4" />
+                        Delete tenant
+                      </DropdownMenuItem>
+                    </RowMenu>
                   </TableCell>
                 </IntentTableRow>
               );

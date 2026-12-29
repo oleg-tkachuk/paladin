@@ -98,7 +98,7 @@ export function ObjectDetailView({
   };
 
   // The Tags card owns its edit draft; the parent keeps only the isEditing
-  // flag so both the header "Edit Metadata" button and the card's own "Edit"
+  // flag so both the header "Edit metadata" button and the card's own "Edit"
   // button can toggle it.
   const [isEditing, setIsEditing] = React.useState(false);
 
@@ -266,17 +266,17 @@ export function ObjectDetailView({
         isOpen={confirmAction === "trash"}
         onClose={() => setConfirmAction(null)}
         onConfirm={handleConfirmAction}
-        title="Move to Trash"
+        title="Move to trash"
         message="This object will be soft-deleted and moved to the trash bin. You can restore it later."
         type="warning"
-        confirmText="Move to Trash"
+        confirmText="Move to trash"
         loading={isConfirming}
       />
       <ConfirmModal
         isOpen={confirmAction === "purge"}
         onClose={() => setConfirmAction(null)}
         onConfirm={handleConfirmAction}
-        title="Permanently Delete"
+        title="Delete permanently"
         message="This action is irreversible. The object and all its data will be permanently destroyed."
         type="danger"
         confirmText="Delete Forever"
@@ -289,7 +289,7 @@ export function ObjectDetailView({
         isOpen={confirmAction === "restore"}
         onClose={() => setConfirmAction(null)}
         onConfirm={handleConfirmAction}
-        title="Restore Object"
+        title="Restore object"
         message="This object will be recovered from the trash and set back to available status."
         type="warning"
         confirmText="Restore"

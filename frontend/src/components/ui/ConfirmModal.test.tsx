@@ -218,19 +218,19 @@ describe("ConfirmModal", () => {
     render(
       <ConfirmModal
         {...baseProps}
-        confirmText="Move to Trash"
+        confirmText="Move to trash"
         onConfirm={() => Promise.reject(refusal)}
         onClose={onClose}
       />,
     );
     await userEvent.click(
-      screen.getByRole("button", { name: "Move to Trash" }),
+      screen.getByRole("button", { name: "Move to trash" }),
     );
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "the upload has not completed",
     );
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Move to Trash" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Move to trash" })).toBeEnabled();
   });
 
   it("names a failure that gave no reason", async () => {

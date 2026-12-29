@@ -111,17 +111,17 @@ describe("CollectionsPage", () => {
       screen.getByRole("heading", { name: "Collections" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /New Collection/i }),
+      screen.getByRole("button", { name: /New collection/i }),
     ).toBeInTheDocument();
   });
 
   it("opens the provision dialog from the header action", async () => {
     render(<CollectionsPage />);
     await userEvent.click(
-      screen.getByRole("button", { name: /New Collection/i }),
+      screen.getByRole("button", { name: /New collection/i }),
     );
     expect(
-      screen.getByRole("dialog", { name: "New Collection" }),
+      screen.getByRole("dialog", { name: "New collection" }),
     ).toBeInTheDocument();
   });
 });
@@ -297,11 +297,11 @@ describe("CollectionsPage delete refused", () => {
     render(<CollectionsPage />);
     await user.click(screen.getByRole("button", { name: "Actions for c1" }));
     await user.click(
-      await screen.findByRole("menuitem", { name: /Delete Collection/i }),
+      await screen.findByRole("menuitem", { name: /Delete collection/i }),
     );
     await typeToConfirm("c1");
     await user.click(
-      await screen.findByRole("button", { name: /^Delete Collection$/ }),
+      await screen.findByRole("button", { name: /^Delete collection$/ }),
     );
     await vi.waitFor(() => expect(h.showNotification).toHaveBeenCalled());
     const notice = h.showNotification.mock.calls.at(-1)?.[0];

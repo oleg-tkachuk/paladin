@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-// A failed Collection read left the picker holding only "New Collection" and
+// A failed Collection read left the picker holding only "New collection" and
 // the dropzone locked, which nudged the operator to create a Collection that
 // may already exist.
 const h = vi.hoisted(() => ({

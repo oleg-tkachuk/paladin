@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import { RowMenu } from "@/components/ui/RowMenu";
 import { RefreshButton } from "@/components/ui/RefreshButton";
 import { usePageAction } from "@/context/ActionsContext";
 import { CREATE_ACTION } from "@/lib/paletteActions";
@@ -8,7 +13,6 @@ import { useTenantChangesBlocked } from "../tenant-context";
 import { Fragment, useMemo, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import {
-  EllipsisVerticalIcon,
   EyeIcon,
   KeyIcon,
   PlusIcon,
@@ -20,7 +24,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Dropdown } from "@/components/ui/Dropdown";
 import { Skeleton } from "@/components/ui/Skeleton";
 import {
   Table,
@@ -341,24 +344,15 @@ export default function CapabilitiesPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <RefreshButton onClick={() => void fetchList()} busy={loading} />
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setCopyUsageOpen(true)}
-          >
+          <Button variant="outline" onClick={() => setCopyUsageOpen(true)}>
             <EyeIcon className="size-4" />
             Copy usage
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setRevokeCopyOpen(true)}
-          >
+          <Button variant="outline" onClick={() => setRevokeCopyOpen(true)}>
             <TrashIcon className="size-4" />
             Revoke a copy
           </Button>
           <Button
-            size="sm"
             onClick={() => setCreateOpen(true)}
             disabled={Boolean(changesBlocked)}
             title={changesBlocked ?? undefined}
@@ -694,38 +688,20 @@ export default function CapabilitiesPage() {
                           opens the details too: they open beside the
                           list rather than over it, so an accidental open
                           costs nothing. */}
-                      <Dropdown align="right" width="w-44">
-                        <Dropdown.Trigger
-                          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                          activeClassName="bg-accent text-foreground"
+                      <RowMenu label={`Actions for capability ${c.id}`}>
+                        <DropdownMenuItem onSelect={() => linked.open(c.id)}>
+                          <EyeIcon className="size-4" />
+                          View details
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          variant="destructive"
+                          onSelect={() => setRevokeTarget(c)}
                         >
-                          <span className="sr-only">
-                            Actions for capability {c.id}
-                          </span>
-                          <EllipsisVerticalIcon className="size-4" />
-                        </Dropdown.Trigger>
-                        <Dropdown.Menu className="py-1">
-                          <Dropdown.Item
-                            className="p-0"
-                            onClick={() => linked.open(c.id)}
-                          >
-                            <div className="flex w-full items-center gap-2 px-3 py-1.5 text-xs hover:bg-accent">
-                              <EyeIcon className="size-4 text-muted-foreground" />
-                              View details
-                            </div>
-                          </Dropdown.Item>
-                          <div className="my-1 h-px bg-border" />
-                          <Dropdown.Item
-                            className="p-0"
-                            onClick={() => setRevokeTarget(c)}
-                          >
-                            <div className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-destructive hover:bg-destructive/10">
-                              <TrashIcon className="size-4" />
-                              Revoke
-                            </div>
-                          </Dropdown.Item>
-                        </Dropdown.Menu>
-                      </Dropdown>
+                          <TrashIcon className="size-4" />
+                          Revoke
+                        </DropdownMenuItem>
+                      </RowMenu>
                     </TableCell>
                   </TableRow>
                 );

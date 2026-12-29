@@ -282,7 +282,6 @@ export default function M2MTokensPage() {
                 busy={loading}
               />
               <Button
-                size="sm"
                 onClick={() => setCreateOpen(true)}
                 disabled={Boolean(changesBlocked)}
                 title={changesBlocked ?? undefined}

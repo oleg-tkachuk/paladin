@@ -44,7 +44,7 @@ export function BulkActionsToolbar({
         onClick={onEditLabels}
       >
         <TagIcon />
-        Sync Labels
+        Edit tags
       </Button>
       {onBulkCopy ? (
         <Button
