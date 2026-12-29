@@ -40,7 +40,6 @@ import (
 	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	"github.com/oleg-tkachuk/paladin/sdk/go/paladin"
 
-	"github.com/oleg-tkachuk/paladin/backend/internal/api/apiutil"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/unary"
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcmeta"
 
@@ -49,6 +48,7 @@ import (
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/metrics"
+	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 )
 
 const idempotencyHeader = paladin.HeaderIdempotencyKey
@@ -102,7 +102,7 @@ const idempotencyWriteTimeout = 5 * time.Second
 // errKeyInUse answers a key whose first call has not finished. Unavailable,
 // which clients retry by themselves: the retry then gets the first call's
 // response.
-var errKeyInUse = apiutil.WithReason(connect.NewError(connect.CodeUnavailable,
+var errKeyInUse = rpcerr.WithReason(connect.NewError(connect.CodeUnavailable,
 	"idempotency: a call with this Idempotency-Key is still running; retry to get its response"),
 	commonv1.ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_IN_USE)
 
@@ -110,9 +110,9 @@ var errKeyInUse = apiutil.WithReason(connect.NewError(connect.CodeUnavailable,
 // request to the same method. Replaying would hand back a response to a
 // question the caller did not ask — another object's download URL, another
 // part's presigned PUT — and nothing downstream could tell.
-var errKeyReused = connect.NewError(connect.CodeInvalidArgument,
+var errKeyReused = rpcerr.WithReason(connect.NewError(connect.CodeInvalidArgument,
 	"idempotency: this Idempotency-Key was already used for a different request to this method; "+
-		"use a new key for a new request")
+		"use a new key for a new request"), commonv1.ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_REUSED)
 
 // requestFingerprint identifies a request's content: SHA-256 over its
 // deterministic protobuf encoding, so a JSON and a binary client sending the
@@ -218,8 +218,8 @@ func idempotencyKey(headers *connect.Header, req proto.Message) (string, error) 
 	}
 	switch {
 	case header != "" && body != "" && header != body:
-		return "", connect.NewError(connect.CodeInvalidArgument,
-			"idempotency: Idempotency-Key header and idempotency_key field disagree")
+		return "", rpcerr.WithReason(connect.NewError(connect.CodeInvalidArgument,
+			"idempotency: Idempotency-Key header and idempotency_key field disagree"), commonv1.ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_MISMATCH)
 	case header != "":
 		return header, nil
 	default:
@@ -253,8 +253,8 @@ func (i *idempotencyInterceptor) wrap(next unary.Func) unary.Func {
 		}
 		if key == "" {
 			if i.cfg.RequireKey && requiresIdempotencyKey(method) {
-				return nil, connect.NewError(connect.CodeInvalidArgument,
-					"idempotency: missing Idempotency-Key header; repeating this call without one would do its work twice")
+				return nil, rpcerr.WithReason(connect.NewError(connect.CodeInvalidArgument,
+					"idempotency: missing Idempotency-Key header; repeating this call without one would do its work twice"), commonv1.ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_REQUIRED)
 			}
 			return next(ctx, spec, req)
 		}
@@ -423,9 +423,9 @@ const lookupInUse = "in_use"
 // errCredentialNotReplayed answers a repeated key whose response type carries
 // a credential. The cached copy has it cleared, and a success without it
 // would read as a token that is empty rather than one that was not kept.
-var errCredentialNotReplayed = connect.NewError(connect.CodeAlreadyExists,
+var errCredentialNotReplayed = rpcerr.WithReason(connect.NewError(connect.CodeAlreadyExists,
 	"this Idempotency-Key already completed; its response carried a credential, "+
-		"which is returned once and not stored — use a new key to issue another")
+		"which is returned once and not stored — use a new key to issue another"), commonv1.ErrorReason_ERROR_REASON_CREDENTIAL_NOT_REPLAYED)
 
 // refuseCredentialReplay returns errCredentialNotReplayed when replay is of a
 // type that can carry a credential, and nil otherwise.

@@ -23,6 +23,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/publicread"
 	pb "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1"
 	"github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1/paladinadminv1connect"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 )
 
 // defaultBindingSource resolves a tenant's default (backend, bucket) route so
@@ -114,8 +115,8 @@ func (s *CollectionServer) CreateCollection(ctx context.Context, req *pb.CreateC
 		db, err := s.bindings.GetDefaultBinding(ctx, tenantID)
 		if err != nil {
 			if errors.Is(err, tenanth.ErrNotFound) {
-				return nil, refuseCreate(ctx, req, connect.NewError(connect.CodeFailedPrecondition,
-					errNoDefaultBinding.Error()).WithCause(errNoDefaultBinding))
+				return nil, refuseCreate(ctx, req, rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition,
+					errNoDefaultBinding.Error()), commonv1.ErrorReason_ERROR_REASON_NO_DEFAULT_BINDING).WithCause(errNoDefaultBinding))
 			}
 			return nil, err
 		}

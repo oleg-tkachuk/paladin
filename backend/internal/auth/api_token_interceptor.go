@@ -15,6 +15,8 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/unary"
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth/api_token"
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth/api_token/ratelimit"
+	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 )
 
 // HeaderAPIToken is the additional accepted header for API tokens.
@@ -230,7 +232,7 @@ func (i *apiTokenInterceptor) rateLimitGate(ctx context.Context, tok *api_token.
 	// Retry-After is sent.
 	if rpm == 0 {
 		recordRateLimitDecision(ctx, tok.TenantID.String(), false, 0, rpm)
-		return connect.NewError(connect.CodeResourceExhausted, "API token rate limit is 0 rpm; the token admits no request")
+		return rpcerr.WithReason(connect.NewError(connect.CodeResourceExhausted, "API token rate limit is 0 rpm; the token admits no request"), commonv1.ErrorReason_ERROR_REASON_RATE_LIMITED)
 	}
 	if i.limiter == nil {
 		return nil
@@ -252,8 +254,8 @@ func (i *apiTokenInterceptor) rateLimitGate(ctx context.Context, tok *api_token.
 	if d.Allowed {
 		return nil
 	}
-	ce := connect.Errorf(connect.CodeResourceExhausted,
-		"API token rate limit %d rpm exceeded (weighted=%.1f)", rpm, d.WeightedCount)
+	ce := rpcerr.WithReason(connect.Errorf(connect.CodeResourceExhausted,
+		"API token rate limit %d rpm exceeded (weighted=%.1f)", rpm, d.WeightedCount), commonv1.ErrorReason_ERROR_REASON_RATE_LIMITED)
 	if d.RetryAfter > 0 {
 		unary.Info(ctx).ResponseHeader().Set(paladin.HeaderRetryAfter, strconv.Itoa(int(d.RetryAfter.Seconds())))
 	}

@@ -17,6 +17,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 	adminv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 )
 
 // WithLeases wires Lease, GetLease and SettleLease. Without it they answer
@@ -44,7 +45,7 @@ const leaseAmountField = "amount"
 var leaseExceptions = auth.Exceptions{
 	limes.CodeNotFound:        {Code: connect.CodeNotFound},
 	meter.CodeLeaseNotFound:   {Code: connect.CodeNotFound},
-	meter.CodeLeasingDisabled: {Code: connect.CodeFailedPrecondition},
+	meter.CodeLeasingDisabled: {Code: connect.CodeFailedPrecondition, Reason: commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED},
 }
 
 // Lease holds budget and requests of a capability's chain for it, or adds to
@@ -154,7 +155,7 @@ const (
 // cannot: none of its charges go under a lease.
 func (h *Handler) presentedLeaseTarget(ctx context.Context, verified limes.VerifiedCapability, id uuid.UUID) (context.Context, uuid.UUID, error) {
 	if verified.FromBiscuit() {
-		return nil, uuid.Nil(), connect.NewError(connect.CodeFailedPrecondition, errLeaseByCopy)
+		return nil, uuid.Nil(), rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, errLeaseByCopy), commonv1.ErrorReason_ERROR_REASON_BISCUIT_COPY_NOT_ALLOWED)
 	}
 	holder := verified.Capability()
 	if !slices.Contains(holder.Caveats.Ops, limes.OpShare) {

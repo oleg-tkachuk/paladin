@@ -918,7 +918,7 @@ func (h *Handler) sourceBucket(ctx context.Context, tenantID uuid.UUID) (string,
 	backend, bucket, err := h.repo.TenantSourceBucket(ctx, tenantID)
 	switch {
 	case errors.Is(err, ErrNoCollectionsToMigrate) || errors.Is(err, ErrSourceBucketAmbiguous):
-		return "", "", rpcerr.New(connect.CodeFailedPrecondition, fmt.Errorf("cannot determine source bucket to migrate from: %w", err))
+		return "", "", rpcerr.WithReason(rpcerr.New(connect.CodeFailedPrecondition, fmt.Errorf("cannot determine source bucket to migrate from: %w", err)), commonv1.ErrorReason_ERROR_REASON_STORAGE_MIGRATION_STATE)
 	case err != nil:
 		return "", "", apiutil.MapError(fmt.Errorf("read source bucket: %w", err))
 	}
@@ -934,8 +934,8 @@ func (h *Handler) requireShared(ctx context.Context, tenantID uuid.UUID) error {
 	if t.StorageLayout == StorageLayoutShared {
 		return nil
 	}
-	return connect.Errorf(connect.CodeFailedPrecondition,
-		"tenant is %q, not 'shared'; only shared tenants can migrate to dedicated", t.StorageLayout)
+	return rpcerr.WithReason(connect.Errorf(connect.CodeFailedPrecondition,
+		"tenant is %q, not 'shared'; only shared tenants can migrate to dedicated", t.StorageLayout), commonv1.ErrorReason_ERROR_REASON_STORAGE_MIGRATION_STATE)
 }
 
 // DefaultMigrationCleanupRetention is how long a storage migration keeps the
@@ -974,8 +974,8 @@ func retryTarget(prev StorageMigration, prevErr error, requested string) (string
 	case prevErr != nil:
 		return "", connect.NewError(connect.CodeInternal, prevErr.Error()).WithCause(prevErr)
 	case prev.State != StorageMigrationFailed:
-		return "", rpcerr.New(connect.CodeFailedPrecondition, fmt.Errorf(
-			"%w (state %q); only a failed migration can be retried", ErrStorageMigrationExists, prev.State))
+		return "", rpcerr.WithReason(rpcerr.New(connect.CodeFailedPrecondition, fmt.Errorf(
+			"%w (state %q); only a failed migration can be retried", ErrStorageMigrationExists, prev.State)), commonv1.ErrorReason_ERROR_REASON_STORAGE_MIGRATION_STATE)
 	case requested == "":
 		return prev.TargetBackendName, nil
 	case prev.TargetBackendName == "":
@@ -984,9 +984,9 @@ func retryTarget(prev StorageMigration, prevErr error, requested string) (string
 		// it is asked.
 		return requested, nil
 	case requested != prev.TargetBackendName:
-		return "", connect.Errorf(connect.CodeFailedPrecondition,
+		return "", rpcerr.WithReason(connect.Errorf(connect.CodeFailedPrecondition,
 			"the failed migration targeted backend %q; a retry finishes it there, not on %q",
-			prev.TargetBackendName, requested)
+			prev.TargetBackendName, requested), commonv1.ErrorReason_ERROR_REASON_STORAGE_MIGRATION_STATE)
 	}
 	return requested, nil
 }
@@ -1006,7 +1006,7 @@ func (h *Handler) startStorageMigration(ctx context.Context, args StartStorageMi
 		errors.Is(err, ErrTargetBucketUnusable):
 		h.log.Warn("storage migration refused",
 			zap.String("tenant_id", args.TenantID.String()), zap.Error(err))
-		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
+		return nil, rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, err.Error()), commonv1.ErrorReason_ERROR_REASON_STORAGE_MIGRATION_STATE).WithCause(err)
 	default:
 		h.log.Error("storage migration failed to start",
 			zap.String("tenant_id", args.TenantID.String()), zap.Error(err))
@@ -1070,7 +1070,7 @@ func (h *Handler) CancelTenantStorageMigration(ctx context.Context, tenantID uui
 		return &m, nil
 	case errors.Is(err, ErrStorageMigrationNotCancellable):
 		log.Warn("storage migration cancel refused", zap.Error(err))
-		return nil, rpcerr.New(connect.CodeFailedPrecondition, err)
+		return nil, rpcerr.WithReason(rpcerr.New(connect.CodeFailedPrecondition, err), commonv1.ErrorReason_ERROR_REASON_STORAGE_MIGRATION_STATE)
 	case errors.Is(err, ErrStorageMigrationRollbackRefused):
 		fields := []zap.Field{zap.Error(err)}
 		if rr, ok := errors.AsType[*RollbackRefusedError](err); ok {
@@ -1078,7 +1078,7 @@ func (h *Handler) CancelTenantStorageMigration(ctx context.Context, tenantID uui
 		}
 		log.Warn("storage migration cancel refused: the schema refuses to bind a collection back to the source; recorded on the migration",
 			fields...)
-		return nil, rpcerr.New(connect.CodeFailedPrecondition, err)
+		return nil, rpcerr.WithReason(rpcerr.New(connect.CodeFailedPrecondition, err), commonv1.ErrorReason_ERROR_REASON_STORAGE_MIGRATION_STATE)
 	case errors.Is(err, ErrStorageMigrationBusy):
 		// Its text is the sentinel's alone (the adapter withholds the
 		// driver's), and the log line keeps the driver's error.
@@ -1276,8 +1276,8 @@ func (h *Handler) PurgeTenant(ctx context.Context, tenantID uuid.UUID) error {
 		return apiutil.MapError(err)
 	}
 	if t.DeletedAt.IsZero() {
-		return connect.NewError(connect.CodeFailedPrecondition,
-			errPurgeActiveTenant.Error()).WithCause(errPurgeActiveTenant)
+		return rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition,
+			errPurgeActiveTenant.Error()), commonv1.ErrorReason_ERROR_REASON_TENANT_NOT_TRASHED).WithCause(errPurgeActiveTenant)
 	}
 	// No expected version — the row is already trashed and OCC was
 	// enforced at SoftDelete time. Purge is monotonically destructive.

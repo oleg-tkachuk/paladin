@@ -30,6 +30,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
 	"github.com/oleg-tkachuk/paladin/backend/internal/uploadpolicy"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 )
 
 // Config is how long URLs live (internal/presignttl) and the global upload
@@ -149,8 +150,8 @@ func (h *Handler) PresignGet(ctx context.Context, collection, objectIDStr, versi
 	}
 	collection, key, state := obj.Collection, obj.Key, obj.State
 	if state != string(statemachine.StateAvailable) {
-		return "", nil, time.Time{}, connect.Errorf(connect.CodeFailedPrecondition,
-			"object state %s does not allow GET", state)
+		return "", nil, time.Time{}, rpcerr.WithReason(connect.Errorf(connect.CodeFailedPrecondition,
+			"object state %s does not allow GET", state), commonv1.ErrorReason_ERROR_REASON_OBJECT_STATE)
 	}
 	// A presigned URL grants its op on the object: the capability must
 	// allow both OpPresign (issuing the URL) and that op.
@@ -193,8 +194,8 @@ func (h *Handler) PresignGet(ctx context.Context, collection, objectIDStr, versi
 	}
 	if requireETagMatch {
 		if obj.ETag == "" {
-			return "", nil, time.Time{}, connect.NewError(connect.CodeFailedPrecondition,
-				"the object has no recorded ETag to bind the URL to")
+			return "", nil, time.Time{}, rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition,
+				"the object has no recorded ETag to bind the URL to"), commonv1.ErrorReason_ERROR_REASON_UPLOAD_UNBOUND)
 		}
 		args.IfMatch = obj.ETag
 	}
@@ -246,15 +247,15 @@ func (h *Handler) RegenerateUploadURL(ctx context.Context, collection, objectIDS
 	// would silently overwrite committed data; FAILED/DELETED rows are
 	// terminal and presigning a PUT against them is meaningless.
 	if obj.State != string(statemachine.StatePending) {
-		return UploadURL{}, connect.Errorf(connect.CodeFailedPrecondition,
-			"object state %s does not allow PUT", obj.State)
+		return UploadURL{}, rpcerr.WithReason(connect.Errorf(connect.CodeFailedPrecondition,
+			"object state %s does not allow PUT", obj.State), commonv1.ErrorReason_ERROR_REASON_OBJECT_STATE)
 	}
 	// The new URL is bound to the size and checksum the object was
 	// registered with. A row without them predates that binding; it cannot
 	// get a bound URL, and an unbound one is what the binding exists to stop.
 	if obj.SizeBytes == nil || obj.ChecksumValue == "" {
-		return UploadURL{}, connect.NewError(connect.CodeFailedPrecondition,
-			"object was registered without a size and checksum; start a new upload")
+		return UploadURL{}, rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition,
+			"object was registered without a size and checksum; start a new upload"), commonv1.ErrorReason_ERROR_REASON_UPLOAD_UNBOUND)
 	}
 	// A presigned URL grants its op on the object: the capability must
 	// allow both OpPresign (issuing the URL) and that op.
@@ -290,7 +291,7 @@ func (h *Handler) RegenerateUploadURL(ctx context.Context, collection, objectIDS
 	}
 	if err := h.repo.ExtendPendingPresign(ctx, tenantID, objectID, expires); err != nil {
 		if errors.Is(err, ErrNotPending) {
-			return UploadURL{}, connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
+			return UploadURL{}, rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, err.Error()), commonv1.ErrorReason_ERROR_REASON_OBJECT_STATE).WithCause(err)
 		}
 		return UploadURL{}, apiutil.MapError(fmt.Errorf("extend presign deadline: %w", err))
 	}

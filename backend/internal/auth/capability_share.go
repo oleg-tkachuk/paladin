@@ -8,6 +8,8 @@ import (
 	"connectrpc.com/connect/v2"
 
 	"github.com/oleg-tkachuk/limes"
+	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 )
 
 // errNoCapabilityToShare is what a caller asking to share without presenting
@@ -35,7 +37,7 @@ func CapabilityPrincipal(c *limes.Capability, audience string) *Principal {
 func AssertCapabilityShare(ctx context.Context) error {
 	c, ok := CapabilityFromContext(ctx)
 	if !ok {
-		return connect.NewError(connect.CodeFailedPrecondition, errNoCapabilityToShare)
+		return rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, errNoCapabilityToShare), commonv1.ErrorReason_ERROR_REASON_CAPABILITY_NO_CREDENTIALS)
 	}
 	if !slices.Contains(c.Caveats.Ops, limes.OpShare) {
 		return capabilityError(connect.CodePermissionDenied,

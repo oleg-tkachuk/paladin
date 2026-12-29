@@ -24,6 +24,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/metrics"
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 )
 
 // reuseAuditor records refresh-token reuse to the audit log (admin console).
@@ -911,8 +912,8 @@ func checkLoginRow(u authstore.User, password string) (authstore.User, error) {
 		return authstore.User{}, connect.NewError(connect.CodePermissionDenied, "user disabled")
 	}
 	if len(u.PasswordHash) == 0 {
-		return authstore.User{}, connect.NewError(connect.CodeFailedPrecondition,
-			"user has no password (federated)")
+		return authstore.User{}, rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition,
+			"user has no password (federated)"), commonv1.ErrorReason_ERROR_REASON_FAILED_PRECONDITION)
 	}
 	if err := auth.CheckPassword(u.PasswordHash, password); err != nil {
 		return authstore.User{}, connect.NewError(connect.CodeUnauthenticated, "invalid credentials")
@@ -1163,8 +1164,8 @@ const supersessionGrace = 30 * time.Second
 // without touching the chain and already tolerates a just-superseded token.
 // So a stolen token that lost its race still cannot obtain one, and reuse
 // detection on this path stays exactly as strict as it was.
-var errRotatedBySibling = connect.NewError(connect.CodeAborted,
-	"refresh token was rotated by a concurrent request; derive an access token with ExchangeAudience instead")
+var errRotatedBySibling = rpcerr.WithReason(connect.NewError(connect.CodeAborted,
+	"refresh token was rotated by a concurrent request; derive an access token with ExchangeAudience instead"), commonv1.ErrorReason_ERROR_REASON_REFRESH_TOKEN_ROTATED)
 
 // onRefreshRaceLost records a lost rotation race. Info, not Warn: this is an
 // expected outcome of two tabs bootstrapping together, and logging it as a

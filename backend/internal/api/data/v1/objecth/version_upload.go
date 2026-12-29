@@ -22,6 +22,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
 	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	"github.com/oleg-tkachuk/paladin/sdk/go/paladin"
 )
 
@@ -222,7 +223,7 @@ func CheckReplace(ctx context.Context, objectID uuid.UUID, lock ObjectLock, now 
 	}
 	logger.FromContext(ctx).Info("refusing to replace an object whose current version is locked",
 		zap.String(fieldObjectID, objectID.String()), zap.String(fieldLockReason, lock.Reason()))
-	return connect.NewError(connect.CodeFailedPrecondition, msgReplaceLocked+": "+lock.Reason())
+	return rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, msgReplaceLocked+": "+lock.Reason()), commonv1.ErrorReason_ERROR_REASON_OBJECT_LOCKED)
 }
 
 // fieldLockReason names in a log line why a lock refuses.
@@ -246,7 +247,7 @@ func CheckVersionTarget(ctx context.Context, existing Object, meta BucketMeta, t
 	}
 	if existing.Stored == nil || existing.Stored.BackendID != meta.BackendID || existing.Stored.Bucket != meta.BucketName {
 		log.Warn("refusing a new version: the collection's binding is not the object's bucket")
-		return connect.NewError(connect.CodeFailedPrecondition, msgVersionRebound)
+		return rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, msgVersionRebound), commonv1.ErrorReason_ERROR_REASON_COLLECTION_REBOUND)
 	}
 	return nil
 }
@@ -255,7 +256,7 @@ func CheckVersionTarget(ctx context.Context, existing Object, meta BucketMeta, t
 // (ErrVersionNotRegistered): the object changed since it was read, and the
 // caller retries.
 func VersionRaced(cause error) error {
-	return connect.NewError(connect.CodeAborted, msgVersionRaced).WithCause(cause)
+	return rpcerr.WithReason(connect.NewError(connect.CodeAborted, msgVersionRaced), commonv1.ErrorReason_ERROR_REASON_VERSION_CONFLICT).WithCause(cause)
 }
 
 // completeVersion confirms the bytes of the PENDING version in.VersionID of
@@ -267,7 +268,7 @@ func (h *Handler) completeVersion(ctx context.Context, tenantID uuid.UUID, in Co
 		return nil, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("%s: %w", msgVersionInvalid, err))
 	}
 	if !h.versionUploads() {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, msgVersionNotPending)
+		return nil, rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, msgVersionNotPending), commonv1.ErrorReason_ERROR_REASON_OBJECT_VERSION_STATE)
 	}
 	pv, err := h.pendingVersions.GetPending(ctx, versionID)
 	if errors.Is(err, ErrVersionNotFound) {
@@ -336,11 +337,11 @@ func VersionPromoteError(err error) error {
 	case errors.Is(err, statemachine.ErrContentMismatch):
 		return err
 	case errors.Is(err, statemachine.ErrObjectNotAvailable):
-		return connect.NewError(connect.CodeFailedPrecondition, msgObjectUnavailable).WithCause(err)
+		return rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, msgObjectUnavailable), commonv1.ErrorReason_ERROR_REASON_OBJECT_STATE).WithCause(err)
 	case errors.Is(err, statemachine.ErrVersionPlacement):
-		return connect.NewError(connect.CodeFailedPrecondition, msgVersionRebound).WithCause(err)
+		return rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, msgVersionRebound), commonv1.ErrorReason_ERROR_REASON_COLLECTION_REBOUND).WithCause(err)
 	case errors.Is(err, statemachine.ErrVersionLocked):
-		return connect.NewError(connect.CodeFailedPrecondition, msgReplaceLocked).WithCause(err)
+		return rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, msgReplaceLocked), commonv1.ErrorReason_ERROR_REASON_OBJECT_LOCKED).WithCause(err)
 	default:
 		return connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
@@ -377,5 +378,5 @@ func (h *Handler) discardMismatchedVersion(ctx context.Context, versionID uuid.U
 	if err := h.versionPromoter.DiscardVersion(ctx, versionID, statemachine.FailedContentMismatch); err != nil {
 		return rpcerr.New(connect.CodeInternal, fmt.Errorf("%w; discarding the version failed: %w", cause, err))
 	}
-	return connect.NewError(connect.CodeFailedPrecondition, cause.Error()).WithCause(cause)
+	return rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, cause.Error()), commonv1.ErrorReason_ERROR_REASON_CONTENT_MISMATCH).WithCause(cause)
 }
