@@ -383,12 +383,13 @@ export default function TenantsPage() {
                   </TableCell>
                   {/* Free text, and the one column that gives: it takes what
                       the others leave and truncates there, one line a row,
-                      with the whole name in the tooltip. */}
-                  <TableCell className="w-full max-w-0">
+                      with the whole name in the tooltip. On a phone's card it
+                      is a line of its own, as wide as its text. */}
+                  <TableCell className="w-full @md:max-w-0">
                     <Link
                       href={detailHref}
                       title={tenant.displayName || undefined}
-                      className="block truncate hover:text-primary hover:underline"
+                      className="block min-w-0 truncate hover:text-primary hover:underline"
                     >
                       {tenant.displayName || (
                         <span className="text-muted-foreground italic">
