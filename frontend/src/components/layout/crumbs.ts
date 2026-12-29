@@ -9,6 +9,7 @@ import { PLACEHOLDER_SEGMENT } from "@/lib/navigation/staticParams";
  * mono; everything else is title-cased.
  */
 const ENTITY_PARENTS = new Set([
+  "storage-backends",
   "tenants",
   "users",
   "buckets",

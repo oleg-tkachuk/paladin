@@ -42,6 +42,16 @@ describe("pageTitle", () => {
   });
 });
 
+describe("a storage backend's crumb", () => {
+  it("is its id as written, not words", () => {
+    expect(crumbs("/storage-backends/aws-eu-central")[1]).toEqual({
+      segment: "aws-eu-central",
+      label: "aws-eu-central",
+      mono: true,
+    });
+  });
+});
+
 // Every page used to share the root layout's one title, so ten open tabs, the
 // history list and a screen reader's page announcement all said "Paladin".
 describe("page titles", () => {
