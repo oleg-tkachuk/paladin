@@ -268,13 +268,14 @@ export default function TenantsPage() {
           <TableHeader>
             <TableRow>
               <SortableHead
-                className="@md:w-55"
+                className="@md:w-55 @5xl:w-1/4"
                 label={COLUMNS.slug.header}
                 column="slug"
                 current={sort}
                 onSort={handleSort}
               />
               <SortableHead
+                className="@5xl:w-1/4"
                 label={COLUMNS.displayName.header}
                 column="displayName"
                 current={sort}
@@ -283,7 +284,7 @@ export default function TenantsPage() {
               <TableHead className="hidden @4xl:table-cell">
                 {COLUMNS.bucket.header}
               </TableHead>
-              <TableHead className="hidden @md:table-cell">
+              <TableHead className="hidden @md:table-cell @5xl:w-1/4">
                 {COLUMNS.labels.header}
               </TableHead>
               <TableHead className="hidden @5xl:table-cell w-70">
@@ -382,7 +383,7 @@ export default function TenantsPage() {
                       the others leave and truncates there, one line a row,
                       with the whole name in the tooltip. On a phone's card it
                       is a line of its own, as wide as its text. */}
-                  <TableCell className="w-full @md:max-w-0">
+                  <TableCell className="w-full @md:max-w-0 @5xl:w-1/4">
                     <Link
                       href={detailHref}
                       title={tenant.displayName || undefined}
