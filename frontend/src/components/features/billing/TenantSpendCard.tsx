@@ -97,7 +97,9 @@ export function TenantSpendCard({
               <TableBody>
                 {tenants.map((t) => (
                   <TableRow key={t.tenantId}>
-                    <TableCell className="w-full max-w-0">
+                    {/* A phone's card is a flex row, where max-w-0 would
+                        leave no name. */}
+                    <TableCell className="w-full @md:max-w-0">
                       <Link
                         href={hrefOf(t.slug || t.tenantId)}
                         className="block truncate text-primary hover:underline"

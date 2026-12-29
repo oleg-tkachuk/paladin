@@ -9,6 +9,7 @@ import {
   FOCUS_RING,
   STICKY_BELOW_TOPBAR,
   STICKY_BELOW_TOPBAR_FROM_LG,
+  STICKY_HEAD_BELOW_TOOLBAR,
 } from "./states";
 
 // One focus indicator, one press, three levels of elevation: a component
@@ -126,6 +127,7 @@ describe("sticky bars", () => {
     expect(height).toBeDefined();
     expect(STICKY_BELOW_TOPBAR).toContain(`top-${height}`);
     expect(STICKY_BELOW_TOPBAR_FROM_LG).toContain(`lg:top-${height}`);
+    expect(STICKY_HEAD_BELOW_TOOLBAR).toContain(`--spacing(${height})`);
   });
 
   it("are placed only through STICKY_BELOW_TOPBAR, besides the shell's own", () => {

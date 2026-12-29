@@ -8,7 +8,12 @@ import { useInTableScope, useTableDensity } from "@/components/ui/TableScope";
 import { useTableKeyboard } from "@/hooks/useTableKeyboard";
 import { KEYBOARD_TABLE_ATTR } from "@/lib/tableKeys";
 import type { Density } from "@/lib/preferences/tablePrefs";
-import { HOVER_SURFACE, ROW_FOCUS_RING } from "@/lib/ui/states";
+import {
+  HOVER_SURFACE,
+  ROW_FOCUS_RING,
+  STICKY_HEAD_BELOW_TOOLBAR,
+  STICKY_HEAD_CONTAINER,
+} from "@/lib/ui/states";
 
 /** How rows are set, by the density the user chose for the table. */
 const DENSITY_CLASS: Record<Density, string> = {
@@ -40,6 +45,7 @@ const STACKED_CLASS = [
 function Table({
   className,
   keyboardRows,
+  stickyHead = false,
   ...props
 }: React.ComponentProps<"table"> & {
   /**
@@ -48,6 +54,11 @@ function Table({
    * beside it does not, so one key moves one list.
    */
   keyboardRows?: boolean;
+  /**
+   * Keeps the header in view down a long page. Only for a table that fits its
+   * container at every width from lg up, as nothing scrolls it sideways then.
+   */
+  stickyHead?: boolean;
 }) {
   // Inside a TableScope, the user's density for that table.
   const density = useTableDensity();
@@ -72,7 +83,10 @@ function Table({
     // counts width the table never gets.
     <div
       data-slot="table-container"
-      className="@container relative w-full overflow-x-auto"
+      className={cn(
+        "@container relative w-full overflow-x-auto",
+        stickyHead && STICKY_HEAD_CONTAINER,
+      )}
     >
       <table
         ref={ref}
@@ -83,6 +97,7 @@ function Table({
           "w-full caption-bottom text-sm",
           DENSITY_CLASS[density],
           STACKED_CLASS,
+          stickyHead && STICKY_HEAD_BELOW_TOOLBAR,
           className,
         )}
         {...props}

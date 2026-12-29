@@ -58,6 +58,21 @@ export const STICKY_BELOW_TOPBAR = "sticky top-14 z-20";
  */
 export const STICKY_BELOW_TOPBAR_FROM_LG = "lg:sticky lg:top-14 lg:z-20";
 
+/**
+ * The height of the list's toolbar, which sticks under the top bar; the
+ * toolbar measures itself (useToolbarHeight), since it wraps on narrow pages.
+ */
+export const TOOLBAR_HEIGHT_VAR = "--table-toolbar-height";
+
+/**
+ * A table's column names, kept in view under the list's toolbar. From lg up
+ * only: the table gives up its own sideways scroll for it, as a head inside a
+ * scrolling box sticks to that box and not to the page.
+ */
+export const STICKY_HEAD_BELOW_TOOLBAR =
+  "lg:[&_thead]:sticky lg:[&_thead]:top-[calc(--spacing(14)+var(--table-toolbar-height,0px))] lg:[&_thead]:z-10";
+export const STICKY_HEAD_CONTAINER = "lg:overflow-x-clip";
+
 /** Frosted glass for what scrolls over content: the page shows through, blurred. */
 export const FROSTED = "bg-background/80 backdrop-blur-md";
 

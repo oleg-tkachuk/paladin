@@ -56,6 +56,15 @@ const visibility = (el: Element) =>
     (c) => c === "hidden" || c.endsWith(":table-cell"),
   );
 
+// What sets a cell's text from its column's edge. A `p-2` cell and a `px-2`
+// head have the same sides.
+const inset = (el: Element) =>
+  Array.from(el.classList)
+    .filter((c) => /^(.*:)?(p|px|pl|pr)-|^(.*:)?text-(right|center)$/.test(c))
+    .map((c) => c.replace(/^p-/, "px-"))
+    .filter((c) => !c.startsWith("[&"))
+    .sort();
+
 // The MIME header hid on narrow tables while its row cell did not, so every
 // later column sat under the wrong heading. Header and row now share
 // OBJECT_COLUMN_CLASS; this holds them to it, column by column.
@@ -105,6 +114,8 @@ describe("ObjectsTable", () => {
       expect(visibility(cells[i]), th.textContent ?? "").toEqual(
         visibility(th),
       );
+      // The same side padding and side, or the values sit off their heading.
+      expect(inset(cells[i]), th.textContent ?? "").toEqual(inset(th));
     });
   });
 });

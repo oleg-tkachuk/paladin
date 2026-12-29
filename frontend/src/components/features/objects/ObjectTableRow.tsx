@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -112,28 +113,23 @@ export const ObjectTableRow = React.memo(function ObjectTableRow({
     <tr
       key={obj.objectId}
       className={cn(
-        "hover:bg-primary/[0.03] transition-colors group cursor-pointer relative",
+        "border-b hover:bg-primary/[0.03] transition-colors group cursor-pointer relative",
         isSelected && "bg-primary/[0.05]",
         isInspected && SELECTED_SURFACE,
       )}
       onClick={(e) => onToggleSelect(obj.objectId, e, obj.key)}
     >
-      <td
-        className="px-2 py-3 @lg:px-6 @lg:py-4"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <input
-          type="checkbox"
+      <td className="p-2" onClick={(e) => e.stopPropagation()}>
+        <Checkbox
           aria-label={`Select object ${obj.key}`}
-          className="rounded border-border bg-foreground/5 text-primary focus:ring-offset-0 focus:ring-primary focus:ring-opacity-50 cursor-pointer w-4 h-4"
           checked={isSelected}
-          onChange={() => onToggleSelect(obj.objectId)}
+          onCheckedChange={() => onToggleSelect(obj.objectId)}
         />
       </td>
 
       {/* Name / ID */}
       {visibleColumns.has("key") && (
-        <td className="px-2 py-3 @lg:px-6 @lg:py-4">
+        <td className="p-2">
           <div className="flex items-center gap-3">
             <div
               className={cn(
@@ -179,7 +175,7 @@ export const ObjectTableRow = React.memo(function ObjectTableRow({
 
       {/* Collection — namespace badge */}
       {visibleColumns.has("object_key") && (
-        <td className="hidden @md:table-cell px-2 py-3 @lg:px-6 @lg:py-4">
+        <td className="hidden @md:table-cell p-2">
           <span
             className={cn(
               T.code,
@@ -194,12 +190,7 @@ export const ObjectTableRow = React.memo(function ObjectTableRow({
       {/* Object Tags — every key:value pair as a chip cluster.
           Click anywhere starts inline edit; Enter saves, Esc cancels. */}
       {visibleColumns.has("object_tag") && (
-        <td
-          className={cn(
-            OBJECT_COLUMN_CLASS.object_tag,
-            "px-2 py-3 @lg:px-6 @lg:py-4",
-          )}
-        >
+        <td className={cn(OBJECT_COLUMN_CLASS.object_tag, "p-2")}>
           {isEditingLabels ? (
             <div
               className="flex items-center gap-2 p-1.5 rounded-xl bg-primary/10 border border-primary/30 animate-scale-in"
@@ -295,7 +286,7 @@ export const ObjectTableRow = React.memo(function ObjectTableRow({
         <td
           className={cn(
             OBJECT_COLUMN_CLASS.mime,
-            "px-2 py-3 @lg:px-6 @lg:py-4 text-xs font-mono text-muted-foreground",
+            "p-2 text-xs font-mono text-muted-foreground",
           )}
         >
           {obj.contentType || "binary/octet-stream"}
@@ -307,7 +298,7 @@ export const ObjectTableRow = React.memo(function ObjectTableRow({
         <td
           className={cn(
             OBJECT_COLUMN_CLASS.size,
-            "px-2 py-3 @lg:px-6 @lg:py-4 text-right tabular-nums font-mono text-xs whitespace-nowrap",
+            "p-2 text-right tabular-nums font-mono text-xs whitespace-nowrap",
           )}
         >
           <Bytes value={obj.sizeBytes} />
@@ -316,7 +307,7 @@ export const ObjectTableRow = React.memo(function ObjectTableRow({
 
       {/* Status */}
       {visibleColumns.has("status") && (
-        <td className="px-2 py-3 @lg:px-6 @lg:py-4 whitespace-nowrap">
+        <td className="p-2 whitespace-nowrap">
           <Badge variant={OBJECT_STATE_BADGE[obj.state]?.variant ?? "outline"}>
             {OBJECT_STATE_BADGE[obj.state]?.label ?? UNKNOWN_STATE_LABEL}
           </Badge>
@@ -328,7 +319,7 @@ export const ObjectTableRow = React.memo(function ObjectTableRow({
         <td
           className={cn(
             OBJECT_COLUMN_CLASS.created,
-            "px-2 py-3 @lg:px-6 @lg:py-4 text-right text-muted-foreground font-mono text-xs whitespace-nowrap",
+            "p-2 text-right text-muted-foreground font-mono text-xs whitespace-nowrap",
           )}
         >
           {obj.createdAt
@@ -341,10 +332,7 @@ export const ObjectTableRow = React.memo(function ObjectTableRow({
 
       {/* Actions */}
       {visibleColumns.has("actions") && (
-        <td
-          className="px-2 py-3 @lg:px-6 @lg:py-4"
-          onClick={(e) => e.stopPropagation()}
-        >
+        <td className="p-2 text-right" onClick={(e) => e.stopPropagation()}>
           <div className="flex justify-end items-center">
             <Dropdown align="right" width="w-56">
               <Dropdown.Trigger

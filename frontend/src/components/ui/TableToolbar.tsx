@@ -21,6 +21,7 @@ import {
 import { FacetFilter } from "@/components/ui/FacetFilter";
 import { ExportCsvButton } from "@/components/ui/ExportCsvButton";
 import type { CsvExport } from "@/lib/table/csv";
+import { useToolbarHeight } from "@/hooks/useToolbarHeight";
 import type { FacetControl, SavedFacets } from "@/hooks/useTableFacets";
 import { CLEAR_FILTERS_LABEL } from "@/components/ui/EmptyState";
 import { TABLE_SEARCH_ATTR } from "@/lib/tableKeys";
@@ -115,9 +116,11 @@ export function TableToolbar<V extends string>({
   actions,
   className,
 }: TableToolbarProps<V>) {
+  const bar = useToolbarHeight<HTMLDivElement>();
   return (
     // Stays in view down a long list, frosted over the rows behind it.
     <div
+      ref={bar}
       className={cn(
         STICKY_BELOW_TOPBAR,
         FROSTED,
