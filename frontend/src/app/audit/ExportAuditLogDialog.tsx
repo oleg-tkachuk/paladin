@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { errorMessage } from "@/hooks/errorContract";
+import { formatCount } from "@/lib/format/locale";
 import { saveText } from "@/lib/saveText";
 
 import { EXPORT_MIME_TYPE, exportFile } from "./exportFile";
@@ -73,7 +74,7 @@ function ExportForm({
       const res = await auditClient.exportAuditLog({ filter: expression });
       const file = exportFile(res, expression);
       saveText(file.text, file.name, EXPORT_MIME_TYPE);
-      const count = `${res.entries.length.toLocaleString()} ${res.entries.length === 1 ? "entry" : "entries"}`;
+      const count = `${formatCount(res.entries.length)} ${res.entries.length === 1 ? "entry" : "entries"}`;
       showNotification(
         res.truncated
           ? {
