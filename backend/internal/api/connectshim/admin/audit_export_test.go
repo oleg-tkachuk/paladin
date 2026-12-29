@@ -2,12 +2,13 @@ package admin
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 	"time"
 
-	"connectrpc.com/connect/v2"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 
+	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/admindomain"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/audith"
 	pb "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1"
 )
@@ -18,43 +19,32 @@ type exportingAudit struct {
 	result *audith.ExportAuditLogResult
 }
 
-func (e exportingAudit) ExportAuditLog(context.Context, string, string) (*audith.ExportAuditLogResult, error) {
+func (e exportingAudit) ExportAuditLog(context.Context, string) (*audith.ExportAuditLogResult, error) {
 	return e.result, nil
 }
 
-// The export runs synchronously, so its operation comes back finished, with
-// the result attached: a client polling one that read Done=false would wait
-// forever on an operation nothing is running.
-func TestExportAuditLogIsAFinishedOperation(t *testing.T) {
-	const rows = 2
+// The export used to answer an Any of a type no schema declares, which the
+// JSON codec cannot encode: every JSON client got an error for a successful
+// export. The answer has to survive the codec, entries included.
+func TestExportAuditLogAnswersInJSON(t *testing.T) {
 	srv := &AuditServer{H: exportingAudit{result: &audith.ExportAuditLogResult{
 		GeneratedAt: time.Unix(1_767_225_600, 0).UTC(),
-		RowCount:    rows,
+		Truncated:   true,
+		Entries:     []admindomain.AuditEntry{{EntryID: ansID, RequestJSON: []byte(`{"a":1}`)}},
 	}}}
 	resp, err := srv.ExportAuditLog(context.Background(), &pb.ExportAuditLogRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !resp.GetDone() {
-		t.Error("the export is not done")
+	body, err := protojson.Marshal(resp)
+	if err != nil {
+		t.Fatalf("the answer does not encode: %v", err)
 	}
-	var got audith.ExportAuditLogResult
-	if err := json.Unmarshal(resp.GetResponse().GetValue(), &got); err != nil {
-		t.Fatalf("the result does not decode: %v", err)
+	var got pb.ExportAuditLogResponse
+	if err := protojson.Unmarshal(body, &got); err != nil {
+		t.Fatal(err)
 	}
-	if got.RowCount != rows {
-		t.Errorf("row count = %d, want %d", got.RowCount, rows)
-	}
-}
-
-// An entry whose stored request is not JSON cannot be written out; the
-// export fails rather than answering with a truncated or empty result.
-func TestExportAuditLogRefusesAResultItCannotEncode(t *testing.T) {
-	srv := &AuditServer{H: exportingAudit{result: &audith.ExportAuditLogResult{
-		Entries: []audith.ExportAuditLogEntry{{Request: json.RawMessage(`{`)}},
-	}}}
-	_, err := srv.ExportAuditLog(context.Background(), &pb.ExportAuditLogRequest{})
-	if connect.CodeOf(err) != connect.CodeInternal {
-		t.Errorf("err = %v, want Internal", err)
+	if !proto.Equal(&got, resp) || got.GetEntries()[0].GetEntryId() != ansID.String() || !got.GetTruncated() {
+		t.Errorf("answer = %v", &got)
 	}
 }

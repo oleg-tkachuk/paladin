@@ -15,6 +15,7 @@ import (
 	v1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 )
 
 const (
@@ -363,11 +364,10 @@ func (x *GetAuditLogEntryRequest) GetEntryId() string {
 }
 
 type ExportAuditLogRequest struct {
-	state  protoimpl.MessageState `protogen:"open.v1"`
-	Filter string                 `protobuf:"bytes,1,opt,name=filter,proto3" json:"filter,omitempty"`
-	// "object_name" of the destination object inside a Paladin bucket, OR an
-	// EventSubscription resource name to fan-out to.
-	Destination   string `protobuf:"bytes,2,opt,name=destination,proto3" json:"destination,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// CEL filter, as ListAuditLogRequest.filter. Empty exports every entry the
+	// caller may read.
+	Filter        string `protobuf:"bytes,1,opt,name=filter,proto3" json:"filter,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -409,18 +409,74 @@ func (x *ExportAuditLogRequest) GetFilter() string {
 	return ""
 }
 
-func (x *ExportAuditLogRequest) GetDestination() string {
+type ExportAuditLogResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// When the export was read.
+	GeneratedAt *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=generated_at,json=generatedAt,proto3" json:"generated_at,omitempty"`
+	// truncated is set when the export stopped at its limit with entries left.
+	// Narrow filter, for example by time, to read the rest.
+	Truncated     bool             `protobuf:"varint,2,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	Entries       []*AuditLogEntry `protobuf:"bytes,3,rep,name=entries,proto3" json:"entries,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExportAuditLogResponse) Reset() {
+	*x = ExportAuditLogResponse{}
+	mi := &file_paladin_admin_v1_audit_service_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExportAuditLogResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExportAuditLogResponse) ProtoMessage() {}
+
+func (x *ExportAuditLogResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_paladin_admin_v1_audit_service_proto_msgTypes[5]
 	if x != nil {
-		return x.Destination
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
 	}
-	return ""
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExportAuditLogResponse.ProtoReflect.Descriptor instead.
+func (*ExportAuditLogResponse) Descriptor() ([]byte, []int) {
+	return file_paladin_admin_v1_audit_service_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ExportAuditLogResponse) GetGeneratedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.GeneratedAt
+	}
+	return nil
+}
+
+func (x *ExportAuditLogResponse) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
+func (x *ExportAuditLogResponse) GetEntries() []*AuditLogEntry {
+	if x != nil {
+		return x.Entries
+	}
+	return nil
 }
 
 var File_paladin_admin_v1_audit_service_proto protoreflect.FileDescriptor
 
 const file_paladin_admin_v1_audit_service_proto_rawDesc = "" +
 	"\n" +
-	"$paladin/admin/v1/audit_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a(paladin/admin/v1/operation_service.proto\x1a\x1cpaladin/admin/v1/types.proto\x1a\x1dpaladin/common/v1/facet.proto\x1a\"paladin/common/v1/pagination.proto\"\xd2\x02\n" +
+	"$paladin/admin/v1/audit_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cpaladin/admin/v1/types.proto\x1a\x1dpaladin/common/v1/facet.proto\x1a\"paladin/common/v1/pagination.proto\"\xd2\x02\n" +
 	"\x13ListAuditLogRequest\x122\n" +
 	"\x04page\x18\x01 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04page\x12!\n" +
 	"\x06filter\x18\x02 \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x01R\x06filter\x12(\n" +
@@ -440,19 +496,21 @@ const file_paladin_admin_v1_audit_service_proto_rawDesc = "" +
 	"\ffacet_counts\x18\x03 \x03(\v2\x1d.paladin.common.v1.FacetCountR\vfacetCounts\"@\n" +
 	"\x17GetAuditLogEntryRequest\x12%\n" +
 	"\bentry_id\x18\x01 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\aentryId\"h\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\aentryId\"M\n" +
 	"\x15ExportAuditLogRequest\x12!\n" +
-	"\x06filter\x18\x01 \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x01R\x06filter\x12,\n" +
-	"\vdestination\x18\x02 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\x80\bR\vdestination*\\\n" +
+	"\x06filter\x18\x01 \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x01R\x06filterJ\x04\b\x02\x10\x03R\vdestination\"\xb0\x01\n" +
+	"\x16ExportAuditLogResponse\x12=\n" +
+	"\fgenerated_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\vgeneratedAt\x12\x1c\n" +
+	"\ttruncated\x18\x02 \x01(\bR\ttruncated\x129\n" +
+	"\aentries\x18\x03 \x03(\v2\x1f.paladin.admin.v1.AuditLogEntryR\aentries*\\\n" +
 	"\fAuditOutcome\x12\x1d\n" +
 	"\x19AUDIT_OUTCOME_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10AUDIT_OUTCOME_OK\x10\x01\x12\x17\n" +
-	"\x13AUDIT_OUTCOME_ERROR\x10\x022\xb7\x02\n" +
+	"\x13AUDIT_OUTCOME_ERROR\x10\x022\xc4\x02\n" +
 	"\x0fAuditLogService\x12b\n" +
 	"\fListAuditLog\x12%.paladin.admin.v1.ListAuditLogRequest\x1a&.paladin.admin.v1.ListAuditLogResponse\"\x03\x90\x02\x01\x12c\n" +
-	"\x10GetAuditLogEntry\x12).paladin.admin.v1.GetAuditLogEntryRequest\x1a\x1f.paladin.admin.v1.AuditLogEntry\"\x03\x90\x02\x01\x12[\n" +
-	"\x0eExportAuditLog\x12'.paladin.admin.v1.ExportAuditLogRequest\x1a\x1b.paladin.admin.v1.Operation\"\x03\x90\x02\x01BLZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1b\x06proto3"
+	"\x10GetAuditLogEntry\x12).paladin.admin.v1.GetAuditLogEntryRequest\x1a\x1f.paladin.admin.v1.AuditLogEntry\"\x03\x90\x02\x01\x12h\n" +
+	"\x0eExportAuditLog\x12'.paladin.admin.v1.ExportAuditLogRequest\x1a(.paladin.admin.v1.ExportAuditLogResponse\"\x03\x90\x02\x01BLZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1b\x06proto3"
 
 var (
 	file_paladin_admin_v1_audit_service_proto_rawDescOnce sync.Once
@@ -467,7 +525,7 @@ func file_paladin_admin_v1_audit_service_proto_rawDescGZIP() []byte {
 }
 
 var file_paladin_admin_v1_audit_service_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_paladin_admin_v1_audit_service_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_paladin_admin_v1_audit_service_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_paladin_admin_v1_audit_service_proto_goTypes = []any{
 	(AuditOutcome)(0),               // 0: paladin.admin.v1.AuditOutcome
 	(*ListAuditLogRequest)(nil),     // 1: paladin.admin.v1.ListAuditLogRequest
@@ -475,32 +533,35 @@ var file_paladin_admin_v1_audit_service_proto_goTypes = []any{
 	(*ListAuditLogResponse)(nil),    // 3: paladin.admin.v1.ListAuditLogResponse
 	(*GetAuditLogEntryRequest)(nil), // 4: paladin.admin.v1.GetAuditLogEntryRequest
 	(*ExportAuditLogRequest)(nil),   // 5: paladin.admin.v1.ExportAuditLogRequest
-	(*v1.PageRequest)(nil),          // 6: paladin.common.v1.PageRequest
-	(v1.SortOrder)(0),               // 7: paladin.common.v1.SortOrder
-	(*AuditLogEntry)(nil),           // 8: paladin.admin.v1.AuditLogEntry
-	(*v1.PageResponse)(nil),         // 9: paladin.common.v1.PageResponse
-	(*v1.FacetCount)(nil),           // 10: paladin.common.v1.FacetCount
-	(*Operation)(nil),               // 11: paladin.admin.v1.Operation
+	(*ExportAuditLogResponse)(nil),  // 6: paladin.admin.v1.ExportAuditLogResponse
+	(*v1.PageRequest)(nil),          // 7: paladin.common.v1.PageRequest
+	(v1.SortOrder)(0),               // 8: paladin.common.v1.SortOrder
+	(*AuditLogEntry)(nil),           // 9: paladin.admin.v1.AuditLogEntry
+	(*v1.PageResponse)(nil),         // 10: paladin.common.v1.PageResponse
+	(*v1.FacetCount)(nil),           // 11: paladin.common.v1.FacetCount
+	(*timestamppb.Timestamp)(nil),   // 12: google.protobuf.Timestamp
 }
 var file_paladin_admin_v1_audit_service_proto_depIdxs = []int32{
-	6,  // 0: paladin.admin.v1.ListAuditLogRequest.page:type_name -> paladin.common.v1.PageRequest
-	7,  // 1: paladin.admin.v1.ListAuditLogRequest.sort_order:type_name -> paladin.common.v1.SortOrder
+	7,  // 0: paladin.admin.v1.ListAuditLogRequest.page:type_name -> paladin.common.v1.PageRequest
+	8,  // 1: paladin.admin.v1.ListAuditLogRequest.sort_order:type_name -> paladin.common.v1.SortOrder
 	2,  // 2: paladin.admin.v1.ListAuditLogRequest.facets:type_name -> paladin.admin.v1.AuditFacets
 	0,  // 3: paladin.admin.v1.AuditFacets.outcomes:type_name -> paladin.admin.v1.AuditOutcome
-	8,  // 4: paladin.admin.v1.ListAuditLogResponse.entries:type_name -> paladin.admin.v1.AuditLogEntry
-	9,  // 5: paladin.admin.v1.ListAuditLogResponse.page:type_name -> paladin.common.v1.PageResponse
-	10, // 6: paladin.admin.v1.ListAuditLogResponse.facet_counts:type_name -> paladin.common.v1.FacetCount
-	1,  // 7: paladin.admin.v1.AuditLogService.ListAuditLog:input_type -> paladin.admin.v1.ListAuditLogRequest
-	4,  // 8: paladin.admin.v1.AuditLogService.GetAuditLogEntry:input_type -> paladin.admin.v1.GetAuditLogEntryRequest
-	5,  // 9: paladin.admin.v1.AuditLogService.ExportAuditLog:input_type -> paladin.admin.v1.ExportAuditLogRequest
-	3,  // 10: paladin.admin.v1.AuditLogService.ListAuditLog:output_type -> paladin.admin.v1.ListAuditLogResponse
-	8,  // 11: paladin.admin.v1.AuditLogService.GetAuditLogEntry:output_type -> paladin.admin.v1.AuditLogEntry
-	11, // 12: paladin.admin.v1.AuditLogService.ExportAuditLog:output_type -> paladin.admin.v1.Operation
-	10, // [10:13] is the sub-list for method output_type
-	7,  // [7:10] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	9,  // 4: paladin.admin.v1.ListAuditLogResponse.entries:type_name -> paladin.admin.v1.AuditLogEntry
+	10, // 5: paladin.admin.v1.ListAuditLogResponse.page:type_name -> paladin.common.v1.PageResponse
+	11, // 6: paladin.admin.v1.ListAuditLogResponse.facet_counts:type_name -> paladin.common.v1.FacetCount
+	12, // 7: paladin.admin.v1.ExportAuditLogResponse.generated_at:type_name -> google.protobuf.Timestamp
+	9,  // 8: paladin.admin.v1.ExportAuditLogResponse.entries:type_name -> paladin.admin.v1.AuditLogEntry
+	1,  // 9: paladin.admin.v1.AuditLogService.ListAuditLog:input_type -> paladin.admin.v1.ListAuditLogRequest
+	4,  // 10: paladin.admin.v1.AuditLogService.GetAuditLogEntry:input_type -> paladin.admin.v1.GetAuditLogEntryRequest
+	5,  // 11: paladin.admin.v1.AuditLogService.ExportAuditLog:input_type -> paladin.admin.v1.ExportAuditLogRequest
+	3,  // 12: paladin.admin.v1.AuditLogService.ListAuditLog:output_type -> paladin.admin.v1.ListAuditLogResponse
+	9,  // 13: paladin.admin.v1.AuditLogService.GetAuditLogEntry:output_type -> paladin.admin.v1.AuditLogEntry
+	6,  // 14: paladin.admin.v1.AuditLogService.ExportAuditLog:output_type -> paladin.admin.v1.ExportAuditLogResponse
+	12, // [12:15] is the sub-list for method output_type
+	9,  // [9:12] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_paladin_admin_v1_audit_service_proto_init() }
@@ -508,7 +569,6 @@ func file_paladin_admin_v1_audit_service_proto_init() {
 	if File_paladin_admin_v1_audit_service_proto != nil {
 		return
 	}
-	file_paladin_admin_v1_operation_service_proto_init()
 	file_paladin_admin_v1_types_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -516,7 +576,7 @@ func file_paladin_admin_v1_audit_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_paladin_admin_v1_audit_service_proto_rawDesc), len(file_paladin_admin_v1_audit_service_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   5,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

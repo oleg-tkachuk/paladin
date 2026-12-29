@@ -5,7 +5,6 @@ package audith
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -29,11 +28,17 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 )
 
-// exportRowCap bounds how many entries one ExportAuditLog call materialises.
-// Above this limit the Operation is returned with `truncated=true` so the
-// caller knows to narrow their filter or paginate manually. Tuned so a
-// well-formed export fits in well under the 10 MiB Connect body cap.
-const exportRowCap = 10_000
+// exportRowCap and exportByteCap bound what one ExportAuditLog call answers;
+// the export is truncated at whichever comes first. exportByteCap leaves room
+// under the planes' 16 MiB response limit for base64, which makes an entry's
+// JSON columns a third longer in a JSON answer.
+const (
+	exportRowCap  = 10_000
+	exportByteCap = 10 << 20
+)
+
+// exportEntryOverhead is what an entry's short columns count for.
+const exportEntryOverhead = 512
 
 // exportPageSize is how many entries an export reads from the store at a
 // time.
@@ -385,46 +390,18 @@ func (h *Handler) GetAuditLogEntry(ctx context.Context, id uuid.UUID) (*admindom
 	return &e, nil
 }
 
-// ExportAuditLogResult is the materialised payload returned by ExportAuditLog.
-// Embedded as JSON in Operation.response so the caller can consume it
-// without a follow-up GetOperation roundtrip.
+// ExportAuditLogResult is what ExportAuditLog read.
 type ExportAuditLogResult struct {
-	GeneratedAt time.Time             `json:"generated_at"`
-	Filter      string                `json:"filter,omitempty"`
-	Destination string                `json:"destination,omitempty"`
-	RowCount    int                   `json:"row_count"`
-	Truncated   bool                  `json:"truncated"`
-	Entries     []ExportAuditLogEntry `json:"entries"`
+	GeneratedAt time.Time
+	Truncated   bool
+	Entries     []admindomain.AuditEntry
 }
 
-// ExportAuditLogEntry is the export-shape of one AuditEntry. We project
-// before/after JSON as raw messages so a downstream JQ pipeline doesn't
-// have to re-decode escaped strings.
-type ExportAuditLogEntry struct {
-	EntryID       uuid.UUID       `json:"entry_id"`
-	At            time.Time       `json:"at"`
-	ActorSubject  string          `json:"actor_subject"`
-	ActorTenantID uuid.UUID       `json:"actor_tenant_id,omitempty"`
-	ActorAudience string          `json:"actor_audience"`
-	Action        string          `json:"action"`
-	ResourceName  string          `json:"resource_name"`
-	RequestID     string          `json:"request_id,omitempty"`
-	SourceIP      string          `json:"source_ip,omitempty"`
-	RelayedBy     string          `json:"relayed_by,omitempty"`
-	UserAgent     string          `json:"user_agent,omitempty"`
-	Request       json.RawMessage `json:"request,omitempty"`
-	ErrorMessage  string          `json:"error_message,omitempty"`
-}
-
-// ExportAuditLog materialises a synchronous JSON dump of audit entries
-// matching the filter. Used by SOC-2 / ISO-27001 audit prep workflows that
-// need a bounded, point-in-time snapshot. Streams are not used: a single
-// roundtrip with up to `exportRowCap` rows keeps the protocol simple.
-//
-// `destination` is currently advisory — recorded in the result envelope
-// for traceability but not acted upon. A future slice may persist the
-// dump to a Paladin bucket and return a presigned URL instead.
-func (h *Handler) ExportAuditLog(ctx context.Context, filter, destination string) (*ExportAuditLogResult, error) {
+// ExportAuditLog reads the audit entries matching the filter, newest first,
+// into one answer. Used by SOC-2 / ISO-27001 audit prep workflows that need a
+// bounded, point-in-time snapshot. Streams are not used: a single roundtrip
+// up to the caps keeps the protocol simple.
+func (h *Handler) ExportAuditLog(ctx context.Context, filter string) (*ExportAuditLogResult, error) {
 	caller, p, err := apiutil.CallerContext(ctx)
 	if err != nil {
 		return nil, err
@@ -444,19 +421,16 @@ func (h *Handler) ExportAuditLog(ctx context.Context, filter, destination string
 
 	out := &ExportAuditLogResult{
 		GeneratedAt: time.Now().UTC(),
-		Filter:      filter,
-		Destination: destination,
-		Entries:     make([]ExportAuditLogEntry, 0, exportInitialEntries),
+		Entries:     make([]admindomain.AuditEntry, 0, exportInitialEntries),
 	}
 	if err := h.collectExport(ctx, args, filter, prog, out); err != nil {
 		return nil, err
 	}
-	out.RowCount = len(out.Entries)
 	h.log.Info("audit log exported",
 		zap.String("op", opExport),
 		zap.String("actor_tenant_id", args.ActorTenantID.String()),
 		zap.String("actor", principalSubject(p)),
-		zap.Int("rows", out.RowCount),
+		zap.Int("rows", len(out.Entries)),
 		zap.Bool("truncated", out.Truncated))
 	return out, nil
 }
@@ -470,9 +444,10 @@ func principalSubject(p *auth.Principal) string {
 }
 
 // collectExport reads args page by page into out, keeping the entries prog
-// matches (all of them with no filter), until the log ends or out holds
-// exportRowCap entries, which marks it truncated.
+// matches (all of them with no filter), until the log ends or the next entry
+// would pass a cap, which marks it truncated.
 func (h *Handler) collectExport(ctx context.Context, args admindomain.ListAuditArgs, filter string, prog cel.Program, out *ExportAuditLogResult) error {
+	size := 0
 	for {
 		page, next, err := h.repo.List(ctx, args)
 		if err != nil {
@@ -486,11 +461,12 @@ func (h *Handler) collectExport(ctx context.Context, args admindomain.ListAuditA
 			if !keep {
 				continue
 			}
-			out.Entries = append(out.Entries, projectExportEntry(page[i]))
-			if len(out.Entries) >= exportRowCap {
+			size += exportEntrySize(&page[i])
+			if len(out.Entries) == exportRowCap || size > exportByteCap {
 				out.Truncated = true
 				return nil
 			}
+			out.Entries = append(out.Entries, page[i])
 		}
 		if next == "" {
 			return nil
@@ -499,30 +475,17 @@ func (h *Handler) collectExport(ctx context.Context, args admindomain.ListAuditA
 	}
 }
 
+// exportEntrySize is about what e takes in the answer.
+func exportEntrySize(e *admindomain.AuditEntry) int {
+	return exportEntryOverhead + len(e.RequestJSON) + len(e.StateBefore) + len(e.StateAfter) + len(e.ErrorMessage)
+}
+
 // exportMatch reports whether an export keeps e: every entry with no filter.
 func exportMatch(filter string, prog cel.Program, e admindomain.AuditEntry) (bool, error) {
 	if filter == "" {
 		return true, nil
 	}
 	return celpkg.Match(prog, auditEntryRow(e))
-}
-
-func projectExportEntry(e admindomain.AuditEntry) ExportAuditLogEntry {
-	return ExportAuditLogEntry{
-		EntryID:       e.EntryID,
-		At:            e.At.UTC(),
-		ActorSubject:  e.ActorSubject,
-		ActorTenantID: e.ActorTenantID,
-		ActorAudience: e.ActorAudience,
-		Action:        e.Action,
-		ResourceName:  e.ResourceName,
-		RequestID:     e.RequestID,
-		SourceIP:      e.SourceIP,
-		RelayedBy:     e.RelayedBy,
-		UserAgent:     e.UserAgent,
-		Request:       json.RawMessage(e.RequestJSON),
-		ErrorMessage:  e.ErrorMessage,
-	}
 }
 
 // auditOrder is the sort a request names, or InvalidArgument naming the

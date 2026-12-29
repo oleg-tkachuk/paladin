@@ -5,7 +5,7 @@ package paladin.admin.v1;
 option go_package = "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1";
 
 import "buf/validate/validate.proto";
-import "paladin/admin/v1/operation_service.proto";
+import "google/protobuf/timestamp.proto";
 import "paladin/admin/v1/types.proto";
 import "paladin/common/v1/facet.proto";
 import "paladin/common/v1/pagination.proto";
@@ -25,9 +25,10 @@ service AuditLogService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // ExportAuditLog emits entries to a sink (S3 object, webhook batch).
-  // Returns an Operation whose response contains the export location.
-  rpc ExportAuditLog(ExportAuditLogRequest) returns (Operation) {
+  // ExportAuditLog returns the matching entries in one answer, newest first,
+  // for a compliance snapshot: up to 10,000 of them, or 10 MiB, whichever comes
+  // first. ListAuditLog reads any number, page by page.
+  rpc ExportAuditLog(ExportAuditLogRequest) returns (ExportAuditLogResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 }
@@ -107,8 +108,18 @@ message GetAuditLogEntryRequest {
 }
 
 message ExportAuditLogRequest {
+  // CEL filter, as ListAuditLogRequest.filter. Empty exports every entry the
+  // caller may read.
   string filter = 1 [(buf.validate.field).string.max_bytes = 16384];
-  // "object_name" of the destination object inside a Paladin bucket, OR an
-  // EventSubscription resource name to fan-out to.
-  string destination = 2 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
+  reserved 2;
+  reserved "destination";
+}
+
+message ExportAuditLogResponse {
+  // When the export was read.
+  google.protobuf.Timestamp generated_at = 1;
+  // truncated is set when the export stopped at its limit with entries left.
+  // Narrow filter, for example by time, to read the rest.
+  bool truncated = 2;
+  repeated AuditLogEntry entries = 3;
 }
