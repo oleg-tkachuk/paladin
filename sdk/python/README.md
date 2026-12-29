@@ -767,7 +767,7 @@ they no longer match the contract.
 | Python | 3.14–3.15 | `requires-python`; each is tested |
 | `biscuit` extra | Python 3.14–3.15 | `biscuit-python` 0.5 ships wheels for these; a newer Python builds it from source, with Rust |
 | `protobuf` | `>=6.33.5,<8` | the stubs' gencode version is the floor; 6.x and 7.x are tested |
-| `connectrpc` | `>=0.13,<0.14` | pre-1.0: a minor may change the API the generated clients call |
+| `connectrpc` | `>=0.14,<0.15` | pre-1.0: a minor may change the API the generated clients call |
 | `protobuf-py` | `>=0.7,<0.8` | connectrpc's runtime; pre-1.0, so the range stops at the next minor |
 | `googleapis-common-protos` | `>=1.75.5,<2` | the first release that accepts protobuf 7 |
 
