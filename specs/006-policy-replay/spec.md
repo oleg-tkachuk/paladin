@@ -86,9 +86,10 @@ all of it were exact.
 
 ## User stories
 
-1. A tenant admin narrows `GetObject` to one role, runs a replay, and sees
-   that a service account downloading from `exports` every night would be
-   denied. They add a permit for it before saving.
+1. A tenant admin narrows `GetObject` and `PresignGet`, the action a download
+   URL is checked as, to one role, runs a replay, and sees that a service
+   account downloading from `exports` every night would be denied. They add a
+   permit for it before saving.
 2. A policy author adds a `forbid` on objects tagged `classified` and sees the
    users it affects, with example objects.
 3. An author loosens a policy and sees which refused calls would now succeed,
