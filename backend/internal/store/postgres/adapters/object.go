@@ -245,18 +245,11 @@ func (r *ObjectRepo) FindByPath(ctx context.Context, tenantID uuid.UUID, collect
 	return objectFromSQLC(row.Object, row.CollectionName), nil
 }
 
-func (r *ObjectRepo) UpdateMetadata(ctx context.Context, args objecth.UpdateMetadataArgs) (objecth.Object, error) {
-	return r.updateMetadata(ctx, r.q, args)
-}
-
-// UpdateMetadataTx runs UpdateMetadata on the caller's transaction so the
-// handler can write the paladin.object.updated outbox rows atomically with the
-// row update — closing the dual-write crash window (ADR-0003).
+// UpdateMetadataTx updates the object's metadata on the caller's transaction,
+// so the caller can write the paladin.object.updated outbox rows atomically
+// with the row update — closing the dual-write crash window (ADR-0003).
 func (r *ObjectRepo) UpdateMetadataTx(ctx context.Context, tx pgx.Tx, args objecth.UpdateMetadataArgs) (objecth.Object, error) {
-	return r.updateMetadata(ctx, r.q.WithTx(tx), args)
-}
-
-func (r *ObjectRepo) updateMetadata(ctx context.Context, q *sqlc.Queries, args objecth.UpdateMetadataArgs) (objecth.Object, error) {
+	q := r.q.WithTx(tx)
 	var metadata, tags []byte
 	var extRef *string
 	for _, field := range args.UpdatedFields {

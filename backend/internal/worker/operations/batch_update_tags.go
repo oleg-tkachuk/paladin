@@ -7,22 +7,25 @@ import (
 	"fmt"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
 	"go.uber.org/zap"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/batchh"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/operationh"
+	"github.com/oleg-tkachuk/paladin/backend/internal/eventtype"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
+	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
 )
 
 // BatchUpdateTagsExecutor implements the BatchUpdateTags operation type.
 //
 // Reads JSON-encoded batch.BatchUpdateTagsArgs from operation.Metadata,
 // iterates ObjectIDs, replaces the tag map on each via the object
-// repository's UpdateMetadata seam (UpdatedFields=["tags"]).
+// repository's UpdateMetadataTx seam (UpdatedFields=["tags"]).
 //
-// Resource-version semantics: per-object UpdateMetadata uses the row's
+// Resource-version semantics: per-object UpdateMetadataTx uses the row's
 // CURRENT ResourceVersion. A concurrent UPDATE in flight surfaces as
 // ErrVersionMismatch on that row, which is read again and tried again, up to
 // conflictAttempts times, so a merge applies to what the row holds then; one
@@ -40,6 +43,10 @@ import (
 // to touch — the opposite of what the request said it would do.
 type BatchUpdateTagsExecutor struct {
 	Objects objecth.Repository
+
+	// Events records paladin.object.updated for each object written, on the
+	// write. nil announces nothing.
+	Events worker.EventProducer
 
 	// Logger records how the batch ended. Optional. Tags need no
 	// already-applied check: writing the same tags again is the same result.
@@ -81,7 +88,7 @@ func (e *BatchUpdateTagsExecutor) Execute(ctx context.Context, op operationh.Ope
 	resp := BatchUpdateTagsResponse{BatchCounts: BatchCounts{Total: len(args.ObjectIDs)}}
 
 	// One batched read supplies each row's ResourceVersion for the OCC
-	// check in UpdateMetadata; per-id not-found reporting is preserved.
+	// check in UpdateMetadataTx; per-id not-found reporting is preserved.
 	byID, err := findByIDs(ctx, e.Objects, args.TenantID, args.Collection, args.ObjectIDs)
 	if err != nil {
 		return nil, fmt.Errorf("batch lookup: %w", err)
@@ -94,7 +101,7 @@ func (e *BatchUpdateTagsExecutor) Execute(ctx context.Context, op operationh.Ope
 		ReportProgress(ctx, i, resp.Total)
 
 		obj, found := byID[objectID]
-		uerr := e.updateOne(ctx, args, obj, found)
+		uerr := e.updateOne(ctx, op, args, obj, found)
 		// A version conflict is the object changed between the read and the
 		// write: a fresh read merges the tags into what it holds now.
 		for attempt := 1; isVersionConflict(uerr) && attempt < conflictAttempts; attempt++ {
@@ -103,7 +110,7 @@ func (e *BatchUpdateTagsExecutor) Execute(ctx context.Context, op operationh.Ope
 				return nil, fmt.Errorf("batch lookup: %w", err)
 			}
 			obj, found = fresh[objectID]
-			uerr = e.updateOne(ctx, args, obj, found)
+			uerr = e.updateOne(ctx, op, args, obj, found)
 		}
 		if uerr != nil {
 			resp.Failed++
@@ -126,7 +133,7 @@ func (e *BatchUpdateTagsExecutor) Execute(ctx context.Context, op operationh.Ope
 }
 
 // updateOne writes one object's tags, or says why not.
-func (e *BatchUpdateTagsExecutor) updateOne(ctx context.Context, args batchh.BatchUpdateTagsArgs, obj objecth.Object, found bool) error {
+func (e *BatchUpdateTagsExecutor) updateOne(ctx context.Context, op operationh.Operation, args batchh.BatchUpdateTagsArgs, obj objecth.Object, found bool) error {
 	if !found {
 		return errObjectNotFound
 	}
@@ -135,14 +142,27 @@ func (e *BatchUpdateTagsExecutor) updateOne(ctx context.Context, args batchh.Bat
 	if obj.State != statemachine.StateAvailable {
 		return objecth.MetadataUpdateRefusal(obj.State)
 	}
-	_, err := e.Objects.UpdateMetadata(ctx, objecth.UpdateMetadataArgs{
-		TenantID:        args.TenantID,
-		ObjectID:        obj.ObjectID,
-		ResourceVersion: obj.ResourceVersion,
-		UpdatedFields:   []string{"tags"},
-		Tags:            resolveTags(obj.Tags, args.Tags, args.Replace),
+	updated := []string{objecth.FieldTags}
+	announce := worker.AnnounceObject(e.Events, eventtype.ObjectUpdated, worker.ObjectAnnouncement{
+		ObjectID: obj.ObjectID,
+		Actor:    op.InitiatorSubject,
+		Extra:    map[string]any{eventtype.PayloadUpdatedFields: updated},
 	})
-	return err
+	return e.Objects.RunInTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		if _, err := e.Objects.UpdateMetadataTx(ctx, tx, objecth.UpdateMetadataArgs{
+			TenantID:        args.TenantID,
+			ObjectID:        obj.ObjectID,
+			ResourceVersion: obj.ResourceVersion,
+			UpdatedFields:   updated,
+			Tags:            resolveTags(obj.Tags, args.Tags, args.Replace),
+		}); err != nil {
+			return err
+		}
+		if announce == nil {
+			return nil
+		}
+		return announce(ctx, tx)
+	})
 }
 
 // resolveTags computes the tag map to write for one object.

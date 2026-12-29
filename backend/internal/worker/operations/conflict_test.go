@@ -5,6 +5,8 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/batchh"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
@@ -17,7 +19,7 @@ type rereadRepo struct {
 	objecth.Repository
 	reads [][]objecth.Object
 	calls int
-	// updConflicts is how many UpdateMetadata calls conflict before one
+	// updConflicts is how many UpdateMetadataTx calls conflict before one
 	// succeeds; updArgs records each.
 	updConflicts int
 	updArgs      []objecth.UpdateMetadataArgs
@@ -34,12 +36,17 @@ func (r *rereadRepo) FindByIDs(context.Context, uuid.UUID, []uuid.UUID) ([]objec
 	return r.reads[i], nil
 }
 
-func (r *rereadRepo) UpdateMetadata(_ context.Context, args objecth.UpdateMetadataArgs) (objecth.Object, error) {
+func (r *rereadRepo) UpdateMetadataTx(_ context.Context, _ pgx.Tx, args objecth.UpdateMetadataArgs) (objecth.Object, error) {
 	r.updArgs = append(r.updArgs, args)
 	if len(r.updArgs) <= r.updConflicts {
 		return objecth.Object{}, objecth.ErrVersionMismatch
 	}
 	return objecth.Object{ObjectID: args.ObjectID}, nil
+}
+
+// RunInTx runs fn on no transaction: the fakes write nothing on it.
+func (*rereadRepo) RunInTx(ctx context.Context, fn func(context.Context, pgx.Tx) error) error {
+	return fn(ctx, nil)
 }
 
 // conflictingTransitions conflicts the first conflicts SoftDeletes of an
@@ -50,7 +57,7 @@ type conflictingTransitions struct {
 	versions  []int64
 }
 
-func (f *conflictingTransitions) SoftDelete(_ context.Context, _ uuid.UUID, rv int64) error {
+func (f *conflictingTransitions) SoftDeleteInTx(_ context.Context, _ uuid.UUID, rv int64, _ func(context.Context, pgx.Tx) error) error {
 	f.versions = append(f.versions, rv)
 	if len(f.versions) <= f.conflicts {
 		return statemachine.ErrConflict

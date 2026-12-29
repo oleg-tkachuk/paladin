@@ -433,6 +433,9 @@ func BuildBackgroundJobs(deps *SharedDeps) []BackgroundJob {
 		// that produced the ids.
 		appQ := sqlc.New(deps.Pool)
 		appObjects := adapters.NewObjectRepo(appQ, deps.Pool)
+		// Each object a batch changes is announced on its own transaction, as
+		// the single-object RPCs announce theirs.
+		batchEvents := worker.NewEventRecorder(l.Named("batch-events"))
 		executors := map[string]operations.Executor{
 			batchh.OpBatchDelete: &operations.BatchDeleteExecutor{
 				Objects:     deps.Repos.Object,
@@ -448,6 +451,7 @@ func BuildBackgroundJobs(deps *SharedDeps) []BackgroundJob {
 				// against the RPC path.
 				Permanent: newPermanentDeleter(deps, appQ, deps.Pool, deps.SM, l),
 				Erasures:  appObjects,
+				Events:    batchEvents,
 				Logger:    l.Named("batch-delete"),
 			},
 			batchh.OpBatchCopy: &operations.BatchCopyExecutor{
@@ -461,16 +465,18 @@ func BuildBackgroundJobs(deps *SharedDeps) []BackgroundJob {
 				Limits:      cfg.Limits.UploadLimits(),
 				Pending:     appObjects,
 				Operations:  adapters.NewOperationRepo(appQ, deps.Pool),
-				Events:      worker.NewEventRecorder(l.Named("batch-copy-events")),
+				Events:      batchEvents,
 				Logger:      l.Named("batch-copy"),
 			},
 			batchh.OpBatchUpdateTags: &operations.BatchUpdateTagsExecutor{
 				Objects: deps.Repos.Object,
+				Events:  batchEvents,
 				Logger:  l.Named("batch-update-tags"),
 			},
 			batchh.OpBatchRestoreObjects: &operations.BatchRestoreExecutor{
 				Objects:     deps.Repos.Object,
 				Transitions: deps.SM,
+				Events:      batchEvents,
 				Logger:      l.Named("batch-restore"),
 			},
 		}

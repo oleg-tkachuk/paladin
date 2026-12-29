@@ -301,9 +301,8 @@ type Repository interface {
 	// executors don't issue one FindByName round-trip per id.
 	FindByIDs(ctx context.Context, tenantID uuid.UUID, ids []uuid.UUID) ([]Object, error)
 	FindByPath(ctx context.Context, tenantID uuid.UUID, collection, key string) (Object, error)
-	UpdateMetadata(ctx context.Context, args UpdateMetadataArgs) (Object, error)
-	// UpdateMetadataTx runs UpdateMetadata on tx so the handler can write
-	// the paladin.object.updated outbox rows atomically with the row update
+	// UpdateMetadataTx writes the metadata on tx so the caller can write the
+	// paladin.object.updated outbox rows atomically with the row update
 	// (ADR-0003). RunInTx supplies the tx.
 	UpdateMetadataTx(ctx context.Context, tx pgx.Tx, args UpdateMetadataArgs) (Object, error)
 	ListObjects(ctx context.Context, args ListObjectsArgs) ([]Object, string, error)
@@ -684,7 +683,7 @@ const (
 	payloadSizeBytes        = eventtype.PayloadSizeBytes
 	payloadETag             = eventtype.PayloadETag
 	payloadContentType      = eventtype.PayloadContentType
-	payloadUpdatedFields    = "updated_fields"
+	payloadUpdatedFields    = eventtype.PayloadUpdatedFields
 	payloadMode             = eventtype.PayloadMode
 	payloadBypassGovernance = "bypass_governance"
 	payloadBackendID        = eventtype.PayloadBackendID

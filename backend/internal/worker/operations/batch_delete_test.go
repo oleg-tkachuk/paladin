@@ -77,12 +77,12 @@ func newFakeTransitions() *fakeTransitions {
 	}
 }
 
-func (f *fakeTransitions) SoftDelete(_ context.Context, id uuid.UUID, rv int64) error {
+func (f *fakeTransitions) SoftDeleteInTx(_ context.Context, id uuid.UUID, rv int64, _ func(context.Context, pgx.Tx) error) error {
 	f.softArgs[id] = rv
 	return f.softErrs[id]
 }
 
-func (f *fakeTransitions) Restore(_ context.Context, id uuid.UUID) error {
+func (f *fakeTransitions) RestoreInTx(_ context.Context, id uuid.UUID, _ func(context.Context, pgx.Tx) error) error {
 	f.restored[id] = true
 	return f.restErrs[id]
 }
@@ -482,12 +482,17 @@ type tagRepo struct {
 	updArgs []objecth.UpdateMetadataArgs
 }
 
-func (r *tagRepo) UpdateMetadata(_ context.Context, args objecth.UpdateMetadataArgs) (objecth.Object, error) {
+func (r *tagRepo) UpdateMetadataTx(_ context.Context, _ pgx.Tx, args objecth.UpdateMetadataArgs) (objecth.Object, error) {
 	r.updArgs = append(r.updArgs, args)
 	if err := r.updErrs[args.ObjectID]; err != nil {
 		return objecth.Object{}, err
 	}
 	return objecth.Object{ObjectID: args.ObjectID}, nil
+}
+
+// RunInTx runs fn on no transaction: the fakes write nothing on it.
+func (*tagRepo) RunInTx(ctx context.Context, fn func(context.Context, pgx.Tx) error) error {
+	return fn(ctx, nil)
 }
 
 func decodeTagsResp(t *testing.T, body []byte) BatchUpdateTagsResponse {

@@ -326,7 +326,7 @@ const objectResourceNameFormat = "storageBackends/%s/buckets/%s/tenants/%s/colle
 // records, announces nothing, which keeps the event exactly once across the
 // producers. nil when no producer is wired.
 func (r *ReconcilerV2) announceUploaded(objectID uuid.UUID) func(ctx context.Context, tx pgx.Tx) error {
-	return AnnounceUploaded(r.cfg.Events, UploadAnnouncement{
+	return AnnounceUploaded(r.cfg.Events, ObjectAnnouncement{
 		ObjectID: objectID,
 		Extra:    map[string]any{eventtype.PayloadSource: string(statemachine.SourceReconciler)},
 	})
