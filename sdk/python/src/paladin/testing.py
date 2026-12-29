@@ -1449,12 +1449,12 @@ class _CapabilityService(CapabilityServiceSync):
             ids = [*fake._capabilities]
             if descending:
                 ids.reverse()
-            if request.page_token:
-                after = request.page_token.removeprefix(prefix)
-                if after == request.page_token or after not in fake._capabilities:
+            if request.page.page_token:
+                after = request.page.page_token.removeprefix(prefix)
+                if after == request.page.page_token or after not in fake._capabilities:
                     raise _with_reason(
                         Code.INVALID_ARGUMENT,
-                        f"invalid request: record list cursor {json.dumps(request.page_token)}",
+                        f"invalid request: record list cursor {json.dumps(request.page.page_token)}",
                     )
                 ids = ids[ids.index(after) + 1 :]
             listed: list[capability_service_pb2.Capability] = []
@@ -1475,10 +1475,12 @@ class _CapabilityService(CapabilityServiceSync):
                 out.CopyFrom(record.msg)
                 out.disposition = disposition
                 listed.append(out)
-        limit = min(request.page_size or DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT)
-        response = capability_service_pb2.ListCapabilitiesResponse(capabilities=listed[:limit])
+        limit = min(request.page.page_size or DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT)
+        response = capability_service_pb2.ListCapabilitiesResponse(
+            capabilities=listed[:limit], page=pagination_pb2.PageResponse()
+        )
         if len(listed) > limit:
-            response.next_page_token = prefix + listed[limit - 1].id
+            response.page.next_page_token = prefix + listed[limit - 1].id
         if request.include_leases:
             with fake._lock:
                 response.leases.extend(

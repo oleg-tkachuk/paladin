@@ -3,6 +3,7 @@ package paladintest_test
 import (
 	"context"
 	"errors"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	"strings"
 	"testing"
 	"time"
@@ -360,12 +361,12 @@ func TestListBySession(t *testing.T) {
 	if err != nil || len(resp.GetCapabilities()) != 0 {
 		t.Errorf("by session = %v, %v; want none", resp.GetCapabilities(), err)
 	}
-	first, err := admin.ListCapabilities(ctx, &adminv1.ListCapabilitiesRequest{TenantId: srv.Tenant(), PageSize: 1})
-	if err != nil || first.GetNextPageToken() == "" {
-		t.Fatalf("first page: %v, next %q", err, first.GetNextPageToken())
+	first, err := admin.ListCapabilities(ctx, &adminv1.ListCapabilitiesRequest{TenantId: srv.Tenant(), Page: &commonv1.PageRequest{PageSize: 1}})
+	if err != nil || first.GetPage().GetNextPageToken() == "" {
+		t.Fatalf("first page: %v, next %q", err, first.GetPage().GetNextPageToken())
 	}
 	_, err = admin.ListCapabilities(ctx, &adminv1.ListCapabilitiesRequest{
-		TenantId: srv.Tenant(), Session: "session-1", PageToken: first.GetNextPageToken(),
+		TenantId: srv.Tenant(), Session: "session-1", Page: &commonv1.PageRequest{PageToken: first.GetPage().GetNextPageToken()},
 	})
 	if !errors.Is(err, paladin.ErrInvalidArgument) {
 		t.Errorf("another listing's cursor: %v, want InvalidArgument", err)
@@ -395,15 +396,15 @@ func TestListRefusesACursorOfAnotherTenant(t *testing.T) {
 	for range 2 {
 		issue(t, admin, issueRequest(srv, paladin.OpGet))
 	}
-	first, err := admin.ListCapabilities(ctx, &adminv1.ListCapabilitiesRequest{TenantId: srv.Tenant(), PageSize: 1})
-	if err != nil || first.GetNextPageToken() == "" {
-		t.Fatalf("first page: %v, next %q", err, first.GetNextPageToken())
+	first, err := admin.ListCapabilities(ctx, &adminv1.ListCapabilitiesRequest{TenantId: srv.Tenant(), Page: &commonv1.PageRequest{PageSize: 1}})
+	if err != nil || first.GetPage().GetNextPageToken() == "" {
+		t.Fatalf("first page: %v, next %q", err, first.GetPage().GetNextPageToken())
 	}
-	_, err = admin.ListCapabilities(ctx, &adminv1.ListCapabilitiesRequest{TenantId: uuid.New().String(), PageToken: first.GetNextPageToken()})
+	_, err = admin.ListCapabilities(ctx, &adminv1.ListCapabilitiesRequest{TenantId: uuid.New().String(), Page: &commonv1.PageRequest{PageToken: first.GetPage().GetNextPageToken()}})
 	if !errors.Is(err, paladin.ErrInvalidArgument) {
 		t.Errorf("another tenant's cursor: %v, want InvalidArgument", err)
 	}
-	if _, err := admin.ListCapabilities(ctx, &adminv1.ListCapabilitiesRequest{TenantId: srv.Tenant(), PageToken: first.GetNextPageToken()}); err != nil {
+	if _, err := admin.ListCapabilities(ctx, &adminv1.ListCapabilitiesRequest{TenantId: srv.Tenant(), Page: &commonv1.PageRequest{PageToken: first.GetPage().GetNextPageToken()}}); err != nil {
 		t.Errorf("its own tenant's cursor: %v", err)
 	}
 }

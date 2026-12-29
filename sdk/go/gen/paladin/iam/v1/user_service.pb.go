@@ -1069,12 +1069,11 @@ type ListUserCapabilitiesRequest struct {
 	// The user whose capabilities to list.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// states lists the capabilities in any of these; empty, the active ones.
-	States    []UserCapability_State `protobuf:"varint,2,rep,packed,name=states,proto3,enum=paladin.iam.v1.UserCapability_State" json:"states,omitempty"`
-	PageSize  int32                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	PageToken string                 `protobuf:"bytes,4,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	States []UserCapability_State `protobuf:"varint,2,rep,packed,name=states,proto3,enum=paladin.iam.v1.UserCapability_State" json:"states,omitempty"`
 	// grant_id lists only those exchanged under that OAuth grant: what
 	// revoking it revokes. Empty, every grant's.
-	GrantId       string `protobuf:"bytes,5,opt,name=grant_id,json=grantId,proto3" json:"grant_id,omitempty"`
+	GrantId       string          `protobuf:"bytes,5,opt,name=grant_id,json=grantId,proto3" json:"grant_id,omitempty"`
+	Page          *v1.PageRequest `protobuf:"bytes,6,opt,name=page,proto3" json:"page,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1123,20 +1122,6 @@ func (x *ListUserCapabilitiesRequest) GetStates() []UserCapability_State {
 	return nil
 }
 
-func (x *ListUserCapabilitiesRequest) GetPageSize() int32 {
-	if x != nil {
-		return x.PageSize
-	}
-	return 0
-}
-
-func (x *ListUserCapabilitiesRequest) GetPageToken() string {
-	if x != nil {
-		return x.PageToken
-	}
-	return ""
-}
-
 func (x *ListUserCapabilitiesRequest) GetGrantId() string {
 	if x != nil {
 		return x.GrantId
@@ -1144,11 +1129,18 @@ func (x *ListUserCapabilitiesRequest) GetGrantId() string {
 	return ""
 }
 
+func (x *ListUserCapabilitiesRequest) GetPage() *v1.PageRequest {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
 type ListUserCapabilitiesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// capabilities are newest first.
 	Capabilities  []*UserCapability `protobuf:"bytes,1,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
-	NextPageToken string            `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	Page          *v1.PageResponse  `protobuf:"bytes,3,opt,name=page,proto3" json:"page,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1190,11 +1182,11 @@ func (x *ListUserCapabilitiesResponse) GetCapabilities() []*UserCapability {
 	return nil
 }
 
-func (x *ListUserCapabilitiesResponse) GetNextPageToken() string {
+func (x *ListUserCapabilitiesResponse) GetPage() *v1.PageResponse {
 	if x != nil {
-		return x.NextPageToken
+		return x.Page
 	}
-	return ""
+	return nil
 }
 
 // UserCapability is a capability acting on a user's behalf, as the user sees
@@ -1414,18 +1406,17 @@ const file_paladin_iam_v1_user_service_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x12#\n" +
 	"\bgrant_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\agrantId\"\x1a\n" +
-	"\x18RevokeOAuthGrantResponse\"\x85\x02\n" +
+	"\x18RevokeOAuthGrantResponse\"\x8d\x02\n" +
 	"\x1bListUserCapabilitiesRequest\x12\x1e\n" +
 	"\x04name\x18\x01 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x12O\n" +
-	"\x06states\x18\x02 \x03(\x0e2$.paladin.iam.v1.UserCapability.StateB\x11\xbaH\x0e\x92\x01\v\x10d\"\a\x82\x01\x04\x10\x01 \x00R\x06states\x12$\n" +
-	"\tpage_size\x18\x03 \x01(\x05B\a\xbaH\x04\x1a\x02(\x00R\bpageSize\x12'\n" +
-	"\n" +
-	"page_token\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\x80@R\tpageToken\x12&\n" +
-	"\bgrant_id\x18\x05 \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\xb0\x01\x01R\agrantId\"\x8a\x01\n" +
+	"\x06states\x18\x02 \x03(\x0e2$.paladin.iam.v1.UserCapability.StateB\x11\xbaH\x0e\x92\x01\v\x10d\"\a\x82\x01\x04\x10\x01 \x00R\x06states\x12&\n" +
+	"\bgrant_id\x18\x05 \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\xb0\x01\x01R\agrantId\x122\n" +
+	"\x04page\x18\x06 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04pageJ\x04\b\x03\x10\x04J\x04\b\x04\x10\x05R\tpage_sizeR\n" +
+	"page_token\"\xae\x01\n" +
 	"\x1cListUserCapabilitiesResponse\x12B\n" +
-	"\fcapabilities\x18\x01 \x03(\v2\x1e.paladin.iam.v1.UserCapabilityR\fcapabilities\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xd8\x04\n" +
+	"\fcapabilities\x18\x01 \x03(\v2\x1e.paladin.iam.v1.UserCapabilityR\fcapabilities\x123\n" +
+	"\x04page\x18\x03 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04pageJ\x04\b\x02\x10\x03R\x0fnext_page_token\"\xd8\x04\n" +
 	"\x0eUserCapability\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x03R\x02id\x12 \n" +
 	"\tclient_id\x18\x02 \x01(\tB\x03\xe0A\x03R\bclientId\x12\x1e\n" +
@@ -1521,38 +1512,40 @@ var file_paladin_iam_v1_user_service_proto_depIdxs = []int32{
 	26, // 10: paladin.iam.v1.OAuthGrant.expires_at:type_name -> google.protobuf.Timestamp
 	0,  // 11: paladin.iam.v1.OAuthGrant.state:type_name -> paladin.iam.v1.OAuthGrant.State
 	1,  // 12: paladin.iam.v1.ListUserCapabilitiesRequest.states:type_name -> paladin.iam.v1.UserCapability.State
-	20, // 13: paladin.iam.v1.ListUserCapabilitiesResponse.capabilities:type_name -> paladin.iam.v1.UserCapability
-	26, // 14: paladin.iam.v1.UserCapability.issued_at:type_name -> google.protobuf.Timestamp
-	26, // 15: paladin.iam.v1.UserCapability.expires_at:type_name -> google.protobuf.Timestamp
-	1,  // 16: paladin.iam.v1.UserCapability.state:type_name -> paladin.iam.v1.UserCapability.State
-	26, // 17: paladin.iam.v1.UserCapability.revoked_at:type_name -> google.protobuf.Timestamp
-	2,  // 18: paladin.iam.v1.UserService.CreateUser:input_type -> paladin.iam.v1.CreateUserRequest
-	3,  // 19: paladin.iam.v1.UserService.GetUser:input_type -> paladin.iam.v1.GetUserRequest
-	4,  // 20: paladin.iam.v1.UserService.UpdateUser:input_type -> paladin.iam.v1.UpdateUserRequest
-	5,  // 21: paladin.iam.v1.UserService.DeleteUser:input_type -> paladin.iam.v1.DeleteUserRequest
-	7,  // 22: paladin.iam.v1.UserService.ListUsers:input_type -> paladin.iam.v1.ListUsersRequest
-	9,  // 23: paladin.iam.v1.UserService.GrantScopes:input_type -> paladin.iam.v1.GrantScopesRequest
-	10, // 24: paladin.iam.v1.UserService.RevokeScopes:input_type -> paladin.iam.v1.RevokeScopesRequest
-	11, // 25: paladin.iam.v1.UserService.ResetPassword:input_type -> paladin.iam.v1.ResetPasswordRequest
-	13, // 26: paladin.iam.v1.UserService.ListOAuthGrants:input_type -> paladin.iam.v1.ListOAuthGrantsRequest
-	16, // 27: paladin.iam.v1.UserService.RevokeOAuthGrant:input_type -> paladin.iam.v1.RevokeOAuthGrantRequest
-	18, // 28: paladin.iam.v1.UserService.ListUserCapabilities:input_type -> paladin.iam.v1.ListUserCapabilitiesRequest
-	24, // 29: paladin.iam.v1.UserService.CreateUser:output_type -> paladin.iam.v1.User
-	24, // 30: paladin.iam.v1.UserService.GetUser:output_type -> paladin.iam.v1.User
-	24, // 31: paladin.iam.v1.UserService.UpdateUser:output_type -> paladin.iam.v1.User
-	6,  // 32: paladin.iam.v1.UserService.DeleteUser:output_type -> paladin.iam.v1.DeleteUserResponse
-	8,  // 33: paladin.iam.v1.UserService.ListUsers:output_type -> paladin.iam.v1.ListUsersResponse
-	24, // 34: paladin.iam.v1.UserService.GrantScopes:output_type -> paladin.iam.v1.User
-	24, // 35: paladin.iam.v1.UserService.RevokeScopes:output_type -> paladin.iam.v1.User
-	12, // 36: paladin.iam.v1.UserService.ResetPassword:output_type -> paladin.iam.v1.ResetPasswordResponse
-	14, // 37: paladin.iam.v1.UserService.ListOAuthGrants:output_type -> paladin.iam.v1.ListOAuthGrantsResponse
-	17, // 38: paladin.iam.v1.UserService.RevokeOAuthGrant:output_type -> paladin.iam.v1.RevokeOAuthGrantResponse
-	19, // 39: paladin.iam.v1.UserService.ListUserCapabilities:output_type -> paladin.iam.v1.ListUserCapabilitiesResponse
-	29, // [29:40] is the sub-list for method output_type
-	18, // [18:29] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	23, // 13: paladin.iam.v1.ListUserCapabilitiesRequest.page:type_name -> paladin.common.v1.PageRequest
+	20, // 14: paladin.iam.v1.ListUserCapabilitiesResponse.capabilities:type_name -> paladin.iam.v1.UserCapability
+	25, // 15: paladin.iam.v1.ListUserCapabilitiesResponse.page:type_name -> paladin.common.v1.PageResponse
+	26, // 16: paladin.iam.v1.UserCapability.issued_at:type_name -> google.protobuf.Timestamp
+	26, // 17: paladin.iam.v1.UserCapability.expires_at:type_name -> google.protobuf.Timestamp
+	1,  // 18: paladin.iam.v1.UserCapability.state:type_name -> paladin.iam.v1.UserCapability.State
+	26, // 19: paladin.iam.v1.UserCapability.revoked_at:type_name -> google.protobuf.Timestamp
+	2,  // 20: paladin.iam.v1.UserService.CreateUser:input_type -> paladin.iam.v1.CreateUserRequest
+	3,  // 21: paladin.iam.v1.UserService.GetUser:input_type -> paladin.iam.v1.GetUserRequest
+	4,  // 22: paladin.iam.v1.UserService.UpdateUser:input_type -> paladin.iam.v1.UpdateUserRequest
+	5,  // 23: paladin.iam.v1.UserService.DeleteUser:input_type -> paladin.iam.v1.DeleteUserRequest
+	7,  // 24: paladin.iam.v1.UserService.ListUsers:input_type -> paladin.iam.v1.ListUsersRequest
+	9,  // 25: paladin.iam.v1.UserService.GrantScopes:input_type -> paladin.iam.v1.GrantScopesRequest
+	10, // 26: paladin.iam.v1.UserService.RevokeScopes:input_type -> paladin.iam.v1.RevokeScopesRequest
+	11, // 27: paladin.iam.v1.UserService.ResetPassword:input_type -> paladin.iam.v1.ResetPasswordRequest
+	13, // 28: paladin.iam.v1.UserService.ListOAuthGrants:input_type -> paladin.iam.v1.ListOAuthGrantsRequest
+	16, // 29: paladin.iam.v1.UserService.RevokeOAuthGrant:input_type -> paladin.iam.v1.RevokeOAuthGrantRequest
+	18, // 30: paladin.iam.v1.UserService.ListUserCapabilities:input_type -> paladin.iam.v1.ListUserCapabilitiesRequest
+	24, // 31: paladin.iam.v1.UserService.CreateUser:output_type -> paladin.iam.v1.User
+	24, // 32: paladin.iam.v1.UserService.GetUser:output_type -> paladin.iam.v1.User
+	24, // 33: paladin.iam.v1.UserService.UpdateUser:output_type -> paladin.iam.v1.User
+	6,  // 34: paladin.iam.v1.UserService.DeleteUser:output_type -> paladin.iam.v1.DeleteUserResponse
+	8,  // 35: paladin.iam.v1.UserService.ListUsers:output_type -> paladin.iam.v1.ListUsersResponse
+	24, // 36: paladin.iam.v1.UserService.GrantScopes:output_type -> paladin.iam.v1.User
+	24, // 37: paladin.iam.v1.UserService.RevokeScopes:output_type -> paladin.iam.v1.User
+	12, // 38: paladin.iam.v1.UserService.ResetPassword:output_type -> paladin.iam.v1.ResetPasswordResponse
+	14, // 39: paladin.iam.v1.UserService.ListOAuthGrants:output_type -> paladin.iam.v1.ListOAuthGrantsResponse
+	17, // 40: paladin.iam.v1.UserService.RevokeOAuthGrant:output_type -> paladin.iam.v1.RevokeOAuthGrantResponse
+	19, // 41: paladin.iam.v1.UserService.ListUserCapabilities:output_type -> paladin.iam.v1.ListUserCapabilitiesResponse
+	31, // [31:42] is the sub-list for method output_type
+	20, // [20:31] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_paladin_iam_v1_user_service_proto_init() }

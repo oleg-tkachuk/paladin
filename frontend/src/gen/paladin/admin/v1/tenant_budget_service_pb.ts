@@ -20,6 +20,8 @@ import type { Money } from "../../../google/type/money_pb";
 import { file_google_type_money } from "../../../google/type/money_pb";
 import type { UnlimitedBudget } from "./types_pb";
 import { file_paladin_admin_v1_types } from "./types_pb";
+import type { PageRequest, PageResponse } from "../../common/v1/pagination_pb";
+import { file_paladin_common_v1_pagination } from "../../common/v1/pagination_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
@@ -28,13 +30,14 @@ import type { Message } from "@bufbuild/protobuf";
 export const file_paladin_admin_v1_tenant_budget_service: GenFile =
   /*@__PURE__*/
   fileDesc(
-    "CixwYWxhZGluL2FkbWluL3YxL3RlbmFudF9idWRnZXRfc2VydmljZS5wcm90bxIQcGFsYWRpbi5hZG1pbi52MSKpBAoMVGVuYW50QnVkZ2V0EhsKCXRlbmFudF9pZBgBIAEoCUIIukgFcgOwAQESGAoQcmVzb3VyY2VfdmVyc2lvbhgIIAEoCRI1CgxwZXJpb2Rfc3RhcnQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSMwoKcGVyaW9kX2VuZBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxIzCgp1cGRhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEi0KCm1heF9idWRnZXQYCyABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDSAASQgoQdW5saW1pdGVkX2J1ZGdldBgNIAEoCzIhLnBhbGFkaW4uYWRtaW4udjEuVW5saW1pdGVkQnVkZ2V0QgPgQQNIABImCgVzcGVudBgMIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSKQoIcmVzZXJ2ZWQYDiABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDQhAKDmJ1ZGdldF9jZWlsaW5nSgQIAhADSgQIAxAESgQIBxAISgQICRAKSgQIChALUhFtYXhfYnVkZ2V0X2Ftb3VudFIMc3BlbnRfYW1vdW50Ugl1bml0X2NvZGVSEW1heF9idWRnZXRfbWljcm9zUgxzcGVudF9taWNyb3MiNQoWR2V0VGVuYW50QnVkZ2V0UmVxdWVzdBIbCgl0ZW5hbnRfaWQYASABKAlCCLpIBXIDsAEBIkkKF0dldFRlbmFudEJ1ZGdldFJlc3BvbnNlEi4KBmJ1ZGdldBgBIAEoCzIeLnBhbGFkaW4uYWRtaW4udjEuVGVuYW50QnVkZ2V0IvoDChZTZXRUZW5hbnRCdWRnZXRSZXF1ZXN0EhsKCXRlbmFudF9pZBgBIAEoCUIIukgFcgOwAQESJAoQcmVzb3VyY2VfdmVyc2lvbhgGIAEoCUIKukgHcgUQARj/ARITCgtyZXNldF9zcGVuZBgDIAEoCBIuCgpwZXJpb2RfZW5kGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBLDAQoKbWF4X2J1ZGdldBgIIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QpgBukiUAboBkAEKEm1vbmV5Lm5vbl9uZWdhdGl2ZRI7YW4gYW1vdW50IGlzIG5vdCBuZWdhdGl2ZSwgYW5kIGl0cyBuYW5vcyBhcmUgMCB0byA5OTk5OTk5OTkaPXRoaXMudW5pdHMgPj0gMCAmJiB0aGlzLm5hbm9zID49IDAgJiYgdGhpcy5uYW5vcyA8PSA5OTk5OTk5OTlIABI9ChB1bmxpbWl0ZWRfYnVkZ2V0GAkgASgLMiEucGFsYWRpbi5hZG1pbi52MS5VbmxpbWl0ZWRCdWRnZXRIAEIQCg5idWRnZXRfY2VpbGluZ0oECAIQA0oECAUQBkoECAcQCFIRbWF4X2J1ZGdldF9hbW91bnRSCXVuaXRfY29kZVIRbWF4X2J1ZGdldF9taWNyb3MiSQoXU2V0VGVuYW50QnVkZ2V0UmVzcG9uc2USLgoGYnVkZ2V0GAEgASgLMh4ucGFsYWRpbi5hZG1pbi52MS5UZW5hbnRCdWRnZXQilQEKE1RlbmFudEJ1ZGdldFN1bW1hcnkSEQoJdGVuYW50X2lkGAEgASgJEgwKBHNsdWcYAiABKAkSFAoMZGlzcGxheV9uYW1lGAMgASgJEi4KBmJ1ZGdldBgEIAEoCzIeLnBhbGFkaW4uYWRtaW4udjEuVGVuYW50QnVkZ2V0EhcKD3V0aWxpc2F0aW9uX3BjdBgFIAEoASK6AQodU3VtbWFyaXplVGVuYW50QnVkZ2V0c1JlcXVlc3QSLgoNdGhyZXNob2xkX3BjdBgBIAEoAUIXukgUEhIZAAAAAAAAWUApAAAAAAAAAAASFgoOdW5saW1pdGVkX29ubHkYAiABKAgSGAoQZXhjbHVkZV9pbmFjdGl2ZRgDIAEoCBIZCgVsaW1pdBgEIAEoBUIKukgHGgUY9AMoABIcCgpwYWdlX3Rva2VuGAUgASgJQgi6SAVyAxiAQCJzCh5TdW1tYXJpemVUZW5hbnRCdWRnZXRzUmVzcG9uc2USOAoJc3VtbWFyaWVzGAEgAygLMiUucGFsYWRpbi5hZG1pbi52MS5UZW5hbnRCdWRnZXRTdW1tYXJ5EhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSJwChdMaXN0UmVzZXJ2YXRpb25zUmVxdWVzdBIbCgl0ZW5hbnRfaWQYASABKAlCCLpIBXIDsAEBEhoKCXBhZ2Vfc2l6ZRgCIAEoBUIHukgEGgIoABIcCgpwYWdlX3Rva2VuGAMgASgJQgi6SAVyAxiAQCJuChhMaXN0UmVzZXJ2YXRpb25zUmVzcG9uc2USOQoMcmVzZXJ2YXRpb25zGAEgAygLMiMucGFsYWRpbi5hZG1pbi52MS5UZW5hbnRSZXNlcnZhdGlvbhIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiwwEKEVRlbmFudFJlc2VydmF0aW9uEg8KAmlkGAEgASgJQgPgQQMSGgoNY2FwYWJpbGl0eV9pZBgCIAEoCUID4EEDEicKBmFtb3VudBgDIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSDwoCb3AYBCABKAlCA+BBAxISCgVhY3RvchgFIAEoCUID4EEDEjMKCmV4cGlyZXNfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMy4gMKE1RlbmFudEJ1ZGdldFNlcnZpY2USawoPR2V0VGVuYW50QnVkZ2V0EigucGFsYWRpbi5hZG1pbi52MS5HZXRUZW5hbnRCdWRnZXRSZXF1ZXN0GikucGFsYWRpbi5hZG1pbi52MS5HZXRUZW5hbnRCdWRnZXRSZXNwb25zZSIDkAIBEmsKD1NldFRlbmFudEJ1ZGdldBIoLnBhbGFkaW4uYWRtaW4udjEuU2V0VGVuYW50QnVkZ2V0UmVxdWVzdBopLnBhbGFkaW4uYWRtaW4udjEuU2V0VGVuYW50QnVkZ2V0UmVzcG9uc2UiA5ACAhKAAQoWU3VtbWFyaXplVGVuYW50QnVkZ2V0cxIvLnBhbGFkaW4uYWRtaW4udjEuU3VtbWFyaXplVGVuYW50QnVkZ2V0c1JlcXVlc3QaMC5wYWxhZGluLmFkbWluLnYxLlN1bW1hcml6ZVRlbmFudEJ1ZGdldHNSZXNwb25zZSIDkAIBEm4KEExpc3RSZXNlcnZhdGlvbnMSKS5wYWxhZGluLmFkbWluLnYxLkxpc3RSZXNlcnZhdGlvbnNSZXF1ZXN0GioucGFsYWRpbi5hZG1pbi52MS5MaXN0UmVzZXJ2YXRpb25zUmVzcG9uc2UiA5ACAUJMWkpnaXRodWIuY29tL29sZWctdGthY2h1ay9wYWxhZGluL3Nkay9nby9nZW4vcGFsYWRpbi9hZG1pbi92MTtwYWxhZGluYWRtaW52MWIGcHJvdG8z",
+    "CixwYWxhZGluL2FkbWluL3YxL3RlbmFudF9idWRnZXRfc2VydmljZS5wcm90bxIQcGFsYWRpbi5hZG1pbi52MSKpBAoMVGVuYW50QnVkZ2V0EhsKCXRlbmFudF9pZBgBIAEoCUIIukgFcgOwAQESGAoQcmVzb3VyY2VfdmVyc2lvbhgIIAEoCRI1CgxwZXJpb2Rfc3RhcnQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSMwoKcGVyaW9kX2VuZBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxIzCgp1cGRhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEi0KCm1heF9idWRnZXQYCyABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDSAASQgoQdW5saW1pdGVkX2J1ZGdldBgNIAEoCzIhLnBhbGFkaW4uYWRtaW4udjEuVW5saW1pdGVkQnVkZ2V0QgPgQQNIABImCgVzcGVudBgMIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSKQoIcmVzZXJ2ZWQYDiABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDQhAKDmJ1ZGdldF9jZWlsaW5nSgQIAhADSgQIAxAESgQIBxAISgQICRAKSgQIChALUhFtYXhfYnVkZ2V0X2Ftb3VudFIMc3BlbnRfYW1vdW50Ugl1bml0X2NvZGVSEW1heF9idWRnZXRfbWljcm9zUgxzcGVudF9taWNyb3MiNQoWR2V0VGVuYW50QnVkZ2V0UmVxdWVzdBIbCgl0ZW5hbnRfaWQYASABKAlCCLpIBXIDsAEBIkkKF0dldFRlbmFudEJ1ZGdldFJlc3BvbnNlEi4KBmJ1ZGdldBgBIAEoCzIeLnBhbGFkaW4uYWRtaW4udjEuVGVuYW50QnVkZ2V0IvoDChZTZXRUZW5hbnRCdWRnZXRSZXF1ZXN0EhsKCXRlbmFudF9pZBgBIAEoCUIIukgFcgOwAQESJAoQcmVzb3VyY2VfdmVyc2lvbhgGIAEoCUIKukgHcgUQARj/ARITCgtyZXNldF9zcGVuZBgDIAEoCBIuCgpwZXJpb2RfZW5kGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBLDAQoKbWF4X2J1ZGdldBgIIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QpgBukiUAboBkAEKEm1vbmV5Lm5vbl9uZWdhdGl2ZRI7YW4gYW1vdW50IGlzIG5vdCBuZWdhdGl2ZSwgYW5kIGl0cyBuYW5vcyBhcmUgMCB0byA5OTk5OTk5OTkaPXRoaXMudW5pdHMgPj0gMCAmJiB0aGlzLm5hbm9zID49IDAgJiYgdGhpcy5uYW5vcyA8PSA5OTk5OTk5OTlIABI9ChB1bmxpbWl0ZWRfYnVkZ2V0GAkgASgLMiEucGFsYWRpbi5hZG1pbi52MS5VbmxpbWl0ZWRCdWRnZXRIAEIQCg5idWRnZXRfY2VpbGluZ0oECAIQA0oECAUQBkoECAcQCFIRbWF4X2J1ZGdldF9hbW91bnRSCXVuaXRfY29kZVIRbWF4X2J1ZGdldF9taWNyb3MiSQoXU2V0VGVuYW50QnVkZ2V0UmVzcG9uc2USLgoGYnVkZ2V0GAEgASgLMh4ucGFsYWRpbi5hZG1pbi52MS5UZW5hbnRCdWRnZXQilQEKE1RlbmFudEJ1ZGdldFN1bW1hcnkSEQoJdGVuYW50X2lkGAEgASgJEgwKBHNsdWcYAiABKAkSFAoMZGlzcGxheV9uYW1lGAMgASgJEi4KBmJ1ZGdldBgEIAEoCzIeLnBhbGFkaW4uYWRtaW4udjEuVGVuYW50QnVkZ2V0EhcKD3V0aWxpc2F0aW9uX3BjdBgFIAEoASLOAQodU3VtbWFyaXplVGVuYW50QnVkZ2V0c1JlcXVlc3QSLgoNdGhyZXNob2xkX3BjdBgBIAEoAUIXukgUEhIZAAAAAAAAWUApAAAAAAAAAAASFgoOdW5saW1pdGVkX29ubHkYAiABKAgSGAoQZXhjbHVkZV9pbmFjdGl2ZRgDIAEoCBIsCgRwYWdlGAYgASgLMh4ucGFsYWRpbi5jb21tb24udjEuUGFnZVJlcXVlc3RKBAgEEAVKBAgFEAZSBWxpbWl0UgpwYWdlX3Rva2VuIqABCh5TdW1tYXJpemVUZW5hbnRCdWRnZXRzUmVzcG9uc2USOAoJc3VtbWFyaWVzGAEgAygLMiUucGFsYWRpbi5hZG1pbi52MS5UZW5hbnRCdWRnZXRTdW1tYXJ5Ei0KBHBhZ2UYAyABKAsyHy5wYWxhZGluLmNvbW1vbi52MS5QYWdlUmVzcG9uc2VKBAgCEANSD25leHRfcGFnZV90b2tlbiKHAQoXTGlzdFJlc2VydmF0aW9uc1JlcXVlc3QSGwoJdGVuYW50X2lkGAEgASgJQgi6SAVyA7ABARIsCgRwYWdlGAQgASgLMh4ucGFsYWRpbi5jb21tb24udjEuUGFnZVJlcXVlc3RKBAgCEANKBAgDEARSCXBhZ2Vfc2l6ZVIKcGFnZV90b2tlbiKbAQoYTGlzdFJlc2VydmF0aW9uc1Jlc3BvbnNlEjkKDHJlc2VydmF0aW9ucxgBIAMoCzIjLnBhbGFkaW4uYWRtaW4udjEuVGVuYW50UmVzZXJ2YXRpb24SLQoEcGFnZRgDIAEoCzIfLnBhbGFkaW4uY29tbW9uLnYxLlBhZ2VSZXNwb25zZUoECAIQA1IPbmV4dF9wYWdlX3Rva2VuIsMBChFUZW5hbnRSZXNlcnZhdGlvbhIPCgJpZBgBIAEoCUID4EEDEhoKDWNhcGFiaWxpdHlfaWQYAiABKAlCA+BBAxInCgZhbW91bnQYAyABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDEg8KAm9wGAQgASgJQgPgQQMSEgoFYWN0b3IYBSABKAlCA+BBAxIzCgpleHBpcmVzX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDMuIDChNUZW5hbnRCdWRnZXRTZXJ2aWNlEmsKD0dldFRlbmFudEJ1ZGdldBIoLnBhbGFkaW4uYWRtaW4udjEuR2V0VGVuYW50QnVkZ2V0UmVxdWVzdBopLnBhbGFkaW4uYWRtaW4udjEuR2V0VGVuYW50QnVkZ2V0UmVzcG9uc2UiA5ACARJrCg9TZXRUZW5hbnRCdWRnZXQSKC5wYWxhZGluLmFkbWluLnYxLlNldFRlbmFudEJ1ZGdldFJlcXVlc3QaKS5wYWxhZGluLmFkbWluLnYxLlNldFRlbmFudEJ1ZGdldFJlc3BvbnNlIgOQAgISgAEKFlN1bW1hcml6ZVRlbmFudEJ1ZGdldHMSLy5wYWxhZGluLmFkbWluLnYxLlN1bW1hcml6ZVRlbmFudEJ1ZGdldHNSZXF1ZXN0GjAucGFsYWRpbi5hZG1pbi52MS5TdW1tYXJpemVUZW5hbnRCdWRnZXRzUmVzcG9uc2UiA5ACARJuChBMaXN0UmVzZXJ2YXRpb25zEikucGFsYWRpbi5hZG1pbi52MS5MaXN0UmVzZXJ2YXRpb25zUmVxdWVzdBoqLnBhbGFkaW4uYWRtaW4udjEuTGlzdFJlc2VydmF0aW9uc1Jlc3BvbnNlIgOQAgFCTFpKZ2l0aHViLmNvbS9vbGVnLXRrYWNodWsvcGFsYWRpbi9zZGsvZ28vZ2VuL3BhbGFkaW4vYWRtaW4vdjE7cGFsYWRpbmFkbWludjFiBnByb3RvMw",
     [
       file_buf_validate_validate,
       file_google_protobuf_timestamp,
       file_google_api_field_behavior,
       file_google_type_money,
       file_paladin_admin_v1_types,
+      file_paladin_common_v1_pagination,
     ],
   );
 
@@ -340,21 +343,13 @@ export type SummarizeTenantBudgetsRequest =
     excludeInactive: boolean;
 
     /**
-     * limit — the page size. 0 = server default (50). The widget
-     * typically asks for 10.
+     * page — a page_size of 0 is the server's default (50); one above 500 is
+     * read as 500. Rows come most at risk first, then by tenant id. Spend
+     * moves between pages, so a tenant may show on two of them or on none.
      *
-     * @generated from field: int32 limit = 4;
+     * @generated from field: paladin.common.v1.PageRequest page = 6;
      */
-    limit: number;
-
-    /**
-     * page_token — the next_page_token of the previous page; empty for the
-     * first. Rows come most at risk first, then by tenant id. Spend moves
-     * between pages, so a tenant may show on two of them or on none.
-     *
-     * @generated from field: string page_token = 5;
-     */
-    pageToken: string;
+    page?: PageRequest | undefined;
   };
 
 /**
@@ -376,11 +371,9 @@ export type SummarizeTenantBudgetsResponse =
     summaries: TenantBudgetSummary[];
 
     /**
-     * next_page_token fetches the next page; empty on the last one.
-     *
-     * @generated from field: string next_page_token = 2;
+     * @generated from field: paladin.common.v1.PageResponse page = 3;
      */
-    nextPageToken: string;
+    page?: PageResponse | undefined;
   };
 
 /**
@@ -402,19 +395,11 @@ export type ListReservationsRequest =
     tenantId: string;
 
     /**
-     * page_size — 0 is the server's default.
+     * page — each page is read on its own: the pages of a walk are no snapshot.
      *
-     * @generated from field: int32 page_size = 2;
+     * @generated from field: paladin.common.v1.PageRequest page = 4;
      */
-    pageSize: number;
-
-    /**
-     * page_token — the next_page_token of the previous page; empty for the
-     * first. Each page is read on its own: the pages of a walk are no snapshot.
-     *
-     * @generated from field: string page_token = 3;
-     */
-    pageToken: string;
+    page?: PageRequest | undefined;
   };
 
 /**
@@ -436,11 +421,9 @@ export type ListReservationsResponse =
     reservations: TenantReservation[];
 
     /**
-     * next_page_token fetches the next page; empty on the last one.
-     *
-     * @generated from field: string next_page_token = 2;
+     * @generated from field: paladin.common.v1.PageResponse page = 3;
      */
-    nextPageToken: string;
+    page?: PageResponse | undefined;
   };
 
 /**

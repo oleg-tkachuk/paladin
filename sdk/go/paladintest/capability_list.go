@@ -51,7 +51,7 @@ func (s capabilityService) ListCapabilities(ctx context.Context, req *adminv1.Li
 		return nil, connect.NewError(connect.CodeUnimplemented, "the fake answers no usage, as it serves no GetCapabilityUsage")
 	}
 	descending := req.GetSortOrder() == commonv1.SortOrder_SORT_ORDER_DESC
-	after, err := listCursor(req.GetPageToken(), descending, listFilters(req))
+	after, err := listCursor(req.GetPage().GetPageToken(), descending, listFilters(req))
 	if err != nil {
 		return nil, err
 	}
@@ -89,15 +89,15 @@ func (s capabilityService) ListCapabilities(ctx context.Context, req *adminv1.Li
 		}
 		return n
 	})
-	out := &adminv1.ListCapabilitiesResponse{Capabilities: []*adminv1.Capability{}}
-	limit := limes.PageLimit(int(req.GetPageSize()))
+	out := &adminv1.ListCapabilitiesResponse{Capabilities: []*adminv1.Capability{}, Page: &commonv1.PageResponse{}}
+	limit := limes.PageLimit(int(req.GetPage().GetPageSize()))
 	if len(listed) > limit {
 		listed = listed[:limit]
 		prefix := ascendingCursor
 		if descending {
 			prefix = descendingCursor
 		}
-		out.NextPageToken = prefix + listFilters(req) + cursorSeparator + listed[len(listed)-1].GetId()
+		out.Page.NextPageToken = prefix + listFilters(req) + cursorSeparator + listed[len(listed)-1].GetId()
 	}
 	out.Capabilities = append(out.Capabilities, listed...)
 	if req.GetIncludeLeases() {

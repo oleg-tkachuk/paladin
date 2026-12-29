@@ -864,7 +864,7 @@ func registerReadTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 			ThresholdPct:    in.ThresholdPct,
 			UnlimitedOnly:   in.UnlimitedOnly,
 			ExcludeInactive: in.ExcludeInactive,
-			Limit:           in.Limit,
+			Page:            &commonv1.PageRequest{PageSize: in.Limit},
 		}))
 	})
 

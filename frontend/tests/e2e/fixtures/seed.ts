@@ -1217,11 +1217,10 @@ export async function m2mTokensOf(tenantId: string): Promise<
     const res = await client.listAPITokens({
       parent: `tenants/${tenantId}`,
       includeRevoked: true,
-      pageSize: 200,
-      pageToken,
+      page: { pageSize: 200, pageToken },
     });
     tokens.push(...res.apiTokens);
-    pageToken = res.nextPageToken;
+    pageToken = res.page?.nextPageToken ?? "";
   } while (pageToken);
   return tokens.map((t) => ({
     name: t.name,

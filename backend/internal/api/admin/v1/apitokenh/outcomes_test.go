@@ -3,6 +3,7 @@ package apitokenh
 import (
 	"errors"
 	"fmt"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	"strings"
 	"testing"
 	"uuid"
@@ -137,7 +138,7 @@ func TestListTellsABadPageTokenFromAFailure(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h, logs := logged(&stubIssuer{}, &fakeStore{listErr: tc.err})
-			_, err := h.ListAPITokens(ctx, &adminv1.ListAPITokensRequest{Parent: "tenants/" + p.TenantID.String(), PageToken: "x"})
+			_, err := h.ListAPITokens(ctx, &adminv1.ListAPITokensRequest{Parent: "tenants/" + p.TenantID.String(), Page: &commonv1.PageRequest{PageToken: "x"}})
 			if code(err) != tc.code {
 				t.Fatalf("code = %v, want %v", code(err), tc.code)
 			}

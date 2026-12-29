@@ -233,20 +233,23 @@ message ListUserCapabilitiesRequest {
   },
     (buf.validate.field).repeated.max_items = 100
   ];
-  int32 page_size = 3 [(buf.validate.field).int32.gte = 0];
-  string page_token = 4 [(buf.validate.field).string.max_len = 8192];
+  reserved 3, 4;
+  reserved "page_size", "page_token";
   // grant_id lists only those exchanged under that OAuth grant: what
   // revoking it revokes. Empty, every grant's.
   string grant_id = 5 [
     (buf.validate.field).string.uuid = true,
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
   ];
+  paladin.common.v1.PageRequest page = 6;
 }
 
 message ListUserCapabilitiesResponse {
   // capabilities are newest first.
   repeated UserCapability capabilities = 1;
-  string next_page_token = 2;
+  reserved 2;
+  reserved "next_page_token";
+  paladin.common.v1.PageResponse page = 3;
 }
 
 // UserCapability is a capability acting on a user's behalf, as the user sees

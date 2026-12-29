@@ -26,12 +26,14 @@ export function tenantReservationsQuery(tenantId: string) {
       tenantBudgetClient.listReservations(
         {
           tenantId,
-          pageSize: TENANT_RESERVATIONS_PAGE_SIZE,
-          pageToken: pageParam,
+          page: {
+            pageSize: TENANT_RESERVATIONS_PAGE_SIZE,
+            pageToken: pageParam,
+          },
         },
         { signal },
       ),
-    getNextPageParam: (last) => last.nextPageToken || undefined,
+    getNextPageParam: (last) => last.page?.nextPageToken || undefined,
   });
 }
 

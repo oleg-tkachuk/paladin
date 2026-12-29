@@ -34,8 +34,7 @@ export function listPlatformCapabilities(
       tenantId: "",
       dispositions: [...dispositions],
       sortOrder: SortOrder.DESC,
-      pageSize,
-      pageToken,
+      page: { pageSize, pageToken },
     },
     { signal },
   );
@@ -56,7 +55,7 @@ export function platformCapabilitiesQuery(
         pageParam,
         signal,
       ),
-    getNextPageParam: (last) => last.nextPageToken || undefined,
+    getNextPageParam: (last) => last.page?.nextPageToken || undefined,
   });
 }
 
@@ -71,6 +70,6 @@ export function platformCapabilitiesExportPages(
       pageToken,
       signal,
     );
-    return { rows: res.capabilities, next: res.nextPageToken };
+    return { rows: res.capabilities, next: res.page?.nextPageToken ?? "" };
   };
 }

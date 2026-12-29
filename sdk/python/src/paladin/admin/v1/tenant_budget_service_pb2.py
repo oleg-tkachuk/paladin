@@ -27,9 +27,10 @@ from google.protobuf import timestamp_pb2 as google_dot_protobuf_dot_timestamp__
 from google.api import field_behavior_pb2 as google_dot_api_dot_field__behavior__pb2
 from google.type import money_pb2 as google_dot_type_dot_money__pb2
 from paladin.admin.v1 import types_pb2 as paladin_dot_admin_dot_v1_dot_types__pb2
+from paladin.common.v1 import pagination_pb2 as paladin_dot_common_dot_v1_dot_pagination__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n,paladin/admin/v1/tenant_budget_service.proto\x12\x10paladin.admin.v1\x1a\x1b\x62uf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x17google/type/money.proto\x1a\x1cpaladin/admin/v1/types.proto\"\xa9\x04\n\x0cTenantBudget\x12\x1b\n\ttenant_id\x18\x01 \x01(\tB\x08\xbaH\x05r\x03\xb0\x01\x01\x12\x18\n\x10resource_version\x18\x08 \x01(\t\x12\x35\n\x0cperiod_start\x18\x04 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x33\n\nperiod_end\x18\x05 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x33\n\nupdated_at\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12-\n\nmax_budget\x18\x0b \x01(\x0b\x32\x12.google.type.MoneyB\x03\xe0\x41\x03H\x00\x12\x42\n\x10unlimited_budget\x18\r \x01(\x0b\x32!.paladin.admin.v1.UnlimitedBudgetB\x03\xe0\x41\x03H\x00\x12&\n\x05spent\x18\x0c \x01(\x0b\x32\x12.google.type.MoneyB\x03\xe0\x41\x03\x12)\n\x08reserved\x18\x0e \x01(\x0b\x32\x12.google.type.MoneyB\x03\xe0\x41\x03\x42\x10\n\x0e\x62udget_ceilingJ\x04\x08\x02\x10\x03J\x04\x08\x03\x10\x04J\x04\x08\x07\x10\x08J\x04\x08\t\x10\nJ\x04\x08\n\x10\x0bR\x11max_budget_amountR\x0cspent_amountR\tunit_codeR\x11max_budget_microsR\x0cspent_micros\"5\n\x16GetTenantBudgetRequest\x12\x1b\n\ttenant_id\x18\x01 \x01(\tB\x08\xbaH\x05r\x03\xb0\x01\x01\"I\n\x17GetTenantBudgetResponse\x12.\n\x06\x62udget\x18\x01 \x01(\x0b\x32\x1e.paladin.admin.v1.TenantBudget\"\xfa\x03\n\x16SetTenantBudgetRequest\x12\x1b\n\ttenant_id\x18\x01 \x01(\tB\x08\xbaH\x05r\x03\xb0\x01\x01\x12$\n\x10resource_version\x18\x06 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\xff\x01\x12\x13\n\x0breset_spend\x18\x03 \x01(\x08\x12.\n\nperiod_end\x18\x04 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12\xc3\x01\n\nmax_budget\x18\x08 \x01(\x0b\x32\x12.google.type.MoneyB\x98\x01\xbaH\x94\x01\xba\x01\x90\x01\n\x12money.non_negative\x12;an amount is not negative, and its nanos are 0 to 999999999\x1a=this.units >= 0 && this.nanos >= 0 && this.nanos <= 999999999H\x00\x12=\n\x10unlimited_budget\x18\t \x01(\x0b\x32!.paladin.admin.v1.UnlimitedBudgetH\x00\x42\x10\n\x0e\x62udget_ceilingJ\x04\x08\x02\x10\x03J\x04\x08\x05\x10\x06J\x04\x08\x07\x10\x08R\x11max_budget_amountR\tunit_codeR\x11max_budget_micros\"I\n\x17SetTenantBudgetResponse\x12.\n\x06\x62udget\x18\x01 \x01(\x0b\x32\x1e.paladin.admin.v1.TenantBudget\"\x95\x01\n\x13TenantBudgetSummary\x12\x11\n\ttenant_id\x18\x01 \x01(\t\x12\x0c\n\x04slug\x18\x02 \x01(\t\x12\x14\n\x0c\x64isplay_name\x18\x03 \x01(\t\x12.\n\x06\x62udget\x18\x04 \x01(\x0b\x32\x1e.paladin.admin.v1.TenantBudget\x12\x17\n\x0futilisation_pct\x18\x05 \x01(\x01\"\xba\x01\n\x1dSummarizeTenantBudgetsRequest\x12.\n\rthreshold_pct\x18\x01 \x01(\x01\x42\x17\xbaH\x14\x12\x12\x19\x00\x00\x00\x00\x00\x00Y@)\x00\x00\x00\x00\x00\x00\x00\x00\x12\x16\n\x0eunlimited_only\x18\x02 \x01(\x08\x12\x18\n\x10\x65xclude_inactive\x18\x03 \x01(\x08\x12\x19\n\x05limit\x18\x04 \x01(\x05\x42\n\xbaH\x07\x1a\x05\x18\xf4\x03(\x00\x12\x1c\n\npage_token\x18\x05 \x01(\tB\x08\xbaH\x05r\x03\x18\x80@\"s\n\x1eSummarizeTenantBudgetsResponse\x12\x38\n\tsummaries\x18\x01 \x03(\x0b\x32%.paladin.admin.v1.TenantBudgetSummary\x12\x17\n\x0fnext_page_token\x18\x02 \x01(\t\"p\n\x17ListReservationsRequest\x12\x1b\n\ttenant_id\x18\x01 \x01(\tB\x08\xbaH\x05r\x03\xb0\x01\x01\x12\x1a\n\tpage_size\x18\x02 \x01(\x05\x42\x07\xbaH\x04\x1a\x02(\x00\x12\x1c\n\npage_token\x18\x03 \x01(\tB\x08\xbaH\x05r\x03\x18\x80@\"n\n\x18ListReservationsResponse\x12\x39\n\x0creservations\x18\x01 \x03(\x0b\x32#.paladin.admin.v1.TenantReservation\x12\x17\n\x0fnext_page_token\x18\x02 \x01(\t\"\xc3\x01\n\x11TenantReservation\x12\x0f\n\x02id\x18\x01 \x01(\tB\x03\xe0\x41\x03\x12\x1a\n\rcapability_id\x18\x02 \x01(\tB\x03\xe0\x41\x03\x12\'\n\x06\x61mount\x18\x03 \x01(\x0b\x32\x12.google.type.MoneyB\x03\xe0\x41\x03\x12\x0f\n\x02op\x18\x04 \x01(\tB\x03\xe0\x41\x03\x12\x12\n\x05\x61\x63tor\x18\x05 \x01(\tB\x03\xe0\x41\x03\x12\x33\n\nexpires_at\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x32\xe2\x03\n\x13TenantBudgetService\x12k\n\x0fGetTenantBudget\x12(.paladin.admin.v1.GetTenantBudgetRequest\x1a).paladin.admin.v1.GetTenantBudgetResponse\"\x03\x90\x02\x01\x12k\n\x0fSetTenantBudget\x12(.paladin.admin.v1.SetTenantBudgetRequest\x1a).paladin.admin.v1.SetTenantBudgetResponse\"\x03\x90\x02\x02\x12\x80\x01\n\x16SummarizeTenantBudgets\x12/.paladin.admin.v1.SummarizeTenantBudgetsRequest\x1a\x30.paladin.admin.v1.SummarizeTenantBudgetsResponse\"\x03\x90\x02\x01\x12n\n\x10ListReservations\x12).paladin.admin.v1.ListReservationsRequest\x1a*.paladin.admin.v1.ListReservationsResponse\"\x03\x90\x02\x01\x42LZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n,paladin/admin/v1/tenant_budget_service.proto\x12\x10paladin.admin.v1\x1a\x1b\x62uf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x17google/type/money.proto\x1a\x1cpaladin/admin/v1/types.proto\x1a\"paladin/common/v1/pagination.proto\"\xa9\x04\n\x0cTenantBudget\x12\x1b\n\ttenant_id\x18\x01 \x01(\tB\x08\xbaH\x05r\x03\xb0\x01\x01\x12\x18\n\x10resource_version\x18\x08 \x01(\t\x12\x35\n\x0cperiod_start\x18\x04 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x33\n\nperiod_end\x18\x05 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x33\n\nupdated_at\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12-\n\nmax_budget\x18\x0b \x01(\x0b\x32\x12.google.type.MoneyB\x03\xe0\x41\x03H\x00\x12\x42\n\x10unlimited_budget\x18\r \x01(\x0b\x32!.paladin.admin.v1.UnlimitedBudgetB\x03\xe0\x41\x03H\x00\x12&\n\x05spent\x18\x0c \x01(\x0b\x32\x12.google.type.MoneyB\x03\xe0\x41\x03\x12)\n\x08reserved\x18\x0e \x01(\x0b\x32\x12.google.type.MoneyB\x03\xe0\x41\x03\x42\x10\n\x0e\x62udget_ceilingJ\x04\x08\x02\x10\x03J\x04\x08\x03\x10\x04J\x04\x08\x07\x10\x08J\x04\x08\t\x10\nJ\x04\x08\n\x10\x0bR\x11max_budget_amountR\x0cspent_amountR\tunit_codeR\x11max_budget_microsR\x0cspent_micros\"5\n\x16GetTenantBudgetRequest\x12\x1b\n\ttenant_id\x18\x01 \x01(\tB\x08\xbaH\x05r\x03\xb0\x01\x01\"I\n\x17GetTenantBudgetResponse\x12.\n\x06\x62udget\x18\x01 \x01(\x0b\x32\x1e.paladin.admin.v1.TenantBudget\"\xfa\x03\n\x16SetTenantBudgetRequest\x12\x1b\n\ttenant_id\x18\x01 \x01(\tB\x08\xbaH\x05r\x03\xb0\x01\x01\x12$\n\x10resource_version\x18\x06 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\xff\x01\x12\x13\n\x0breset_spend\x18\x03 \x01(\x08\x12.\n\nperiod_end\x18\x04 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12\xc3\x01\n\nmax_budget\x18\x08 \x01(\x0b\x32\x12.google.type.MoneyB\x98\x01\xbaH\x94\x01\xba\x01\x90\x01\n\x12money.non_negative\x12;an amount is not negative, and its nanos are 0 to 999999999\x1a=this.units >= 0 && this.nanos >= 0 && this.nanos <= 999999999H\x00\x12=\n\x10unlimited_budget\x18\t \x01(\x0b\x32!.paladin.admin.v1.UnlimitedBudgetH\x00\x42\x10\n\x0e\x62udget_ceilingJ\x04\x08\x02\x10\x03J\x04\x08\x05\x10\x06J\x04\x08\x07\x10\x08R\x11max_budget_amountR\tunit_codeR\x11max_budget_micros\"I\n\x17SetTenantBudgetResponse\x12.\n\x06\x62udget\x18\x01 \x01(\x0b\x32\x1e.paladin.admin.v1.TenantBudget\"\x95\x01\n\x13TenantBudgetSummary\x12\x11\n\ttenant_id\x18\x01 \x01(\t\x12\x0c\n\x04slug\x18\x02 \x01(\t\x12\x14\n\x0c\x64isplay_name\x18\x03 \x01(\t\x12.\n\x06\x62udget\x18\x04 \x01(\x0b\x32\x1e.paladin.admin.v1.TenantBudget\x12\x17\n\x0futilisation_pct\x18\x05 \x01(\x01\"\xce\x01\n\x1dSummarizeTenantBudgetsRequest\x12.\n\rthreshold_pct\x18\x01 \x01(\x01\x42\x17\xbaH\x14\x12\x12\x19\x00\x00\x00\x00\x00\x00Y@)\x00\x00\x00\x00\x00\x00\x00\x00\x12\x16\n\x0eunlimited_only\x18\x02 \x01(\x08\x12\x18\n\x10\x65xclude_inactive\x18\x03 \x01(\x08\x12,\n\x04page\x18\x06 \x01(\x0b\x32\x1e.paladin.common.v1.PageRequestJ\x04\x08\x04\x10\x05J\x04\x08\x05\x10\x06R\x05limitR\npage_token\"\xa0\x01\n\x1eSummarizeTenantBudgetsResponse\x12\x38\n\tsummaries\x18\x01 \x03(\x0b\x32%.paladin.admin.v1.TenantBudgetSummary\x12-\n\x04page\x18\x03 \x01(\x0b\x32\x1f.paladin.common.v1.PageResponseJ\x04\x08\x02\x10\x03R\x0fnext_page_token\"\x87\x01\n\x17ListReservationsRequest\x12\x1b\n\ttenant_id\x18\x01 \x01(\tB\x08\xbaH\x05r\x03\xb0\x01\x01\x12,\n\x04page\x18\x04 \x01(\x0b\x32\x1e.paladin.common.v1.PageRequestJ\x04\x08\x02\x10\x03J\x04\x08\x03\x10\x04R\tpage_sizeR\npage_token\"\x9b\x01\n\x18ListReservationsResponse\x12\x39\n\x0creservations\x18\x01 \x03(\x0b\x32#.paladin.admin.v1.TenantReservation\x12-\n\x04page\x18\x03 \x01(\x0b\x32\x1f.paladin.common.v1.PageResponseJ\x04\x08\x02\x10\x03R\x0fnext_page_token\"\xc3\x01\n\x11TenantReservation\x12\x0f\n\x02id\x18\x01 \x01(\tB\x03\xe0\x41\x03\x12\x1a\n\rcapability_id\x18\x02 \x01(\tB\x03\xe0\x41\x03\x12\'\n\x06\x61mount\x18\x03 \x01(\x0b\x32\x12.google.type.MoneyB\x03\xe0\x41\x03\x12\x0f\n\x02op\x18\x04 \x01(\tB\x03\xe0\x41\x03\x12\x12\n\x05\x61\x63tor\x18\x05 \x01(\tB\x03\xe0\x41\x03\x12\x33\n\nexpires_at\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x32\xe2\x03\n\x13TenantBudgetService\x12k\n\x0fGetTenantBudget\x12(.paladin.admin.v1.GetTenantBudgetRequest\x1a).paladin.admin.v1.GetTenantBudgetResponse\"\x03\x90\x02\x01\x12k\n\x0fSetTenantBudget\x12(.paladin.admin.v1.SetTenantBudgetRequest\x1a).paladin.admin.v1.SetTenantBudgetResponse\"\x03\x90\x02\x02\x12\x80\x01\n\x16SummarizeTenantBudgets\x12/.paladin.admin.v1.SummarizeTenantBudgetsRequest\x1a\x30.paladin.admin.v1.SummarizeTenantBudgetsResponse\"\x03\x90\x02\x01\x12n\n\x10ListReservations\x12).paladin.admin.v1.ListReservationsRequest\x1a*.paladin.admin.v1.ListReservationsResponse\"\x03\x90\x02\x01\x42LZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -63,16 +64,8 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_SETTENANTBUDGETREQUEST'].fields_by_name['max_budget']._serialized_options = b'\272H\224\001\272\001\220\001\n\022money.non_negative\022;an amount is not negative, and its nanos are 0 to 999999999\032=this.units >= 0 && this.nanos >= 0 && this.nanos <= 999999999'
   _globals['_SUMMARIZETENANTBUDGETSREQUEST'].fields_by_name['threshold_pct']._loaded_options = None
   _globals['_SUMMARIZETENANTBUDGETSREQUEST'].fields_by_name['threshold_pct']._serialized_options = b'\272H\024\022\022\031\000\000\000\000\000\000Y@)\000\000\000\000\000\000\000\000'
-  _globals['_SUMMARIZETENANTBUDGETSREQUEST'].fields_by_name['limit']._loaded_options = None
-  _globals['_SUMMARIZETENANTBUDGETSREQUEST'].fields_by_name['limit']._serialized_options = b'\272H\007\032\005\030\364\003(\000'
-  _globals['_SUMMARIZETENANTBUDGETSREQUEST'].fields_by_name['page_token']._loaded_options = None
-  _globals['_SUMMARIZETENANTBUDGETSREQUEST'].fields_by_name['page_token']._serialized_options = b'\272H\005r\003\030\200@'
   _globals['_LISTRESERVATIONSREQUEST'].fields_by_name['tenant_id']._loaded_options = None
   _globals['_LISTRESERVATIONSREQUEST'].fields_by_name['tenant_id']._serialized_options = b'\272H\005r\003\260\001\001'
-  _globals['_LISTRESERVATIONSREQUEST'].fields_by_name['page_size']._loaded_options = None
-  _globals['_LISTRESERVATIONSREQUEST'].fields_by_name['page_size']._serialized_options = b'\272H\004\032\002(\000'
-  _globals['_LISTRESERVATIONSREQUEST'].fields_by_name['page_token']._loaded_options = None
-  _globals['_LISTRESERVATIONSREQUEST'].fields_by_name['page_token']._serialized_options = b'\272H\005r\003\030\200@'
   _globals['_TENANTRESERVATION'].fields_by_name['id']._loaded_options = None
   _globals['_TENANTRESERVATION'].fields_by_name['id']._serialized_options = b'\340A\003'
   _globals['_TENANTRESERVATION'].fields_by_name['capability_id']._loaded_options = None
@@ -93,28 +86,28 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_TENANTBUDGETSERVICE'].methods_by_name['SummarizeTenantBudgets']._serialized_options = b'\220\002\001'
   _globals['_TENANTBUDGETSERVICE'].methods_by_name['ListReservations']._loaded_options = None
   _globals['_TENANTBUDGETSERVICE'].methods_by_name['ListReservations']._serialized_options = b'\220\002\001'
-  _globals['_TENANTBUDGET']._serialized_start=217
-  _globals['_TENANTBUDGET']._serialized_end=770
-  _globals['_GETTENANTBUDGETREQUEST']._serialized_start=772
-  _globals['_GETTENANTBUDGETREQUEST']._serialized_end=825
-  _globals['_GETTENANTBUDGETRESPONSE']._serialized_start=827
-  _globals['_GETTENANTBUDGETRESPONSE']._serialized_end=900
-  _globals['_SETTENANTBUDGETREQUEST']._serialized_start=903
-  _globals['_SETTENANTBUDGETREQUEST']._serialized_end=1409
-  _globals['_SETTENANTBUDGETRESPONSE']._serialized_start=1411
-  _globals['_SETTENANTBUDGETRESPONSE']._serialized_end=1484
-  _globals['_TENANTBUDGETSUMMARY']._serialized_start=1487
-  _globals['_TENANTBUDGETSUMMARY']._serialized_end=1636
-  _globals['_SUMMARIZETENANTBUDGETSREQUEST']._serialized_start=1639
-  _globals['_SUMMARIZETENANTBUDGETSREQUEST']._serialized_end=1825
-  _globals['_SUMMARIZETENANTBUDGETSRESPONSE']._serialized_start=1827
-  _globals['_SUMMARIZETENANTBUDGETSRESPONSE']._serialized_end=1942
-  _globals['_LISTRESERVATIONSREQUEST']._serialized_start=1944
-  _globals['_LISTRESERVATIONSREQUEST']._serialized_end=2056
-  _globals['_LISTRESERVATIONSRESPONSE']._serialized_start=2058
-  _globals['_LISTRESERVATIONSRESPONSE']._serialized_end=2168
-  _globals['_TENANTRESERVATION']._serialized_start=2171
-  _globals['_TENANTRESERVATION']._serialized_end=2366
-  _globals['_TENANTBUDGETSERVICE']._serialized_start=2369
-  _globals['_TENANTBUDGETSERVICE']._serialized_end=2851
+  _globals['_TENANTBUDGET']._serialized_start=253
+  _globals['_TENANTBUDGET']._serialized_end=806
+  _globals['_GETTENANTBUDGETREQUEST']._serialized_start=808
+  _globals['_GETTENANTBUDGETREQUEST']._serialized_end=861
+  _globals['_GETTENANTBUDGETRESPONSE']._serialized_start=863
+  _globals['_GETTENANTBUDGETRESPONSE']._serialized_end=936
+  _globals['_SETTENANTBUDGETREQUEST']._serialized_start=939
+  _globals['_SETTENANTBUDGETREQUEST']._serialized_end=1445
+  _globals['_SETTENANTBUDGETRESPONSE']._serialized_start=1447
+  _globals['_SETTENANTBUDGETRESPONSE']._serialized_end=1520
+  _globals['_TENANTBUDGETSUMMARY']._serialized_start=1523
+  _globals['_TENANTBUDGETSUMMARY']._serialized_end=1672
+  _globals['_SUMMARIZETENANTBUDGETSREQUEST']._serialized_start=1675
+  _globals['_SUMMARIZETENANTBUDGETSREQUEST']._serialized_end=1881
+  _globals['_SUMMARIZETENANTBUDGETSRESPONSE']._serialized_start=1884
+  _globals['_SUMMARIZETENANTBUDGETSRESPONSE']._serialized_end=2044
+  _globals['_LISTRESERVATIONSREQUEST']._serialized_start=2047
+  _globals['_LISTRESERVATIONSREQUEST']._serialized_end=2182
+  _globals['_LISTRESERVATIONSRESPONSE']._serialized_start=2185
+  _globals['_LISTRESERVATIONSRESPONSE']._serialized_end=2340
+  _globals['_TENANTRESERVATION']._serialized_start=2343
+  _globals['_TENANTRESERVATION']._serialized_end=2538
+  _globals['_TENANTBUDGETSERVICE']._serialized_start=2541
+  _globals['_TENANTBUDGETSERVICE']._serialized_end=3023
 # @@protoc_insertion_point(module_scope)

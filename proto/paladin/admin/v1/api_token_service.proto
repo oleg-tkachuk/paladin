@@ -7,6 +7,7 @@ option go_package = "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1
 import "buf/validate/validate.proto";
 import "google/protobuf/timestamp.proto";
 import "google/api/field_behavior.proto";
+import "paladin/common/v1/pagination.proto";
 
 // APITokenService manages hashed-bearer M2M tokens (`paladin_pat_…`). Distinct
 // from capability tokens (CapabilityService) which serve agent-runtime
@@ -169,20 +170,23 @@ message ListAPITokensRequest {
   string parent = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
   bool include_revoked = 2;
   bool include_expired = 3;
-  int32 page_size = 4 [(buf.validate.field).int32.gte = 0];
-  string page_token = 5 [(buf.validate.field).string.max_len = 8192];
+  reserved 4, 5;
+  reserved "page_size", "page_token";
   // include_usage answers with the usage of each listed token that is neither
   // revoked nor expired, as GetAPITokenUsage reads it, so that a list takes
   // one call.
   bool include_usage = 6;
+  paladin.common.v1.PageRequest page = 7;
 }
 
 message ListAPITokensResponse {
   repeated APIToken api_tokens = 1;
-  string next_page_token = 2;
+  reserved 2;
+  reserved "next_page_token";
   // usage, when include_usage asked for it. A live token without an entry is
   // one whose counters could not be read.
   repeated GetAPITokenUsageResponse usage = 3;
+  paladin.common.v1.PageResponse page = 4;
 }
 
 message GetSelfAPITokenRequest {

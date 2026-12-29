@@ -394,8 +394,7 @@ func TestListForwardsFiltersAndPaging(t *testing.T) {
 			adminv1.CapabilityDisposition_CAPABILITY_DISPOSITION_REVOKED,
 		},
 		SortOrder: commonv1.SortOrder_SORT_ORDER_DESC,
-		PageToken: "cursor-1",
-		PageSize:  25,
+		Page:      &commonv1.PageRequest{PageToken: "cursor-1", PageSize: 25},
 	})
 	if err != nil {
 		t.Fatalf("List: %v", err)
@@ -416,8 +415,8 @@ func TestListForwardsFiltersAndPaging(t *testing.T) {
 	if diff := cmp.Diff(want, *store.listArgs); diff != "" {
 		t.Errorf("ListRecords request (-want +got):\n%s", diff)
 	}
-	if resp.GetNextPageToken() != "cursor-2" {
-		t.Errorf("next token = %q", resp.GetNextPageToken())
+	if resp.GetPage().GetNextPageToken() != "cursor-2" {
+		t.Errorf("next token = %q", resp.GetPage().GetNextPageToken())
 	}
 }
 
@@ -626,7 +625,7 @@ func TestListBadPageTokenIsInvalidArgument(t *testing.T) {
 	h := mkHandler(t, store, nil, &allowAuthorizer{})
 
 	_, err := h.ListCapabilities(adminCtx(), &adminv1.ListCapabilitiesRequest{
-		TenantId: uuid.New().String(), PageToken: "garbage",
+		TenantId: uuid.New().String(), Page: &commonv1.PageRequest{PageToken: "garbage"},
 	})
 	if codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument", codeOf(err))

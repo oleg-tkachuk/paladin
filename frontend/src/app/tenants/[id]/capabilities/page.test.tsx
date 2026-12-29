@@ -204,7 +204,7 @@ describe("CapabilitiesPage", () => {
       subject: "",
       dispositions: [CapabilityDisposition.ACTIVE],
       sortOrder: SortOrder.DESC,
-      pageToken: "",
+      page: { pageToken: "" },
     });
   });
 
@@ -768,18 +768,18 @@ describe("CapabilitiesPage paging", () => {
     h.list
       .mockResolvedValueOnce({
         capabilities: [makeCap("cap-1")],
-        nextPageToken: "p2",
+        page: { nextPageToken: "p2" },
       })
       .mockResolvedValueOnce({
         capabilities: [makeCap("cap-2")],
-        nextPageToken: "",
+        page: { nextPageToken: "" },
       });
     render(<CapabilitiesPage />);
     await userEvent.click(
       await screen.findByRole("button", { name: "Load more" }),
     );
     await screen.findByText("Actions for capability cap-2");
-    expect(h.list.mock.calls[1][0].pageToken).toBe("p2");
+    expect(h.list.mock.calls[1][0].page.pageToken).toBe("p2");
     expect(
       screen.getByText("Actions for capability cap-1"),
     ).toBeInTheDocument();

@@ -25,9 +25,10 @@ _sym_db = _symbol_database.Default()
 from buf.validate import validate_pb2 as buf_dot_validate_dot_validate__pb2
 from google.protobuf import timestamp_pb2 as google_dot_protobuf_dot_timestamp__pb2
 from google.api import field_behavior_pb2 as google_dot_api_dot_field__behavior__pb2
+from paladin.common.v1 import pagination_pb2 as paladin_dot_common_dot_v1_dot_pagination__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n(paladin/admin/v1/api_token_service.proto\x12\x10paladin.admin.v1\x1a\x1b\x62uf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1fgoogle/api/field_behavior.proto\"\xce\x03\n\x08\x41PIToken\x12\x11\n\x04name\x18\x0e \x01(\tB\x03\xe0\x41\x08\x12\x0f\n\x02id\x18\x01 \x01(\tB\x03\xe0\x41\x03\x12\x16\n\ttenant_id\x18\x02 \x01(\tB\x03\xe0\x41\x05\x12\x14\n\x0c\x64isplay_name\x18\x03 \x01(\t\x12\x13\n\x06prefix\x18\x04 \x01(\tB\x03\xe0\x41\x03\x12\x0e\n\x06scopes\x18\x05 \x03(\t\x12\x10\n\x08\x61udience\x18\x06 \x03(\t\x12\r\n\x05roles\x18\r \x03(\t\x12\x33\n\nexpires_at\x18\x07 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x33\n\nrevoked_at\x18\x08 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x35\n\x0clast_used_at\x18\t \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x33\n\ncreated_at\x18\n \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x12\n\ncreated_by\x18\x0b \x01(\t\x12\x18\n\x0erate_limit_rpm\x18\x0c \x01(\x05H\x00\x12\x18\n\x0eunlimited_rate\x18\x0f \x01(\x08H\x00\x42\x0c\n\nrate_limit\"\xad\x02\n\x15\x43reateAPITokenRequest\x12\x1a\n\x06parent\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12 \n\x0c\x64isplay_name\x18\x02 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\xff\x01\x12\x1c\n\x0bttl_seconds\x18\x03 \x01(\x03\x42\x07\xbaH\x04\"\x02(\x00\x12\x1f\n\x06scopes\x18\x04 \x03(\tB\x0f\xbaH\x0c\x92\x01\t\x10\x64\"\x05r\x03\x18\xff\x01\x12#\n\x08\x61udience\x18\x05 \x03(\tB\x11\xbaH\x0e\x92\x01\x0b\x08\x01\x10\x64\"\x05r\x03\x18\xff\x01\x12!\n\x0erate_limit_rpm\x18\x06 \x01(\x05\x42\x07\xbaH\x04\x1a\x02(\x00H\x00\x12!\n\x0eunlimited_rate\x18\x08 \x01(\x08\x42\x07\xbaH\x04j\x02\x08\x01H\x00\x12\x1e\n\x05roles\x18\x07 \x03(\tB\x0f\xbaH\x0c\x92\x01\t\x10\x64\"\x05r\x03\x18\xff\x01\x42\x0c\n\nrate_limit\"[\n\x16\x43reateAPITokenResponse\x12-\n\tapi_token\x18\x01 \x01(\x0b\x32\x1a.paladin.admin.v1.APIToken\x12\x12\n\x05token\x18\x02 \x01(\tB\x03\x80\x01\x01\"1\n\x15RevokeAPITokenRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\"\x18\n\x16RevokeAPITokenResponse\"\xb5\x01\n\x14ListAPITokensRequest\x12\x1a\n\x06parent\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12\x17\n\x0finclude_revoked\x18\x02 \x01(\x08\x12\x17\n\x0finclude_expired\x18\x03 \x01(\x08\x12\x1a\n\tpage_size\x18\x04 \x01(\x05\x42\x07\xbaH\x04\x1a\x02(\x00\x12\x1c\n\npage_token\x18\x05 \x01(\tB\x08\xbaH\x05r\x03\x18\x80@\x12\x15\n\rinclude_usage\x18\x06 \x01(\x08\"\x9b\x01\n\x15ListAPITokensResponse\x12.\n\napi_tokens\x18\x01 \x03(\x0b\x32\x1a.paladin.admin.v1.APIToken\x12\x17\n\x0fnext_page_token\x18\x02 \x01(\t\x12\x39\n\x05usage\x18\x03 \x03(\x0b\x32*.paladin.admin.v1.GetAPITokenUsageResponse\"\x18\n\x16GetSelfAPITokenRequest\"H\n\x17GetSelfAPITokenResponse\x12-\n\tapi_token\x18\x01 \x01(\x0b\x32\x1a.paladin.admin.v1.APIToken\".\n\x12GetAPITokenRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\"D\n\x13GetAPITokenResponse\x12-\n\tapi_token\x18\x01 \x01(\x0b\x32\x1a.paladin.admin.v1.APIToken\"3\n\x17GetAPITokenUsageRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\"\x8b\x02\n\x18GetAPITokenUsageResponse\x12\x0c\n\x04name\x18\x01 \x01(\t\x12\x16\n\tlimit_rpm\x18\x02 \x01(\x05H\x00\x88\x01\x01\x12\x1c\n\x14\x63urrent_bucket_count\x18\x03 \x01(\x03\x12\x1d\n\x15previous_bucket_count\x18\x04 \x01(\x03\x12\x16\n\x0eweighted_count\x18\x05 \x01(\x01\x12\x34\n\x10window_resets_at\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12\x30\n\x0clast_used_at\x18\x07 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x0c\n\n_limit_rpm2\x85\x05\n\x0f\x41PITokenService\x12\x63\n\x0e\x43reateAPIToken\x12\'.paladin.admin.v1.CreateAPITokenRequest\x1a(.paladin.admin.v1.CreateAPITokenResponse\x12h\n\x0eRevokeAPIToken\x12\'.paladin.admin.v1.RevokeAPITokenRequest\x1a(.paladin.admin.v1.RevokeAPITokenResponse\"\x03\x90\x02\x02\x12\x65\n\rListAPITokens\x12&.paladin.admin.v1.ListAPITokensRequest\x1a\'.paladin.admin.v1.ListAPITokensResponse\"\x03\x90\x02\x01\x12_\n\x0bGetAPIToken\x12$.paladin.admin.v1.GetAPITokenRequest\x1a%.paladin.admin.v1.GetAPITokenResponse\"\x03\x90\x02\x01\x12k\n\x0fGetSelfAPIToken\x12(.paladin.admin.v1.GetSelfAPITokenRequest\x1a).paladin.admin.v1.GetSelfAPITokenResponse\"\x03\x90\x02\x01\x12n\n\x10GetAPITokenUsage\x12).paladin.admin.v1.GetAPITokenUsageRequest\x1a*.paladin.admin.v1.GetAPITokenUsageResponse\"\x03\x90\x02\x01\x42LZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n(paladin/admin/v1/api_token_service.proto\x12\x10paladin.admin.v1\x1a\x1b\x62uf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\"paladin/common/v1/pagination.proto\"\xce\x03\n\x08\x41PIToken\x12\x11\n\x04name\x18\x0e \x01(\tB\x03\xe0\x41\x08\x12\x0f\n\x02id\x18\x01 \x01(\tB\x03\xe0\x41\x03\x12\x16\n\ttenant_id\x18\x02 \x01(\tB\x03\xe0\x41\x05\x12\x14\n\x0c\x64isplay_name\x18\x03 \x01(\t\x12\x13\n\x06prefix\x18\x04 \x01(\tB\x03\xe0\x41\x03\x12\x0e\n\x06scopes\x18\x05 \x03(\t\x12\x10\n\x08\x61udience\x18\x06 \x03(\t\x12\r\n\x05roles\x18\r \x03(\t\x12\x33\n\nexpires_at\x18\x07 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x33\n\nrevoked_at\x18\x08 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x35\n\x0clast_used_at\x18\t \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x33\n\ncreated_at\x18\n \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x12\n\ncreated_by\x18\x0b \x01(\t\x12\x18\n\x0erate_limit_rpm\x18\x0c \x01(\x05H\x00\x12\x18\n\x0eunlimited_rate\x18\x0f \x01(\x08H\x00\x42\x0c\n\nrate_limit\"\xad\x02\n\x15\x43reateAPITokenRequest\x12\x1a\n\x06parent\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12 \n\x0c\x64isplay_name\x18\x02 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\xff\x01\x12\x1c\n\x0bttl_seconds\x18\x03 \x01(\x03\x42\x07\xbaH\x04\"\x02(\x00\x12\x1f\n\x06scopes\x18\x04 \x03(\tB\x0f\xbaH\x0c\x92\x01\t\x10\x64\"\x05r\x03\x18\xff\x01\x12#\n\x08\x61udience\x18\x05 \x03(\tB\x11\xbaH\x0e\x92\x01\x0b\x08\x01\x10\x64\"\x05r\x03\x18\xff\x01\x12!\n\x0erate_limit_rpm\x18\x06 \x01(\x05\x42\x07\xbaH\x04\x1a\x02(\x00H\x00\x12!\n\x0eunlimited_rate\x18\x08 \x01(\x08\x42\x07\xbaH\x04j\x02\x08\x01H\x00\x12\x1e\n\x05roles\x18\x07 \x03(\tB\x0f\xbaH\x0c\x92\x01\t\x10\x64\"\x05r\x03\x18\xff\x01\x42\x0c\n\nrate_limit\"[\n\x16\x43reateAPITokenResponse\x12-\n\tapi_token\x18\x01 \x01(\x0b\x32\x1a.paladin.admin.v1.APIToken\x12\x12\n\x05token\x18\x02 \x01(\tB\x03\x80\x01\x01\"1\n\x15RevokeAPITokenRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\"\x18\n\x16RevokeAPITokenResponse\"\xcc\x01\n\x14ListAPITokensRequest\x12\x1a\n\x06parent\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12\x17\n\x0finclude_revoked\x18\x02 \x01(\x08\x12\x17\n\x0finclude_expired\x18\x03 \x01(\x08\x12\x15\n\rinclude_usage\x18\x06 \x01(\x08\x12,\n\x04page\x18\x07 \x01(\x0b\x32\x1e.paladin.common.v1.PageRequestJ\x04\x08\x04\x10\x05J\x04\x08\x05\x10\x06R\tpage_sizeR\npage_token\"\xc8\x01\n\x15ListAPITokensResponse\x12.\n\napi_tokens\x18\x01 \x03(\x0b\x32\x1a.paladin.admin.v1.APIToken\x12\x39\n\x05usage\x18\x03 \x03(\x0b\x32*.paladin.admin.v1.GetAPITokenUsageResponse\x12-\n\x04page\x18\x04 \x01(\x0b\x32\x1f.paladin.common.v1.PageResponseJ\x04\x08\x02\x10\x03R\x0fnext_page_token\"\x18\n\x16GetSelfAPITokenRequest\"H\n\x17GetSelfAPITokenResponse\x12-\n\tapi_token\x18\x01 \x01(\x0b\x32\x1a.paladin.admin.v1.APIToken\".\n\x12GetAPITokenRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\"D\n\x13GetAPITokenResponse\x12-\n\tapi_token\x18\x01 \x01(\x0b\x32\x1a.paladin.admin.v1.APIToken\"3\n\x17GetAPITokenUsageRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\"\x8b\x02\n\x18GetAPITokenUsageResponse\x12\x0c\n\x04name\x18\x01 \x01(\t\x12\x16\n\tlimit_rpm\x18\x02 \x01(\x05H\x00\x88\x01\x01\x12\x1c\n\x14\x63urrent_bucket_count\x18\x03 \x01(\x03\x12\x1d\n\x15previous_bucket_count\x18\x04 \x01(\x03\x12\x16\n\x0eweighted_count\x18\x05 \x01(\x01\x12\x34\n\x10window_resets_at\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12\x30\n\x0clast_used_at\x18\x07 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x0c\n\n_limit_rpm2\x85\x05\n\x0f\x41PITokenService\x12\x63\n\x0e\x43reateAPIToken\x12\'.paladin.admin.v1.CreateAPITokenRequest\x1a(.paladin.admin.v1.CreateAPITokenResponse\x12h\n\x0eRevokeAPIToken\x12\'.paladin.admin.v1.RevokeAPITokenRequest\x1a(.paladin.admin.v1.RevokeAPITokenResponse\"\x03\x90\x02\x02\x12\x65\n\rListAPITokens\x12&.paladin.admin.v1.ListAPITokensRequest\x1a\'.paladin.admin.v1.ListAPITokensResponse\"\x03\x90\x02\x01\x12_\n\x0bGetAPIToken\x12$.paladin.admin.v1.GetAPITokenRequest\x1a%.paladin.admin.v1.GetAPITokenResponse\"\x03\x90\x02\x01\x12k\n\x0fGetSelfAPIToken\x12(.paladin.admin.v1.GetSelfAPITokenRequest\x1a).paladin.admin.v1.GetSelfAPITokenResponse\"\x03\x90\x02\x01\x12n\n\x10GetAPITokenUsage\x12).paladin.admin.v1.GetAPITokenUsageRequest\x1a*.paladin.admin.v1.GetAPITokenUsageResponse\"\x03\x90\x02\x01\x42LZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -73,10 +74,6 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_REVOKEAPITOKENREQUEST'].fields_by_name['name']._serialized_options = b'\272H\007r\005\020\001\030\200\010'
   _globals['_LISTAPITOKENSREQUEST'].fields_by_name['parent']._loaded_options = None
   _globals['_LISTAPITOKENSREQUEST'].fields_by_name['parent']._serialized_options = b'\272H\007r\005\020\001\030\200\010'
-  _globals['_LISTAPITOKENSREQUEST'].fields_by_name['page_size']._loaded_options = None
-  _globals['_LISTAPITOKENSREQUEST'].fields_by_name['page_size']._serialized_options = b'\272H\004\032\002(\000'
-  _globals['_LISTAPITOKENSREQUEST'].fields_by_name['page_token']._loaded_options = None
-  _globals['_LISTAPITOKENSREQUEST'].fields_by_name['page_token']._serialized_options = b'\272H\005r\003\030\200@'
   _globals['_GETAPITOKENREQUEST'].fields_by_name['name']._loaded_options = None
   _globals['_GETAPITOKENREQUEST'].fields_by_name['name']._serialized_options = b'\272H\007r\005\020\001\030\200\010'
   _globals['_GETAPITOKENUSAGEREQUEST'].fields_by_name['name']._loaded_options = None
@@ -91,32 +88,32 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_APITOKENSERVICE'].methods_by_name['GetSelfAPIToken']._serialized_options = b'\220\002\001'
   _globals['_APITOKENSERVICE'].methods_by_name['GetAPITokenUsage']._loaded_options = None
   _globals['_APITOKENSERVICE'].methods_by_name['GetAPITokenUsage']._serialized_options = b'\220\002\001'
-  _globals['_APITOKEN']._serialized_start=158
-  _globals['_APITOKEN']._serialized_end=620
-  _globals['_CREATEAPITOKENREQUEST']._serialized_start=623
-  _globals['_CREATEAPITOKENREQUEST']._serialized_end=924
-  _globals['_CREATEAPITOKENRESPONSE']._serialized_start=926
-  _globals['_CREATEAPITOKENRESPONSE']._serialized_end=1017
-  _globals['_REVOKEAPITOKENREQUEST']._serialized_start=1019
-  _globals['_REVOKEAPITOKENREQUEST']._serialized_end=1068
-  _globals['_REVOKEAPITOKENRESPONSE']._serialized_start=1070
-  _globals['_REVOKEAPITOKENRESPONSE']._serialized_end=1094
-  _globals['_LISTAPITOKENSREQUEST']._serialized_start=1097
-  _globals['_LISTAPITOKENSREQUEST']._serialized_end=1278
-  _globals['_LISTAPITOKENSRESPONSE']._serialized_start=1281
-  _globals['_LISTAPITOKENSRESPONSE']._serialized_end=1436
-  _globals['_GETSELFAPITOKENREQUEST']._serialized_start=1438
-  _globals['_GETSELFAPITOKENREQUEST']._serialized_end=1462
-  _globals['_GETSELFAPITOKENRESPONSE']._serialized_start=1464
-  _globals['_GETSELFAPITOKENRESPONSE']._serialized_end=1536
-  _globals['_GETAPITOKENREQUEST']._serialized_start=1538
-  _globals['_GETAPITOKENREQUEST']._serialized_end=1584
-  _globals['_GETAPITOKENRESPONSE']._serialized_start=1586
-  _globals['_GETAPITOKENRESPONSE']._serialized_end=1654
-  _globals['_GETAPITOKENUSAGEREQUEST']._serialized_start=1656
-  _globals['_GETAPITOKENUSAGEREQUEST']._serialized_end=1707
-  _globals['_GETAPITOKENUSAGERESPONSE']._serialized_start=1710
-  _globals['_GETAPITOKENUSAGERESPONSE']._serialized_end=1977
-  _globals['_APITOKENSERVICE']._serialized_start=1980
-  _globals['_APITOKENSERVICE']._serialized_end=2625
+  _globals['_APITOKEN']._serialized_start=194
+  _globals['_APITOKEN']._serialized_end=656
+  _globals['_CREATEAPITOKENREQUEST']._serialized_start=659
+  _globals['_CREATEAPITOKENREQUEST']._serialized_end=960
+  _globals['_CREATEAPITOKENRESPONSE']._serialized_start=962
+  _globals['_CREATEAPITOKENRESPONSE']._serialized_end=1053
+  _globals['_REVOKEAPITOKENREQUEST']._serialized_start=1055
+  _globals['_REVOKEAPITOKENREQUEST']._serialized_end=1104
+  _globals['_REVOKEAPITOKENRESPONSE']._serialized_start=1106
+  _globals['_REVOKEAPITOKENRESPONSE']._serialized_end=1130
+  _globals['_LISTAPITOKENSREQUEST']._serialized_start=1133
+  _globals['_LISTAPITOKENSREQUEST']._serialized_end=1337
+  _globals['_LISTAPITOKENSRESPONSE']._serialized_start=1340
+  _globals['_LISTAPITOKENSRESPONSE']._serialized_end=1540
+  _globals['_GETSELFAPITOKENREQUEST']._serialized_start=1542
+  _globals['_GETSELFAPITOKENREQUEST']._serialized_end=1566
+  _globals['_GETSELFAPITOKENRESPONSE']._serialized_start=1568
+  _globals['_GETSELFAPITOKENRESPONSE']._serialized_end=1640
+  _globals['_GETAPITOKENREQUEST']._serialized_start=1642
+  _globals['_GETAPITOKENREQUEST']._serialized_end=1688
+  _globals['_GETAPITOKENRESPONSE']._serialized_start=1690
+  _globals['_GETAPITOKENRESPONSE']._serialized_end=1758
+  _globals['_GETAPITOKENUSAGEREQUEST']._serialized_start=1760
+  _globals['_GETAPITOKENUSAGEREQUEST']._serialized_end=1811
+  _globals['_GETAPITOKENUSAGERESPONSE']._serialized_start=1814
+  _globals['_GETAPITOKENUSAGERESPONSE']._serialized_end=2081
+  _globals['_APITOKENSERVICE']._serialized_start=2084
+  _globals['_APITOKENSERVICE']._serialized_end=2729
 # @@protoc_insertion_point(module_scope)

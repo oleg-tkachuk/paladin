@@ -12,6 +12,7 @@ import (
 	unsafe "unsafe"
 
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
+	v1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	money "google.golang.org/genproto/googleapis/type/money"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -537,13 +538,10 @@ type SummarizeTenantBudgetsRequest struct {
 	// tenants (deleted_at IS NOT NULL). The dashboard widget passes
 	// true; an admin auditing a recovery scenario sets false.
 	ExcludeInactive bool `protobuf:"varint,3,opt,name=exclude_inactive,json=excludeInactive,proto3" json:"exclude_inactive,omitempty"`
-	// limit — the page size. 0 = server default (50). The widget
-	// typically asks for 10.
-	Limit int32 `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
-	// page_token — the next_page_token of the previous page; empty for the
-	// first. Rows come most at risk first, then by tenant id. Spend moves
-	// between pages, so a tenant may show on two of them or on none.
-	PageToken     string `protobuf:"bytes,5,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// page — a page_size of 0 is the server's default (50); one above 500 is
+	// read as 500. Rows come most at risk first, then by tenant id. Spend
+	// moves between pages, so a tenant may show on two of them or on none.
+	Page          *v1.PageRequest `protobuf:"bytes,6,opt,name=page,proto3" json:"page,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -599,25 +597,17 @@ func (x *SummarizeTenantBudgetsRequest) GetExcludeInactive() bool {
 	return false
 }
 
-func (x *SummarizeTenantBudgetsRequest) GetLimit() int32 {
+func (x *SummarizeTenantBudgetsRequest) GetPage() *v1.PageRequest {
 	if x != nil {
-		return x.Limit
+		return x.Page
 	}
-	return 0
-}
-
-func (x *SummarizeTenantBudgetsRequest) GetPageToken() string {
-	if x != nil {
-		return x.PageToken
-	}
-	return ""
+	return nil
 }
 
 type SummarizeTenantBudgetsResponse struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	Summaries []*TenantBudgetSummary `protobuf:"bytes,1,rep,name=summaries,proto3" json:"summaries,omitempty"`
-	// next_page_token fetches the next page; empty on the last one.
-	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Summaries     []*TenantBudgetSummary `protobuf:"bytes,1,rep,name=summaries,proto3" json:"summaries,omitempty"`
+	Page          *v1.PageResponse       `protobuf:"bytes,3,opt,name=page,proto3" json:"page,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -659,21 +649,18 @@ func (x *SummarizeTenantBudgetsResponse) GetSummaries() []*TenantBudgetSummary {
 	return nil
 }
 
-func (x *SummarizeTenantBudgetsResponse) GetNextPageToken() string {
+func (x *SummarizeTenantBudgetsResponse) GetPage() *v1.PageResponse {
 	if x != nil {
-		return x.NextPageToken
+		return x.Page
 	}
-	return ""
+	return nil
 }
 
 type ListReservationsRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	TenantId string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
-	// page_size — 0 is the server's default.
-	PageSize int32 `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	// page_token — the next_page_token of the previous page; empty for the
-	// first. Each page is read on its own: the pages of a walk are no snapshot.
-	PageToken     string `protobuf:"bytes,3,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// page — each page is read on its own: the pages of a walk are no snapshot.
+	Page          *v1.PageRequest `protobuf:"bytes,4,opt,name=page,proto3" json:"page,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -715,25 +702,17 @@ func (x *ListReservationsRequest) GetTenantId() string {
 	return ""
 }
 
-func (x *ListReservationsRequest) GetPageSize() int32 {
+func (x *ListReservationsRequest) GetPage() *v1.PageRequest {
 	if x != nil {
-		return x.PageSize
+		return x.Page
 	}
-	return 0
-}
-
-func (x *ListReservationsRequest) GetPageToken() string {
-	if x != nil {
-		return x.PageToken
-	}
-	return ""
+	return nil
 }
 
 type ListReservationsResponse struct {
-	state        protoimpl.MessageState `protogen:"open.v1"`
-	Reservations []*TenantReservation   `protobuf:"bytes,1,rep,name=reservations,proto3" json:"reservations,omitempty"`
-	// next_page_token fetches the next page; empty on the last one.
-	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Reservations  []*TenantReservation   `protobuf:"bytes,1,rep,name=reservations,proto3" json:"reservations,omitempty"`
+	Page          *v1.PageResponse       `protobuf:"bytes,3,opt,name=page,proto3" json:"page,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -775,11 +754,11 @@ func (x *ListReservationsResponse) GetReservations() []*TenantReservation {
 	return nil
 }
 
-func (x *ListReservationsResponse) GetNextPageToken() string {
+func (x *ListReservationsResponse) GetPage() *v1.PageResponse {
 	if x != nil {
-		return x.NextPageToken
+		return x.Page
 	}
-	return ""
+	return nil
 }
 
 // TenantReservation is one hold on a tenant's budget.
@@ -876,7 +855,7 @@ var File_paladin_admin_v1_tenant_budget_service_proto protoreflect.FileDescripto
 
 const file_paladin_admin_v1_tenant_budget_service_proto_rawDesc = "" +
 	"\n" +
-	",paladin/admin/v1/tenant_budget_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x17google/type/money.proto\x1a\x1cpaladin/admin/v1/types.proto\"\x94\x05\n" +
+	",paladin/admin/v1/tenant_budget_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x17google/type/money.proto\x1a\x1cpaladin/admin/v1/types.proto\x1a\"paladin/common/v1/pagination.proto\"\x94\x05\n" +
 	"\fTenantBudget\x12%\n" +
 	"\ttenant_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\btenantId\x12)\n" +
 	"\x10resource_version\x18\b \x01(\tR\x0fresourceVersion\x12B\n" +
@@ -917,26 +896,23 @@ const file_paladin_admin_v1_tenant_budget_service_proto_rawDesc = "" +
 	"\x04slug\x18\x02 \x01(\tR\x04slug\x12!\n" +
 	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\x126\n" +
 	"\x06budget\x18\x04 \x01(\v2\x1e.paladin.admin.v1.TenantBudgetR\x06budget\x12'\n" +
-	"\x0futilisation_pct\x18\x05 \x01(\x01R\x0eutilisationPct\"\xfa\x01\n" +
+	"\x0futilisation_pct\x18\x05 \x01(\x01R\x0eutilisationPct\"\x82\x02\n" +
 	"\x1dSummarizeTenantBudgetsRequest\x12<\n" +
 	"\rthreshold_pct\x18\x01 \x01(\x01B\x17\xbaH\x14\x12\x12\x19\x00\x00\x00\x00\x00\x00Y@)\x00\x00\x00\x00\x00\x00\x00\x00R\fthresholdPct\x12%\n" +
 	"\x0eunlimited_only\x18\x02 \x01(\bR\runlimitedOnly\x12)\n" +
-	"\x10exclude_inactive\x18\x03 \x01(\bR\x0fexcludeInactive\x12 \n" +
-	"\x05limit\x18\x04 \x01(\x05B\n" +
-	"\xbaH\a\x1a\x05\x18\xf4\x03(\x00R\x05limit\x12'\n" +
-	"\n" +
-	"page_token\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\x80@R\tpageToken\"\x8d\x01\n" +
+	"\x10exclude_inactive\x18\x03 \x01(\bR\x0fexcludeInactive\x122\n" +
+	"\x04page\x18\x06 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04pageJ\x04\b\x04\x10\x05J\x04\b\x05\x10\x06R\x05limitR\n" +
+	"page_token\"\xb1\x01\n" +
 	"\x1eSummarizeTenantBudgetsResponse\x12C\n" +
-	"\tsummaries\x18\x01 \x03(\v2%.paladin.admin.v1.TenantBudgetSummaryR\tsummaries\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x8f\x01\n" +
+	"\tsummaries\x18\x01 \x03(\v2%.paladin.admin.v1.TenantBudgetSummaryR\tsummaries\x123\n" +
+	"\x04page\x18\x03 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04pageJ\x04\b\x02\x10\x03R\x0fnext_page_token\"\x97\x01\n" +
 	"\x17ListReservationsRequest\x12%\n" +
-	"\ttenant_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\btenantId\x12$\n" +
-	"\tpage_size\x18\x02 \x01(\x05B\a\xbaH\x04\x1a\x02(\x00R\bpageSize\x12'\n" +
-	"\n" +
-	"page_token\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80@R\tpageToken\"\x8b\x01\n" +
+	"\ttenant_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\btenantId\x122\n" +
+	"\x04page\x18\x04 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04pageJ\x04\b\x02\x10\x03J\x04\b\x03\x10\x04R\tpage_sizeR\n" +
+	"page_token\"\xaf\x01\n" +
 	"\x18ListReservationsResponse\x12G\n" +
-	"\freservations\x18\x01 \x03(\v2#.paladin.admin.v1.TenantReservationR\freservations\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xf3\x01\n" +
+	"\freservations\x18\x01 \x03(\v2#.paladin.admin.v1.TenantReservationR\freservations\x123\n" +
+	"\x04page\x18\x03 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04pageJ\x04\b\x02\x10\x03R\x0fnext_page_token\"\xf3\x01\n" +
 	"\x11TenantReservation\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x03R\x02id\x12(\n" +
 	"\rcapability_id\x18\x02 \x01(\tB\x03\xe0A\x03R\fcapabilityId\x12/\n" +
@@ -979,6 +955,8 @@ var file_paladin_admin_v1_tenant_budget_service_proto_goTypes = []any{
 	(*timestamppb.Timestamp)(nil),          // 11: google.protobuf.Timestamp
 	(*money.Money)(nil),                    // 12: google.type.Money
 	(*UnlimitedBudget)(nil),                // 13: paladin.admin.v1.UnlimitedBudget
+	(*v1.PageRequest)(nil),                 // 14: paladin.common.v1.PageRequest
+	(*v1.PageResponse)(nil),                // 15: paladin.common.v1.PageResponse
 }
 var file_paladin_admin_v1_tenant_budget_service_proto_depIdxs = []int32{
 	11, // 0: paladin.admin.v1.TenantBudget.period_start:type_name -> google.protobuf.Timestamp
@@ -994,23 +972,27 @@ var file_paladin_admin_v1_tenant_budget_service_proto_depIdxs = []int32{
 	13, // 10: paladin.admin.v1.SetTenantBudgetRequest.unlimited_budget:type_name -> paladin.admin.v1.UnlimitedBudget
 	0,  // 11: paladin.admin.v1.SetTenantBudgetResponse.budget:type_name -> paladin.admin.v1.TenantBudget
 	0,  // 12: paladin.admin.v1.TenantBudgetSummary.budget:type_name -> paladin.admin.v1.TenantBudget
-	5,  // 13: paladin.admin.v1.SummarizeTenantBudgetsResponse.summaries:type_name -> paladin.admin.v1.TenantBudgetSummary
-	10, // 14: paladin.admin.v1.ListReservationsResponse.reservations:type_name -> paladin.admin.v1.TenantReservation
-	12, // 15: paladin.admin.v1.TenantReservation.amount:type_name -> google.type.Money
-	11, // 16: paladin.admin.v1.TenantReservation.expires_at:type_name -> google.protobuf.Timestamp
-	1,  // 17: paladin.admin.v1.TenantBudgetService.GetTenantBudget:input_type -> paladin.admin.v1.GetTenantBudgetRequest
-	3,  // 18: paladin.admin.v1.TenantBudgetService.SetTenantBudget:input_type -> paladin.admin.v1.SetTenantBudgetRequest
-	6,  // 19: paladin.admin.v1.TenantBudgetService.SummarizeTenantBudgets:input_type -> paladin.admin.v1.SummarizeTenantBudgetsRequest
-	8,  // 20: paladin.admin.v1.TenantBudgetService.ListReservations:input_type -> paladin.admin.v1.ListReservationsRequest
-	2,  // 21: paladin.admin.v1.TenantBudgetService.GetTenantBudget:output_type -> paladin.admin.v1.GetTenantBudgetResponse
-	4,  // 22: paladin.admin.v1.TenantBudgetService.SetTenantBudget:output_type -> paladin.admin.v1.SetTenantBudgetResponse
-	7,  // 23: paladin.admin.v1.TenantBudgetService.SummarizeTenantBudgets:output_type -> paladin.admin.v1.SummarizeTenantBudgetsResponse
-	9,  // 24: paladin.admin.v1.TenantBudgetService.ListReservations:output_type -> paladin.admin.v1.ListReservationsResponse
-	21, // [21:25] is the sub-list for method output_type
-	17, // [17:21] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	14, // 13: paladin.admin.v1.SummarizeTenantBudgetsRequest.page:type_name -> paladin.common.v1.PageRequest
+	5,  // 14: paladin.admin.v1.SummarizeTenantBudgetsResponse.summaries:type_name -> paladin.admin.v1.TenantBudgetSummary
+	15, // 15: paladin.admin.v1.SummarizeTenantBudgetsResponse.page:type_name -> paladin.common.v1.PageResponse
+	14, // 16: paladin.admin.v1.ListReservationsRequest.page:type_name -> paladin.common.v1.PageRequest
+	10, // 17: paladin.admin.v1.ListReservationsResponse.reservations:type_name -> paladin.admin.v1.TenantReservation
+	15, // 18: paladin.admin.v1.ListReservationsResponse.page:type_name -> paladin.common.v1.PageResponse
+	12, // 19: paladin.admin.v1.TenantReservation.amount:type_name -> google.type.Money
+	11, // 20: paladin.admin.v1.TenantReservation.expires_at:type_name -> google.protobuf.Timestamp
+	1,  // 21: paladin.admin.v1.TenantBudgetService.GetTenantBudget:input_type -> paladin.admin.v1.GetTenantBudgetRequest
+	3,  // 22: paladin.admin.v1.TenantBudgetService.SetTenantBudget:input_type -> paladin.admin.v1.SetTenantBudgetRequest
+	6,  // 23: paladin.admin.v1.TenantBudgetService.SummarizeTenantBudgets:input_type -> paladin.admin.v1.SummarizeTenantBudgetsRequest
+	8,  // 24: paladin.admin.v1.TenantBudgetService.ListReservations:input_type -> paladin.admin.v1.ListReservationsRequest
+	2,  // 25: paladin.admin.v1.TenantBudgetService.GetTenantBudget:output_type -> paladin.admin.v1.GetTenantBudgetResponse
+	4,  // 26: paladin.admin.v1.TenantBudgetService.SetTenantBudget:output_type -> paladin.admin.v1.SetTenantBudgetResponse
+	7,  // 27: paladin.admin.v1.TenantBudgetService.SummarizeTenantBudgets:output_type -> paladin.admin.v1.SummarizeTenantBudgetsResponse
+	9,  // 28: paladin.admin.v1.TenantBudgetService.ListReservations:output_type -> paladin.admin.v1.ListReservationsResponse
+	25, // [25:29] is the sub-list for method output_type
+	21, // [21:25] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_paladin_admin_v1_tenant_budget_service_proto_init() }

@@ -237,11 +237,11 @@ describe("M2MTokensPage paging", () => {
   // revoked from the page that lists tokens.
   it("reads every page of tokens", async () => {
     h.list
-      .mockResolvedValueOnce({ apiTokens: [], nextPageToken: "p2" })
-      .mockResolvedValueOnce({ apiTokens: [], nextPageToken: "" });
+      .mockResolvedValueOnce({ apiTokens: [], page: { nextPageToken: "p2" } })
+      .mockResolvedValueOnce({ apiTokens: [], page: { nextPageToken: "" } });
     render(<M2MTokensPage />);
     await waitFor(() => expect(h.list).toHaveBeenCalledTimes(2));
-    expect(h.list.mock.calls[1][0].pageToken).toBe("p2");
+    expect(h.list.mock.calls[1][0].page.pageToken).toBe("p2");
   });
 });
 

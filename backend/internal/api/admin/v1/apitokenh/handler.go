@@ -314,8 +314,8 @@ func (h *Handler) ListAPITokens(ctx context.Context, req *adminv1.ListAPITokensR
 		TenantID:       tenantID,
 		IncludeRevoked: req.GetIncludeRevoked(),
 		IncludeExpired: req.GetIncludeExpired(),
-		Cursor:         req.GetPageToken(),
-		Limit:          req.GetPageSize(),
+		Cursor:         req.GetPage().GetPageToken(),
+		Limit:          req.GetPage().GetPageSize(),
 	})
 	if errors.Is(err, api_token.ErrInvalidCursor) {
 		h.log.Warn("api token list refused: invalid page token",
@@ -328,8 +328,8 @@ func (h *Handler) ListAPITokens(ctx context.Context, req *adminv1.ListAPITokensR
 		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
 	resp := &adminv1.ListAPITokensResponse{
-		ApiTokens:     make([]*adminv1.APIToken, 0, len(tokens)),
-		NextPageToken: next,
+		ApiTokens: make([]*adminv1.APIToken, 0, len(tokens)),
+		Page:      &commonv1.PageResponse{NextPageToken: next},
 	}
 	now := time.Now()
 	for _, t := range tokens {

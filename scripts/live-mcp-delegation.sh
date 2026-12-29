@@ -433,7 +433,7 @@ filter="relayed_by == \"$EXCHANGE_CLIENT_ID\" && action == \"$WRITE_ACTION\" && 
 entries="[]"
 for _ in $(seq "$AUDIT_POLLS"); do
     entries=$(admin_rpc AuditLogService/ListAuditLog \
-        "$(jq -cn --arg f "$filter" --argjson n "$AUDIT_PAGE_SIZE" '{filter:$f,page:{pageSize:$n}}')" |
+        "$(jq -cn --arg f "$filter" --argjson n "$AUDIT_PAGE_SIZE" '{filter:$f,page:{page:{pageSize:$n}}}')" |
         jq -c '.entries // []')
     [[ "$(jq length <<<"$entries")" -gt 0 ]] && break
     sleep "$POLL_SECONDS"
@@ -480,7 +480,7 @@ user_capabilities() {
 # the platform's index lists them.
 platform_capabilities() {
     admin_rpc CapabilityService/ListCapabilities "$(jq -cn --argjson d "$EVERY_DISPOSITION" --argjson n "$PLATFORM_PAGE_SIZE" \
-        '{dispositions:$d,sortOrder:"SORT_ORDER_DESC",pageSize:$n}')" | jq -c '.capabilities // []'
+        '{dispositions:$d,sortOrder:"SORT_ORDER_DESC",page:{pageSize:$n}}')" | jq -c '.capabilities // []'
 }
 # disposition_in_session <session> <capability>: the capability's disposition
 # as the list filtered to session reports it; empty if not listed.

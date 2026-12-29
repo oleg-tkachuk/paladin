@@ -32,7 +32,7 @@ describe("TenantReservations", () => {
         hold("h1", "cap-lapsed", "2026-10-31T11:00:00Z"),
         hold("h2", "cap-open", "2026-10-31T13:00:00Z"),
       ],
-      nextPageToken: "",
+      page: { nextPageToken: "" },
     });
     render(<TenantReservations tenant="acme" tenantId="t-1" now={NOW} />);
 
@@ -48,7 +48,10 @@ describe("TenantReservations", () => {
     const open = screen.getByRole("link", { name: "cap-open" }).closest("tr")!;
     expect(within(open).queryByText(LAPSED_LABEL)).toBeNull();
     expect(h.listReservations).toHaveBeenCalledWith(
-      expect.objectContaining({ tenantId: "t-1", pageToken: "" }),
+      expect.objectContaining({
+        tenantId: "t-1",
+        page: expect.objectContaining({ pageToken: "" }),
+      }),
       expect.anything(),
     );
   });
@@ -57,11 +60,11 @@ describe("TenantReservations", () => {
     h.listReservations
       .mockResolvedValueOnce({
         reservations: [hold("h1", "cap-1", "2026-10-31T13:00:00Z")],
-        nextPageToken: "p2",
+        page: { nextPageToken: "p2" },
       })
       .mockResolvedValueOnce({
         reservations: [hold("h2", "cap-2", "2026-10-31T14:00:00Z")],
-        nextPageToken: "",
+        page: { nextPageToken: "" },
       });
     render(<TenantReservations tenant="acme" tenantId="t-1" now={NOW} />);
 
@@ -72,7 +75,9 @@ describe("TenantReservations", () => {
       await screen.findByRole("link", { name: "cap-2" }),
     ).toBeInTheDocument();
     expect(h.listReservations).toHaveBeenLastCalledWith(
-      expect.objectContaining({ pageToken: "p2" }),
+      expect.objectContaining({
+        page: expect.objectContaining({ pageToken: "p2" }),
+      }),
       expect.anything(),
     );
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
@@ -81,7 +86,7 @@ describe("TenantReservations", () => {
   it("says there are none", async () => {
     h.listReservations.mockResolvedValue({
       reservations: [],
-      nextPageToken: "",
+      page: { nextPageToken: "" },
     });
     render(<TenantReservations tenant="acme" tenantId="t-1" now={NOW} />);
     expect(await screen.findByText(/no holds/i)).toBeInTheDocument();

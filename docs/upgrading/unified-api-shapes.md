@@ -34,3 +34,9 @@ calls below.
   entries say `/paladin.admin.v1.CapabilityService/IssueCapability` where older
   ones say `…/Issue`. A saved filter, an event rule or an alert that names one
   of the methods above needs both.
+- **Every list pages with `page`** (`PageRequest`) and answers `page`
+  (`PageResponse`). `ListCapabilities`, `ListAPITokens`, `ListReservations`,
+  `SummarizeTenantBudgets` and `ListUserCapabilities` had `page_size`,
+  `page_token` and `next_page_token` of their own; those fields are gone, as
+  is `SummarizeTenantBudgets`' `limit`, now `page.page_size`. A `page_size`
+  above 1000 is refused, as in the other lists.

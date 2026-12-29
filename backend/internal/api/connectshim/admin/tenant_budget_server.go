@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	"math"
 	"uuid"
 
@@ -320,8 +321,8 @@ func (s *TenantBudgetServer) SummarizeTenantBudgets(
 		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
 	return &pb.SummarizeTenantBudgetsResponse{
-		Summaries:     budgetSummaries(page.Items, names, m.GetExcludeInactive()),
-		NextPageToken: page.Next,
+		Summaries: budgetSummaries(page.Items, names, m.GetExcludeInactive()),
+		Page:      &commonv1.PageResponse{NextPageToken: page.Next},
 	}, nil
 }
 
@@ -366,15 +367,15 @@ func (s *TenantBudgetServer) ListReservations(
 		return nil, budgetDisabled()
 	}
 	page, err := s.Usage.ListTenantReservations(acting, meter.ListTenantReservationsRequest{
-		TenantID: tenantID, Limit: int(req.GetPageSize()), Cursor: req.GetPageToken(),
+		TenantID: tenantID, Limit: int(req.GetPage().GetPageSize()), Cursor: req.GetPage().GetPageToken(),
 	})
 	if err != nil {
 		// A page token the store cannot read is InvalidArgument, by the table.
 		return nil, auth.AnswerCapabilityError(err, nil)
 	}
 	out := &pb.ListReservationsResponse{
-		Reservations:  make([]*pb.TenantReservation, 0, len(page.Items)),
-		NextPageToken: page.Next,
+		Reservations: make([]*pb.TenantReservation, 0, len(page.Items)),
+		Page:         &commonv1.PageResponse{NextPageToken: page.Next},
 	}
 	for _, r := range page.Items {
 		out.Reservations = append(out.Reservations, reservationToProto(r))
@@ -398,7 +399,7 @@ func reservationToProto(r meter.Reservation) *pb.TenantReservation {
 // unlimited tenants, the tenants at or past a threshold, or all of them —
 // threshold_pct 0 lists every tenant, as it always has.
 func budgetListRequest(m *pb.SummarizeTenantBudgetsRequest) meter.ListTenantBudgetsRequest {
-	req := meter.ListTenantBudgetsRequest{Filter: meter.TenantBudgetFilterAll, Limit: int(m.GetLimit()), Cursor: m.GetPageToken()}
+	req := meter.ListTenantBudgetsRequest{Filter: meter.TenantBudgetFilterAll, Limit: int(m.GetPage().GetPageSize()), Cursor: m.GetPage().GetPageToken()}
 	switch {
 	case m.GetUnlimitedOnly():
 		req.Filter = meter.TenantBudgetFilterUnlimited

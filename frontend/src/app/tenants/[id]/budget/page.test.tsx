@@ -10,7 +10,7 @@ const h = vi.hoisted(() => ({
   set: vi.fn(),
   notify: vi.fn(),
   listReservations: vi.fn(() =>
-    Promise.resolve({ reservations: [], nextPageToken: "" }),
+    Promise.resolve({ reservations: [], page: { nextPageToken: "" } }),
   ),
   roles: ["platform.admin"] as string[],
 }));

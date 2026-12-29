@@ -50,13 +50,12 @@ async function budgetSummaries(
         thresholdPct,
         unlimitedOnly: false,
         excludeInactive: true,
-        limit: SUMMARIZE_LIMIT_MAX,
-        pageToken: token,
+        page: { pageSize: SUMMARIZE_LIMIT_MAX, pageToken: token },
       },
       { signal: abort },
     );
     acc.push(...res.summaries);
-    token = res.nextPageToken;
+    token = res.page?.nextPageToken ?? "";
     pages += 1;
   } while (token && pages < MAX_LIST_PAGES);
   return acc;

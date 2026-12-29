@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	"strings"
 	"uuid"
 
@@ -302,7 +303,7 @@ func (s *UserServer) ListUserCapabilities(ctx context.Context, req *pb.ListUserC
 	if err != nil {
 		return nil, err
 	}
-	page := userh.UserCapabilitiesPage{Size: int(req.GetPageSize()), Token: req.GetPageToken(), Grant: req.GetGrantId()}
+	page := userh.UserCapabilitiesPage{Size: int(req.GetPage().GetPageSize()), Token: req.GetPage().GetPageToken(), Grant: req.GetGrantId()}
 	for _, st := range req.GetStates() {
 		page.Dispositions = append(page.Dispositions, userCapabilityStateFromProto[st])
 	}
@@ -311,8 +312,8 @@ func (s *UserServer) ListUserCapabilities(ctx context.Context, req *pb.ListUserC
 		return nil, err
 	}
 	out := &pb.ListUserCapabilitiesResponse{
-		Capabilities:  make([]*pb.UserCapability, 0, len(got.Items)),
-		NextPageToken: got.Next,
+		Capabilities: make([]*pb.UserCapability, 0, len(got.Items)),
+		Page:         &commonv1.PageResponse{NextPageToken: got.Next},
 	}
 	for i := range got.Items {
 		out.Capabilities = append(out.Capabilities, userCapabilityToProto(&got.Items[i]))

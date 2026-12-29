@@ -9,6 +9,7 @@ import "google/protobuf/timestamp.proto";
 import "google/api/field_behavior.proto";
 import "google/type/money.proto";
 import "paladin/admin/v1/types.proto";
+import "paladin/common/v1/pagination.proto";
 
 // TenantBudgetService manages the per-tenant aggregate USD spend cap
 // for the capability subsystem (cfg.Capability.* + `tenant_budgets` in
@@ -178,35 +179,35 @@ message SummarizeTenantBudgetsRequest {
   // true; an admin auditing a recovery scenario sets false.
   bool exclude_inactive = 3;
 
-  // limit — the page size. 0 = server default (50). The widget
-  // typically asks for 10.
-  int32 limit = 4 [(buf.validate.field).int32 = {gte: 0, lte: 500}];
+  reserved 4, 5;
+  reserved "limit", "page_token";
 
-  // page_token — the next_page_token of the previous page; empty for the
-  // first. Rows come most at risk first, then by tenant id. Spend moves
-  // between pages, so a tenant may show on two of them or on none.
-  string page_token = 5 [(buf.validate.field).string.max_len = 8192];
+  // page — a page_size of 0 is the server's default (50); one above 500 is
+  // read as 500. Rows come most at risk first, then by tenant id. Spend
+  // moves between pages, so a tenant may show on two of them or on none.
+  paladin.common.v1.PageRequest page = 6;
 }
 
 message SummarizeTenantBudgetsResponse {
   repeated TenantBudgetSummary summaries = 1;
-  // next_page_token fetches the next page; empty on the last one.
-  string next_page_token = 2;
+  reserved 2;
+  reserved "next_page_token";
+  paladin.common.v1.PageResponse page = 3;
 }
 
 message ListReservationsRequest {
   string tenant_id = 1 [(buf.validate.field).string.uuid = true];
-  // page_size — 0 is the server's default.
-  int32 page_size = 2 [(buf.validate.field).int32.gte = 0];
-  // page_token — the next_page_token of the previous page; empty for the
-  // first. Each page is read on its own: the pages of a walk are no snapshot.
-  string page_token = 3 [(buf.validate.field).string.max_len = 8192];
+  reserved 2, 3;
+  reserved "page_size", "page_token";
+  // page — each page is read on its own: the pages of a walk are no snapshot.
+  paladin.common.v1.PageRequest page = 4;
 }
 
 message ListReservationsResponse {
   repeated TenantReservation reservations = 1;
-  // next_page_token fetches the next page; empty on the last one.
-  string next_page_token = 2;
+  reserved 2;
+  reserved "next_page_token";
+  paladin.common.v1.PageResponse page = 3;
 }
 
 // TenantReservation is one hold on a tenant's budget.

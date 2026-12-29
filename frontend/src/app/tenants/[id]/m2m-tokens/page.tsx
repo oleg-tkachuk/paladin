@@ -182,8 +182,7 @@ export default function M2MTokensPage() {
                 parent: `tenants/${tenantId}`,
                 includeRevoked: true,
                 includeExpired: true,
-                pageSize: API_PAGE_SIZE_MAX,
-                pageToken,
+                page: { pageSize: API_PAGE_SIZE_MAX, pageToken },
                 includeUsage: true,
               },
               { signal },
@@ -202,7 +201,7 @@ export default function M2MTokensPage() {
                     : 0,
                 });
               }
-              return { items: r.apiTokens, next: r.nextPageToken };
+              return { items: r.apiTokens, next: r.page?.nextPageToken ?? "" };
             }),
         );
         return { tokens: apiTokens, usage };

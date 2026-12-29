@@ -50,8 +50,8 @@ func (h *Handler) ListCapabilities(ctx context.Context, req *adminv1.ListCapabil
 		RunID:         run,
 		Dispositions:  listDispositions(req),
 		Order:         listOrder(req.GetSortOrder()),
-		Cursor:        req.GetPageToken(),
-		Limit:         int(req.GetPageSize()),
+		Cursor:        req.GetPage().GetPageToken(),
+		Limit:         int(req.GetPage().GetPageSize()),
 	})
 	if err != nil {
 		return nil, h.answer("list", err, auth.ListExceptions)
@@ -64,8 +64,8 @@ func (h *Handler) ListCapabilities(ctx context.Context, req *adminv1.ListCapabil
 		out = append(out, c)
 	}
 	resp := &adminv1.ListCapabilitiesResponse{
-		Capabilities:  out,
-		NextPageToken: page.Next,
+		Capabilities: out,
+		Page:         &commonv1.PageResponse{NextPageToken: page.Next},
 	}
 	if req.GetIncludeUsage() {
 		if resp.Usage, err = h.listedUsage(ctx, page.Items); err != nil {

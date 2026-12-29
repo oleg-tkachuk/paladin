@@ -20,7 +20,7 @@ from paladin import CredentialForm, NoBiscuitError, Op, biscuit_of, credential_o
 from paladin.admin.v1 import capability_service_pb2 as pb
 from paladin.admin.v1 import types_pb2 as admin_types
 from paladin.caveats import op_refusal
-from paladin.common.v1.pagination_pb2 import SORT_ORDER_ASC, SORT_ORDER_DESC
+from paladin.common.v1.pagination_pb2 import SORT_ORDER_ASC, SORT_ORDER_DESC, PageRequest
 from paladin.data.v1 import object_service_pb2, types_pb2
 from paladin.testing import DEFAULT_CAPABILITY_TTL, FakePaladin
 
@@ -280,15 +280,19 @@ def listed():  # type: ignore[no-untyped-def]
         yield f
 
 
-def _list_all(fake: FakePaladin, **fields) -> list[tuple[int, str, int]]:  # type: ignore[no-untyped-def]
+def _list_all(fake: FakePaladin, page_size: int = 0, **fields) -> list[tuple[int, str, int]]:  # type: ignore[no-untyped-def]
     admin = fake.connect().admin.capability
     out, token = [], ""
     while True:
         resp = admin.list_capabilities(
-            pb.ListCapabilitiesRequest(tenant_id=fake.tenant, page_token=token, **fields)
+            pb.ListCapabilitiesRequest(
+                tenant_id=fake.tenant,
+                page=PageRequest(page_size=page_size, page_token=token),
+                **fields,
+            )
         )
         out += [(c.subject.kind, c.subject.subject, c.disposition) for c in resp.capabilities]
-        token = resp.next_page_token
+        token = resp.page.next_page_token
         if not token:
             return out
 
@@ -313,7 +317,10 @@ _ASC = [
         ({"dispositions": [_R]}, [c for c in _ASC if c[2] == _R]),
         ({"include_expired": True, "include_revoked": True}, _ASC),
         ({"dispositions": _ALL, "page_size": 2}, _ASC),
-        ({"dispositions": _ALL, "page_size": 2, "sort_order": SORT_ORDER_DESC}, _ASC[::-1]),
+        (
+            {"dispositions": _ALL, "page_size": 2, "sort_order": SORT_ORDER_DESC},
+            _ASC[::-1],
+        ),
     ],
     ids=[
         "the tenant alone",
@@ -338,15 +345,22 @@ def test_list_refuses_a_token_of_the_other_order(listed: FakePaladin, order: int
     admin = listed.connect().admin.capability
     first = admin.list_capabilities(
         pb.ListCapabilitiesRequest(
-            tenant_id=listed.tenant, dispositions=_ALL, page_size=1, sort_order=order
+            tenant_id=listed.tenant,
+            dispositions=_ALL,
+            page=PageRequest(page_size=1),
+            sort_order=order,
         )
     )
     other = SORT_ORDER_DESC if order == SORT_ORDER_ASC else SORT_ORDER_ASC
     again = pb.ListCapabilitiesRequest(
-        tenant_id=listed.tenant, sort_order=other, page_token=first.next_page_token
+        tenant_id=listed.tenant,
+        sort_order=other,
+        page=PageRequest(page_token=first.page.next_page_token),
     )
     assert _code(lambda: admin.list_capabilities(again)) == Code.INVALID_ARGUMENT
-    garbage = pb.ListCapabilitiesRequest(tenant_id=listed.tenant, page_token="garbage")
+    garbage = pb.ListCapabilitiesRequest(
+        tenant_id=listed.tenant, page=PageRequest(page_token="garbage")
+    )
     assert _code(lambda: admin.list_capabilities(garbage)) == Code.INVALID_ARGUMENT
 
 
@@ -363,11 +377,13 @@ def test_list_refuses_a_token_of_the_other_order(listed: FakePaladin, order: int
 def test_list_refuses_a_token_of_other_filters(listed: FakePaladin, other) -> None:  # type: ignore[no-untyped-def]
     admin = listed.connect().admin.capability
     first = admin.list_capabilities(
-        pb.ListCapabilitiesRequest(tenant_id=listed.tenant, dispositions=_ALL, page_size=1)
+        pb.ListCapabilitiesRequest(
+            tenant_id=listed.tenant, dispositions=_ALL, page=PageRequest(page_size=1)
+        )
     )
     fields = {"dispositions": _ALL, **other}
     again = pb.ListCapabilitiesRequest(
-        tenant_id=listed.tenant, page_token=first.next_page_token, **fields
+        tenant_id=listed.tenant, page=PageRequest(page_token=first.page.next_page_token), **fields
     )
     assert _code(lambda: admin.list_capabilities(again)) == Code.INVALID_ARGUMENT
 
@@ -377,10 +393,14 @@ def test_list_refuses_a_token_of_another_tenant(listed: FakePaladin) -> None:
     another tenant is refused, not paged on."""
     admin = listed.connect().admin.capability
     first = admin.list_capabilities(
-        pb.ListCapabilitiesRequest(tenant_id=listed.tenant, dispositions=_ALL, page_size=1)
+        pb.ListCapabilitiesRequest(
+            tenant_id=listed.tenant, dispositions=_ALL, page=PageRequest(page_size=1)
+        )
     )
     again = pb.ListCapabilitiesRequest(
-        tenant_id=str(uuid.uuid4()), dispositions=_ALL, page_token=first.next_page_token
+        tenant_id=str(uuid.uuid4()),
+        dispositions=_ALL,
+        page=PageRequest(page_token=first.page.next_page_token),
     )
     assert _code(lambda: admin.list_capabilities(again)) == Code.INVALID_ARGUMENT
 

@@ -5,6 +5,7 @@ from google.protobuf import timestamp_pb2 as _timestamp_pb2
 from google.api import field_behavior_pb2 as _field_behavior_pb2
 from google.type import money_pb2 as _money_pb2
 from paladin.admin.v1 import types_pb2 as _types_pb2
+from paladin.common.v1 import pagination_pb2 as _pagination_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
@@ -84,44 +85,40 @@ class TenantBudgetSummary(_message.Message):
     def __init__(self, tenant_id: _Optional[str] = ..., slug: _Optional[str] = ..., display_name: _Optional[str] = ..., budget: _Optional[_Union[TenantBudget, _Mapping]] = ..., utilisation_pct: _Optional[float] = ...) -> None: ...
 
 class SummarizeTenantBudgetsRequest(_message.Message):
-    __slots__ = ("threshold_pct", "unlimited_only", "exclude_inactive", "limit", "page_token")
+    __slots__ = ("threshold_pct", "unlimited_only", "exclude_inactive", "page")
     THRESHOLD_PCT_FIELD_NUMBER: _ClassVar[int]
     UNLIMITED_ONLY_FIELD_NUMBER: _ClassVar[int]
     EXCLUDE_INACTIVE_FIELD_NUMBER: _ClassVar[int]
-    LIMIT_FIELD_NUMBER: _ClassVar[int]
-    PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    PAGE_FIELD_NUMBER: _ClassVar[int]
     threshold_pct: float
     unlimited_only: bool
     exclude_inactive: bool
-    limit: int
-    page_token: str
-    def __init__(self, threshold_pct: _Optional[float] = ..., unlimited_only: _Optional[bool] = ..., exclude_inactive: _Optional[bool] = ..., limit: _Optional[int] = ..., page_token: _Optional[str] = ...) -> None: ...
+    page: _pagination_pb2.PageRequest
+    def __init__(self, threshold_pct: _Optional[float] = ..., unlimited_only: _Optional[bool] = ..., exclude_inactive: _Optional[bool] = ..., page: _Optional[_Union[_pagination_pb2.PageRequest, _Mapping]] = ...) -> None: ...
 
 class SummarizeTenantBudgetsResponse(_message.Message):
-    __slots__ = ("summaries", "next_page_token")
+    __slots__ = ("summaries", "page")
     SUMMARIES_FIELD_NUMBER: _ClassVar[int]
-    NEXT_PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    PAGE_FIELD_NUMBER: _ClassVar[int]
     summaries: _containers.RepeatedCompositeFieldContainer[TenantBudgetSummary]
-    next_page_token: str
-    def __init__(self, summaries: _Optional[_Iterable[_Union[TenantBudgetSummary, _Mapping]]] = ..., next_page_token: _Optional[str] = ...) -> None: ...
+    page: _pagination_pb2.PageResponse
+    def __init__(self, summaries: _Optional[_Iterable[_Union[TenantBudgetSummary, _Mapping]]] = ..., page: _Optional[_Union[_pagination_pb2.PageResponse, _Mapping]] = ...) -> None: ...
 
 class ListReservationsRequest(_message.Message):
-    __slots__ = ("tenant_id", "page_size", "page_token")
+    __slots__ = ("tenant_id", "page")
     TENANT_ID_FIELD_NUMBER: _ClassVar[int]
-    PAGE_SIZE_FIELD_NUMBER: _ClassVar[int]
-    PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    PAGE_FIELD_NUMBER: _ClassVar[int]
     tenant_id: str
-    page_size: int
-    page_token: str
-    def __init__(self, tenant_id: _Optional[str] = ..., page_size: _Optional[int] = ..., page_token: _Optional[str] = ...) -> None: ...
+    page: _pagination_pb2.PageRequest
+    def __init__(self, tenant_id: _Optional[str] = ..., page: _Optional[_Union[_pagination_pb2.PageRequest, _Mapping]] = ...) -> None: ...
 
 class ListReservationsResponse(_message.Message):
-    __slots__ = ("reservations", "next_page_token")
+    __slots__ = ("reservations", "page")
     RESERVATIONS_FIELD_NUMBER: _ClassVar[int]
-    NEXT_PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    PAGE_FIELD_NUMBER: _ClassVar[int]
     reservations: _containers.RepeatedCompositeFieldContainer[TenantReservation]
-    next_page_token: str
-    def __init__(self, reservations: _Optional[_Iterable[_Union[TenantReservation, _Mapping]]] = ..., next_page_token: _Optional[str] = ...) -> None: ...
+    page: _pagination_pb2.PageResponse
+    def __init__(self, reservations: _Optional[_Iterable[_Union[TenantReservation, _Mapping]]] = ..., page: _Optional[_Union[_pagination_pb2.PageResponse, _Mapping]] = ...) -> None: ...
 
 class TenantReservation(_message.Message):
     __slots__ = ("id", "capability_id", "amount", "op", "actor", "expires_at")

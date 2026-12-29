@@ -20,11 +20,11 @@ export function liveCapabilitiesQuery(tenantId: string) {
           {
             tenantId,
             dispositions: [CapabilityDisposition.ACTIVE],
-            pageToken,
+            page: { pageToken },
           },
           { signal },
         );
-        return { items: res.capabilities, next: res.nextPageToken };
+        return { items: res.capabilities, next: res.page?.nextPageToken ?? "" };
       }),
   });
 }

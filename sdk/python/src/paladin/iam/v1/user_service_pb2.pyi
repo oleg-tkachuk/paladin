@@ -171,26 +171,24 @@ class RevokeOAuthGrantResponse(_message.Message):
     def __init__(self) -> None: ...
 
 class ListUserCapabilitiesRequest(_message.Message):
-    __slots__ = ("name", "states", "page_size", "page_token", "grant_id")
+    __slots__ = ("name", "states", "grant_id", "page")
     NAME_FIELD_NUMBER: _ClassVar[int]
     STATES_FIELD_NUMBER: _ClassVar[int]
-    PAGE_SIZE_FIELD_NUMBER: _ClassVar[int]
-    PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
     GRANT_ID_FIELD_NUMBER: _ClassVar[int]
+    PAGE_FIELD_NUMBER: _ClassVar[int]
     name: str
     states: _containers.RepeatedScalarFieldContainer[UserCapability.State]
-    page_size: int
-    page_token: str
     grant_id: str
-    def __init__(self, name: _Optional[str] = ..., states: _Optional[_Iterable[_Union[UserCapability.State, str]]] = ..., page_size: _Optional[int] = ..., page_token: _Optional[str] = ..., grant_id: _Optional[str] = ...) -> None: ...
+    page: _pagination_pb2.PageRequest
+    def __init__(self, name: _Optional[str] = ..., states: _Optional[_Iterable[_Union[UserCapability.State, str]]] = ..., grant_id: _Optional[str] = ..., page: _Optional[_Union[_pagination_pb2.PageRequest, _Mapping]] = ...) -> None: ...
 
 class ListUserCapabilitiesResponse(_message.Message):
-    __slots__ = ("capabilities", "next_page_token")
+    __slots__ = ("capabilities", "page")
     CAPABILITIES_FIELD_NUMBER: _ClassVar[int]
-    NEXT_PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    PAGE_FIELD_NUMBER: _ClassVar[int]
     capabilities: _containers.RepeatedCompositeFieldContainer[UserCapability]
-    next_page_token: str
-    def __init__(self, capabilities: _Optional[_Iterable[_Union[UserCapability, _Mapping]]] = ..., next_page_token: _Optional[str] = ...) -> None: ...
+    page: _pagination_pb2.PageResponse
+    def __init__(self, capabilities: _Optional[_Iterable[_Union[UserCapability, _Mapping]]] = ..., page: _Optional[_Union[_pagination_pb2.PageResponse, _Mapping]] = ...) -> None: ...
 
 class UserCapability(_message.Message):
     __slots__ = ("id", "client_id", "grant_id", "parent_id", "audience", "operations", "issued_at", "expires_at", "state", "revoked_at", "revocation_reason")

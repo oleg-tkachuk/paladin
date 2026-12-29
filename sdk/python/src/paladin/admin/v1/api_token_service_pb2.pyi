@@ -3,6 +3,7 @@ import datetime
 from buf.validate import validate_pb2 as _validate_pb2
 from google.protobuf import timestamp_pb2 as _timestamp_pb2
 from google.api import field_behavior_pb2 as _field_behavior_pb2
+from paladin.common.v1 import pagination_pb2 as _pagination_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
@@ -84,30 +85,28 @@ class RevokeAPITokenResponse(_message.Message):
     def __init__(self) -> None: ...
 
 class ListAPITokensRequest(_message.Message):
-    __slots__ = ("parent", "include_revoked", "include_expired", "page_size", "page_token", "include_usage")
+    __slots__ = ("parent", "include_revoked", "include_expired", "include_usage", "page")
     PARENT_FIELD_NUMBER: _ClassVar[int]
     INCLUDE_REVOKED_FIELD_NUMBER: _ClassVar[int]
     INCLUDE_EXPIRED_FIELD_NUMBER: _ClassVar[int]
-    PAGE_SIZE_FIELD_NUMBER: _ClassVar[int]
-    PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
     INCLUDE_USAGE_FIELD_NUMBER: _ClassVar[int]
+    PAGE_FIELD_NUMBER: _ClassVar[int]
     parent: str
     include_revoked: bool
     include_expired: bool
-    page_size: int
-    page_token: str
     include_usage: bool
-    def __init__(self, parent: _Optional[str] = ..., include_revoked: _Optional[bool] = ..., include_expired: _Optional[bool] = ..., page_size: _Optional[int] = ..., page_token: _Optional[str] = ..., include_usage: _Optional[bool] = ...) -> None: ...
+    page: _pagination_pb2.PageRequest
+    def __init__(self, parent: _Optional[str] = ..., include_revoked: _Optional[bool] = ..., include_expired: _Optional[bool] = ..., include_usage: _Optional[bool] = ..., page: _Optional[_Union[_pagination_pb2.PageRequest, _Mapping]] = ...) -> None: ...
 
 class ListAPITokensResponse(_message.Message):
-    __slots__ = ("api_tokens", "next_page_token", "usage")
+    __slots__ = ("api_tokens", "usage", "page")
     API_TOKENS_FIELD_NUMBER: _ClassVar[int]
-    NEXT_PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
     USAGE_FIELD_NUMBER: _ClassVar[int]
+    PAGE_FIELD_NUMBER: _ClassVar[int]
     api_tokens: _containers.RepeatedCompositeFieldContainer[APIToken]
-    next_page_token: str
     usage: _containers.RepeatedCompositeFieldContainer[GetAPITokenUsageResponse]
-    def __init__(self, api_tokens: _Optional[_Iterable[_Union[APIToken, _Mapping]]] = ..., next_page_token: _Optional[str] = ..., usage: _Optional[_Iterable[_Union[GetAPITokenUsageResponse, _Mapping]]] = ...) -> None: ...
+    page: _pagination_pb2.PageResponse
+    def __init__(self, api_tokens: _Optional[_Iterable[_Union[APIToken, _Mapping]]] = ..., usage: _Optional[_Iterable[_Union[GetAPITokenUsageResponse, _Mapping]]] = ..., page: _Optional[_Union[_pagination_pb2.PageResponse, _Mapping]] = ...) -> None: ...
 
 class GetSelfAPITokenRequest(_message.Message):
     __slots__ = ()

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	"math"
 	"strings"
 	"testing"
@@ -170,7 +171,7 @@ func newServer(store TenantBudgetStore) *TenantBudgetServer {
 func TestTenantBudgetServer_Summarize_Pages(t *testing.T) {
 	store := &fakeUsageStore{listNext: "next-page"}
 	resp, err := newServer(store).SummarizeTenantBudgets(asPlatformAdmin(context.Background()), &pb.SummarizeTenantBudgetsRequest{
-		Limit: 2, PageToken: "this-page",
+		Page: &commonv1.PageRequest{PageSize: 2, PageToken: "this-page"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -178,8 +179,8 @@ func TestTenantBudgetServer_Summarize_Pages(t *testing.T) {
 	if store.lastList.Cursor != "this-page" || store.lastList.Limit != 2 {
 		t.Errorf("store asked for %+v; want the page token and limit sent", store.lastList)
 	}
-	if resp.GetNextPageToken() != "next-page" {
-		t.Errorf("next_page_token = %q, want the store's cursor", resp.GetNextPageToken())
+	if resp.GetPage().GetNextPageToken() != "next-page" {
+		t.Errorf("next_page_token = %q, want the store's cursor", resp.GetPage().GetNextPageToken())
 	}
 }
 
@@ -187,7 +188,7 @@ func TestTenantBudgetServer_Summarize_Pages(t *testing.T) {
 func TestTenantBudgetServer_Summarize_BadPageToken(t *testing.T) {
 	store := &fakeUsageStore{listErr: fmt.Errorf("%w: cursor", limes.ErrInvalidRequest)}
 	_, err := newServer(store).SummarizeTenantBudgets(asPlatformAdmin(context.Background()), &pb.SummarizeTenantBudgetsRequest{
-		PageToken: "garbage",
+		Page: &commonv1.PageRequest{PageToken: "garbage"},
 	})
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument", connect.CodeOf(err))
@@ -557,8 +558,8 @@ func TestTenantBudgetServer_Summarize_ExcludesInactiveTenants(t *testing.T) {
 	if len(kept) != 2 || !kept[f.bounded.String()] || !kept[f.unlimited.String()] {
 		t.Errorf("kept %v; want only the bounded and unlimited tenants", kept)
 	}
-	if resp.GetNextPageToken() != f.store.listNext {
-		t.Errorf("next_page_token = %q, want the store's cursor", resp.GetNextPageToken())
+	if resp.GetPage().GetNextPageToken() != f.store.listNext {
+		t.Errorf("next_page_token = %q, want the store's cursor", resp.GetPage().GetNextPageToken())
 	}
 }
 
@@ -668,7 +669,7 @@ func TestTenantBudgetServer_ListReservations(t *testing.T) {
 		reservationsNext: "next-page",
 	}
 	resp, err := newServer(store).ListReservations(asPlatformAdmin(context.Background()), &pb.ListReservationsRequest{
-		TenantId: tenant.String(), PageSize: 7, PageToken: "this-page",
+		TenantId: tenant.String(), Page: &commonv1.PageRequest{PageSize: 7, PageToken: "this-page"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -679,7 +680,7 @@ func TestTenantBudgetServer_ListReservations(t *testing.T) {
 	if store.actingOn != tenant {
 		t.Errorf("read acting on %s, want the tenant %s, whose rows RLS shows", store.actingOn, tenant)
 	}
-	if resp.GetNextPageToken() != "next-page" || len(resp.GetReservations()) != 1 {
+	if resp.GetPage().GetNextPageToken() != "next-page" || len(resp.GetReservations()) != 1 {
 		t.Fatalf("response = %v, want one hold and the next page", resp)
 	}
 	r := resp.GetReservations()[0]
@@ -704,7 +705,7 @@ func TestTenantBudgetServer_ListReservations_Refusals(t *testing.T) {
 		"no tenant id":  {newServer(&fakeUsageStore{}), &pb.ListReservationsRequest{TenantId: "acme"}, connect.CodeInvalidArgument},
 		"bad page token": {
 			newServer(&fakeUsageStore{reservationsErr: fmt.Errorf("%w: cursor", limes.ErrInvalidRequest)}),
-			&pb.ListReservationsRequest{TenantId: uuid.New().String(), PageToken: "x"},
+			&pb.ListReservationsRequest{TenantId: uuid.New().String(), Page: &commonv1.PageRequest{PageToken: "x"}},
 			connect.CodeInvalidArgument,
 		},
 	}

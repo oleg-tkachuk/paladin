@@ -195,8 +195,7 @@ export default function CapabilitiesPage() {
             runId: run,
             dispositions: [...statuses],
             sortOrder: SortOrder.DESC,
-            pageSize: CAPABILITIES_PAGE_SIZE,
-            pageToken: pageParam,
+            page: { pageSize: CAPABILITIES_PAGE_SIZE, pageToken: pageParam },
             includeUsage: true,
             includeLeases: true,
           },
@@ -217,7 +216,12 @@ export default function CapabilitiesPage() {
         const leases: LeaseMap = new Map(
           page.leases.map((l) => [l.capabilityId, l] as const),
         );
-        return { items: capabilities, usage, leases, next: page.nextPageToken };
+        return {
+          items: capabilities,
+          usage,
+          leases,
+          next: page.page?.nextPageToken ?? "",
+        };
       } catch (err) {
         // A list superseded by a newer filter is cancelled, not failed.
         if (!isAbortError(err)) {

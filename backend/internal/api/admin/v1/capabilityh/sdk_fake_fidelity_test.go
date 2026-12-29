@@ -303,8 +303,8 @@ func TestTheSDKFakeListsAsTheServerDoes(t *testing.T) {
 		"a subject":                       {Subject: "agent:one", Dispositions: all},
 		"revoked":                         {Dispositions: all[2:]},
 		"the include flags":               {IncludeExpired: true, IncludeRevoked: true},
-		"a page at a time":                {Dispositions: all, PageSize: 2},
-		"a page at a time, newest first":  {Dispositions: all, PageSize: 2, SortOrder: commonv1.SortOrder_SORT_ORDER_DESC},
+		"a page at a time":                {Dispositions: all, Page: &commonv1.PageRequest{PageSize: 2}},
+		"a page at a time, newest first":  {Dispositions: all, Page: &commonv1.PageRequest{PageSize: 2}, SortOrder: commonv1.SortOrder_SORT_ORDER_DESC},
 	}
 	for name, req := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -324,7 +324,7 @@ func TestTheSDKFakeListsAsTheServerDoes(t *testing.T) {
 	// A page token for the other order, and one neither handed out.
 	for name, order := range map[string]commonv1.SortOrder{"ascending": commonv1.SortOrder_SORT_ORDER_ASC, "descending": commonv1.SortOrder_SORT_ORDER_DESC} {
 		t.Run("a token of the other order, "+name, func(t *testing.T) {
-			first := &adminv1.ListCapabilitiesRequest{TenantId: tenant, Dispositions: all, PageSize: 1, SortOrder: order}
+			first := &adminv1.ListCapabilitiesRequest{TenantId: tenant, Dispositions: all, Page: &commonv1.PageRequest{PageSize: 1}, SortOrder: order}
 			serverPage, err := h.ListCapabilities(adminCtx(), proto.CloneOf(first))
 			if err != nil {
 				t.Fatal(err)
@@ -337,8 +337,8 @@ func TestTheSDKFakeListsAsTheServerDoes(t *testing.T) {
 			if order == other {
 				other = commonv1.SortOrder_SORT_ORDER_ASC
 			}
-			_, serverErr := h.ListCapabilities(adminCtx(), &adminv1.ListCapabilitiesRequest{TenantId: tenant, SortOrder: other, PageToken: serverPage.GetNextPageToken()})
-			_, fakeErr := fake.ListCapabilities(context.Background(), &adminv1.ListCapabilitiesRequest{TenantId: tenant, SortOrder: other, PageToken: fakePage.GetNextPageToken()})
+			_, serverErr := h.ListCapabilities(adminCtx(), &adminv1.ListCapabilitiesRequest{TenantId: tenant, SortOrder: other, Page: &commonv1.PageRequest{PageToken: serverPage.GetPage().GetNextPageToken()}})
+			_, fakeErr := fake.ListCapabilities(context.Background(), &adminv1.ListCapabilitiesRequest{TenantId: tenant, SortOrder: other, Page: &commonv1.PageRequest{PageToken: fakePage.GetPage().GetNextPageToken()}})
 			if connect.CodeOf(serverErr) != connect.CodeInvalidArgument || connect.CodeOf(fakeErr) != connect.CodeInvalidArgument {
 				t.Errorf("the server answers %v, the fake %v, want InvalidArgument", serverErr, fakeErr)
 			}
@@ -352,7 +352,7 @@ func TestTheSDKFakeListsAsTheServerDoes(t *testing.T) {
 		"other dispositions": func(r *adminv1.ListCapabilitiesRequest) { r.Dispositions = all[:1] },
 	} {
 		t.Run("a token of "+name, func(t *testing.T) {
-			first := &adminv1.ListCapabilitiesRequest{TenantId: tenant, Dispositions: all, PageSize: 1}
+			first := &adminv1.ListCapabilitiesRequest{TenantId: tenant, Dispositions: all, Page: &commonv1.PageRequest{PageSize: 1}}
 			serverPage, err := h.ListCapabilities(adminCtx(), proto.CloneOf(first))
 			if err != nil {
 				t.Fatal(err)
@@ -363,19 +363,19 @@ func TestTheSDKFakeListsAsTheServerDoes(t *testing.T) {
 			}
 			again := func(token string) *adminv1.ListCapabilitiesRequest {
 				r := proto.CloneOf(first)
-				r.PageToken = token
+				r.Page = &commonv1.PageRequest{PageSize: r.GetPage().GetPageSize(), PageToken: token}
 				mutate(r)
 				return r
 			}
-			_, serverErr := h.ListCapabilities(adminCtx(), again(serverPage.GetNextPageToken()))
-			_, fakeErr := fake.ListCapabilities(context.Background(), again(fakePage.GetNextPageToken()))
+			_, serverErr := h.ListCapabilities(adminCtx(), again(serverPage.GetPage().GetNextPageToken()))
+			_, fakeErr := fake.ListCapabilities(context.Background(), again(fakePage.GetPage().GetNextPageToken()))
 			if connect.CodeOf(serverErr) != connect.CodeInvalidArgument || connect.CodeOf(fakeErr) != connect.CodeInvalidArgument {
 				t.Errorf("the server answers %v, the fake %v, want InvalidArgument", serverErr, fakeErr)
 			}
 		})
 	}
-	_, serverErr := h.ListCapabilities(adminCtx(), &adminv1.ListCapabilitiesRequest{TenantId: tenant, PageToken: "garbage"})
-	_, fakeErr := fake.ListCapabilities(context.Background(), &adminv1.ListCapabilitiesRequest{TenantId: tenant, PageToken: "garbage"})
+	_, serverErr := h.ListCapabilities(adminCtx(), &adminv1.ListCapabilitiesRequest{TenantId: tenant, Page: &commonv1.PageRequest{PageToken: "garbage"}})
+	_, fakeErr := fake.ListCapabilities(context.Background(), &adminv1.ListCapabilitiesRequest{TenantId: tenant, Page: &commonv1.PageRequest{PageToken: "garbage"}})
 	if connect.CodeOf(serverErr) != connect.CodeInvalidArgument || connect.CodeOf(fakeErr) != connect.CodeInvalidArgument {
 		t.Errorf("a token neither handed out: the server answers %v, the fake %v, want InvalidArgument", serverErr, fakeErr)
 	}
@@ -402,11 +402,11 @@ func listAll(t *testing.T, list func(*adminv1.ListCapabilitiesRequest) (*adminv1
 		for _, c := range resp.GetCapabilities() {
 			out = append(out, listedCapability{c.GetSubject().GetKind(), c.GetSubject().GetSubject(), c.GetDisposition()})
 		}
-		if resp.GetNextPageToken() == "" {
+		if resp.GetPage().GetNextPageToken() == "" {
 			return out
 		}
 		r = proto.CloneOf(req)
-		r.PageToken = resp.GetNextPageToken()
+		r.Page = &commonv1.PageRequest{PageSize: r.GetPage().GetPageSize(), PageToken: resp.GetPage().GetNextPageToken()}
 	}
 }
 
