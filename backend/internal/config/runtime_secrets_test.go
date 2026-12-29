@@ -3,12 +3,15 @@ package config
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"uuid"
 
+	"go.uber.org/zap"
+	"go.uber.org/zap/zaptest/observer"
 	corev1 "k8s.io/api/core/v1"
 )
 
@@ -91,5 +94,23 @@ func TestASinkSecretServesOnlyItsTenants(t *testing.T) {
 		if _, err := r.ResolveTenantSecret(context.Background(), other, ref); !errors.Is(err, errSecretNotAssigned) {
 			t.Errorf("%s: %v, want %v", name, err, errSecretNotAssigned)
 		}
+	}
+}
+
+// The ref sits in a credential field, so what it says stays out of the log.
+func TestAnUnreadableSinkSecretIsLoggedWithoutItsName(t *testing.T) {
+	r := runtimeResolver(t, "paladin-credentials", "paladin")
+	core, logs := observer.New(zap.WarnLevel)
+	r.k8s.log = zap.New(core)
+	const name = "pasted-password"
+	if _, err := r.ResolveTenantSecret(context.Background(), uuid.New(), &SecretRef{Name: name, Key: fieldSecretKey}); !errors.Is(err, errSecretNotAssigned) {
+		t.Fatalf("err = %v, want %v", err, errSecretNotAssigned)
+	}
+	entries := logs.All()
+	if len(entries) != 1 || entries[0].ContextMap()["reason"] != errSecretMissing.Error() {
+		t.Fatalf("logged %v, want one line giving the reason", entries)
+	}
+	if line := fmt.Sprint(entries[0].Message, entries[0].ContextMap()); strings.Contains(line, name) {
+		t.Errorf("the log line %q quotes the ref", line)
 	}
 }

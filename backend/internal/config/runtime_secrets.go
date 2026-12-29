@@ -55,10 +55,14 @@ func (r *RuntimeSecretResolver) ResolveTenantSecret(ctx context.Context, tenantI
 	}
 	secret, err := r.k8s.readSecret(ctx, confined)
 	if err != nil {
-		if errors.Is(err, errSecretUnreadable) {
-			r.k8s.log.Warn("an event sink names a secret that cannot be read",
-				zap.Stringer("tenant_id", tenantID), zap.Error(err))
-			return "", errSecretNotAssigned
+		// A fixed reason, not err, which names the Secret: the name comes from
+		// a credential field.
+		for _, reason := range []error{errSecretMissing, errSecretForbidden} {
+			if errors.Is(err, reason) {
+				r.k8s.log.Warn("an event sink names a secret that cannot be read",
+					zap.Stringer("tenant_id", tenantID), zap.NamedError("reason", reason))
+				return "", errSecretNotAssigned
+			}
 		}
 		return "", err
 	}

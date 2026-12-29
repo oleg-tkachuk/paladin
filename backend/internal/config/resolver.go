@@ -301,14 +301,20 @@ func secretValue(secret *corev1.Secret, key string) (string, error) {
 	return "", fmt.Errorf("key %q not found in secret", key)
 }
 
-// errSecretUnreadable marks a Secret the API answered for but did not give:
-// missing, or outside what the service account may read.
-var errSecretUnreadable = errors.New("secret unreadable")
+// Why the API answered for a Secret but did not give it.
+var (
+	errSecretForbidden = errors.New("the service account may not read it")
+	errSecretMissing   = errors.New("it does not exist")
+)
 
-type unreadableSecretError struct{ msg string }
+// unreadableSecretError says msg, and is reason.
+type unreadableSecretError struct {
+	msg    string
+	reason error
+}
 
-func (e unreadableSecretError) Error() string        { return e.msg }
-func (e unreadableSecretError) Is(target error) bool { return target == errSecretUnreadable }
+func (e unreadableSecretError) Error() string { return e.msg }
+func (e unreadableSecretError) Unwrap() error { return e.reason }
 
 // readSecret fetches the Secret ref names, in the pod's namespace when it
 // names none.
@@ -346,9 +352,9 @@ func (r *K8sSecretResolver) readSecret(ctx context.Context, ref *SecretRef) (*co
 	})
 	switch {
 	case apierrors.IsForbidden(err):
-		return nil, unreadableSecretError{fmt.Sprintf("access denied reading secret %s (ensure RBAC allows get secrets)", ref.Name)}
+		return nil, unreadableSecretError{fmt.Sprintf("access denied reading secret %s (ensure RBAC allows get secrets)", ref.Name), errSecretForbidden}
 	case apierrors.IsNotFound(err):
-		return nil, unreadableSecretError{fmt.Sprintf("secret %s not found in namespace %s", ref.Name, namespace)}
+		return nil, unreadableSecretError{fmt.Sprintf("secret %s not found in namespace %s", ref.Name, namespace), errSecretMissing}
 	case err != nil:
 		return nil, fmt.Errorf("failed to fetch secret: %w", err)
 	}
