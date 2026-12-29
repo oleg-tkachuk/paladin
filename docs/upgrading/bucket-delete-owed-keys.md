@@ -1,4 +1,4 @@
-## Unreleased — a bucket deleted soon after its objects no longer gets stuck
+## release/v0.11.0 — a bucket deleted soon after its objects no longer gets stuck
 
 - `DeleteBucket` with `delete_on_backend` is accepted while the bucket still
   owes keys that hold no delete of it: what a deleted object's upload URL could

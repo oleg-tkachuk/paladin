@@ -1,4 +1,4 @@
-## Unreleased — a `resource_version` of `0` is refused
+## release/v0.11.0 — a `resource_version` of `0` is refused
 
 - **Every RPC that changes or deletes an existing resource answers
   `InvalidArgument` to a `resource_version` below 1.** `"0"` passed the
