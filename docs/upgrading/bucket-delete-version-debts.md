@@ -1,4 +1,4 @@
-## Unreleased — deleting a bucket's registration waits for its older versions' bytes
+## release/v0.12.0 — deleting a bucket's registration waits for its older versions' bytes
 
 - `DeleteBucket` without `delete_on_backend` dropped the purge debts for the
   bytes of deleted objects' older versions, so those bytes stayed in the
