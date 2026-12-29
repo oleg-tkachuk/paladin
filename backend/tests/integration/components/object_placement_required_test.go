@@ -107,7 +107,7 @@ func TestABucketAnUploadIsAnchoredToIsHeld(t *testing.T) {
 		SELECT b.id FROM buckets b JOIN storage_backends sb ON sb.id = b.backend_id
 		 WHERE sb.name = $2 AND b.name = $3) WHERE id = $1`, f.collectionID, f.backend, next)
 
-	refs, err := sqlc.New(pool).CountBucketReferences(ctx, f.backend, f.bucket, migstate.HoldsBuckets())
+	refs, err := sqlc.New(pool).CountBucketReferences(ctx, f.backend, f.bucket, migstate.HoldsBuckets(), true)
 	if err != nil {
 		t.Fatalf("CountBucketReferences: %v", err)
 	}

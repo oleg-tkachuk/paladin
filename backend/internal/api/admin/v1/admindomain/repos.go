@@ -149,7 +149,11 @@ type BucketRepository interface {
 	// a tenant-scoped session sees zero rows and concludes the bucket is
 	// free, while the foreign-key check — which does not consult RLS —
 	// refuses the delete anyway.
-	CountBucketReferences(ctx context.Context, backendID, bucketName string) ([]BucketReference, error)
+	//
+	// registrationOnly is a delete that leaves the backend's bucket: the
+	// older versions' bytes Paladin still owes there hold it, and hold no
+	// delete on the backend, which takes them.
+	CountBucketReferences(ctx context.Context, backendID, bucketName string, registrationOnly bool) ([]BucketReference, error)
 	// BackendEnabled reports whether the named storage backend is enabled.
 	// Returns ErrNotFound when the backend id is unknown. Used by
 	// CreateBucket to refuse binding a bucket to a disabled backend

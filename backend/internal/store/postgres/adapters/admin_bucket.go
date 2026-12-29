@@ -522,8 +522,8 @@ func (r *BucketRepoV2) SetConstraints(ctx context.Context, backendID, bucketName
 	return nil
 }
 
-func (r *BucketRepoV2) CountBucketReferences(ctx context.Context, backendID, bucketName string) ([]admindomain.BucketReference, error) {
-	rows, err := r.q.CountBucketReferences(ctx, backendID, bucketName, migstate.HoldsBuckets())
+func (r *BucketRepoV2) CountBucketReferences(ctx context.Context, backendID, bucketName string, registrationOnly bool) ([]admindomain.BucketReference, error) {
+	rows, err := r.q.CountBucketReferences(ctx, backendID, bucketName, migstate.HoldsBuckets(), registrationOnly)
 	if err != nil {
 		return nil, err
 	}
@@ -548,7 +548,9 @@ func (r *BucketRepoV2) DeleteTx(ctx context.Context, tx pgx.Tx, backendID, bucke
 
 // deleteWith deletes the bucket's row on q's transaction, with the debts for
 // the keys deleted objects' upload URLs could still write in it
-// (DropBucketUploadURLDebts): they hold no delete of the bucket. The caller's
+// (DropBucketUploadURLDebts): they hold no delete of the bucket. The debts for
+// older versions' bytes stay and refuse it by their foreign key, unless the
+// bucket is being deleted (migration 169). The caller's
 // transaction ends with the delete, so a refused one keeps them.
 func (r *BucketRepoV2) deleteWith(ctx context.Context, q *sqlc.Queries, backendID, bucketName string, expectedVersion int64) error {
 	dropped, err := q.DropBucketUploadURLDebts(ctx, backendID, bucketName)

@@ -23,7 +23,7 @@ import (
 func (f publicMigrationFixture) migrationRefs(t *testing.T, ctx context.Context, bucket string) int64 {
 	t.Helper()
 	refs, err := adapters.NewBucketRepoV2(sqlc.New(f.pool), f.pool).CountBucketReferences(
-		auth.WithCrossTenantRead(ctx), f.backend, bucket)
+		auth.WithCrossTenantRead(ctx), f.backend, bucket, true)
 	if err != nil {
 		t.Fatalf("count references to %s: %v", bucket, err)
 	}
@@ -197,7 +197,7 @@ func TestStorageMigrationHoldNamesTheWayOut(t *testing.T) {
 	want := (&admindomain.StorageMigrationHoldError{Bucket: f.dedicated, States: []string{migstate.Moving}}).Error()
 
 	refs, err := adapters.NewBucketRepoV2(sqlc.New(f.pool), f.pool).CountBucketReferences(
-		auth.WithCrossTenantRead(ctx), f.backend, f.dedicated)
+		auth.WithCrossTenantRead(ctx), f.backend, f.dedicated, true)
 	if err != nil {
 		t.Fatalf("count references: %v", err)
 	}

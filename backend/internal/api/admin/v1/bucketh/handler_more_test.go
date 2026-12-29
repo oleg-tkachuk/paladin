@@ -675,6 +675,9 @@ func TestDeleteBucket_ImmediateSucceeds(t *testing.T) {
 		t.Errorf("immediate mode should DeleteTx (called=%v) and not MarkDeletingTx (called=%v)",
 			repo.deleteTxCalled, repo.markDeletingCalled)
 	}
+	if !repo.bucketRefsRegistrationOnly {
+		t.Error("the reference count was not told the delete leaves the backend's bucket")
+	}
 }
 
 func TestDeleteBucket_OutboxMarksDeleting(t *testing.T) {
@@ -691,6 +694,9 @@ func TestDeleteBucket_OutboxMarksDeleting(t *testing.T) {
 	if !repo.markDeletingCalled || repo.deleteTxCalled {
 		t.Errorf("outbox mode should MarkDeletingTx (called=%v) and not DeleteTx (called=%v)",
 			repo.markDeletingCalled, repo.deleteTxCalled)
+	}
+	if repo.bucketRefsRegistrationOnly {
+		t.Error("the reference count was told a delete on the backend leaves the bucket")
 	}
 }
 

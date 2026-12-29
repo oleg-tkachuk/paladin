@@ -99,12 +99,12 @@ func TestLifecycleExpiresNoncurrentVersions(t *testing.T) {
 		t.Errorf("%d %s events, want one per expired version", n, eventtype.ObjectVersionDeleted)
 	}
 	var owed int
-	if err := v.pool.QueryRow(v.ctx, `SELECT count(*) FROM pending_purges WHERE storage_key = ANY($1)`,
+	if err := v.pool.QueryRow(v.ctx, `SELECT count(*) FROM pending_purges WHERE storage_key = ANY($1) AND version_bytes`,
 		[]string{v2.storageKey, v3.storageKey}).Scan(&owed); err != nil {
 		t.Fatal(err)
 	}
 	if owed != 2 {
-		t.Errorf("%d purge debts for the expired versions' keys, want 2", owed)
+		t.Errorf("%d purge debts for the expired versions' bytes, want 2", owed)
 	}
 
 	// A second tick finds nothing more to expire.

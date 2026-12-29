@@ -7,7 +7,9 @@ import (
 	"errors"
 	"testing"
 	"time"
+	"uuid"
 
+	"github.com/jackc/pgx/v5"
 	"go.uber.org/zap"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/admindomain"
@@ -67,7 +69,7 @@ func TestDeletingABucketOnTheBackendTakesTheKeysItOwes(t *testing.T) {
 		return v.store.etag(t, v.ctx, mustStoredPath(t, v.f, older)) != ""
 	}}
 	repo := adapters.NewBucketRepoV2(sqlc.New(v.pool), v.pool)
-	refs, err := repo.CountBucketReferences(v.ctx, v.f.backend, v.f.bucket)
+	refs, err := repo.CountBucketReferences(v.ctx, v.f.backend, v.f.bucket, false)
 	if err != nil {
 		t.Fatalf("count references: %v", err)
 	}
@@ -109,5 +111,73 @@ func TestDeletingABucketOnTheBackendTakesTheKeysItOwes(t *testing.T) {
 	}
 	if n := v.debts(t, older); n != 0 {
 		t.Errorf("debts for the older version = %d after the bucket went, want 0", n)
+	}
+}
+
+// A delete of the registration alone leaves the backend's bucket to the
+// operator, so the older versions' bytes Paladin still owes hold it, as an
+// object's own do: with the row gone nothing would ever delete them. What a
+// live upload URL may still write does not hold it.
+func TestDeletingABucketsRowIsHeldByTheVersionBytesItOwes(t *testing.T) {
+	t.Parallel()
+	v := seedVersionedFixture(t)
+	first := uploadThrough(t, v.ctx, v.h, v.f, []byte("the older version"))
+	uploadThrough(t, v.ctx, v.h, v.f, []byte("a newer version"))
+	uploadThrough(t, v.ctx, v.h, v.f, []byte("the current version"))
+	// Not the first: a version recorded from the object row has no URL expiry.
+	older := objectVersions(t, v.ctx, v.pool, first.Object.ObjectID)[1].storageKey
+	mustExec(t, v.ctx, v.pool, `DELETE FROM objects WHERE id = $1`, first.Object.ObjectID)
+	unboundFixture(t, v.ctx, v.pool, v.f)
+
+	if n := pendingPurgeRefs(t, v.ctx, v.pool, v.f); n != 2 {
+		t.Errorf("DeleteBucket counts %d debts holding the bucket, want the 2 older versions' bytes", n)
+	}
+	// The admin plane's session sees no other tenant's debts.
+	deleteRow := func() (err error) {
+		admin := uuid.New()
+		asRole(t, v.ctx, v.pool, appRole, &admin, func(tx pgx.Tx) {
+			err = pgx.BeginFunc(v.ctx, tx, func(tx pgx.Tx) error {
+				return adapters.NewBucketRepoV2(sqlc.New(v.pool), v.pool).DeleteTx(v.ctx, tx, v.f.backend, v.f.bucket, 0)
+			})
+		})
+		return err
+	}
+	if err := deleteRow(); !errors.Is(err, admindomain.ErrConflict) {
+		t.Fatalf("delete the row while the older version's bytes are owed = %v, want ErrConflict", err)
+	}
+
+	// The drainer pays the bytes after the grace, not after the URL's expiry.
+	mustExec(t, v.ctx, v.pool, `UPDATE pending_purges SET writable_until = writable_until - $1::interval`, (2 * urlKeySettleGrace).String())
+	if err := urlKeyDrainer(v.pool, v.store.objects).Sweep(v.ctx); err != nil {
+		t.Fatalf("drain: %v", err)
+	}
+	if v.store.etag(t, v.ctx, mustStoredPath(t, v.f, older)) != "" {
+		t.Error("the older version's bytes are still in the bucket")
+	}
+	if n := v.debts(t, older); n != 1 {
+		t.Errorf("debts for the older version = %d, want 1: its upload URL is still live", n)
+	}
+	if err := deleteRow(); err != nil {
+		t.Errorf("delete the row once the bytes are gone: %v", err)
+	}
+}
+
+// The drainer pays nothing in a bucket being deleted, so there the debts hold
+// nothing: dropping the registration is the way out of deletion_failed.
+func TestDeletingABucketsRowAfterAFailedDeletionTakesItsVersionDebts(t *testing.T) {
+	t.Parallel()
+	v := seedVersionedFixture(t)
+	first := uploadThrough(t, v.ctx, v.h, v.f, []byte("the older version"))
+	uploadThrough(t, v.ctx, v.h, v.f, []byte("the current version"))
+	mustExec(t, v.ctx, v.pool, `DELETE FROM objects WHERE id = $1`, first.Object.ObjectID)
+	unboundFixture(t, v.ctx, v.pool, v.f)
+	mustExec(t, v.ctx, v.pool, `UPDATE buckets SET provision_state = 'deletion_failed' WHERE name = $1`, v.f.bucket)
+
+	if n := pendingPurgeRefs(t, v.ctx, v.pool, v.f); n != 0 {
+		t.Errorf("DeleteBucket counts %d debts holding the bucket, want 0", n)
+	}
+
+	if err := adapters.NewBucketRepoV2(sqlc.New(v.pool), v.pool).Delete(v.ctx, v.f.backend, v.f.bucket, 0); err != nil {
+		t.Fatalf("delete the row: %v", err)
 	}
 }

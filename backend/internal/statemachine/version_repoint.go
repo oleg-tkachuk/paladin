@@ -368,9 +368,10 @@ func refuseUnderMarkerLock(ctx context.Context, exec dbExec, objectID, versionID
 }
 
 // deleteVersionOwingKey deletes versionID and owes its key, if it has one,
-// to the purge drainer in the bucket its bytes were written to, once no URL
-// can write there any more, announcing nothing: the debt is the one
-// objects_owe_version_keys writes for each version of a deleted object.
+// to the purge drainer in the bucket its bytes were written to: the bytes at
+// once, and the key again once no URL can write there any more. Neither
+// announces anything: the debts are the ones objects_owe_version_keys writes
+// for each version of a deleted object (migration 169).
 // The key is never one the object still serves: the version holding that
 // one was moved off first. A lock still in force, the version's own or a
 // later delete marker's (refuseUnderMarkerLock), is ErrVersionLocked;
@@ -383,13 +384,19 @@ func deleteVersionOwingKey(ctx context.Context, exec dbExec, objectID, versionID
 	const owe = `
         INSERT INTO pending_purges
             (tenant_id, object_id, bucket_id, collection_name, path, storage_key,
-             next_attempt_at, writable_until)
+             next_attempt_at, writable_until, version_bytes)
         SELECT o.tenant_id, o.id, COALESCE(v.upload_bucket_id, o.placement_bucket_id),
                c.name, o.path, v.storage_key,
-               GREATEST(now(), v.presign_expires_at), COALESCE(v.presign_expires_at, now())
+               GREATEST(now(), d.writable_until), d.writable_until, d.version_bytes
           FROM object_versions v
           JOIN objects o     ON o.id = v.object_id
           JOIN collections c ON c.id = o.collection_id
+         CROSS JOIN LATERAL (
+               SELECT now() AS writable_until, true AS version_bytes
+                WHERE v.state = 'AVAILABLE'
+               UNION ALL
+               SELECT v.presign_expires_at, false
+                WHERE v.state = 'PENDING' OR v.presign_expires_at > now()) d
          WHERE v.id = $1 AND o.id = $2
            AND v.storage_key IS NOT NULL
            AND v.storage_key <> o.storage_key
