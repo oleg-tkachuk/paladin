@@ -25,8 +25,10 @@ from paladin import (
     download,
     download_many,
     idempotency_key,
+    reason,
     upload_many,
 )
+from paladin.common.v1 import error_reason_pb2
 from paladin.data.v1 import object_service_pb2
 from paladin.testing import PART_SIZE, FakePaladin
 
@@ -122,4 +124,4 @@ def test_the_fake_refuses_a_key_reused_for_another_request(fake: FakePaladin) ->
         with pytest.raises(ConnectError) as exc:
             data.object.upload_object(b)
     assert exc.value.code == Code.INVALID_ARGUMENT
-    assert "Idempotency-Key" in exc.value.message
+    assert reason(exc.value) == error_reason_pb2.ERROR_REASON_IDEMPOTENCY_KEY_REUSED

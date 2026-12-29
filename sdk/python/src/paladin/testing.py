@@ -1050,9 +1050,10 @@ def _require_biscuit(status: capability_service_pb2.BiscuitStatus) -> None:
     its Biscuit."""
     if status != capability_service_pb2.BISCUIT_STATUS_ISSUED:
         name = capability_service_pb2.BiscuitStatus.Name(status)
-        raise _with_reason(
+        raise _refusal(
             Code.FAILED_PRECONDITION,
             f"require_biscuit: the capability cannot be sealed as a Biscuit ({name}): {_BISCUIT_REFUSALS[status]}",
+            error_reason_pb2.ERROR_REASON_BISCUIT_UNAVAILABLE,
         )
 
 
@@ -1181,7 +1182,11 @@ class _CapabilityService(CapabilityServiceSync):
             headers.get(HEADER_AUTHORIZATION.lower(), ""),
         )
         if not presented:
-            raise _with_reason(Code.FAILED_PRECONDITION, _NOT_PRESENTED)
+            raise _refusal(
+                Code.FAILED_PRECONDITION,
+                _NOT_PRESENTED,
+                error_reason_pb2.ERROR_REASON_CAPABILITY_NO_CREDENTIALS,
+            )
         with fake._lock:
             credential = fake._credentials.get(presented)
             copy = None
@@ -1201,7 +1206,11 @@ class _CapabilityService(CapabilityServiceSync):
         if parent.msg.id != request.parent_id:
             raise _with_reason(Code.PERMISSION_DENIED, _NOT_OWN_PARENT)
         if credential.biscuit:
-            raise _with_reason(Code.FAILED_PRECONDITION, _BISCUIT_DELEGATES)
+            raise _refusal(
+                Code.FAILED_PRECONDITION,
+                _BISCUIT_DELEGATES,
+                error_reason_pb2.ERROR_REASON_BISCUIT_COPY_NOT_ALLOWED,
+            )
         if Op.SHARE not in parent_ops:
             raise _capability_refusal(
                 Code.PERMISSION_DENIED,
@@ -2112,7 +2121,11 @@ class FakePaladin(
         credential = self._credentials.get(presented)
         if credential is None:
             if self._sealer is not None and self._sealer.capability_of(presented):
-                raise _with_reason(Code.FAILED_PRECONDITION, _LEASE_BY_COPY)
+                raise _refusal(
+                    Code.FAILED_PRECONDITION,
+                    _LEASE_BY_COPY,
+                    error_reason_pb2.ERROR_REASON_BISCUIT_COPY_NOT_ALLOWED,
+                )
             raise _unknown_capability()
         holder = self._capabilities.get(credential.capability)
         if holder is None:
@@ -2120,7 +2133,11 @@ class FakePaladin(
         if credential.revoked:
             raise _revoked_capability()
         if credential.biscuit:
-            raise _with_reason(Code.FAILED_PRECONDITION, _LEASE_BY_COPY)
+            raise _refusal(
+                Code.FAILED_PRECONDITION,
+                _LEASE_BY_COPY,
+                error_reason_pb2.ERROR_REASON_BISCUIT_COPY_NOT_ALLOWED,
+            )
         if Op.SHARE not in holder.msg.caveats.ops:
             raise _with_reason(Code.PERMISSION_DENIED, _LEASE_WITHOUT_SHARE)
         return holder
@@ -2222,7 +2239,11 @@ class FakePaladin(
             prior = self._replays.get(slot)
         if prior is not None:
             if prior[0] != fingerprint:
-                raise ConnectError(Code.INVALID_ARGUMENT, _KEY_REUSED)
+                raise _refusal(
+                    Code.INVALID_ARGUMENT,
+                    _KEY_REUSED,
+                    error_reason_pb2.ERROR_REASON_IDEMPOTENCY_KEY_REUSED,
+                )
             return cast(RES, prior[1])
         response = call_next(request, ctx)
         with self._lock:
@@ -2414,16 +2435,24 @@ class FakePaladin(
             if o.msg.state == _AVAILABLE:
                 return o.msg
             if o.put is None:
-                raise ConnectError(Code.FAILED_PRECONDITION, "nothing was uploaded")
+                raise _refusal(
+                    Code.FAILED_PRECONDITION,
+                    "nothing was uploaded",
+                    error_reason_pb2.ERROR_REASON_OBJECT_NOT_UPLOADED,
+                )
             # The ETag is optional; one that is given must be the content's.
             if request.etag and request.etag != _etag(o.put):
-                raise ConnectError(
-                    Code.FAILED_PRECONDITION, "the ETag is not the uploaded content's"
+                raise _refusal(
+                    Code.FAILED_PRECONDITION,
+                    "the ETag is not the uploaded content's",
+                    error_reason_pb2.ERROR_REASON_CONTENT_MISMATCH,
                 )
             registered = o.bound.checksum if o.bound else ""
             if request.checksum_value and request.checksum_value != registered:
-                raise ConnectError(
-                    Code.FAILED_PRECONDITION, "checksum_value differs from the registered one"
+                raise _refusal(
+                    Code.FAILED_PRECONDITION,
+                    "checksum_value differs from the registered one",
+                    error_reason_pb2.ERROR_REASON_CONTENT_MISMATCH,
                 )
             self._commit(o, o.put, registered)
             self._record_first_version(o)
@@ -2499,7 +2528,11 @@ class FakePaladin(
                 ctx, request, self._object_uri(o), str(Op.OBJECT_PRESIGN), str(Op.GET)
             )
             if o.msg.state != _AVAILABLE:
-                raise ConnectError(Code.FAILED_PRECONDITION, "the object is not complete")
+                raise _refusal(
+                    Code.FAILED_PRECONDITION,
+                    "the object is not complete",
+                    error_reason_pb2.ERROR_REASON_OBJECT_STATE,
+                )
             etag, query = self._read_as(o, request.version_id)
             url = self._signed(o.msg.object_id + (f"?{urlencode(query)}" if query else ""), _GET)
             if request.require_etag_match:
@@ -2543,7 +2576,11 @@ class FakePaladin(
         with self._lock:
             o = self._get(request.name)
             if o.msg.state != _PENDING or o.bound is None:
-                raise ConnectError(Code.FAILED_PRECONDITION, "the object is not pending")
+                raise _refusal(
+                    Code.FAILED_PRECONDITION,
+                    "the object is not pending",
+                    error_reason_pb2.ERROR_REASON_OBJECT_STATE,
+                )
             self._allow_locked(
                 ctx, request, self._object_uri(o), str(Op.OBJECT_PRESIGN), str(Op.PUT)
             )
@@ -2571,8 +2608,10 @@ class FakePaladin(
             o = self._get(request.name)
             if o.msg.state != _AVAILABLE:
                 state = types_pb2.ObjectState.Name(o.msg.state)
-                raise ConnectError(
-                    Code.FAILED_PRECONDITION, f"object state {state} does not allow GET"
+                raise _refusal(
+                    Code.FAILED_PRECONDITION,
+                    f"object state {state} does not allow GET",
+                    error_reason_pb2.ERROR_REASON_OBJECT_STATE,
                 )
             self._allow_locked(
                 ctx, request, self._object_uri(o), str(Op.OBJECT_PRESIGN), str(Op.GET)
@@ -2662,8 +2701,10 @@ class FakePaladin(
                     or bound is None
                     or part.checksum_value != bound.checksum
                 ):
-                    raise ConnectError(
-                        Code.FAILED_PRECONDITION, f"part {part.part_number} is not the uploaded one"
+                    raise _refusal(
+                        Code.FAILED_PRECONDITION,
+                        f"part {part.part_number} is not the uploaded one",
+                        error_reason_pb2.ERROR_REASON_PARTS_REJECTED,
                     )
                 body += data
             o = self._objects[up.name]
@@ -2676,7 +2717,11 @@ class FakePaladin(
             )
             if up.version:
                 if o.msg.state != _AVAILABLE:
-                    raise ConnectError(Code.FAILED_PRECONDITION, _MSG_VERSION_OBJECT_GONE)
+                    raise _refusal(
+                        Code.FAILED_PRECONDITION,
+                        _MSG_VERSION_OBJECT_GONE,
+                        error_reason_pb2.ERROR_REASON_OBJECT_STATE,
+                    )
                 v = o.pending[up.version]
                 _store_version(v, bytes(body), checksum)
                 self._promote_locked(o, v)
@@ -2749,10 +2794,14 @@ class FakePaladin(
         otherwise or while ``o`` is not AVAILABLE. A replacement is also a
         delete of ``o``."""
         if o.msg.state != _AVAILABLE:
-            raise ConnectError(Code.ALREADY_EXISTS, _MSG_KEY_TAKEN)
+            raise _refusal(
+                Code.ALREADY_EXISTS, _MSG_KEY_TAKEN, error_reason_pb2.ERROR_REASON_OBJECT_EXISTS
+            )
         versioned = self._versioned_locked(o)
         if not versioned and not request.replace_existing:
-            raise ConnectError(Code.ALREADY_EXISTS, _MSG_KEY_TAKEN)
+            raise _refusal(
+                Code.ALREADY_EXISTS, _MSG_KEY_TAKEN, error_reason_pb2.ERROR_REASON_OBJECT_EXISTS
+            )
         if not versioned:
             self._allow_locked(ctx, request, self._object_uri(o), str(Op.DELETE))
         version_id = str(uuid.uuid4())
@@ -2836,14 +2885,30 @@ class FakePaladin(
                 raise ConnectError(Code.NOT_FOUND, _MSG_VERSION_NOT_OF_OBJECT)
             raise ConnectError(Code.NOT_FOUND, _MSG_VERSION_NOT_IN_FLIGHT)
         if v.put is None:
-            raise ConnectError(Code.FAILED_PRECONDITION, _MSG_NOT_UPLOADED)
+            raise _refusal(
+                Code.FAILED_PRECONDITION,
+                _MSG_NOT_UPLOADED,
+                error_reason_pb2.ERROR_REASON_OBJECT_NOT_UPLOADED,
+            )
         if request.etag and request.etag != _etag(v.put):
-            raise ConnectError(Code.FAILED_PRECONDITION, _MSG_ETAG_MISMATCH)
+            raise _refusal(
+                Code.FAILED_PRECONDITION,
+                _MSG_ETAG_MISMATCH,
+                error_reason_pb2.ERROR_REASON_CONTENT_MISMATCH,
+            )
         registered = v.bound.checksum if v.bound else ""
         if request.checksum_value and request.checksum_value != registered:
-            raise ConnectError(Code.FAILED_PRECONDITION, _MSG_VERSION_CHECKSUM)
+            raise _refusal(
+                Code.FAILED_PRECONDITION,
+                _MSG_VERSION_CHECKSUM,
+                error_reason_pb2.ERROR_REASON_CONTENT_MISMATCH,
+            )
         if o.msg.state != _AVAILABLE:
-            raise ConnectError(Code.FAILED_PRECONDITION, _MSG_VERSION_OBJECT_GONE)
+            raise _refusal(
+                Code.FAILED_PRECONDITION,
+                _MSG_VERSION_OBJECT_GONE,
+                error_reason_pb2.ERROR_REASON_OBJECT_STATE,
+            )
         _store_version(
             v, v.put, types_pb2.ChecksumDigest(algorithm=CHECKSUM_SHA256, value=registered)
         )
@@ -2927,11 +2992,23 @@ class FakePaladin(
         if v is None:
             raise ConnectError(Code.NOT_FOUND, _MSG_VERSION_NOT_OF_OBJECT)
         if o.msg.state != _AVAILABLE:
-            raise ConnectError(Code.FAILED_PRECONDITION, _MSG_VERSION_TRASHED)
+            raise _refusal(
+                Code.FAILED_PRECONDITION,
+                _MSG_VERSION_TRASHED,
+                error_reason_pb2.ERROR_REASON_OBJECT_STATE,
+            )
         if v.msg.is_delete_marker:
-            raise ConnectError(Code.FAILED_PRECONDITION, _MSG_VERSION_IS_MARKER)
+            raise _refusal(
+                Code.FAILED_PRECONDITION,
+                _MSG_VERSION_IS_MARKER,
+                error_reason_pb2.ERROR_REASON_OBJECT_VERSION_STATE,
+            )
         if v.body is None:
-            raise ConnectError(Code.FAILED_PRECONDITION, _MSG_VERSION_NO_BYTES)
+            raise _refusal(
+                Code.FAILED_PRECONDITION,
+                _MSG_VERSION_NO_BYTES,
+                error_reason_pb2.ERROR_REASON_OBJECT_VERSION_STATE,
+            )
         if request.resource_version != o.msg.resource_version:
             raise _with_reason(
                 Code.ABORTED,
@@ -2972,7 +3049,11 @@ class FakePaladin(
                     None,
                 )
                 if successor is None:
-                    raise ConnectError(Code.FAILED_PRECONDITION, _MSG_LAST_VERSION)
+                    raise _refusal(
+                        Code.FAILED_PRECONDITION,
+                        _MSG_LAST_VERSION,
+                        error_reason_pb2.ERROR_REASON_OBJECT_VERSION_STATE,
+                    )
                 _point_at(o, successor)
                 _bump(o)
             o.versions = [old for old in o.versions if old is not v]
@@ -3139,19 +3220,10 @@ class FakePaladin(
 
 def _public_rule(what: str) -> ConnectError:
     """The server's answer to a request a public collection refuses."""
-    return ConnectError(
+    return _refusal(
         Code.FAILED_PRECONDITION,
         f"public collection: {what}",
-        error_details(
-            [
-                error_details_pb2.ErrorInfo(
-                    reason=error_reason_pb2.ErrorReason.Name(
-                        error_reason_pb2.ERROR_REASON_PUBLIC_COLLECTION_RULE
-                    ),
-                    domain=ERROR_DOMAIN,
-                )
-            ]
-        ),
+        error_reason_pb2.ERROR_REASON_PUBLIC_COLLECTION_RULE,
     )
 
 
@@ -3164,16 +3236,18 @@ def _failure(procedure: str, code: Code) -> ConnectError:
 def _with_reason(code: Code, message: str) -> ConnectError:
     """``code`` with the ``ErrorInfo`` reason the server attaches to it."""
     reason = _SERVER_REASON.get(code)
-    details = (
-        [
-            error_details_pb2.ErrorInfo(
-                reason=error_reason_pb2.ErrorReason.Name(reason), domain=ERROR_DOMAIN
-            )
-        ]
-        if reason is not None
-        else []
+    if reason is None:
+        return ConnectError(code, message, error_details([]))
+    return _refusal(code, message, reason)
+
+
+def _refusal(code: Code, message: str, reason: int) -> ConnectError:
+    """``code`` with ``reason``, for a refusal the server names more exactly
+    than by its code."""
+    info = error_details_pb2.ErrorInfo(
+        reason=error_reason_pb2.ErrorReason.Name(reason), domain=ERROR_DOMAIN
     )
-    return ConnectError(code, message, error_details(details))
+    return ConnectError(code, message, error_details([info]))
 
 
 def _composite_sha256(parts: list[str]) -> str:
