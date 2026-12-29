@@ -1,4 +1,4 @@
-## Unreleased — a tenant is told when a quota is running out
+## release/v0.11.0 — a tenant is told when a quota is running out
 
 - A new worker job, `quota_alerts`, emits `paladin.quota.threshold_reached`
   when a tenant's or a bucket's usage reaches 80, 90 or 100 % of a cap. It is

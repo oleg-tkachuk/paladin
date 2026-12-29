@@ -89,7 +89,7 @@ here.
 
 <!-- sections: written by the release from docs/upgrading/, newest first; add a file there instead -->
 
-## sdk/python/v0.172.0, sdk/go/v0.172.0 — RPC names, paging and types follow one shape
+## release/v0.11.0, sdk/python/v0.172.0, sdk/go/v0.172.0 — RPC names, paging and types follow one shape
 
 Clients and server must move together: the old names, fields and values are
 gone, and an older client gets `UNIMPLEMENTED`, or a validation error, for the
@@ -149,7 +149,7 @@ calls below.
   `RESOURCE_EXHAUSTED`. It used to be free, so check the budgets of tokens
   that download before upgrading.
 
-## sdk/python/v0.171.0, sdk/go/v0.171.0 — `ExportAuditLog` answers with the entries
+## release/v0.11.0, sdk/python/v0.171.0, sdk/go/v0.171.0 — `ExportAuditLog` answers with the entries
 
 - **`AuditLogService/ExportAuditLog` returns `ExportAuditLogResponse`**
   (`generated_at`, `truncated`, `entries` of `AuditLogEntry`) instead of an
@@ -165,7 +165,7 @@ calls below.
 - The console's Export button on the audit page saves a JSON file, and the
   MCP tool `paladin_audit_export` no longer takes `destination`.
 
-## sdk/python/v0.171.0, sdk/go/v0.171.0 — one call at a time per `Idempotency-Key`
+## release/v0.11.0, sdk/python/v0.171.0, sdk/go/v0.171.0 — one call at a time per `Idempotency-Key`
 
 - **Two overlapping calls with one `Idempotency-Key` no longer both run.** The
   one that arrives while the first is still running is answered `Unavailable`
@@ -185,7 +185,7 @@ calls below.
 - Migration `168` adds the table `idempotency_reservations` and the nullable
   column `idempotency_keys.principal`.
 
-## Unreleased — a `resource_version` of `0` is refused
+## release/v0.11.0 — a `resource_version` of `0` is refused
 
 - **Every RPC that changes or deletes an existing resource answers
   `InvalidArgument` to a `resource_version` below 1.** `"0"` passed the
@@ -199,7 +199,7 @@ calls below.
 - `SetQuota` and `TenantBudgetService/Set` are unchanged: there `"0"` asserts
   that no quota or budget exists yet, and is a conflict if one does.
 
-## Unreleased — a bucket deleted soon after its objects no longer gets stuck
+## release/v0.11.0 — a bucket deleted soon after its objects no longer gets stuck
 
 - `DeleteBucket` with `delete_on_backend` is accepted while the bucket still
   owes keys that hold no delete of it: what a deleted object's upload URL could
@@ -211,7 +211,7 @@ calls below.
 - A bucket already stuck this way goes once `DeleteBucket` is called on it
   again, which starts its attempts over.
 
-## Unreleased — a tenant is told when a quota is running out
+## release/v0.11.0 — a tenant is told when a quota is running out
 
 - A new worker job, `quota_alerts`, emits `paladin.quota.threshold_reached`
   when a tenant's or a bucket's usage reaches 80, 90 or 100 % of a cap. It is

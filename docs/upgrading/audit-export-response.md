@@ -1,4 +1,4 @@
-## sdk/python/v0.171.0, sdk/go/v0.171.0 — `ExportAuditLog` answers with the entries
+## release/v0.11.0, sdk/python/v0.171.0, sdk/go/v0.171.0 — `ExportAuditLog` answers with the entries
 
 - **`AuditLogService/ExportAuditLog` returns `ExportAuditLogResponse`**
   (`generated_at`, `truncated`, `entries` of `AuditLogEntry`) instead of an

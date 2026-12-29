@@ -1,4 +1,4 @@
-## sdk/python/v0.172.0, sdk/go/v0.172.0 — RPC names, paging and types follow one shape
+## release/v0.11.0, sdk/python/v0.172.0, sdk/go/v0.172.0 — RPC names, paging and types follow one shape
 
 Clients and server must move together: the old names, fields and values are
 gone, and an older client gets `UNIMPLEMENTED`, or a validation error, for the
