@@ -132,6 +132,9 @@ which settles the debt and emits in one tx. Shape follows
 - `CompleteMultipartUpload` and the BatchCopy executor record
   `paladin.object.uploaded` on their promote's tx too, through
   `worker.AnnounceUploaded`, which the reconciler shares.
+- The BatchDelete (to the trash), BatchRestoreObjects and BatchUpdateTags
+  executors record `paladin.object.deleted`, `.restored` and `.updated` on
+  each object's own tx, through `worker.AnnounceObject`.
 - Integration test: `backend/tests/integration/components/outbox_crash_test.go`
   (`-tags=integration`, testcontainers Postgres) asserts the invariant on
   a live DB for both seams — the statemachine (`PromoteToAvailableInTx`)

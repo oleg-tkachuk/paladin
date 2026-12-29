@@ -477,17 +477,28 @@ func TestBuildBackgroundJobs_BatchExecutorsTransitionOnTheRuntimePool(t *testing
 		t.Fatal("no operations runner built")
 	}
 	transitions := map[string]operations.Transitioner{}
+	producers := map[string]worker.EventProducer{}
 	for name, e := range runner.Executors {
 		switch ex := e.(type) {
 		case *operations.BatchDeleteExecutor:
 			transitions[name] = ex.Transitions
+			producers[name] = ex.Events
 		case *operations.BatchCopyExecutor:
 			transitions[name] = ex.Transitions
-			if ex.Events == nil {
-				t.Errorf("%s has no event producer: its copies are announced to no subscriber", name)
-			}
+			producers[name] = ex.Events
 		case *operations.BatchRestoreExecutor:
 			transitions[name] = ex.Transitions
+			producers[name] = ex.Events
+		case *operations.BatchUpdateTagsExecutor:
+			producers[name] = ex.Events
+		}
+	}
+	if len(producers) != len(runner.Executors) {
+		t.Errorf("checked the event producer of %d executors, want all %d", len(producers), len(runner.Executors))
+	}
+	for name, p := range producers {
+		if p == nil {
+			t.Errorf("%s has no event producer: its changes are announced to no subscriber", name)
 		}
 	}
 	const executorsWithTransitions = 3

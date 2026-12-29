@@ -319,7 +319,7 @@ func (e *BatchCopyExecutor) fill(ctx context.Context, job copyJob, dstID uuid.UU
 		statemachine.SourceRPC,
 		// Announced as CopyObject announces its copy, for whoever submitted
 		// the batch.
-		worker.AnnounceUploaded(e.Events, worker.UploadAnnouncement{
+		worker.AnnounceUploaded(e.Events, worker.ObjectAnnouncement{
 			ObjectID: dstID,
 			Actor:    job.op.InitiatorSubject,
 			Extra: map[string]any{

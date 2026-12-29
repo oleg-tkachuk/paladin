@@ -31,9 +31,6 @@ func (*fakeObjectRepo) FindByName(context.Context, uuid.UUID, string, string) (O
 func (*fakeObjectRepo) FindByPath(context.Context, uuid.UUID, string, string) (Object, error) {
 	panic("not used")
 }
-func (*fakeObjectRepo) UpdateMetadata(context.Context, UpdateMetadataArgs) (Object, error) {
-	panic("not used")
-}
 func (*fakeObjectRepo) ListObjects(context.Context, ListObjectsArgs) ([]Object, string, error) {
 	panic("not used")
 }

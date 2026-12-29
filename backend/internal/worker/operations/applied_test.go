@@ -9,6 +9,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/jackc/pgx/v5/pgconn"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
@@ -314,8 +316,13 @@ func mkOpRaw(tenantID uuid.UUID, meta []byte) operationh.Operation {
 // tagsRepo serves the batch's objects and accepts every tag write.
 type tagsRepo struct{ lookupRepo }
 
-func (*tagsRepo) UpdateMetadata(_ context.Context, a objecth.UpdateMetadataArgs) (objecth.Object, error) {
+func (*tagsRepo) UpdateMetadataTx(_ context.Context, _ pgx.Tx, a objecth.UpdateMetadataArgs) (objecth.Object, error) {
 	return objecth.Object{ObjectID: a.ObjectID}, nil
+}
+
+// RunInTx runs fn on no transaction: the fakes write nothing on it.
+func (*tagsRepo) RunInTx(ctx context.Context, fn func(context.Context, pgx.Tx) error) error {
+	return fn(ctx, nil)
 }
 
 // Tags need no already-applied check — writing them again is the same

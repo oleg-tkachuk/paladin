@@ -47,9 +47,6 @@ func (*copyFakeRepo) VersionLocks(context.Context, uuid.UUID, uuid.UUID) ([]obje
 func (*copyFakeRepo) FindByPath(context.Context, uuid.UUID, string, string) (objecth.Object, error) {
 	panic("unused")
 }
-func (*copyFakeRepo) UpdateMetadata(context.Context, objecth.UpdateMetadataArgs) (objecth.Object, error) {
-	panic("unused")
-}
 func (*copyFakeRepo) ListObjects(context.Context, objecth.ListObjectsArgs) ([]objecth.Object, string, error) {
 	panic("unused")
 }
@@ -141,8 +138,12 @@ func (f *copyFakeTransitioner) PromoteToAvailableInTx(_ context.Context, _ uuid.
 	f.placed = placed
 	return f.promoteErr == nil, f.promoteErr
 }
-func (*copyFakeTransitioner) SoftDelete(context.Context, uuid.UUID, int64) error { panic("unused") }
-func (*copyFakeTransitioner) Restore(context.Context, uuid.UUID) error           { panic("unused") }
+func (*copyFakeTransitioner) SoftDeleteInTx(context.Context, uuid.UUID, int64, func(context.Context, pgx.Tx) error) error {
+	panic("unused")
+}
+func (*copyFakeTransitioner) RestoreInTx(context.Context, uuid.UUID, func(context.Context, pgx.Tx) error) error {
+	panic("unused")
+}
 
 // ─── tests ───────────────────────────────────────────────────────────────
 

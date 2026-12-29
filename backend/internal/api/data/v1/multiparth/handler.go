@@ -304,7 +304,7 @@ func (h *Handler) SetEventProducer(p objecth.EventProducer) { h.events = p }
 // announceUploaded records paladin.object.uploaded for objectID on the
 // promote's transaction, in the caller's name.
 func (h *Handler) announceUploaded(ctx context.Context, objectID uuid.UUID) func(ctx context.Context, tx pgx.Tx) error {
-	a := worker.UploadAnnouncement{ObjectID: objectID}
+	a := worker.ObjectAnnouncement{ObjectID: objectID}
 	if p, err := auth.PrincipalFromContext(ctx); err == nil {
 		a.Actor = p.Subject
 	}

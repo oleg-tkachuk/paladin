@@ -28,6 +28,9 @@ const (
 	// What paladin.object.deleted says of the delete: to the trash or for
 	// good, from DeleteObject and a lifecycle expiry alike.
 	PayloadMode = "mode"
+	// PayloadUpdatedFields lists what paladin.object.updated says changed,
+	// from UpdateObject and a batch tag update alike.
+	PayloadUpdatedFields = "updated_fields"
 )
 
 // UploadSourceCopy is the source of an upload that is a server-side copy.

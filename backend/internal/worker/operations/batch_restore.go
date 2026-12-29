@@ -13,13 +13,15 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/operationh"
+	"github.com/oleg-tkachuk/paladin/backend/internal/eventtype"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
+	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
 )
 
 // BatchRestoreExecutor implements the BatchRestoreObjects operation type.
 //
 // Reads JSON-encoded batch.BatchRestoreObjectsArgs, iterates ObjectIDs,
-// transitions each from DELETED → AVAILABLE via statemachine.Restore.
+// transitions each from DELETED → AVAILABLE via statemachine.RestoreInTx.
 //
 // Restore-specific failure modes worth flagging in the per-row reason:
 //
@@ -43,6 +45,10 @@ import (
 type BatchRestoreExecutor struct {
 	Objects     objecth.Repository
 	Transitions Transitioner
+
+	// Events records paladin.object.restored for each object restored, on the
+	// restore. nil announces nothing.
+	Events worker.EventProducer
 
 	// Logger records items found already restored and how the batch
 	// ended. Optional.
@@ -113,7 +119,10 @@ func (e *BatchRestoreExecutor) Execute(ctx context.Context, op operationh.Operat
 			resp.Succeeded++
 			continue
 		}
-		if err := e.Transitions.Restore(ctx, objectID); err != nil {
+		if err := e.Transitions.RestoreInTx(ctx, objectID,
+			worker.AnnounceObject(e.Events, eventtype.ObjectRestored, worker.ObjectAnnouncement{
+				ObjectID: objectID, Actor: op.InitiatorSubject,
+			})); err != nil {
 			resp.Failed++
 			resp.Failures = append(resp.Failures, BatchRestoreFailure{
 				ObjectID: objectID.String(),

@@ -16,8 +16,8 @@ import (
 type Transitioner interface {
 	PromoteToAvailableInTx(ctx context.Context, objectID uuid.UUID, placed *statemachine.Placement, etag string, sizeBytes int64, checksum, sequencer string, source statemachine.Source, onPromoted func(ctx context.Context, tx pgx.Tx) error) (changed bool, err error)
 	DiscardFailed(ctx context.Context, objectID uuid.UUID, reason statemachine.FailureReason) error
-	SoftDelete(ctx context.Context, objectID uuid.UUID, resourceVersion int64) error
-	Restore(ctx context.Context, objectID uuid.UUID) error
+	SoftDeleteInTx(ctx context.Context, objectID uuid.UUID, resourceVersion int64, onDeleted func(ctx context.Context, tx pgx.Tx) error) error
+	RestoreInTx(ctx context.Context, objectID uuid.UUID, onRestored func(ctx context.Context, tx pgx.Tx) error) error
 }
 
 // Compile-time guard: the concrete type must satisfy the seam.

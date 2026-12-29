@@ -13,8 +13,10 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/operationh"
+	"github.com/oleg-tkachuk/paladin/backend/internal/eventtype"
 	"github.com/oleg-tkachuk/paladin/backend/internal/publicread"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
+	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
 )
 
 // BatchDeleteExecutor implements the BatchDelete operation type.
@@ -32,7 +34,7 @@ import (
 // failed IDs so polling clients can retry just those.
 //
 // Resource-version semantics: we always pass the row's CURRENT
-// resource_version to SoftDelete, so a concurrent UPDATE in flight when the
+// resource_version to SoftDeleteInTx, so a concurrent UPDATE in flight when the
 // worker picks this op up surfaces as a version conflict. The object is then
 // read again and tried again, up to conflictAttempts times; one still in
 // conflict lands in the failure list.
@@ -52,6 +54,11 @@ type BatchDeleteExecutor struct {
 	// reissued permanent delete would otherwise report its first run's
 	// erasures as failures.
 	Erasures ErasureLookup
+
+	// Events records paladin.object.deleted for each object moved to the
+	// trash, on the move; a permanent delete announces through Permanent. nil
+	// announces nothing.
+	Events worker.EventProducer
 
 	// Logger records items found already deleted and how the batch ended.
 	// Optional.
@@ -124,7 +131,7 @@ func (e *BatchDeleteExecutor) Execute(ctx context.Context, op operationh.Operati
 
 	// Read phase is one batched query: each row's CURRENT
 	// ResourceVersion feeds the optimistic-concurrency check in
-	// SoftDelete. Ids missing from the result are reported per-id
+	// SoftDeleteInTx. Ids missing from the result are reported per-id
 	// below — same contract as the old per-id lookup, minus the N
 	// sequential round-trips.
 	byID, err := findByIDs(ctx, e.Objects, args.TenantID, args.Collection, args.ObjectIDs)
@@ -209,7 +216,12 @@ func (e *BatchDeleteExecutor) deleteOne(ctx context.Context, op operationh.Opera
 		// principal to check the role against, and this runs without one.
 		return false, e.Permanent.PermanentDelete(ctx, args.TenantID, obj, obj.ResourceVersion, false)
 	default:
-		return false, e.Transitions.SoftDelete(ctx, obj.ObjectID, obj.ResourceVersion)
+		return false, e.Transitions.SoftDeleteInTx(ctx, obj.ObjectID, obj.ResourceVersion,
+			worker.AnnounceObject(e.Events, eventtype.ObjectDeleted, worker.ObjectAnnouncement{
+				ObjectID: obj.ObjectID,
+				Actor:    op.InitiatorSubject,
+				Extra:    map[string]any{eventtype.PayloadMode: eventtype.DeleteModeSoft},
+			}))
 	}
 }
 
