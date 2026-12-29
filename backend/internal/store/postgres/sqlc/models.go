@@ -315,23 +315,6 @@ func (ns NullTenantStorageLayout) Value() (driver.Value, error) {
 	return string(ns.TenantStorageLayout), nil
 }
 
-type ApiToken struct {
-	ID           pgtype.UUID        `json:"id"`
-	TenantID     pgtype.UUID        `json:"tenant_id"`
-	Name         string             `json:"name"`
-	Prefix       string             `json:"prefix"`
-	TokenHmac    []byte             `json:"token_hmac"`
-	Scopes       []string           `json:"scopes"`
-	Roles        []string           `json:"roles"`
-	Audience     []string           `json:"audience"`
-	RateLimitRpm *int32             `json:"rate_limit_rpm"`
-	ExpiresAt    pgtype.Timestamptz `json:"expires_at"`
-	RevokedAt    pgtype.Timestamptz `json:"revoked_at"`
-	LastUsedAt   pgtype.Timestamptz `json:"last_used_at"`
-	CreatedBy    string             `json:"created_by"`
-	CreatedAt    pgtype.Timestamptz `json:"created_at"`
-}
-
 type AuditLog struct {
 	ID               pgtype.UUID        `json:"id"`
 	At               pgtype.Timestamptz `json:"at"`
@@ -350,94 +333,6 @@ type AuditLog struct {
 	UserAgent        *string            `json:"user_agent"`
 	StateBeforeJson  []byte             `json:"state_before_json"`
 	StateAfterJson   []byte             `json:"state_after_json"`
-}
-
-type AuditLogDefault struct {
-	ID            pgtype.UUID        `json:"id"`
-	At            pgtype.Timestamptz `json:"at"`
-	ActorSubject  string             `json:"actor_subject"`
-	ActorTenantID pgtype.UUID        `json:"actor_tenant_id"`
-	ActorAudience string             `json:"actor_audience"`
-	Action        string             `json:"action"`
-	ResourceName  string             `json:"resource_name"`
-	RequestID     string             `json:"request_id"`
-	SourceIp      *string            `json:"source_ip"`
-	CapabilityID  pgtype.UUID        `json:"capability_id"`
-	Outcome       string             `json:"outcome"`
-	ErrorMessage  *string            `json:"error_message"`
-	BeforeJson    []byte             `json:"before_json"`
-	RequestJson   []byte             `json:"request_json"`
-	Detail        []byte             `json:"detail"`
-}
-
-type AuthzDecisionGroup struct {
-	TenantID   pgtype.UUID        `json:"tenant_id"`
-	Hour       pgtype.Timestamptz `json:"hour"`
-	Collection string             `json:"collection"`
-	Principal  string             `json:"principal"`
-	Action     string             `json:"action"`
-	Allowed    bool               `json:"allowed"`
-	Calls      int64              `json:"calls"`
-}
-
-type AuthzDecisionGroupsDefault struct {
-	TenantID   pgtype.UUID        `json:"tenant_id"`
-	Hour       pgtype.Timestamptz `json:"hour"`
-	Collection string             `json:"collection"`
-	Principal  string             `json:"principal"`
-	Action     string             `json:"action"`
-	Allowed    bool               `json:"allowed"`
-	Calls      int64              `json:"calls"`
-}
-
-type AuthzDecisionInput struct {
-	ID           pgtype.UUID        `json:"id"`
-	TenantID     pgtype.UUID        `json:"tenant_id"`
-	Collection   string             `json:"collection"`
-	Principal    string             `json:"principal"`
-	Action       string             `json:"action"`
-	Allowed      bool               `json:"allowed"`
-	Errored      bool               `json:"errored"`
-	FirstAt      pgtype.Timestamptz `json:"first_at"`
-	LastAt       pgtype.Timestamptz `json:"last_at"`
-	Calls        int64              `json:"calls"`
-	PolicyHash   []byte             `json:"policy_hash"`
-	InputVersion int16              `json:"input_version"`
-	Input        []byte             `json:"input"`
-}
-
-type AuthzDecisionInputsDefault struct {
-	ID           pgtype.UUID        `json:"id"`
-	TenantID     pgtype.UUID        `json:"tenant_id"`
-	Collection   string             `json:"collection"`
-	Principal    string             `json:"principal"`
-	Action       string             `json:"action"`
-	Allowed      bool               `json:"allowed"`
-	Errored      bool               `json:"errored"`
-	FirstAt      pgtype.Timestamptz `json:"first_at"`
-	LastAt       pgtype.Timestamptz `json:"last_at"`
-	Calls        int64              `json:"calls"`
-	PolicyHash   []byte             `json:"policy_hash"`
-	InputVersion int16              `json:"input_version"`
-	Input        []byte             `json:"input"`
-}
-
-type AuthzRecorderCoverage struct {
-	Hour        pgtype.Timestamptz `json:"hour"`
-	Role        string             `json:"role"`
-	TenantID    pgtype.UUID        `json:"tenant_id"`
-	FirstAt     pgtype.Timestamptz `json:"first_at"`
-	LastAt      pgtype.Timestamptz `json:"last_at"`
-	NotRecorded int64              `json:"not_recorded"`
-}
-
-type AuthzRecorderCoverageDefault struct {
-	Hour        pgtype.Timestamptz `json:"hour"`
-	Role        string             `json:"role"`
-	TenantID    pgtype.UUID        `json:"tenant_id"`
-	FirstAt     pgtype.Timestamptz `json:"first_at"`
-	LastAt      pgtype.Timestamptz `json:"last_at"`
-	NotRecorded int64              `json:"not_recorded"`
 }
 
 type Bucket struct {
@@ -470,13 +365,6 @@ type Bucket struct {
 	PublicRead                        bool               `json:"public_read"`
 	PublicBaseUrl                     string             `json:"public_base_url"`
 	CreatedOnBackend                  bool               `json:"created_on_backend"`
-}
-
-type BucketGrant struct {
-	BucketID  pgtype.UUID        `json:"bucket_id"`
-	TenantID  pgtype.UUID        `json:"tenant_id"`
-	GrantedBy string             `json:"granted_by"`
-	GrantedAt pgtype.Timestamptz `json:"granted_at"`
 }
 
 type BucketQuota struct {
@@ -513,39 +401,6 @@ type Collection struct {
 	CacheControl    string             `json:"cache_control"`
 }
 
-type ErasedObject struct {
-	TenantID     pgtype.UUID        `json:"tenant_id"`
-	ObjectID     pgtype.UUID        `json:"object_id"`
-	CollectionID pgtype.UUID        `json:"collection_id"`
-	ErasedAt     pgtype.Timestamptz `json:"erased_at"`
-}
-
-type EventDelivery struct {
-	ID             pgtype.UUID        `json:"id"`
-	TenantID       pgtype.UUID        `json:"tenant_id"`
-	SubscriptionID pgtype.UUID        `json:"subscription_id"`
-	EventType      string             `json:"event_type"`
-	EventAt        pgtype.Timestamptz `json:"event_at"`
-	EventPayload   []byte             `json:"event_payload"`
-	Status         string             `json:"status"`
-	Attempts       int32              `json:"attempts"`
-	LastError      *string            `json:"last_error"`
-	LastStatusCode *int32             `json:"last_status_code"`
-	LastAttemptAt  pgtype.Timestamptz `json:"last_attempt_at"`
-	NextAttemptAt  pgtype.Timestamptz `json:"next_attempt_at"`
-	DeliveredAt    pgtype.Timestamptz `json:"delivered_at"`
-	CreatedAt      pgtype.Timestamptz `json:"created_at"`
-}
-
-type EventOutbox struct {
-	ID           pgtype.UUID        `json:"id"`
-	TenantID     pgtype.UUID        `json:"tenant_id"`
-	EventType    string             `json:"event_type"`
-	EventAt      pgtype.Timestamptz `json:"event_at"`
-	EventPayload []byte             `json:"event_payload"`
-	CreatedAt    pgtype.Timestamptz `json:"created_at"`
-}
-
 type EventSubscription struct {
 	ID              pgtype.UUID        `json:"id"`
 	TenantID        pgtype.UUID        `json:"tenant_id"`
@@ -556,85 +411,6 @@ type EventSubscription struct {
 	ResourceVersion int64              `json:"resource_version"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
-}
-
-type IdempotencyKey struct {
-	ID          pgtype.UUID        `json:"id"`
-	TenantID    pgtype.UUID        `json:"tenant_id"`
-	Method      string             `json:"method"`
-	Key         string             `json:"key"`
-	Response    []byte             `json:"response"`
-	ResponseSha []byte             `json:"response_sha"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
-	RequestHash []byte             `json:"request_hash"`
-}
-
-type IdempotencyKeysDefault struct {
-	ID          pgtype.UUID        `json:"id"`
-	TenantID    pgtype.UUID        `json:"tenant_id"`
-	Method      string             `json:"method"`
-	Key         string             `json:"key"`
-	Response    []byte             `json:"response"`
-	ResponseSha []byte             `json:"response_sha"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
-}
-
-type IngestedEvent struct {
-	ID         pgtype.UUID        `json:"id"`
-	EventID    string             `json:"event_id"`
-	Source     string             `json:"source"`
-	Type       string             `json:"type"`
-	Subject    *string            `json:"subject"`
-	IngestedAt pgtype.Timestamptz `json:"ingested_at"`
-}
-
-type MultipartUpload struct {
-	ID                 pgtype.UUID        `json:"id"`
-	TenantID           pgtype.UUID        `json:"tenant_id"`
-	ObjectID           pgtype.UUID        `json:"object_id"`
-	BucketID           pgtype.UUID        `json:"bucket_id"`
-	StorageUploadID    string             `json:"storage_upload_id"`
-	PartSizeBytes      int64              `json:"part_size_bytes"`
-	TotalParts         int32              `json:"total_parts"`
-	InitiatedBySubject string             `json:"initiated_by_subject"`
-	InitiatedByKind    string             `json:"initiated_by_kind"`
-	CreatedAt          pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
-	CollectionName     string             `json:"collection_name"`
-	Path               string             `json:"path"`
-	StorageKey         string             `json:"storage_key"`
-	VersionID          pgtype.UUID        `json:"version_id"`
-}
-
-type OauthAuthorizationCode struct {
-	ID                  pgtype.UUID        `json:"id"`
-	CodeHash            []byte             `json:"code_hash"`
-	OauthClientID       pgtype.UUID        `json:"oauth_client_id"`
-	UserID              pgtype.UUID        `json:"user_id"`
-	TenantID            pgtype.UUID        `json:"tenant_id"`
-	RedirectUri         string             `json:"redirect_uri"`
-	CodeChallenge       string             `json:"code_challenge"`
-	CodeChallengeMethod string             `json:"code_challenge_method"`
-	Scopes              []string           `json:"scopes"`
-	Audience            string             `json:"audience"`
-	ExpiresAt           pgtype.Timestamptz `json:"expires_at"`
-	ConsumedAt          pgtype.Timestamptz `json:"consumed_at"`
-	CreatedAt           pgtype.Timestamptz `json:"created_at"`
-}
-
-type OauthClient struct {
-	ID               pgtype.UUID        `json:"id"`
-	ClientID         string             `json:"client_id"`
-	ClientName       string             `json:"client_name"`
-	RedirectUris     []string           `json:"redirect_uris"`
-	AllowedScopes    []string           `json:"allowed_scopes"`
-	AllowedAudiences []string           `json:"allowed_audiences"`
-	SecretHash       []byte             `json:"secret_hash"`
-	IsPublic         bool               `json:"is_public"`
-	CreatedAt        pgtype.Timestamptz `json:"created_at"`
-	SelfRegistered   bool               `json:"self_registered"`
 }
 
 type Object struct {
@@ -667,35 +443,6 @@ type Object struct {
 	UploadBucketID        pgtype.UUID        `json:"upload_bucket_id"`
 	PlacementBucketID     pgtype.UUID        `json:"placement_bucket_id"`
 	StorageKey            string             `json:"storage_key"`
-}
-
-type ObjectLock struct {
-	ID          pgtype.UUID        `json:"id"`
-	TenantID    pgtype.UUID        `json:"tenant_id"`
-	VersionID   pgtype.UUID        `json:"version_id"`
-	Mode        *ObjectLockMode    `json:"mode"`
-	RetainUntil pgtype.Timestamptz `json:"retain_until"`
-	LegalHold   bool               `json:"legal_hold"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
-}
-
-type ObjectReplica struct {
-	SourceBucketID   pgtype.UUID        `json:"source_bucket_id"`
-	TenantID         pgtype.UUID        `json:"tenant_id"`
-	CollectionName   string             `json:"collection_name"`
-	Path             string             `json:"path"`
-	ObjectID         pgtype.UUID        `json:"object_id"`
-	Generation       int64              `json:"generation"`
-	NextAttemptAt    pgtype.Timestamptz `json:"next_attempt_at"`
-	ClaimedUntil     pgtype.Timestamptz `json:"claimed_until"`
-	Attempts         int32              `json:"attempts"`
-	LastError        *string            `json:"last_error"`
-	ReplicaBucketID  pgtype.UUID        `json:"replica_bucket_id"`
-	ReplicaObjectID  pgtype.UUID        `json:"replica_object_id"`
-	ReplicaWrittenAt pgtype.Timestamptz `json:"replica_written_at"`
-	ReplicaSizeBytes *int64             `json:"replica_size_bytes"`
-	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
 }
 
 type ObjectVersion struct {
@@ -739,49 +486,6 @@ type Operation struct {
 	FailedCount      int64              `json:"failed_count"`
 }
 
-type PendingMultipartAbort struct {
-	ID              pgtype.UUID        `json:"id"`
-	TenantID        pgtype.UUID        `json:"tenant_id"`
-	ObjectID        pgtype.UUID        `json:"object_id"`
-	BucketID        pgtype.UUID        `json:"bucket_id"`
-	CollectionName  string             `json:"collection_name"`
-	Path            string             `json:"path"`
-	StorageUploadID string             `json:"storage_upload_id"`
-	Attempts        int32              `json:"attempts"`
-	NextAttemptAt   pgtype.Timestamptz `json:"next_attempt_at"`
-	LastError       *string            `json:"last_error"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	StorageKey      string             `json:"storage_key"`
-}
-
-type PendingPurge struct {
-	ID             pgtype.UUID        `json:"id"`
-	TenantID       pgtype.UUID        `json:"tenant_id"`
-	ObjectID       pgtype.UUID        `json:"object_id"`
-	BucketID       pgtype.UUID        `json:"bucket_id"`
-	CollectionName string             `json:"collection_name"`
-	Path           string             `json:"path"`
-	Attempts       int32              `json:"attempts"`
-	NextAttemptAt  pgtype.Timestamptz `json:"next_attempt_at"`
-	LastError      *string            `json:"last_error"`
-	CreatedAt      pgtype.Timestamptz `json:"created_at"`
-	MigrationCopy  bool               `json:"migration_copy"`
-	WritableUntil  pgtype.Timestamptz `json:"writable_until"`
-	StorageKey     string             `json:"storage_key"`
-}
-
-type PolicyVersion struct {
-	ID                int64              `json:"id"`
-	Layer             PolicyLayer        `json:"layer"`
-	OwnerID           pgtype.UUID        `json:"owner_id"`
-	TenantID          pgtype.UUID        `json:"tenant_id"`
-	Version           int32              `json:"version"`
-	CedarPolicy       string             `json:"cedar_policy"`
-	WrittenBy         *string            `json:"written_by"`
-	WrittenAt         pgtype.Timestamptz `json:"written_at"`
-	WrittenByTenantID pgtype.UUID        `json:"written_by_tenant_id"`
-}
-
 type Quota struct {
 	ID                  pgtype.UUID        `json:"id"`
 	TenantID            pgtype.UUID        `json:"tenant_id"`
@@ -798,21 +502,6 @@ type Quota struct {
 	CreatedAt           pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
 	MaxShareLinksActive *int64             `json:"max_share_links_active"`
-}
-
-type QuotaAlert struct {
-	QuotaID          pgtype.UUID        `json:"quota_id"`
-	Cap              string             `json:"cap"`
-	TenantID         pgtype.UUID        `json:"tenant_id"`
-	ThresholdPercent int16              `json:"threshold_percent"`
-	Day              pgtype.Date        `json:"day"`
-	AnnouncedAt      pgtype.Timestamptz `json:"announced_at"`
-}
-
-type RateLimitBucket struct {
-	Key         string             `json:"key"`
-	BucketStart pgtype.Timestamptz `json:"bucket_start"`
-	Count       int64              `json:"count"`
 }
 
 type RefreshToken struct {
@@ -837,48 +526,10 @@ type RefreshToken struct {
 	OauthScopes []string `json:"oauth_scopes"`
 }
 
-type ReplicationSeed struct {
-	BucketID pgtype.UUID        `json:"bucket_id"`
-	SeededAt pgtype.Timestamptz `json:"seeded_at"`
-}
-
 type RetiredTenantSlug struct {
 	Slug           string             `json:"slug"`
 	FormerTenantID pgtype.UUID        `json:"former_tenant_id"`
 	RetiredAt      pgtype.Timestamptz `json:"retired_at"`
-}
-
-type ShareLink struct {
-	ID                 pgtype.UUID        `json:"id"`
-	TenantID           pgtype.UUID        `json:"tenant_id"`
-	CollectionID       pgtype.UUID        `json:"collection_id"`
-	ObjectID           pgtype.UUID        `json:"object_id"`
-	VersionID          pgtype.UUID        `json:"version_id"`
-	BytesWrittenAt     pgtype.Timestamptz `json:"bytes_written_at"`
-	CapabilityID       pgtype.UUID        `json:"capability_id"`
-	RootCapabilityID   pgtype.UUID        `json:"root_capability_id"`
-	ParentCapabilityID pgtype.UUID        `json:"parent_capability_id"`
-	SecretHash         []byte             `json:"secret_hash"`
-	CreatedBy          string             `json:"created_by"`
-	CreatedAt          pgtype.Timestamptz `json:"created_at"`
-	ExpiresAt          pgtype.Timestamptz `json:"expires_at"`
-	MaxDownloads       *int64             `json:"max_downloads"`
-	SourceIpCidr       []string           `json:"source_ip_cidr"`
-	ContentDisposition string             `json:"content_disposition"`
-	Note               string             `json:"note"`
-	RevokedAt          pgtype.Timestamptz `json:"revoked_at"`
-	RevokeReason       *string            `json:"revoke_reason"`
-	OrphanedAt         pgtype.Timestamptz `json:"orphaned_at"`
-	ExhaustedAt        pgtype.Timestamptz `json:"exhausted_at"`
-}
-
-type ShareLinkSession struct {
-	ID          pgtype.UUID        `json:"id"`
-	TenantID    pgtype.UUID        `json:"tenant_id"`
-	ShareLinkID pgtype.UUID        `json:"share_link_id"`
-	TokenHash   []byte             `json:"token_hash"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
 }
 
 type ShareRoot struct {
@@ -886,51 +537,6 @@ type ShareRoot struct {
 	TenantID     pgtype.UUID        `json:"tenant_id"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
 	ExpiresAt    pgtype.Timestamptz `json:"expires_at"`
-}
-
-type StorageBackend struct {
-	ID                            pgtype.UUID        `json:"id"`
-	Name                          string             `json:"name"`
-	Kind                          string             `json:"kind"`
-	Provider                      string             `json:"provider"`
-	DisplayName                   string             `json:"display_name"`
-	Endpoint                      string             `json:"endpoint"`
-	PublicEndpoint                string             `json:"public_endpoint"`
-	Region                        string             `json:"region"`
-	ForcePathStyle                bool               `json:"force_path_style"`
-	CredentialsSecretRef          string             `json:"credentials_secret_ref"`
-	PreviousCredentialsSecretRef  string             `json:"previous_credentials_secret_ref"`
-	PreviousCredentialsValidUntil pgtype.Timestamptz `json:"previous_credentials_valid_until"`
-	SseType                       string             `json:"sse_type"`
-	SseKeyID                      string             `json:"sse_key_id"`
-	EventsEnabled                 bool               `json:"events_enabled"`
-	EventsTarget                  string             `json:"events_target"`
-	EventsQueueUrl                string             `json:"events_queue_url"`
-	EventsPollIntervalMs          int64              `json:"events_poll_interval_ms"`
-	CedarPolicy                   string             `json:"cedar_policy"`
-	CedarPolicyHash               []byte             `json:"cedar_policy_hash"`
-	Enabled                       bool               `json:"enabled"`
-	ReadOnly                      bool               `json:"read_only"`
-	Maintenance                   bool               `json:"maintenance"`
-	ResourceVersion               int64              `json:"resource_version"`
-	CreatedAt                     pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt                     pgtype.Timestamptz `json:"updated_at"`
-}
-
-type StorageBackendFeature struct {
-	BackendID pgtype.UUID        `json:"backend_id"`
-	Feature   string             `json:"feature"`
-	Support   string             `json:"support"`
-	Message   string             `json:"message"`
-	CheckedAt pgtype.Timestamptz `json:"checked_at"`
-}
-
-type StorageBackendHealth struct {
-	ID        pgtype.UUID         `json:"id"`
-	BackendID pgtype.UUID         `json:"backend_id"`
-	Status    BackendHealthStatus `json:"status"`
-	Message   *string             `json:"message"`
-	CheckedAt pgtype.Timestamptz  `json:"checked_at"`
 }
 
 type Tenant struct {
@@ -1008,15 +614,4 @@ type UserSetting struct {
 	ResourceVersion int64              `json:"resource_version"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
-}
-
-type WorkerLease struct {
-	ID         pgtype.UUID        `json:"id"`
-	Name       string             `json:"name"`
-	HolderID   pgtype.UUID        `json:"holder_id"`
-	HolderMeta []byte             `json:"holder_meta"`
-	Generation int64              `json:"generation"`
-	AcquiredAt pgtype.Timestamptz `json:"acquired_at"`
-	RenewedAt  pgtype.Timestamptz `json:"renewed_at"`
-	ExpiresAt  pgtype.Timestamptz `json:"expires_at"`
 }
