@@ -594,6 +594,15 @@ def _tenant_of(name: str) -> str | None:
 # ``issue_capability`` carries no caveats and is checked as before.
 
 _DATA_PROCEDURES = "/paladin.data.v1."
+
+#: The calls that sign a new URL whatever key they carry, as on the server.
+_PRESIGNS = frozenset(
+    {
+        "/paladin.data.v1.ObjectService/DownloadObject",
+        "/paladin.data.v1.PresignService/PresignDownload",
+        "/paladin.data.v1.MultipartUploadService/PresignPart",
+    }
+)
 _ADMIN_PROCEDURES = "/paladin.admin.v1."
 
 _READ_OPS = frozenset({str(Op.GET), str(Op.LIST), str(Op.OBJECT_PRESIGN)})
@@ -2194,11 +2203,14 @@ class FakePaladin(
         call_next: Callable[[REQ, RequestContext[REQ, RES]], RES],
     ) -> RES:
         """Answer as the server's idempotency interceptor does: a call
-        declared free of side effects runs as it is; one with a key replays
-        the response first given to the same request with that key, and is
+        declared free of side effects, or that only signs a URL, runs as it
+        is; one with a key replays the response first given to the same request with that key, and is
         refused when the key last went with a different request. A test that
         shares one key across requests fails here as against Paladin."""
-        if ctx.method.idempotency_level == IdempotencyLevel.NO_SIDE_EFFECTS:
+        if (
+            ctx.method.idempotency_level == IdempotencyLevel.NO_SIDE_EFFECTS
+            or procedure in _PRESIGNS
+        ):
             return call_next(request, ctx)
         key = ctx.request_headers.get(HEADER_IDEMPOTENCY_KEY.lower(), "")
         if not key:

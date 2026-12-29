@@ -17,7 +17,7 @@ import (
 // putFailing keeps nothing, as a store with its database down.
 type putFailing struct{ *memStore }
 
-func (putFailing) Put(context.Context, uuid.UUID, string, string, IdempotencyRecord, time.Time) error {
+func (putFailing) Put(context.Context, IdempotencyKey, uuid.UUID, IdempotencyRecord, time.Time) error {
 	return errors.New("pool closed")
 }
 

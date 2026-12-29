@@ -1,4 +1,4 @@
--- Idempotency-key queries. Scoped per (tenant, rpc method, key).
+-- Idempotency-key queries. Scoped per (tenant, rpc method, principal, key).
 
 -- name: GetIdempotencyKey :one
 -- LIMIT 1 keeps this :one-safe even if two concurrent first-writers raced
@@ -6,12 +6,34 @@
 -- freshest live row wins; the loser ages out with its partition.
 SELECT tenant_id, method, key, response, response_sha, request_hash, created_at, expires_at
 FROM idempotency_keys
-WHERE tenant_id = $1 AND method = $2 AND key = $3
+WHERE tenant_id = @tenant_id AND method = @method
+  AND principal = @principal::text AND key = @key
   AND expires_at > now()
 ORDER BY expires_at DESC
 LIMIT 1;
 
+-- name: ReserveIdempotencyKey :execrows
+-- One row means the caller holds the key; none, that another call does. A
+-- lapsed reservation is taken over: its replica died before releasing it.
+INSERT INTO idempotency_reservations (tenant_id, method, principal, key, holder, expires_at)
+VALUES (@tenant_id, @method, @principal, @key, @holder, now() + @ttl::interval)
+ON CONFLICT (tenant_id, method, principal, key) DO UPDATE
+  SET holder = EXCLUDED.holder, expires_at = EXCLUDED.expires_at
+  WHERE idempotency_reservations.expires_at <= now();
+
+-- name: ReleaseIdempotencyKey :exec
+DELETE FROM idempotency_reservations
+WHERE tenant_id = @tenant_id AND method = @method
+  AND principal = @principal AND key = @key AND holder = @holder;
+
+-- name: PurgeExpiredIdempotencyReservations :execrows
+-- What a replica that died left behind, when no retry took it over.
+DELETE FROM idempotency_reservations WHERE expires_at < now();
+
 -- name: PutIdempotencyKey :exec
+-- Releases the holder's reservation in the same statement, so a waiting retry
+-- sees either the reservation or the response, never neither.
+--
 -- The ON CONFLICT target MUST match a real unique constraint.
 -- `001_initial_schema.sql` range-partitions this table on expires_at, so its
 -- unique key is (tenant_id, method, key, expires_at) — a partitioned
@@ -29,8 +51,13 @@ LIMIT 1;
 -- expires_at, new partition); GetIdempotencyKey filters the expired one and
 -- the daily DROP PARTITION reclaims it — so the old expired-overwrite
 -- DO UPDATE is no longer needed.
-INSERT INTO idempotency_keys (tenant_id, method, key, response, response_sha, request_hash, expires_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+WITH released AS (
+  DELETE FROM idempotency_reservations AS r
+  WHERE r.tenant_id = @tenant_id AND r.method = @method
+    AND r.principal = @principal::text AND r.key = @key AND r.holder = @holder
+)
+INSERT INTO idempotency_keys (tenant_id, method, principal, key, response, response_sha, request_hash, expires_at)
+VALUES (@tenant_id, @method, @principal::text, @key, @response, @response_sha, @request_hash, @expires_at)
 ON CONFLICT (tenant_id, method, key, expires_at) DO NOTHING;
 
 -- name: PurgeExpiredIdempotencyKeys :execrows

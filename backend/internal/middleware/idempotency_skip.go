@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1/paladindatav1connect"
 	"github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/iam/v1/paladiniamv1connect"
 )
 
@@ -41,4 +42,17 @@ var CredentialMintingProcedures = map[string]bool{
 	paladiniamv1connect.AuthServiceRefreshTokenProcedure:     true,
 	paladiniamv1connect.AuthServiceExchangeAudienceProcedure: true,
 	paladiniamv1connect.AuthServiceSwitchTenantProcedure:     true,
+}
+
+// presigningProcedures answer with a signed URL and change nothing. The URL
+// opens the bytes to whoever holds it, so it is not written to
+// idempotency_keys, and it expires long before the row would, so a replay
+// would hand back a dead one. A repeat signs a new URL, and is charged for it.
+//
+// UploadObject and InitiateMultipartUpload are not here: they create, and a
+// repeat has to find what the first call created.
+var presigningProcedures = map[string]bool{
+	paladindatav1connect.ObjectServiceDownloadObjectProcedure:       true,
+	paladindatav1connect.PresignServicePresignDownloadProcedure:     true,
+	paladindatav1connect.MultipartUploadServicePresignPartProcedure: true,
 }

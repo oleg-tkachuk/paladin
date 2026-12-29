@@ -15,7 +15,8 @@ const getIdempotencyKey = `-- name: GetIdempotencyKey :one
 
 SELECT tenant_id, method, key, response, response_sha, request_hash, created_at, expires_at
 FROM idempotency_keys
-WHERE tenant_id = $1 AND method = $2 AND key = $3
+WHERE tenant_id = $1 AND method = $2
+  AND principal = $3::text AND key = $4
   AND expires_at > now()
 ORDER BY expires_at DESC
 LIMIT 1
@@ -32,12 +33,17 @@ type GetIdempotencyKeyRow struct {
 	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
 }
 
-// Idempotency-key queries. Scoped per (tenant, rpc method, key).
+// Idempotency-key queries. Scoped per (tenant, rpc method, principal, key).
 // LIMIT 1 keeps this :one-safe even if two concurrent first-writers raced
 // and each inserted a row (they differ only in expires_at — see Put). The
 // freshest live row wins; the loser ages out with its partition.
-func (q *Queries) GetIdempotencyKey(ctx context.Context, tenantID pgtype.UUID, method string, key string) (GetIdempotencyKeyRow, error) {
-	row := q.db.QueryRow(ctx, getIdempotencyKey, tenantID, method, key)
+func (q *Queries) GetIdempotencyKey(ctx context.Context, tenantID pgtype.UUID, method string, principal string, key string) (GetIdempotencyKeyRow, error) {
+	row := q.db.QueryRow(ctx, getIdempotencyKey,
+		tenantID,
+		method,
+		principal,
+		key,
+	)
 	var i GetIdempotencyKeyRow
 	err := row.Scan(
 		&i.TenantID,
@@ -73,12 +79,33 @@ func (q *Queries) PurgeExpiredIdempotencyKeys(ctx context.Context) (int64, error
 	return result.RowsAffected(), nil
 }
 
+const purgeExpiredIdempotencyReservations = `-- name: PurgeExpiredIdempotencyReservations :execrows
+DELETE FROM idempotency_reservations WHERE expires_at < now()
+`
+
+// What a replica that died left behind, when no retry took it over.
+func (q *Queries) PurgeExpiredIdempotencyReservations(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeExpiredIdempotencyReservations)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const putIdempotencyKey = `-- name: PutIdempotencyKey :exec
-INSERT INTO idempotency_keys (tenant_id, method, key, response, response_sha, request_hash, expires_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+WITH released AS (
+  DELETE FROM idempotency_reservations AS r
+  WHERE r.tenant_id = $1 AND r.method = $2
+    AND r.principal = $3::text AND r.key = $4 AND r.holder = $5
+)
+INSERT INTO idempotency_keys (tenant_id, method, principal, key, response, response_sha, request_hash, expires_at)
+VALUES ($1, $2, $3::text, $4, $6, $7, $8, $9)
 ON CONFLICT (tenant_id, method, key, expires_at) DO NOTHING
 `
 
+// Releases the holder's reservation in the same statement, so a waiting retry
+// sees either the reservation or the response, never neither.
+//
 // The ON CONFLICT target MUST match a real unique constraint.
 // `001_initial_schema.sql` range-partitions this table on expires_at, so its
 // unique key is (tenant_id, method, key, expires_at) — a partitioned
@@ -96,15 +123,59 @@ ON CONFLICT (tenant_id, method, key, expires_at) DO NOTHING
 // expires_at, new partition); GetIdempotencyKey filters the expired one and
 // the daily DROP PARTITION reclaims it — so the old expired-overwrite
 // DO UPDATE is no longer needed.
-func (q *Queries) PutIdempotencyKey(ctx context.Context, tenantID pgtype.UUID, method string, key string, response []byte, responseSha []byte, requestHash []byte, expiresAt pgtype.Timestamptz) error {
+func (q *Queries) PutIdempotencyKey(ctx context.Context, tenantID pgtype.UUID, method string, principal string, key string, holder pgtype.UUID, response []byte, responseSha []byte, requestHash []byte, expiresAt pgtype.Timestamptz) error {
 	_, err := q.db.Exec(ctx, putIdempotencyKey,
 		tenantID,
 		method,
+		principal,
 		key,
+		holder,
 		response,
 		responseSha,
 		requestHash,
 		expiresAt,
 	)
 	return err
+}
+
+const releaseIdempotencyKey = `-- name: ReleaseIdempotencyKey :exec
+DELETE FROM idempotency_reservations
+WHERE tenant_id = $1 AND method = $2
+  AND principal = $3 AND key = $4 AND holder = $5
+`
+
+func (q *Queries) ReleaseIdempotencyKey(ctx context.Context, tenantID pgtype.UUID, method string, principal string, key string, holder pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, releaseIdempotencyKey,
+		tenantID,
+		method,
+		principal,
+		key,
+		holder,
+	)
+	return err
+}
+
+const reserveIdempotencyKey = `-- name: ReserveIdempotencyKey :execrows
+INSERT INTO idempotency_reservations (tenant_id, method, principal, key, holder, expires_at)
+VALUES ($1, $2, $3, $4, $5, now() + $6::interval)
+ON CONFLICT (tenant_id, method, principal, key) DO UPDATE
+  SET holder = EXCLUDED.holder, expires_at = EXCLUDED.expires_at
+  WHERE idempotency_reservations.expires_at <= now()
+`
+
+// One row means the caller holds the key; none, that another call does. A
+// lapsed reservation is taken over: its replica died before releasing it.
+func (q *Queries) ReserveIdempotencyKey(ctx context.Context, tenantID pgtype.UUID, method string, principal string, key string, holder pgtype.UUID, ttl pgtype.Interval) (int64, error) {
+	result, err := q.db.Exec(ctx, reserveIdempotencyKey,
+		tenantID,
+		method,
+		principal,
+		key,
+		holder,
+		ttl,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

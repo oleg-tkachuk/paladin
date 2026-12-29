@@ -153,4 +153,7 @@ enum ErrorReason {
   // registered and still being created there. Not permanent: retry once it
   // has been created.
   ERROR_REASON_BUCKET_PROVISIONING = 64;
+  // Another call with the same Idempotency-Key has not finished. Not
+  // permanent: retry with the same key to get that call's response.
+  ERROR_REASON_IDEMPOTENCY_KEY_IN_USE = 65;
 }

@@ -116,7 +116,8 @@ constraints:
 12. **Log context** — adds trace, request and tenant ids to handler logs
 13. **QuotaSoftCheck** — tenant and bucket scope
 14. **Validation** — `buf.validate` rules via `protovalidate`
-15. **Idempotency** — `idempotency_keys` for replayable writes
+15. **Idempotency** — `idempotency_keys` for replayable writes,
+    `idempotency_reservations` for those still running
 16. **Audit** — records every write in the trail of the tenant it acted on,
     whoever made it; calls that only issue a presigned URL are skipped
 

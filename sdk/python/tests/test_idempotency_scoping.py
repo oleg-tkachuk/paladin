@@ -9,6 +9,8 @@ does, so these fail if the key leaks again."""
 from __future__ import annotations
 
 import asyncio
+import base64
+import hashlib
 
 import pytest
 from connectrpc.code import Code
@@ -103,11 +105,21 @@ def test_async_multipart_under_a_key_presigns_each_part(fake: FakePaladin) -> No
 
 
 def test_the_fake_refuses_a_key_reused_for_another_request(fake: FakePaladin) -> None:
-    a, b = list(_objects(fake, 2))
+    a, b = (
+        object_service_pb2.UploadObjectRequest(
+            parent=str(fake.collection()),
+            key=key,
+            content_type="text/plain",
+            size_hint_bytes=1,
+            checksum_value=base64.b64encode(hashlib.sha256(b"x").digest()).decode(),
+        )
+        for key in "ab"
+    )
     data = fake.connect().data
     with idempotency_key(OPERATION_KEY):
-        data.object.download_object(object_service_pb2.DownloadObjectRequest(name=a))
-        data.object.download_object(object_service_pb2.DownloadObjectRequest(name=a))
+        first = data.object.upload_object(a)
+        assert data.object.upload_object(a) == first
         with pytest.raises(ConnectError) as exc:
-            data.object.download_object(object_service_pb2.DownloadObjectRequest(name=b))
+            data.object.upload_object(b)
     assert exc.value.code == Code.INVALID_ARGUMENT
+    assert "Idempotency-Key" in exc.value.message

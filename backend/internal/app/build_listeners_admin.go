@@ -282,7 +282,7 @@ func AssembleAdminMux(ctx context.Context, deps *SharedDeps, meta BuildMeta) (*h
 		// per submit, so a double-click or auto-retry collapses on
 		// the same key. The interceptor BOTH enforces the header AND
 		// memoizes the response (replay on a repeat key); the memoize
-		// store is scoped per (tenant, method, key).
+		// store is scoped per (tenant, method, principal, key).
 		middleware.NewIdempotencyInterceptor(repos.Idempotency, middleware.IdempotencyConfig{
 			RequireKey: true,
 		}),

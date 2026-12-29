@@ -639,3 +639,12 @@ def test_a_violation_is_worded_as_the_server_words_it(field: list[str], want: st
             elements=[protovalidate.FieldPathElementPb(field_name=f) for f in field]
         )
     assert testing._violation_text(violation) == want
+
+
+def test_a_download_is_signed_anew_whatever_key_it_carries(fake: FakePaladin) -> None:
+    """The server does not replay a signed URL, so a shared key is no reuse."""
+    data = fake.connect().data
+    with paladin.idempotency_key("shared"):
+        for key in ("a", "b"):
+            obj = fake.put(fake.collection(), key, CONTENT_TYPE, b"x")
+            data.object.download_object(object_service_pb2.DownloadObjectRequest(name=obj.name))
