@@ -1,4 +1,4 @@
-## Unreleased — one call at a time per `Idempotency-Key`
+## sdk/python/v0.171.0, sdk/go/v0.171.0 — one call at a time per `Idempotency-Key`
 
 - **Two overlapping calls with one `Idempotency-Key` no longer both run.** The
   one that arrives while the first is still running is answered `Unavailable`
