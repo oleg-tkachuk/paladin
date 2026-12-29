@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { render, screen, waitFor } from "@/test/utils";
+import { TOOLBAR_HEIGHT_VAR } from "@/lib/ui/states";
 import {
   LINKED_ROW_ATTR,
   NUMERIC_ATTR,
@@ -100,5 +101,42 @@ describe("numeric cells", () => {
     expect(
       screen.getByRole("columnheader", { name: "Name" }),
     ).not.toHaveAttribute(NUMERIC_ATTR);
+  });
+});
+
+describe("Table stickyHead", () => {
+  it("keeps the head below the toolbar, and stops scrolling sideways for it", () => {
+    render(<Table stickyHead aria-label="t" />);
+    const table = screen.getByRole("table");
+    // Tailwind sees only literal class text; this holds it to the constant.
+    expect(table.className).toContain(`var(${TOOLBAR_HEIGHT_VAR},0px)`);
+    expect(table.parentElement).toHaveClass("lg:overflow-x-clip");
+  });
+
+  it("leaves other tables to scroll", () => {
+    render(<Table aria-label="t" />);
+    expect(screen.getByRole("table").parentElement).not.toHaveClass(
+      "lg:overflow-x-clip",
+    );
+  });
+});
+
+// `w-full max-w-0` lets one column give way in a table. On a phone's card the
+// cell is a flex row, and max-w-0 there leaves its value no width at all.
+describe("a column that gives way", () => {
+  it("keeps its width on a phone's card, or is hidden there", () => {
+    const sources = import.meta.glob("/src/**/*.tsx", {
+      query: "?raw",
+      import: "default",
+      eager: true,
+    }) as Record<string, string>;
+    const collapsed = Object.entries(sources).flatMap(([file, text]) =>
+      file.endsWith(".test.tsx")
+        ? []
+        : [...text.matchAll(/"([^"\n]*(?<![:\w-])max-w-0[^"\n]*)"/g)]
+            .filter(([, classes]) => !classes.split(" ").includes("hidden"))
+            .map(([, classes]) => `${file}: ${classes}`),
+    );
+    expect(collapsed).toEqual([]);
   });
 });

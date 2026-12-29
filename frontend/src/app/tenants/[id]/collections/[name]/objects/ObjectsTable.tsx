@@ -123,7 +123,7 @@ export function ObjectsTable({
   const folderList = folders?.list ?? [];
   return (
     <Card className="p-0">
-      <Table>
+      <Table stickyHead>
         <TableHeader>
           <TableRow>
             <TableHead className="w-12">
@@ -176,11 +176,12 @@ export function ObjectsTable({
             )}
             {visibleColumns.has("created") && (
               <SortableHead
-                className={OBJECT_COLUMN_CLASS.created}
+                className={cn(OBJECT_COLUMN_CLASS.created, "text-right")}
                 label={OBJECT_COLUMNS.created.header}
                 column={OBJECT_ORDER.createdAt}
                 current={sort}
                 onSort={onSort}
+                align="end"
                 after={
                   <button
                     type="button"
