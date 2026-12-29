@@ -22,7 +22,7 @@ export const TENANT_TAB_GROUPS: readonly TenantTabGroup[] = [
     // where it lands, rather than a section of its own.
     label: "Overview",
     pages: [
-      { slug: "", label: "Overview" },
+      { slug: "", label: "Summary" },
       { slug: "topology", label: "Topology" },
     ],
   },
