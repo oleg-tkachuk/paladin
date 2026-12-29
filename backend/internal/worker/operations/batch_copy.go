@@ -14,11 +14,13 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/operationh"
+	"github.com/oleg-tkachuk/paladin/backend/internal/eventtype"
 	"github.com/oleg-tkachuk/paladin/backend/internal/publicread"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
 	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/pgerr"
 	"github.com/oleg-tkachuk/paladin/backend/internal/uploadpolicy"
+	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
 )
 
 // BatchCopyExecutor implements the BatchCopy operation type.
@@ -35,8 +37,9 @@ import (
 //     collections validates before we issue the storage call.
 //  4. storage.CopyObject. On error: DiscardFailed on the destination
 //     row to compensate (otherwise PENDING leaks).
-//  5. PromoteToAvailable on the destination with the source's etag /
-//     size / checksum (the copied object is bit-identical at S3 level).
+//  5. PromoteToAvailableInTx on the destination with the source's etag /
+//     size / checksum (the copied object is bit-identical at S3 level),
+//     recording paladin.object.uploaded on the same transaction.
 //
 // Per-row failures land in the response with a typed reason; partial
 // success is the contract.
@@ -76,6 +79,10 @@ type BatchCopyExecutor struct {
 	// waits out the row's presign deadline.
 	Pending    PendingAdopter
 	Operations OperationLiveness
+
+	// Events records paladin.object.uploaded for each copy, on its promote.
+	// nil announces nothing.
+	Events worker.EventProducer
 
 	// Logger records items found already copied, rows adopted, and how the
 	// batch ended. Optional.
@@ -299,7 +306,7 @@ func (e *BatchCopyExecutor) fill(ctx context.Context, job copyJob, dstID uuid.UU
 		return fmt.Errorf("storage copy: %w", err)
 	}
 
-	_, err := e.Transitions.PromoteToAvailable(
+	_, err := e.Transitions.PromoteToAvailableInTx(
 		ctx,
 		dstID,
 		// A copy is Paladin's own write: no URL of the row can write the key
@@ -310,6 +317,17 @@ func (e *BatchCopyExecutor) fill(ctx context.Context, job copyJob, dstID uuid.UU
 		job.src.Checksum,
 		"", // sequencer: copy doesn't carry one
 		statemachine.SourceRPC,
+		// Announced as CopyObject announces its copy, for whoever submitted
+		// the batch.
+		worker.AnnounceUploaded(e.Events, worker.UploadAnnouncement{
+			ObjectID: dstID,
+			Actor:    job.op.InitiatorSubject,
+			Extra: map[string]any{
+				eventtype.PayloadSource:           eventtype.UploadSourceCopy,
+				eventtype.PayloadSourceCollection: job.args.SrcCollection,
+				eventtype.PayloadSourceObjectID:   job.src.ObjectID.String(),
+			},
+		}),
 	)
 	if err != nil {
 		return fmt.Errorf("promote dst: %w", err)

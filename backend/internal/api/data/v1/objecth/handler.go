@@ -691,12 +691,12 @@ const (
 	payloadBucket           = eventtype.PayloadBucket
 	payloadReclaimed        = eventtype.PayloadReclaimed
 	payloadSource           = eventtype.PayloadSource
-	payloadSourceCollection = "source_collection"
-	payloadSourceObjectID   = "source_object_id"
+	payloadSourceCollection = eventtype.PayloadSourceCollection
+	payloadSourceObjectID   = eventtype.PayloadSourceObjectID
 
 	deleteModeSoft      = eventtype.DeleteModeSoft
 	deleteModePermanent = "permanent"
-	uploadSourceCopy    = "copy"
+	uploadSourceCopy    = eventtype.UploadSourceCopy
 )
 
 // objectEventPayload is an object event's payload: the object it is about,

@@ -17,6 +17,11 @@ const (
 	PayloadSizeBytes   = "size_bytes"
 	PayloadETag        = "etag"
 	PayloadContentType = "content_type"
+	// What it says of a copy, from CopyObject and a batch copy alike: the
+	// object the bytes were copied from, beside PayloadSource
+	// UploadSourceCopy.
+	PayloadSourceCollection = "source_collection"
+	PayloadSourceObjectID   = "source_object_id"
 	// What a version event says: the version it is about, from
 	// DeleteObjectVersion, RestoreObjectVersion and a lifecycle expiry alike.
 	PayloadVersionID = "version_id"
@@ -24,6 +29,9 @@ const (
 	// good, from DeleteObject and a lifecycle expiry alike.
 	PayloadMode = "mode"
 )
+
+// UploadSourceCopy is the source of an upload that is a server-side copy.
+const UploadSourceCopy = "copy"
 
 // DeleteModeSoft is the mode of a delete that moved the object to the
 // trash.

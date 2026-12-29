@@ -483,6 +483,9 @@ func TestBuildBackgroundJobs_BatchExecutorsTransitionOnTheRuntimePool(t *testing
 			transitions[name] = ex.Transitions
 		case *operations.BatchCopyExecutor:
 			transitions[name] = ex.Transitions
+			if ex.Events == nil {
+				t.Errorf("%s has no event producer: its copies are announced to no subscriber", name)
+			}
 		case *operations.BatchRestoreExecutor:
 			transitions[name] = ex.Transitions
 		}

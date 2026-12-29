@@ -136,7 +136,7 @@ func (f *copyFakeTransitioner) DiscardFailed(context.Context, uuid.UUID, statema
 	f.markFailedHit = true
 	return f.markFailedErr
 }
-func (f *copyFakeTransitioner) PromoteToAvailable(_ context.Context, _ uuid.UUID, placed *statemachine.Placement, _ string, _ int64, _, _ string, _ statemachine.Source) (bool, error) {
+func (f *copyFakeTransitioner) PromoteToAvailableInTx(_ context.Context, _ uuid.UUID, placed *statemachine.Placement, _ string, _ int64, _, _ string, _ statemachine.Source, _ func(context.Context, pgx.Tx) error) (bool, error) {
 	f.promoteHit = true
 	f.placed = placed
 	return f.promoteErr == nil, f.promoteErr

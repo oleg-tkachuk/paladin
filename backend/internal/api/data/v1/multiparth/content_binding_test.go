@@ -10,6 +10,8 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
+
 	"connectrpc.com/connect/v2"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/bucketgate"
@@ -25,7 +27,7 @@ type fakeSM struct {
 	failedReason statemachine.FailureReason
 }
 
-func (f *fakeSM) PromoteToAvailable(context.Context, uuid.UUID, *statemachine.Placement, string, int64, string, string, statemachine.Source) (bool, error) {
+func (f *fakeSM) PromoteToAvailableInTx(context.Context, uuid.UUID, *statemachine.Placement, string, int64, string, string, statemachine.Source, func(context.Context, pgx.Tx) error) (bool, error) {
 	return f.promoteErr == nil, f.promoteErr
 }
 

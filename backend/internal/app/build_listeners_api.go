@@ -250,11 +250,12 @@ func assembleDataMux(ctx context.Context, deps *SharedDeps, shared planeShared) 
 	}
 	objH.SetQuotaUpdater(quotaUpdater)
 
-	// Object lifecycle producer wiring — CompleteObject / DeleteObject /
+	// Object lifecycle producer wiring — CompleteObject / CompleteMultipartUpload / DeleteObject /
 	// RestoreObject / UpdateObject / CopyObject record their events on their
 	// own transactions; the dispatcher pod fans them out (ADR-0044).
 	apiEvents := worker.NewEventRecorder(l.Named("api-event-dispatcher"))
 	objH.SetEventProducer(apiEvents)
+	mpH.SetEventProducer(apiEvents)
 	// A replacing upload's promote announces the version it deleted
 	// (ADR-0054, stage 5c), on whichever data-plane path completes it.
 	deps.SM.SetReplacedHook(worker.AnnounceReplacedVersion(apiEvents))

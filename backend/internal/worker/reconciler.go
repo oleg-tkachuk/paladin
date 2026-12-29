@@ -18,7 +18,6 @@ package worker
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 	"uuid"
 
@@ -30,7 +29,6 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/eventtype"
 	"github.com/oleg-tkachuk/paladin/backend/internal/safecast"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
-	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/sqlc"
 )
 
 // ReconcilerV2Config governs poll cadence and per-tick ceilings.
@@ -322,52 +320,14 @@ const objectResourceNameFormat = "storageBackends/%s/buckets/%s/tenants/%s/colle
 
 // announceUploaded records paladin.object.uploaded for objectID on the
 // transaction of the reconciler's promote, or of its settle that recorded a
-// write no storage event reported, so the event commits with the change or
-// not at all (ADR-0003). The state machine calls it only when the row
-// changed: a promote CompleteObject or a storage event made first, or a
-// settle that finds the bytes the row records, announces nothing, which
-// keeps the event exactly once across the producers. It says what
-// CompleteObject's does, read on the transaction after the change, with the
-// reconciler as its source. nil when no producer is wired.
+// write no storage event reported, with the reconciler as its source. The
+// state machine calls it only when the row changed: a promote CompleteObject
+// or a storage event made first, or a settle that finds the bytes the row
+// records, announces nothing, which keeps the event exactly once across the
+// producers. nil when no producer is wired.
 func (r *ReconcilerV2) announceUploaded(objectID uuid.UUID) func(ctx context.Context, tx pgx.Tx) error {
-	if r.cfg.Events == nil {
-		return nil
-	}
-	return func(ctx context.Context, tx pgx.Tx) error {
-		row, err := sqlc.New(tx).GetUploadedObject(ctx, pgtype.UUID{Bytes: objectID, Valid: true})
-		if err != nil {
-			r.log.Error("failed to read the object to announce its upload; the change is rolled back for the next tick",
-				zap.String("object_id", objectID.String()), zap.Error(err))
-			return fmt.Errorf("read uploaded object %s: %w", objectID, err)
-		}
-		tenant := uuid.UUID(row.TenantID.Bytes).String()
-		payload := map[string]any{
-			eventtype.PayloadTenantID:    tenant,
-			eventtype.PayloadCollection:  row.CollectionName,
-			eventtype.PayloadKey:         row.Path,
-			eventtype.PayloadObjectID:    objectID.String(),
-			eventtype.PayloadContentType: row.ContentType,
-			eventtype.PayloadSource:      string(statemachine.SourceReconciler),
-		}
-		if row.SizeBytes != nil {
-			payload[eventtype.PayloadSizeBytes] = *row.SizeBytes
-		}
-		if row.Etag != nil {
-			payload[eventtype.PayloadETag] = *row.Etag
-		}
-		if err := r.cfg.Events.RecordTx(ctx, tx, tenant, Event{
-			Type:     eventtype.ObjectUploaded,
-			At:       time.Now().UTC(),
-			TenantID: tenant,
-			ResourceName: fmt.Sprintf(objectResourceNameFormat,
-				row.BackendName, row.BucketName, tenant, row.CollectionName, row.Path),
-			Payload: payload,
-		}); err != nil {
-			r.log.Error("failed to record the object's upload event; the change is rolled back for the next tick",
-				zap.String("object_id", objectID.String()), zap.Error(err))
-			return err
-		}
-		r.log.Debug("recorded the object's upload event", zap.String("object_id", objectID.String()))
-		return nil
-	}
+	return AnnounceUploaded(r.cfg.Events, UploadAnnouncement{
+		ObjectID: objectID,
+		Extra:    map[string]any{eventtype.PayloadSource: string(statemachine.SourceReconciler)},
+	})
 }
