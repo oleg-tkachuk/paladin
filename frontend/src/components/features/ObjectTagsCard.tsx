@@ -18,7 +18,7 @@ import { T } from "@/lib/ui/typography";
  * The object's free-form Tags card, extracted from ObjectDetailView. It owns
  * the edit draft (the working label map + the new-key/new-value inputs +
  * saving state); the parent owns the isEditing flag (so both the header
- * "Edit Metadata" button and this card's "Edit" button can toggle it) and
+ * "Edit metadata" button and this card's "Edit" button can toggle it) and
  * the save RPC, passed as onSave.
  *
  * The reserved `object_tag` key is filtered out of both view and edit modes —

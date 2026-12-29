@@ -120,11 +120,7 @@ export default function AuditPage() {
                   onToggle={() => setLive((v) => !v)}
                 />
                 <RefreshButton onClick={() => void refresh()} busy={loading} />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setExportOpen(true)}
-                >
+                <Button variant="outline" onClick={() => setExportOpen(true)}>
                   <ArrowDownTrayIcon className="size-4" />
                   Export
                 </Button>

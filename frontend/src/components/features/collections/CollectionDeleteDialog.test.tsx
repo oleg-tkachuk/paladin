@@ -43,12 +43,12 @@ describe("CollectionDeleteDialog", () => {
   it("deletes only once confirmed with the Collection's name", async () => {
     const { onConfirm, onClose } = dialog();
     expect(
-      screen.getByRole("button", { name: "Delete Collection" }),
+      screen.getByRole("button", { name: "Delete collection" }),
     ).toBeDisabled();
     expect(onConfirm).not.toHaveBeenCalled();
     await typeToConfirm("invoices");
     await userEvent.click(
-      screen.getByRole("button", { name: "Delete Collection" }),
+      screen.getByRole("button", { name: "Delete collection" }),
     );
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(onConfirm).toHaveBeenCalledOnce();

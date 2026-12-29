@@ -10,9 +10,15 @@ import {
 
 import { RefreshButton } from "@/components/ui/RefreshButton";
 import { COLUMN_OPTIONS } from "@/components/features/objects/columns";
-import { buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dropdown } from "@/components/ui/Dropdown";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/Select";
 import { TableToolbar } from "@/components/ui/TableToolbar";
@@ -24,7 +30,6 @@ import {
   type FacetCounting,
   type FacetCounts,
 } from "@/lib/table/facets";
-import { cn } from "@/lib/utils";
 
 /** The tag select's value for no tag filter. */
 const ALL_TAGS = "all";
@@ -198,54 +203,49 @@ function SavedViewsMenu({
   onSave: () => void;
 }) {
   return (
-    <Dropdown align="right" width="w-72">
-      <Dropdown.Trigger
-        className={cn(buttonVariants({ variant: "outline" }), "h-9 gap-2")}
-      >
-        <BookmarkIcon className="size-4" />
-        Views
-        <ChevronDownIcon className="size-3 opacity-50" />
-      </Dropdown.Trigger>
-      <Dropdown.Menu className="space-y-1 p-2">
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="outline">
+          <BookmarkIcon className="size-4" />
+          Views
+          <ChevronDownIcon className="size-3 opacity-50" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-72">
         {views.length === 0 && (
-          <p className="px-3 py-2 text-sm text-muted-foreground">
+          <p className="px-1.5 py-1 text-sm text-muted-foreground">
             No saved views yet.
           </p>
         )}
         {views.map((view) => (
-          <Dropdown.Item
-            key={view.name}
-            className="group/view p-0"
-            // On the item, which takes Enter and Space; a click handler on
-            // an inner div applied the view for a mouse only.
-            onClick={() => onApply(view)}
-          >
-            <div className="flex w-full items-center justify-between gap-3 px-3 py-2 text-sm">
-              <span className="min-w-0 truncate">{view.name}</span>
-              <button
-                type="button"
-                aria-label={`Delete view ${view.name}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDelete(view.name);
-                }}
-                onKeyDown={(e) => e.stopPropagation()}
-                className="p-1 text-muted-foreground transition-colors hover:text-destructive"
-              >
-                <TrashIcon className="size-4" />
-              </button>
-            </div>
-          </Dropdown.Item>
+          <div key={view.name} className="flex items-center gap-1">
+            <DropdownMenuItem
+              className="min-w-0 flex-1"
+              onSelect={() => onApply(view)}
+            >
+              <span className="truncate">{view.name}</span>
+            </DropdownMenuItem>
+            {/* An item of its own, so the arrow keys reach it too. */}
+            <DropdownMenuItem
+              variant="destructive"
+              aria-label={`Delete view ${view.name}`}
+              onSelect={(e) => {
+                // The menu stays open, with the rest of the views.
+                e.preventDefault();
+                onDelete(view.name);
+              }}
+            >
+              <TrashIcon className="size-4" />
+            </DropdownMenuItem>
+          </div>
         ))}
-        <div className="my-1 h-px bg-border" />
-        <Dropdown.Item onClick={onSave}>
-          <span className="flex items-center gap-2 text-sm text-primary">
-            <PlusIcon className="size-4" />
-            Save this view
-          </span>
-        </Dropdown.Item>
-      </Dropdown.Menu>
-    </Dropdown>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={onSave}>
+          <PlusIcon className="size-4" />
+          Save this view
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

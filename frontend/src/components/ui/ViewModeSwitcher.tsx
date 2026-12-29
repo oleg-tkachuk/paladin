@@ -10,7 +10,7 @@ import {
   TableCellsIcon,
 } from "@heroicons/react/24/outline";
 
-import { Button } from "@/components/ui/button";
+import { Segmented } from "@/components/ui/Segmented";
 import { VIEW_MODES, type ViewMode } from "@/lib/table/viewMode";
 
 import { useTableScope } from "./TableScope";
@@ -39,28 +39,11 @@ export function ViewModeSwitcher({
     scope?.saveView(view).catch(() => undefined);
   };
   return (
-    <div
-      role="group"
-      aria-label="View"
-      className="flex items-center gap-0.5 rounded-lg border bg-background p-0.5"
-    >
-      {VIEW_MODES.map((mode) => {
-        const { label, icon: Icon } = VIEW[mode];
-        return (
-          <Button
-            key={mode}
-            type="button"
-            size="icon-sm"
-            variant={mode === value ? "secondary" : "ghost"}
-            aria-label={label}
-            title={label}
-            aria-pressed={mode === value}
-            onClick={() => choose(mode)}
-          >
-            <Icon className="size-4" />
-          </Button>
-        );
-      })}
-    </div>
+    <Segmented
+      label="View"
+      options={VIEW_MODES.map((mode) => ({ value: mode, ...VIEW[mode] }))}
+      value={value}
+      onChange={choose}
+    />
   );
 }

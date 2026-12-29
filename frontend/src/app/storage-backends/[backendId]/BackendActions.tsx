@@ -100,7 +100,6 @@ export function BackendActions({
     <div className="flex flex-wrap items-center gap-2">
       <Button
         variant="outline"
-        size="sm"
         onClick={() => void runTest()}
         disabled={testing}
       >
@@ -118,17 +117,16 @@ export function BackendActions({
         </Badge>
       )}
 
-      <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
+      <Button variant="outline" onClick={() => setEditOpen(true)}>
         <PencilSquareIcon className="size-4" />
         Edit
       </Button>
-      <Button variant="outline" size="sm" onClick={() => setRotateOpen(true)}>
+      <Button variant="outline" onClick={() => setRotateOpen(true)}>
         <KeyIcon className="size-4" />
         Rotate credentials
       </Button>
       <Button
         variant="outline"
-        size="sm"
         className="text-destructive"
         onClick={() => setDeleteOpen(true)}
       >

@@ -71,7 +71,7 @@ describe("object controls on a trashed tenant", () => {
         onAction={noop}
       />,
     );
-    expectHeld(screen.getByRole("button", { name: /Edit Metadata/ }));
+    expectHeld(screen.getByRole("button", { name: /Edit metadata/ }));
     expectHeld(screen.getByRole("button", { name: "Object actions" }));
     expect(screen.getByRole("button", { name: /Download/ })).toBeEnabled();
     // Share makes a link, a change the frozen tenant refuses.
@@ -89,7 +89,7 @@ describe("object controls on a trashed tenant", () => {
         onAction={noop}
       />,
     );
-    expect(screen.getByRole("button", { name: /Edit Metadata/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Edit metadata/ })).toBeEnabled();
   });
 
   it("hold the tags editor", () => {
@@ -122,7 +122,7 @@ describe("object controls on a trashed tenant", () => {
       />,
     );
     expectHeld(screen.getByRole("button", { name: /Delete/ }));
-    expectHeld(screen.getByRole("button", { name: /Sync Labels/ }));
+    expectHeld(screen.getByRole("button", { name: /Edit tags/ }));
   });
 
   it("drop a row's changes from its menu and say why", async () => {
@@ -165,11 +165,11 @@ describe("object controls on a trashed tenant", () => {
       </table>,
     );
     await userEvent.click(screen.getByRole("button", { name: /actions/i }));
-    expect(screen.queryByText("Hard Delete")).not.toBeInTheDocument();
-    expect(screen.queryByText("Soft Delete")).not.toBeInTheDocument();
-    expect(screen.queryByText("Move Object")).not.toBeInTheDocument();
-    expect(screen.queryByText("Apply Labels")).not.toBeInTheDocument();
+    expect(screen.queryByText("Delete permanently")).not.toBeInTheDocument();
+    expect(screen.queryByText("Move to trash")).not.toBeInTheDocument();
+    expect(screen.queryByText("Move object")).not.toBeInTheDocument();
+    expect(screen.queryByText("Edit tags")).not.toBeInTheDocument();
     expect(screen.getByText(TRASHED_TENANT_BLOCK)).toBeInTheDocument();
-    expect(screen.getByText("Copy Download Link")).toBeInTheDocument();
+    expect(screen.getByText("Copy download link")).toBeInTheDocument();
   });
 });

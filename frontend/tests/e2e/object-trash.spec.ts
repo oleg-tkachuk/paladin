@@ -142,11 +142,11 @@ test.describe("Object trash — holds its collection", () => {
     await page
       .getByRole("button", { name: `Actions for ${collection}` })
       .click();
-    await page.getByRole("menuitem", { name: /Delete Collection/i }).click();
+    await page.getByRole("menuitem", { name: /Delete collection/i }).click();
     await page
       .getByRole("textbox", { name: `Type ${collection} to confirm` })
       .fill(collection);
-    await page.getByRole("button", { name: /^Delete Collection$/ }).click();
+    await page.getByRole("button", { name: /^Delete collection$/ }).click();
 
     await expect(page.getByText(/1 object in its trash/)).toBeVisible();
     await page.getByRole("button", { name: "Open its trash" }).click();

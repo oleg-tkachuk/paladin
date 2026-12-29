@@ -281,10 +281,10 @@ function CollectionObjectsContent() {
     setConfirm({
       open: true,
       type: "warning",
-      title: "Move to Trash",
+      title: "Move to trash",
       message: `Move "${obj.key.split("/").pop()}" to the trash bin? It can no longer be read.`,
       warning: STAYS_RESTORABLE,
-      confirmText: "Move to Trash",
+      confirmText: "Move to trash",
       onConfirm: async () => {
         const full = objects.find((o) => o.objectId === obj.objectId);
         if (full) offerUndo(await softDeleteObject(full));
@@ -822,7 +822,6 @@ function CollectionObjectsContent() {
                   intervalMs={OBJECTS_LIVE_POLL_MS}
                 />
                 <Button
-                  size="sm"
                   onClick={() => fileInput.current?.click()}
                   disabled={!!changesBlocked}
                   title={changesBlocked ?? undefined}

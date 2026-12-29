@@ -11,8 +11,8 @@ import {
   XMarkIcon,
 } from "@heroicons/react/24/outline";
 
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Segmented } from "@/components/ui/Segmented";
 import { cn } from "@/lib/utils";
 import {
   TablePrefsMenu,
@@ -158,24 +158,12 @@ export function TableToolbar<V extends string>({
       ))}
       {savedFacets ? <SavedFacetsChip saved={savedFacets} /> : null}
       {filter ? (
-        <div
-          role="group"
-          aria-label={filter.label}
-          className="flex flex-wrap gap-1"
-        >
-          {filter.options.map((o) => (
-            <Button
-              key={o.value}
-              type="button"
-              size="sm"
-              variant={o.value === filter.value ? "secondary" : "ghost"}
-              aria-pressed={o.value === filter.value}
-              onClick={() => filter.onChange(o.value)}
-            >
-              {o.label}
-            </Button>
-          ))}
-        </div>
+        <Segmented
+          label={filter.label}
+          options={filter.options}
+          value={filter.value}
+          onChange={filter.onChange}
+        />
       ) : null}
       {count ? (
         <span

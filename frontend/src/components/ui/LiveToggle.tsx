@@ -23,7 +23,6 @@ export function LiveToggle({
   return (
     <Button
       variant="outline"
-      size="sm"
       onClick={onToggle}
       aria-pressed={on}
       // A toggle keeps its name; aria-pressed says which way it is.

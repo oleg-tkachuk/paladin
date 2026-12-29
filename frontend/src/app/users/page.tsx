@@ -202,6 +202,12 @@ export default function UsersPage() {
             title="Users"
             description="Cross-tenant view of IAM principals and their roles."
             showDefaultActions={false}
+            actions={
+              <Button onClick={() => setCreateOpen(true)}>
+                <PlusIcon className="size-4" />
+                New user
+              </Button>
+            }
           />
         }
         toolbar={
@@ -218,12 +224,7 @@ export default function UsersPage() {
                 ? { shown: filtered.length, total: users.length }
                 : undefined
             }
-            actions={
-              <>
-                <RefreshButton onClick={refreshUsers} busy={loading} />
-                <Button onClick={() => setCreateOpen(true)}>New user</Button>
-              </>
-            }
+            actions={<RefreshButton onClick={refreshUsers} busy={loading} />}
           />
         }
       >

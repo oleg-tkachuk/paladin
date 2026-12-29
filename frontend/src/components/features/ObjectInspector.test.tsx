@@ -170,7 +170,7 @@ describe("ObjectInspector confirmations", () => {
     expect(onClose).not.toHaveBeenCalled();
 
     await userEvent.click(
-      within(dialog).getByRole("button", { name: "Move to Trash" }),
+      within(dialog).getByRole("button", { name: "Move to trash" }),
     );
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     expect(h.softDeleteObject).toHaveBeenCalledOnce();
@@ -181,7 +181,7 @@ describe("ObjectInspector confirmations", () => {
     const onClose = renderWith();
     await userEvent.click(screen.getByRole("button", { name: "Trash" }));
     await userEvent.click(
-      await screen.findByRole("button", { name: "Move to Trash" }),
+      await screen.findByRole("button", { name: "Move to trash" }),
     );
     await waitFor(() => expect(h.softDeleteObject).toHaveBeenCalledOnce());
     expect(onClose).not.toHaveBeenCalled();
@@ -201,7 +201,7 @@ describe("ObjectInspector confirmations", () => {
     h.object = { ...h.object, state: ObjectState.DELETED };
     renderWith();
     await userEvent.click(
-      screen.getByRole("button", { name: /Restore Object/ }),
+      screen.getByRole("button", { name: /Restore object/ }),
     );
     const dialog = await screen.findByRole("alertdialog");
     expect(h.restoreObject).not.toHaveBeenCalled();

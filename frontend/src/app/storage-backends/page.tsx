@@ -11,6 +11,7 @@
 // state it is in, what the last probe found. Every state change sits behind
 // the row's menu or the bulk bar, and disabling asks first.
 
+import { RowMenu } from "@/components/ui/RowMenu";
 import { RefreshButton } from "@/components/ui/RefreshButton";
 import { usePageAction } from "@/context/ActionsContext";
 import { CREATE_ACTION } from "@/lib/paletteActions";
@@ -19,10 +20,8 @@ import { emptyReason } from "@/lib/emptyState";
 import React, { Fragment, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowPathIcon,
   ArrowTopRightOnSquareIcon,
   CloudIcon,
-  EllipsisHorizontalIcon,
   NoSymbolIcon,
   PauseCircleIcon,
   PlayCircleIcon,
@@ -50,11 +49,8 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
   Table,
@@ -424,7 +420,7 @@ export default function StorageBackendsPage() {
               actions={
                 <>
                   <ViewModeSwitcher value={view} onChange={setView} />
-                  <Button size="sm" onClick={() => setCreateOpen(true)}>
+                  <Button onClick={() => setCreateOpen(true)}>
                     <PlusIcon className="size-4" />
                     New backend
                   </Button>
@@ -719,67 +715,50 @@ function BackendRow({
       </TableCell>
 
       <TableCell className="text-right">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-8"
-              disabled={busy}
-              aria-label={`Actions for ${b.backendId}`}
-            >
-              {busy ? (
-                <ArrowPathIcon className="size-4 animate-spin" />
-              ) : (
-                <EllipsisHorizontalIcon className="size-4" />
-              )}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem asChild>
-              <Link href={detailHref}>
-                <ArrowTopRightOnSquareIcon className="size-4" />
-                Open details
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            {b.enabled && (
-              <DropdownMenuItem
-                onSelect={() => onAction(b.readOnly ? "undrain" : "drain")}
-              >
-                {b.readOnly ? (
-                  <PlayCircleIcon className="size-4" />
-                ) : (
-                  <PauseCircleIcon className="size-4" />
-                )}
-                {b.readOnly ? "Undrain" : "Drain"}
-              </DropdownMenuItem>
-            )}
+        <RowMenu label={`Actions for ${b.backendId}`} busy={busy}>
+          <DropdownMenuItem asChild>
+            <Link href={detailHref}>
+              <ArrowTopRightOnSquareIcon className="size-4" />
+              Open details
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          {b.enabled && (
             <DropdownMenuItem
-              onSelect={() =>
-                onAction(b.maintenance ? "unmaintenance" : "maintenance")
-              }
+              onSelect={() => onAction(b.readOnly ? "undrain" : "drain")}
             >
-              <WrenchScrewdriverIcon className="size-4" />
-              {b.maintenance ? "Clear maintenance" : "Flag for maintenance"}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            {b.enabled ? (
-              <DropdownMenuItem
-                variant="destructive"
-                onSelect={() => onAction("disable")}
-              >
-                <NoSymbolIcon className="size-4" />
-                Disable…
-              </DropdownMenuItem>
-            ) : (
-              <DropdownMenuItem onSelect={() => onAction("enable")}>
+              {b.readOnly ? (
                 <PlayCircleIcon className="size-4" />
-                Enable
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+              ) : (
+                <PauseCircleIcon className="size-4" />
+              )}
+              {b.readOnly ? "Undrain" : "Drain"}
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem
+            onSelect={() =>
+              onAction(b.maintenance ? "unmaintenance" : "maintenance")
+            }
+          >
+            <WrenchScrewdriverIcon className="size-4" />
+            {b.maintenance ? "Clear maintenance" : "Flag for maintenance"}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          {b.enabled ? (
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={() => onAction("disable")}
+            >
+              <NoSymbolIcon className="size-4" />
+              Disable…
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem onSelect={() => onAction("enable")}>
+              <PlayCircleIcon className="size-4" />
+              Enable
+            </DropdownMenuItem>
+          )}
+        </RowMenu>
       </TableCell>
     </TableRow>
   );

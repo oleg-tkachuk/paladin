@@ -21,12 +21,12 @@ import type { Duration } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import {
   ClockIcon,
-  EllipsisHorizontalIcon,
   PencilIcon,
   PlusIcon,
   TrashIcon,
 } from "@heroicons/react/24/outline";
 
+import { RowMenu } from "@/components/ui/RowMenu";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/input";
@@ -35,11 +35,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
   Dialog,
@@ -605,39 +602,24 @@ function RuleCard({ rule, busy, onEdit, onToggle, onDelete }: RuleCardProps) {
           </div>
         </div>
         <div onClick={(e) => e.stopPropagation()}>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-8"
-                aria-label={`Actions for rule ${rule.id}`}
-              >
-                <EllipsisHorizontalIcon className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={onEdit} disabled={busy || deleteOnly}>
-                <PencilIcon className="size-4" />
-                Edit
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={onToggle}
-                disabled={busy || deleteOnly}
-              >
-                {rule.enabled ? "Disable" : "Enable"}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                onSelect={onDelete}
-                disabled={busy}
-              >
-                <TrashIcon className="size-4" />
-                Delete
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <RowMenu label={`Actions for rule ${rule.id}`}>
+            <DropdownMenuItem onSelect={onEdit} disabled={busy || deleteOnly}>
+              <PencilIcon className="size-4" />
+              Edit
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={onToggle} disabled={busy || deleteOnly}>
+              {rule.enabled ? "Disable" : "Enable"}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={onDelete}
+              disabled={busy}
+            >
+              <TrashIcon className="size-4" />
+              Delete
+            </DropdownMenuItem>
+          </RowMenu>
         </div>
       </div>
     </Card>

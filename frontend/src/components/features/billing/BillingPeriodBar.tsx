@@ -6,7 +6,7 @@ import { T } from "@/lib/ui/typography";
 import { cn } from "@/lib/utils";
 
 import { PRESETS } from "./period";
-import { Segmented } from "./Segmented";
+import { Segmented } from "@/components/ui/Segmented";
 import type { BillingPeriodState } from "./useBillingPeriod";
 
 /** The period a billing page shows: a preset, or a custom span of dates. */

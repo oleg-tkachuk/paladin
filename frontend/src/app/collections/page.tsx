@@ -1,5 +1,6 @@
 "use client";
 
+import { RowMenu } from "@/components/ui/RowMenu";
 import { RefreshButton } from "@/components/ui/RefreshButton";
 import { usePageAction } from "@/context/ActionsContext";
 import { CREATE_ACTION } from "@/lib/paletteActions";
@@ -16,7 +17,6 @@ import { useTableQuery } from "@/hooks/useTableUrl";
 import { PAGE_TABLE } from "@/lib/table/urlState";
 import Link from "next/link";
 import {
-  EllipsisHorizontalIcon,
   PlusIcon,
   ServerStackIcon,
   TrashIcon,
@@ -46,12 +46,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { failedRead } from "@/components/ui/ListLoadError";
 import { searchFilter } from "@/lib/cel";
 import { CollectionCreateDialog } from "@/components/features/collections/CollectionCreateDialog";
@@ -199,9 +194,9 @@ export default function CollectionsPage() {
             description="Every tenant's Collections, each routed to a bucket. A new one is created in your tenant."
             showDefaultActions={false}
             actions={
-              <Button size="sm" onClick={() => setCreateOpen(true)}>
+              <Button onClick={() => setCreateOpen(true)}>
                 <PlusIcon className="size-4" />
-                New Collection
+                New collection
               </Button>
             }
           />
@@ -332,32 +327,20 @@ export default function CollectionsPage() {
                 </TableCell>
                 <UsageCells collection={ok} />
                 <TableCell className="text-right">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-8 opacity-60 group-hover:opacity-100"
-                        aria-label={`Actions for ${ok.collection}`}
-                      >
-                        <EllipsisHorizontalIcon className="size-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem asChild>
-                        <Link href={collectionHref(ok.tenantId, ok.collection)}>
-                          View details
-                        </Link>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        variant="destructive"
-                        onSelect={() => setDeleteTarget(ok)}
-                      >
-                        <TrashIcon className="size-4" />
-                        Delete Collection
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  <RowMenu label={`Actions for ${ok.collection}`}>
+                    <DropdownMenuItem asChild>
+                      <Link href={collectionHref(ok.tenantId, ok.collection)}>
+                        View details
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onSelect={() => setDeleteTarget(ok)}
+                    >
+                      <TrashIcon className="size-4" />
+                      Delete collection
+                    </DropdownMenuItem>
+                  </RowMenu>
                 </TableCell>
               </TableRow>
             ))}

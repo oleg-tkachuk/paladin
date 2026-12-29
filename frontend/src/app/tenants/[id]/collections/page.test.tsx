@@ -106,7 +106,7 @@ describe("TenantCollectionsPage delete", () => {
     await user.type(screen.getByPlaceholderText(/Search by name/), "zzz");
     await user.click(screen.getByRole("button", { name: "Actions for c1" }));
     await user.click(
-      await screen.findByRole("menuitem", { name: /Delete Collection/i }),
+      await screen.findByRole("menuitem", { name: /Delete collection/i }),
     );
     await waitFor(() =>
       expect(h.listCollections).toHaveBeenCalledWith(
@@ -118,7 +118,7 @@ describe("TenantCollectionsPage delete", () => {
     answerSearch();
     await typeToConfirm("c1");
     await user.click(
-      await screen.findByRole("button", { name: /^Delete Collection$/ }),
+      await screen.findByRole("button", { name: /^Delete collection$/ }),
     );
 
     await waitFor(() =>
@@ -237,11 +237,11 @@ describe("TenantCollectionsPage delete refused", () => {
       await screen.findByRole("button", { name: "Actions for c1" }),
     );
     await user.click(
-      await screen.findByRole("menuitem", { name: /Delete Collection/i }),
+      await screen.findByRole("menuitem", { name: /Delete collection/i }),
     );
     await typeToConfirm("c1");
     await user.click(
-      await screen.findByRole("button", { name: /^Delete Collection$/ }),
+      await screen.findByRole("button", { name: /^Delete collection$/ }),
     );
 
     await waitFor(() => expect(h.showNotification).toHaveBeenCalled());

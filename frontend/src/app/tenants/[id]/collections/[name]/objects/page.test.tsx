@@ -404,10 +404,10 @@ describe("CollectionObjectsPage", () => {
     render(<CollectionObjectsPage />);
     await userEvent.click(screen.getByText("trash path/to/file.txt"));
     expect(await screen.findByRole("alertdialog")).toHaveTextContent(
-      "Move to Trash",
+      "Move to trash",
     );
     await userEvent.click(
-      screen.getByRole("button", { name: "Move to Trash" }),
+      screen.getByRole("button", { name: "Move to trash" }),
     );
     await waitFor(() => expect(h.softDelete).toHaveBeenCalled());
   });

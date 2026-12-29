@@ -59,8 +59,7 @@ function TabsList({
 /**
  * Active tab is rendered as a "punched-in" card sitting on top of the muted
  * track: a clearly brighter `bg-card` surface with a `ring-border` outline
- * + small `shadow`. Text/icon promote to `text-primary` so the eye lands on
- * the active option without ambiguity even on dark surfaces.
+ * + small `shadow`, as Segmented's chosen option (SEGMENT_ON).
  *
  * Note: Radix exposes `data-state="active"`, NOT `data-active=""`. Earlier
  * shipped shadcn template used `data-active:` which silently never matches
@@ -84,7 +83,7 @@ function TabsTrigger({
         // Disabled
         "disabled:pointer-events-none disabled:opacity-50",
         // Active — segmented-control look that contrasts against bg-muted/70
-        "data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:font-semibold data-[state=active]:shadow-raised data-[state=active]:ring-1 data-[state=active]:ring-border",
+        "data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:font-medium data-[state=active]:shadow-raised data-[state=active]:ring-1 data-[state=active]:ring-border",
         // Line variant overrides — underline only, no card
         "group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent group-data-[variant=line]/tabs-list:data-[state=active]:shadow-none group-data-[variant=line]/tabs-list:data-[state=active]:ring-0",
         // Underline indicator (only used by line variant)

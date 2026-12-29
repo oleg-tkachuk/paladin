@@ -151,7 +151,7 @@ describe("EventsPage", () => {
     });
     render(<EventsPage />);
     await userEvent.click(
-      await screen.findByText("Actions for subscription sub-1"),
+      await screen.findByLabelText("Actions for subscription sub-1"),
     );
     await userEvent.click(screen.getByText("Edit"));
     expect(
@@ -169,7 +169,7 @@ describe("EventsPage", () => {
     h.del.mockResolvedValue({});
     render(<EventsPage />);
     await userEvent.click(
-      await screen.findByText("Actions for subscription sub-1"),
+      await screen.findByLabelText("Actions for subscription sub-1"),
     );
     await userEvent.click(screen.getByText("Delete"));
     await typeToConfirm("delete");
@@ -193,7 +193,7 @@ describe("EventsPage", () => {
       h.redrive.mockResolvedValue({ requeued });
       render(<EventsPage />);
       await userEvent.click(
-        await screen.findByText("Actions for subscription sub-1"),
+        await screen.findByLabelText("Actions for subscription sub-1"),
       );
       await userEvent.click(screen.getByText("Redrive failed"));
       await waitFor(() =>
@@ -212,7 +212,7 @@ describe("EventsPage", () => {
     h.redrive.mockRejectedValue(new Error("denied by policy"));
     render(<EventsPage />);
     await userEvent.click(
-      await screen.findByText("Actions for subscription sub-1"),
+      await screen.findByLabelText("Actions for subscription sub-1"),
     );
     await userEvent.click(screen.getByText("Redrive failed"));
     await waitFor(() =>
@@ -232,7 +232,7 @@ describe("EventsPage", () => {
     });
     render(<EventsPage />);
     await userEvent.click(
-      await screen.findByText("Actions for subscription sub-1"),
+      await screen.findByLabelText("Actions for subscription sub-1"),
     );
     expect(screen.queryByText("Redrive failed")).toBeNull();
   });
@@ -247,7 +247,7 @@ describe("EventsPage", () => {
     });
     render(<EventsPage />);
     await userEvent.click(
-      await screen.findByText("Actions for subscription sub-1"),
+      await screen.findByLabelText("Actions for subscription sub-1"),
     );
     await userEvent.click(screen.getByText("Disable"));
     await waitFor(() =>
@@ -268,7 +268,9 @@ describe("EventsPage optimistic changes", () => {
     h.list.mockImplementation(() => new Promise(() => {}));
   };
   const openMenu = async () =>
-    userEvent.click(await screen.findByText("Actions for subscription sub-1"));
+    userEvent.click(
+      await screen.findByLabelText("Actions for subscription sub-1"),
+    );
 
   it("shows a disable at once and puts it back when refused", async () => {
     rereadHangs();
@@ -304,11 +306,13 @@ describe("EventsPage optimistic changes", () => {
     await typeToConfirm("delete");
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() =>
-      expect(screen.queryByText("Actions for subscription sub-1")).toBeNull(),
+      expect(
+        screen.queryByLabelText("Actions for subscription sub-1"),
+      ).toBeNull(),
     );
     refuse(new Error("denied by policy"));
     expect(
-      await screen.findByText("Actions for subscription sub-1"),
+      await screen.findByLabelText("Actions for subscription sub-1"),
     ).toBeInTheDocument();
   });
 });
@@ -339,10 +343,10 @@ describe("EventsPage paging", () => {
       });
     render(<EventsPage />);
     expect(
-      await screen.findByText("Actions for subscription sub-2"),
+      await screen.findByLabelText("Actions for subscription sub-2"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Actions for subscription sub-1"),
+      screen.getByLabelText("Actions for subscription sub-1"),
     ).toBeInTheDocument();
     expect(h.list.mock.calls[1][0].page.pageToken).toBe("p2");
   });

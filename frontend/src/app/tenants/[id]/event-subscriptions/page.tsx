@@ -10,7 +10,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowPathIcon,
   BoltIcon,
-  EllipsisVerticalIcon,
   PencilSquareIcon,
   PlayIcon,
   PlusIcon,
@@ -19,10 +18,14 @@ import {
 } from "@heroicons/react/24/outline";
 import { ConnectError, Code } from "@connectrpc/connect";
 
+import {
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import { RowMenu } from "@/components/ui/RowMenu";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Dropdown } from "@/components/ui/Dropdown";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import {
@@ -314,7 +317,6 @@ export default function EventsPage() {
         </div>
         <Button
           onClick={openCreate}
-          size="sm"
           disabled={Boolean(changesBlocked)}
           title={changesBlocked ?? undefined}
         >
@@ -452,67 +454,38 @@ export default function EventsPage() {
                       )}
                     </TableCell>
                     <TableCell className="text-right">
-                      <Dropdown align="right" width="w-44">
-                        <Dropdown.Trigger
-                          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                          activeClassName="bg-accent text-foreground"
+                      <RowMenu label={`Actions for subscription ${sub.name}`}>
+                        <DropdownMenuItem onSelect={() => openEdit(sub)}>
+                          <PencilSquareIcon className="size-4" />
+                          Edit
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => void handleTest(sub)}>
+                          <PlayIcon className="size-4" />
+                          Test
+                        </DropdownMenuItem>
+                        {!sub.disabled && (
+                          <DropdownMenuItem
+                            onSelect={() => void handleRedrive(sub)}
+                          >
+                            <ArrowPathIcon className="size-4" />
+                            Redrive failed
+                          </DropdownMenuItem>
+                        )}
+                        <DropdownMenuItem
+                          onSelect={() => void handleToggle(sub)}
                         >
-                          <span className="sr-only">
-                            Actions for subscription {sub.name}
-                          </span>
-                          <EllipsisVerticalIcon className="size-4" />
-                        </Dropdown.Trigger>
-                        <Dropdown.Menu className="py-1">
-                          <Dropdown.Item
-                            className="p-0"
-                            onClick={() => openEdit(sub)}
-                          >
-                            <div className="flex w-full items-center gap-2 px-3 py-1.5 text-xs hover:bg-accent">
-                              <PencilSquareIcon className="size-4 text-muted-foreground" />
-                              Edit
-                            </div>
-                          </Dropdown.Item>
-                          <Dropdown.Item
-                            className="p-0"
-                            onClick={() => void handleTest(sub)}
-                          >
-                            <div className="flex w-full items-center gap-2 px-3 py-1.5 text-xs hover:bg-accent">
-                              <PlayIcon className="size-4 text-muted-foreground" />
-                              Test
-                            </div>
-                          </Dropdown.Item>
-                          {!sub.disabled && (
-                            <Dropdown.Item
-                              className="p-0"
-                              onClick={() => void handleRedrive(sub)}
-                            >
-                              <div className="flex w-full items-center gap-2 px-3 py-1.5 text-xs hover:bg-accent">
-                                <ArrowPathIcon className="size-4 text-muted-foreground" />
-                                Redrive failed
-                              </div>
-                            </Dropdown.Item>
-                          )}
-                          <Dropdown.Item
-                            className="p-0"
-                            onClick={() => void handleToggle(sub)}
-                          >
-                            <div className="flex w-full items-center gap-2 px-3 py-1.5 text-xs hover:bg-accent">
-                              <PowerIcon className="size-4 text-muted-foreground" />
-                              {sub.disabled ? "Enable" : "Disable"}
-                            </div>
-                          </Dropdown.Item>
-                          <div className="my-1 h-px bg-border" />
-                          <Dropdown.Item
-                            className="p-0"
-                            onClick={() => setDeleteTarget(sub)}
-                          >
-                            <div className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-destructive hover:bg-destructive/10">
-                              <TrashIcon className="size-4" />
-                              Delete
-                            </div>
-                          </Dropdown.Item>
-                        </Dropdown.Menu>
-                      </Dropdown>
+                          <PowerIcon className="size-4" />
+                          {sub.disabled ? "Enable" : "Disable"}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          variant="destructive"
+                          onSelect={() => setDeleteTarget(sub)}
+                        >
+                          <TrashIcon className="size-4" />
+                          Delete
+                        </DropdownMenuItem>
+                      </RowMenu>
                     </TableCell>
                   </TableRow>
                 );

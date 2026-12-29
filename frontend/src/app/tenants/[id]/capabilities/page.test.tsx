@@ -341,7 +341,7 @@ describe("CapabilitiesPage", () => {
       ),
     );
     expect(
-      screen.getByText("Actions for capability cap-1"),
+      screen.getByLabelText("Actions for capability cap-1"),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("menuitem", { name: /Revoke/ }),
@@ -353,7 +353,7 @@ describe("CapabilitiesPage", () => {
   it("keeps no other tenant's rows while a tenant's list loads", async () => {
     h.list.mockResolvedValue({ capabilities: [makeCap("cap-1")] });
     const { rerender } = render(<CapabilitiesPage />);
-    await screen.findByText("Actions for capability cap-1");
+    await screen.findByLabelText("Actions for capability cap-1");
     h.list.mockReturnValue(new Promise(() => {}));
     h.tenantId = "t-2";
     rerender(<CapabilitiesPage />);
@@ -363,7 +363,7 @@ describe("CapabilitiesPage", () => {
         expect.anything(),
       ),
     );
-    expect(screen.queryByText("Actions for capability cap-1")).toBeNull();
+    expect(screen.queryByLabelText("Actions for capability cap-1")).toBeNull();
   });
 
   // The list spans the tenant's principals, so each row names its own.
@@ -371,7 +371,7 @@ describe("CapabilitiesPage", () => {
     h.list.mockResolvedValue({ capabilities: [makeCap("cap-1")] });
     render(<CapabilitiesPage />);
     const row = (
-      await screen.findByText("Actions for capability cap-1")
+      await screen.findByLabelText("Actions for capability cap-1")
     ).closest("tr") as HTMLElement;
     expect(within(row).getByText("agent")).toBeInTheDocument();
     expect(within(row).getByTitle("agent-x")).toHaveTextContent("agent-x");
@@ -407,7 +407,7 @@ describe("CapabilitiesPage", () => {
     });
     render(<CapabilitiesPage />);
     const row = (
-      await screen.findByText("Actions for capability cap-1")
+      await screen.findByLabelText("Actions for capability cap-1")
     ).closest("tr") as HTMLElement;
     expect(within(row).getByText("revoked")).toBeInTheDocument();
   });
@@ -622,7 +622,7 @@ describe("CapabilitiesPage", () => {
     h.list.mockResolvedValue({ capabilities: [makeCap("cap-1")] });
     render(<CapabilitiesPage />);
     await userEvent.click(
-      await screen.findByText("Actions for capability cap-1"),
+      await screen.findByLabelText("Actions for capability cap-1"),
     );
     await userEvent.click(screen.getByText("View details"));
     expect(await screen.findByText("Capability details")).toBeInTheDocument();
@@ -632,7 +632,7 @@ describe("CapabilitiesPage", () => {
     h.list.mockResolvedValue({ capabilities: [makeCap("cap-1")] });
     render(<CapabilitiesPage />);
     const row = (
-      await screen.findByText("Actions for capability cap-1")
+      await screen.findByLabelText("Actions for capability cap-1")
     ).closest("tr") as HTMLElement;
     await userEvent.click(row);
     expect(await screen.findByText("Capability details")).toBeInTheDocument();
@@ -647,7 +647,7 @@ describe("CapabilitiesPage", () => {
     h.list.mockResolvedValue({ capabilities: [makeCap("cap-1")] });
     render(<CapabilitiesPage />);
     await userEvent.click(
-      await screen.findByText("Actions for capability cap-1"),
+      await screen.findByLabelText("Actions for capability cap-1"),
     );
     await userEvent.click(screen.getByText("View details"));
     expect(window.location.search).toBe("?id=cap-1");
@@ -663,9 +663,9 @@ describe("CapabilitiesPage", () => {
     });
     render(<CapabilitiesPage />);
     expect(await screen.findByText("Capability details")).toBeInTheDocument();
-    await screen.findByText("Actions for capability cap-2");
+    await screen.findByLabelText("Actions for capability cap-2");
     const row = (id: string) =>
-      screen.getByText(`Actions for capability ${id}`).closest("tr");
+      screen.getByLabelText(`Actions for capability ${id}`).closest("tr");
     expect(row("cap-2")).toHaveAttribute(LINKED_ROW_ATTR);
     expect(row("cap-1")).not.toHaveAttribute(LINKED_ROW_ATTR);
     window.history.replaceState(null, "", "/");
@@ -697,7 +697,7 @@ describe("CapabilitiesPage", () => {
     h.revoke.mockResolvedValue({});
     render(<CapabilitiesPage />);
     await userEvent.click(
-      await screen.findByText("Actions for capability cap-1"),
+      await screen.findByLabelText("Actions for capability cap-1"),
     );
     await userEvent.click(screen.getByText("Revoke"));
     await typeToConfirm("revoke");
@@ -778,10 +778,10 @@ describe("CapabilitiesPage paging", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: "Load more" }),
     );
-    await screen.findByText("Actions for capability cap-2");
+    await screen.findByLabelText("Actions for capability cap-2");
     expect(h.list.mock.calls[1][0].page.pageToken).toBe("p2");
     expect(
-      screen.getByText("Actions for capability cap-1"),
+      screen.getByLabelText("Actions for capability cap-1"),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
   });

@@ -98,7 +98,6 @@ export default function BucketLayout({
           <>
             <Button
               variant="outline"
-              size="sm"
               onClick={() => setNoticeOpen(true)}
               disabled={!bucket || changesBlocked !== null}
               title={changesBlocked ?? undefined}

@@ -28,6 +28,12 @@ import { useTenant } from "../../tenant-context";
 import { CollectionProvider } from "./collection-context";
 import { errorMessage } from "@/hooks/errorContract";
 
+/**
+ * The Objects tab, whose own toolbar reads the list again: a second refresh
+ * in the header, for the collection's record, looked like the same one.
+ */
+const LISTS_OBJECTS = /\/collections\/[^/]+\/objects\/?$/;
+
 export default function CollectionDetailLayout({
   children,
 }: {
@@ -40,7 +46,8 @@ export default function CollectionDetailLayout({
     "/tenants/[id]/collections/[name]",
   );
 
-  const page = collectionPageOf(usePathname());
+  const pathname = usePathname();
+  const page = collectionPageOf(pathname);
   const queryClient = useQueryClient();
   // The same query a list row warms on hover (lib/queries/details).
   const detail = collectionDetailQuery(tenant.tenantId, collectionName);
@@ -96,7 +103,9 @@ export default function CollectionDetailLayout({
               collection?.displayName || `Collection of ${tenant.displayName}`
             }
             actions={
-              <RefreshButton onClick={() => void refetch()} busy={loading} />
+              LISTS_OBJECTS.test(pathname) ? undefined : (
+                <RefreshButton onClick={() => void refetch()} busy={loading} />
+              )
             }
           />
           <CollectionTabs tenantId={tenant.slug} collection={collectionName} />

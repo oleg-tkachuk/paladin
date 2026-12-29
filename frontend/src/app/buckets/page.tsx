@@ -1,5 +1,6 @@
 "use client";
 
+import { RowMenu } from "@/components/ui/RowMenu";
 import { RefreshButton } from "@/components/ui/RefreshButton";
 import { usePageAction } from "@/context/ActionsContext";
 import { CREATE_ACTION } from "@/lib/paletteActions";
@@ -11,7 +12,6 @@ import Link from "next/link";
 import {
   ArchiveBoxIcon,
   ClockIcon,
-  EllipsisHorizontalIcon,
   PlusIcon,
   TrashIcon,
 } from "@heroicons/react/24/outline";
@@ -24,12 +24,7 @@ import { Bucket } from "@/gen/paladin/admin/v1/types_pb";
 
 import { Button } from "@/components/ui/button";
 import { TableToolbar } from "@/components/ui/TableToolbar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { failedRead } from "@/components/ui/ListLoadError";
 import { searchFilter } from "@/lib/cel";
 import { useTableSort } from "@/hooks/useTableSort";
@@ -171,7 +166,7 @@ export default function BucketsPage() {
           description="Every bucket on every backend: who owns it, and which tenants it is shared with."
           showDefaultActions={false}
           actions={
-            <Button size="sm" onClick={() => setCreateOpen(true)}>
+            <Button onClick={() => setCreateOpen(true)}>
               <PlusIcon className="size-4" />
               New bucket
             </Button>
@@ -236,35 +231,21 @@ export default function BucketsPage() {
             />
           }
           rowActions={(b) => (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-8 opacity-60 group-hover:opacity-100"
-                  aria-label={`Actions for ${b.bucketId}`}
-                >
-                  <EllipsisHorizontalIcon className="size-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem asChild>
-                  <Link
-                    href={bucketHref(b.backendId, b.bucketId, LIFECYCLE_TAB)}
-                  >
-                    <ClockIcon className="size-4" />
-                    Lifecycle rules
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  variant="destructive"
-                  onSelect={() => setDeleteTarget(b)}
-                >
-                  <TrashIcon className="size-4" />
-                  Delete bucket
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <RowMenu label={`Actions for ${b.bucketId}`}>
+              <DropdownMenuItem asChild>
+                <Link href={bucketHref(b.backendId, b.bucketId, LIFECYCLE_TAB)}>
+                  <ClockIcon className="size-4" />
+                  Lifecycle rules
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                variant="destructive"
+                onSelect={() => setDeleteTarget(b)}
+              >
+                <TrashIcon className="size-4" />
+                Delete bucket
+              </DropdownMenuItem>
+            </RowMenu>
           )}
         />
 

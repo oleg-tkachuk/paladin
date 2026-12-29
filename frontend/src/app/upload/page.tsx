@@ -165,7 +165,7 @@ export default function UploadPage() {
               </div>
             </CardHeader>
             <CardContent className="space-y-2 px-5">
-              {/* A failed read left only "New Collection" in the picker and the
+              {/* A failed read left only "New collection" in the picker and the
                   dropzone locked — which nudged the operator to create a
                   Collection that may already exist. */}
               {collectionsError ? (
@@ -203,7 +203,7 @@ export default function UploadPage() {
                     className="text-primary"
                   >
                     <PlusIcon className="size-4" />
-                    New Collection
+                    New collection
                   </SelectItem>
                 </SelectContent>
               </SelectRoot>

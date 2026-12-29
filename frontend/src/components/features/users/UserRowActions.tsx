@@ -11,7 +11,13 @@
 
 import { useState } from "react";
 
-import { Dropdown } from "@/components/ui/Dropdown";
+import { KeyIcon, PowerIcon, TrashIcon } from "@heroicons/react/24/outline";
+
+import {
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import { RowMenu } from "@/components/ui/RowMenu";
 import { Modal } from "@/components/ui/Modal";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Button } from "@/components/ui/button";
@@ -126,37 +132,28 @@ export function UserRowActions({
 
   return (
     <>
-      <Dropdown align="right" width="w-52">
-        <Dropdown.Trigger
-          // Icon-only: the name is what tells one row's menu from another,
-          // for a test and for a screen reader alike.
-          ariaLabel={`Actions for ${user.subject}`}
-          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          activeClassName="bg-accent text-foreground"
+      <RowMenu label={`Actions for ${user.subject}`}>
+        <DropdownMenuItem
+          onSelect={
+            user.disabled ? () => void enable() : () => setConfirmDisable(true)
+          }
         >
-          <span aria-hidden="true">⋯</span>
-        </Dropdown.Trigger>
-        <Dropdown.Menu className="py-1">
-          <Dropdown.Item
-            onClick={user.disabled ? enable : () => setConfirmDisable(true)}
-          >
-            <span className="px-3 py-1.5 text-xs font-medium">
-              {user.disabled ? "Enable" : "Disable"}
-            </span>
-          </Dropdown.Item>
-          <Dropdown.Item onClick={() => setConfirmReset(true)}>
-            <span className="px-3 py-1.5 text-xs font-medium">
-              Reset password
-            </span>
-          </Dropdown.Item>
-          <div className="my-0.5 h-px bg-border" />
-          <Dropdown.Item onClick={() => setConfirmDelete(true)}>
-            <span className="px-3 py-1.5 text-xs font-medium text-destructive">
-              Delete
-            </span>
-          </Dropdown.Item>
-        </Dropdown.Menu>
-      </Dropdown>
+          <PowerIcon className="size-4" />
+          {user.disabled ? "Enable" : "Disable"}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setConfirmReset(true)}>
+          <KeyIcon className="size-4" />
+          Reset password
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          variant="destructive"
+          onSelect={() => setConfirmDelete(true)}
+        >
+          <TrashIcon className="size-4" />
+          Delete
+        </DropdownMenuItem>
+      </RowMenu>
 
       <ConfirmModal
         isOpen={confirmDisable}

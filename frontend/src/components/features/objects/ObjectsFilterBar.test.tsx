@@ -98,16 +98,16 @@ describe("ObjectsFilterBar saved views", () => {
   it("applies a view from the keyboard", async () => {
     const props = bar();
     await userEvent.click(screen.getByRole("button", { name: /Views/ }));
-    screen.getByRole("menuitem", { name: /Pending only/ }).focus();
+    screen.getByRole("menuitem", { name: "Pending only" }).focus();
     await userEvent.keyboard("{Enter}");
     expect(props.onApplyView).toHaveBeenCalledWith(VIEW);
   });
 
-  it("names the delete button, and deleting does not apply the view", async () => {
+  it("names the delete item, and deleting does not apply the view", async () => {
     const props = bar();
     await userEvent.click(screen.getByRole("button", { name: /Views/ }));
     await userEvent.click(
-      screen.getByRole("button", { name: "Delete view Pending only" }),
+      screen.getByRole("menuitem", { name: "Delete view Pending only" }),
     );
     expect(props.onDeleteView).toHaveBeenCalledWith("Pending only");
     expect(props.onApplyView).not.toHaveBeenCalled();

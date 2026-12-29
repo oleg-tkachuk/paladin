@@ -16,7 +16,7 @@ import {
   ArchiveBoxIcon,
   ArrowsPointingInIcon,
   BuildingOfficeIcon,
-  EllipsisVerticalIcon,
+  EllipsisHorizontalIcon,
   FolderIcon,
   MagnifyingGlassMinusIcon,
   MagnifyingGlassPlusIcon,
@@ -197,7 +197,6 @@ export function TopologyGraph({
           <>
             <Button
               variant="outline"
-              size="sm"
               aria-pressed={grouped}
               onClick={() => {
                 setGrouped((g) => !g);
@@ -215,7 +214,7 @@ export function TopologyGraph({
             >
               <Button
                 variant="outline"
-                size="icon-sm"
+                size="icon"
                 aria-label="Zoom out"
                 title="Zoom out (Ctrl or ⌘ and scroll)"
                 disabled={zoom <= ZOOM_MIN}
@@ -231,7 +230,7 @@ export function TopologyGraph({
               </span>
               <Button
                 variant="outline"
-                size="icon-sm"
+                size="icon"
                 aria-label="Zoom in"
                 title="Zoom in (Ctrl or ⌘ and scroll)"
                 disabled={zoom >= ZOOM_MAX}
@@ -241,7 +240,7 @@ export function TopologyGraph({
               </Button>
               <Button
                 variant="outline"
-                size="icon-sm"
+                size="icon"
                 aria-label="Fit to view"
                 title="Fit to view"
                 onClick={fit}
@@ -463,7 +462,7 @@ function TopologyNodeBox({
               className="absolute right-2 top-1/2 -translate-y-1/2"
               aria-label={`More for ${node.label}`}
             >
-              <EllipsisVerticalIcon className="size-4" />
+              <EllipsisHorizontalIcon className="size-4" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">

@@ -311,7 +311,7 @@ export default function PoliciesPage() {
   // from the server snapshot, applying a template would clobber unsaved
   // work. Stash the candidate id and open <ConfirmModal> instead of
   // the native window.confirm() — same warning UX as the rest of the
-  // app (Move to Trash / Restore / Revoke). Clean buffer applies
+  // app (Move to trash / Restore / Revoke). Clean buffer applies
   // immediately with no dialog.
   const [pendingTemplateId, setPendingTemplateId] = useState<string | null>(
     null,

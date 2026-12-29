@@ -100,7 +100,7 @@ export default function UserDetailPage() {
                     onResetPassword={setResetTarget}
                   />
                 )}
-                <Button variant="outline" size="sm" asChild>
+                <Button variant="outline" asChild>
                   <Link href={USERS_INDEX_HREF}>
                     <ArrowLeftIcon className="size-4" />
                     All users

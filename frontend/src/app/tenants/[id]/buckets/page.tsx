@@ -17,6 +17,7 @@
 // so it lands on this list. A shared tenant binds to buckets it is granted:
 // the page sends the operator to /buckets, where a bucket's page grants it.
 
+import { RowMenu } from "@/components/ui/RowMenu";
 import { RefreshButton } from "@/components/ui/RefreshButton";
 import { usePageAction } from "@/context/ActionsContext";
 import { CREATE_ACTION } from "@/lib/paletteActions";
@@ -30,7 +31,6 @@ import Link from "next/link";
 import {
   ArchiveBoxIcon,
   ClockIcon,
-  EllipsisHorizontalIcon,
   PlusIcon,
   ServerStackIcon,
   TrashIcon,
@@ -42,12 +42,7 @@ import { Bucket } from "@/gen/paladin/admin/v1/types_pb";
 
 import { Button } from "@/components/ui/button";
 import { TableToolbar } from "@/components/ui/TableToolbar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { T } from "@/lib/ui/typography";
 
@@ -208,7 +203,6 @@ export default function TenantBucketsPage() {
         </div>
         {dedicated ? (
           <Button
-            size="sm"
             onClick={() => setCreateOpen(true)}
             disabled={Boolean(changesBlocked)}
             title={changesBlocked ?? undefined}
@@ -217,7 +211,7 @@ export default function TenantBucketsPage() {
             New bucket
           </Button>
         ) : (
-          <Button size="sm" variant="outline" asChild>
+          <Button variant="outline" asChild>
             <Link href={BUCKET_INDEX_HREF}>
               <ServerStackIcon className="size-4" />
               All buckets
@@ -288,48 +282,36 @@ export default function TenantBucketsPage() {
           </div>
         }
         rowActions={(b) => (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-8 opacity-60 group-hover:opacity-100"
-                aria-label={`Actions for ${b.bucketId}`}
-              >
-                <EllipsisHorizontalIcon className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {ownedByTenant(b) ? (
-                <>
-                  <DropdownMenuItem asChild>
-                    <Link
-                      href={bucketHref(b.backendId, b.bucketId, LIFECYCLE_TAB)}
-                    >
-                      <ClockIcon className="size-4" />
-                      Lifecycle rules
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onSelect={() => setDeleteTarget(b)}
-                  >
-                    <TrashIcon className="size-4" />
-                    Delete bucket
-                  </DropdownMenuItem>
-                </>
-              ) : (
-                // Another tenant's: its rules, deletion and grants are the
-                // owner's, and reach every tenant in it.
+          <RowMenu label={`Actions for ${b.bucketId}`}>
+            {ownedByTenant(b) ? (
+              <>
                 <DropdownMenuItem asChild>
-                  <Link href={bucketHref(b.backendId, b.bucketId)}>
-                    <ServerStackIcon className="size-4" />
-                    Open the bucket
+                  <Link
+                    href={bucketHref(b.backendId, b.bucketId, LIFECYCLE_TAB)}
+                  >
+                    <ClockIcon className="size-4" />
+                    Lifecycle rules
                   </Link>
                 </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                <DropdownMenuItem
+                  variant="destructive"
+                  onSelect={() => setDeleteTarget(b)}
+                >
+                  <TrashIcon className="size-4" />
+                  Delete bucket
+                </DropdownMenuItem>
+              </>
+            ) : (
+              // Another tenant's: its rules, deletion and grants are the
+              // owner's, and reach every tenant in it.
+              <DropdownMenuItem asChild>
+                <Link href={bucketHref(b.backendId, b.bucketId)}>
+                  <ServerStackIcon className="size-4" />
+                  Open the bucket
+                </Link>
+              </DropdownMenuItem>
+            )}
+          </RowMenu>
         )}
       />
       <TablePagination {...paged.pagination} />
