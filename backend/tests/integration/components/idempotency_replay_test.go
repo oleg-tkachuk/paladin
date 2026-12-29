@@ -110,16 +110,20 @@ func TestIdempotencyReplayAgainstPartitionedTable(t *testing.T) {
 		RequestHash: []byte("request-fingerprint-32-bytes----"),
 	}
 	exp := time.Now().Add(time.Hour)
+	named := func(key string) middleware.IdempotencyKey {
+		return middleware.IdempotencyKey{TenantID: tenant, Method: method, Principal: "user:alice", Key: key}
+	}
+	holder := uuid.New()
 
 	// First write. Before the fix this raised 42P10 and the row never landed.
-	if err := repo.Put(ctx, tenant, method, key, rec, exp); err != nil {
+	if err := repo.Put(ctx, named(key), holder, rec, exp); err != nil {
 		t.Fatalf("Put must succeed against the partitioned table; got %v", err)
 	}
 
 	// The second submit (same Idempotency-Key) must read the memoized
 	// response — this is the replay that collapses a double-submit — and the
 	// fingerprint the interceptor compares before replaying.
-	got, found, err := repo.Get(ctx, tenant, method, key)
+	got, found, err := repo.Get(ctx, named(key))
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
@@ -132,12 +136,17 @@ func TestIdempotencyReplayAgainstPartitionedTable(t *testing.T) {
 
 	// A racing first-writer (same key, same expiry) must be a no-op, not an
 	// error — DO NOTHING on the full-PK conflict.
-	if err := repo.Put(ctx, tenant, method, key, rec, exp); err != nil {
+	if err := repo.Put(ctx, named(key), holder, rec, exp); err != nil {
 		t.Fatalf("repeat Put must be a no-op, not an error; got %v", err)
 	}
 
-	// A row written before request_hash existed reads back with no
-	// fingerprint, which the interceptor treats as matching any request.
+	bob := named(key)
+	bob.Principal = "user:bob"
+	if _, found, err := repo.Get(ctx, bob); err != nil || found {
+		t.Errorf("another principal's Get = (found %v, %v), want a miss", found, err)
+	}
+
+	// A row written before the principal was recorded matches no one.
 	legacyKey := uuid.New().String()
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO idempotency_keys (tenant_id, method, key, response, response_sha, expires_at)
@@ -145,11 +154,51 @@ func TestIdempotencyReplayAgainstPartitionedTable(t *testing.T) {
 		tenant, method, legacyKey, rec.Response, []byte("sha"), exp); err != nil {
 		t.Fatalf("seed legacy row: %v", err)
 	}
-	legacy, found, err := repo.Get(ctx, tenant, method, legacyKey)
-	if err != nil || !found {
-		t.Fatalf("legacy Get = (found %v, %v)", found, err)
+	if _, found, err := repo.Get(ctx, named(legacyKey)); err != nil || found {
+		t.Errorf("legacy Get = (found %v, %v), want a miss", found, err)
 	}
-	if len(legacy.RequestHash) != 0 {
-		t.Errorf("legacy row request_hash = %x, want empty", legacy.RequestHash)
+
+	checkReservations(t, repo, named)
+}
+
+// checkReservations drives one key through what the interceptor does with it.
+func checkReservations(t *testing.T, repo *adapters.IdempotencyRepo, named func(string) middleware.IdempotencyKey) {
+	t.Helper()
+	ctx := context.Background()
+	k, first, second := named("reserved"), uuid.New(), uuid.New()
+	reserve := func(holder uuid.UUID, ttl time.Duration, want bool) {
+		t.Helper()
+		got, err := repo.Reserve(ctx, k, holder, ttl)
+		if err != nil || got != want {
+			t.Fatalf("Reserve = (%v, %v), want %v", got, err, want)
+		}
 	}
+	release := func(holder uuid.UUID) {
+		t.Helper()
+		if err := repo.Release(ctx, k, holder); err != nil {
+			t.Fatalf("Release: %v", err)
+		}
+	}
+
+	reserve(first, time.Hour, true)
+	reserve(second, time.Hour, false)
+	release(second) // not its own
+	reserve(second, time.Hour, false)
+	release(first)
+
+	// A lapsed one is taken over, and its first holder cannot release it.
+	reserve(first, -time.Second, true)
+	reserve(second, time.Hour, true)
+	release(first)
+	reserve(first, time.Hour, false)
+
+	// Keeping the response releases the key.
+	rec := middleware.IdempotencyRecord{Response: []byte("response")}
+	if err := repo.Put(ctx, k, second, rec, time.Now().Add(time.Hour)); err != nil {
+		t.Fatalf("Put: %v", err)
+	}
+	if _, found, err := repo.Get(ctx, k); err != nil || !found {
+		t.Fatalf("Get after Put = (found %v, %v)", found, err)
+	}
+	reserve(first, time.Hour, true)
 }

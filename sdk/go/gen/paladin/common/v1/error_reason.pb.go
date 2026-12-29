@@ -176,6 +176,9 @@ const (
 	// registered and still being created there. Not permanent: retry once it
 	// has been created.
 	ErrorReason_ERROR_REASON_BUCKET_PROVISIONING ErrorReason = 64
+	// Another call with the same Idempotency-Key has not finished. Not
+	// permanent: retry with the same key to get that call's response.
+	ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_IN_USE ErrorReason = 65
 )
 
 // Enum value maps for ErrorReason.
@@ -246,6 +249,7 @@ var (
 		62: "ERROR_REASON_CAPABILITY_UNRECORDED",
 		63: "ERROR_REASON_CAPABILITY_PROOF_QUOTA_EXCEEDED",
 		64: "ERROR_REASON_BUCKET_PROVISIONING",
+		65: "ERROR_REASON_IDEMPOTENCY_KEY_IN_USE",
 	}
 	ErrorReason_value = map[string]int32{
 		"ERROR_REASON_UNSPECIFIED":                         0,
@@ -313,6 +317,7 @@ var (
 		"ERROR_REASON_CAPABILITY_UNRECORDED":               62,
 		"ERROR_REASON_CAPABILITY_PROOF_QUOTA_EXCEEDED":     63,
 		"ERROR_REASON_BUCKET_PROVISIONING":                 64,
+		"ERROR_REASON_IDEMPOTENCY_KEY_IN_USE":              65,
 	}
 )
 
@@ -347,7 +352,7 @@ var File_paladin_common_v1_error_reason_proto protoreflect.FileDescriptor
 
 const file_paladin_common_v1_error_reason_proto_rawDesc = "" +
 	"\n" +
-	"$paladin/common/v1/error_reason.proto\x12\x11paladin.common.v1*\x8e\x15\n" +
+	"$paladin/common/v1/error_reason.proto\x12\x11paladin.common.v1*\xb7\x15\n" +
 	"\vErrorReason\x12\x1c\n" +
 	"\x18ERROR_REASON_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16ERROR_REASON_NOT_FOUND\x10\x01\x12!\n" +
@@ -414,7 +419,8 @@ const file_paladin_common_v1_error_reason_proto_rawDesc = "" +
 	".ERROR_REASON_CAPABILITY_REVOCATION_UNAVAILABLE\x10=\x12&\n" +
 	"\"ERROR_REASON_CAPABILITY_UNRECORDED\x10>\x120\n" +
 	",ERROR_REASON_CAPABILITY_PROOF_QUOTA_EXCEEDED\x10?\x12$\n" +
-	" ERROR_REASON_BUCKET_PROVISIONING\x10@BNZLgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1;paladincommonv1b\x06proto3"
+	" ERROR_REASON_BUCKET_PROVISIONING\x10@\x12'\n" +
+	"#ERROR_REASON_IDEMPOTENCY_KEY_IN_USE\x10ABNZLgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1;paladincommonv1b\x06proto3"
 
 var (
 	file_paladin_common_v1_error_reason_proto_rawDescOnce sync.Once

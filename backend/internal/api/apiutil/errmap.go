@@ -120,6 +120,12 @@ func metadataOf(err error) map[string]string {
 	return nil
 }
 
+// WithReason attaches the ErrorInfo for reason to e, for a refusal made where
+// no domain error is mapped.
+func WithReason(e *connect.Error, reason commonv1.ErrorReason) *connect.Error {
+	return withReason(e, reason, nil)
+}
+
 // withReason attaches the ErrorInfo for reason, and its metadata, to e.
 func withReason(e *connect.Error, reason commonv1.ErrorReason, metadata map[string]string) *connect.Error {
 	detail, err := connectproto.NewErrorDetail(&errdetails.ErrorInfo{Reason: reason.String(), Domain: paladin.ErrorDomain, Metadata: metadata})

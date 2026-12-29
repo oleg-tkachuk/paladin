@@ -205,6 +205,7 @@ be written at all. `ingested_events` deduplicates inbound storage events,
 keyed `(source, event_id)` — two brokers may legitimately mint the same id.
 
 **Operations** — `operations`, `audit_log`, `idempotency_keys`,
+`idempotency_reservations` (keys whose first call is still running),
 `worker_leases`.
 
 ## Partitioned tables

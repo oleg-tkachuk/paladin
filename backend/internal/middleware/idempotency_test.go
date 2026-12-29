@@ -70,35 +70,54 @@ func probeSpec() connect.Spec {
 	}
 }
 
-// memStore is an in-memory IdempotencyStore for the integration
-// tests below. Mirrors the postgres adapter's contract exactly
-// (Get returns found=false on missing, Put is upsert with
-// last-writer-wins semantics — slightly looser than ON CONFLICT DO
-// NOTHING but enough to verify the interceptor sequence).
+// memStore is an in-memory IdempotencyStore. Mirrors the postgres adapter's
+// contract, except that a reservation does not lapse.
 type memStore struct {
 	mu   sync.Mutex
-	data map[string]memEntry
+	data map[IdempotencyKey]IdempotencyRecord
+	held map[IdempotencyKey]uuid.UUID
 }
 
-type memEntry = IdempotencyRecord
-
-func newMemStore() *memStore { return &memStore{data: make(map[string]memEntry)} }
-
-func (s *memStore) key(tenantID uuid.UUID, method, k string) string {
-	return tenantID.String() + "|" + method + "|" + k
+func newMemStore() *memStore {
+	return &memStore{data: map[IdempotencyKey]IdempotencyRecord{}, held: map[IdempotencyKey]uuid.UUID{}}
 }
 
-func (s *memStore) Get(_ context.Context, tenantID uuid.UUID, method, k string) (IdempotencyRecord, bool, error) {
+func (s *memStore) Get(_ context.Context, k IdempotencyKey) (IdempotencyRecord, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	e, ok := s.data[s.key(tenantID, method, k)]
+	e, ok := s.data[k]
 	return e, ok, nil
 }
 
-func (s *memStore) Put(_ context.Context, tenantID uuid.UUID, method, k string, rec IdempotencyRecord, _ time.Time) error {
+func (s *memStore) Reserve(_ context.Context, k IdempotencyKey, holder uuid.UUID, _ time.Duration) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.data[s.key(tenantID, method, k)] = rec
+	if _, taken := s.held[k]; taken {
+		return false, nil
+	}
+	s.held[k] = holder
+	return true, nil
+}
+
+func (s *memStore) Release(_ context.Context, k IdempotencyKey, holder uuid.UUID) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.held[k] == holder {
+		delete(s.held, k)
+	}
+	return nil
+}
+
+func (s *memStore) Put(ctx context.Context, k IdempotencyKey, holder uuid.UUID, rec IdempotencyRecord, _ time.Time) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := s.Release(ctx, k, holder); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.data[k] = rec
 	return nil
 }
 

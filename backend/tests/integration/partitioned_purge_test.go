@@ -110,7 +110,7 @@ func TestIdempotencyPurge_KeepsLiveKeysOfOtherPartitions(t *testing.T) {
 		for i := range rowsPerPartition {
 			key := fmt.Sprintf("%d-%d", expiresAt.Unix(), i)
 			rec := middleware.IdempotencyRecord{Response: []byte("response"), RequestHash: []byte("hash")}
-			if err := repo.Put(ctx, tenant, method, key, rec, expiresAt); err != nil {
+			if err := repo.Put(ctx, middleware.IdempotencyKey{TenantID: tenant, Method: method, Key: key}, uuid.New(), rec, expiresAt); err != nil {
 				t.Fatalf("put %s: %v", key, err)
 			}
 		}
@@ -126,7 +126,7 @@ func TestIdempotencyPurge_KeepsLiveKeysOfOtherPartitions(t *testing.T) {
 	}
 	for i := range rowsPerPartition {
 		key := fmt.Sprintf("%d-%d", live.Unix(), i)
-		_, found, err := repo.Get(ctx, tenant, method, key)
+		_, found, err := repo.Get(ctx, middleware.IdempotencyKey{TenantID: tenant, Method: method, Key: key})
 		if err != nil {
 			t.Fatalf("get %s: %v", key, err)
 		}
