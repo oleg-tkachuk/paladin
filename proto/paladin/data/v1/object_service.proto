@@ -30,8 +30,10 @@ service ObjectService {
   // bucket than the one the object's bytes are in.
   rpc UploadObject(UploadObjectRequest) returns (UploadObjectResponse);
 
-  // DownloadObject returns a presigned GET URL. As with upload, the bytes move
-  // between the client and the storage backend, not through here.
+  // DownloadObject returns the object and a presigned GET URL. As with upload,
+  // the bytes move between the client and the storage backend, not through
+  // here. A ttl above limits.presign.max_ttl is INVALID_ARGUMENT. Each call
+  // signs a new URL and charges the capability it is made with.
   rpc DownloadObject(DownloadObjectRequest) returns (DownloadObjectResponse);
 
   // GetObject returns metadata for one object. lock is populated here but left

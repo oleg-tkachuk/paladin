@@ -79,9 +79,6 @@ func (failingTags) ListDistinctTags(context.Context, string, string, int32) (obj
 
 type failingPresign struct{}
 
-func (failingPresign) PresignGet(context.Context, string, string, string, time.Duration, string, bool) (string, map[string]string, time.Time, error) {
-	return "", nil, time.Time{}, errBoom
-}
 func (failingPresign) RegenerateUploadURL(context.Context, string, string, time.Duration) (presignh.UploadURL, error) {
 	return presignh.UploadURL{}, errBoom
 }
@@ -142,8 +139,8 @@ func TestEveryShimPropagatesHandlerErrors(t *testing.T) {
 			_, err := tagSrv.GetObjectTags(ctx, &pb.GetObjectTagsRequest{Name: objName})
 			return err
 		}},
-		{"PresignDownload", func() error {
-			_, err := psSrv.PresignDownload(ctx, &pb.PresignDownloadRequest{Name: objName})
+		{"RegenerateUploadUrl", func() error {
+			_, err := psSrv.RegenerateUploadUrl(ctx, &pb.RegenerateUploadUrlRequest{Name: objName})
 			return err
 		}},
 		{"GetOperation", func() error {

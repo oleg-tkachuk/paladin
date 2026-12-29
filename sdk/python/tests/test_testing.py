@@ -40,7 +40,6 @@ from paladin.common.v1 import error_reason_pb2, resource_pb2
 from paladin.data.v1 import (
     multipart_service_pb2,
     object_service_pb2,
-    presign_service_pb2,
     storage_bootstrap_service_pb2,
     types_pb2,
 )
@@ -488,11 +487,11 @@ def test_fail_rpc_refuses_a_mistake(
         fake.fail_rpc(procedure, times, code)
 
 
-# ─── presign_download ───────────────────────────────────────────────────────
+# ─── download_object ────────────────────────────────────────────────────────
 
 
-def _presign(p: paladin.Paladin, **fields: object) -> presign_service_pb2.PresignDownloadResponse:
-    return p.data.presign.presign_download(presign_service_pb2.PresignDownloadRequest(**fields))
+def _download(p: paladin.Paladin, **fields: object) -> object_service_pb2.DownloadObjectResponse:
+    return p.data.object.download_object(object_service_pb2.DownloadObjectRequest(**fields))
 
 
 def _fetch(url: object, headers: Mapping[str, str]) -> tuple[int, bytes, Mapping[str, str]]:
@@ -508,12 +507,12 @@ def _expires(url: object) -> datetime:
     return url.expires_at.ToDatetime(tzinfo=UTC)  # type: ignore[attr-defined]
 
 
-def test_presign_download_reads_the_object(fake: FakePaladin) -> None:
+def test_download_object_reads_the_object(fake: FakePaladin) -> None:
     p = fake.connect()
     body = b"presigned body"
     obj = fake.put(fake.collection(), "k", "text/plain", body)
     before = datetime.now(UTC)
-    url = _presign(p, name=obj.name).download_url
+    url = _download(p, name=obj.name).download_url
     assert url.method == "GET"
     assert not url.required_headers
     # RFC 3339 here has whole seconds: allow one either way.
@@ -525,14 +524,14 @@ def test_presign_download_reads_the_object(fake: FakePaladin) -> None:
     assert (status, got) == (HTTPStatus.OK, body)
 
 
-def test_presign_download_honours_the_request(fake: FakePaladin) -> None:
+def test_download_object_honours_the_request(fake: FakePaladin) -> None:
     ttl = timedelta(hours=1)
     disposition = 'attachment; filename="a.txt"'
     p = fake.connect()
     obj = fake.put(fake.collection(), "k", "text/plain", b"x")
     duration = duration_pb2.Duration()
     duration.FromTimedelta(ttl)
-    url = _presign(
+    url = _download(
         p,
         name=obj.name,
         ttl=duration,
@@ -563,7 +562,7 @@ def test_download_object_of_a_version_is_not_found(fake: FakePaladin) -> None:
     assert caught.value.code == Code.NOT_FOUND
 
 
-def test_presign_download_refuses_what_the_server_refuses(fake: FakePaladin) -> None:
+def test_download_object_refuses_what_the_server_refuses(fake: FakePaladin) -> None:
     p = fake.connect()
     available = fake.put(fake.collection(), "available", "text/plain", b"x")
 
@@ -602,7 +601,7 @@ def test_presign_download_refuses_what_the_server_refuses(fake: FakePaladin) -> 
     ]
     for fields, code in cases:
         with pytest.raises(ConnectError) as caught:
-            _presign(p, **fields)
+            _download(p, **fields)
         assert caught.value.code == code, fields
 
 

@@ -8,7 +8,7 @@
 //
 // It serves ObjectService (upload, complete, get, lookup, list, download,
 // delete), MultipartUploadService, ListParts included, PresignService
-// (RegenerateUploadUrl, PresignDownload), StorageBootstrapService and
+// (RegenerateUploadUrl), StorageBootstrapService and
 // CapabilityService (Issue, Delegate, Revoke, Get — see capability.go); every
 // other RPC of every plane answers Unimplemented, as a server that lacks it
 // does. Like the server it refuses a request any of whose strings holds a control character
@@ -96,7 +96,7 @@ const (
 
 // Presigned-URL lifetimes, the server's defaults (limits.presign).
 const (
-	// DefaultDownloadTTL is how long a PresignDownload URL lives when the
+	// DefaultDownloadTTL is how long a DownloadObject URL lives when the
 	// request names no TTL: the server's get_ttl.
 	DefaultDownloadTTL = 15 * time.Minute
 	// MaxPresignTTL is the longest TTL a request may name: the server's
@@ -1003,32 +1003,51 @@ func unhonouredListField(req *datav1.ListObjectsRequest) string {
 	return ""
 }
 
+// DownloadObject presigns a GET of an AVAILABLE object on the fake's
+// storage, as the server does: an absent TTL is DefaultDownloadTTL, one that
+// is negative or above MaxPresignTTL is InvalidArgument, a name that is not
+// an object's is InvalidArgument, an unknown object NotFound, and one that
+// is not AVAILABLE FailedPrecondition.
 func (s *Server) DownloadObject(ctx context.Context, req *datav1.DownloadObjectRequest) (*datav1.DownloadObjectResponse, error) {
+	if _, err := paladin.ParseObjectName(req.GetName()); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+	}
+	ttl := req.GetTtl().AsDuration()
+	if ttl < 0 || ttl > MaxPresignTTL {
+		return nil, connect.Errorf(connect.CodeInvalidArgument, "ttl %s is outside 0..%s", ttl, MaxPresignTTL)
+	}
+	if ttl == 0 {
+		ttl = DefaultDownloadTTL
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	o, err := s.lookup(req.GetName())
 	if err != nil {
 		return nil, err
 	}
+	if state := o.msg.GetState(); state != datav1.ObjectState_OBJECT_STATE_AVAILABLE {
+		return nil, withErrorReason(connect.Errorf(connect.CodeFailedPrecondition, "object state %s does not allow GET", state), commonv1.ErrorReason_ERROR_REASON_OBJECT_STATE)
+	}
 	if err := s.allowLocked(requestHeader(ctx), req, objectURI(o), paladin.OpObjectPresign, paladin.OpGet); err != nil {
 		return nil, err
-	}
-	if o.msg.GetState() != datav1.ObjectState_OBJECT_STATE_AVAILABLE {
-		return nil, withErrorReason(connect.NewError(connect.CodeFailedPrecondition, "the object is not complete"), commonv1.ErrorReason_ERROR_REASON_OBJECT_STATE)
 	}
 	etag, query, err := readAs(o, req.GetVersionId())
 	if err != nil {
 		return nil, err
 	}
 	path := o.msg.GetObjectId()
+	if d := req.GetContentDisposition(); d != "" {
+		query.Set(dispositionQuery, d)
+	}
 	if len(query) > 0 {
 		path += "?" + query.Encode()
 	}
-	url := s.signed(path, http.MethodGet)
+	signed := s.signed(path, http.MethodGet)
+	signed.ExpiresAt = timestamppb.New(time.Now().Add(ttl))
 	if req.GetRequireEtagMatch() {
-		url.RequiredHeaders = map[string]string{headerIfMatch: etagQuote + etag + etagQuote}
+		signed.RequiredHeaders = map[string]string{headerIfMatch: etagQuote + etag + etagQuote}
 	}
-	return &datav1.DownloadObjectResponse{Object: o.msg, DownloadUrl: url}, nil
+	return &datav1.DownloadObjectResponse{Object: o.msg, DownloadUrl: signed}, nil
 }
 
 func (s *Server) DeleteObject(ctx context.Context, req *datav1.DeleteObjectRequest) (*datav1.DeleteObjectResponse, error) {
@@ -1089,53 +1108,6 @@ func (s *Server) RegenerateUploadUrl(ctx context.Context, req *datav1.Regenerate
 	url := s.signed(o.msg.GetObjectId(), http.MethodPut)
 	url.RequiredHeaders = o.bound.headers()
 	return &datav1.RegenerateUploadUrlResponse{UploadUrl: url}, nil
-}
-
-// PresignDownload presigns a GET of an AVAILABLE object on the fake's
-// storage, as the server does: an absent TTL is DefaultDownloadTTL, one that
-// is negative or above MaxPresignTTL is InvalidArgument, a name that is not
-// an object's is InvalidArgument, an unknown object NotFound, and one that
-// is not AVAILABLE FailedPrecondition.
-func (s *Server) PresignDownload(ctx context.Context, req *datav1.PresignDownloadRequest) (*datav1.PresignDownloadResponse, error) {
-	if _, err := paladin.ParseObjectName(req.GetName()); err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
-	}
-	ttl := req.GetTtl().AsDuration()
-	if ttl < 0 || ttl > MaxPresignTTL {
-		return nil, connect.Errorf(connect.CodeInvalidArgument, "ttl %s is outside 0..%s", ttl, MaxPresignTTL)
-	}
-	if ttl == 0 {
-		ttl = DefaultDownloadTTL
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	o, err := s.lookup(req.GetName())
-	if err != nil {
-		return nil, err
-	}
-	if state := o.msg.GetState(); state != datav1.ObjectState_OBJECT_STATE_AVAILABLE {
-		return nil, withErrorReason(connect.Errorf(connect.CodeFailedPrecondition, "object state %s does not allow GET", state), commonv1.ErrorReason_ERROR_REASON_OBJECT_STATE)
-	}
-	if err := s.allowLocked(requestHeader(ctx), req, objectURI(o), paladin.OpObjectPresign, paladin.OpGet); err != nil {
-		return nil, err
-	}
-	etag, query, err := readAs(o, req.GetVersionId())
-	if err != nil {
-		return nil, err
-	}
-	path := o.msg.GetObjectId()
-	if d := req.GetContentDisposition(); d != "" {
-		query.Set(dispositionQuery, d)
-	}
-	if len(query) > 0 {
-		path += "?" + query.Encode()
-	}
-	signed := s.signed(path, http.MethodGet)
-	signed.ExpiresAt = timestamppb.New(time.Now().Add(ttl))
-	if req.GetRequireEtagMatch() {
-		signed.RequiredHeaders = map[string]string{headerIfMatch: etagQuote + etag + etagQuote}
-	}
-	return &datav1.PresignDownloadResponse{DownloadUrl: signed}, nil
 }
 
 // ─── MultipartUploadService ────────────────────────────────────────────────

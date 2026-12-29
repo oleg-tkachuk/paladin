@@ -453,8 +453,7 @@ with FakePaladin() as fake:
 ```
 
 It serves `ObjectService` (upload, complete, get, lookup, list, download,
-delete, and the object version RPCs), `MultipartUploadService`, `PresignService` (`regenerate_upload_url`,
-`presign_download`), `StorageBootstrapService` and `CapabilityService`
+delete, and the object version RPCs), `MultipartUploadService`, `PresignService` (`regenerate_upload_url`), `StorageBootstrapService` and `CapabilityService`
 (`issue_capability`, `delegate_capability`, `revoke_capability`, `get_capability`); every other RPC answers
 `UNIMPLEMENTED`. Like the server it refuses a request any of whose strings
 holds a control character other than tab, line feed and carriage return with
@@ -490,7 +489,7 @@ each a `Request` with its `procedure`, `headers` by lower-case name and
 mine = fake.calls("/paladin.data.v1.ObjectService/GetObject", lambda m: m.name == obj.name)
 ```
 
-`presign_download` signs a GET on the fake's storage, as the server does: it
+`download_object` signs a GET on the fake's storage, as the server does: it
 expires after `DEFAULT_DOWNLOAD_TTL` (15 minutes) unless the request names a
 TTL up to `MAX_PRESIGN_TTL`, carries `If-Match` when `require_etag_match` is
 set, and answers with the request's `content_disposition`. A pending or
@@ -498,8 +497,8 @@ failed object is `FAILED_PRECONDITION`, an unknown one `NOT_FOUND`. `set_version
 with versioning on does: an upload to a taken key adds a version,
 `list_object_versions` pages them newest first, `get_object_version`,
 `restore_object_version` and `delete_object_version` answer as the server
-does, a soft delete records a delete marker, and `download_object` and
-`presign_download` read the version a `version_id` names. A collection
+does, a soft delete records a delete marker, and `download_object`
+reads the version a `version_id` names. A collection
 without versioning records none, and a `version_id` there is `NOT_FOUND`.
 
 Failures are injected on both sides. `fail_rpc(procedure, times, code)` makes
@@ -733,7 +732,7 @@ under [`proto/paladin`](../../proto/paladin).
 | `ObjectService` | `upload_object`, `download_object`, `get_object`, `lookup_object`, `update_object`, `complete_object`, `delete_object`, `restore_object`, `copy_object`, `list_objects`, `count_objects`, `list_object_versions`, `get_object_version`, `restore_object_version`, `delete_object_version`, `set_object_retention`, `set_object_legal_hold`, `get_object_lock`, `set_object_taint` |
 | `ObjectTagService` | `get_object_tags`, `put_object_tags`, `delete_object_tags`, `list_distinct_tags` |
 | `OperationService` | `get_operation`, `list_operations`, `cancel_operation`, `dismiss_operations` |
-| `PresignService` | `regenerate_upload_url`, `presign_download` |
+| `PresignService` | `regenerate_upload_url` |
 | `ShareLinkService` | `create_share_link`, `get_share_link`, `list_share_links`, `revoke_share_link` |
 | `StorageBootstrapService` | `ensure_tenant_storage` |
 

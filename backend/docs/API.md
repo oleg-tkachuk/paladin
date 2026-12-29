@@ -70,8 +70,8 @@ retried and succeed.
 
 Three exceptions to the replay (`backend/internal/middleware/idempotency_skip.go`):
 `AuthService` `Login`, `RefreshToken`, `ExchangeAudience` and `SwitchTenant`
-are never memoized, whatever key is sent; nor are `DownloadObject`,
-`PresignDownload` and `PresignPart`, which sign a new URL on every call and
+are never memoized, whatever key is sent; nor are `DownloadObject`
+and `PresignPart`, which sign a new URL on every call and
 charge for it; and a repeated key on an RPC whose
 response carries a credential (`CapabilityService.IssueCapability`/`DelegateCapability`,
 `APITokenService.CreateAPIToken`, `UserService.ResetPassword`) answers
@@ -162,7 +162,7 @@ Every service and RPC in `proto/`, by plane.
 | `ObjectService` | 17 | `UploadObject`, `DownloadObject`, `GetObject`, `LookupObject`, `UpdateObject`, `CompleteObject`, `DeleteObject`, `RestoreObject`, `CopyObject`, `ListObjects`, `CountObjects`, `ListObjectVersions`, `GetObjectVersion`, `SetObjectRetention`, `SetObjectLegalHold`, `GetObjectLock`, `SetObjectTaint` |
 | `ObjectTagService` | 4 | `GetObjectTags`, `PutObjectTags`, `DeleteObjectTags`, `ListDistinctTags` |
 | `OperationService` | 4 | `GetOperation`, `ListOperations`, `CancelOperation`, `DismissOperations` |
-| `PresignService` | 2 | `RegenerateUploadUrl`, `PresignDownload` |
+| `PresignService` | 1 | `RegenerateUploadUrl` |
 | `ShareLinkService` | 4 | `CreateShareLink`, `GetShareLink`, `ListShareLinks`, `RevokeShareLink` |
 | `StorageBootstrapService` | 1 | `EnsureTenantStorage` |
 
@@ -194,7 +194,7 @@ completion deletes the bytes the object read as, authorized as a write and
 a delete of the object and refused `failed_precondition` while they are
 under retention or a legal hold. An object in the trash, or with an upload
 in flight, still answers `already_exists`.
-`DownloadObject` and `PresignDownload` take a `version_id` to read an older
+`DownloadObject` takes a `version_id` to read an older
 version's bytes, authorized as a read of the object; a version whose
 `has_bytes` is false, such as a delete marker, answers `not_found`.
 `RestoreObjectVersion` makes a version with bytes current again, authorized

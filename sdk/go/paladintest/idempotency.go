@@ -23,7 +23,6 @@ var errKeyReused = withErrorReason(connect.NewError(connect.CodeInvalidArgument,
 // the server.
 var presigns = map[string]bool{
 	paladindatav1connect.ObjectServiceDownloadObjectProcedure:       true,
-	paladindatav1connect.PresignServicePresignDownloadProcedure:     true,
 	paladindatav1connect.MultipartUploadServicePresignPartProcedure: true,
 }
 

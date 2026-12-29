@@ -4,7 +4,7 @@ import { useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Code, ConnectError } from "@connectrpc/connect";
 
-import { objectClient, presignClient } from "@/lib/connect/client";
+import { objectClient } from "@/lib/connect/client";
 import type { Object$ } from "@/gen/paladin/data/v1/types_pb";
 import { ObjectState, type TaintSignal } from "@/gen/paladin/data/v1/types_pb";
 import type { PresignedUrl } from "@/gen/paladin/common/v1/resource_pb";
@@ -72,7 +72,7 @@ export function useObject(
         let downloadUrl: PresignedUrl | null = null;
         if (obj.state === ObjectState.AVAILABLE) {
           try {
-            const res = await presignClient.presignDownload(
+            const res = await objectClient.downloadObject(
               {
                 name: obj.name,
                 contentDisposition: attachmentDisposition(obj.key),

@@ -76,7 +76,7 @@ func sharePrice(l config.ShareLimits, perRequest limes.Nanos) limes.Nanos {
 // buildShareLinks wires share links when features.share_links is on; nil
 // when it is off. It needs the capability subsystem: every link is a
 // capability.
-func buildShareLinks(deps *SharedDeps, storage presignh.Storage, events worker.EventProducer) (*shareLinks, error) {
+func buildShareLinks(deps *SharedDeps, storage objecth.Storage, events worker.EventProducer) (*shareLinks, error) {
 	cfg := deps.Cfg
 	if !cfg.Features.ShareLinks {
 		return nil, nil
@@ -182,7 +182,7 @@ func (s *shareLinks) mount(mux *http.ServeMux) {
 // sharePresigner signs a redemption's GET where the object's bytes are.
 type sharePresigner struct {
 	repo    presignh.Repository
-	storage presignh.Storage
+	storage objecth.Storage
 }
 
 // PresignGet signs get.StorageKey, the key of the version the link pinned

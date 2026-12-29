@@ -129,128 +129,6 @@ func (x *RegenerateUploadUrlResponse) GetCompletionMode() v1.CompletionMode {
 	return v1.CompletionMode(0)
 }
 
-type PresignDownloadRequest struct {
-	state              protoimpl.MessageState `protogen:"open.v1"`
-	Name               string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Ttl                *durationpb.Duration   `protobuf:"bytes,2,opt,name=ttl,proto3" json:"ttl,omitempty"`
-	ContentDisposition string                 `protobuf:"bytes,3,opt,name=content_disposition,json=contentDisposition,proto3" json:"content_disposition,omitempty"`
-	// As DownloadObjectRequest.require_etag_match.
-	RequireEtagMatch bool `protobuf:"varint,4,opt,name=require_etag_match,json=requireEtagMatch,proto3" json:"require_etag_match,omitempty"`
-	// As DownloadObjectRequest.version_id.
-	VersionId     string `protobuf:"bytes,5,opt,name=version_id,json=versionId,proto3" json:"version_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PresignDownloadRequest) Reset() {
-	*x = PresignDownloadRequest{}
-	mi := &file_paladin_data_v1_presign_service_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PresignDownloadRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PresignDownloadRequest) ProtoMessage() {}
-
-func (x *PresignDownloadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_data_v1_presign_service_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PresignDownloadRequest.ProtoReflect.Descriptor instead.
-func (*PresignDownloadRequest) Descriptor() ([]byte, []int) {
-	return file_paladin_data_v1_presign_service_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *PresignDownloadRequest) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
-func (x *PresignDownloadRequest) GetTtl() *durationpb.Duration {
-	if x != nil {
-		return x.Ttl
-	}
-	return nil
-}
-
-func (x *PresignDownloadRequest) GetContentDisposition() string {
-	if x != nil {
-		return x.ContentDisposition
-	}
-	return ""
-}
-
-func (x *PresignDownloadRequest) GetRequireEtagMatch() bool {
-	if x != nil {
-		return x.RequireEtagMatch
-	}
-	return false
-}
-
-func (x *PresignDownloadRequest) GetVersionId() string {
-	if x != nil {
-		return x.VersionId
-	}
-	return ""
-}
-
-type PresignDownloadResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	DownloadUrl   *v1.PresignedUrl       `protobuf:"bytes,1,opt,name=download_url,json=downloadUrl,proto3" json:"download_url,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PresignDownloadResponse) Reset() {
-	*x = PresignDownloadResponse{}
-	mi := &file_paladin_data_v1_presign_service_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PresignDownloadResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PresignDownloadResponse) ProtoMessage() {}
-
-func (x *PresignDownloadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_paladin_data_v1_presign_service_proto_msgTypes[3]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PresignDownloadResponse.ProtoReflect.Descriptor instead.
-func (*PresignDownloadResponse) Descriptor() ([]byte, []int) {
-	return file_paladin_data_v1_presign_service_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *PresignDownloadResponse) GetDownloadUrl() *v1.PresignedUrl {
-	if x != nil {
-		return x.DownloadUrl
-	}
-	return nil
-}
-
 var File_paladin_data_v1_presign_service_proto protoreflect.FileDescriptor
 
 const file_paladin_data_v1_presign_service_proto_rawDesc = "" +
@@ -263,20 +141,9 @@ const file_paladin_data_v1_presign_service_proto_rawDesc = "" +
 	"\x1bRegenerateUploadUrlResponse\x12>\n" +
 	"\n" +
 	"upload_url\x18\x01 \x01(\v2\x1f.paladin.common.v1.PresignedUrlR\tuploadUrl\x12J\n" +
-	"\x0fcompletion_mode\x18\x02 \x01(\x0e2!.paladin.common.v1.CompletionModeR\x0ecompletionMode\"\xf7\x01\n" +
-	"\x16PresignDownloadRequest\x12\x1e\n" +
-	"\x04name\x18\x01 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x12+\n" +
-	"\x03ttl\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\x03ttl\x129\n" +
-	"\x13content_disposition\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\x12contentDisposition\x12,\n" +
-	"\x12require_etag_match\x18\x04 \x01(\bR\x10requireEtagMatch\x12'\n" +
-	"\n" +
-	"version_id\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\tversionId\"]\n" +
-	"\x17PresignDownloadResponse\x12B\n" +
-	"\fdownload_url\x18\x01 \x01(\v2\x1f.paladin.common.v1.PresignedUrlR\vdownloadUrl2\xed\x01\n" +
+	"\x0fcompletion_mode\x18\x02 \x01(\x0e2!.paladin.common.v1.CompletionModeR\x0ecompletionMode2\x87\x01\n" +
 	"\x0ePresignService\x12u\n" +
-	"\x13RegenerateUploadUrl\x12+.paladin.data.v1.RegenerateUploadUrlRequest\x1a,.paladin.data.v1.RegenerateUploadUrlResponse\"\x03\x90\x02\x02\x12d\n" +
-	"\x0fPresignDownload\x12'.paladin.data.v1.PresignDownloadRequest\x1a(.paladin.data.v1.PresignDownloadResponseBJZHgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1;paladindatav1b\x06proto3"
+	"\x13RegenerateUploadUrl\x12+.paladin.data.v1.RegenerateUploadUrlRequest\x1a,.paladin.data.v1.RegenerateUploadUrlResponse\"\x03\x90\x02\x02BJZHgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1;paladindatav1b\x06proto3"
 
 var (
 	file_paladin_data_v1_presign_service_proto_rawDescOnce sync.Once
@@ -290,31 +157,25 @@ func file_paladin_data_v1_presign_service_proto_rawDescGZIP() []byte {
 	return file_paladin_data_v1_presign_service_proto_rawDescData
 }
 
-var file_paladin_data_v1_presign_service_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_paladin_data_v1_presign_service_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
 var file_paladin_data_v1_presign_service_proto_goTypes = []any{
 	(*RegenerateUploadUrlRequest)(nil),  // 0: paladin.data.v1.RegenerateUploadUrlRequest
 	(*RegenerateUploadUrlResponse)(nil), // 1: paladin.data.v1.RegenerateUploadUrlResponse
-	(*PresignDownloadRequest)(nil),      // 2: paladin.data.v1.PresignDownloadRequest
-	(*PresignDownloadResponse)(nil),     // 3: paladin.data.v1.PresignDownloadResponse
-	(*durationpb.Duration)(nil),         // 4: google.protobuf.Duration
-	(*v1.PresignedUrl)(nil),             // 5: paladin.common.v1.PresignedUrl
-	(v1.CompletionMode)(0),              // 6: paladin.common.v1.CompletionMode
+	(*durationpb.Duration)(nil),         // 2: google.protobuf.Duration
+	(*v1.PresignedUrl)(nil),             // 3: paladin.common.v1.PresignedUrl
+	(v1.CompletionMode)(0),              // 4: paladin.common.v1.CompletionMode
 }
 var file_paladin_data_v1_presign_service_proto_depIdxs = []int32{
-	4, // 0: paladin.data.v1.RegenerateUploadUrlRequest.ttl:type_name -> google.protobuf.Duration
-	5, // 1: paladin.data.v1.RegenerateUploadUrlResponse.upload_url:type_name -> paladin.common.v1.PresignedUrl
-	6, // 2: paladin.data.v1.RegenerateUploadUrlResponse.completion_mode:type_name -> paladin.common.v1.CompletionMode
-	4, // 3: paladin.data.v1.PresignDownloadRequest.ttl:type_name -> google.protobuf.Duration
-	5, // 4: paladin.data.v1.PresignDownloadResponse.download_url:type_name -> paladin.common.v1.PresignedUrl
-	0, // 5: paladin.data.v1.PresignService.RegenerateUploadUrl:input_type -> paladin.data.v1.RegenerateUploadUrlRequest
-	2, // 6: paladin.data.v1.PresignService.PresignDownload:input_type -> paladin.data.v1.PresignDownloadRequest
-	1, // 7: paladin.data.v1.PresignService.RegenerateUploadUrl:output_type -> paladin.data.v1.RegenerateUploadUrlResponse
-	3, // 8: paladin.data.v1.PresignService.PresignDownload:output_type -> paladin.data.v1.PresignDownloadResponse
-	7, // [7:9] is the sub-list for method output_type
-	5, // [5:7] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	2, // 0: paladin.data.v1.RegenerateUploadUrlRequest.ttl:type_name -> google.protobuf.Duration
+	3, // 1: paladin.data.v1.RegenerateUploadUrlResponse.upload_url:type_name -> paladin.common.v1.PresignedUrl
+	4, // 2: paladin.data.v1.RegenerateUploadUrlResponse.completion_mode:type_name -> paladin.common.v1.CompletionMode
+	0, // 3: paladin.data.v1.PresignService.RegenerateUploadUrl:input_type -> paladin.data.v1.RegenerateUploadUrlRequest
+	1, // 4: paladin.data.v1.PresignService.RegenerateUploadUrl:output_type -> paladin.data.v1.RegenerateUploadUrlResponse
+	4, // [4:5] is the sub-list for method output_type
+	3, // [3:4] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_paladin_data_v1_presign_service_proto_init() }
@@ -328,7 +189,7 @@ func file_paladin_data_v1_presign_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_paladin_data_v1_presign_service_proto_rawDesc), len(file_paladin_data_v1_presign_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   2,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

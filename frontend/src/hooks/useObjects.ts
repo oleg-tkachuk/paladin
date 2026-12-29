@@ -249,7 +249,7 @@ export function useObjects(options: UseObjectsOptions = {}) {
 
   const generateDownloadUrl = useCallback(
     async (name: string): Promise<PresignedUrl | null> => {
-      const res = await presignClient.presignDownload({
+      const res = await objectClient.downloadObject({
         name,
         contentDisposition: "",
       });

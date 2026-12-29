@@ -240,8 +240,10 @@ type ObjectServiceClient interface {
 	// names it). FAILED_PRECONDITION when the collection is bound to another
 	// bucket than the one the object's bytes are in.
 	UploadObject(context.Context, *v1.UploadObjectRequest) (*v1.UploadObjectResponse, error)
-	// DownloadObject returns a presigned GET URL. As with upload, the bytes move
-	// between the client and the storage backend, not through here.
+	// DownloadObject returns the object and a presigned GET URL. As with upload,
+	// the bytes move between the client and the storage backend, not through
+	// here. A ttl above limits.presign.max_ttl is INVALID_ARGUMENT. Each call
+	// signs a new URL and charges the capability it is made with.
 	DownloadObject(context.Context, *v1.DownloadObjectRequest) (*v1.DownloadObjectResponse, error)
 	// GetObject returns metadata for one object. lock is populated here but left
 	// empty by ListObjects — reading it per row would add a join to the
@@ -346,8 +348,10 @@ type ObjectServiceHandler interface {
 	// names it). FAILED_PRECONDITION when the collection is bound to another
 	// bucket than the one the object's bytes are in.
 	UploadObject(context.Context, *v1.UploadObjectRequest) (*v1.UploadObjectResponse, error)
-	// DownloadObject returns a presigned GET URL. As with upload, the bytes move
-	// between the client and the storage backend, not through here.
+	// DownloadObject returns the object and a presigned GET URL. As with upload,
+	// the bytes move between the client and the storage backend, not through
+	// here. A ttl above limits.presign.max_ttl is INVALID_ARGUMENT. Each call
+	// signs a new URL and charges the capability it is made with.
 	DownloadObject(context.Context, *v1.DownloadObjectRequest) (*v1.DownloadObjectResponse, error)
 	// GetObject returns metadata for one object. lock is populated here but left
 	// empty by ListObjects — reading it per row would add a join to the

@@ -6,7 +6,7 @@
 
 It serves ObjectService (upload, complete, get, lookup, list, download,
 delete), MultipartUploadService, ListParts included, PresignService
-(RegenerateUploadUrl, PresignDownload) and StorageBootstrapService, with presigned URLs on its own storage, and
+(RegenerateUploadUrl) and StorageBootstrapService, with presigned URLs on its own storage, and
 CapabilityService (Issue, Delegate, Revoke, Get, List) to the server's rules; every other
 RPC answers Unimplemented, as a server that lacks it does. Like the server it
 refuses a request any of whose strings holds a control character as INVALID_ARGUMENT
@@ -142,7 +142,7 @@ _VALIDATION_FAILED = "validation error"
 EXPIRED_BODY = "<Error><Code>AccessDenied</Code><Message>Request has expired</Message></Error>"
 """What S3 answers, with 403, for a presigned URL past its expiry."""
 DEFAULT_DOWNLOAD_TTL = timedelta(minutes=15)
-"""How long a ``presign_download`` URL lives when the request names no TTL:
+"""How long a ``download_object`` URL lives when the request names no TTL:
 the server's ``limits.presign.get_ttl``."""
 MAX_PRESIGN_TTL = timedelta(hours=168)
 """The longest TTL a request may name: the server's ``limits.presign.max_ttl``.
@@ -597,7 +597,6 @@ _DATA_PROCEDURES = "/paladin.data.v1."
 _PRESIGNS = frozenset(
     {
         "/paladin.data.v1.ObjectService/DownloadObject",
-        "/paladin.data.v1.PresignService/PresignDownload",
         "/paladin.data.v1.MultipartUploadService/PresignPart",
     }
 )
@@ -2533,19 +2532,37 @@ class FakePaladin(
     def download_object(
         self, request: object_service_pb2.DownloadObjectRequest, ctx: Context
     ) -> object_service_pb2.DownloadObjectResponse:
+        """Presigns a GET of an AVAILABLE object on the fake's storage, as the
+        server does: an absent TTL is ``DEFAULT_DOWNLOAD_TTL``, one that is
+        negative or above ``MAX_PRESIGN_TTL`` is INVALID_ARGUMENT, a name that
+        is not an object's INVALID_ARGUMENT, an unknown object NOT_FOUND, and
+        one that is not AVAILABLE FAILED_PRECONDITION."""
+        try:
+            ObjectName.parse(request.name)
+        except InvalidNameError as err:
+            raise ConnectError(Code.INVALID_ARGUMENT, str(err)) from err
+        ttl = request.ttl.ToTimedelta() if request.HasField("ttl") else timedelta(0)
+        if ttl < timedelta(0) or ttl > MAX_PRESIGN_TTL:
+            raise ConnectError(Code.INVALID_ARGUMENT, f"ttl {ttl} is outside 0..{MAX_PRESIGN_TTL}")
+        ttl = ttl or DEFAULT_DOWNLOAD_TTL
         with self._lock:
             o = self._get(request.name)
+            if o.msg.state != _AVAILABLE:
+                state = types_pb2.ObjectState.Name(o.msg.state)
+                raise _refusal(
+                    Code.FAILED_PRECONDITION,
+                    f"object state {state} does not allow GET",
+                    error_reason_pb2.ERROR_REASON_OBJECT_STATE,
+                )
             self._allow_locked(
                 ctx, request, self._object_uri(o), str(Op.OBJECT_PRESIGN), str(Op.GET)
             )
-            if o.msg.state != _AVAILABLE:
-                raise _refusal(
-                    Code.FAILED_PRECONDITION,
-                    "the object is not complete",
-                    error_reason_pb2.ERROR_REASON_OBJECT_STATE,
-                )
             etag, query = self._read_as(o, request.version_id)
-            url = self._signed(o.msg.object_id + (f"?{urlencode(query)}" if query else ""), _GET)
+            if request.content_disposition:
+                query[_DISPOSITION_QUERY] = request.content_disposition
+            path = o.msg.object_id + (f"?{urlencode(query)}" if query else "")
+            url = self._signed(path, _GET)
+            url.expires_at.FromDatetime(datetime.now(UTC) + ttl)
             if request.require_etag_match:
                 url.required_headers[_IF_MATCH] = f'"{etag}"'
             return object_service_pb2.DownloadObjectResponse(object=o.msg, download_url=url)
@@ -2598,44 +2615,6 @@ class FakePaladin(
             url = self._signed(o.msg.object_id, _PUT)
             url.required_headers.update(o.bound.headers())
             return presign_service_pb2.RegenerateUploadUrlResponse(upload_url=url)
-
-    def presign_download(
-        self, request: presign_service_pb2.PresignDownloadRequest, ctx: Context
-    ) -> presign_service_pb2.PresignDownloadResponse:
-        """Presigns a GET of an AVAILABLE object on the fake's storage, as the
-        server does: an absent TTL is ``DEFAULT_DOWNLOAD_TTL``, one that is
-        negative or above ``MAX_PRESIGN_TTL`` is INVALID_ARGUMENT, a name that
-        is not an object's INVALID_ARGUMENT, an unknown object NOT_FOUND, and
-        one that is not AVAILABLE FAILED_PRECONDITION."""
-        try:
-            ObjectName.parse(request.name)
-        except InvalidNameError as err:
-            raise ConnectError(Code.INVALID_ARGUMENT, str(err)) from err
-        ttl = request.ttl.ToTimedelta() if request.HasField("ttl") else timedelta(0)
-        if ttl < timedelta(0) or ttl > MAX_PRESIGN_TTL:
-            raise ConnectError(Code.INVALID_ARGUMENT, f"ttl {ttl} is outside 0..{MAX_PRESIGN_TTL}")
-        ttl = ttl or DEFAULT_DOWNLOAD_TTL
-        with self._lock:
-            o = self._get(request.name)
-            if o.msg.state != _AVAILABLE:
-                state = types_pb2.ObjectState.Name(o.msg.state)
-                raise _refusal(
-                    Code.FAILED_PRECONDITION,
-                    f"object state {state} does not allow GET",
-                    error_reason_pb2.ERROR_REASON_OBJECT_STATE,
-                )
-            self._allow_locked(
-                ctx, request, self._object_uri(o), str(Op.OBJECT_PRESIGN), str(Op.GET)
-            )
-            etag, query = self._read_as(o, request.version_id)
-            if request.content_disposition:
-                query[_DISPOSITION_QUERY] = request.content_disposition
-            path = o.msg.object_id + (f"?{urlencode(query)}" if query else "")
-            url = self._signed(path, _GET)
-            url.expires_at.FromDatetime(datetime.now(UTC) + ttl)
-            if request.require_etag_match:
-                url.required_headers[_IF_MATCH] = f'"{etag}"'
-            return presign_service_pb2.PresignDownloadResponse(download_url=url)
 
     # ─── MultipartUploadService ─────────────────────────────────────────────
 

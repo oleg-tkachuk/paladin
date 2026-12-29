@@ -53,7 +53,6 @@ func TestAuditSkipsURLIssuingDataPlaneCalls(t *testing.T) {
 	a := &auditInterceptor{}
 	for procedure, skip := range map[string]bool{
 		paladindatav1connect.ObjectServiceDownloadObjectProcedure:                   true,
-		paladindatav1connect.PresignServicePresignDownloadProcedure:                 true,
 		paladindatav1connect.MultipartUploadServicePresignPartProcedure:             true,
 		paladindatav1connect.PresignServiceRegenerateUploadUrlProcedure:             false,
 		paladindatav1connect.ObjectServiceUploadObjectProcedure:                     false,

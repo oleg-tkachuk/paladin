@@ -1409,8 +1409,10 @@ export const ObjectService: GenService<{
     output: typeof UploadObjectResponseSchema;
   };
   /**
-   * DownloadObject returns a presigned GET URL. As with upload, the bytes move
-   * between the client and the storage backend, not through here.
+   * DownloadObject returns the object and a presigned GET URL. As with upload,
+   * the bytes move between the client and the storage backend, not through
+   * here. A ttl above limits.presign.max_ttl is INVALID_ARGUMENT. Each call
+   * signs a new URL and charges the capability it is made with.
    *
    * @generated from rpc paladin.data.v1.ObjectService.DownloadObject
    */

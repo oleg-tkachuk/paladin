@@ -53,6 +53,5 @@ var CredentialMintingProcedures = map[string]bool{
 // repeat has to find what the first call created.
 var presigningProcedures = map[string]bool{
 	paladindatav1connect.ObjectServiceDownloadObjectProcedure:       true,
-	paladindatav1connect.PresignServicePresignDownloadProcedure:     true,
 	paladindatav1connect.MultipartUploadServicePresignPartProcedure: true,
 }

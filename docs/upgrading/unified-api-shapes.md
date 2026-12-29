@@ -47,3 +47,13 @@ calls below.
   `SetObjectRetentionRequest` and `ObjectLockState`, as it is in a bucket's
   lock settings: JSON says `OBJECT_LOCK_MODE_GOVERNANCE` where it said
   `GOVERNANCE`. The enum moved from `paladin.admin.v1` to `paladin.common.v1`.
+- **`PresignService.PresignDownload` is gone; call `ObjectService.DownloadObject`.**
+  It takes the same fields and answers the same `download_url`, with the
+  object beside it. The MCP tool `paladin_presign_download` keeps its name and
+  still answers the URL alone.
+- **`DownloadObject` charges the capability it is made with**, as
+  `PresignDownload` did and the documentation said: with
+  `capability.charge_per_request_amount` above zero, each download spends that
+  amount of the token's budget, and one the budget does not cover is
+  `RESOURCE_EXHAUSTED`. It used to be free, so check the budgets of tokens
+  that download before upgrading.

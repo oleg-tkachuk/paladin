@@ -3,11 +3,12 @@ package paladintest_test
 import (
 	"context"
 	"errors"
-	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	"strings"
 	"testing"
 	"time"
 	"uuid"
+
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 
 	"connectrpc.com/connect/v2"
 	"google.golang.org/protobuf/types/known/timestamppb"

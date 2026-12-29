@@ -63,7 +63,6 @@ func dataRequests() map[string]shimtest.Requests {
 			"ListDistinctTags": &pb.ListDistinctTagsRequest{Parent: collection},
 		},
 		"Presign": {
-			"PresignDownload":     &pb.PresignDownloadRequest{Name: object},
 			"RegenerateUploadUrl": &pb.RegenerateUploadUrlRequest{Name: object},
 		},
 		"Operation": {

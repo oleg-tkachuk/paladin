@@ -440,8 +440,7 @@ data, _ := srv.Content(obj.GetName())
 ```
 
 It serves `ObjectService` (upload, complete, get, lookup, list, download,
-delete, and the object version RPCs), `MultipartUploadService`, `PresignService` (`RegenerateUploadUrl`,
-`PresignDownload`), `StorageBootstrapService` and `CapabilityService`
+delete, and the object version RPCs), `MultipartUploadService`, `PresignService` (`RegenerateUploadUrl`), `StorageBootstrapService` and `CapabilityService`
 (`IssueCapability`, `DelegateCapability`, `RevokeCapability`, `GetCapability`); every other RPC answers
 `Unimplemented`. Like the server it refuses a request any of whose strings
 holds a control character other than tab, line feed and carriage return with
@@ -479,7 +478,7 @@ mine := srv.Calls(paladindatav1connect.ObjectServiceGetObjectProcedure, func(m p
 })
 ```
 
-`PresignDownload` signs a GET on the fake's storage, as the server does: it
+`DownloadObject` signs a GET on the fake's storage, as the server does: it
 expires after `DefaultDownloadTTL` (15 minutes) unless the request names a
 TTL up to `MaxPresignTTL`, carries `If-Match` when `require_etag_match` is
 set, and answers with the request's `content_disposition`. A pending or
@@ -487,8 +486,8 @@ failed object is `FailedPrecondition`, an unknown one `NotFound`. `SetVersioning
 with versioning on does: an upload to a taken key adds a version,
 `ListObjectVersions` pages them newest first, `GetObjectVersion`,
 `RestoreObjectVersion` and `DeleteObjectVersion` answer as the server does, a
-soft delete records a delete marker, and `DownloadObject` and
-`PresignDownload` read the version a `version_id` names. A collection without
+soft delete records a delete marker, and `DownloadObject`
+reads the version a `version_id` names. A collection without
 versioning records none, and a `version_id` there is `NotFound`.
 
 Failures are injected on both sides. `FailRPC(procedure, times, code)` makes
@@ -719,7 +718,7 @@ what each field means, are documented in the `.proto` files under
 | `ObjectService` | `UploadObject`, `DownloadObject`, `GetObject`, `LookupObject`, `UpdateObject`, `CompleteObject`, `DeleteObject`, `RestoreObject`, `CopyObject`, `ListObjects`, `CountObjects`, `ListObjectVersions`, `GetObjectVersion`, `RestoreObjectVersion`, `DeleteObjectVersion`, `SetObjectRetention`, `SetObjectLegalHold`, `GetObjectLock`, `SetObjectTaint` |
 | `ObjectTagService` | `GetObjectTags`, `PutObjectTags`, `DeleteObjectTags`, `ListDistinctTags` |
 | `OperationService` | `GetOperation`, `ListOperations`, `CancelOperation`, `DismissOperations` |
-| `PresignService` | `RegenerateUploadUrl`, `PresignDownload` |
+| `PresignService` | `RegenerateUploadUrl` |
 | `ShareLinkService` | `CreateShareLink`, `GetShareLink`, `ListShareLinks`, `RevokeShareLink` |
 | `StorageBootstrapService` | `EnsureTenantStorage` |
 

@@ -1240,7 +1240,7 @@ func registerWriteTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 		Name:        "paladin_presign_download",
 		Description: "Issue a presigned GET URL for an existing AVAILABLE object. Agent fetches bytes directly from S3.",
 	}, func(ctx context.Context, call *mcpsdk.CallToolRequest, in presignDownloadArgs) (*mcpsdk.CallToolResult, any, error) {
-		req := &datav1.PresignDownloadRequest{
+		req := &datav1.DownloadObjectRequest{
 			Name:               in.Name,
 			ContentDisposition: in.ContentDisposition,
 			RequireEtagMatch:   in.RequireETagMatch,
@@ -1251,7 +1251,12 @@ func registerWriteTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 			return nil, nil, err
 		}
 		req.Ttl = ttl
-		return jsonResult(c.Presign.PresignDownload(ctx, req))
+		resp, err := c.Object.DownloadObject(ctx, req)
+		if err != nil {
+			return jsonResult(resp, err)
+		}
+		// The URL alone: paladin_get_object answers the metadata.
+		return jsonResult(&datav1.DownloadObjectResponse{DownloadUrl: resp.GetDownloadUrl()}, nil)
 	})
 
 	// ─── Share links ───────────────────────────────────────────────────

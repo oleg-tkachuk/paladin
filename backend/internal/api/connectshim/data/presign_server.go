@@ -31,19 +31,4 @@ func (s *PresignServer) RegenerateUploadUrl(ctx context.Context, req *pb.Regener
 	}, nil
 }
 
-func (s *PresignServer) PresignDownload(ctx context.Context, req *pb.PresignDownloadRequest) (*pb.PresignDownloadResponse, error) {
-	m := req
-	ctx, collection, objectID, err := objectNameParts(ctx, m.GetName())
-	if err != nil {
-		return nil, badName(err)
-	}
-	url, headers, expires, err := s.H.PresignGet(ctx, collection, objectID, m.GetVersionId(), m.GetTtl().AsDuration(), m.GetContentDisposition(), m.GetRequireEtagMatch())
-	if err != nil {
-		return nil, err
-	}
-	return &pb.PresignDownloadResponse{
-		DownloadUrl: presignedUrlProto(url, "GET", headers, expires, "", nil),
-	}, nil
-}
-
 var _ paladindatav1connect.PresignServiceHandler = (*PresignServer)(nil)

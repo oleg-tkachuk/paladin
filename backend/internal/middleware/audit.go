@@ -253,7 +253,6 @@ var sessionOperations = map[string]bool{
 // pending object's deadline, which is a change to that object.
 var urlIssuingProcedures = map[string]bool{
 	paladindatav1connect.ObjectServiceDownloadObjectProcedure:       true,
-	paladindatav1connect.PresignServicePresignDownloadProcedure:     true,
 	paladindatav1connect.MultipartUploadServicePresignPartProcedure: true,
 }
 

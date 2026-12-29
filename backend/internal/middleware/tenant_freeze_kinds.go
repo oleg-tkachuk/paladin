@@ -28,7 +28,7 @@ const (
 
 // procedureKinds classifies every data-, admin- and IAM-plane RPC. Explicit, and
 // held complete by TestEveryRPCIsClassified: an idempotency level cannot do
-// it — DownloadObject and PresignDownload read and are not NO_SIDE_EFFECTS.
+// it — DownloadObject reads and is not NO_SIDE_EFFECTS.
 var procedureKinds = map[string]Kind{
 	// ─── data plane ────────────────────────────────────────────────────────
 	data.BatchServiceBatchDeleteObjectsProcedure:  Changes,
@@ -70,7 +70,6 @@ var procedureKinds = map[string]Kind{
 	data.OperationServiceCancelOperationProcedure:            Withdraws,
 	data.OperationServiceDismissOperationsProcedure:          Withdraws,
 	data.PresignServiceRegenerateUploadUrlProcedure:          Changes,
-	data.PresignServicePresignDownloadProcedure:              Reads,
 	data.ShareLinkServiceCreateShareLinkProcedure:            Changes,
 	data.ShareLinkServiceGetShareLinkProcedure:               Reads,
 	data.ShareLinkServiceListShareLinksProcedure:             Reads,

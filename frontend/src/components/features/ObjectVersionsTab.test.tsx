@@ -10,7 +10,7 @@ const h = vi.hoisted(() => ({
   list: vi.fn(),
   restore: vi.fn(),
   remove: vi.fn(),
-  presign: vi.fn(),
+  download: vi.fn(),
   showNotification: vi.fn(),
 }));
 
@@ -19,8 +19,8 @@ vi.mock("@/lib/connect/client", () => ({
     listObjectVersions: h.list,
     restoreObjectVersion: h.restore,
     deleteObjectVersion: h.remove,
+    downloadObject: h.download,
   },
-  presignClient: { presignDownload: h.presign },
 }));
 vi.mock("@/components/ui/Notification", () => ({
   useNotification: () => ({ showNotification: h.showNotification }),
@@ -62,7 +62,7 @@ beforeEach(() => {
   h.list.mockReset();
   h.restore.mockReset().mockResolvedValue({});
   h.remove.mockReset().mockResolvedValue({});
-  h.presign
+  h.download
     .mockReset()
     .mockResolvedValue({ downloadUrl: { url: "https://store/v1" } });
   h.list.mockResolvedValue({
@@ -204,7 +204,7 @@ describe("ObjectVersionsTab", () => {
     await waitFor(() =>
       expect(open).toHaveBeenCalledWith("https://store/v1", "_blank"),
     );
-    expect(h.presign).toHaveBeenCalledWith({
+    expect(h.download).toHaveBeenCalledWith({
       name: "objects/o1",
       versionId: "v1",
       contentDisposition: "attachment; filename*=UTF-8''report.txt",

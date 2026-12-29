@@ -4,7 +4,7 @@ import React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClockIcon } from "@heroicons/react/24/outline";
 
-import { objectClient, presignClient } from "@/lib/connect/client";
+import { objectClient } from "@/lib/connect/client";
 import { attachmentDisposition } from "@/lib/download";
 import { useBumpRefresh } from "@/context/RefreshContext";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
@@ -151,7 +151,7 @@ export function ObjectVersionsTab({ active, object }: ObjectVersionsTabProps) {
 
   const download = async (v: ObjectVersion) => {
     try {
-      const res = await presignClient.presignDownload({
+      const res = await objectClient.downloadObject({
         name: object.name,
         versionId: v.versionId,
         contentDisposition: attachmentDisposition(object.key),

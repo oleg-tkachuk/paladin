@@ -159,7 +159,6 @@ func TestTenantFreeze(t *testing.T) {
 		"revoking a user's scopes": {iam.UserServiceRevokeScopesProcedure,
 			&iamv1.RevokeScopesRequest{Name: "tenants/" + trashed.String() + "/users/u"}, false},
 		"a download":        {data.ObjectServiceDownloadObjectProcedure, &datav1.DownloadObjectRequest{Name: collection(trashed.String()) + "/objects/o"}, false},
-		"a presigned read":  {data.PresignServicePresignDownloadProcedure, &datav1.PresignDownloadRequest{Name: collection(trashed.String()) + "/objects/o"}, false},
 		"revoking a token":  {admin.APITokenServiceRevokeAPITokenProcedure, &adminv1.RevokeAPITokenRequest{Name: "tenants/" + trashed.String() + "/apiTokens/x"}, false},
 		"restoring":         {admin.TenantServiceRestoreTenantProcedure, &adminv1.RestoreTenantRequest{Name: "tenants/" + trashed.String()}, false},
 		"purging":           {admin.TenantServicePurgeTenantProcedure, &adminv1.PurgeTenantRequest{Name: "tenants/" + trashed.String()}, false},

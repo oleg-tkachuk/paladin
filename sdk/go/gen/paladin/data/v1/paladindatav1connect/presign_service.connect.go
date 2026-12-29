@@ -28,9 +28,6 @@ const (
 	// PresignServiceRegenerateUploadUrlProcedure is the procedure name of the PresignService's
 	// RegenerateUploadUrl RPC.
 	PresignServiceRegenerateUploadUrlProcedure = "/paladin.data.v1.PresignService/RegenerateUploadUrl"
-	// PresignServicePresignDownloadProcedure is the procedure name of the PresignService's
-	// PresignDownload RPC.
-	PresignServicePresignDownloadProcedure = "/paladin.data.v1.PresignService/PresignDownload"
 )
 
 var (
@@ -42,13 +39,6 @@ var (
 			IdempotencyLevel: connect.IdempotencyIdempotent,
 		}
 	})
-	presignServicePresignDownloadSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_paladin_data_v1_presign_service_proto.Services().ByName("PresignService").Methods().ByName("PresignDownload"),
-			Procedure:  PresignServicePresignDownloadProcedure,
-		}
-	})
 )
 
 // PresignServiceClient is a client for the paladin.data.v1.PresignService service.
@@ -57,9 +47,6 @@ type PresignServiceClient interface {
 	// for when the first URL expired before the client finished. It is signed
 	// for the size, Content-Type and checksum the object was registered with.
 	RegenerateUploadUrl(context.Context, *v1.RegenerateUploadUrlRequest) (*v1.RegenerateUploadUrlResponse, error)
-	// PresignDownload issues a time-limited GET URL. TTL is capped by
-	// limits.presign.max_ttl; asking for longer is InvalidArgument.
-	PresignDownload(context.Context, *v1.PresignDownloadRequest) (*v1.PresignDownloadResponse, error)
 }
 
 // NewPresignServiceClient constructs a client for the paladin.data.v1.PresignService service.
@@ -74,9 +61,6 @@ type PresignServiceHandler interface {
 	// for when the first URL expired before the client finished. It is signed
 	// for the size, Content-Type and checksum the object was registered with.
 	RegenerateUploadUrl(context.Context, *v1.RegenerateUploadUrlRequest) (*v1.RegenerateUploadUrlResponse, error)
-	// PresignDownload issues a time-limited GET URL. TTL is capped by
-	// limits.presign.max_ttl; asking for longer is InvalidArgument.
-	PresignDownload(context.Context, *v1.PresignDownloadRequest) (*v1.PresignDownloadResponse, error)
 }
 
 // RegisterPresignServiceHandler registers svc as the paladin.data.v1.PresignService implementation
@@ -85,7 +69,6 @@ func RegisterPresignServiceHandler(server *connect.Server, svc PresignServiceHan
 	adapter := presignServiceHandler{svc: svc}
 	server.Register(
 		connect.Method{Spec: presignServiceRegenerateUploadUrlSpec(), Handler: adapter.regenerateUploadUrl},
-		connect.Method{Spec: presignServicePresignDownloadSpec(), Handler: adapter.presignDownload},
 	)
 }
 
@@ -94,10 +77,6 @@ type UnimplementedPresignServiceHandler struct{}
 
 func (UnimplementedPresignServiceHandler) RegenerateUploadUrl(context.Context, *v1.RegenerateUploadUrlRequest) (*v1.RegenerateUploadUrlResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.data.v1.PresignService.RegenerateUploadUrl is not implemented")
-}
-
-func (UnimplementedPresignServiceHandler) PresignDownload(context.Context, *v1.PresignDownloadRequest) (*v1.PresignDownloadResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.data.v1.PresignService.PresignDownload is not implemented")
 }
 
 type presignServiceClient struct {
@@ -112,14 +91,6 @@ func (c *presignServiceClient) RegenerateUploadUrl(ctx context.Context, req *v1.
 	return &res, nil
 }
 
-func (c *presignServiceClient) PresignDownload(ctx context.Context, req *v1.PresignDownloadRequest) (*v1.PresignDownloadResponse, error) {
-	var res v1.PresignDownloadResponse
-	if err := c.client.CallUnary(ctx, presignServicePresignDownloadSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
 type presignServiceHandler struct{ svc PresignServiceHandler }
 
 func (h presignServiceHandler) regenerateUploadUrl(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
@@ -128,18 +99,6 @@ func (h presignServiceHandler) regenerateUploadUrl(ctx context.Context, _ connec
 		return err
 	}
 	res, err := h.svc.RegenerateUploadUrl(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h presignServiceHandler) presignDownload(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.PresignDownloadRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.PresignDownload(ctx, &req)
 	if err != nil {
 		return err
 	}

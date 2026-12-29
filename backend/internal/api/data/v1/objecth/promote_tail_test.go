@@ -346,7 +346,7 @@ const (
 	roomyBudget      = 10 * chargePerRequest
 )
 
-func budgetedCtx(t *testing.T, tenantID uuid.UUID, maxBudget limes.Nanos) (context.Context, uuid.UUID, *memstore.UsageStore) {
+func budgetedCtx(t *testing.T, tenantID uuid.UUID, maxBudget limes.Nanos, ops ...limes.Op) (context.Context, uuid.UUID, *memstore.UsageStore) {
 	t.Helper()
 	m := captest.NewMinter(t)
 	verified, _ := m.Mint(t, limes.Capability{
@@ -354,7 +354,7 @@ func budgetedCtx(t *testing.T, tenantID uuid.UUID, maxBudget limes.Nanos) (conte
 		// Ops must name put or the gate refuses before the charge is
 		// reached; no prefixes means every URI is in scope.
 		Caveats: limes.Caveats{
-			Ops:    []limes.Op{limes.OpPut},
+			Ops:    ops,
 			Budget: limes.BudgetCeiling{Max: maxBudget},
 		},
 	})
@@ -372,7 +372,7 @@ func TestCopyObjectChargesTheCapabilityBudget(t *testing.T) {
 	repo := &completeRepo{}
 	h, _, _, _, _, tenantID := tailHandler(t, repo, noopStorage{}, sm)
 	repo.obj = copySource(tenantID)
-	ctx, capID, usage := budgetedCtx(t, tenantID, roomyBudget)
+	ctx, capID, usage := budgetedCtx(t, tenantID, roomyBudget, limes.OpPut)
 
 	if _, err := h.CopyObject(ctx, CopyObjectInput{
 		SourceCollection: "src", SourceObjectID: uuid.New().String(), DestCollection: "dst",
@@ -393,7 +393,7 @@ func TestCopyObjectRefusesWhenTheBudgetIsSpent(t *testing.T) {
 	repo := &completeRepo{}
 	h, _, _, _, _, tenantID := tailHandler(t, repo, noopStorage{}, sm)
 	repo.obj = copySource(tenantID)
-	ctx, _, _ := budgetedCtx(t, tenantID, chargePerRequest)
+	ctx, _, _ := budgetedCtx(t, tenantID, chargePerRequest, limes.OpPut)
 
 	in := CopyObjectInput{SourceCollection: "src", SourceObjectID: uuid.New().String(), DestCollection: "dst"}
 	if _, err := h.CopyObject(ctx, in); err != nil {
@@ -409,7 +409,7 @@ func TestCopyObjectDoesNotChargeARetryThatChangedNothing(t *testing.T) {
 	repo := &completeRepo{}
 	h, _, _, _, _, tenantID := tailHandler(t, repo, noopStorage{}, sm)
 	repo.obj = copySource(tenantID)
-	ctx, capID, usage := budgetedCtx(t, tenantID, roomyBudget)
+	ctx, capID, usage := budgetedCtx(t, tenantID, roomyBudget, limes.OpPut)
 
 	if _, err := h.CopyObject(ctx, CopyObjectInput{
 		SourceCollection: "src", SourceObjectID: uuid.New().String(), DestCollection: "dst",

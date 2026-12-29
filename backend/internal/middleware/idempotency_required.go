@@ -63,7 +63,6 @@ var keyRequired = map[string]bool{
 
 	// Signs a URL and stores nothing.
 	data.ObjectServiceDownloadObjectProcedure:       false,
-	data.PresignServicePresignDownloadProcedure:     false,
 	data.MultipartUploadServicePresignPartProcedure: false,
 
 	// Delivers a synthetic event; a second one is a second test.
