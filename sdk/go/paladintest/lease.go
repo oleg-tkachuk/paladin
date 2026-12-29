@@ -148,7 +148,7 @@ func (s capabilityService) presentedHolderLocked(presented string) (*capabilityR
 	if !ok {
 		// A copy the fake's sealer opens is a Biscuit all the same.
 		if _, _, err := s.seal.open(presented, paladin.PlaneAdmin); err == nil {
-			return nil, withReason(connect.NewError(connect.CodeFailedPrecondition, msgLeaseByCopy))
+			return nil, withErrorReason(connect.NewError(connect.CodeFailedPrecondition, msgLeaseByCopy), commonv1.ErrorReason_ERROR_REASON_BISCUIT_COPY_NOT_ALLOWED)
 		}
 		return nil, capabilityRefusal(connect.CodeUnauthenticated, errCapabilityInvalid)
 	}
@@ -159,7 +159,7 @@ func (s capabilityService) presentedHolderLocked(presented string) (*capabilityR
 	case cred.revoked:
 		return nil, capabilityRefusal(connect.CodeUnauthenticated, errCapabilityRevoked)
 	case cred.biscuit:
-		return nil, withReason(connect.NewError(connect.CodeFailedPrecondition, msgLeaseByCopy))
+		return nil, withErrorReason(connect.NewError(connect.CodeFailedPrecondition, msgLeaseByCopy), commonv1.ErrorReason_ERROR_REASON_BISCUIT_COPY_NOT_ALLOWED)
 	case !slices.Contains(holder.msg.GetCaveats().GetOps(), string(paladin.OpShare)):
 		return nil, withReason(connect.NewError(connect.CodePermissionDenied, msgLeaseWithoutShare))
 	}

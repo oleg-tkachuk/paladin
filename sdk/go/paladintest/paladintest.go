@@ -431,13 +431,19 @@ func failure(procedure string, code connect.Code) error {
 // withReason attaches the ErrorInfo reason the server attaches to err's code.
 func withReason(err *connect.Error) *connect.Error {
 	if reason, ok := serverReason[err.Code()]; ok {
-		detail, derr := connectproto.NewErrorDetail(&errdetails.ErrorInfo{Reason: reason.String(), Domain: paladin.ErrorDomain})
-		if derr != nil {
-			panic(fmt.Sprintf("paladintest: %v", derr)) // an ErrorInfo always marshals
-		}
-		err = err.WithDetail(detail)
+		return withErrorReason(err, reason)
 	}
 	return err
+}
+
+// withErrorReason attaches the ErrorInfo for reason, for a refusal the server
+// names more exactly than by its code.
+func withErrorReason(err *connect.Error, reason commonv1.ErrorReason) *connect.Error {
+	detail, derr := connectproto.NewErrorDetail(&errdetails.ErrorInfo{Reason: reason.String(), Domain: paladin.ErrorDomain})
+	if derr != nil {
+		panic(fmt.Sprintf("paladintest: %v", derr)) // an ErrorInfo always marshals
+	}
+	return err.WithDetail(detail)
 }
 
 // Request is one RPC the fake received.
@@ -884,14 +890,14 @@ func (s *Server) CompleteObject(ctx context.Context, req *datav1.CompleteObjectR
 		return o.msg, nil
 	}
 	if o.put == nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, "nothing was uploaded")
+		return nil, withErrorReason(connect.NewError(connect.CodeFailedPrecondition, "nothing was uploaded"), commonv1.ErrorReason_ERROR_REASON_OBJECT_NOT_UPLOADED)
 	}
 	// The ETag is optional; one that is given must be the content's.
 	if etag := req.GetEtag(); etag != "" && etag != etagOf(o.put) {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, "the ETag is not the uploaded content's")
+		return nil, withErrorReason(connect.NewError(connect.CodeFailedPrecondition, "the ETag is not the uploaded content's"), commonv1.ErrorReason_ERROR_REASON_CONTENT_MISMATCH)
 	}
 	if sum := req.GetChecksumValue(); sum != "" && sum != o.bound.checksum {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, "checksum_value differs from the registered checksum")
+		return nil, withErrorReason(connect.NewError(connect.CodeFailedPrecondition, "checksum_value differs from the registered checksum"), commonv1.ErrorReason_ERROR_REASON_CONTENT_MISMATCH)
 	}
 	s.commitAs(o, o.put, o.bound.algo, o.bound.checksum)
 	return o.msg, nil
@@ -1002,7 +1008,7 @@ func (s *Server) DownloadObject(ctx context.Context, req *datav1.DownloadObjectR
 		return nil, err
 	}
 	if o.msg.GetState() != datav1.ObjectState_OBJECT_STATE_AVAILABLE {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, "the object is not complete")
+		return nil, withErrorReason(connect.NewError(connect.CodeFailedPrecondition, "the object is not complete"), commonv1.ErrorReason_ERROR_REASON_OBJECT_STATE)
 	}
 	etag, query, err := readAs(o, req.GetVersionId())
 	if err != nil {
@@ -1069,7 +1075,7 @@ func (s *Server) RegenerateUploadUrl(ctx context.Context, req *datav1.Regenerate
 		return nil, err
 	}
 	if o.msg.GetState() != datav1.ObjectState_OBJECT_STATE_PENDING {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, "the object is not pending")
+		return nil, withErrorReason(connect.NewError(connect.CodeFailedPrecondition, "the object is not pending"), commonv1.ErrorReason_ERROR_REASON_OBJECT_STATE)
 	}
 	if err := s.allowLocked(requestHeader(ctx), req, objectURI(o), paladin.OpObjectPresign, paladin.OpPut); err != nil {
 		return nil, err
@@ -1102,7 +1108,7 @@ func (s *Server) PresignDownload(ctx context.Context, req *datav1.PresignDownloa
 		return nil, err
 	}
 	if state := o.msg.GetState(); state != datav1.ObjectState_OBJECT_STATE_AVAILABLE {
-		return nil, connect.Errorf(connect.CodeFailedPrecondition, "object state %s does not allow GET", state)
+		return nil, withErrorReason(connect.Errorf(connect.CodeFailedPrecondition, "object state %s does not allow GET", state), commonv1.ErrorReason_ERROR_REASON_OBJECT_STATE)
 	}
 	if err := s.allowLocked(requestHeader(ctx), req, objectURI(o), paladin.OpObjectPresign, paladin.OpGet); err != nil {
 		return nil, err
@@ -1215,7 +1221,7 @@ func (s *Server) CompleteMultipartUpload(ctx context.Context, req *datav1.Comple
 		data, ok := up.parts[p.GetPartNumber()]
 		if !ok || int(p.GetPartNumber()) != i+1 || p.GetEtag() != etagOf(data) ||
 			p.GetChecksumValue() != up.bindings[p.GetPartNumber()].checksum {
-			return nil, connect.Errorf(connect.CodeFailedPrecondition, "part %d is not the uploaded one", p.GetPartNumber())
+			return nil, withErrorReason(connect.Errorf(connect.CodeFailedPrecondition, "part %d is not the uploaded one", p.GetPartNumber()), commonv1.ErrorReason_ERROR_REASON_PARTS_REJECTED)
 		}
 		body = append(body, data...)
 	}
@@ -1229,7 +1235,7 @@ func (s *Server) CompleteMultipartUpload(ctx context.Context, req *datav1.Comple
 	sum := compositeChecksum(up.algo, checksums)
 	if up.version != "" {
 		if o.msg.GetState() != datav1.ObjectState_OBJECT_STATE_AVAILABLE {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, msgVersionObjectGone)
+			return nil, withErrorReason(connect.NewError(connect.CodeFailedPrecondition, msgVersionObjectGone), commonv1.ErrorReason_ERROR_REASON_OBJECT_STATE)
 		}
 		v := o.pending[up.version]
 		storeVersion(v, body, up.algo, sum)

@@ -11,6 +11,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	datav1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1"
 	"github.com/oleg-tkachuk/paladin/sdk/go/paladin"
 	"github.com/oleg-tkachuk/paladin/sdk/go/paladintest"
@@ -128,8 +129,12 @@ func TestTheFakeRefusesAKeyReusedForAnotherRequest(t *testing.T) {
 	if err != nil || again.GetObject().GetName() != first.GetObject().GetName() {
 		t.Fatalf("same request again must replay: %v, %v", again, err)
 	}
-	if _, err := call("b"); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	_, err = call("b")
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument for the key reused on another object", connect.CodeOf(err))
+	}
+	if got := paladin.Reason(err); got != commonv1.ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_REUSED {
+		t.Errorf("reason = %v, want IDEMPOTENCY_KEY_REUSED", got)
 	}
 }
 

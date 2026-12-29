@@ -93,11 +93,11 @@ const objectsSegment = "/objects/"
 // also a delete of o. The caller holds mu.
 func (s *Server) newVersionLocked(h http.Header, req proto.Message, o *object, contentType string, metadata, tags map[string]string, replace bool) (*version, error) {
 	if o.msg.GetState() != datav1.ObjectState_OBJECT_STATE_AVAILABLE {
-		return nil, connect.NewError(connect.CodeAlreadyExists, msgKeyTaken)
+		return nil, withErrorReason(connect.NewError(connect.CodeAlreadyExists, msgKeyTaken), commonv1.ErrorReason_ERROR_REASON_OBJECT_EXISTS)
 	}
 	versioned := s.versionedLocked(o)
 	if !versioned && !replace {
-		return nil, connect.NewError(connect.CodeAlreadyExists, msgKeyTaken)
+		return nil, withErrorReason(connect.NewError(connect.CodeAlreadyExists, msgKeyTaken), commonv1.ErrorReason_ERROR_REASON_OBJECT_EXISTS)
 	}
 	if !versioned {
 		if err := s.allowLocked(h, req, objectURI(o), paladin.OpDelete); err != nil {
@@ -245,16 +245,16 @@ func (s *Server) completeVersionLocked(o *object, req *datav1.CompleteObjectRequ
 		return nil, connect.NewError(connect.CodeNotFound, msgVersionNotInFlight)
 	}
 	if v.put == nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, msgNotUploaded)
+		return nil, withErrorReason(connect.NewError(connect.CodeFailedPrecondition, msgNotUploaded), commonv1.ErrorReason_ERROR_REASON_OBJECT_NOT_UPLOADED)
 	}
 	if etag := req.GetEtag(); etag != "" && etag != etagOf(v.put) {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, msgEtagMismatch)
+		return nil, withErrorReason(connect.NewError(connect.CodeFailedPrecondition, msgEtagMismatch), commonv1.ErrorReason_ERROR_REASON_CONTENT_MISMATCH)
 	}
 	if sum := req.GetChecksumValue(); sum != "" && sum != v.bound.checksum {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, msgVersionChecksum)
+		return nil, withErrorReason(connect.NewError(connect.CodeFailedPrecondition, msgVersionChecksum), commonv1.ErrorReason_ERROR_REASON_CONTENT_MISMATCH)
 	}
 	if o.msg.GetState() != datav1.ObjectState_OBJECT_STATE_AVAILABLE {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, msgVersionObjectGone)
+		return nil, withErrorReason(connect.NewError(connect.CodeFailedPrecondition, msgVersionObjectGone), commonv1.ErrorReason_ERROR_REASON_OBJECT_STATE)
 	}
 	storeVersion(v, v.put, v.bound.algo, v.bound.checksum)
 	s.promoteLocked(o, v)
@@ -468,11 +468,11 @@ func (s *Server) repointableLocked(ctx context.Context, req proto.Message, nameO
 	case v == nil:
 		return nil, nil, connect.NewError(connect.CodeNotFound, msgVersionNotOfObject)
 	case o.msg.GetState() != datav1.ObjectState_OBJECT_STATE_AVAILABLE:
-		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, msgVersionTrashed)
+		return nil, nil, withErrorReason(connect.NewError(connect.CodeFailedPrecondition, msgVersionTrashed), commonv1.ErrorReason_ERROR_REASON_OBJECT_STATE)
 	case v.msg.GetIsDeleteMarker():
-		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, msgVersionIsMarker)
+		return nil, nil, withErrorReason(connect.NewError(connect.CodeFailedPrecondition, msgVersionIsMarker), commonv1.ErrorReason_ERROR_REASON_OBJECT_VERSION_STATE)
 	case v.body == nil:
-		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, msgVersionNoBytes)
+		return nil, nil, withErrorReason(connect.NewError(connect.CodeFailedPrecondition, msgVersionNoBytes), commonv1.ErrorReason_ERROR_REASON_OBJECT_VERSION_STATE)
 	case rv != o.msg.GetResourceVersion():
 		return nil, nil, withReason(connect.Errorf(connect.CodeAborted,
 			"object version conflict: expected %s, current %s", rv, o.msg.GetResourceVersion()))
@@ -515,7 +515,7 @@ func (s *Server) DeleteObjectVersion(ctx context.Context, req *datav1.DeleteObje
 			}
 		}
 		if next == nil {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, msgLastVersion)
+			return nil, withErrorReason(connect.NewError(connect.CodeFailedPrecondition, msgLastVersion), commonv1.ErrorReason_ERROR_REASON_OBJECT_VERSION_STATE)
 		}
 		pointAt(o, next)
 		bump(o)
