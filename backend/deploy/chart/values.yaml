@@ -1215,6 +1215,10 @@ config:
       sqs: {enabled: true}
       rabbitmq: {enabled: true}
       kafka: {enabled: true}
+      # Networks, as CIDRs, a delivery may reach besides public addresses. A
+      # tenant names its own sinks, so a webhook or broker on an internal address
+      # is refused until its network is listed, e.g. ["10.96.0.0/12"].
+      allowed_networks: []
 
   storage:
     backends:

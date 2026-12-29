@@ -5,6 +5,7 @@ import (
 	"uuid"
 
 	"github.com/oleg-tkachuk/limes"
+
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/iam/v1/authh"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/iam/v1/userh"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/iam/v1/usersettingsh"
@@ -20,7 +21,7 @@ type authHandler interface {
 	Login(ctx context.Context, in authh.LoginInput) (*authh.LoginOutput, error)
 	RefreshToken(ctx context.Context, in authh.RefreshInput) (*authh.RefreshOutput, error)
 	Revoke(ctx context.Context, token string) error
-	SwitchTenant(ctx context.Context, targetTenantID uuid.UUID, requestedAudience string) (*authh.SwitchTenantOutput, error)
+	SwitchTenant(ctx context.Context, in authh.SwitchTenantInput) (*authh.SwitchTenantOutput, error)
 	WhoAmI(ctx context.Context, routePageToken string) (*authh.WhoAmIOutput, error)
 }
 

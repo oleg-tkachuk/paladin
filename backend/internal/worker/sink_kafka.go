@@ -9,8 +9,10 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 	"uuid"
 
+	"github.com/oleg-tkachuk/paladin/backend/internal/netguard"
 	"github.com/oleg-tkachuk/paladin/backend/internal/sinkkind"
 
 	kafka "github.com/segmentio/kafka-go"
@@ -62,6 +64,17 @@ type KafkaWriterPool struct {
 	// newWriter builds a writer for the given brokers+topic, wiring `transport`
 	// (SASL / TLS) when non-nil. Overridable in tests.
 	newWriter func(brokers []string, topic string, transport *kafka.Transport) kafkaWriter
+	guard     *netguard.Guard
+}
+
+// kafkaDialTimeout is kafka-go's own, which a guarded transport replaces.
+const kafkaDialTimeout = 3 * time.Second
+
+// WithGuard confines the brokers the pool dials, the ones a cluster
+// advertises included.
+func (p *KafkaWriterPool) WithGuard(g *netguard.Guard) *KafkaWriterPool {
+	p.guard = g
+	return p
 }
 
 // NewKafkaWriterPool returns an empty pool. Writers dial lazily on first
@@ -98,13 +111,20 @@ func (p *KafkaWriterPool) get(key kafkaWriterKey, brokers []string, topic string
 	if w, ok := p.writers[key]; ok {
 		return w
 	}
+	authenticated := transport != nil
+	if p.guard != nil {
+		if transport == nil {
+			transport = &kafka.Transport{}
+		}
+		transport.Dial = p.guard.Dialer(kafkaDialTimeout)
+	}
 	w := p.newWriter(brokers, topic, transport)
 	p.writers[key] = w
 	if p.log != nil {
 		p.log.Info("kafka writer built",
 			zap.String("brokers", strings.Join(brokers, ",")),
 			zap.String("topic", topic),
-			zap.Bool("authenticated", transport != nil))
+			zap.Bool("authenticated", authenticated))
 	}
 	return w
 }
@@ -235,7 +255,7 @@ func (d *Dispatcher) deliverKafka(ctx context.Context, sub admindomain.EventSubs
 	// computed over the resolved material, so a rotated Secret naturally
 	// hashes to a new key and gets a freshly-dialed writer.
 	for _, f := range []*string{&cfg.SASLUsername, &cfg.SASLPassword, &cfg.TLSClientCert, &cfg.TLSClientKey, &cfg.TLSCACert} {
-		v, rerr := d.resolveSinkValue(ctx, *f)
+		v, rerr := d.resolveSinkValue(ctx, sub.TenantID, *f)
 		if rerr != nil {
 			return 0, fmt.Errorf("kafka sink: %w", rerr)
 		}
@@ -264,25 +284,34 @@ type kafkaBatchItem struct {
 	Evt   Event
 }
 
+// kafkaGroupKey keeps apart the tenants whose sinks name Secrets (refTenant).
+type kafkaGroupKey struct {
+	tenantID uuid.UUID
+	writer   kafkaWriterKey
+}
+
+// String prints what kafkaWriterKey's does: the key carries credentials.
+func (k kafkaGroupKey) String() string { return k.writer.String() }
+
 // kafkaGroupTarget derives the batch-group key for a subscription IFF it is a
 // well-formed Kafka sink. Rows sharing brokers+topic+auth flush through one
 // WriteMessages call. The key is computed over the RAW (pre-resolution) config,
 // so it never merges sinks that differ in credentials (it may under-batch two
 // refs that resolve equal — safe). Malformed rows return ok=false and take the
 // per-row deliver path, failing with the same error text as before batching.
-func kafkaGroupTarget(sub admindomain.EventSubscription) (key kafkaWriterKey, ok bool) {
+func kafkaGroupTarget(sub admindomain.EventSubscription) (key kafkaGroupKey, ok bool) {
 	if sub.SinkKind != sinkkind.Kafka {
-		return kafkaWriterKey{}, false
+		return kafkaGroupKey{}, false
 	}
 	var cfg kafkaSinkConfig
 	if err := json.Unmarshal(sub.SinkConfig, &cfg); err != nil {
-		return kafkaWriterKey{}, false
+		return kafkaGroupKey{}, false
 	}
 	brokers := splitTrim(cfg.Brokers)
 	if len(brokers) == 0 || cfg.Topic == "" {
-		return kafkaWriterKey{}, false
+		return kafkaGroupKey{}, false
 	}
-	return newKafkaWriterKey(brokers, cfg), true
+	return kafkaGroupKey{tenantID: refTenant(sub.TenantID, cfg.SASLUsername, cfg.SASLPassword, cfg.TLSClientCert, cfg.TLSClientKey, cfg.TLSCACert), writer: newKafkaWriterKey(brokers, cfg)}, true
 }
 
 // deliverKafkaBatch writes one group's rows to a single writer via one
@@ -308,7 +337,7 @@ func (d *Dispatcher) deliverKafkaBatch(ctx context.Context, items []kafkaBatchIt
 	}
 	brokers := splitTrim(cfg.Brokers)
 	for _, f := range []*string{&cfg.SASLUsername, &cfg.SASLPassword, &cfg.TLSClientCert, &cfg.TLSClientKey, &cfg.TLSCACert} {
-		v, rerr := d.resolveSinkValue(ctx, *f)
+		v, rerr := d.resolveSinkValue(ctx, items[0].Sub.TenantID, *f)
 		if rerr != nil {
 			return failAll(fmt.Errorf("kafka sink: %w", rerr))
 		}

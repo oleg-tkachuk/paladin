@@ -47,6 +47,18 @@ describe("OAuth ConsentPage", () => {
     expect(actions).toContain("deny");
   });
 
+  it("tells a wrong password from too many of them", () => {
+    searchString = `${baseParams}&error=invalid_credentials`;
+    const { unmount } = render(<ConsentPage />);
+    expect(screen.getByText(/Invalid credentials/)).toBeInTheDocument();
+    unmount();
+
+    searchString = `${baseParams}&error=too_many_attempts`;
+    render(<ConsentPage />);
+    expect(screen.getByText(/Too many attempts/)).toBeInTheDocument();
+    expect(screen.queryByText(/Invalid credentials/)).not.toBeInTheDocument();
+  });
+
   it("says a grant without paladin.write changes nothing", () => {
     render(<ConsentPage />);
     expect(

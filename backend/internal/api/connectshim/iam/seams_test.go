@@ -7,6 +7,7 @@ import (
 	"uuid"
 
 	"github.com/oleg-tkachuk/limes"
+
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/iam/v1/authh"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/iam/v1/userh"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/iam/v1/usersettingsh"
@@ -50,7 +51,7 @@ func (failingAuth) RefreshToken(context.Context, authh.RefreshInput) (*authh.Ref
 func (failingAuth) Revoke(context.Context, string) error {
 	return errBoom
 }
-func (failingAuth) SwitchTenant(context.Context, uuid.UUID, string) (*authh.SwitchTenantOutput, error) {
+func (failingAuth) SwitchTenant(context.Context, authh.SwitchTenantInput) (*authh.SwitchTenantOutput, error) {
 	return nil, errBoom
 }
 func (failingAuth) WhoAmI(context.Context, string) (*authh.WhoAmIOutput, error) {

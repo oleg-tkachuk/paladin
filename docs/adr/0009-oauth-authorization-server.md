@@ -101,8 +101,10 @@ may grant which scopes to which clients.
   fetch) so the browser follows the backend's 302 to the client redirect_uri
   — including custom schemes like `desktop-agent://`.
 - **Hardening, as shipped:** `/oauth/token` is rate-limited per `client_id`
-  (in-memory token bucket, `token_rate_limit_per_minute`, default 60/min →
-  429 + Retry-After) and supports CORS for browser public clients
+  and address (`token_rate_limit_per_minute`, default 60/min → 429 +
+  Retry-After), `/oauth/register` per address
+  (`register_rate_limit_per_minute`, default 10/min), the sign-in form as
+  `AuthService.Login` is, and supports CORS for browser public clients
   (`token_endpoint_allowed_origins`; OPTIONS preflight + ACAO). The full
   authorize→token→refresh chain has an in-process integration test.
 - **Refresh-token reuse-detection, as shipped:** refresh tokens carry a

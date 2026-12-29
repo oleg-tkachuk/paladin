@@ -25,7 +25,7 @@ import type { Message } from "@bufbuild/protobuf";
 export const file_paladin_iam_v1_auth_service: GenFile =
   /*@__PURE__*/
   fileDesc(
-    "CiFwYWxhZGluL2lhbS92MS9hdXRoX3NlcnZpY2UucHJvdG8SDnBhbGFkaW4uaWFtLnYxIpcBCgxMb2dpblJlcXVlc3QSGwoHc3ViamVjdBgBIAEoCUIKukgHcgUQARiACBIdCghwYXNzd29yZBgCIAEoCUILgAEBukgFcgMYgAgSJQoNdXBzdHJlYW1fY29kZRgDIAEoCUIOGAGAAQG6SAZyBBiAgAQSJAoScmVxdWVzdGVkX2F1ZGllbmNlGAQgASgJQgi6SAVyAxj/ASJeCg1Mb2dpblJlc3BvbnNlEikKBnRva2VucxgBIAEoCzIZLnBhbGFkaW4uaWFtLnYxLlRva2VuUGFpchIiCgR1c2VyGAIgASgLMhQucGFsYWRpbi5pYW0udjEuVXNlciJiChNSZWZyZXNoVG9rZW5SZXF1ZXN0EiUKDXJlZnJlc2hfdG9rZW4YASABKAlCDoABAbpICHIGEAEYgIAEEiQKEnJlcXVlc3RlZF9hdWRpZW5jZRgCIAEoCUIIukgFcgMY/wEiQQoUUmVmcmVzaFRva2VuUmVzcG9uc2USKQoGdG9rZW5zGAEgASgLMhkucGFsYWRpbi5pYW0udjEuVG9rZW5QYWlyIi4KDVJldm9rZVJlcXVlc3QSHQoFdG9rZW4YASABKAlCDoABAbpICHIGEAEYgIAEIhAKDlJldm9rZVJlc3BvbnNlIjMKDVdob0FtSVJlcXVlc3QSIgoQcm91dGVfcGFnZV90b2tlbhgBIAEoCUIIukgFcgMYgEAivwEKDldob0FtSVJlc3BvbnNlEiIKBHVzZXIYASABKAsyFC5wYWxhZGluLmlhbS52MS5Vc2VyEhAKCGF1ZGllbmNlGAIgASgJEhMKC3RlbmFudF9zbHVnGAMgASgJEi8KBnJvdXRlcxgEIAMoCzIfLnBhbGFkaW4uaWFtLnYxLkNvbGxlY3Rpb25Sb3V0ZRIYChByb3V0ZXNfdHJ1bmNhdGVkGAUgASgIEhcKD25leHRfcGFnZV90b2tlbhgGIAEoCSJuCg9Db2xsZWN0aW9uUm91dGUSEQoJY2Fub25pY2FsGAEgASgJEhMKC3RlbmFudF9wYXRoGAIgASgJEhIKCmJhcmVfYWxpYXMYAyABKAkSDwoHYmFja2VuZBgEIAEoCRIOCgZidWNrZXQYBSABKAkiYQoVQ2hhbmdlUGFzc3dvcmRSZXF1ZXN0EiMKDG9sZF9wYXNzd29yZBgBIAEoCUINgAEBukgHcgUQARiACBIjCgxuZXdfcGFzc3dvcmQYAiABKAlCDYABAbpIB3IFEAwYgAgiGAoWQ2hhbmdlUGFzc3dvcmRSZXNwb25zZSJlChdFeGNoYW5nZUF1ZGllbmNlUmVxdWVzdBIlCg1yZWZyZXNoX3Rva2VuGAEgASgJQg6AAQG6SAhyBhABGICABBIjCg90YXJnZXRfYXVkaWVuY2UYAiABKAlCCrpIB3IFEAEY/wEibAoYRXhjaGFuZ2VBdWRpZW5jZVJlc3BvbnNlEhkKDGFjY2Vzc190b2tlbhgBIAEoCUIDgAEBEiEKGWFjY2Vzc19leHBpcmVzX2luX3NlY29uZHMYAiABKAUSEgoKdG9rZW5fdHlwZRgDIAEoCSJIChhMaXN0TXlNZW1iZXJzaGlwc1JlcXVlc3QSLAoEcGFnZRgBIAEoCzIeLnBhbGFkaW4uY29tbW9uLnYxLlBhZ2VSZXF1ZXN0ImYKCk1lbWJlcnNoaXASEQoJdGVuYW50X2lkGAEgASgJEhMKC3RlbmFudF9zbHVnGAIgASgJEg0KBXJvbGVzGAMgAygJEhAKCGRpc2FibGVkGAQgASgIEg8KB2N1cnJlbnQYBSABKAgiewoZTGlzdE15TWVtYmVyc2hpcHNSZXNwb25zZRIvCgttZW1iZXJzaGlwcxgBIAMoCzIaLnBhbGFkaW4uaWFtLnYxLk1lbWJlcnNoaXASLQoEcGFnZRgCIAEoCzIfLnBhbGFkaW4uY29tbW9uLnYxLlBhZ2VSZXNwb25zZSJhChNTd2l0Y2hUZW5hbnRSZXF1ZXN0EiQKEHRhcmdldF90ZW5hbnRfaWQYASABKAlCCrpIB3IFEAEY/wESJAoScmVxdWVzdGVkX2F1ZGllbmNlGAIgASgJQgi6SAVyAxj/ASJlChRTd2l0Y2hUZW5hbnRSZXNwb25zZRIpCgZ0b2tlbnMYASABKAsyGS5wYWxhZGluLmlhbS52MS5Ub2tlblBhaXISIgoEdXNlchgCIAEoCzIULnBhbGFkaW4uaWFtLnYxLlVzZXIy3AUKC0F1dGhTZXJ2aWNlEkQKBUxvZ2luEhwucGFsYWRpbi5pYW0udjEuTG9naW5SZXF1ZXN0Gh0ucGFsYWRpbi5pYW0udjEuTG9naW5SZXNwb25zZRJZCgxSZWZyZXNoVG9rZW4SIy5wYWxhZGluLmlhbS52MS5SZWZyZXNoVG9rZW5SZXF1ZXN0GiQucGFsYWRpbi5pYW0udjEuUmVmcmVzaFRva2VuUmVzcG9uc2USTAoGUmV2b2tlEh0ucGFsYWRpbi5pYW0udjEuUmV2b2tlUmVxdWVzdBoeLnBhbGFkaW4uaWFtLnYxLlJldm9rZVJlc3BvbnNlIgOQAgISTAoGV2hvQW1JEh0ucGFsYWRpbi5pYW0udjEuV2hvQW1JUmVxdWVzdBoeLnBhbGFkaW4uaWFtLnYxLldob0FtSVJlc3BvbnNlIgOQAgESXwoOQ2hhbmdlUGFzc3dvcmQSJS5wYWxhZGluLmlhbS52MS5DaGFuZ2VQYXNzd29yZFJlcXVlc3QaJi5wYWxhZGluLmlhbS52MS5DaGFuZ2VQYXNzd29yZFJlc3BvbnNlEmUKEEV4Y2hhbmdlQXVkaWVuY2USJy5wYWxhZGluLmlhbS52MS5FeGNoYW5nZUF1ZGllbmNlUmVxdWVzdBooLnBhbGFkaW4uaWFtLnYxLkV4Y2hhbmdlQXVkaWVuY2VSZXNwb25zZRJtChFMaXN0TXlNZW1iZXJzaGlwcxIoLnBhbGFkaW4uaWFtLnYxLkxpc3RNeU1lbWJlcnNoaXBzUmVxdWVzdBopLnBhbGFkaW4uaWFtLnYxLkxpc3RNeU1lbWJlcnNoaXBzUmVzcG9uc2UiA5ACARJZCgxTd2l0Y2hUZW5hbnQSIy5wYWxhZGluLmlhbS52MS5Td2l0Y2hUZW5hbnRSZXF1ZXN0GiQucGFsYWRpbi5pYW0udjEuU3dpdGNoVGVuYW50UmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9vbGVnLXRrYWNodWsvcGFsYWRpbi9zZGsvZ28vZ2VuL3BhbGFkaW4vaWFtL3YxO3BhbGFkaW5pYW12MWIGcHJvdG8z",
+    "CiFwYWxhZGluL2lhbS92MS9hdXRoX3NlcnZpY2UucHJvdG8SDnBhbGFkaW4uaWFtLnYxIpcBCgxMb2dpblJlcXVlc3QSGwoHc3ViamVjdBgBIAEoCUIKukgHcgUQARiACBIdCghwYXNzd29yZBgCIAEoCUILgAEBukgFcgMYgAgSJQoNdXBzdHJlYW1fY29kZRgDIAEoCUIOGAGAAQG6SAZyBBiAgAQSJAoScmVxdWVzdGVkX2F1ZGllbmNlGAQgASgJQgi6SAVyAxj/ASJeCg1Mb2dpblJlc3BvbnNlEikKBnRva2VucxgBIAEoCzIZLnBhbGFkaW4uaWFtLnYxLlRva2VuUGFpchIiCgR1c2VyGAIgASgLMhQucGFsYWRpbi5pYW0udjEuVXNlciJiChNSZWZyZXNoVG9rZW5SZXF1ZXN0EiUKDXJlZnJlc2hfdG9rZW4YASABKAlCDoABAbpICHIGEAEYgIAEEiQKEnJlcXVlc3RlZF9hdWRpZW5jZRgCIAEoCUIIukgFcgMY/wEiQQoUUmVmcmVzaFRva2VuUmVzcG9uc2USKQoGdG9rZW5zGAEgASgLMhkucGFsYWRpbi5pYW0udjEuVG9rZW5QYWlyIi4KDVJldm9rZVJlcXVlc3QSHQoFdG9rZW4YASABKAlCDoABAbpICHIGEAEYgIAEIhAKDlJldm9rZVJlc3BvbnNlIjMKDVdob0FtSVJlcXVlc3QSIgoQcm91dGVfcGFnZV90b2tlbhgBIAEoCUIIukgFcgMYgEAivwEKDldob0FtSVJlc3BvbnNlEiIKBHVzZXIYASABKAsyFC5wYWxhZGluLmlhbS52MS5Vc2VyEhAKCGF1ZGllbmNlGAIgASgJEhMKC3RlbmFudF9zbHVnGAMgASgJEi8KBnJvdXRlcxgEIAMoCzIfLnBhbGFkaW4uaWFtLnYxLkNvbGxlY3Rpb25Sb3V0ZRIYChByb3V0ZXNfdHJ1bmNhdGVkGAUgASgIEhcKD25leHRfcGFnZV90b2tlbhgGIAEoCSJuCg9Db2xsZWN0aW9uUm91dGUSEQoJY2Fub25pY2FsGAEgASgJEhMKC3RlbmFudF9wYXRoGAIgASgJEhIKCmJhcmVfYWxpYXMYAyABKAkSDwoHYmFja2VuZBgEIAEoCRIOCgZidWNrZXQYBSABKAkiYQoVQ2hhbmdlUGFzc3dvcmRSZXF1ZXN0EiMKDG9sZF9wYXNzd29yZBgBIAEoCUINgAEBukgHcgUQARiACBIjCgxuZXdfcGFzc3dvcmQYAiABKAlCDYABAbpIB3IFEAwYgAgiGAoWQ2hhbmdlUGFzc3dvcmRSZXNwb25zZSJlChdFeGNoYW5nZUF1ZGllbmNlUmVxdWVzdBIlCg1yZWZyZXNoX3Rva2VuGAEgASgJQg6AAQG6SAhyBhABGICABBIjCg90YXJnZXRfYXVkaWVuY2UYAiABKAlCCrpIB3IFEAEY/wEibAoYRXhjaGFuZ2VBdWRpZW5jZVJlc3BvbnNlEhkKDGFjY2Vzc190b2tlbhgBIAEoCUIDgAEBEiEKGWFjY2Vzc19leHBpcmVzX2luX3NlY29uZHMYAiABKAUSEgoKdG9rZW5fdHlwZRgDIAEoCSJIChhMaXN0TXlNZW1iZXJzaGlwc1JlcXVlc3QSLAoEcGFnZRgBIAEoCzIeLnBhbGFkaW4uY29tbW9uLnYxLlBhZ2VSZXF1ZXN0ImYKCk1lbWJlcnNoaXASEQoJdGVuYW50X2lkGAEgASgJEhMKC3RlbmFudF9zbHVnGAIgASgJEg0KBXJvbGVzGAMgAygJEhAKCGRpc2FibGVkGAQgASgIEg8KB2N1cnJlbnQYBSABKAgiewoZTGlzdE15TWVtYmVyc2hpcHNSZXNwb25zZRIvCgttZW1iZXJzaGlwcxgBIAMoCzIaLnBhbGFkaW4uaWFtLnYxLk1lbWJlcnNoaXASLQoEcGFnZRgCIAEoCzIfLnBhbGFkaW4uY29tbW9uLnYxLlBhZ2VSZXNwb25zZSKCAQoTU3dpdGNoVGVuYW50UmVxdWVzdBIkChB0YXJnZXRfdGVuYW50X2lkGAEgASgJQgq6SAdyBRABGP8BEiQKEnJlcXVlc3RlZF9hdWRpZW5jZRgCIAEoCUIIukgFcgMY/wESHwoIcGFzc3dvcmQYAyABKAlCDYABAbpIB3IFEAEYgAgiZQoUU3dpdGNoVGVuYW50UmVzcG9uc2USKQoGdG9rZW5zGAEgASgLMhkucGFsYWRpbi5pYW0udjEuVG9rZW5QYWlyEiIKBHVzZXIYAiABKAsyFC5wYWxhZGluLmlhbS52MS5Vc2VyMtwFCgtBdXRoU2VydmljZRJECgVMb2dpbhIcLnBhbGFkaW4uaWFtLnYxLkxvZ2luUmVxdWVzdBodLnBhbGFkaW4uaWFtLnYxLkxvZ2luUmVzcG9uc2USWQoMUmVmcmVzaFRva2VuEiMucGFsYWRpbi5pYW0udjEuUmVmcmVzaFRva2VuUmVxdWVzdBokLnBhbGFkaW4uaWFtLnYxLlJlZnJlc2hUb2tlblJlc3BvbnNlEkwKBlJldm9rZRIdLnBhbGFkaW4uaWFtLnYxLlJldm9rZVJlcXVlc3QaHi5wYWxhZGluLmlhbS52MS5SZXZva2VSZXNwb25zZSIDkAICEkwKBldob0FtSRIdLnBhbGFkaW4uaWFtLnYxLldob0FtSVJlcXVlc3QaHi5wYWxhZGluLmlhbS52MS5XaG9BbUlSZXNwb25zZSIDkAIBEl8KDkNoYW5nZVBhc3N3b3JkEiUucGFsYWRpbi5pYW0udjEuQ2hhbmdlUGFzc3dvcmRSZXF1ZXN0GiYucGFsYWRpbi5pYW0udjEuQ2hhbmdlUGFzc3dvcmRSZXNwb25zZRJlChBFeGNoYW5nZUF1ZGllbmNlEicucGFsYWRpbi5pYW0udjEuRXhjaGFuZ2VBdWRpZW5jZVJlcXVlc3QaKC5wYWxhZGluLmlhbS52MS5FeGNoYW5nZUF1ZGllbmNlUmVzcG9uc2USbQoRTGlzdE15TWVtYmVyc2hpcHMSKC5wYWxhZGluLmlhbS52MS5MaXN0TXlNZW1iZXJzaGlwc1JlcXVlc3QaKS5wYWxhZGluLmlhbS52MS5MaXN0TXlNZW1iZXJzaGlwc1Jlc3BvbnNlIgOQAgESWQoMU3dpdGNoVGVuYW50EiMucGFsYWRpbi5pYW0udjEuU3dpdGNoVGVuYW50UmVxdWVzdBokLnBhbGFkaW4uaWFtLnYxLlN3aXRjaFRlbmFudFJlc3BvbnNlQkhaRmdpdGh1Yi5jb20vb2xlZy10a2FjaHVrL3BhbGFkaW4vc2RrL2dvL2dlbi9wYWxhZGluL2lhbS92MTtwYWxhZGluaWFtdjFiBnByb3RvMw",
     [
       file_buf_validate_validate,
       file_paladin_common_v1_pagination,
@@ -466,15 +466,16 @@ export type Membership = Message<"paladin.iam.v1.Membership"> & {
   tenantSlug: string;
 
   /**
-   * Roles the caller holds in THIS tenant (per-membership, not global).
+   * Roles the caller holds in THIS tenant (per-membership, not global). Set
+   * for the current tenant only.
    *
    * @generated from field: repeated string roles = 3;
    */
   roles: string[];
 
   /**
-   * The user row for this tenant is disabled — the caller cannot switch into
-   * it, but it's surfaced so the UI can show why.
+   * The user row for this tenant is disabled. Set for the current tenant only;
+   * a switch into another tells the holder of its password.
    *
    * @generated from field: bool disabled = 4;
    */
@@ -530,7 +531,7 @@ export type SwitchTenantRequest =
   Message<"paladin.iam.v1.SwitchTenantRequest"> & {
     /**
      * The tenant to switch into. The caller MUST have a (non-disabled) user row
-     * there or the call is PermissionDenied.
+     * there or the call is PermissionDenied, as it is for a wrong password.
      *
      * @generated from field: string target_tenant_id = 1;
      */
@@ -543,6 +544,14 @@ export type SwitchTenantRequest =
      * @generated from field: string requested_audience = 2;
      */
     requestedAudience: string;
+
+    /**
+     * The password of the caller's user in the target tenant, which may differ
+     * from the one the caller signed in with.
+     *
+     * @generated from field: string password = 3;
+     */
+    password: string;
   };
 
 /**
@@ -658,7 +667,9 @@ export const AuthService: GenService<{
    * ListMyMemberships returns every tenant the caller's subject belongs to.
    * Under the 1:1-per-tenant user model a "membership" is a users row, so a
    * subject registered in tenants A and B has two memberships with independent
-   * roles. Used by the SPA to render the tenant switcher.
+   * roles. Used by the SPA to render the tenant switcher. A subject is only a
+   * name each tenant gives its users, so of every tenant but the current one
+   * the answer says no more than that the subject exists there.
    *
    * @generated from rpc paladin.iam.v1.AuthService.ListMyMemberships
    */
@@ -669,9 +680,10 @@ export const AuthService: GenService<{
   };
   /**
    * SwitchTenant mints a fresh access+refresh pair scoped to a DIFFERENT
-   * tenant the caller is already a member of — no password re-check (the
-   * caller already proved identity, and could log in to the target directly,
-   * so switching grants no new authority). A new refresh family is started.
+   * tenant the caller is already a member of. It takes the password of the
+   * caller's user there: the same subject in two tenants does not say the two
+   * users are one person. A new refresh family is started. Throttled as Login
+   * is.
    *
    * @generated from rpc paladin.iam.v1.AuthService.SwitchTenant
    */

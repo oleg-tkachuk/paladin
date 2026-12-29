@@ -194,7 +194,7 @@ func ProvideAuthHandler(repos Repos, iss *issuer.Issuer, dec *auth.RefreshDecode
 }
 
 func ProvideUserHandler(repos Repos, pe *policy.Engine) *userh.Handler {
-	return userh.NewHandler(repos.IAMUser, pe).WithOAuthGrants(repos.IAMOAuthGrant)
+	return userh.NewHandler(repos.IAMUser, pe).WithOAuthGrants(repos.IAMOAuthGrant).WithRefreshRevoker(repos.IAMRefresh)
 }
 
 // tenantSlugLookup adapts the tenant.Repository to the Slug-resolver shape

@@ -9,14 +9,17 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"strings"
 	"sync"
+	"time"
 
 	amqp "github.com/rabbitmq/amqp091-go"
 	"go.uber.org/zap"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/admindomain"
 	"github.com/oleg-tkachuk/paladin/backend/internal/logfield"
+	"github.com/oleg-tkachuk/paladin/backend/internal/netguard"
 )
 
 // rabbitPublisher is the publish seam the RabbitMQ sink depends on. The
@@ -93,6 +96,29 @@ type RabbitMQConnPool struct {
 	// newPub dials url (with the optional TLS config for AMQPS client
 	// certs / private CAs) → publisher. Overridable in tests.
 	newPub func(url string, tlsCfg *tls.Config) (rabbitPublisher, error)
+	guard  *netguard.Guard
+}
+
+// WithGuard confines the brokers the pool dials.
+func (p *RabbitMQConnPool) WithGuard(g *netguard.Guard) *RabbitMQConnPool {
+	p.guard = g
+	return p
+}
+
+// rabbitDialTimeout bounds the dial, and then the TLS and AMQP handshakes:
+// the client clears the deadline once the connection is open.
+const rabbitDialTimeout = 30 * time.Second
+
+func (p *RabbitMQConnPool) dial(network, address string) (net.Conn, error) {
+	conn, err := p.guard.Dialer(rabbitDialTimeout)(context.Background(), network, address)
+	if err != nil {
+		return nil, err
+	}
+	if err := conn.SetDeadline(time.Now().Add(rabbitDialTimeout)); err != nil {
+		_ = conn.Close()
+		return nil, err
+	}
+	return conn, nil
 }
 
 // pooledRabbitPub keeps the human-readable URL next to the publisher so
@@ -105,27 +131,24 @@ type pooledRabbitPub struct {
 // NewRabbitMQConnPool returns an empty pool whose connections dial on first
 // use per URL.
 func NewRabbitMQConnPool(log *zap.Logger) *RabbitMQConnPool {
-	return &RabbitMQConnPool{
+	p := &RabbitMQConnPool{
 		pubs:   map[string]pooledRabbitPub{},
 		failed: map[string]BrokerConn{},
 		log:    log,
-		newPub: func(url string, tlsCfg *tls.Config) (rabbitPublisher, error) {
-			var (
-				conn *amqp.Connection
-				err  error
-			)
-			if tlsCfg != nil {
-				conn, err = amqp.DialTLS(url, tlsCfg)
-			} else {
-				// amqp.Dial handles both amqp:// and system-root amqps://.
-				conn, err = amqp.Dial(url)
-			}
-			if err != nil {
-				return nil, fmt.Errorf("dial: %w", err)
-			}
-			return &amqpPublisher{conn: conn}, nil
-		},
 	}
+	p.newPub = func(url string, tlsCfg *tls.Config) (rabbitPublisher, error) {
+		// A nil tlsCfg serves both amqp:// and system-root amqps://.
+		conn, err := amqp.DialConfig(url, amqp.Config{
+			TLSClientConfig: tlsCfg,
+			Locale:          "en_US",
+			Dial:            p.dial,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("dial: %w", err)
+		}
+		return &amqpPublisher{conn: conn}, nil
+	}
+	return p
 }
 
 // get returns the cached publisher for `key` (URL + TLS material — see
@@ -292,7 +315,7 @@ func (d *Dispatcher) deliverRabbitMQ(ctx context.Context, sub admindomain.EventS
 	// so the key covers the resolved material and a rotated Secret dials
 	// fresh.
 	for _, f := range []*string{&cfg.URL, &cfg.TLSClientCert, &cfg.TLSClientKey, &cfg.TLSCACert} {
-		v, rerr := d.resolveSinkValue(ctx, *f)
+		v, rerr := d.resolveSinkValue(ctx, sub.TenantID, *f)
 		if rerr != nil {
 			return 0, fmt.Errorf("rabbitmq sink: %w", rerr)
 		}

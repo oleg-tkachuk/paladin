@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/httppaths"
+	"github.com/oleg-tkachuk/paladin/backend/internal/netguard"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/pgerr"
 
 	"google.golang.org/protobuf/reflect/protoregistry"
@@ -16,6 +17,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/oleg-tkachuk/limes/meter"
+
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/apitokenh"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/billingh"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/capabilityh"
@@ -89,12 +91,17 @@ func AssembleAdminMux(ctx context.Context, deps *SharedDeps, meta BuildMeta) (*h
 	// use, so an admin pod that never runs a Test for a given kind pays
 	// nothing. (The dispatcher pod closes these on shutdown; the admin
 	// pod relies on process exit — same as the NATS pool always has.)
+	sinkGuard, err := netguard.New(cfg.Dispatcher.Sinks.AllowedNetworks)
+	if err != nil {
+		return nil, nil, fmt.Errorf("dispatcher.sinks.allowed_networks: %w", err)
+	}
 	dispatcher := &worker.Dispatcher{
+		HTTPClient:  sinkGuard.HTTPClient(worker.HTTPSinkTimeout),
 		Store:       worker.NewRepoSubscriptionStore(repos.EventSub),
-		NATS:        worker.NewNatsConnPool(l.Named("nats-pool")),
+		NATS:        worker.NewNatsConnPool(l.Named("nats-pool")).WithGuard(sinkGuard),
 		SQS:         worker.NewSQSClientPool(l.Named("sqs-pool")),
-		RabbitMQ:    worker.NewRabbitMQConnPool(l.Named("rabbitmq-pool")),
-		Kafka:       worker.NewKafkaWriterPool(l.Named("kafka-pool")),
+		RabbitMQ:    worker.NewRabbitMQConnPool(l.Named("rabbitmq-pool")).WithGuard(sinkGuard),
+		Kafka:       worker.NewKafkaWriterPool(l.Named("kafka-pool")).WithGuard(sinkGuard),
 		Sinks:       cfg.Dispatcher.Sinks,
 		Secrets:     NewSinkSecretResolver(l.Named("sink-secrets"), cfg.RuntimeSecrets.Namespace),
 		Logger:      l.Named("event-dispatcher"),

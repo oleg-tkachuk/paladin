@@ -659,6 +659,7 @@ func assembleIAMMux(ctx context.Context, deps *SharedDeps, meta BuildMeta, share
 			WithAuthorizer(polEngine).
 			WithAudit(repos.Audit).
 			WithSkipConsent(skipConsent).
+			WithLoginLimits(cfg.Auth.LoginRateLimitPerSubjectPerMinute, cfg.Auth.LoginRateLimitPerIPPerMinute).
 			WithMCPResource(cfg.MCP.OAuth.ResourceURL)
 		// RFC 8693 exchange for the MCP server (ADR-0041): only when a seed
 		// client may call it. It trades a paladin-mcp token for the capability

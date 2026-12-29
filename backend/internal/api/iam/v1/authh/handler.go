@@ -558,6 +558,10 @@ func (h *Handler) WhoAmI(ctx context.Context, routePageToken string) (*WhoAmIOut
 // 1:1-per-tenant user model a membership == a `users` row, so roles are
 // per-membership (the caller can be platform.admin in one tenant and a plain
 // user in another).
+//
+// Roles and Disabled are filled for the current tenant alone. A subject is
+// only a name each tenant's admin gives out, so the other rows may be somebody
+// else's until SwitchTenant sees their password.
 type Membership struct {
 	TenantID   uuid.UUID
 	TenantSlug string
@@ -603,13 +607,11 @@ func (h *Handler) ListMyMemberships(ctx context.Context, in ListMembershipsInput
 		if h.tenantSlug != nil && m.TenantID != uuid.Nil() {
 			slug, _ = h.tenantSlug(ctx, m.TenantID)
 		}
-		out = append(out, Membership{
-			TenantID:   m.TenantID,
-			TenantSlug: slug,
-			Roles:      m.Roles,
-			Disabled:   m.Disabled,
-			Current:    m.TenantID == cur.TenantID,
-		})
+		row := Membership{TenantID: m.TenantID, TenantSlug: slug}
+		if m.TenantID == cur.TenantID {
+			row.Current, row.Roles, row.Disabled = true, m.Roles, m.Disabled
+		}
+		out = append(out, row)
 	}
 	return out, next, nil
 }
@@ -636,15 +638,29 @@ type SwitchTenantOutput struct {
 	Audience string
 }
 
-// SwitchTenant mints a fresh access+refresh pair scoped to targetTenantID,
-// provided the caller's subject has a non-disabled user row there. No password
-// re-check: the caller already proved identity via their access token and could
-// log in to the target tenant directly, so switching escalates nothing. A new
-// refresh family is started (this is a distinct session), so revoking the old
-// tenant's session does not touch the new one.
-func (h *Handler) SwitchTenant(ctx context.Context, targetTenantID uuid.UUID, requestedAudience string) (*SwitchTenantOutput, error) {
+// SwitchTenantInput names the tenant to switch into and proves the caller is
+// its user.
+type SwitchTenantInput struct {
+	TargetTenantID uuid.UUID
+	// Password is the target row's, which may differ from the one the caller
+	// signed in with.
+	Password          string
+	RequestedAudience string
+}
+
+// SwitchTenant mints a fresh access+refresh pair scoped to the target tenant,
+// provided the caller's subject has a non-disabled user row there and the
+// caller holds that row's password. The subject alone proves nothing: each
+// tenant's admin names its users, so anyone could be given another tenant's
+// subject. A new refresh family is started (this is a distinct session), so
+// revoking the old tenant's session does not touch the new one.
+func (h *Handler) SwitchTenant(ctx context.Context, in SwitchTenantInput) (*SwitchTenantOutput, error) {
+	targetTenantID, requestedAudience := in.TargetTenantID, in.RequestedAudience
 	if targetTenantID == uuid.Nil() {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "target tenant required")
+	}
+	if in.Password == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "the target tenant's password is required")
 	}
 	cur, err := h.callerUser(ctx)
 	if err != nil {
@@ -658,26 +674,25 @@ func (h *Handler) SwitchTenant(ctx context.Context, targetTenantID uuid.UUID, re
 	// a membership that plainly existed). Asking about the ONE tenant in
 	// question cannot regress that way, and does not depend on the listing
 	// staying unbounded.
-	var target *authstore.User
+	//
 	// The whole point of a switch is to read a row in a DIFFERENT tenant than
 	// the session's. WithActingTenant scopes the connection to the target for
 	// this read, which is tighter than a cross-tenant widening: it sees that
 	// tenant and no other.
-	found, err := h.users.GetBySubject(
+	target, err := h.users.GetBySubject(
 		auth.WithActingTenant(ctx, targetTenantID), targetTenantID, cur.Subject)
-	switch {
-	case err == nil:
-		target = &found
-	case errors.Is(err, authstore.ErrNotFound):
-		// leave target nil — handled by the generic refusal below
-	default:
+	if err != nil && !errors.Is(err, authstore.ErrNotFound) {
 		return nil, internalErr(ctx, "switch tenant", err)
 	}
-	// Same generic phrasing whether the tenant exists or the caller just isn't
-	// a member — don't leak tenant existence.
-	if target == nil {
+	// One answer whether the tenant does not exist, the caller has no row there
+	// or the password is wrong: a missing row has no hash, and matches nothing.
+	// PermissionDenied, not Unauthenticated: the caller's own session is good.
+	if err != nil {
+		target = authstore.User{}
+	}
+	if auth.CheckPassword(target.PasswordHash, in.Password) != nil {
 		return nil, connect.NewError(connect.CodePermissionDenied,
-			"not a member of the target tenant")
+			"not a member of the target tenant, or the password for it is wrong")
 	}
 	if target.Disabled {
 		return nil, connect.NewError(connect.CodePermissionDenied,
@@ -685,11 +700,11 @@ func (h *Handler) SwitchTenant(ctx context.Context, targetTenantID uuid.UUID, re
 	}
 
 	audience := switchAudience(requestedAudience, p.Audience)
-	if err := h.assertAudienceAllowed(*target, audience); err != nil {
+	if err := h.assertAudienceAllowed(target, audience); err != nil {
 		return nil, err
 	}
 
-	access, refresh, accessExp, refreshExp, err := h.mintPair(ctx, *target, audience, uuid.Nil(), uuid.Nil())
+	access, refresh, accessExp, refreshExp, err := h.mintPair(ctx, target, audience, uuid.Nil(), uuid.Nil())
 	if err != nil {
 		return nil, internalErr(ctx, "switch tenant", err)
 	}
@@ -701,10 +716,10 @@ func (h *Handler) SwitchTenant(ctx context.Context, targetTenantID uuid.UUID, re
 		logger.FromContext(ctx).Warn("last_login_at not stamped on tenant switch",
 			zap.String("user_id", target.UserID.String()), zap.Error(err))
 	}
-	h.auditTenantSwitch(ctx, cur, *target)
+	h.auditTenantSwitch(ctx, cur, target)
 
 	return &SwitchTenantOutput{
-		User:             *target,
+		User:             target,
 		AccessToken:      access,
 		RefreshToken:     refresh,
 		AccessExpiresAt:  accessExp,
@@ -853,10 +868,8 @@ func (h *Handler) resolveLoginUser(ctx context.Context, in LoginInput) (authstor
 	}
 	switch len(matches) {
 	case 0:
-		return authstore.User{}, connect.NewError(connect.CodeUnauthenticated, "invalid credentials")
+		return checkLoginRow(authstore.User{}, in.Password)
 	case 1:
-		// Single membership keeps the precise error taxonomy (disabled /
-		// federated) — nothing to disambiguate, so nothing leaks.
 		return checkLoginRow(matches[0], in.Password)
 	}
 	best := bestLoginMatch(matches, in.Password)
@@ -872,7 +885,7 @@ func (h *Handler) resolveLoginUser(ctx context.Context, in LoginInput) (authstor
 func (h *Handler) loginInTenant(ctx context.Context, in LoginInput) (authstore.User, error) {
 	u, err := h.users.GetBySubject(ctx, in.TenantHint, in.Subject)
 	if errors.Is(err, authstore.ErrNotFound) {
-		return authstore.User{}, connect.NewError(connect.CodeUnauthenticated, "invalid credentials")
+		return checkLoginRow(authstore.User{}, in.Password)
 	}
 	if err != nil {
 		return authstore.User{}, internalErr(ctx, "resolve login user", err)
@@ -905,18 +918,16 @@ func usedMoreRecently(a, b authstore.User) bool {
 	return a.LastLoginAt != nil && (b.LastLoginAt == nil || a.LastLoginAt.After(*b.LastLoginAt))
 }
 
-// checkLoginRow applies the single-row login checks: disabled, federated
-// (no local password), and the bcrypt comparison itself.
+// checkLoginRow checks password against u, the zero User when the login named
+// nobody. The password comes first and every failure of it answers alike: no
+// such user, a user without a password and a wrong password. That the user is
+// disabled is said only to whoever holds the password.
 func checkLoginRow(u authstore.User, password string) (authstore.User, error) {
-	if u.Disabled {
-		return authstore.User{}, connect.NewError(connect.CodePermissionDenied, "user disabled")
-	}
-	if len(u.PasswordHash) == 0 {
-		return authstore.User{}, rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition,
-			"user has no password (federated)"), commonv1.ErrorReason_ERROR_REASON_FAILED_PRECONDITION)
-	}
 	if err := auth.CheckPassword(u.PasswordHash, password); err != nil {
 		return authstore.User{}, connect.NewError(connect.CodeUnauthenticated, "invalid credentials")
+	}
+	if u.Disabled {
+		return authstore.User{}, connect.NewError(connect.CodePermissionDenied, "user disabled")
 	}
 	return u, nil
 }

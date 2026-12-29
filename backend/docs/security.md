@@ -150,6 +150,18 @@ instead. An inline value and its `*_secret` reference (`password` /
 `password_secret`, and the webhook's inline vs ref) are mutually exclusive —
 setting both is a startup error.
 
+### Secrets event sinks name
+
+A tenant writes its own sink config, so a `k8s:` reference in it is held to
+`runtime_secrets.namespace` when that is set, and to the Secrets the operator
+assigned to that tenant by the annotation `paladin.io/sink-tenants` (tenant
+ids, separated by commas). A Secret without the annotation serves no sink; a
+refused reference and a missing one get the same answer.
+
+For the same reason a delivery dials only public addresses and the networks in
+`dispatcher.sinks.allowed_networks` (`internal/netguard`), checked on the
+resolved address as the connection is made.
+
 ### SealedSecrets (kubeseal) runbook
 
 For prod-class clusters keep no key material inline in Helm values. Seal each

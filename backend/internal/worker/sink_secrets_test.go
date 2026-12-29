@@ -28,12 +28,16 @@ type fakeSinkSecrets struct {
 	values map[string]string // "ns/name/key" (ns may be "") → value
 	calls  atomic.Int64
 	err    error
+	owner  *uuid.UUID // the one tenant served; nil serves all
 }
 
-func (f *fakeSinkSecrets) ResolveSinkSecret(_ context.Context, ns, name, key string) (string, error) {
+func (f *fakeSinkSecrets) ResolveSinkSecret(_ context.Context, tenantID uuid.UUID, ns, name, key string) (string, error) {
 	f.calls.Add(1)
 	if f.err != nil {
 		return "", f.err
+	}
+	if f.owner != nil && *f.owner != tenantID {
+		return "", errors.New("not assigned")
 	}
 	v, ok := f.values[ns+"/"+name+"/"+key]
 	if !ok {
@@ -78,7 +82,7 @@ func TestResolveSinkValue_PassthroughAndRefs(t *testing.T) {
 	d := &Dispatcher{Secrets: secrets}
 
 	// Non-ref values pass through untouched, resolver never called.
-	got, err := d.resolveSinkValue(context.Background(), "inline-value")
+	got, err := d.resolveSinkValue(context.Background(), uuid.Nil(), "inline-value")
 	if err != nil || got != "inline-value" {
 		t.Fatalf("passthrough = (%q, %v)", got, err)
 	}
@@ -88,7 +92,7 @@ func TestResolveSinkValue_PassthroughAndRefs(t *testing.T) {
 
 	// Ref resolves; repeat serves from the TTL cache (one backend call).
 	for i := 0; i < 3; i++ {
-		got, err = d.resolveSinkValue(context.Background(), "k8s:hmac/secret")
+		got, err = d.resolveSinkValue(context.Background(), uuid.Nil(), "k8s:hmac/secret")
 		if err != nil || got != "s3cr3t" {
 			t.Fatalf("resolve #%d = (%q, %v)", i, got, err)
 		}
@@ -100,7 +104,7 @@ func TestResolveSinkValue_PassthroughAndRefs(t *testing.T) {
 
 func TestResolveSinkValue_NoResolverIsHardError(t *testing.T) {
 	d := &Dispatcher{} // Secrets nil
-	_, err := d.resolveSinkValue(context.Background(), "k8s:hmac/secret")
+	_, err := d.resolveSinkValue(context.Background(), uuid.Nil(), "k8s:hmac/secret")
 	if err == nil || !strings.Contains(err.Error(), "no secret resolver") {
 		t.Errorf("err = %v, want the no-resolver hard error", err)
 	}
@@ -193,7 +197,7 @@ func TestResolveSinkValue_ConcurrentFirstUse(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, _ = d.resolveSinkValue(context.Background(), "k8s:h/k")
+			_, _ = d.resolveSinkValue(context.Background(), uuid.Nil(), "k8s:h/k")
 		}()
 	}
 	wg.Wait()
@@ -214,7 +218,7 @@ func TestResolveSinkValue_ErrorsQuoteNoFieldValue(t *testing.T) {
 		"unresolved":    {&Dispatcher{Secrets: &fakeSinkSecrets{values: map[string]string{}}}, missing, errSinkSecretUnresolved},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := tc.d.resolveSinkValue(context.Background(), tc.value)
+			_, err := tc.d.resolveSinkValue(context.Background(), uuid.Nil(), tc.value)
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("err = %v, want %v", err, tc.want)
 			}
@@ -225,5 +229,18 @@ func TestResolveSinkValue_ErrorsQuoteNoFieldValue(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A value cached for the tenant it belongs to is not served to another that
+// names the same ref.
+func TestResolveSinkValue_CacheKeepsTenantsApart(t *testing.T) {
+	owner, other := uuid.New(), uuid.New()
+	d := &Dispatcher{Secrets: &fakeSinkSecrets{values: map[string]string{"/h/k": "v"}, owner: &owner}}
+	if got, err := d.resolveSinkValue(context.Background(), owner, "k8s:h/k"); err != nil || got != "v" {
+		t.Fatalf("owner = (%q, %v)", got, err)
+	}
+	if got, err := d.resolveSinkValue(context.Background(), other, "k8s:h/k"); !errors.Is(err, errSinkSecretUnresolved) {
+		t.Fatalf("another tenant = (%q, %v), want unresolved", got, err)
 	}
 }

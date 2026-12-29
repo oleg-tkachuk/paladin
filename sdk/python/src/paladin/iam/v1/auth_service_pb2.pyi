@@ -148,12 +148,14 @@ class ListMyMembershipsResponse(_message.Message):
     def __init__(self, memberships: _Optional[_Iterable[_Union[Membership, _Mapping]]] = ..., page: _Optional[_Union[_pagination_pb2.PageResponse, _Mapping]] = ...) -> None: ...
 
 class SwitchTenantRequest(_message.Message):
-    __slots__ = ("target_tenant_id", "requested_audience")
+    __slots__ = ("target_tenant_id", "requested_audience", "password")
     TARGET_TENANT_ID_FIELD_NUMBER: _ClassVar[int]
     REQUESTED_AUDIENCE_FIELD_NUMBER: _ClassVar[int]
+    PASSWORD_FIELD_NUMBER: _ClassVar[int]
     target_tenant_id: str
     requested_audience: str
-    def __init__(self, target_tenant_id: _Optional[str] = ..., requested_audience: _Optional[str] = ...) -> None: ...
+    password: str
+    def __init__(self, target_tenant_id: _Optional[str] = ..., requested_audience: _Optional[str] = ..., password: _Optional[str] = ...) -> None: ...
 
 class SwitchTenantResponse(_message.Message):
     __slots__ = ("tokens", "user")

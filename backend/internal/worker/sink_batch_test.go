@@ -195,7 +195,7 @@ func TestNATSGroupTarget(t *testing.T) {
 	kb, okb := natsGroupTarget(natsBatchSub(t, "nats://s:4222", "sub.b"))
 	kc, _ := natsGroupTarget(natsBatchSub(t, "nats://other:4222", "sub.a"))
 	if !oka || !okb || ka != kb {
-		t.Errorf("same (url,creds) must share a group regardless of subject: %q / %q", ka, kb)
+		t.Errorf("same (url,creds) must share a group regardless of subject: %v / %v", ka, kb)
 	}
 	if ka == kc {
 		t.Error("different url must not share a group")

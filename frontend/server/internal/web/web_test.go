@@ -176,10 +176,11 @@ func TestBanner(t *testing.T) {
 
 func TestRelay(t *testing.T) {
 	const form = "login=admin&password=secret&client_id=agent"
-	var got struct{ body, contentType, path string }
+	var got struct{ body, contentType, path, forwarded string }
 	iam := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		got.body, got.contentType, got.path = string(b), r.Header.Get("Content-Type"), r.URL.Path
+		got.forwarded = r.Header.Get("X-Forwarded-For")
 		w.Header().Set("Location", "desktop-agent://callback?code=abc")
 		w.Header().Set("Set-Cookie", "leak=1")
 		w.WriteHeader(http.StatusFound)
@@ -195,8 +196,14 @@ func TestRelay(t *testing.T) {
 	assert.Equal(t, "desktop-agent://callback?code=abc", rec.Header().Get("Location"))
 	assert.Empty(t, rec.Header().Get("Set-Cookie"), "only the named headers pass")
 
+	assert.Equal(t, "192.0.2.1", got.forwarded, "the AS limits sign-ins by the browser's address")
+	proxied := httptest.NewRequest(http.MethodPost, f.names.AuthorizePath, strings.NewReader(form))
+	proxied.Header.Set("X-Forwarded-For", "198.51.100.7")
+	f.do(proxied)
+	assert.Equal(t, "198.51.100.7", got.forwarded, "a chain a proxy began is passed on")
+
 	relayed := f.logs.FilterMessage("consent form relayed").AllUntimed()
-	require.Len(t, relayed, 1)
+	require.Len(t, relayed, 2)
 	assert.Equal(t, int64(http.StatusFound), relayed[0].ContextMap()["status"])
 	for _, e := range f.logs.AllUntimed() {
 		for _, v := range e.ContextMap() {

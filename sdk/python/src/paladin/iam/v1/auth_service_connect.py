@@ -95,16 +95,19 @@ class AuthService(Protocol):
         ListMyMemberships returns every tenant the caller's subject belongs to.
         Under the 1:1-per-tenant user model a "membership" is a users row, so a
         subject registered in tenants A and B has two memberships with independent
-        roles. Used by the SPA to render the tenant switcher.
+        roles. Used by the SPA to render the tenant switcher. A subject is only a
+        name each tenant gives its users, so of every tenant but the current one
+        the answer says no more than that the subject exists there.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
     async def switch_tenant(self, request: SwitchTenantRequest, ctx: RequestContext[SwitchTenantRequest, SwitchTenantResponse], /) -> SwitchTenantResponse:
         """
         SwitchTenant mints a fresh access+refresh pair scoped to a DIFFERENT
-        tenant the caller is already a member of — no password re-check (the
-        caller already proved identity, and could log in to the target directly,
-        so switching grants no new authority). A new refresh family is started.
+        tenant the caller is already a member of. It takes the password of the
+        caller's user there: the same subject in two tenants does not say the two
+        users are one person. A new refresh family is started. Throttled as Login
+        is.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -424,7 +427,9 @@ class AuthServiceClient(ConnectClient):
         ListMyMemberships returns every tenant the caller's subject belongs to.
         Under the 1:1-per-tenant user model a "membership" is a users row, so a
         subject registered in tenants A and B has two memberships with independent
-        roles. Used by the SPA to render the tenant switcher.
+        roles. Used by the SPA to render the tenant switcher. A subject is only a
+        name each tenant gives its users, so of every tenant but the current one
+        the answer says no more than that the subject exists there.
         """
         return await self.execute_unary(
             request=request,
@@ -449,9 +454,10 @@ class AuthServiceClient(ConnectClient):
     ) -> SwitchTenantResponse:
         """
         SwitchTenant mints a fresh access+refresh pair scoped to a DIFFERENT
-        tenant the caller is already a member of — no password re-check (the
-        caller already proved identity, and could log in to the target directly,
-        so switching grants no new authority). A new refresh family is started.
+        tenant the caller is already a member of. It takes the password of the
+        caller's user there: the same subject in two tenants does not say the two
+        users are one person. A new refresh family is started. Throttled as Login
+        is.
         """
         return await self.execute_unary(
             request=request,
@@ -523,16 +529,19 @@ class AuthServiceSync(Protocol):
         ListMyMemberships returns every tenant the caller's subject belongs to.
         Under the 1:1-per-tenant user model a "membership" is a users row, so a
         subject registered in tenants A and B has two memberships with independent
-        roles. Used by the SPA to render the tenant switcher.
+        roles. Used by the SPA to render the tenant switcher. A subject is only a
+        name each tenant gives its users, so of every tenant but the current one
+        the answer says no more than that the subject exists there.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
     def switch_tenant(self, request: SwitchTenantRequest, ctx: RequestContext[SwitchTenantRequest, SwitchTenantResponse], /) -> SwitchTenantResponse:
         """
         SwitchTenant mints a fresh access+refresh pair scoped to a DIFFERENT
-        tenant the caller is already a member of — no password re-check (the
-        caller already proved identity, and could log in to the target directly,
-        so switching grants no new authority). A new refresh family is started.
+        tenant the caller is already a member of. It takes the password of the
+        caller's user there: the same subject in two tenants does not say the two
+        users are one person. A new refresh family is started. Throttled as Login
+        is.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -846,7 +855,9 @@ class AuthServiceClientSync(ConnectClientSync):
         ListMyMemberships returns every tenant the caller's subject belongs to.
         Under the 1:1-per-tenant user model a "membership" is a users row, so a
         subject registered in tenants A and B has two memberships with independent
-        roles. Used by the SPA to render the tenant switcher.
+        roles. Used by the SPA to render the tenant switcher. A subject is only a
+        name each tenant gives its users, so of every tenant but the current one
+        the answer says no more than that the subject exists there.
         """
         return self.execute_unary(
             request=request,
@@ -871,9 +882,10 @@ class AuthServiceClientSync(ConnectClientSync):
     ) -> SwitchTenantResponse:
         """
         SwitchTenant mints a fresh access+refresh pair scoped to a DIFFERENT
-        tenant the caller is already a member of — no password re-check (the
-        caller already proved identity, and could log in to the target directly,
-        so switching grants no new authority). A new refresh family is started.
+        tenant the caller is already a member of. It takes the password of the
+        caller's user there: the same subject in two tenants does not say the two
+        users are one person. A new refresh family is started. Throttled as Login
+        is.
         """
         return self.execute_unary(
             request=request,

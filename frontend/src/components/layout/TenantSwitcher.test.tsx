@@ -41,6 +41,8 @@ import {
   TenantSwitcher,
 } from "./TenantSwitcher";
 
+const PASSWORD_LABEL = /Password in this tenant/;
+
 const membership = (tenantId: string, tenantSlug: string, extra = {}) => ({
   tenantId,
   tenantSlug,
@@ -94,11 +96,26 @@ describe("TenantSwitcher", () => {
     expect(screen.queryByText(/bucket/i)).not.toBeInTheDocument();
   });
 
-  it("switches to another membership", async () => {
+  it("switches to another membership with its password", async () => {
     render(<TenantSwitcher />);
     const user = await openSwitcher();
     await user.click(screen.getByRole("option", { name: /acme/ }));
-    expect(h.switchTenant).toHaveBeenCalledWith(OTHER);
+    expect(h.switchTenant).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText(PASSWORD_LABEL), "acme-pw{Enter}");
+    expect(h.switchTenant).toHaveBeenCalledWith(OTHER, "acme-pw");
+    expect(screen.queryByLabelText(PASSWORD_LABEL)).not.toBeInTheDocument();
+  });
+
+  it("keeps asking after a refused password, and forgets it", async () => {
+    h.switchTenant.mockRejectedValue(new Error("the password is wrong"));
+    render(<TenantSwitcher />);
+    const user = await openSwitcher();
+    await user.click(screen.getByRole("option", { name: /acme/ }));
+    await user.type(screen.getByLabelText(PASSWORD_LABEL), "guess{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "the password is wrong",
+    );
+    expect(screen.getByLabelText(PASSWORD_LABEL)).toHaveValue("");
   });
 
   it("does not switch to the signed-in tenant or a disabled one", async () => {

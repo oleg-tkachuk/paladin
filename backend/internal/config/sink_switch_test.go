@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"go.uber.org/zap"
@@ -74,5 +75,13 @@ func TestSinkKindsAreOnUntilSwitchedOff(t *testing.T) {
 		if got := cfg.Dispatcher.Sinks.Enabled(kind); got != (kind != sinkkind.RabbitMQ) {
 			t.Errorf("with rabbitmq off, Enabled(%s) = %v", kind, got)
 		}
+	}
+}
+
+func TestASinkNetworkMustBeACIDR(t *testing.T) {
+	c := minimalValidConfig()
+	c.Dispatcher.Sinks.AllowedNetworks = []string{"10.0.0.0/8", "broker.internal"}
+	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "dispatcher.sinks.allowed_networks") {
+		t.Fatalf("Validate = %v, want it to name the setting", err)
 	}
 }

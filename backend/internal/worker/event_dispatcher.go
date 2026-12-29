@@ -90,7 +90,9 @@ func (s RepoSubscriptionStore) Get(ctx context.Context, id uuid.UUID) (admindoma
 // the per-kind connection pools and the filter evaluator. OutboxRunner uses
 // it to fan out and deliver; TestSubscription uses DeliverOne.
 type Dispatcher struct {
-	Store      SubscriptionStore
+	Store SubscriptionStore
+	// HTTPClient posts to HTTP sinks. nil = a plain client, which dials
+	// anything: production wires netguard's.
 	HTTPClient *http.Client
 	Logger     *zap.Logger
 	// NATS is the optional shared connection pool used by the NATS
@@ -134,6 +136,9 @@ type Dispatcher struct {
 	// process-shared evaluator, so struct-literal construction keeps working.
 	Filter *cel.Evaluator
 }
+
+// HTTPSinkTimeout bounds one POST to an HTTP sink.
+const HTTPSinkTimeout = 5 * time.Second
 
 // defaultEventEvaluator backs Dispatchers constructed without an explicit
 // Filter (struct literals, tests). The compile cache is process-shared and
@@ -489,7 +494,7 @@ func (d *Dispatcher) deliverHTTPWithStatus(ctx context.Context, sub admindomain.
 
 	httpClient := d.HTTPClient
 	if httpClient == nil {
-		httpClient = &http.Client{Timeout: 5 * time.Second}
+		httpClient = &http.Client{Timeout: HTTPSinkTimeout}
 	}
 
 	var (
@@ -514,7 +519,7 @@ func (d *Dispatcher) deliverHTTPWithStatus(ctx context.Context, sub admindomain.
 		// signing with the literal ref string would produce signatures the
 		// subscriber can never verify.
 		if sink.SigningSecretRef != "" {
-			secret, serr := d.resolveSinkValue(ctx, sink.SigningSecretRef)
+			secret, serr := d.resolveSinkValue(ctx, sub.TenantID, sink.SigningSecretRef)
 			if serr != nil {
 				return 0, serr
 			}
@@ -855,8 +860,8 @@ func (r *OutboxRunner) deliverBatch(ctx context.Context) (int, error) {
 	}
 	sqsGroups := map[string][]sqsQueued{}
 	sqsCfgs := map[string]sqsSinkConfig{}
-	natsGroups := map[natsPoolKey][]natsQueued{}
-	kafkaGroups := map[kafkaWriterKey][]kafkaQueued{}
+	natsGroups := map[natsGroupKey][]natsQueued{}
+	kafkaGroups := map[kafkaGroupKey][]kafkaQueued{}
 	for _, p := range batchRows {
 		evt := Event{}
 		if err := json.Unmarshal(p.payload, &evt); err != nil {

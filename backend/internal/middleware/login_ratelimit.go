@@ -36,6 +36,7 @@ const (
 const (
 	procedureLogin        = paladiniamv1connect.AuthServiceLoginProcedure
 	procedureRefreshToken = paladiniamv1connect.AuthServiceRefreshTokenProcedure
+	procedureSwitchTenant = paladiniamv1connect.AuthServiceSwitchTenantProcedure
 )
 
 // msgTooManyAttempts is what a refused attempt is told.
@@ -48,7 +49,7 @@ const (
 )
 
 // LoginRateLimiter is a Connect interceptor that throttles credential-
-// bearing IAM RPCs (Login + RefreshToken) with two layered windows of
+// bearing IAM RPCs (Login, RefreshToken, SwitchTenant) with two layered windows of
 // ratecount.Window, counted in the shared store so the ceiling holds across
 // replicas:
 //
@@ -83,7 +84,7 @@ type LoginRateLimiter struct {
 // is the client address the listener resolved from its trusted proxies
 // (clientip.Middleware); a forwarding header's leftmost entry is the caller's
 // to choose and would let it pick its own bucket. procedures lists the RPC
-// paths to throttle; empty defaults to Login + RefreshToken.
+// paths to throttle; empty defaults to Login, RefreshToken and SwitchTenant.
 func NewLoginRateLimiter(limiter KeyedLimiter, log *zap.Logger, perSubjectMax, perIPMax int, procedures ...string) *LoginRateLimiter {
 	if perSubjectMax <= 0 {
 		perSubjectMax = defaultLoginPerSubjectMax
@@ -92,7 +93,7 @@ func NewLoginRateLimiter(limiter KeyedLimiter, log *zap.Logger, perSubjectMax, p
 		perIPMax = defaultLoginPerIPMax
 	}
 	if len(procedures) == 0 {
-		procedures = []string{procedureLogin, procedureRefreshToken}
+		procedures = []string{procedureLogin, procedureRefreshToken, procedureSwitchTenant}
 	}
 	procSet := make(map[string]struct{}, len(procedures))
 	for _, p := range procedures {
@@ -111,8 +112,8 @@ func NewLoginRateLimiter(limiter KeyedLimiter, log *zap.Logger, perSubjectMax, p
 }
 
 // Interceptor is the limiter as a Connect server interceptor. It reads the
-// subject from the request message, so it acts on unary calls; Login and
-// RefreshToken are unary.
+// subject from the request message, so it acts on unary calls, as all of the
+// throttled ones are.
 func (l *LoginRateLimiter) Interceptor() connect.ServerInterceptor {
 	return unary.Interceptor(func(next unary.Func) unary.Func {
 		return func(ctx context.Context, spec connect.Spec, req proto.Message) (proto.Message, error) {
@@ -129,14 +130,17 @@ func (l *LoginRateLimiter) Interceptor() connect.ServerInterceptor {
 	}, nil)
 }
 
-// coords extracts (subject, ip). Subject from the proto body; IP from the
+// coords extracts (subject, ip). Subject from the proto body, for a tenant
+// switch the tenant whose password it tries; IP from the
 // resolved client address. Both empty when absent — the limiter still
 // throttles unidentified clients under the shared empty-address key.
 func (l *LoginRateLimiter) coords(ctx context.Context, req proto.Message) (string, string) {
-	type subjectGetter interface{ GetSubject() string }
 	subject := ""
-	if m, ok := req.(subjectGetter); ok {
+	switch m := req.(type) {
+	case interface{ GetSubject() string }:
 		subject = m.GetSubject()
+	case interface{ GetTargetTenantId() string }:
+		subject = m.GetTargetTenantId()
 	}
 	ip := ""
 	if a, ok := clientip.FromContext(ctx); ok {

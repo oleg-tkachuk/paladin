@@ -3,6 +3,8 @@ package oauth
 import (
 	"context"
 	"encoding/json"
+	"strings"
+	"unicode"
 	"uuid"
 
 	"go.uber.org/zap"
@@ -26,6 +28,9 @@ const (
 	actionConsentDenied    = "iam.OAuthConsentDenied"
 	actionGrantRedeemed    = "iam.OAuthGrantRedeemed"
 	actionRefreshReuse     = "iam.RefreshTokenReuseDetected"
+	// actionLoginFailed is a wrong password at /oauth/authorize, as a refused
+	// AuthService.Login is recorded.
+	actionLoginFailed = "iam.OAuthLoginFailed"
 	// actionGrantRevokedByClient is a client giving up a grant it holds at
 	// /oauth/revoke, as an agent does when it disconnects.
 	actionGrantRevokedByClient = "iam.OAuthGrantRevokedByClient"
@@ -50,6 +55,29 @@ type clientDetail struct {
 	Audiences  []string `json:"audiences"`
 	Scopes     []string `json:"scopes"`
 	Public     bool     `json:"public"`
+}
+
+// loginDetail is what an audit row records of a failed sign-in.
+type loginDetail struct {
+	Subject string `json:"subject"`
+}
+
+// maxLoginSubject is the longest subject a sign-in may name, as the contract
+// bounds AuthService.Login's.
+const maxLoginSubject = 1024
+
+// recordedSubject is subject as the audit log can hold it. The caller chose
+// it: jsonb refuses a NUL, and a row that cannot be written is a trail lost.
+func recordedSubject(subject string) string {
+	if len(subject) > maxLoginSubject {
+		subject = subject[:maxLoginSubject]
+	}
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return unicode.ReplacementChar
+		}
+		return r
+	}, subject)
 }
 
 // record writes an audit row of the Authorization Server's, with the

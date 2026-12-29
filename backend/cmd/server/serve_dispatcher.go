@@ -20,6 +20,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/app"
 	"github.com/oleg-tkachuk/paladin/backend/internal/config"
 	"github.com/oleg-tkachuk/paladin/backend/internal/health"
+	"github.com/oleg-tkachuk/paladin/backend/internal/netguard"
 	"github.com/oleg-tkachuk/paladin/backend/internal/observability"
 	"github.com/oleg-tkachuk/paladin/backend/internal/sinkkind"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres"
@@ -131,23 +132,28 @@ func runDispatcher(
 	// unconditionally — empty until the first nats-sink delivery
 	// dials a server. Closed on shutdown so in-flight publishes
 	// have a chance to flush.
-	natsPool := worker.NewNatsConnPool(l.Named("nats-pool"))
+	sinkGuard, err := netguard.New(cfg.Dispatcher.Sinks.AllowedNetworks)
+	if err != nil {
+		return fmt.Errorf("dispatcher.sinks.allowed_networks: %w", err)
+	}
+	natsPool := worker.NewNatsConnPool(l.Named("nats-pool")).WithGuard(sinkGuard)
 
 	// SQS + RabbitMQ sink clients, same lazy contract as the NATS pool:
 	// empty until the first sqs/rabbitmq-sink delivery dials. The SQS
 	// pool holds stateless HTTP clients (no Close); the RabbitMQ pool
 	// holds live AMQP connections, drained on shutdown.
 	sqsPool := worker.NewSQSClientPool(l.Named("sqs-pool"))
-	rabbitPool := worker.NewRabbitMQConnPool(l.Named("rabbitmq-pool"))
-	kafkaPool := worker.NewKafkaWriterPool(l.Named("kafka-pool"))
+	rabbitPool := worker.NewRabbitMQConnPool(l.Named("rabbitmq-pool")).WithGuard(sinkGuard)
+	kafkaPool := worker.NewKafkaWriterPool(l.Named("kafka-pool")).WithGuard(sinkGuard)
 
 	dispatcher := &worker.Dispatcher{
-		Store:    store,
-		NATS:     natsPool,
-		SQS:      sqsPool,
-		RabbitMQ: rabbitPool,
-		Kafka:    kafkaPool,
-		Sinks:    cfg.Dispatcher.Sinks,
+		Store:      store,
+		HTTPClient: sinkGuard.HTTPClient(worker.HTTPSinkTimeout),
+		NATS:       natsPool,
+		SQS:        sqsPool,
+		RabbitMQ:   rabbitPool,
+		Kafka:      kafkaPool,
+		Sinks:      cfg.Dispatcher.Sinks,
 		// Delivery-time resolver for "k8s:<name>/<key>" refs in sink
 		// credential fields (HTTP HMAC, Kafka SASL/mTLS, NATS creds,
 		// AMQP URL). Referenced Secret names must be in the pod's RBAC

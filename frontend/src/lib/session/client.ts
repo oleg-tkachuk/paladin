@@ -72,11 +72,15 @@ export async function refreshSession(): Promise<SessionCheck> {
   });
 }
 
-/** Re-scopes the session to another tenant the user belongs to. */
+/**
+ * Re-scopes the session to another tenant the user belongs to. `password` is
+ * the user's in that tenant, which may differ from this session's.
+ */
 export async function switchSessionTenant(
   targetTenantId: string,
+  password: string,
 ): Promise<void> {
-  await post(SESSION_PATHS.switchTenant, { targetTenantId });
+  await post(SESSION_PATHS.switchTenant, { targetTenantId, password });
 }
 
 /** Signs out; the role revokes the session and clears the cookie. */

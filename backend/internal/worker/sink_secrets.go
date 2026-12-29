@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"uuid"
 )
 
 // Sink-credential secret resolution.
@@ -26,13 +27,14 @@ import (
 // Values without the "k8s:" prefix pass through untouched, so existing
 // inline configs keep working.
 
-// SinkSecretResolver fetches one key of one Kubernetes Secret. Implemented
+// SinkSecretResolver fetches one key of one Kubernetes Secret for a tenant,
+// and refuses a Secret the operator did not assign to it. Implemented
 // in the composition root by wrapping config.K8sSecretResolver — declared
 // here on primitives so the worker package stays config-free.
 type SinkSecretResolver interface {
 	// ResolveSinkSecret returns the plaintext value. namespace == "" means
 	// the pod's own namespace.
-	ResolveSinkSecret(ctx context.Context, namespace, name, key string) (string, error)
+	ResolveSinkSecret(ctx context.Context, tenantID uuid.UUID, namespace, name, key string) (string, error)
 }
 
 // sinkSecretPrefix marks a sink-config value as a Secret reference.
@@ -49,19 +51,26 @@ type cachedSinkSecret struct {
 	at    time.Time
 }
 
-// sinkSecretCache is the per-Dispatcher TTL cache, keyed by the full ref
-// string. Not size-bounded: the key space is the set of distinct refs in
-// sink configs, which is operator-curated and small.
+// sinkSecretKey is a ref as one tenant uses it: a value resolved for one
+// tenant is never served to another.
+type sinkSecretKey struct {
+	tenantID uuid.UUID
+	ref      string
+}
+
+// sinkSecretCache is the per-Dispatcher TTL cache. Not size-bounded: it holds
+// only refs that resolved, and a tenant resolves only the Secrets assigned to
+// it.
 type sinkSecretCache struct {
 	mu sync.Mutex
-	m  map[string]cachedSinkSecret
+	m  map[sinkSecretKey]cachedSinkSecret
 }
 
 // resolveSinkValue passes non-ref values through, and resolves "k8s:" refs
-// via d.Secrets with the TTL cache. A ref with no resolver wired is a hard
+// for tenantID via d.Secrets with the TTL cache. A ref with no resolver wired is a hard
 // error — silently using the literal "k8s:…" string as a credential would
 // be a confusing auth failure at best and a secret-shaped log leak at worst.
-func (d *Dispatcher) resolveSinkValue(ctx context.Context, v string) (string, error) {
+func (d *Dispatcher) resolveSinkValue(ctx context.Context, tenantID uuid.UUID, v string) (string, error) {
 	if !strings.HasPrefix(v, sinkSecretPrefix) {
 		return v, nil
 	}
@@ -78,25 +87,38 @@ func (d *Dispatcher) resolveSinkValue(ctx context.Context, v string) (string, er
 	// the init race-free — the admin pod shares one Dispatcher across
 	// concurrent TestSubscription RPCs, so two callers can reach here at once.
 	d.secretCacheOnce.Do(func() {
-		d.secretCache = &sinkSecretCache{m: map[string]cachedSinkSecret{}}
+		d.secretCache = &sinkSecretCache{m: map[sinkSecretKey]cachedSinkSecret{}}
 	})
 	c := d.secretCache
+	cacheKey := sinkSecretKey{tenantID: tenantID, ref: v}
 	now := time.Now()
 	c.mu.Lock()
-	if e, ok := c.m[v]; ok && now.Sub(e.at) < sinkSecretTTL {
+	if e, ok := c.m[cacheKey]; ok && now.Sub(e.at) < sinkSecretTTL {
 		c.mu.Unlock()
 		return e.value, nil
 	}
 	c.mu.Unlock()
 
-	val, err := d.Secrets.ResolveSinkSecret(ctx, namespace, name, key)
+	val, err := d.Secrets.ResolveSinkSecret(ctx, tenantID, namespace, name, key)
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", errSinkSecretUnresolved, err)
 	}
 	c.mu.Lock()
-	c.m[v] = cachedSinkSecret{value: val, at: now}
+	c.m[cacheKey] = cachedSinkSecret{value: val, at: now}
 	c.mu.Unlock()
 	return val, nil
+}
+
+// refTenant is the tenant a delivery batch belongs to: tenantID when any of
+// fields is a Secret ref, since a batch resolves its refs once, for one
+// tenant; nil when all are inline, where equal configs may share a batch.
+func refTenant(tenantID uuid.UUID, fields ...string) uuid.UUID {
+	for _, f := range fields {
+		if strings.HasPrefix(f, sinkSecretPrefix) {
+			return tenantID
+		}
+	}
+	return uuid.Nil()
 }
 
 // errSinkSecretRefMalformed is a "k8s:" field that is not k8s:[ns/]name/key.

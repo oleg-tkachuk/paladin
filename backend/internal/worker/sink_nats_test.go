@@ -79,7 +79,7 @@ func TestNatsGroupTarget_SeparatesByCredentials(t *testing.T) {
 			"the batch dials once, so the second principal's events publish " +
 			"over the first's connection")
 	}
-	if a != poolKey(url, "token:a") {
+	if a.pool != poolKey(url, "token:a") {
 		t.Errorf("the group key %+v is not the pool key — rows would be batched "+
 			"by one identity and connected by another", a)
 	}

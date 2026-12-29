@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"connectrpc.com/connect/v2"
+	"golang.org/x/crypto/bcrypt"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/apiutil"
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
@@ -219,12 +220,30 @@ func TestLogin_DisabledUser(t *testing.T) {
 	}
 }
 
-func TestLogin_FederatedNoPassword(t *testing.T) {
-	u := authstore.User{UserID: uuid.New(), TenantID: uuid.New(), Subject: "u1"} // no hash
-	h := newHandler(&fakeUsers{user: u}, &fakeRefresh{}, &stubMinter{})
-	_, err := h.Login(context.Background(), LoginInput{Subject: "u1", Password: "pw", TenantHint: u.TenantID})
-	if code(err) != connect.CodeFailedPrecondition {
-		t.Fatalf("code = %v, want FailedPrecondition", code(err))
+// Without the password, a login learns nothing of the account it named: every
+// row answers as a subject nobody has does.
+func TestLogin_WrongPasswordSaysNothingOfTheAccount(t *testing.T) {
+	disabled := userWithPassword(t, "pw")
+	disabled.Disabled = true
+	federated := authstore.User{UserID: uuid.New(), TenantID: uuid.New(), Subject: "u1"} // no hash
+
+	nobody := newHandler(&fakeUsers{}, &fakeRefresh{}, &stubMinter{})
+	_, want := nobody.Login(context.Background(), LoginInput{Subject: "u1", Password: "wrong"})
+	if code(want) != connect.CodeUnauthenticated {
+		t.Fatalf("unknown subject: code = %v, want Unauthenticated", code(want))
+	}
+	for name, u := range map[string]authstore.User{
+		"disabled": disabled, "federated": federated, "enabled": userWithPassword(t, "pw"),
+	} {
+		for _, in := range []LoginInput{
+			{Subject: "u1", Password: "wrong", TenantHint: u.TenantID},
+			{Subject: "u1", Password: "wrong"},
+		} {
+			h := newHandler(&fakeUsers{user: u, global: []authstore.User{u}}, &fakeRefresh{}, &stubMinter{})
+			if _, err := h.Login(context.Background(), in); err == nil || err.Error() != want.Error() {
+				t.Errorf("%s: answered %v, want %v", name, err, want)
+			}
+		}
 	}
 }
 
@@ -349,7 +368,7 @@ func ctxAsUser(id uuid.UUID) context.Context {
 
 func TestListMyMemberships_Success(t *testing.T) {
 	caller := authstore.User{UserID: uuid.New(), TenantID: uuid.New(), Subject: "alice", Roles: []string{"platform.admin"}}
-	other := authstore.User{UserID: uuid.New(), TenantID: uuid.New(), Subject: "alice", Roles: []string{"tenant.user"}}
+	other := authstore.User{UserID: uuid.New(), TenantID: uuid.New(), Subject: "alice", Roles: []string{"tenant.user"}, Disabled: true}
 	users := &fakeUsers{user: caller, global: []authstore.User{caller, other}}
 	h := newHandler(users, &fakeRefresh{}, &stubMinter{})
 
@@ -362,6 +381,9 @@ func TestListMyMemberships_Success(t *testing.T) {
 	}
 	var current int
 	for _, m := range ms {
+		if !m.Current && (len(m.Roles) != 0 || m.Disabled) {
+			t.Errorf("membership in %s tells roles %v, disabled %v of a user not proven the caller's", m.TenantID, m.Roles, m.Disabled)
+		}
 		if m.Current {
 			current++
 			if m.TenantID != caller.TenantID {
@@ -381,16 +403,61 @@ func TestListMyMemberships_Unauthenticated(t *testing.T) {
 	}
 }
 
+// targetPassword is the password of the row a switch lands in.
+const targetPassword = "target-pw"
+
+func hashOf(t *testing.T, password string) []byte {
+	t.Helper()
+	hash, err := auth.HashPasswordCost(password, bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return hash
+}
+
+// A tenant's admin names its users, so a subject met in another tenant is not
+// proof of being its user there: only that row's password is.
+func TestSwitchTenant_SubjectAloneProvesNothing(t *testing.T) {
+	caller := authstore.User{UserID: uuid.New(), TenantID: uuid.New(), Subject: "alice", PasswordHash: hashOf(t, "caller-pw")}
+	targetTenant := uuid.New()
+	for name, tc := range map[string]struct {
+		hash     []byte
+		password string
+		want     connect.Code
+	}{
+		"no password":              {hashOf(t, targetPassword), "", connect.CodeInvalidArgument},
+		"the caller's own":         {hashOf(t, targetPassword), "caller-pw", connect.CodePermissionDenied},
+		"target has no password":   {nil, targetPassword, connect.CodePermissionDenied},
+		"disabled, wrong password": {hashOf(t, targetPassword), "guess", connect.CodePermissionDenied},
+	} {
+		t.Run(name, func(t *testing.T) {
+			target := authstore.User{UserID: uuid.New(), TenantID: targetTenant, Subject: "alice", PasswordHash: tc.hash, Disabled: strings.HasPrefix(name, "disabled")}
+			refresh, minter := &fakeRefresh{}, &stubMinter{}
+			h := newHandler(&fakeUsers{user: caller, global: []authstore.User{caller, target}}, refresh, minter)
+			_, err := h.SwitchTenant(ctxAsUser(caller.UserID), SwitchTenantInput{TargetTenantID: targetTenant, Password: tc.password})
+			if code(err) != tc.want {
+				t.Fatalf("code = %v, want %v", code(err), tc.want)
+			}
+			if err != nil && strings.Contains(err.Error(), "disabled") {
+				t.Errorf("the refusal %q says the user is disabled", err)
+			}
+			if refresh.inserts != 0 || minter.calls != 0 {
+				t.Errorf("a refused switch stored %d tokens and minted %d", refresh.inserts, minter.calls)
+			}
+		})
+	}
+}
+
 func TestSwitchTenant_Success(t *testing.T) {
 	caller := authstore.User{UserID: uuid.New(), TenantID: uuid.New(), Subject: "alice", Roles: []string{"tenant.user"}}
 	targetTenant := uuid.New()
-	target := authstore.User{UserID: uuid.New(), TenantID: targetTenant, Subject: "alice", Roles: []string{"platform.admin"}}
+	target := authstore.User{UserID: uuid.New(), TenantID: targetTenant, Subject: "alice", PasswordHash: hashOf(t, targetPassword), Roles: []string{"platform.admin"}}
 	users := &fakeUsers{user: caller, global: []authstore.User{caller, target}}
 	refresh := &fakeRefresh{}
 	minter := &stubMinter{}
 	h := newHandler(users, refresh, minter)
 
-	out, err := h.SwitchTenant(ctxAsUser(caller.UserID), targetTenant, "")
+	out, err := h.SwitchTenant(ctxAsUser(caller.UserID), SwitchTenantInput{TargetTenantID: targetTenant, Password: targetPassword})
 	if err != nil {
 		t.Fatalf("SwitchTenant: %v", err)
 	}
@@ -415,7 +482,7 @@ func TestSwitchTenant_NotAMember(t *testing.T) {
 	refresh := &fakeRefresh{}
 	h := newHandler(users, refresh, &stubMinter{})
 
-	if _, err := h.SwitchTenant(ctxAsUser(caller.UserID), uuid.New(), ""); code(err) != connect.CodePermissionDenied {
+	if _, err := h.SwitchTenant(ctxAsUser(caller.UserID), SwitchTenantInput{TargetTenantID: uuid.New(), Password: targetPassword}); code(err) != connect.CodePermissionDenied {
 		t.Errorf("code = %v, want PermissionDenied", code(err))
 	}
 	if refresh.inserts != 0 {
@@ -426,12 +493,12 @@ func TestSwitchTenant_NotAMember(t *testing.T) {
 func TestSwitchTenant_DisabledInTarget(t *testing.T) {
 	caller := authstore.User{UserID: uuid.New(), TenantID: uuid.New(), Subject: "alice"}
 	targetTenant := uuid.New()
-	target := authstore.User{UserID: uuid.New(), TenantID: targetTenant, Subject: "alice", Disabled: true}
+	target := authstore.User{UserID: uuid.New(), TenantID: targetTenant, Subject: "alice", PasswordHash: hashOf(t, targetPassword), Disabled: true}
 	users := &fakeUsers{user: caller, global: []authstore.User{caller, target}}
 	refresh := &fakeRefresh{}
 	h := newHandler(users, refresh, &stubMinter{})
 
-	if _, err := h.SwitchTenant(ctxAsUser(caller.UserID), targetTenant, ""); code(err) != connect.CodePermissionDenied {
+	if _, err := h.SwitchTenant(ctxAsUser(caller.UserID), SwitchTenantInput{TargetTenantID: targetTenant, Password: targetPassword}); code(err) != connect.CodePermissionDenied {
 		t.Errorf("code = %v, want PermissionDenied", code(err))
 	}
 	if refresh.inserts != 0 {
@@ -442,7 +509,7 @@ func TestSwitchTenant_DisabledInTarget(t *testing.T) {
 func TestSwitchTenant_TargetRequired(t *testing.T) {
 	caller := authstore.User{UserID: uuid.New(), TenantID: uuid.New(), Subject: "alice"}
 	h := newHandler(&fakeUsers{user: caller}, &fakeRefresh{}, &stubMinter{})
-	if _, err := h.SwitchTenant(ctxAsUser(caller.UserID), uuid.Nil(), ""); code(err) != connect.CodeInvalidArgument {
+	if _, err := h.SwitchTenant(ctxAsUser(caller.UserID), SwitchTenantInput{Password: targetPassword}); code(err) != connect.CodeInvalidArgument {
 		t.Errorf("code = %v, want InvalidArgument", code(err))
 	}
 }

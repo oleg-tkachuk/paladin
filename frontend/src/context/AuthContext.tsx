@@ -54,8 +54,9 @@ type AuthContextValue = {
   error: string | null;
   login: (subject: string, password: string) => Promise<void>;
   // switchTenant re-scopes the session to another tenant the subject is a
-  // member of. Throws when the role refuses (not a member, or disabled).
-  switchTenant: (tenantId: string) => Promise<void>;
+  // member of, with the password of its user there. Throws when the role
+  // refuses (not a member, a wrong password, or disabled).
+  switchTenant: (tenantId: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
 };
 
@@ -166,12 +167,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const switchTenant = useCallback(async (tenantId: string) => {
-    generation.current++;
-    await switchSessionTenant(tenantId);
-    setUser(await currentUser());
-    setStatus("authenticated");
-  }, []);
+  const switchTenant = useCallback(
+    async (tenantId: string, password: string) => {
+      generation.current++;
+      await switchSessionTenant(tenantId, password);
+      setUser(await currentUser());
+      setStatus("authenticated");
+    },
+    [],
+  );
 
   const logout = useCallback(async () => {
     generation.current++;
