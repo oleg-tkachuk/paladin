@@ -78,8 +78,10 @@ var (
 type ObjectTagServiceClient interface {
 	// GetObjectTags returns the object's tag map.
 	GetObjectTags(context.Context, *v1.GetObjectTagsRequest) (*v1.GetObjectTagsResponse, error)
-	// PutObjectTags merges the supplied keys into the object's tags; keys absent
-	// from the request are left alone. resource_version is required.
+	// PutObjectTags replaces the object's whole tag map: a key absent from the
+	// request is removed, and an empty map clears every tag. To change one key,
+	// send the map GetObjectTags returned with that key changed.
+	// resource_version is required.
 	PutObjectTags(context.Context, *v1.PutObjectTagsRequest) (*v1.PutObjectTagsResponse, error)
 	// DeleteObjectTags removes the named keys. Deleting a key that is not set is
 	// not an error. resource_version is required.
@@ -100,8 +102,10 @@ func NewObjectTagServiceClient(client *connect.Client) ObjectTagServiceClient {
 type ObjectTagServiceHandler interface {
 	// GetObjectTags returns the object's tag map.
 	GetObjectTags(context.Context, *v1.GetObjectTagsRequest) (*v1.GetObjectTagsResponse, error)
-	// PutObjectTags merges the supplied keys into the object's tags; keys absent
-	// from the request are left alone. resource_version is required.
+	// PutObjectTags replaces the object's whole tag map: a key absent from the
+	// request is removed, and an empty map clears every tag. To change one key,
+	// send the map GetObjectTags returned with that key changed.
+	// resource_version is required.
 	PutObjectTags(context.Context, *v1.PutObjectTagsRequest) (*v1.PutObjectTagsResponse, error)
 	// DeleteObjectTags removes the named keys. Deleting a key that is not set is
 	// not an error. resource_version is required.

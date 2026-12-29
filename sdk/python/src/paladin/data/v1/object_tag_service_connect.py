@@ -53,8 +53,10 @@ class ObjectTagService(Protocol):
 
     async def put_object_tags(self, request: PutObjectTagsRequest, ctx: RequestContext[PutObjectTagsRequest, PutObjectTagsResponse], /) -> PutObjectTagsResponse:
         """
-        PutObjectTags merges the supplied keys into the object's tags; keys absent
-        from the request are left alone. resource_version is required.
+        PutObjectTags replaces the object's whole tag map: a key absent from the
+        request is removed, and an empty map clears every tag. To change one key,
+        send the map GetObjectTags returned with that key changed.
+        resource_version is required.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -217,8 +219,10 @@ class ObjectTagServiceClient(ConnectClient):
         timeout_ms: int | None = None,
     ) -> PutObjectTagsResponse:
         """
-        PutObjectTags merges the supplied keys into the object's tags; keys absent
-        from the request are left alone. resource_version is required.
+        PutObjectTags replaces the object's whole tag map: a key absent from the
+        request is removed, and an empty map clears every tag. To change one key,
+        send the map GetObjectTags returned with that key changed.
+        resource_version is required.
         """
         return await self.execute_unary(
             request=request,
@@ -299,8 +303,10 @@ class ObjectTagServiceSync(Protocol):
 
     def put_object_tags(self, request: PutObjectTagsRequest, ctx: RequestContext[PutObjectTagsRequest, PutObjectTagsResponse], /) -> PutObjectTagsResponse:
         """
-        PutObjectTags merges the supplied keys into the object's tags; keys absent
-        from the request are left alone. resource_version is required.
+        PutObjectTags replaces the object's whole tag map: a key absent from the
+        request is removed, and an empty map clears every tag. To change one key,
+        send the map GetObjectTags returned with that key changed.
+        resource_version is required.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -457,8 +463,10 @@ class ObjectTagServiceClientSync(ConnectClientSync):
         timeout_ms: int | None = None,
     ) -> PutObjectTagsResponse:
         """
-        PutObjectTags merges the supplied keys into the object's tags; keys absent
-        from the request are left alone. resource_version is required.
+        PutObjectTags replaces the object's whole tag map: a key absent from the
+        request is removed, and an empty map clears every tag. To change one key,
+        send the map GetObjectTags returned with that key changed.
+        resource_version is required.
         """
         return self.execute_unary(
             request=request,

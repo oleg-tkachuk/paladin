@@ -1503,8 +1503,9 @@ export const ObjectService: GenService<{
     output: typeof ObjectSchema;
   };
   /**
-   * ListObjects pages a collection newest-first. Soft-deleted objects are
-   * excluded unless the request asks for them.
+   * ListObjects pages a collection, oldest first unless order_by and
+   * sort_order say otherwise. Soft-deleted objects are excluded unless the
+   * request asks for them.
    *
    * @generated from rpc paladin.data.v1.ObjectService.ListObjects
    */

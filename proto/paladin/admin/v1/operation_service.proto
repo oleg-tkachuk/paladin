@@ -24,7 +24,8 @@ service PlatformOperationService {
   rpc GetOperation(GetOperationRequest) returns (Operation) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-  // ListOperations pages the caller's operations, most recent first.
+  // ListOperations pages the caller's operations, oldest first unless
+  // sort_order is descending.
   rpc ListOperations(ListOperationsRequest) returns (ListOperationsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }

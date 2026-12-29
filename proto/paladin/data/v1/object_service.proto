@@ -77,8 +77,9 @@ service ObjectService {
   // travel through the control plane either way.
   rpc CopyObject(CopyObjectRequest) returns (Object);
 
-  // ListObjects pages a collection newest-first. Soft-deleted objects are
-  // excluded unless the request asks for them.
+  // ListObjects pages a collection, oldest first unless order_by and
+  // sort_order say otherwise. Soft-deleted objects are excluded unless the
+  // request asks for them.
   rpc ListObjects(ListObjectsRequest) returns (ListObjectsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }

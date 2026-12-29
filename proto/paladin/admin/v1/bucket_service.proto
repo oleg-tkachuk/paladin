@@ -170,7 +170,7 @@ message ListBucketsRequest {
   // CEL filter, evaluated against the Bucket schema (see internal/filter/cel).
   // Applied to each fetched page; the page cursor is unaffected, so a page
   // whose rows all fail the predicate still returns next_page_token.
-  string filter = 3 [(buf.validate.field).string.max_bytes = 16384]; // CEL over Bucket (reserved — not yet evaluated)
+  string filter = 3 [(buf.validate.field).string.max_bytes = 16384];
   // owner_tenant_id narrows the listing to buckets owned by exactly
   // this tenant (matches buckets.owner_tenant_id). Tenant UUID only —
   // a slug is INVALID_ARGUMENT; empty = no tenant filter (cross-tenant listing for platform-

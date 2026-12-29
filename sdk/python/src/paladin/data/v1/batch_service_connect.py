@@ -69,8 +69,9 @@ class BatchService(Protocol):
 
     async def batch_update_tags(self, request: BatchUpdateTagsRequest, ctx: RequestContext[BatchUpdateTagsRequest, Operation], /) -> Operation:
         """
-        BatchUpdateTags starts an asynchronous tag merge across the named objects.
-        Same merge semantics as PutObjectTags, applied per object.
+        BatchUpdateTags starts an asynchronous tag update across the named
+        objects. Each object keeps the keys the request does not name, unless
+        replace is set; PutObjectTags always replaces the whole map.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -266,8 +267,9 @@ class BatchServiceClient(ConnectClient):
         timeout_ms: int | None = None,
     ) -> Operation:
         """
-        BatchUpdateTags starts an asynchronous tag merge across the named objects.
-        Same merge semantics as PutObjectTags, applied per object.
+        BatchUpdateTags starts an asynchronous tag update across the named
+        objects. Each object keeps the keys the request does not name, unless
+        replace is set; PutObjectTags always replaces the whole map.
         """
         return await self.execute_unary(
             request=request,
@@ -313,8 +315,9 @@ class BatchServiceSync(Protocol):
 
     def batch_update_tags(self, request: BatchUpdateTagsRequest, ctx: RequestContext[BatchUpdateTagsRequest, Operation], /) -> Operation:
         """
-        BatchUpdateTags starts an asynchronous tag merge across the named objects.
-        Same merge semantics as PutObjectTags, applied per object.
+        BatchUpdateTags starts an asynchronous tag update across the named
+        objects. Each object keeps the keys the request does not name, unless
+        replace is set; PutObjectTags always replaces the whole map.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -504,8 +507,9 @@ class BatchServiceClientSync(ConnectClientSync):
         timeout_ms: int | None = None,
     ) -> Operation:
         """
-        BatchUpdateTags starts an asynchronous tag merge across the named objects.
-        Same merge semantics as PutObjectTags, applied per object.
+        BatchUpdateTags starts an asynchronous tag update across the named
+        objects. Each object keeps the keys the request does not name, unless
+        replace is set; PutObjectTags always replaces the whole map.
         """
         return self.execute_unary(
             request=request,

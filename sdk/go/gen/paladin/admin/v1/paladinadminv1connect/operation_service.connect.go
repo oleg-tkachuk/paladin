@@ -81,7 +81,8 @@ type PlatformOperationServiceClient interface {
 	// distinguishes finished from in-flight; result carries either the response
 	// or the error.
 	GetOperation(context.Context, *v1.GetOperationRequest) (*v1.Operation, error)
-	// ListOperations pages the caller's operations, most recent first.
+	// ListOperations pages the caller's operations, oldest first unless
+	// sort_order is descending.
 	ListOperations(context.Context, *v1.ListOperationsRequest) (*v1.ListOperationsResponse, error)
 	// CancelOperation requests cancellation. It is best-effort: work already
 	// committed is not rolled back, and an operation that finished first stays
@@ -109,7 +110,8 @@ type PlatformOperationServiceHandler interface {
 	// distinguishes finished from in-flight; result carries either the response
 	// or the error.
 	GetOperation(context.Context, *v1.GetOperationRequest) (*v1.Operation, error)
-	// ListOperations pages the caller's operations, most recent first.
+	// ListOperations pages the caller's operations, oldest first unless
+	// sort_order is descending.
 	ListOperations(context.Context, *v1.ListOperationsRequest) (*v1.ListOperationsResponse, error)
 	// CancelOperation requests cancellation. It is best-effort: work already
 	// committed is not rolled back, and an operation that finished first stays
