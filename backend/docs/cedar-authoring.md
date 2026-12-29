@@ -104,6 +104,12 @@ use:
 
 `iam.admin` is checked in Go by the IAM handlers, not by Cedar.
 
+Who may grant a role is fixed in Go too (`userh/authority.go`), whatever the
+policies say: a `platform.admin` grants any role; everyone else the roles they
+hold, `tenant.user` and `mcp.operator`, and a `tenant.admin` also
+`collection:admin` and `policy.author`. A role of your own is therefore granted
+by a `platform.admin`, or by someone who holds it.
+
 ## 4. Actions and resources
 
 Each action applies to the resource types listed. An action on several types

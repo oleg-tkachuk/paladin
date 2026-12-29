@@ -40,7 +40,9 @@ type Handler struct {
 	// capabilities lists the capabilities acting on users' behalf. Nil
 	// answers ListUserCapabilities Unimplemented.
 	capabilities limes.RecordLister
-	now          func() time.Time
+	// refresh ends a user's sessions when their password is reset.
+	refresh RefreshRevoker
+	now     func() time.Time
 	// newPassword is what ResetPassword sets when the caller names none.
 	newPassword func() (string, error)
 	// hashPassword hashes what CreateUser and ResetPassword store.
@@ -87,6 +89,17 @@ func (h *Handler) WithPasswordHasher(hash PasswordHasher) *Handler {
 	if hash != nil {
 		h.hashPassword = hash
 	}
+	return h
+}
+
+// RefreshRevoker ends every session of a user.
+type RefreshRevoker interface {
+	RevokeForUser(ctx context.Context, userID uuid.UUID) (int64, error)
+}
+
+// WithRefreshRevoker lets ResetPassword end the user's sessions.
+func (h *Handler) WithRefreshRevoker(r RefreshRevoker) *Handler {
+	h.refresh = r
 	return h
 }
 
@@ -190,6 +203,41 @@ func (h *Handler) authorize(ctx context.Context, action cedar.Action, target aut
 	return err
 }
 
+// authorizeManage is authorize for a change to an existing user, who must
+// also be within the caller's authority: whoever may reset a user's password
+// or rewrite the row can act as that user.
+func (h *Handler) authorizeManage(ctx context.Context, action cedar.Action, op string, target authstore.User) (*auth.Principal, error) {
+	p, err := auth.PrincipalFromContext(ctx)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeUnauthenticated, err.Error()).WithCause(err)
+	}
+	ref := UserRef{TenantID: target.TenantID, UserID: target.UserID}
+	if !hasPlatformAdmin(p) && target.TenantID != p.TenantID {
+		return nil, h.answer(op, ref, connect.NewError(connect.CodePermissionDenied, "cross-tenant "+op+" denied"))
+	}
+	if err := h.authorize(ctx, action, target); err != nil {
+		return nil, err
+	}
+	if err := checkRoles(p, target.Roles); err != nil {
+		return nil, h.answer(op, ref, err)
+	}
+	if err := checkHeldScopes(p, target.TenantID, target.Scopes); err != nil {
+		return nil, h.answer(op, ref, err)
+	}
+	return p, nil
+}
+
+// checkGrant refuses roles and scopes p may not give a user of tenant.
+func checkGrant(p *auth.Principal, tenant uuid.UUID, roles []string, scopes []auth.Scope) error {
+	if err := checkRoles(p, roles); err != nil {
+		return err
+	}
+	if err := checkGrantedScopes(p, scopes); err != nil {
+		return err
+	}
+	return checkHeldScopes(p, tenant, scopes)
+}
+
 // hashAnswer maps a failure to hash a password: one too long for bcrypt is
 // the caller's to fix, anything else is the server's.
 func hashAnswer(err error) error {
@@ -259,6 +307,9 @@ func (h *Handler) CreateUser(ctx context.Context, in CreateUserInput) (*authstor
 	if err := h.authorize(ctx, cedar.ActionManageUser,
 		authstore.User{TenantID: in.TenantID, Subject: in.Subject}); err != nil {
 		return nil, err
+	}
+	if err := checkGrant(p, in.TenantID, in.Roles, in.Scopes); err != nil {
+		return nil, h.answer(opCreate, UserRef{TenantID: in.TenantID}, err)
 	}
 	hash, err := h.hashPassword(in.InitialPassword)
 	if err != nil {
@@ -356,22 +407,21 @@ func applyMask(u *authstore.User, in UpdateUserInput) {
 }
 
 func (h *Handler) UpdateUser(ctx context.Context, in UpdateUserInput) (*authstore.User, error) {
-	caller, _, err := apiutil.CallerContext(ctx)
-	if err != nil {
+	if _, _, err := apiutil.CallerContext(ctx); err != nil {
 		return nil, err
 	}
 	current, err := h.load(ctx, in.User)
 	if err != nil {
 		return nil, h.answer(opUpdate, in.User, err)
 	}
-	p, _ := auth.PrincipalFromContext(ctx)
-	if !hasPlatformAdmin(p) && current.TenantID != caller {
-		return nil, h.answer(opUpdate, in.User, connect.NewError(connect.CodePermissionDenied, "cross-tenant update denied"))
-	}
-	if err := h.authorize(ctx, cedar.ActionManageUser, current); err != nil {
+	p, err := h.authorizeManage(ctx, cedar.ActionManageUser, opUpdate, current)
+	if err != nil {
 		return nil, err
 	}
 	applyMask(&current, in)
+	if err := checkRoles(p, current.Roles); err != nil {
+		return nil, h.answer(opUpdate, in.User, err)
+	}
 	updated, err := h.users.Update(auth.WithActingTenant(ctx, current.TenantID), current, in.ExpectedVersion)
 	if err != nil {
 		return nil, h.answer(opUpdate, in.User, err)
@@ -383,19 +433,14 @@ func (h *Handler) UpdateUser(ctx context.Context, in UpdateUserInput) (*authstor
 // ─── Delete ─────────────────────────────────────────────────────────────────
 
 func (h *Handler) DeleteUser(ctx context.Context, ref UserRef, expectedVersion int64) error {
-	caller, _, err := apiutil.CallerContext(ctx)
-	if err != nil {
+	if _, _, err := apiutil.CallerContext(ctx); err != nil {
 		return err
 	}
 	u, err := h.load(ctx, ref)
 	if err != nil {
 		return h.answer(opDelete, ref, err)
 	}
-	p, _ := auth.PrincipalFromContext(ctx)
-	if !hasPlatformAdmin(p) && u.TenantID != caller {
-		return h.answer(opDelete, ref, connect.NewError(connect.CodePermissionDenied, "cross-tenant delete denied"))
-	}
-	if err := h.authorize(ctx, cedar.ActionManageUser, u); err != nil {
+	if _, err := h.authorizeManage(ctx, cedar.ActionManageUser, opDelete, u); err != nil {
 		return err
 	}
 	if err := h.users.Delete(auth.WithActingTenant(ctx, u.TenantID), u.UserID, expectedVersion); err != nil {
@@ -541,10 +586,18 @@ func (h *Handler) GrantScopes(ctx context.Context, ref UserRef, scopes []auth.Sc
 	if err != nil {
 		return nil, h.answer(opGrantScopes, ref, err)
 	}
-	if err := h.authorize(ctx, cedar.ActionGrantScopes, current); err != nil {
+	p, err := h.authorizeManage(ctx, cedar.ActionGrantScopes, opGrantScopes, current)
+	if err != nil {
 		return nil, err
 	}
-	return h.writeScopes(ctx, opGrantScopes, ref, current, mergeScopes(current.Scopes, scopes))
+	if err := checkGrantedScopes(p, scopes); err != nil {
+		return nil, h.answer(opGrantScopes, ref, err)
+	}
+	merged := mergeScopes(current.Scopes, scopes)
+	if err := checkHeldScopes(p, current.TenantID, merged); err != nil {
+		return nil, h.answer(opGrantScopes, ref, err)
+	}
+	return h.writeScopes(ctx, opGrantScopes, ref, current, merged)
 }
 
 func (h *Handler) RevokeScopes(ctx context.Context, ref UserRef, scopes []auth.Scope) (*authstore.User, error) {
@@ -552,20 +605,29 @@ func (h *Handler) RevokeScopes(ctx context.Context, ref UserRef, scopes []auth.S
 	if err != nil {
 		return nil, h.answer(opRevokeScopes, ref, err)
 	}
-	if err := h.authorize(ctx, cedar.ActionGrantScopes, current); err != nil {
+	p, err := h.authorizeManage(ctx, cedar.ActionGrantScopes, opRevokeScopes, current)
+	if err != nil {
 		return nil, err
 	}
-	return h.writeScopes(ctx, opRevokeScopes, ref, current, removeScopes(current.Scopes, scopes))
+	left := removeScopes(current.Scopes, scopes)
+	if err := checkHeldScopes(p, current.TenantID, left); err != nil {
+		return nil, h.answer(opRevokeScopes, ref, err)
+	}
+	return h.writeScopes(ctx, opRevokeScopes, ref, current, left)
 }
 
 // ─── ResetPassword ──────────────────────────────────────────────────────────
 
+// ResetPassword sets a new password and ends the user's sessions, OAuth
+// clients' included: whoever held the old password holds none after it. A
+// failure to end them is the call's, though the password is already new; a
+// retry finishes it.
 func (h *Handler) ResetPassword(ctx context.Context, ref UserRef, newPassword string) (string, error) {
 	current, err := h.load(ctx, ref)
 	if err != nil {
 		return "", h.answer(opResetPassword, ref, err)
 	}
-	if err := h.authorize(ctx, cedar.ActionResetPassword, current); err != nil {
+	if _, err := h.authorizeManage(ctx, cedar.ActionResetPassword, opResetPassword, current); err != nil {
 		return "", err
 	}
 	generated := newPassword == ""
@@ -578,8 +640,14 @@ func (h *Handler) ResetPassword(ctx context.Context, ref UserRef, newPassword st
 	if err != nil {
 		return "", h.answer(opResetPassword, ref, hashAnswer(err))
 	}
-	if err := h.users.UpdatePasswordHash(auth.WithActingTenant(ctx, current.TenantID), current.UserID, hash); err != nil {
+	tctx := auth.WithActingTenant(ctx, current.TenantID)
+	if err := h.users.UpdatePasswordHash(tctx, current.UserID, hash); err != nil {
 		return "", h.answer(opResetPassword, ref, err)
+	}
+	if h.refresh != nil {
+		if _, err := h.refresh.RevokeForUser(tctx, current.UserID); err != nil {
+			return "", h.answer(opResetPassword, ref, rpcerr.New(connect.CodeInternal, fmt.Errorf("end sessions: %w", err)))
+		}
 	}
 	h.changed(ctx, opResetPassword, current, zap.Bool(logKeyPasswordGenerated, generated))
 	return newPassword, nil
