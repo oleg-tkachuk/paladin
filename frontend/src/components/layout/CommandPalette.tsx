@@ -802,11 +802,11 @@ export function CommandPalette() {
                 the topbar build-info pill. Empty scope = global; a
                 tenant in scope reads as "tenant: <slug>" so the
                 operator sees why scoped jumps appear up top. */}
-            <span className="text-primary/40">
+            <span className="text-muted-foreground">
               {scopedTenantSlug ? (
                 <>
                   Scope:{" "}
-                  <span className="text-primary/70 font-mono normal-case tracking-normal">
+                  <span className="text-primary font-mono normal-case tracking-normal">
                     {scopedTenantSlug}
                   </span>
                 </>

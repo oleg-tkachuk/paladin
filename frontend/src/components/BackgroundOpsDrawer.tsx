@@ -175,7 +175,7 @@ export function BackgroundOpsDrawer() {
           className={cn(
             "gap-1.5 text-xs",
             counts.failed > 0 && "border-destructive/40 text-destructive",
-            error && "opacity-40",
+            error && "text-muted-foreground",
           )}
           aria-label="Background operations"
           title="Background operations"

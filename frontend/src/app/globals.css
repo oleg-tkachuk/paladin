@@ -121,7 +121,7 @@
   --muted-foreground: #5f5666;
   --accent: #f4efe8;
   --accent-foreground: #1d1720;
-  --destructive: #ca2a3b;
+  --destructive: #bd2134;
   --destructive-foreground: #ffffff;
   --success: #0a6e4b;
   --warning: #865709;
@@ -264,7 +264,7 @@
   --accent: #2e2e3f;
   --accent-foreground: #ececf5;
 
-  --destructive: #ee7c90;
+  --destructive: #f1899b;
   --destructive-foreground: #121221;
   --success: #7bcc98;
   --warning: #dec766;

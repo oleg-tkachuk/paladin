@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { onlineManager } from "@tanstack/react-query";
-import { render, screen } from "@/test/utils";
+import { render, screen, within } from "@/test/utils";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { CAPABILITIES_DOCS_URL } from "@/constants";
 import { create, fromJson } from "@bufbuild/protobuf";
@@ -247,7 +247,9 @@ describe("DashboardWidgets", () => {
       expect(notice).toHaveTextContent(
         /2 tenants are in the trash past their retention/,
       );
-      expect(notice).toHaveAttribute("href", "/trash");
+      expect(
+        within(notice).getByRole("link", { name: /Review in Trash/ }),
+      ).toHaveAttribute("href", "/trash");
     });
 
     it("says there are more when the page is full", async () => {

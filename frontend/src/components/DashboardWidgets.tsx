@@ -127,20 +127,21 @@ function TrashRetentionNotice() {
   if (!data || data.count === 0) return null;
   const n = `${data.count}${data.more ? "+" : ""}`;
   return (
-    <Link
-      href="/trash"
-      role="status"
-      className="flex items-center gap-2 rounded-lg border border-warning/40 bg-warning/[0.06] px-3 py-2 text-sm hover:bg-warning/10"
-    >
-      <ExclamationTriangleIcon className="size-4 shrink-0 text-warning" />
-      <span>
-        {n} {data.count === 1 && !data.more ? "tenant is" : "tenants are"} in
-        the trash past their retention — nothing purges them on its own.
-      </span>
-      <span className="ml-auto inline-flex items-center gap-1 text-muted-foreground">
-        Review in Trash <ArrowRightIcon className="size-3" />
-      </span>
-    </Link>
+    <div role="status">
+      <Link
+        href="/trash"
+        className="flex items-center gap-2 rounded-lg border border-warning/40 bg-warning/[0.06] px-3 py-2 text-sm hover:bg-warning/10"
+      >
+        <ExclamationTriangleIcon className="size-4 shrink-0 text-warning" />
+        <span>
+          {n} {data.count === 1 && !data.more ? "tenant is" : "tenants are"} in
+          the trash past their retention — nothing purges them on its own.
+        </span>
+        <span className="ml-auto inline-flex items-center gap-1 text-muted-foreground">
+          Review in Trash <ArrowRightIcon className="size-3" />
+        </span>
+      </Link>
+    </div>
   );
 }
 
