@@ -17,8 +17,7 @@ import { Duration } from "@/components/Duration";
 const NEAR_CAP_RATIO = 0.9;
 const MS_PER_SECOND = 1000;
 
-// Per-token sliding-window usage snapshot keyed by token.id; "never" ⇒
-// the token was never verified (GetUsage NotFound).
+// One token's sliding-window usage snapshot.
 export type UsageSnap = {
   /** The cap in rpm; undefined when the token has none. */
   limitRpm: number | undefined;
@@ -34,8 +33,8 @@ export function TokenStatus({ token }: { token: APIToken }) {
 
 /**
  * The token's use of its rate limit in the current window, as read at
- * readAtMs. undefined is a reading still loading; a revoked token is not
- * counted.
+ * readAtMs. undefined is a token the server gave no counters for; a revoked
+ * token is not counted.
  */
 export function TokenUsage({
   revoked,
@@ -43,15 +42,11 @@ export function TokenUsage({
   readAtMs,
 }: {
   revoked: boolean;
-  usage: UsageSnap | "never" | undefined;
+  usage: UsageSnap | undefined;
   readAtMs: number;
 }) {
-  if (revoked) return <span className="text-muted-foreground">—</span>;
-  if (usage === undefined) {
-    return <span className="text-muted-foreground">…</span>;
-  }
-  if (usage === "never") {
-    return <span className="text-muted-foreground">never used</span>;
+  if (revoked || usage === undefined) {
+    return <span className="text-muted-foreground">—</span>;
   }
   const resetsInS = Math.max(
     0,
@@ -87,7 +82,7 @@ export function TokenRecordPanel({
   onRevoke,
 }: {
   token: APIToken | null;
-  usage: UsageSnap | "never" | undefined;
+  usage: UsageSnap | undefined;
   readAtMs: number;
   onClose: () => void;
   /** Asks to revoke the token shown; the page confirms it. */

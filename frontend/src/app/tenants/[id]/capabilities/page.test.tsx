@@ -38,7 +38,12 @@ vi.mock("@/lib/connect/client", () => ({
       Promise.resolve({ collections: [], page: { nextPageToken: "" } }),
   },
   capabilityClient: {
-    list: h.list,
+    // The message always carries its lists, empty ones included.
+    list: async (...args: unknown[]) => ({
+      usage: [],
+      leases: [],
+      ...(await h.list(...args)),
+    }),
     getUsage: h.getUsage,
     getLease: h.getLease,
     issue: h.issue,
@@ -133,51 +138,49 @@ describe("CapabilitiesPage's leases", () => {
     disposition: CapabilityDisposition.ACTIVE,
   });
   // Ends an hour from now, so it is still open whenever the test runs.
-  const lease = {
-    lease: {
-      id: "lease-1",
-      amount: { currencyCode: "XXX", units: 0n, nanos: 0 },
-      spent: { currencyCode: "XXX", units: 0n, nanos: 0 },
-      requests: 10n,
-      requestsSpent: 4n,
-      expiresAt: {
-        seconds: BigInt(Math.floor(Date.now() / 1000) + 3600),
-        nanos: 0,
-      },
+  const leaseOf = (capabilityId: string) => ({
+    id: `lease-${capabilityId}`,
+    capabilityId,
+    amount: { currencyCode: "XXX", units: 0n, nanos: 0 },
+    spent: { currencyCode: "XXX", units: 0n, nanos: 0 },
+    requests: 10n,
+    requestsSpent: 4n,
+    expiresAt: {
+      seconds: BigInt(Math.floor(Date.now() / 1000) + 3600),
+      nanos: 0,
     },
-  };
+  });
 
   // A capability's row says what its lease has left, used or not: a lease is
   // most often opened before anything is spent.
   it("says what each held lease has left", async () => {
     h.list.mockResolvedValue({
       capabilities: [active("cap-used"), active("cap-new")],
+      usage: [
+        {
+          capabilityId: "cap-used",
+          requestCount: 1n,
+          spent: { currencyCode: "XXX", units: 0n, nanos: 0 },
+        },
+      ],
+      leases: [leaseOf("cap-used"), leaseOf("cap-new")],
     });
-    h.getUsage.mockImplementation(({ id }: { id: string }) =>
-      id === "cap-new"
-        ? Promise.reject(new ConnectError("never", Code.NotFound))
-        : Promise.resolve({
-            requestCount: 1n,
-            spent: { currencyCode: "XXX", units: 0n, nanos: 0 },
-          }),
-    );
-    h.getLease.mockResolvedValue(lease);
     render(<CapabilitiesPage />);
     expect(await screen.findAllByText("leased · 6 req left")).toHaveLength(2);
     expect(screen.getByText("never used")).toBeInTheDocument();
   });
 
-  it("reads no lease of a capability no longer active", async () => {
-    h.list.mockResolvedValue({
-      capabilities: [
-        { ...makeCap("cap-gone"), disposition: CapabilityDisposition.REVOKED },
-        active("cap-live"),
-      ],
-    });
+  it("reads the usage and the leases with the list, not one call each", async () => {
+    h.getUsage.mockClear();
+    h.list.mockResolvedValue({ capabilities: [active("cap-1")] });
     render(<CapabilitiesPage />);
-    await waitFor(() => expect(h.getLease).toHaveBeenCalledTimes(1));
-    expect(h.getLease.mock.calls[0][0]).toEqual({ id: "cap-live" });
-    expect(screen.queryByText(/leased ·/)).not.toBeInTheDocument();
+    expect(await screen.findByText("never used")).toBeInTheDocument();
+    expect(h.list.mock.lastCall?.[0]).toMatchObject({
+      includeUsage: true,
+      includeLeases: true,
+    });
+    expect(h.getUsage).not.toHaveBeenCalled();
+    expect(h.getLease).not.toHaveBeenCalled();
   });
 });
 

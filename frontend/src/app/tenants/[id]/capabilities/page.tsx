@@ -59,11 +59,7 @@ import {
 import { requestLimit } from "./_ceilings";
 import { budgetLimit, budgetUnit } from "@/lib/format/budgetCeiling";
 import { capabilityClient } from "@/lib/connect/client";
-import {
-  type CapabilityUsage,
-  fetchCapabilityLease,
-  fetchCapabilityUsage,
-} from "@/lib/queries/details";
+import { type CapabilityUsage } from "@/lib/queries/details";
 import { leaseSummary } from "@/lib/capabilityLease";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
@@ -201,49 +197,25 @@ export default function CapabilitiesPage() {
             sortOrder: SortOrder.DESC,
             pageSize: CAPABILITIES_PAGE_SIZE,
             pageToken: pageParam,
+            includeUsage: true,
+            includeLeases: true,
           },
           { signal },
         );
         const capabilities = page.capabilities;
-        // Fan-out usage fetches in parallel — each is a single index hit, so
-        // a page in flight is fine. NotFound ⇒ "never" sentinel. The shared
-        // signal cancels them all if the list is superseded.
-        const entries = await Promise.all(
-          capabilities.map(async (c) => {
-            try {
-              return [c.id, await fetchCapabilityUsage(c.id, signal)] as const;
-            } catch (err) {
-              // An aborted query is not a failure the operator needs to see:
-              // TanStack cancels in-flight reads on unmount and on supersede.
-              if (isAbortError(err)) throw err;
-              return null;
-            }
+        // A capability with no usage entry was never used.
+        const used = new Map(page.usage.map((u) => [u.capabilityId, u]));
+        const usage: UsageMap = new Map(
+          capabilities.map((c) => {
+            const u = used.get(c.id);
+            return [
+              c.id,
+              u ? { requestCount: u.requestCount, spent: u.spent } : "never",
+            ] as const;
           }),
         );
-        const usage: UsageMap = new Map(
-          entries.filter(
-            (e): e is readonly [string, CapabilityUsage] => e !== null,
-          ),
-        );
-        // A lease is held only by a capability still active: a revoke
-        // settles it, and an expired one charges nothing more.
-        const held = await Promise.all(
-          capabilities
-            .filter((c) => c.disposition === CapabilityDisposition.ACTIVE)
-            .map(async (c) => {
-              try {
-                const lease = await fetchCapabilityLease(c.id, signal);
-                return lease === "none" ? null : ([c.id, lease] as const);
-              } catch (err) {
-                if (isAbortError(err)) throw err;
-                return null;
-              }
-            }),
-        );
         const leases: LeaseMap = new Map(
-          held.filter(
-            (e): e is readonly [string, CapabilityLease] => e !== null,
-          ),
+          page.leases.map((l) => [l.capabilityId, l] as const),
         );
         return { items: capabilities, usage, leases, next: page.nextPageToken };
       } catch (err) {
