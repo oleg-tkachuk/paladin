@@ -6,6 +6,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/oleg-tkachuk/limes/meter"
+	"google.golang.org/protobuf/proto"
 
 	adminv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1"
 	"github.com/oleg-tkachuk/paladin/sdk/go/paladin"
@@ -34,6 +35,10 @@ func TestARequestUnderALeaseIsSpentFromIt(t *testing.T) {
 	}
 	if l := got.GetLease(); l.GetRequests() != leased || l.GetRequestsSpent() != leased {
 		t.Errorf("lease holds %d requests, %d spent; want %d, %d", l.GetRequests(), l.GetRequestsSpent(), leased, leased)
+	}
+	list, err := admin.List(context.Background(), &adminv1.CapabilityServiceListRequest{TenantId: srv.Tenant(), IncludeLeases: true})
+	if err != nil || len(list.GetLeases()) != 1 || !proto.Equal(list.GetLeases()[0], got.GetLease()) {
+		t.Errorf("listed leases = %v, %v; want GetLease's answer", list.GetLeases(), err)
 	}
 	err = getObject(p, obj)
 	if connect.CodeOf(err) != connect.CodeResourceExhausted || paladin.LimesCode(err) != string(meter.CodeLeaseRequestsExhausted) {

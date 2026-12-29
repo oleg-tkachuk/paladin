@@ -227,6 +227,10 @@ def test_a_request_under_a_lease_is_spent_from_it(strict: FakePaladin) -> None:
     assert _answer(get) == ("", "", "", "")
     held = admin.get_lease(pb.CapabilityServiceGetLeaseRequest(id=issued.capability.id)).lease
     assert (held.requests, held.requests_spent) == (1, 1)
+    listed = admin.list(
+        pb.CapabilityServiceListRequest(tenant_id=strict.tenant, include_leases=True)
+    )
+    assert list(listed.leases) == [held]
     assert _answer(get)[:3] == (
         Code.RESOURCE_EXHAUSTED.value,
         "ERROR_REASON_CAPABILITY_REQUEST_LIMIT_EXCEEDED",

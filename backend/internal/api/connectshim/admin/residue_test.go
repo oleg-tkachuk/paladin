@@ -72,8 +72,8 @@ func TestResourceNameHelpers(t *testing.T) {
 	if got, err := backendIDFromName("storageBackends/b1"); err != nil || got != "b1" {
 		t.Errorf("backendIDFromName = %q, %v", got, err)
 	}
-	if b, n := splitBucketCursor("b1/n1"); b != "b1" || n != "n1" {
-		t.Errorf("splitBucketCursor = %q, %q", b, n)
+	if b, n := admindomain.SplitBucketCursor("b1/n1"); b != "b1" || n != "n1" {
+		t.Errorf("SplitBucketCursor = %q, %q", b, n)
 	}
 }
 

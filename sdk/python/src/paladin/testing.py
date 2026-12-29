@@ -1430,6 +1430,10 @@ class _CapabilityService(CapabilityServiceSync):
             caller = fake._principal_tenant(dict(ctx.request_headers.items()))
             if caller != request.tenant_id:
                 raise _with_reason(Code.PERMISSION_DENIED, _LIST_ELSEWHERE)
+        if request.include_usage:
+            raise ConnectError(
+                Code.UNIMPLEMENTED, "the fake answers no usage, as it serves no GetUsage"
+            )
         descending = request.sort_order == pagination_pb2.SORT_ORDER_DESC
         wanted = _list_dispositions(request)
         # The filters follow the order, so a token handed back with others
@@ -1475,6 +1479,13 @@ class _CapabilityService(CapabilityServiceSync):
         response = capability_service_pb2.CapabilityServiceListResponse(capabilities=listed[:limit])
         if len(listed) > limit:
             response.next_page_token = prefix + listed[limit - 1].id
+        if request.include_leases:
+            with fake._lock:
+                response.leases.extend(
+                    fake._leases[c.id]
+                    for c in listed[:limit]
+                    if c.disposition == _ACTIVE and c.id in fake._leases
+                )
         return response
 
 

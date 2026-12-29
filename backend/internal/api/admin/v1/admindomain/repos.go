@@ -194,14 +194,24 @@ type ListBucketsArgs struct {
 	// question a tenant's own bucket list asks. nil = no such filter.
 	UsedByTenantID *uuid.UUID
 	PageSize       int32
-	AfterBackend   string
-	AfterName      string
+	// AfterBackend and AfterName are the last bucket of the previous page
+	// (SplitBucketCursor).
+	AfterBackend string
+	AfterName    string
 	// Filter is a CEL expression over PhysicalBucketSchema. The repo pushes
 	// its SQL-expressible conjuncts into the query and the handler evaluates
-	// the whole expression over the page it gets back; the repo cursor is
-	// returned unchanged, so a page whose rows all fail the predicate is a
-	// legitimate empty page with a next token.
+	// the whole expression over the rows it gets back (cel.FillPage).
 	Filter string
+}
+
+// BucketCursor is the page token of the bucket listing that goes on after
+// the bucket named.
+func BucketCursor(backend, name string) string { return backend + "/" + name }
+
+// SplitBucketCursor reads a bucket listing's page token, "backend/name".
+func SplitBucketCursor(token string) (backend, name string) {
+	backend, name, _ = strings.Cut(token, "/")
+	return backend, name
 }
 
 // ─── Audit repository ───────────────────────────────────────────────────────

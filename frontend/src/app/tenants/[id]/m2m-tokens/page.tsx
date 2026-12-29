@@ -9,7 +9,6 @@ import { useTenantChangesBlocked } from "../tenant-context";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { KeyIcon, PlusIcon, TrashIcon } from "@heroicons/react/24/outline";
-import { Code, ConnectError } from "@connectrpc/connect";
 
 import { ListBody, ListPage } from "@/components/layout/templates/ListPage";
 import { emptyReason } from "@/lib/emptyState";
@@ -35,11 +34,10 @@ import type { SortAccessors } from "@/lib/table/view";
 import { useNotification } from "@/components/ui/Notification";
 import { useTenant } from "../tenant-context";
 import { apiTokenClient } from "@/lib/connect/client";
-import { notFoundIsAnswer } from "@/lib/connect/expected";
 import { cn } from "@/lib/utils";
 import { T } from "@/lib/ui/typography";
 import type { APIToken } from "@/gen/paladin/admin/v1/api_token_service_pb";
-import { isAbortError, errorMessage } from "@/hooks/errorContract";
+import { errorMessage } from "@/hooks/errorContract";
 import { isRevoked, tokenLifecycle } from "./_constants";
 import { CreateTokenDialog } from "./CreateTokenDialog";
 import { RevokeTokenDialog } from "./RevokeTokenDialog";
@@ -70,7 +68,7 @@ const COL_RATE = "hidden @4xl:table-cell";
 const COL_LAST_USED = "hidden @5xl:table-cell";
 const COL_USAGE = "hidden @6xl:table-cell";
 
-type UsageMap = Map<string, UsageSnap | "never">;
+type UsageMap = Map<string, UsageSnap>;
 const EMPTY_USAGE: UsageMap = new Map();
 
 // The columns of the table; the placeholder rows span them.
@@ -149,9 +147,8 @@ const TOKEN_SEARCH = (t: APIToken) => [
 //              we drop it from memory.
 //   • Revoke — APITokenService.Revoke; idempotent on the server.
 //
-//   • Usage  — APITokenService.GetUsage; sliding-window snapshot
-//              fetched per-token after List. NOT_FOUND ⇒ token has
-//              never been verified ("never"). Rendered as
+//   • Usage  — APITokenService.List with include_usage; sliding-window snapshot
+//              of the live tokens. Rendered as
 //              weighted / limit with "resets in Xs" subtitle.
 
 export default function M2MTokensPage() {
@@ -177,6 +174,7 @@ export default function M2MTokensPage() {
       try {
         // Every page: a token past the first would be invisible here, and
         // so could not be revoked from the page that lists them.
+        const usage: UsageMap = new Map();
         const apiTokens = await listAllPages((pageToken) =>
           apiTokenClient
             .list(
@@ -186,49 +184,26 @@ export default function M2MTokensPage() {
                 includeExpired: true,
                 pageSize: API_PAGE_SIZE_MAX,
                 pageToken,
+                includeUsage: true,
               },
               { signal },
             )
-            .then((r) => ({ items: r.apiTokens, next: r.nextPageToken })),
-        );
-        // Fan-out usage fetches for the live tokens: a revoked or expired one
-        // verifies no more, so it has no live counters worth showing.
-        // NotFound ⇒ "never". The shared signal cancels them if the list
-        // query is superseded.
-        const entries = await Promise.all(
-          apiTokens.map(async (t) => {
-            if (tokenLifecycle(t) !== "active") return null;
-            try {
-              const u = await apiTokenClient.getUsage(
-                { name: t.name },
-                notFoundIsAnswer({ signal }),
-              );
-              return [
-                t.id,
-                {
+            .then((r) => {
+              const idByName = new Map(r.apiTokens.map((t) => [t.name, t.id]));
+              for (const u of r.usage) {
+                const id = idByName.get(u.name);
+                if (id === undefined) continue;
+                usage.set(id, {
                   limitRpm: u.limitRpm,
                   weighted: u.weightedCount,
                   currentBucket: u.currentBucketCount,
                   resetsAtMs: u.windowResetsAt
                     ? Number(u.windowResetsAt.seconds) * 1000
                     : 0,
-                },
-              ] as const;
-            } catch (err) {
-              // An aborted query is not a failure the operator needs to see:
-              // TanStack cancels in-flight reads on unmount and on supersede.
-              if (isAbortError(err)) throw err;
-              if (err instanceof ConnectError && err.code === Code.NotFound) {
-                return [t.id, "never" as const] as const;
+                });
               }
-              return null;
-            }
-          }),
-        );
-        const usage: UsageMap = new Map(
-          entries.filter(
-            (e): e is readonly [string, UsageSnap | "never"] => e !== null,
-          ),
+              return { items: r.apiTokens, next: r.nextPageToken };
+            }),
         );
         return { tokens: apiTokens, usage };
       } catch (err) {

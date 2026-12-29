@@ -485,23 +485,23 @@ func (h *Handler) ListUsers(ctx context.Context, in ListUsersInput) ([]authstore
 	if err := h.authorize(ctx, cedar.ActionReadUser, authstore.User{TenantID: authzScope}); err != nil {
 		return nil, "", err
 	}
-	page, next, err := h.users.List(listCtx(ctx, scope, caller), authstore.ListUsersArgs{
-		TenantID:  scope,
-		PageSize:  in.PageSize,
-		PageToken: in.PageToken,
-		Filter:    in.Filter,
-	})
-	if err != nil {
-		return nil, "", h.answer(opList, UserRef{TenantID: scope}, err)
-	}
-	// Authoritative pass. The store narrows the scan with whatever part of
-	// this expression SQL can express, and may only narrow: anything it does
-	// not understand is decided here, where the rows are.
-	page, err = celpkg.FilterPage(h.cel, celpkg.UserSchema, in.Filter, page, userRow)
-	if err != nil {
-		return nil, "", rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("filter: %w", err))
-	}
-	return page, next, nil
+	ctx = listCtx(ctx, scope, caller)
+	// The store narrows the scan with whatever part of the filter SQL can
+	// express, and may only narrow: anything it does not understand is
+	// decided by FillPage, where the rows are.
+	return celpkg.FillPage(h.cel, celpkg.UserSchema, in.Filter, in.PageSize, in.PageToken,
+		func(size int32, after string) ([]authstore.User, string, error) {
+			page, next, err := h.users.List(ctx, authstore.ListUsersArgs{
+				TenantID:  scope,
+				PageSize:  size,
+				PageToken: after,
+				Filter:    in.Filter,
+			})
+			if err != nil {
+				return nil, "", h.answer(opList, UserRef{TenantID: scope}, err)
+			}
+			return page, next, nil
+		}, userRow)
 }
 
 // userRow projects a User onto the variables UserSchema declares. The password

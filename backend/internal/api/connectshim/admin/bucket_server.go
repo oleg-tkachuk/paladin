@@ -107,9 +107,7 @@ func (s *BucketServer) ListBuckets(ctx context.Context, req *pb.ListBucketsReque
 		}
 		args.UsedByTenantID = &id
 	}
-	if tok := m.GetPage().GetPageToken(); tok != "" {
-		args.AfterBackend, args.AfterName = splitBucketCursor(tok)
-	}
+	args.AfterBackend, args.AfterName = admindomain.SplitBucketCursor(m.GetPage().GetPageToken())
 	list, next, err := s.H.ListBuckets(ctx, args)
 	if err != nil {
 		return nil, err
@@ -127,7 +125,7 @@ func (s *BucketServer) ListAccessibleBuckets(ctx context.Context, req *pb.ListAc
 	if err != nil {
 		return nil, err
 	}
-	afterBackend, afterName := splitBucketCursor(m.GetPage().GetPageToken())
+	afterBackend, afterName := admindomain.SplitBucketCursor(m.GetPage().GetPageToken())
 	list, next, err := s.H.ListAccessibleBuckets(ctx, id, m.GetPage().GetPageSize(), afterBackend, afterName)
 	if err != nil {
 		return nil, err
@@ -309,16 +307,6 @@ func (s *BucketServer) SetReplication(ctx context.Context, req *pb.SetReplicatio
 }
 
 var _ paladinadminv1connect.BucketServiceHandler = (*BucketServer)(nil)
-
-// splitBucketCursor decodes "backend/name" form used by ListBuckets pagination.
-func splitBucketCursor(tok string) (string, string) {
-	for i := 0; i < len(tok); i++ {
-		if tok[i] == '/' {
-			return tok[:i], tok[i+1:]
-		}
-	}
-	return tok, ""
-}
 
 // GrantBucket lets a tenant other than the owner bind to the bucket (ADR-0032).
 func (s *BucketServer) GrantBucket(ctx context.Context, req *pb.GrantBucketRequest) (*pb.BucketGrant, error) {

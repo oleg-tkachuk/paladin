@@ -26,8 +26,7 @@ const snap = (over: Partial<UsageSnap>): UsageSnap => ({
 describe("TokenUsage", () => {
   it.each([
     ["a revoked token", true, snap({}), "—"],
-    ["a reading still loading", false, undefined, "…"],
-    ["a token never verified", false, "never" as const, "never used"],
+    ["a token without counters", false, undefined, "—"],
   ])("shows %s as such", (_, revoked, usage, text) => {
     render(
       <TokenUsage revoked={revoked} usage={usage} readAtMs={READ_AT_MS} />,
@@ -96,7 +95,7 @@ describe("TokenRecordPanel lifetime", () => {
           createdAt: at(CREATED_S),
           ...over,
         })}
-        usage="never"
+        usage={undefined}
         readAtMs={READ_AT_MS}
         onClose={vi.fn()}
         onRevoke={vi.fn()}

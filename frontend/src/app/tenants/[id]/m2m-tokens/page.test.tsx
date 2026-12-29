@@ -16,7 +16,6 @@ import userEvent from "@testing-library/user-event";
 // wiring, the one-shot token reveal, and revoke from a row.
 const h = vi.hoisted(() => ({
   list: vi.fn(),
-  getUsage: vi.fn(),
   create: vi.fn(),
   revoke: vi.fn(),
   showNotification: vi.fn(),
@@ -24,8 +23,11 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@/lib/connect/client", () => ({
   apiTokenClient: {
-    list: h.list,
-    getUsage: h.getUsage,
+    // The message always carries its lists, empty ones included.
+    list: async (...args: unknown[]) => ({
+      usage: [],
+      ...(await h.list(...args)),
+    }),
     create: h.create,
     revoke: h.revoke,
   },
@@ -65,12 +67,6 @@ const makeToken = (id: string, displayName: string) => ({
 beforeEach(() => {
   window.history.replaceState(null, "", "/tenants/t-1/m2m-tokens");
   h.list.mockResolvedValue({ apiTokens: [] });
-  h.getUsage.mockResolvedValue({
-    limitRpm: undefined,
-    weightedCount: 0,
-    currentBucketCount: 0n,
-    windowResetsAt: undefined,
-  });
   h.create.mockReset();
   h.revoke.mockReset();
   h.showNotification.mockReset();
@@ -139,6 +135,25 @@ describe("M2MTokensPage", () => {
     expect(h.showNotification).toHaveBeenCalledWith(
       expect.objectContaining({ type: "success", title: "Token created" }),
     );
+  });
+
+  it("shows the usage the list came with", async () => {
+    const token = makeToken("tok-1", "ci-uploader");
+    h.list.mockResolvedValue({
+      apiTokens: [token],
+      usage: [
+        {
+          name: token.name,
+          limitRpm: 60,
+          weightedCount: 7,
+          currentBucketCount: 7n,
+          windowResetsAt: undefined,
+        },
+      ],
+    });
+    render(<M2MTokensPage />);
+    expect(await screen.findByText("7.0")).toBeInTheDocument();
+    expect(h.list.mock.lastCall?.[0]).toMatchObject({ includeUsage: true });
   });
 
   it("revokes a token from the row action", async () => {

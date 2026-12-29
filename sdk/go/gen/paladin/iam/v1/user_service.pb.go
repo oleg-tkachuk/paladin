@@ -452,7 +452,10 @@ type ListUsersRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Parent string                 `protobuf:"bytes,1,opt,name=parent,proto3" json:"parent,omitempty"` // "tenants/{tenant_id_or_slug}" or empty for cross-tenant (platform admin only)
 	Page   *v1.PageRequest        `protobuf:"bytes,2,opt,name=page,proto3" json:"page,omitempty"`
-	// CEL filter against User schema.
+	// CEL filter against User schema. Rows it
+	// refuses are skipped until the page is full, so a page is short only when
+	// it is the last, or when the server stopped looking: next_page_token is
+	// then set, and the next page goes on from there.
 	Filter        string `protobuf:"bytes,3,opt,name=filter,proto3" json:"filter,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

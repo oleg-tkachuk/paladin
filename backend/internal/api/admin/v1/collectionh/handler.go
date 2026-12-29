@@ -111,8 +111,7 @@ type ListCollectionsArgs struct {
 	BucketName string
 	// Filter is a CEL expression over CollectionSchema. The repo pushes its
 	// SQL-expressible conjuncts into the query and the handler evaluates the
-	// whole expression over the page it gets back; the repo cursor is
-	// returned unchanged.
+	// whole expression over the rows it gets back (cel.FillPage).
 	Filter string
 }
 
@@ -630,16 +629,16 @@ func listTenant(args ListCollectionsArgs, caller uuid.UUID, principal *auth.Prin
 		"cross-tenant ListCollections requires platform.admin")
 }
 
-// listPage is one page of the listing args asks for: the store's page with
-// the filter applied, and each collection's usage.
+// listPage is one page of the listing args asks for: the store's rows the
+// filter matches, and each collection's usage.
 func (h *Handler) listPage(ctx context.Context, args ListCollectionsArgs) ([]Collection, string, error) {
-	page, next, err := h.repo.List(ctx, args)
+	page, next, err := celpkg.FillPage(h.cel, celpkg.CollectionSchema, args.Filter, args.PageSize, args.PageToken,
+		func(size int32, after string) ([]Collection, string, error) {
+			args.PageSize, args.PageToken = size, after
+			return h.repo.List(ctx, args)
+		}, collectionRow)
 	if err != nil {
 		return nil, "", err
-	}
-	page, err = celpkg.FilterPage(h.cel, celpkg.CollectionSchema, args.Filter, page, collectionRow)
-	if err != nil {
-		return nil, "", rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("filter: %w", err))
 	}
 	if err := h.withUsage(ctx, page); err != nil {
 		return nil, "", err

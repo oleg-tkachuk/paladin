@@ -284,8 +284,7 @@ func (h *Handler) CountOperationFacets(ctx context.Context, in ListInput) ([]Fac
 
 // ListOperations returns one page of the caller tenant's operations, or with
 // mine only those the caller started. filter is an optional CEL expression
-// over OperationSchema, applied after the fetch; the repo cursor is returned
-// unchanged so paging survives a page whose rows all fail the predicate.
+// over OperationSchema.
 func (h *Handler) ListOperations(ctx context.Context, in ListInput) ([]Operation, string, error) {
 	state, pageSize, pageToken, filter, newestFirst := in.State, in.PageSize, in.PageToken, in.Filter, in.NewestFirst
 	tenantID, initiator, err := h.listScope(ctx, in)
@@ -293,25 +292,25 @@ func (h *Handler) ListOperations(ctx context.Context, in ListInput) ([]Operation
 		return nil, "", err
 	}
 	mine := in.Mine
-	var afterID uuid.UUID
-	if pageToken != "" {
-		id, err := uuid.Parse(pageToken)
-		if err != nil {
-			return nil, "", rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid page_token: %w", err))
-		}
-		afterID = id
-	}
-	page, next, err := h.repo.List(auth.WithActingTenant(ctx, tenantID), ListArgs{
-		TenantID: tenantID, State: state, AfterID: afterID, PageSize: pageSize,
+	args := ListArgs{
+		TenantID: tenantID, State: state,
 		Filter: filter, NewestFirst: newestFirst, Facets: in.Facets,
 		Initiator: initiator, HideDismissed: mine && !in.IncludeDismissed,
-	})
+	}
+	page, next, err := celpkg.FillPage(h.cel, celpkg.OperationSchema, filter, pageSize, pageToken,
+		func(size int32, after string) ([]Operation, string, error) {
+			args.PageSize, args.AfterID = size, uuid.Nil()
+			if after != "" {
+				id, err := uuid.Parse(after)
+				if err != nil {
+					return nil, "", rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid page_token: %w", err))
+				}
+				args.AfterID = id
+			}
+			return h.repo.List(auth.WithActingTenant(ctx, tenantID), args)
+		}, operationRow)
 	if err != nil {
 		return nil, "", err
-	}
-	page, err = celpkg.FilterPage(h.cel, celpkg.OperationSchema, filter, page, operationRow)
-	if err != nil {
-		return nil, "", rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("filter: %w", err))
 	}
 	for i := range page {
 		page[i].ExpireAt = expiresAt(page[i].DoneAt, h.finishedRetention)

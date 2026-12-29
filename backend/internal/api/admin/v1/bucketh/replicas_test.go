@@ -33,8 +33,11 @@ type fakeReplicas struct {
 	page    []admindomain.FailedReplica
 	next    *admindomain.ReplicaLocation
 	listErr error
-	listCtx context.Context
-	args    admindomain.ListFailedReplicasArgs
+	// rest is the page after next, and restNext where the one after it starts.
+	rest     []admindomain.FailedReplica
+	restNext *admindomain.ReplicaLocation
+	listCtx  context.Context
+	args     admindomain.ListFailedReplicasArgs
 
 	tenants    []uuid.UUID
 	tenantsErr error
@@ -49,6 +52,9 @@ func (f *fakeReplicas) ListFailedReplicas(ctx context.Context, args admindomain.
 	f.listCtx, f.args = ctx, args
 	if f.listErr != nil {
 		return nil, nil, f.listErr
+	}
+	if args.After != nil && args.After == f.next {
+		return slices.Clone(f.rest), f.restNext, nil
 	}
 	return slices.Clone(f.page), f.next, nil
 }
@@ -169,8 +175,8 @@ func TestListFailedReplicasAuthorization(t *testing.T) {
 	}
 }
 
-// The filter reaches the store, narrows each page, and leaves the cursor as
-// the store returned it; one that does not compile is the caller's error; the error text is one
+// The filter reaches the store, the page is filled from the rows after the
+// ones it refused, and the cursor is where that read ended; one that does not compile is the caller's error; the error text is one
 // printable line.
 func TestListFailedReplicasFilterAndText(t *testing.T) {
 	stored := replicatedBucket()
@@ -181,17 +187,22 @@ func TestListFailedReplicasFilterAndText(t *testing.T) {
 			failedAt(tenant, "a", 1, "slow down"),
 			failedAt(tenant, "b", 5, "503\x1b[31m\nretry"),
 		},
-		next: next,
+		next:     &admindomain.ReplicaLocation{TenantID: tenant, Collection: "docs", Key: "b"},
+		rest:     []admindomain.FailedReplica{failedAt(tenant, "z", 7, "slow down")},
+		restNext: next,
 	}
 	h := replicasHandler(stored, replicas, allowAuthorizer{})
 	args := admindomain.ListFailedReplicasArgs{BackendID: stored.BackendID, BucketName: stored.BucketName}
 
 	got, gotNext, err := h.ListFailedReplicas(ctxAs(apiutil.RoleBucketAdmin), args, `attempts > 3`)
-	if err != nil || len(got) != 1 || got[0].Key != "b" {
-		t.Fatalf("filtered = %+v, %v; want only b", got, err)
+	if err != nil || len(got) != 2 || got[0].Key != "b" || got[1].Key != "z" {
+		t.Fatalf("filtered = %+v, %v; want b and z", got, err)
 	}
 	if gotNext != next {
-		t.Fatalf("next = %v, want the store's cursor unchanged", gotNext)
+		t.Fatalf("next = %v, want the cursor of the last read", gotNext)
+	}
+	if replicas.args.PageSize != 1 {
+		t.Fatalf("second read asked for %d rows, want the 1 still missing", replicas.args.PageSize)
 	}
 	if replicas.args.Filter != `attempts > 3` {
 		t.Fatalf("store asked with filter %q, want the caller's, to narrow in SQL", replicas.args.Filter)

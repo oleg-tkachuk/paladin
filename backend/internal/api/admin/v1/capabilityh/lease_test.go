@@ -11,6 +11,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"google.golang.org/genproto/googleapis/type/money"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/oleg-tkachuk/limes"
@@ -342,5 +343,74 @@ func TestAPresentedCapabilityLeaseRefusals(t *testing.T) {
 				t.Errorf("refused %v, want it refused as revoked", err)
 			}
 		})
+	}
+}
+
+// failingUsage is a usage store that is down.
+type failingUsage struct{ meter.UsageStore }
+
+func (failingUsage) GetUsage(context.Context, uuid.UUID) (meter.Usage, error) {
+	return meter.Usage{}, errors.New("counters unreachable")
+}
+
+// A list answers with the usage and the leases the per-capability reads
+// answer with, only when asked, and leaves out a capability with none.
+func TestListAnswersWithUsageAndLeases(t *testing.T) {
+	m := captest.NewMinter(t)
+	usage, err := memstore.NewUsageStore(memstore.UsageStoreConfig{Records: m.Store})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := NewHandler(m.Issuer, m.Verifier, m.Store, usage, &allowAuthorizer{}).
+		WithLeases(usage).WithLineage(m.Store).WithRecords(memstore.NewCensus(m.Store))
+	tenant := uuid.New().String()
+	issue := func(subject string) string {
+		resp, err := h.Issue(adminCtx(), &adminv1.CapabilityServiceIssueRequest{
+			Subject:    &adminv1.CapabilityPrincipal{Kind: adminv1.PrincipalKind_PRINCIPAL_KIND_AGENT, TenantId: tenant, Subject: subject},
+			Audience:   []string{"paladin-data"},
+			TtlSeconds: 300,
+			Caveats:    openCaveats(limes.OpGet),
+		})
+		if err != nil {
+			t.Fatalf("Issue: %v", err)
+		}
+		return resp.GetCapability().GetId()
+	}
+	leased, idle := issue("agent:leased"), issue("agent:idle")
+	if _, err := h.Lease(adminCtx(), &adminv1.CapabilityServiceLeaseRequest{Id: leased, Requests: 2}); err != nil {
+		t.Fatalf("Lease: %v", err)
+	}
+	req := &adminv1.CapabilityServiceListRequest{TenantId: tenant}
+
+	plain, err := h.List(adminCtx(), req)
+	if err != nil || len(plain.GetCapabilities()) != 2 || plain.GetUsage() != nil || plain.GetLeases() != nil {
+		t.Fatalf("a list that asked for neither = %v, %v", plain, err)
+	}
+
+	req.IncludeUsage, req.IncludeLeases = true, true
+	resp, err := h.List(adminCtx(), req)
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	lease, err := h.GetLease(adminCtx(), &adminv1.CapabilityServiceGetLeaseRequest{Id: leased})
+	if err != nil {
+		t.Fatalf("GetLease: %v", err)
+	}
+	if len(resp.GetLeases()) != 1 || !proto.Equal(resp.GetLeases()[0], lease.GetLease()) {
+		t.Errorf("leases = %v, want GetLease's answer alone", resp.GetLeases())
+	}
+	var want []*adminv1.CapabilityServiceGetUsageResponse
+	for _, id := range []string{leased, idle} {
+		if u, err := h.GetUsage(adminCtx(), &adminv1.CapabilityServiceGetUsageRequest{Id: id}); err == nil {
+			want = append(want, u)
+		}
+	}
+	if !slices.EqualFunc(resp.GetUsage(), want, func(a, b *adminv1.CapabilityServiceGetUsageResponse) bool { return proto.Equal(a, b) }) {
+		t.Errorf("usage = %v, want GetUsage's answers %v", resp.GetUsage(), want)
+	}
+
+	down := NewHandler(m.Issuer, m.Verifier, m.Store, failingUsage{usage}, &allowAuthorizer{}).WithRecords(memstore.NewCensus(m.Store))
+	if _, err := down.List(adminCtx(), req); err == nil {
+		t.Error("a list whose counters could not be read answered as though nothing was used")
 	}
 }

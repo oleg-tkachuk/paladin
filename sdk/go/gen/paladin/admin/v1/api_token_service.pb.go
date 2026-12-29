@@ -530,8 +530,11 @@ type APITokenServiceListRequest struct {
 	IncludeExpired bool   `protobuf:"varint,3,opt,name=include_expired,json=includeExpired,proto3" json:"include_expired,omitempty"`
 	PageSize       int32  `protobuf:"varint,4,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
 	PageToken      string `protobuf:"bytes,5,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// include_usage answers with the usage of each listed token that is neither
+	// revoked nor expired, as GetUsage reads it, so that a list takes one call.
+	IncludeUsage  bool `protobuf:"varint,6,opt,name=include_usage,json=includeUsage,proto3" json:"include_usage,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *APITokenServiceListRequest) Reset() {
@@ -599,10 +602,20 @@ func (x *APITokenServiceListRequest) GetPageToken() string {
 	return ""
 }
 
+func (x *APITokenServiceListRequest) GetIncludeUsage() bool {
+	if x != nil {
+		return x.IncludeUsage
+	}
+	return false
+}
+
 type APITokenServiceListResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ApiTokens     []*APIToken            `protobuf:"bytes,1,rep,name=api_tokens,json=apiTokens,proto3" json:"api_tokens,omitempty"`
 	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	// usage, when include_usage asked for it. A live token without an entry is
+	// one whose counters could not be read.
+	Usage         []*APITokenServiceGetUsageResponse `protobuf:"bytes,3,rep,name=usage,proto3" json:"usage,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -649,6 +662,13 @@ func (x *APITokenServiceListResponse) GetNextPageToken() string {
 		return x.NextPageToken
 	}
 	return ""
+}
+
+func (x *APITokenServiceListResponse) GetUsage() []*APITokenServiceGetUsageResponse {
+	if x != nil {
+		return x.Usage
+	}
+	return nil
 }
 
 type APITokenServiceGetSelfRequest struct {
@@ -1018,7 +1038,7 @@ const file_paladin_admin_v1_api_token_service_proto_rawDesc = "" +
 	"\x1cAPITokenServiceRevokeRequest\x12\x1e\n" +
 	"\x04name\x18\x01 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"\x1f\n" +
-	"\x1dAPITokenServiceRevokeResponse\"\xe1\x01\n" +
+	"\x1dAPITokenServiceRevokeResponse\"\x86\x02\n" +
 	"\x1aAPITokenServiceListRequest\x12\"\n" +
 	"\x06parent\x18\x01 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x06parent\x12'\n" +
@@ -1026,11 +1046,13 @@ const file_paladin_admin_v1_api_token_service_proto_rawDesc = "" +
 	"\x0finclude_expired\x18\x03 \x01(\bR\x0eincludeExpired\x12$\n" +
 	"\tpage_size\x18\x04 \x01(\x05B\a\xbaH\x04\x1a\x02(\x00R\bpageSize\x12'\n" +
 	"\n" +
-	"page_token\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\x80@R\tpageToken\"\x80\x01\n" +
+	"page_token\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\x80@R\tpageToken\x12#\n" +
+	"\rinclude_usage\x18\x06 \x01(\bR\fincludeUsage\"\xc9\x01\n" +
 	"\x1bAPITokenServiceListResponse\x129\n" +
 	"\n" +
 	"api_tokens\x18\x01 \x03(\v2\x1a.paladin.admin.v1.APITokenR\tapiTokens\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x1f\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12G\n" +
+	"\x05usage\x18\x03 \x03(\v21.paladin.admin.v1.APITokenServiceGetUsageResponseR\x05usage\"\x1f\n" +
 	"\x1dAPITokenServiceGetSelfRequest\"Y\n" +
 	"\x1eAPITokenServiceGetSelfResponse\x127\n" +
 	"\tapi_token\x18\x01 \x01(\v2\x1a.paladin.admin.v1.APITokenR\bapiToken\";\n" +
@@ -1097,27 +1119,28 @@ var file_paladin_admin_v1_api_token_service_proto_depIdxs = []int32{
 	13, // 3: paladin.admin.v1.APIToken.created_at:type_name -> google.protobuf.Timestamp
 	0,  // 4: paladin.admin.v1.APITokenServiceCreateResponse.api_token:type_name -> paladin.admin.v1.APIToken
 	0,  // 5: paladin.admin.v1.APITokenServiceListResponse.api_tokens:type_name -> paladin.admin.v1.APIToken
-	0,  // 6: paladin.admin.v1.APITokenServiceGetSelfResponse.api_token:type_name -> paladin.admin.v1.APIToken
-	0,  // 7: paladin.admin.v1.APITokenServiceGetResponse.api_token:type_name -> paladin.admin.v1.APIToken
-	13, // 8: paladin.admin.v1.APITokenServiceGetUsageResponse.window_resets_at:type_name -> google.protobuf.Timestamp
-	13, // 9: paladin.admin.v1.APITokenServiceGetUsageResponse.last_used_at:type_name -> google.protobuf.Timestamp
-	1,  // 10: paladin.admin.v1.APITokenService.Create:input_type -> paladin.admin.v1.APITokenServiceCreateRequest
-	3,  // 11: paladin.admin.v1.APITokenService.Revoke:input_type -> paladin.admin.v1.APITokenServiceRevokeRequest
-	5,  // 12: paladin.admin.v1.APITokenService.List:input_type -> paladin.admin.v1.APITokenServiceListRequest
-	9,  // 13: paladin.admin.v1.APITokenService.Get:input_type -> paladin.admin.v1.APITokenServiceGetRequest
-	7,  // 14: paladin.admin.v1.APITokenService.GetSelf:input_type -> paladin.admin.v1.APITokenServiceGetSelfRequest
-	11, // 15: paladin.admin.v1.APITokenService.GetUsage:input_type -> paladin.admin.v1.APITokenServiceGetUsageRequest
-	2,  // 16: paladin.admin.v1.APITokenService.Create:output_type -> paladin.admin.v1.APITokenServiceCreateResponse
-	4,  // 17: paladin.admin.v1.APITokenService.Revoke:output_type -> paladin.admin.v1.APITokenServiceRevokeResponse
-	6,  // 18: paladin.admin.v1.APITokenService.List:output_type -> paladin.admin.v1.APITokenServiceListResponse
-	10, // 19: paladin.admin.v1.APITokenService.Get:output_type -> paladin.admin.v1.APITokenServiceGetResponse
-	8,  // 20: paladin.admin.v1.APITokenService.GetSelf:output_type -> paladin.admin.v1.APITokenServiceGetSelfResponse
-	12, // 21: paladin.admin.v1.APITokenService.GetUsage:output_type -> paladin.admin.v1.APITokenServiceGetUsageResponse
-	16, // [16:22] is the sub-list for method output_type
-	10, // [10:16] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	12, // 6: paladin.admin.v1.APITokenServiceListResponse.usage:type_name -> paladin.admin.v1.APITokenServiceGetUsageResponse
+	0,  // 7: paladin.admin.v1.APITokenServiceGetSelfResponse.api_token:type_name -> paladin.admin.v1.APIToken
+	0,  // 8: paladin.admin.v1.APITokenServiceGetResponse.api_token:type_name -> paladin.admin.v1.APIToken
+	13, // 9: paladin.admin.v1.APITokenServiceGetUsageResponse.window_resets_at:type_name -> google.protobuf.Timestamp
+	13, // 10: paladin.admin.v1.APITokenServiceGetUsageResponse.last_used_at:type_name -> google.protobuf.Timestamp
+	1,  // 11: paladin.admin.v1.APITokenService.Create:input_type -> paladin.admin.v1.APITokenServiceCreateRequest
+	3,  // 12: paladin.admin.v1.APITokenService.Revoke:input_type -> paladin.admin.v1.APITokenServiceRevokeRequest
+	5,  // 13: paladin.admin.v1.APITokenService.List:input_type -> paladin.admin.v1.APITokenServiceListRequest
+	9,  // 14: paladin.admin.v1.APITokenService.Get:input_type -> paladin.admin.v1.APITokenServiceGetRequest
+	7,  // 15: paladin.admin.v1.APITokenService.GetSelf:input_type -> paladin.admin.v1.APITokenServiceGetSelfRequest
+	11, // 16: paladin.admin.v1.APITokenService.GetUsage:input_type -> paladin.admin.v1.APITokenServiceGetUsageRequest
+	2,  // 17: paladin.admin.v1.APITokenService.Create:output_type -> paladin.admin.v1.APITokenServiceCreateResponse
+	4,  // 18: paladin.admin.v1.APITokenService.Revoke:output_type -> paladin.admin.v1.APITokenServiceRevokeResponse
+	6,  // 19: paladin.admin.v1.APITokenService.List:output_type -> paladin.admin.v1.APITokenServiceListResponse
+	10, // 20: paladin.admin.v1.APITokenService.Get:output_type -> paladin.admin.v1.APITokenServiceGetResponse
+	8,  // 21: paladin.admin.v1.APITokenService.GetSelf:output_type -> paladin.admin.v1.APITokenServiceGetSelfResponse
+	12, // 22: paladin.admin.v1.APITokenService.GetUsage:output_type -> paladin.admin.v1.APITokenServiceGetUsageResponse
+	17, // [17:23] is the sub-list for method output_type
+	11, // [11:17] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_paladin_admin_v1_api_token_service_proto_init() }

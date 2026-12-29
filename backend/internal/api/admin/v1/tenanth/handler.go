@@ -355,9 +355,7 @@ type ListTenantsArgs struct {
 	OnlyTrashed    bool
 	// Filter is a CEL expression over TenantSchema. The repo pushes its
 	// SQL-expressible conjuncts into the query and the handler evaluates the
-	// whole expression over the page it gets back; the repo cursor is
-	// returned unchanged so paging continues past a page whose rows all
-	// failed the predicate.
+	// whole expression over the rows it gets back (cel.FillPage).
 	Filter string
 	// TrashRetention and AsOf decide the derived purge_eligible field: the
 	// handler sets both, once per request, and projects each row with the
@@ -1330,26 +1328,23 @@ func (h *Handler) ListTenants(ctx context.Context, args ListTenantsArgs, pageTok
 	if err := h.authorize(ctx, cedar.ActionReadTenant, uuid.Nil()); err != nil {
 		return nil, "", err
 	}
-	if pageToken != "" {
-		id, err := uuid.Parse(pageToken)
-		if err != nil {
-			return nil, "", rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid page_token: %w", err))
-		}
-		args.AfterID = id
-	}
 	args.TrashRetention, args.AsOf = h.trashRetention, h.clock()
 	// Across tenants: the list spans them, and each row's default binding sits
 	// under RLS — in the caller's own scope every other tenant's came back empty.
-	page, next, err := h.repo.List(auth.WithCrossTenantRead(ctx), args)
-	if err != nil {
-		return nil, "", err
-	}
-	row := func(t Tenant) map[string]any { return tenantRow(t, args.TrashRetention, args.AsOf) }
-	page, err = celpkg.FilterPage(h.cel, celpkg.TenantSchema, args.Filter, page, row)
-	if err != nil {
-		return nil, "", rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("filter: %w", err))
-	}
-	return page, next, nil
+	ctx = auth.WithCrossTenantRead(ctx)
+	return celpkg.FillPage(h.cel, celpkg.TenantSchema, args.Filter, args.PageSize, pageToken,
+		func(size int32, after string) ([]Tenant, string, error) {
+			args.PageSize, args.AfterID = size, uuid.Nil()
+			if after != "" {
+				id, err := uuid.Parse(after)
+				if err != nil {
+					return nil, "", rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid page_token: %w", err))
+				}
+				args.AfterID = id
+			}
+			return h.repo.List(ctx, args)
+		},
+		func(t Tenant) map[string]any { return tenantRow(t, args.TrashRetention, args.AsOf) })
 }
 
 // tenantRow projects a Tenant onto the variables TenantSchema declares, with

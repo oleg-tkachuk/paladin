@@ -553,16 +553,14 @@ func init() {
 
 // FilterPage applies a CEL expression to one already-fetched page.
 //
-// This is the shape every List RPC with a `filter` uses: the SQL query decides
+// A List RPC with a `filter` calls it through FillPage: the SQL query decides
 // which rows are candidates (optionally narrowed by a pushdown), and the full
 // CEL program then decides which of them the caller actually asked for. The
 // program is authoritative — pushdown may only narrow, never replace it — so a
 // filter that SQL cannot express still returns exactly the right rows.
 //
-// The page cursor is NOT adjusted here, and callers must return the repo's
-// cursor unchanged. A page where every row fails the predicate is a legitimate
-// empty page with a next_page_token: the caller keeps paging. Recomputing the
-// cursor from the surviving rows would skip everything that was filtered out.
+// The page cursor is not adjusted here; FillPage keeps it right across the
+// pages it reads.
 //
 // An empty expression returns the page untouched, without compiling anything.
 //

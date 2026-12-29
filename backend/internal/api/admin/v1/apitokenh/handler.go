@@ -327,14 +327,28 @@ func (h *Handler) List(ctx context.Context, req *adminv1.APITokenServiceListRequ
 			zap.String("tenant_id", tenantID.String()), zap.String("actor", caller.Subject), zap.Error(err))
 		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
-	out := make([]*adminv1.APIToken, 0, len(tokens))
-	for _, t := range tokens {
-		out = append(out, tokenToProto(t))
-	}
-	return &adminv1.APITokenServiceListResponse{
-		ApiTokens:     out,
+	resp := &adminv1.APITokenServiceListResponse{
+		ApiTokens:     make([]*adminv1.APIToken, 0, len(tokens)),
 		NextPageToken: next,
-	}, nil
+	}
+	now := time.Now()
+	for _, t := range tokens {
+		item := tokenToProto(t)
+		resp.ApiTokens = append(resp.ApiTokens, item)
+		if !req.GetIncludeUsage() || t.RevokedAt != nil || !t.ExpiresAt.After(now) {
+			continue
+		}
+		u, err := h.usageOf(ctx, item.GetName(), t)
+		if err != nil {
+			// The counters are a display: a limiter that is down leaves them
+			// out and does not hide the tokens.
+			h.log.Warn("api token usage left out of the list",
+				zap.String("tenant_id", tenantID.String()), zap.String("token", item.GetName()), zap.Error(err))
+			continue
+		}
+		resp.Usage = append(resp.Usage, u)
+	}
+	return resp, nil
 }
 
 // Get reads one token's metadata by its resource name, under ReadAPIToken as
@@ -401,12 +415,21 @@ func (h *Handler) GetUsage(ctx context.Context, req *adminv1.APITokenServiceGetU
 		}
 		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
-	snap, err := h.limiter.Usage(ctx, id)
+	resp, err := h.usageOf(ctx, req.GetName(), tok)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
+	return resp, nil
+}
+
+// usageOf is the readonly rate-limit snapshot of tok, called name.
+func (h *Handler) usageOf(ctx context.Context, name string, tok api_token.Token) (*adminv1.APITokenServiceGetUsageResponse, error) {
+	snap, err := h.limiter.Usage(ctx, tok.ID)
+	if err != nil {
+		return nil, err
+	}
 	resp := &adminv1.APITokenServiceGetUsageResponse{
-		Name:                req.GetName(),
+		Name:                name,
 		LimitRpm:            rpmProto(tok.RateLimitRPM),
 		CurrentBucketCount:  snap.CurrentBucketCount,
 		PreviousBucketCount: snap.PreviousBucketCount,
