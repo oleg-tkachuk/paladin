@@ -169,3 +169,17 @@ describe("TenantOverviewPage status panel", () => {
     await waitFor(() => expect(policy).toHaveAttribute("data-tone", "danger"));
   });
 });
+
+// Buckets, collections, budget and policies each stood on the page two or
+// three times over.
+describe("TenantOverviewPage links", () => {
+  it("links to each of the tenant's pages once", async () => {
+    render(<TenantOverviewPage />);
+    await screen.findByText("owned or granted");
+    for (const tab of ["buckets", "collections", "budget", "policies"]) {
+      expect(
+        document.querySelectorAll(`a[href="/tenants/acme/${tab}"]`),
+      ).toHaveLength(1);
+    }
+  });
+});
