@@ -99,6 +99,19 @@ function collectionResourceName(tenantId: string, collection: string) {
   return `tenants/${tenantId}/collections/${collection}`;
 }
 
+/**
+ * What the editor and the effective policy show before a target is chosen:
+ * the one step to take, not a form whose every control is off.
+ */
+function NoTarget() {
+  return (
+    <Card className="flex flex-col items-center gap-3 px-4 py-16 text-center text-muted-foreground">
+      <ShieldCheckIcon className="size-10 opacity-40" />
+      <p className="text-sm">Pick a target above to load its policy.</p>
+    </Card>
+  );
+}
+
 export default function PoliciesPage() {
   const { showNotification } = useNotification();
   const qc = useQueryClient();
@@ -495,7 +508,9 @@ export default function PoliciesPage() {
             )}
           </div>
 
-          <div className="flex items-end">
+          {/* Level with the selects, below their labels: a hint under one of
+              them pushed the button off their line. */}
+          <div className="flex items-start md:pt-5">
             <RefreshButton
               onClick={handleReload}
               busy={loadingPolicy}
@@ -524,106 +539,102 @@ export default function PoliciesPage() {
         </TabsList>
 
         <TabsContent value="editor" className="space-y-4">
-          <Card className="space-y-3 p-4">
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_auto] md:items-end">
-              <div className="space-y-1.5">
-                <Label htmlFor="policy-template">Load template</Label>
-                <SelectRoot
-                  value={templateId}
-                  onValueChange={handleLoadTemplate}
-                >
-                  <SelectTrigger id="policy-template" className="w-full">
-                    <SelectValue placeholder="Pick a starter…" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {POLICY_TEMPLATES.map((t) => (
-                      <SelectItem key={t.id} value={t.id}>
-                        {t.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </SelectRoot>
-                {templateId && (
-                  <p className="text-xs text-muted-foreground">
-                    {
-                      POLICY_TEMPLATES.find((t) => t.id === templateId)
-                        ?.description
-                    }
-                  </p>
-                )}
+          {target ? (
+            <Card className="space-y-3 p-4">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_auto] md:items-end">
+                <div className="space-y-1.5">
+                  <Label htmlFor="policy-template">Load template</Label>
+                  <SelectRoot
+                    value={templateId}
+                    onValueChange={handleLoadTemplate}
+                  >
+                    <SelectTrigger id="policy-template" className="w-full">
+                      <SelectValue placeholder="Pick a starter…" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {POLICY_TEMPLATES.map((t) => (
+                        <SelectItem key={t.id} value={t.id}>
+                          {t.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </SelectRoot>
+                  {templateId && (
+                    <p className="text-xs text-muted-foreground">
+                      {
+                        POLICY_TEMPLATES.find((t) => t.id === templateId)
+                          ?.description
+                      }
+                    </p>
+                  )}
+                </div>
+                <div className="flex items-end gap-2">
+                  <Confirmation shown={saved}>Saved</Confirmation>
+                  <Button
+                    variant="outline"
+                    onClick={handleValidate}
+                    disabled={validating || !policyText}
+                  >
+                    {validating ? "Validating…" : "Validate"}
+                  </Button>
+                  <Button
+                    onClick={handleSave}
+                    disabled={saving || hasErrors || policyFailed}
+                  >
+                    {saving ? "Saving…" : "Save"}
+                  </Button>
+                </div>
               </div>
-              <div className="flex items-end gap-2">
-                <Confirmation shown={saved}>Saved</Confirmation>
-                <Button
-                  variant="outline"
-                  onClick={handleValidate}
-                  disabled={validating || !policyText}
-                >
-                  {validating ? "Validating…" : "Validate"}
-                </Button>
-                <Button
-                  onClick={handleSave}
-                  disabled={saving || !target || hasErrors || policyFailed}
-                >
-                  {saving ? "Saving…" : "Save"}
-                </Button>
-              </div>
-            </div>
-            <Label htmlFor="policy-textarea">Cedar policy</Label>
-            {loadingPolicy ? (
-              <Skeleton className="h-64 w-full" />
-            ) : (
-              <Textarea
-                id="policy-textarea"
-                value={policyText}
-                onChange={(e) => setPolicyText(e.target.value)}
-                placeholder={
-                  target
-                    ? "// permit ( principal, action, resource );"
-                    : "Pick a target above to load its policy."
-                }
-                disabled={!target}
-                className="min-h-70 font-mono text-xs leading-relaxed"
-                spellCheck={false}
-              />
-            )}
-            <CedarIndicator state={cedarState} />
-            {/* What Save would change, read before pressing it: the draft
-                against the text last loaded or saved. */}
-            {target &&
-            !loadingPolicy &&
-            !policyFailed &&
-            policyText !== serverSnapshot ? (
-              <section aria-label="Unsaved changes" className="space-y-1.5">
-                <p className="text-sm font-medium">Unsaved changes</p>
-                <DiffView
-                  before={serverSnapshot}
-                  after={policyText}
-                  beforeLabel="Saved"
-                  afterLabel="Draft"
+              <Label htmlFor="policy-textarea">Cedar policy</Label>
+              {loadingPolicy ? (
+                <Skeleton className="h-64 w-full" />
+              ) : (
+                <Textarea
+                  id="policy-textarea"
+                  value={policyText}
+                  onChange={(e) => setPolicyText(e.target.value)}
+                  placeholder="// permit ( principal, action, resource );"
+                  className="min-h-70 font-mono text-xs leading-relaxed"
+                  spellCheck={false}
                 />
-              </section>
-            ) : null}
-            {diagnostics !== null && diagnostics.length === 0 && (
-              <div className="flex items-center gap-2 rounded-md border border-success/40 bg-success/10 p-2 text-sm text-success">
-                <CheckCircleIcon className="size-4" />
-                Policy parses cleanly.
-              </div>
-            )}
-            {diagnostics !== null && diagnostics.length > 0 && (
-              <div className="space-y-1">
-                {diagnostics.map((d, i) => (
-                  <DiagnosticRow key={i} diag={d} />
-                ))}
-              </div>
-            )}
-            {target && (
+              )}
+              <CedarIndicator state={cedarState} />
+              {/* What Save would change, read before pressing it: the draft
+                against the text last loaded or saved. */}
+              {!loadingPolicy &&
+              !policyFailed &&
+              policyText !== serverSnapshot ? (
+                <section aria-label="Unsaved changes" className="space-y-1.5">
+                  <p className="text-sm font-medium">Unsaved changes</p>
+                  <DiffView
+                    before={serverSnapshot}
+                    after={policyText}
+                    beforeLabel="Saved"
+                    afterLabel="Draft"
+                  />
+                </section>
+              ) : null}
+              {diagnostics !== null && diagnostics.length === 0 && (
+                <div className="flex items-center gap-2 rounded-md border border-success/40 bg-success/10 p-2 text-sm text-success">
+                  <CheckCircleIcon className="size-4" />
+                  Policy parses cleanly.
+                </div>
+              )}
+              {diagnostics !== null && diagnostics.length > 0 && (
+                <div className="space-y-1">
+                  {diagnostics.map((d, i) => (
+                    <DiagnosticRow key={i} diag={d} />
+                  ))}
+                </div>
+              )}
               <p className="text-xs text-muted-foreground">
                 resourceVersion:{" "}
                 <span className="font-mono">{resourceVersion || "—"}</span>
               </p>
-            )}
-          </Card>
+            </Card>
+          ) : (
+            <NoTarget />
+          )}
           {target && (
             <Card className="p-4">
               <PolicyHistory resourceName={target} draft={policyText} />
@@ -632,46 +643,49 @@ export default function PoliciesPage() {
         </TabsContent>
 
         <TabsContent value="effective" className="space-y-4">
-          <Card className="space-y-3 p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium">Merged policy stack</p>
-                <p className="text-xs text-muted-foreground">
-                  Built-in → tenant → bucket → collection, exactly as the
-                  authorizer compiles them. Use this view to debug why a request
-                  was allowed or denied.
-                </p>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void loadEffective()}
-                disabled={!target || loadingEffective}
-              >
-                {loadingEffective ? "Loading…" : "Compute"}
-              </Button>
-            </div>
-            {layers.length > 0 && <PolicyLayers layers={layers} />}
-            {merged && (
-              <div>
-                <Label className="text-xs">Merged</Label>
-                <pre
-                  className={cn(
-                    T.codeSmall,
-                    "mt-1 max-h-80 overflow-auto rounded-md border bg-muted/30 p-3 leading-relaxed",
-                  )}
+          {target ? (
+            <Card className="space-y-3 p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium">Merged policy stack</p>
+                  <p className="text-xs text-muted-foreground">
+                    Built-in → tenant → bucket → collection, exactly as the
+                    authorizer compiles them. Use this view to debug why a
+                    request was allowed or denied.
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void loadEffective()}
+                  disabled={loadingEffective}
                 >
-                  {merged}
-                </pre>
+                  {loadingEffective ? "Loading…" : "Compute"}
+                </Button>
               </div>
-            )}
-            {!loadingEffective && layers.length === 0 && !merged && (
-              <p className="text-sm text-muted-foreground">
-                Pick a target and click <em>Compute</em> to see the merged
-                stack.
-              </p>
-            )}
-          </Card>
+              {layers.length > 0 && <PolicyLayers layers={layers} />}
+              {merged && (
+                <div>
+                  <Label className="text-xs">Merged</Label>
+                  <pre
+                    className={cn(
+                      T.codeSmall,
+                      "mt-1 max-h-80 overflow-auto rounded-md border bg-muted/30 p-3 leading-relaxed",
+                    )}
+                  >
+                    {merged}
+                  </pre>
+                </div>
+              )}
+              {!loadingEffective && layers.length === 0 && !merged && (
+                <p className="text-sm text-muted-foreground">
+                  Click <em>Compute</em> to see the merged stack.
+                </p>
+              )}
+            </Card>
+          ) : (
+            <NoTarget />
+          )}
         </TabsContent>
 
         <TabsContent value="simulate" className="space-y-4">
