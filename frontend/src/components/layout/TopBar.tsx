@@ -92,7 +92,7 @@ export function TopBar({ onMenuToggle }: TopBarProps) {
         type="button"
         onClick={openCommand}
         className={cn(
-          "group inline-flex h-9 min-w-0 flex-1 max-w-md items-center gap-2 rounded-lg border border-input bg-muted/40 px-3 text-left text-sm text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground",
+          "group inline-flex h-9 min-w-9 flex-1 max-w-md items-center gap-2 rounded-lg max-sm:flex-none max-sm:justify-center max-sm:px-0 border border-input bg-muted/40 px-3 text-left text-sm text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground",
           FOCUS_RING,
         )}
       >
@@ -105,13 +105,13 @@ export function TopBar({ onMenuToggle }: TopBarProps) {
         </kbd>
       </button>
 
-      <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+      <div className="ml-auto flex min-w-0 items-center gap-2 *:shrink-0 sm:gap-3">
         <PinToggle />
-        <TenantSwitcher />
+        <TenantSwitcher className="shrink!" />
         <Separator orientation="vertical" className="hidden h-6 sm:block" />
         <RealTimeStatus />
         <BackgroundOpsDrawer />
-        <Separator orientation="vertical" className="h-6" />
+        <Separator orientation="vertical" className="hidden h-6 sm:block" />
         {/* Avatar → user menu. The avatar used to be a static fallback;
             now it's a dropdown trigger with a shortcut to /profile and
             the logout flow. */}
