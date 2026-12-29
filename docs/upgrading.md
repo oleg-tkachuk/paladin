@@ -89,6 +89,56 @@ here.
 
 <!-- sections: written by the release from docs/upgrading/, newest first; add a file there instead -->
 
+## sdk/python/v0.171.0, sdk/go/v0.171.0 — `ExportAuditLog` answers with the entries
+
+- **`AuditLogService/ExportAuditLog` returns `ExportAuditLogResponse`**
+  (`generated_at`, `truncated`, `entries` of `AuditLogEntry`) instead of an
+  `Operation`. The operation held raw JSON under a type no schema declares, so
+  a client that speaks JSON, the console included, got an error for a
+  successful export, and its name could not be looked up.
+- **`ExportAuditLogRequest.destination` is gone.** Nothing was ever written to
+  it. Save the entries where you need them.
+- An export stops at 10,000 entries or 10 MiB and sets `truncated` when
+  entries are left; narrow `filter` to read them. Entries now carry the
+  capability and the states before and after the action, as in
+  `ListAuditLog`.
+- The console's Export button on the audit page saves a JSON file, and the
+  MCP tool `paladin_audit_export` no longer takes `destination`.
+
+## sdk/python/v0.171.0, sdk/go/v0.171.0 — one call at a time per `Idempotency-Key`
+
+- **Two overlapping calls with one `Idempotency-Key` no longer both run.** The
+  one that arrives while the first is still running is answered `Unavailable`
+  with `Retry-After: 1` and the new reason
+  `ERROR_REASON_IDEMPOTENCY_KEY_IN_USE`. Retry with the same key: the answer
+  is the first call's response. Both SDKs retry `Unavailable` by themselves
+  when retries are on.
+- **A response is replayed only to the caller it was given to.** The key alone
+  let another user of the same tenant read it, past the policy check of the
+  call. A service that retries under a different credential kind or subject
+  runs the call again.
+- **`DownloadObject`, `PresignDownload` and `PresignPart` ignore the key.**
+  Each call signs a new URL, and is charged to the capability; the signed URLs
+  are no longer stored for a day.
+- Responses stored before the upgrade are not replayed after it: a retry that
+  spans the upgrade runs the call again.
+- Migration `168` adds the table `idempotency_reservations` and the nullable
+  column `idempotency_keys.principal`.
+
+## Unreleased — a `resource_version` of `0` is refused
+
+- **Every RPC that changes or deletes an existing resource answers
+  `InvalidArgument` to a `resource_version` below 1.** `"0"` passed the
+  schema, which asks only for a non-empty value, and the store read a zero as
+  "do not check", so the write overwrote a concurrent change and answered
+  success.
+- Pass the version the last read returned. A client that sent `"0"` to skip
+  the check now has to read the resource first.
+- `DeleteBucket` and `DeleteCollection` still delete without the check when
+  `skip_version_check` is set.
+- `SetQuota` and `TenantBudgetService/Set` are unchanged: there `"0"` asserts
+  that no quota or budget exists yet, and is a conflict if one does.
+
 ## Unreleased — a bucket deleted soon after its objects no longer gets stuck
 
 - `DeleteBucket` with `delete_on_backend` is accepted while the bucket still
