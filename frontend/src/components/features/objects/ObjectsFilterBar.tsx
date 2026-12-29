@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import {
   BookmarkIcon,
   ChevronDownIcon,
+  FunnelIcon,
   PlusIcon,
   TrashIcon,
 } from "@heroicons/react/24/outline";
@@ -19,7 +20,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { FacetFilter } from "@/components/ui/FacetFilter";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Select } from "@/components/ui/Select";
 import { TableToolbar } from "@/components/ui/TableToolbar";
 import type { FacetControl, SavedFacets } from "@/hooks/useTableFacets";
@@ -117,7 +125,7 @@ export function ObjectsFilterBar({
   csv,
   actions,
 }: ObjectsFilterBarProps) {
-  const { search, tag, meta, recursive } = filter;
+  const { search, recursive } = filter;
   const recursiveId = useId();
   return (
     <TableToolbar
@@ -125,7 +133,6 @@ export function ObjectsFilterBar({
       onQueryChange={(value) => onFilterChange({ search: value })}
       searchLabel="Search objects"
       placeholder="Search objects…"
-      facets={facets}
       savedFacets={savedFacets}
       csv={csv}
       columns={{
@@ -155,30 +162,12 @@ export function ObjectsFilterBar({
         />
         Include subfolders
       </label>
-      {tagOptions.length > 0 && (
-        <Select
-          aria-label="Filter by tag"
-          options={[
-            { value: ALL_TAGS, label: "All tags" },
-            ...tagOptions.map((t) => ({
-              value: t,
-              label: tagOptionLabel(
-                t,
-                tagCounts.counts,
-                tagCounts.counting,
-                tagCounts.truncated,
-              ),
-            })),
-          ]}
-          value={tag || ALL_TAGS}
-          onChange={(v) =>
-            onFilterChange({ tag: v === ALL_TAGS ? undefined : v })
-          }
-        />
-      )}
-      <MetadataFilterInput
-        value={meta}
-        onCommit={(value) => onFilterChange({ meta: value })}
+      <FiltersMenu
+        filter={filter}
+        onFilterChange={onFilterChange}
+        facets={facets}
+        tagOptions={tagOptions}
+        tagCounts={tagCounts}
       />
       <SavedViewsMenu
         views={savedViews}
@@ -187,6 +176,88 @@ export function ObjectsFilterBar({
         onSave={onSaveView}
       />
     </TableToolbar>
+  );
+}
+
+/**
+ * Everything that narrows the objects besides the search, behind one button
+ * that says how many are on. Set side by side they took a row of their own,
+ * above a list that is mostly read without them.
+ */
+function FiltersMenu({
+  filter: { tag, meta },
+  onFilterChange,
+  facets,
+  tagOptions,
+  tagCounts,
+}: Pick<
+  ObjectsFilterBarProps,
+  "filter" | "onFilterChange" | "facets" | "tagOptions"
+> & { tagCounts: NonNullable<ObjectsFilterBarProps["tagCounts"]> }) {
+  const metaId = useId();
+  const active =
+    facets.filter((f) => f.selected.length > 0).length +
+    (tag ? 1 : 0) +
+    (meta ? 1 : 0);
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant={active > 0 ? "secondary" : "outline"}
+          aria-label={active > 0 ? `Filters, ${active} on` : "Filters"}
+        >
+          <FunnelIcon className="size-4" />
+          Filters
+          {active > 0 ? (
+            <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground tabular-nums">
+              {active}
+            </span>
+          ) : null}
+          <ChevronDownIcon className="size-3.5 opacity-60" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" aria-label="Filters" className="gap-4 p-4">
+        <div className="flex flex-col gap-2 *:w-full *:justify-start [&_svg:last-child]:ml-auto">
+          {facets.map(({ id, ...facet }) => (
+            <FacetFilter key={id} {...facet} />
+          ))}
+        </div>
+        {tagOptions.length > 0 && (
+          <div className="space-y-1.5">
+            <Label>Tag</Label>
+            <Select
+              aria-label="Filter by tag"
+              className="w-full"
+              options={[
+                { value: ALL_TAGS, label: "All tags" },
+                ...tagOptions.map((t) => ({
+                  value: t,
+                  label: tagOptionLabel(
+                    t,
+                    tagCounts.counts,
+                    tagCounts.counting,
+                    tagCounts.truncated,
+                  ),
+                })),
+              ]}
+              value={tag || ALL_TAGS}
+              onChange={(v) =>
+                onFilterChange({ tag: v === ALL_TAGS ? undefined : v })
+              }
+            />
+          </div>
+        )}
+        <div className="space-y-1.5">
+          <Label htmlFor={metaId}>Metadata</Label>
+          <MetadataFilterInput
+            id={metaId}
+            value={meta}
+            onCommit={(value) => onFilterChange({ meta: value })}
+          />
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -257,9 +328,11 @@ function SavedViewsMenu({
  * field clears the filter; text without "=" is left in the field, unapplied.
  */
 export function MetadataFilterInput({
+  id,
   value,
   onCommit,
 }: {
+  id?: string;
   value: string | undefined;
   onCommit: (value: string | undefined) => void;
 }) {
@@ -283,10 +356,10 @@ export function MetadataFilterInput({
   };
   return (
     <Input
+      id={id}
       type="text"
       aria-label="Filter by metadata"
-      placeholder="metadata key=value"
-      className="w-44"
+      placeholder="key=value"
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
