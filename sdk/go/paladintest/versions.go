@@ -449,8 +449,10 @@ func (s *Server) repointableLocked(ctx context.Context, req proto.Message, nameO
 	if rv == "" {
 		return nil, nil, connect.NewError(connect.CodeInvalidArgument, msgRVRequired)
 	}
-	if _, err := strconv.ParseInt(rv, 10, 64); err != nil {
+	if n, err := strconv.ParseInt(rv, 10, 64); err != nil {
 		return nil, nil, connect.Errorf(connect.CodeInvalidArgument, "invalid resource_version: %v", err)
+	} else if n < 1 {
+		return nil, nil, connect.NewError(connect.CodeInvalidArgument, msgRVRequired)
 	}
 	name, err := paladin.ParseObjectVersionName(nameOf)
 	if err != nil {
