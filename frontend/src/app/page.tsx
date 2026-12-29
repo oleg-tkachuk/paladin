@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import {
-  ArrowUpTrayIcon,
   CheckCircleIcon,
   ExclamationTriangleIcon,
   ShieldCheckIcon,
@@ -18,7 +17,6 @@ import { MyOperationsWidget } from "@/components/dashboard/MyOperationsWidget";
 import { QuotaAlertsWidget } from "@/components/dashboard/QuotaAlertsWidget";
 import { QuietCards } from "@/components/dashboard/quiet";
 import { Card, CardContent } from "@/components/ui/Card";
-import { Button } from "@/components/ui/button";
 import { StatusBar } from "@/components/ui/StatusBar";
 import { useStats } from "@/context/StatsContext";
 import { useAuth } from "@/context/AuthContext";
@@ -93,16 +91,6 @@ export default function DashboardPage() {
       <PageHeader
         title="Dashboard"
         description="System health, recent activity, and anything that needs attention."
-        actions={
-          adminPlane && (
-            <Button size="sm" asChild>
-              <Link href="/upload">
-                <ArrowUpTrayIcon className="size-4" />
-                Upload
-              </Link>
-            </Button>
-          )
-        }
       />
 
       {adminPlane ? (

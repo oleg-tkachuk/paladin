@@ -43,6 +43,8 @@ import type { Operation } from "@/gen/paladin/admin/v1/operation_service_pb";
 import { SortOrder } from "@/gen/paladin/common/v1/pagination_pb";
 import {
   hasFailures,
+  operationError,
+  operationLabel,
   operationStatus,
   operationsFilter,
   outcomeLine,
@@ -60,11 +62,6 @@ import {
   trendValues,
 } from "@/components/features/billing/tenantTrend";
 
-// Operation.result is a oneof — case "error" carries google.rpc.Status.
-function opError(o: Operation): string {
-  if (o.result.case === "error") return o.result.value.message || "error";
-  return "";
-}
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -75,6 +72,7 @@ import { cn } from "@/lib/utils";
 import { ActorName } from "@/components/features/audit/ActorName";
 import { CAPABILITIES_DOCS_URL } from "@/constants";
 import { errorMessage } from "@/hooks/errorContract";
+import { plainAction } from "@/lib/history";
 import { canManageTenantBudgets } from "@/constants/roles";
 import { useAuth } from "@/context/AuthContext";
 
@@ -145,6 +143,33 @@ function TrashRetentionNotice() {
   );
 }
 
+/** The way from a widget to the page that has the rest, in every header. */
+function WidgetLink({
+  href,
+  children,
+}: {
+  href: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+    >
+      {children} <ArrowRightIcon aria-hidden className="size-3" />
+    </Link>
+  );
+}
+
+/** A widget whose read failed: unknown, which is not "nothing to report". */
+function WidgetError({ what, error }: { what: string; error: unknown }) {
+  return (
+    <p className="py-4 text-center text-sm text-muted-foreground">
+      {what} unavailable: {errorMessage(error)}
+    </p>
+  );
+}
+
 function RecentActivityWidget() {
   // TanStack passes an AbortSignal to the queryFn and cancels the RPC on
   // unmount / key-change without logging an AbortError.
@@ -177,12 +202,7 @@ function RecentActivityWidget() {
           >
             Recent activity
           </CardTitle>
-          <Link
-            href="/audit"
-            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-          >
-            See all <ArrowRightIcon className="size-3" />
-          </Link>
+          <WidgetLink href={SECTION.audit}>Open audit log</WidgetLink>
         </div>
       </CardHeader>
       <CardContent className="pt-0">
@@ -193,9 +213,7 @@ function RecentActivityWidget() {
             ))}
           </div>
         ) : error ? (
-          <p className="py-4 text-center text-sm text-muted-foreground">
-            Activity unavailable.
-          </p>
+          <WidgetError what="Recent activity" error={error} />
         ) : rows.length === 0 ? (
           <p className="py-4 text-center text-sm text-muted-foreground">
             No recent activity.
@@ -203,7 +221,6 @@ function RecentActivityWidget() {
         ) : (
           <ul className="space-y-1.5">
             {rows.map((e) => {
-              const action = (e.action || "").split("/").pop() || e.action;
               return (
                 <li key={e.entryId} className="flex items-center gap-2 text-xs">
                   <ClipboardDocumentListIcon
@@ -214,14 +231,16 @@ function RecentActivityWidget() {
                         : "text-muted-foreground",
                     )}
                   />
-                  <span className="font-medium">{action}</span>
+                  <span className="shrink-0 font-medium" title={e.action}>
+                    {plainAction(e.action)}
+                  </span>
                   <span className="truncate text-muted-foreground">
                     <ActorName
                       subject={e.actorSubject}
                       tenantId={e.actorTenantId}
                     />
                   </span>
-                  <span className="ml-auto whitespace-nowrap text-sm text-muted-foreground">
+                  <span className="ml-auto whitespace-nowrap text-muted-foreground">
                     <RelativeTime ts={e.at} />
                   </span>
                 </li>
@@ -280,22 +299,25 @@ function FailedOpsWidget() {
       )}
     >
       <CardHeader className="pb-2">
-        <CardTitle
-          className="text-sm"
-          icon={ExclamationTriangleIcon}
-          tone={alertTone(ops.length)}
-        >
-          Failed operations
-          {ops.length > 0 && <Badge variant="destructive">{ops.length}</Badge>}
-        </CardTitle>
+        <div className="flex items-center justify-between gap-2">
+          <CardTitle
+            className="text-sm"
+            icon={ExclamationTriangleIcon}
+            tone={alertTone(ops.length)}
+          >
+            Failed operations
+            {ops.length > 0 && (
+              <Badge variant="destructive">{ops.length}</Badge>
+            )}
+          </CardTitle>
+          <WidgetLink href={SECTION.operations}>Open operations</WidgetLink>
+        </div>
       </CardHeader>
       <CardContent className="pt-0">
         {loading ? (
           <Skeleton className="h-12 w-full" />
         ) : error ? (
-          <p className="py-4 text-center text-sm text-muted-foreground">
-            Operations unavailable.
-          </p>
+          <WidgetError what="Failed operations" error={error} />
         ) : ops.length === 0 ? (
           <p className="py-4 text-center text-sm text-muted-foreground">
             No failures in the recent window.
@@ -304,11 +326,13 @@ function FailedOpsWidget() {
           <ul className="space-y-1.5">
             {ops.map((o) => (
               <li key={o.name} className="text-xs">
-                <p className="font-medium">{o.type || o.name}</p>
-                <p className="truncate font-mono text-sm text-destructive">
+                <p className="font-medium">{operationLabel(o)}</p>
+                <p className="truncate text-destructive">
                   {/* A batch that left objects behind has no error of its
                       own: what it could not do is its outcome. */}
-                  {opError(o) || outcomeLine(o)}
+                  {o.result.case === "error"
+                    ? operationError(o)
+                    : outcomeLine(o)}
                 </p>
               </li>
             ))}
@@ -387,18 +411,21 @@ function BudgetAlertsWidget() {
       )}
     >
       <CardHeader className="pb-2">
-        <CardTitle
-          className="text-sm"
-          icon={BoltIcon}
-          tone={alertTone(overCap)}
-        >
-          Budget alerts
-          {rows.length > 0 && (
-            <Badge variant={overCap > 0 ? "destructive" : "secondary"}>
-              {rows.length} ≥{BUDGET_ALERT_THRESHOLD}%
-            </Badge>
-          )}
-        </CardTitle>
+        <div className="flex items-center justify-between gap-2">
+          <CardTitle
+            className="text-sm"
+            icon={BoltIcon}
+            tone={alertTone(overCap)}
+          >
+            Budget alerts
+            {rows.length > 0 && (
+              <Badge variant={overCap > 0 ? "destructive" : "secondary"}>
+                {rows.length} ≥{BUDGET_ALERT_THRESHOLD}%
+              </Badge>
+            )}
+          </CardTitle>
+          <WidgetLink href={SECTION.billing}>Open billing</WidgetLink>
+        </div>
       </CardHeader>
       <CardContent className="pt-0">
         {loading ? (
@@ -407,8 +434,8 @@ function BudgetAlertsWidget() {
           // The server says why — usually that capabilities are off in this
           // deployment. Saying it "may be disabled" was a guess shown even
           // when the cause was something else.
-          <div className="space-y-1 py-2 text-center text-sm text-muted-foreground">
-            <p>Summary unavailable: {errorMessage(error)}</p>
+          <div className="pb-4 text-center text-sm text-muted-foreground">
+            <WidgetError what="Budget alerts" error={error} />
             <a
               href={CAPABILITIES_DOCS_URL}
               target="_blank"
@@ -433,12 +460,6 @@ function BudgetAlertsWidget() {
             ))}
           </ul>
         )}
-        <Link
-          href="/billing"
-          className="mt-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          Open billing <ArrowRightIcon className="size-3" />
-        </Link>
       </CardContent>
     </Card>
   );
@@ -495,7 +516,7 @@ function BudgetAlertRow({
             style={{ width: `${Math.min(100, pct)}%` }}
           />
         </div>
-        <p className="mt-0.5 text-sm text-muted-foreground">
+        <p className="mt-0.5 text-muted-foreground">
           {formatMoney(spent, { fallbackUnit: unit })} /{" "}
           {formatMoney(cap, { fallbackUnit: unit })}
         </p>
