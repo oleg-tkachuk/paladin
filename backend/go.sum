@@ -374,8 +374,8 @@ github.com/oleg-tkachuk/limes v1.0.0-rc.87 h1:b3bMS0GbzWEd6FnaU6Azr7PKyM2BLZjffU
 github.com/oleg-tkachuk/limes v1.0.0-rc.87/go.mod h1:8F+mU6M2fJTgpOnzONJqqp0rafvz438Hzq1XOljuIrQ=
 github.com/oleg-tkachuk/limes/biscuit v0.2.4 h1:NW5Sdt9WSwn14zy0GMxQPrgUTBelEGnRGM/CYLBjfQM=
 github.com/oleg-tkachuk/limes/biscuit v0.2.4/go.mod h1:CgSW9T1HQ63Rjc/y7wm+Y3EZPC5W/CJhbINDP0PwgBU=
-github.com/oleg-tkachuk/limes/exchange v0.30.0 h1:ANF8roDgB0SuHEXuE/ez/Os37V2JWjSgRoUQa3uRskA=
-github.com/oleg-tkachuk/limes/exchange v0.30.0/go.mod h1:NQyfp3PpgBarPbk9CKVDtd92ou0Hoj41CgcY/Ba3KNY=
+github.com/oleg-tkachuk/limes/exchange v0.31.0 h1:md5L9AvCfXG6Ne7Eh/ZnnPdt7XY3O/WuxXy2y59mjXI=
+github.com/oleg-tkachuk/limes/exchange v0.31.0/go.mod h1:NQyfp3PpgBarPbk9CKVDtd92ou0Hoj41CgcY/Ba3KNY=
 github.com/oleg-tkachuk/limes/otelmetric v0.23.4 h1:tdNiR1h1OrgVGPkWZZ0Fue746g9mf6KNMlhvBEonLE8=
 github.com/oleg-tkachuk/limes/otelmetric v0.23.4/go.mod h1:98cRDfoYwZS9fjyebUKN5bY4UEcWfKa+BtVKJeyUrok=
 github.com/oleg-tkachuk/limes/pgstore v0.87.0 h1:dvYevdADVg2ipev2IB2iy7CuGg1+QB0+MMV3iMrB5GE=
