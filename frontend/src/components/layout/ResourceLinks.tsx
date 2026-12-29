@@ -84,7 +84,7 @@ export function SidebarResourceLinks({
   const entries = groupedLinks(pinned, recent).slice(0, SIDEBAR_LINKS_SHOWN);
   if (!links.shown || entries.length === 0) return null;
   return (
-    <div className="mb-7 space-y-0.5" data-testid="resource-links">
+    <div className="mb-4 space-y-0.5" data-testid="resource-links">
       <div className="flex items-center justify-between gap-2 pr-1">
         <div className={cn(groupLabelClass, "min-w-0 truncate")}>
           Pinned &amp; recent
@@ -129,7 +129,7 @@ export function SidebarResourceLinks({
             href={link.href}
             onClick={onNavigate}
             title={`${link.kind} · ${link.href}`}
-            className="group flex h-9 min-w-0 items-center gap-3 rounded-md pl-3 pr-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-foreground"
+            className="group flex h-8 min-w-0 items-center gap-3 rounded-md pl-3 pr-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-foreground"
           >
             <Icon
               className={cn(
