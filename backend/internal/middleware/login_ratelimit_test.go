@@ -227,3 +227,17 @@ func TestLoginRateLimiterSaysWhenToRetry(t *testing.T) {
 		t.Errorf("refused with no %s", paladin.HeaderRetryAfter)
 	}
 }
+
+// A tenant switch tries a password, so it is throttled as a login is, by the
+// tenant whose password it tries.
+func TestLoginRateLimiterThrottlesTenantSwitches(t *testing.T) {
+	l := newTestLimiter(1, 100)
+	if _, ok := l.procedures[procedureSwitchTenant]; !ok {
+		t.Fatal("SwitchTenant is not throttled")
+	}
+	const tenant = "tenant-b"
+	subject, _ := l.coords(context.Background(), &iamv1.SwitchTenantRequest{TargetTenantId: tenant})
+	if subject != tenant {
+		t.Errorf("a switch counts under %q, want its target tenant", subject)
+	}
+}

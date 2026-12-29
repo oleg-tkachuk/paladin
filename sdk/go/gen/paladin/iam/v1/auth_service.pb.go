@@ -831,10 +831,11 @@ type Membership struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	TenantId   string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
 	TenantSlug string                 `protobuf:"bytes,2,opt,name=tenant_slug,json=tenantSlug,proto3" json:"tenant_slug,omitempty"`
-	// Roles the caller holds in THIS tenant (per-membership, not global).
+	// Roles the caller holds in THIS tenant (per-membership, not global). Set
+	// for the current tenant only.
 	Roles []string `protobuf:"bytes,3,rep,name=roles,proto3" json:"roles,omitempty"`
-	// The user row for this tenant is disabled — the caller cannot switch into
-	// it, but it's surfaced so the UI can show why.
+	// The user row for this tenant is disabled. Set for the current tenant only;
+	// a switch into another tells the holder of its password.
 	Disabled bool `protobuf:"varint,4,opt,name=disabled,proto3" json:"disabled,omitempty"`
 	// True for the tenant the caller's current session is scoped to.
 	Current       bool `protobuf:"varint,5,opt,name=current,proto3" json:"current,omitempty"`
@@ -964,13 +965,16 @@ func (x *ListMyMembershipsResponse) GetPage() *v1.PageResponse {
 type SwitchTenantRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The tenant to switch into. The caller MUST have a (non-disabled) user row
-	// there or the call is PermissionDenied.
+	// there or the call is PermissionDenied, as it is for a wrong password.
 	TargetTenantId string `protobuf:"bytes,1,opt,name=target_tenant_id,json=targetTenantId,proto3" json:"target_tenant_id,omitempty"`
 	// Audience for the new access token. Empty keeps the caller's current
 	// audience (so a switch preserves the plane they were working in).
 	RequestedAudience string `protobuf:"bytes,2,opt,name=requested_audience,json=requestedAudience,proto3" json:"requested_audience,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// The password of the caller's user in the target tenant, which may differ
+	// from the one the caller signed in with.
+	Password      string `protobuf:"bytes,3,opt,name=password,proto3" json:"password,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SwitchTenantRequest) Reset() {
@@ -1013,6 +1017,13 @@ func (x *SwitchTenantRequest) GetTargetTenantId() string {
 func (x *SwitchTenantRequest) GetRequestedAudience() string {
 	if x != nil {
 		return x.RequestedAudience
+	}
+	return ""
+}
+
+func (x *SwitchTenantRequest) GetPassword() string {
+	if x != nil {
+		return x.Password
 	}
 	return ""
 }
@@ -1134,11 +1145,12 @@ const file_paladin_iam_v1_auth_service_proto_rawDesc = "" +
 	"\acurrent\x18\x05 \x01(\bR\acurrent\"\x8e\x01\n" +
 	"\x19ListMyMembershipsResponse\x12<\n" +
 	"\vmemberships\x18\x01 \x03(\v2\x1a.paladin.iam.v1.MembershipR\vmemberships\x123\n" +
-	"\x04page\x18\x02 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04page\"\x84\x01\n" +
+	"\x04page\x18\x02 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04page\"\xaf\x01\n" +
 	"\x13SwitchTenantRequest\x124\n" +
 	"\x10target_tenant_id\x18\x01 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x0etargetTenantId\x127\n" +
-	"\x12requested_audience\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\x11requestedAudience\"s\n" +
+	"\x12requested_audience\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\x11requestedAudience\x12)\n" +
+	"\bpassword\x18\x03 \x01(\tB\r\xbaH\ar\x05\x10\x01\x18\x80\b\x80\x01\x01R\bpassword\"s\n" +
 	"\x14SwitchTenantResponse\x121\n" +
 	"\x06tokens\x18\x01 \x01(\v2\x19.paladin.iam.v1.TokenPairR\x06tokens\x12(\n" +
 	"\x04user\x18\x02 \x01(\v2\x14.paladin.iam.v1.UserR\x04user2\xdc\x05\n" +

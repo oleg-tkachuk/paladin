@@ -48,11 +48,12 @@ type fakeIAM struct {
 	rotateErr error
 	refused   bool // every refresh token is refused
 	// exchangeErr, when set, answers every ExchangeAudience.
-	exchangeErr error
-	switchTo    string
-	userAgent   string
-	forwarded   string
-	auth        string
+	exchangeErr    error
+	switchTo       string
+	switchPassword string
+	userAgent      string
+	forwarded      string
+	auth           string
 }
 
 func (f *fakeIAM) seen(ctx context.Context) {
@@ -104,7 +105,7 @@ func (f *fakeIAM) SwitchTenant(ctx context.Context, req *pbiam.SwitchTenantReque
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.seen(ctx)
-	f.switchTo = req.GetTargetTenantId()
+	f.switchTo, f.switchPassword = req.GetTargetTenantId(), req.GetPassword()
 	return &pbiam.SwitchTenantResponse{
 		Tokens: &pbiam.TokenPair{AccessToken: "switched-access", RefreshToken: testSwitched, RefreshExpiresInSeconds: testRefreshTTL},
 		User:   &pbiam.User{TenantId: req.GetTargetTenantId()},
@@ -500,12 +501,15 @@ func TestRoutesAnswerUnavailableWhenIAMCannotCheckTheSession(t *testing.T) {
 
 func TestSwitchTenantReplacesTheCookie(t *testing.T) {
 	r := newRig(t, fakeVerifier{})
-	rec := r.call(http.MethodPost, PathSwitchTenant, testRefresh, `{"targetTenantId":"tenant-b"}`)
+	rec := r.call(http.MethodPost, PathSwitchTenant, testRefresh, `{"targetTenantId":"tenant-b","password":"pw-b"}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("switch = %d %s", rec.Code, rec.Body)
 	}
 	if c := sessionCookie(rec); c == nil || c.Value != testSwitched {
 		t.Errorf("cookie = %v, want the new tenant's refresh token", c)
+	}
+	if r.iam.switchPassword != "pw-b" {
+		t.Error("the target tenant's password did not reach iam")
 	}
 	if r.iam.switchTo != "tenant-b" || r.iam.auth != "Bearer access-for-"+paladin.AudienceIAM+"-from-"+testRefresh {
 		t.Errorf("iam switched to %q as %q", r.iam.switchTo, r.iam.auth)

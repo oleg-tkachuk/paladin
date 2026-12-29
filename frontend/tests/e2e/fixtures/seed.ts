@@ -747,7 +747,11 @@ export interface SeededMembership {
   tenantId: string;
   slug: string;
   displayName: string;
+  /** The subject's password in that tenant. */
+  password: string;
 }
+
+const SWITCH_PASSWORD = "e2e-switch-not-a-secret-2026";
 
 /**
  * Seed a second tenant + a users row for SEEDED_ADMIN's subject inside it,
@@ -765,7 +769,7 @@ export async function seedTenantMembership(): Promise<SeededMembership> {
     parent: `tenants/${tenant.tenantId}`,
     subject: SEEDED_ADMIN.subject,
     displayName: "e2e-admin (switch membership)",
-    initialPassword: "e2e-switch-not-a-secret-2026",
+    initialPassword: SWITCH_PASSWORD,
     roles: ["tenant.admin"],
     scopes: [],
   });
@@ -773,6 +777,7 @@ export async function seedTenantMembership(): Promise<SeededMembership> {
     tenantId: tenant.tenantId,
     slug: tenant.slug,
     displayName: tenant.displayName,
+    password: SWITCH_PASSWORD,
   };
 }
 

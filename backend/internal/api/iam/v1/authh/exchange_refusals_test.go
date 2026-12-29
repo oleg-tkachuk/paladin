@@ -217,12 +217,14 @@ func TestBestLoginMatch(t *testing.T) {
 func TestSwitchTenant_AudienceIsTheTargetRowsToGrant(t *testing.T) {
 	caller := authstore.User{UserID: uuid.New(), TenantID: uuid.New(), Subject: "alice", Roles: []string{apiutil.RolePlatformAdmin}}
 	targetTenant := uuid.New()
-	target := authstore.User{UserID: uuid.New(), TenantID: targetTenant, Subject: "alice", Roles: []string{apiutil.RoleTenantUser}}
+	target := authstore.User{UserID: uuid.New(), TenantID: targetTenant, Subject: "alice", PasswordHash: hashOf(t, targetPassword), Roles: []string{apiutil.RoleTenantUser}}
 	users := &fakeUsers{user: caller, global: []authstore.User{caller, target}}
 	refresh, minter := &fakeRefresh{}, &stubMinter{}
 	h := newHandler(users, refresh, minter)
 
-	_, err := h.SwitchTenant(ctxAsUser(caller.UserID), targetTenant, auth.AudienceAdmin)
+	_, err := h.SwitchTenant(ctxAsUser(caller.UserID), SwitchTenantInput{
+		TargetTenantID: targetTenant, Password: targetPassword, RequestedAudience: auth.AudienceAdmin,
+	})
 	if code(err) != connect.CodePermissionDenied {
 		t.Fatalf("code = %v, want PermissionDenied", code(err))
 	}

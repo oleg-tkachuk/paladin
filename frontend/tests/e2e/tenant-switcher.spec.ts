@@ -43,8 +43,7 @@ test.describe("Tenant switcher", () => {
   }) => {
     // Seed BEFORE login: a fresh tenant + a users row for the SAME subject
     // inside it (per-membership roles: tenant.admin there, not
-    // platform.admin). SwitchTenant needs no password in the target —
-    // the switch re-mints off the caller's existing identity.
+    // platform.admin). SwitchTenant takes that row's own password.
     const membership = await makeMembership();
     await loginAsAdmin(page);
 
@@ -56,6 +55,8 @@ test.describe("Tenant switcher", () => {
       .getByRole("option", { name: new RegExp(membership.slug) })
       .first()
       .click();
+    await page.getByLabel(/Password in this tenant/).fill(membership.password);
+    await page.getByRole("button", { name: "Switch", exact: true }).click();
 
     // The label falls back to `<uuid8>…` until GetTenant resolves the
     // record, then becomes the display name. Which one the assertion sees

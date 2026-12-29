@@ -51,7 +51,7 @@ function Probe() {
       <button onClick={() => void login("admin", "pw").catch(() => {})}>
         sign in
       </button>
-      <button onClick={() => void switchTenant("t-2")}>switch</button>
+      <button onClick={() => void switchTenant("t-2", "pw-2")}>switch</button>
       <button onClick={() => void logout()}>sign out</button>
     </>
   );
@@ -143,7 +143,7 @@ describe("AuthProvider", () => {
     await screen.findByText("user: admin@platform");
     await click("switch");
     expect(await screen.findByText("user: admin@acme")).toBeInTheDocument();
-    expect(session.switchSessionTenant).toHaveBeenCalledWith("t-2");
+    expect(session.switchSessionTenant).toHaveBeenCalledWith("t-2", "pw-2");
   });
 
   it("signs out, and signs the page out when the session ends elsewhere", async () => {

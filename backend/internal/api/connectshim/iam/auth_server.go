@@ -187,7 +187,11 @@ func (s *AuthServer) SwitchTenant(ctx context.Context, req *pb.SwitchTenantReque
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
-	out, err := s.H.SwitchTenant(ctx, target, req.GetRequestedAudience())
+	out, err := s.H.SwitchTenant(ctx, authh.SwitchTenantInput{
+		TargetTenantID:    target,
+		Password:          req.GetPassword(),
+		RequestedAudience: req.GetRequestedAudience(),
+	})
 	if err != nil {
 		return nil, err
 	}

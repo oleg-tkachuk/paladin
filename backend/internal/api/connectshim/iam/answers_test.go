@@ -36,7 +36,7 @@ func (answeringAuth) Login(context.Context, authh.LoginInput) (*authh.LoginOutpu
 func (answeringAuth) RefreshToken(context.Context, authh.RefreshInput) (*authh.RefreshOutput, error) {
 	return &authh.RefreshOutput{AccessToken: "refreshed-access", RefreshToken: "refreshed-refresh"}, nil
 }
-func (answeringAuth) SwitchTenant(context.Context, uuid.UUID, string) (*authh.SwitchTenantOutput, error) {
+func (answeringAuth) SwitchTenant(context.Context, authh.SwitchTenantInput) (*authh.SwitchTenantOutput, error) {
 	return &authh.SwitchTenantOutput{User: answered, AccessToken: "switched-access", RefreshToken: "switched-refresh"}, nil
 }
 func (answeringAuth) WhoAmI(context.Context, string) (*authh.WhoAmIOutput, error) {

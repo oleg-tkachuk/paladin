@@ -104,7 +104,7 @@ describe("session client", () => {
   it("switches tenant and signs out at their own paths", async () => {
     const fetch = answer(204);
     vi.stubGlobal("fetch", fetch);
-    await switchSessionTenant("t-2");
+    await switchSessionTenant("t-2", "pw-2");
     await signOut();
     const calls = fetch.mock.calls as unknown as [string, RequestInit][];
     expect(calls.map(([p]) => p)).toEqual([
@@ -113,6 +113,7 @@ describe("session client", () => {
     ]);
     expect(JSON.parse(String(calls[0][1].body))).toEqual({
       targetTenantId: "t-2",
+      password: "pw-2",
     });
   });
 });

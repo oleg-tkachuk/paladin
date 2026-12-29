@@ -133,12 +133,15 @@ type AuthServiceClient interface {
 	// ListMyMemberships returns every tenant the caller's subject belongs to.
 	// Under the 1:1-per-tenant user model a "membership" is a users row, so a
 	// subject registered in tenants A and B has two memberships with independent
-	// roles. Used by the SPA to render the tenant switcher.
+	// roles. Used by the SPA to render the tenant switcher. A subject is only a
+	// name each tenant gives its users, so of every tenant but the current one
+	// the answer says no more than that the subject exists there.
 	ListMyMemberships(context.Context, *v1.ListMyMembershipsRequest) (*v1.ListMyMembershipsResponse, error)
 	// SwitchTenant mints a fresh access+refresh pair scoped to a DIFFERENT
-	// tenant the caller is already a member of — no password re-check (the
-	// caller already proved identity, and could log in to the target directly,
-	// so switching grants no new authority). A new refresh family is started.
+	// tenant the caller is already a member of. It takes the password of the
+	// caller's user there: the same subject in two tenants does not say the two
+	// users are one person. A new refresh family is started. Throttled as Login
+	// is.
 	SwitchTenant(context.Context, *v1.SwitchTenantRequest) (*v1.SwitchTenantResponse, error)
 }
 
@@ -174,12 +177,15 @@ type AuthServiceHandler interface {
 	// ListMyMemberships returns every tenant the caller's subject belongs to.
 	// Under the 1:1-per-tenant user model a "membership" is a users row, so a
 	// subject registered in tenants A and B has two memberships with independent
-	// roles. Used by the SPA to render the tenant switcher.
+	// roles. Used by the SPA to render the tenant switcher. A subject is only a
+	// name each tenant gives its users, so of every tenant but the current one
+	// the answer says no more than that the subject exists there.
 	ListMyMemberships(context.Context, *v1.ListMyMembershipsRequest) (*v1.ListMyMembershipsResponse, error)
 	// SwitchTenant mints a fresh access+refresh pair scoped to a DIFFERENT
-	// tenant the caller is already a member of — no password re-check (the
-	// caller already proved identity, and could log in to the target directly,
-	// so switching grants no new authority). A new refresh family is started.
+	// tenant the caller is already a member of. It takes the password of the
+	// caller's user there: the same subject in two tenants does not say the two
+	// users are one person. A new refresh family is started. Throttled as Login
+	// is.
 	SwitchTenant(context.Context, *v1.SwitchTenantRequest) (*v1.SwitchTenantResponse, error)
 }
 

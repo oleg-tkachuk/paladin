@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
+	"sync"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -30,10 +31,26 @@ func HashPasswordCost(plaintext string, cost int) ([]byte, error) {
 	return bcrypt.GenerateFromPassword([]byte(plaintext), cost)
 }
 
+// errNoPassword refuses a password for an account that has none.
+var errNoPassword = errors.New("auth: no password to match")
+
+// absentHash stands in for the hash an account does not have.
+var absentHash = sync.OnceValues(func() ([]byte, error) { return HashPassword(rand.Text()) })
+
 // CheckPassword returns nil iff `plaintext` matches `hash`. Errors are
 // intentionally opaque (no leaking whether the user existed vs. the password
-// was wrong).
+// was wrong). An empty hash matches nothing and takes as long to refuse, so a
+// caller with no user, or one without a password, checks against nil and its
+// answer's timing says neither.
 func CheckPassword(hash []byte, plaintext string) error {
+	if len(hash) == 0 {
+		absent, err := absentHash()
+		if err != nil {
+			return err
+		}
+		_ = bcrypt.CompareHashAndPassword(absent, []byte(plaintext))
+		return errNoPassword
+	}
 	return bcrypt.CompareHashAndPassword(hash, []byte(plaintext))
 }
 

@@ -46,15 +46,18 @@ service AuthService {
   // ListMyMemberships returns every tenant the caller's subject belongs to.
   // Under the 1:1-per-tenant user model a "membership" is a users row, so a
   // subject registered in tenants A and B has two memberships with independent
-  // roles. Used by the SPA to render the tenant switcher.
+  // roles. Used by the SPA to render the tenant switcher. A subject is only a
+  // name each tenant gives its users, so of every tenant but the current one
+  // the answer says no more than that the subject exists there.
   rpc ListMyMemberships(ListMyMembershipsRequest) returns (ListMyMembershipsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
   // SwitchTenant mints a fresh access+refresh pair scoped to a DIFFERENT
-  // tenant the caller is already a member of — no password re-check (the
-  // caller already proved identity, and could log in to the target directly,
-  // so switching grants no new authority). A new refresh family is started.
+  // tenant the caller is already a member of. It takes the password of the
+  // caller's user there: the same subject in two tenants does not say the two
+  // users are one person. A new refresh family is started. Throttled as Login
+  // is.
   rpc SwitchTenant(SwitchTenantRequest) returns (SwitchTenantResponse);
 }
 
@@ -208,10 +211,11 @@ message ListMyMembershipsRequest {
 message Membership {
   string tenant_id = 1;
   string tenant_slug = 2;
-  // Roles the caller holds in THIS tenant (per-membership, not global).
+  // Roles the caller holds in THIS tenant (per-membership, not global). Set
+  // for the current tenant only.
   repeated string roles = 3;
-  // The user row for this tenant is disabled — the caller cannot switch into
-  // it, but it's surfaced so the UI can show why.
+  // The user row for this tenant is disabled. Set for the current tenant only;
+  // a switch into another tells the holder of its password.
   bool disabled = 4;
   // True for the tenant the caller's current session is scoped to.
   bool current = 5;
@@ -226,11 +230,17 @@ message ListMyMembershipsResponse {
 
 message SwitchTenantRequest {
   // The tenant to switch into. The caller MUST have a (non-disabled) user row
-  // there or the call is PermissionDenied.
+  // there or the call is PermissionDenied, as it is for a wrong password.
   string target_tenant_id = 1 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
   // Audience for the new access token. Empty keeps the caller's current
   // audience (so a switch preserves the plane they were working in).
   string requested_audience = 2 [(buf.validate.field).string.max_len = 255];
+  // The password of the caller's user in the target tenant, which may differ
+  // from the one the caller signed in with.
+  string password = 3 [
+    debug_redact = true,
+    (buf.validate.field).string = {min_len: 1, max_len: 1024}
+  ];
 }
 
 message SwitchTenantResponse {
