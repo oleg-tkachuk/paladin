@@ -40,7 +40,7 @@ var errBoom = errors.New("backend unavailable")
 
 type failingAudit struct{}
 
-func (failingAudit) ExportAuditLog(context.Context, string, string) (*audith.ExportAuditLogResult, error) {
+func (failingAudit) ExportAuditLog(context.Context, string) (*audith.ExportAuditLogResult, error) {
 	return nil, errBoom
 }
 func (failingAudit) GetAuditLogEntry(context.Context, uuid.UUID) (*admindomain.AuditEntry, error) {
@@ -398,7 +398,7 @@ func TestEveryAdminShimPropagatesHandlerErrors(t *testing.T) {
 		}},
 		{"Audit.ExportAuditLog", func() error {
 			_, err := auditSrv.ExportAuditLog(ctx, &pb.ExportAuditLogRequest{
-				Destination: "s3://bucket/prefix",
+				Filter: "is_error",
 			})
 			return err
 		}},

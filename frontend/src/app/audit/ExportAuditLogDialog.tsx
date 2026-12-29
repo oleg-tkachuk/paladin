@@ -1,11 +1,7 @@
 "use client";
 
-// ExportAuditLogDialog — kicks off an async audit-log export via
-// ExportAuditLog. The RPC returns an Operation (not the bytes), so the export
-// runs server-side and streams to the destination; the operator tracks
-// completion in the Operations drawer. The destination is either an object
-// name inside the Paladin bucket or an EventSubscription resource name to fan out
-// to. The filter is a CEL expression (same grammar as the list filter).
+// ExportAuditLogDialog — saves the audit entries a filter matches as a JSON
+// file. The filter is a CEL expression (same grammar as the list filter).
 
 import { useState } from "react";
 
@@ -23,6 +19,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { errorMessage } from "@/hooks/errorContract";
+import { saveText } from "@/lib/saveText";
+
+import { EXPORT_MIME_TYPE, exportFile } from "./exportFile";
 
 export function ExportAuditLogDialog({
   open,
@@ -39,8 +38,7 @@ export function ExportAuditLogDialog({
         <DialogHeader>
           <DialogTitle>Export audit log</DialogTitle>
           <DialogDescription>
-            Runs server-side and streams to the destination. Track progress in
-            the Operations drawer.
+            Saves the matching entries as a JSON file, newest first.
           </DialogDescription>
         </DialogHeader>
         {open && (
@@ -66,26 +64,30 @@ function ExportForm({
 }) {
   const { showNotification } = useNotification();
   const [filter, setFilter] = useState(initialFilter);
-  const [destination, setDestination] = useState("");
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
     setBusy(true);
     try {
-      const op = await auditClient.exportAuditLog({
-        filter: filter.trim(),
-        destination: destination.trim(),
-      });
-      showNotification({
-        type: "success",
-        title: "Export started",
-        message: op.name || "See Operations for progress",
-      });
+      const expression = filter.trim();
+      const res = await auditClient.exportAuditLog({ filter: expression });
+      const file = exportFile(res, expression);
+      saveText(file.text, file.name, EXPORT_MIME_TYPE);
+      const count = `${res.entries.length.toLocaleString()} ${res.entries.length === 1 ? "entry" : "entries"}`;
+      showNotification(
+        res.truncated
+          ? {
+              type: "warning",
+              title: "Only part of the log was exported",
+              message: `The file holds the newest ${count}, the export's limit. Narrow the filter, for example by time, to export the rest.`,
+            }
+          : { type: "success", title: "Audit log exported", message: count },
+      );
       onDone();
     } catch (err) {
       showNotification({
         type: "error",
-        title: "Could not start export",
+        title: "Could not export the audit log",
         message: errorMessage(err),
       });
     } finally {
@@ -96,19 +98,6 @@ function ExportForm({
   return (
     <>
       <div className="space-y-3">
-        <div className="space-y-1">
-          <Label htmlFor="exp-dest">Destination</Label>
-          <Input
-            id="exp-dest"
-            placeholder="audit/2026-07.ndjson or eventSubscriptions/…"
-            value={destination}
-            onChange={(e) => setDestination(e.target.value)}
-          />
-          <p className="text-sm text-muted-foreground">
-            An object name inside the Paladin bucket, or an EventSubscription
-            resource name to fan out to.
-          </p>
-        </div>
         <div className="space-y-1">
           <Label htmlFor="exp-filter">Filter (CEL, optional)</Label>
           <Input
@@ -126,11 +115,8 @@ function ExportForm({
         <Button variant="ghost" onClick={onCancel} disabled={busy}>
           Cancel
         </Button>
-        <Button
-          onClick={() => void submit()}
-          disabled={busy || destination.trim() === ""}
-        >
-          {busy ? "Starting…" : "Start export"}
+        <Button onClick={() => void submit()} disabled={busy}>
+          {busy ? "Exporting…" : "Export"}
         </Button>
       </DialogFooter>
     </>

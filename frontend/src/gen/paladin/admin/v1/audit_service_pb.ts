@@ -15,8 +15,8 @@ import {
   serviceDesc,
 } from "@bufbuild/protobuf/codegenv2";
 import { file_buf_validate_validate } from "../../../buf/validate/validate_pb";
-import type { OperationSchema } from "./operation_service_pb";
-import { file_paladin_admin_v1_operation_service } from "./operation_service_pb";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { AuditLogEntry, AuditLogEntrySchema } from "./types_pb";
 import { file_paladin_admin_v1_types } from "./types_pb";
 import type { FacetCount } from "../../common/v1/facet_pb";
@@ -35,10 +35,10 @@ import type { Message } from "@bufbuild/protobuf";
 export const file_paladin_admin_v1_audit_service: GenFile =
   /*@__PURE__*/
   fileDesc(
-    "CiRwYWxhZGluL2FkbWluL3YxL2F1ZGl0X3NlcnZpY2UucHJvdG8SEHBhbGFkaW4uYWRtaW4udjEikQIKE0xpc3RBdWRpdExvZ1JlcXVlc3QSLAoEcGFnZRgBIAEoCzIeLnBhbGFkaW4uY29tbW9uLnYxLlBhZ2VSZXF1ZXN0EhkKBmZpbHRlchgCIAEoCUIJukgGcgQogIABEh4KCXRlbmFudF9pZBgDIAEoCUILukgI2AEBcgOwAQESGgoIb3JkZXJfYnkYBCABKAlCCLpIBXIDGP8BEjAKCnNvcnRfb3JkZXIYBSABKA4yHC5wYWxhZGluLmNvbW1vbi52MS5Tb3J0T3JkZXISLQoGZmFjZXRzGAYgASgLMh0ucGFsYWRpbi5hZG1pbi52MS5BdWRpdEZhY2V0cxIUCgxjb3VudF9mYWNldHMYByABKAgijQEKC0F1ZGl0RmFjZXRzEh8KBnBsYW5lcxgBIAMoCUIPukgMkgEJEGQiBXIDGP8BEjoKCG91dGNvbWVzGAIgAygOMh4ucGFsYWRpbi5hZG1pbi52MS5BdWRpdE91dGNvbWVCCLpIBZIBAhBkEiEKCHNlcnZpY2VzGAMgAygJQg+6SAySAQkQZCIFcgMY/wEirAEKFExpc3RBdWRpdExvZ1Jlc3BvbnNlEjAKB2VudHJpZXMYASADKAsyHy5wYWxhZGluLmFkbWluLnYxLkF1ZGl0TG9nRW50cnkSLQoEcGFnZRgCIAEoCzIfLnBhbGFkaW4uY29tbW9uLnYxLlBhZ2VSZXNwb25zZRIzCgxmYWNldF9jb3VudHMYAyADKAsyHS5wYWxhZGluLmNvbW1vbi52MS5GYWNldENvdW50IjcKF0dldEF1ZGl0TG9nRW50cnlSZXF1ZXN0EhwKCGVudHJ5X2lkGAEgASgJQgq6SAdyBRABGP8BIlMKFUV4cG9ydEF1ZGl0TG9nUmVxdWVzdBIZCgZmaWx0ZXIYASABKAlCCbpIBnIEKICAARIfCgtkZXN0aW5hdGlvbhgCIAEoCUIKukgHcgUQARiACCpcCgxBdWRpdE91dGNvbWUSHQoZQVVESVRfT1VUQ09NRV9VTlNQRUNJRklFRBAAEhQKEEFVRElUX09VVENPTUVfT0sQARIXChNBVURJVF9PVVRDT01FX0VSUk9SEAIytwIKD0F1ZGl0TG9nU2VydmljZRJiCgxMaXN0QXVkaXRMb2cSJS5wYWxhZGluLmFkbWluLnYxLkxpc3RBdWRpdExvZ1JlcXVlc3QaJi5wYWxhZGluLmFkbWluLnYxLkxpc3RBdWRpdExvZ1Jlc3BvbnNlIgOQAgESYwoQR2V0QXVkaXRMb2dFbnRyeRIpLnBhbGFkaW4uYWRtaW4udjEuR2V0QXVkaXRMb2dFbnRyeVJlcXVlc3QaHy5wYWxhZGluLmFkbWluLnYxLkF1ZGl0TG9nRW50cnkiA5ACARJbCg5FeHBvcnRBdWRpdExvZxInLnBhbGFkaW4uYWRtaW4udjEuRXhwb3J0QXVkaXRMb2dSZXF1ZXN0GhsucGFsYWRpbi5hZG1pbi52MS5PcGVyYXRpb24iA5ACAUJMWkpnaXRodWIuY29tL29sZWctdGthY2h1ay9wYWxhZGluL3Nkay9nby9nZW4vcGFsYWRpbi9hZG1pbi92MTtwYWxhZGluYWRtaW52MWIGcHJvdG8z",
+    "CiRwYWxhZGluL2FkbWluL3YxL2F1ZGl0X3NlcnZpY2UucHJvdG8SEHBhbGFkaW4uYWRtaW4udjEikQIKE0xpc3RBdWRpdExvZ1JlcXVlc3QSLAoEcGFnZRgBIAEoCzIeLnBhbGFkaW4uY29tbW9uLnYxLlBhZ2VSZXF1ZXN0EhkKBmZpbHRlchgCIAEoCUIJukgGcgQogIABEh4KCXRlbmFudF9pZBgDIAEoCUILukgI2AEBcgOwAQESGgoIb3JkZXJfYnkYBCABKAlCCLpIBXIDGP8BEjAKCnNvcnRfb3JkZXIYBSABKA4yHC5wYWxhZGluLmNvbW1vbi52MS5Tb3J0T3JkZXISLQoGZmFjZXRzGAYgASgLMh0ucGFsYWRpbi5hZG1pbi52MS5BdWRpdEZhY2V0cxIUCgxjb3VudF9mYWNldHMYByABKAgijQEKC0F1ZGl0RmFjZXRzEh8KBnBsYW5lcxgBIAMoCUIPukgMkgEJEGQiBXIDGP8BEjoKCG91dGNvbWVzGAIgAygOMh4ucGFsYWRpbi5hZG1pbi52MS5BdWRpdE91dGNvbWVCCLpIBZIBAhBkEiEKCHNlcnZpY2VzGAMgAygJQg+6SAySAQkQZCIFcgMY/wEirAEKFExpc3RBdWRpdExvZ1Jlc3BvbnNlEjAKB2VudHJpZXMYASADKAsyHy5wYWxhZGluLmFkbWluLnYxLkF1ZGl0TG9nRW50cnkSLQoEcGFnZRgCIAEoCzIfLnBhbGFkaW4uY29tbW9uLnYxLlBhZ2VSZXNwb25zZRIzCgxmYWNldF9jb3VudHMYAyADKAsyHS5wYWxhZGluLmNvbW1vbi52MS5GYWNldENvdW50IjcKF0dldEF1ZGl0TG9nRW50cnlSZXF1ZXN0EhwKCGVudHJ5X2lkGAEgASgJQgq6SAdyBRABGP8BIkUKFUV4cG9ydEF1ZGl0TG9nUmVxdWVzdBIZCgZmaWx0ZXIYASABKAlCCbpIBnIEKICAAUoECAIQA1ILZGVzdGluYXRpb24ijwEKFkV4cG9ydEF1ZGl0TG9nUmVzcG9uc2USMAoMZ2VuZXJhdGVkX2F0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIRCgl0cnVuY2F0ZWQYAiABKAgSMAoHZW50cmllcxgDIAMoCzIfLnBhbGFkaW4uYWRtaW4udjEuQXVkaXRMb2dFbnRyeSpcCgxBdWRpdE91dGNvbWUSHQoZQVVESVRfT1VUQ09NRV9VTlNQRUNJRklFRBAAEhQKEEFVRElUX09VVENPTUVfT0sQARIXChNBVURJVF9PVVRDT01FX0VSUk9SEAIyxAIKD0F1ZGl0TG9nU2VydmljZRJiCgxMaXN0QXVkaXRMb2cSJS5wYWxhZGluLmFkbWluLnYxLkxpc3RBdWRpdExvZ1JlcXVlc3QaJi5wYWxhZGluLmFkbWluLnYxLkxpc3RBdWRpdExvZ1Jlc3BvbnNlIgOQAgESYwoQR2V0QXVkaXRMb2dFbnRyeRIpLnBhbGFkaW4uYWRtaW4udjEuR2V0QXVkaXRMb2dFbnRyeVJlcXVlc3QaHy5wYWxhZGluLmFkbWluLnYxLkF1ZGl0TG9nRW50cnkiA5ACARJoCg5FeHBvcnRBdWRpdExvZxInLnBhbGFkaW4uYWRtaW4udjEuRXhwb3J0QXVkaXRMb2dSZXF1ZXN0GigucGFsYWRpbi5hZG1pbi52MS5FeHBvcnRBdWRpdExvZ1Jlc3BvbnNlIgOQAgFCTFpKZ2l0aHViLmNvbS9vbGVnLXRrYWNodWsvcGFsYWRpbi9zZGsvZ28vZ2VuL3BhbGFkaW4vYWRtaW4vdjE7cGFsYWRpbmFkbWludjFiBnByb3RvMw",
     [
       file_buf_validate_validate,
-      file_paladin_admin_v1_operation_service,
+      file_google_protobuf_timestamp,
       file_paladin_admin_v1_types,
       file_paladin_common_v1_facet,
       file_paladin_common_v1_pagination,
@@ -214,17 +214,12 @@ export const GetAuditLogEntryRequestSchema: GenMessage<GetAuditLogEntryRequest> 
 export type ExportAuditLogRequest =
   Message<"paladin.admin.v1.ExportAuditLogRequest"> & {
     /**
+     * CEL filter, as ListAuditLogRequest.filter. Empty exports every entry the
+     * caller may read.
+     *
      * @generated from field: string filter = 1;
      */
     filter: string;
-
-    /**
-     * "object_name" of the destination object inside a Paladin bucket, OR an
-     * EventSubscription resource name to fan-out to.
-     *
-     * @generated from field: string destination = 2;
-     */
-    destination: string;
   };
 
 /**
@@ -234,6 +229,40 @@ export type ExportAuditLogRequest =
 export const ExportAuditLogRequestSchema: GenMessage<ExportAuditLogRequest> =
   /*@__PURE__*/
   messageDesc(file_paladin_admin_v1_audit_service, 4);
+
+/**
+ * @generated from message paladin.admin.v1.ExportAuditLogResponse
+ */
+export type ExportAuditLogResponse =
+  Message<"paladin.admin.v1.ExportAuditLogResponse"> & {
+    /**
+     * When the export was read.
+     *
+     * @generated from field: google.protobuf.Timestamp generated_at = 1;
+     */
+    generatedAt?: Timestamp | undefined;
+
+    /**
+     * truncated is set when the export stopped at its limit with entries left.
+     * Narrow filter, for example by time, to read the rest.
+     *
+     * @generated from field: bool truncated = 2;
+     */
+    truncated: boolean;
+
+    /**
+     * @generated from field: repeated paladin.admin.v1.AuditLogEntry entries = 3;
+     */
+    entries: AuditLogEntry[];
+  };
+
+/**
+ * Describes the message paladin.admin.v1.ExportAuditLogResponse.
+ * Use `create(ExportAuditLogResponseSchema)` to create a new message.
+ */
+export const ExportAuditLogResponseSchema: GenMessage<ExportAuditLogResponse> =
+  /*@__PURE__*/
+  messageDesc(file_paladin_admin_v1_audit_service, 5);
 
 /**
  * AuditOutcome is how a recorded call ended.
@@ -299,14 +328,15 @@ export const AuditLogService: GenService<{
     output: typeof AuditLogEntrySchema;
   };
   /**
-   * ExportAuditLog emits entries to a sink (S3 object, webhook batch).
-   * Returns an Operation whose response contains the export location.
+   * ExportAuditLog returns the matching entries in one answer, newest first,
+   * for a compliance snapshot: up to 10,000 of them, or 10 MiB, whichever comes
+   * first. ListAuditLog reads any number, page by page.
    *
    * @generated from rpc paladin.admin.v1.AuditLogService.ExportAuditLog
    */
   exportAuditLog: {
     methodKind: "unary";
     input: typeof ExportAuditLogRequestSchema;
-    output: typeof OperationSchema;
+    output: typeof ExportAuditLogResponseSchema;
   };
 }> = /*@__PURE__*/ serviceDesc(file_paladin_admin_v1_audit_service, 0);

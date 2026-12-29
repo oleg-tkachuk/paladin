@@ -76,7 +76,7 @@ func TestGetAuditLogEntryLogsTheStoreAnswer(t *testing.T) {
 
 func TestExportAuditLogLogsAFailingStore(t *testing.T) {
 	h, logs := loggedHandler(failingListRepo{err: errStoreDown})
-	if _, err := h.ExportAuditLog(ctxWithPlatformAdmin(t), "", ""); connect.CodeOf(err) != connect.CodeInternal {
+	if _, err := h.ExportAuditLog(ctxWithPlatformAdmin(t), ""); connect.CodeOf(err) != connect.CodeInternal {
 		t.Fatalf("code = %v, want Internal", connect.CodeOf(err))
 	}
 	if errorLines(logs, opExport) != 1 {
@@ -90,7 +90,7 @@ func TestExportAuditLogIsLogged(t *testing.T) {
 	base := time.Unix(1_700_000_000, 0).UTC()
 	repo := &fakeAuditRepo{pages: [][]admindomain.AuditEntry{{mkEntry(base), mkEntry(base.Add(time.Second))}}}
 	h, logs := loggedHandler(repo)
-	if _, err := h.ExportAuditLog(ctxWithPlatformAdmin(t), "", "s3://x"); err != nil {
+	if _, err := h.ExportAuditLog(ctxWithPlatformAdmin(t), ""); err != nil {
 		t.Fatal(err)
 	}
 	lines := logs.FilterLevelExact(zapcore.InfoLevel).FilterField(zap.String("op", opExport)).All()

@@ -1021,7 +1021,6 @@ const quotaNoRowVersion = "0"
 
 type auditExportArgs struct {
 	Filter      string `json:"filter,omitempty" jsonschema:"CEL filter over AuditLogEntry — fields: actor_subject, actor_tenant_id, actor_audience, action, resource_name, request_id, source_ip, relayed_by, user_agent, at, is_error"`
-	Destination string `json:"destination,omitempty" jsonschema:"Advisory tag — recorded in result envelope; not yet acted upon"`
 }
 
 // ─── Mutating tool registration ─────────────────────────────────────────────
@@ -1185,11 +1184,10 @@ func registerWriteTools(s *mcpsdk.Server, c *Clients, filter *ToolFilter) {
 
 	addTool(s, filter, &mcpsdk.Tool{
 		Name:        "paladin_audit_export",
-		Description: "Export a point-in-time JSON snapshot of audit-log entries (for SOC-2 / ISO-27001 evidence). Returns an Operation with the materialised dump in `response`. Capped at 10k rows — `truncated=true` signals the caller should narrow `filter`.",
+		Description: "Export a point-in-time snapshot of audit-log entries (for SOC-2 / ISO-27001 evidence), newest first, in `entries`. Capped at 10k rows or 10 MiB — `truncated=true` signals the caller should narrow `filter`.",
 	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in auditExportArgs) (*mcpsdk.CallToolResult, any, error) {
 		return jsonResult(c.Audit.ExportAuditLog(ctx, &adminv1.ExportAuditLogRequest{
-			Filter:      in.Filter,
-			Destination: in.Destination,
+			Filter: in.Filter,
 		}))
 	})
 

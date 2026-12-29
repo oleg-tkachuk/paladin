@@ -20,12 +20,11 @@ from connectrpc.errors import ConnectError
 from connectrpc.method import IdempotencyLevel, MethodInfo, StreamType
 from connectrpc.protocol import ProtocolType
 from connectrpc.server import ConnectASGIApplication, ConnectWSGIApplication, DEFAULT_READ_MAX_BYTES, Endpoint, EndpointSync
-from paladin.admin.v1.operation_service_pb2 import Operation
 from paladin.admin.v1.types_pb2 import AuditLogEntry
 from protobuf import DescService
 from pyqwest import Client, SyncClient
 
-from .audit_service_pb2 import DESCRIPTOR, ExportAuditLogRequest, GetAuditLogEntryRequest, ListAuditLogRequest, ListAuditLogResponse
+from .audit_service_pb2 import DESCRIPTOR, ExportAuditLogRequest, ExportAuditLogResponse, GetAuditLogEntryRequest, ListAuditLogRequest, ListAuditLogResponse
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Iterable, Mapping
@@ -61,10 +60,11 @@ class AuditLogService(Protocol):
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    async def export_audit_log(self, request: ExportAuditLogRequest, ctx: RequestContext[ExportAuditLogRequest, Operation], /) -> Operation:
+    async def export_audit_log(self, request: ExportAuditLogRequest, ctx: RequestContext[ExportAuditLogRequest, ExportAuditLogResponse], /) -> ExportAuditLogResponse:
         """
-        ExportAuditLog emits entries to a sink (S3 object, webhook batch).
-        Returns an Operation whose response contains the export location.
+        ExportAuditLog returns the matching entries in one answer, newest first,
+        for a compliance snapshot: up to 10,000 of them, or 10 MiB, whichever comes
+        first. ListAuditLog reads any number, page by page.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -129,7 +129,7 @@ class AuditLogServiceASGIApplication(ConnectASGIApplication[AuditLogService]):
                     name="ExportAuditLog",
                     service_name="paladin.admin.v1.AuditLogService",
                     input=ExportAuditLogRequest,
-                    output=Operation,
+                    output=ExportAuditLogResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
@@ -227,10 +227,11 @@ class AuditLogServiceClient(ConnectClient):
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> Operation:
+    ) -> ExportAuditLogResponse:
         """
-        ExportAuditLog emits entries to a sink (S3 object, webhook batch).
-        Returns an Operation whose response contains the export location.
+        ExportAuditLog returns the matching entries in one answer, newest first,
+        for a compliance snapshot: up to 10,000 of them, or 10 MiB, whichever comes
+        first. ListAuditLog reads any number, page by page.
         """
         return await self.execute_unary(
             request=request,
@@ -238,7 +239,7 @@ class AuditLogServiceClient(ConnectClient):
                 name="ExportAuditLog",
                 service_name="paladin.admin.v1.AuditLogService",
                 input=ExportAuditLogRequest,
-                output=Operation,
+                output=ExportAuditLogResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),
@@ -267,10 +268,11 @@ class AuditLogServiceSync(Protocol):
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
-    def export_audit_log(self, request: ExportAuditLogRequest, ctx: RequestContext[ExportAuditLogRequest, Operation], /) -> Operation:
+    def export_audit_log(self, request: ExportAuditLogRequest, ctx: RequestContext[ExportAuditLogRequest, ExportAuditLogResponse], /) -> ExportAuditLogResponse:
         """
-        ExportAuditLog emits entries to a sink (S3 object, webhook batch).
-        Returns an Operation whose response contains the export location.
+        ExportAuditLog returns the matching entries in one answer, newest first,
+        for a compliance snapshot: up to 10,000 of them, or 10 MiB, whichever comes
+        first. ListAuditLog reads any number, page by page.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -329,7 +331,7 @@ class AuditLogServiceWSGIApplication(ConnectWSGIApplication[AuditLogServiceSync]
                     name="ExportAuditLog",
                     service_name="paladin.admin.v1.AuditLogService",
                     input=ExportAuditLogRequest,
-                    output=Operation,
+                    output=ExportAuditLogResponse,
                     idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                     stream_type=StreamType.UNARY,
                 ),
@@ -427,10 +429,11 @@ class AuditLogServiceClientSync(ConnectClientSync):
         headers: Headers | Mapping[str, str] | None = None, 
         timeout_ms: int | None = None,
         use_get: bool = False,
-    ) -> Operation:
+    ) -> ExportAuditLogResponse:
         """
-        ExportAuditLog emits entries to a sink (S3 object, webhook batch).
-        Returns an Operation whose response contains the export location.
+        ExportAuditLog returns the matching entries in one answer, newest first,
+        for a compliance snapshot: up to 10,000 of them, or 10 MiB, whichever comes
+        first. ListAuditLog reads any number, page by page.
         """
         return self.execute_unary(
             request=request,
@@ -438,7 +441,7 @@ class AuditLogServiceClientSync(ConnectClientSync):
                 name="ExportAuditLog",
                 service_name="paladin.admin.v1.AuditLogService",
                 input=ExportAuditLogRequest,
-                output=Operation,
+                output=ExportAuditLogResponse,
                 idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
                 stream_type=StreamType.UNARY,
             ),

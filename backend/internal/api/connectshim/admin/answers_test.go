@@ -31,8 +31,8 @@ const nextPage = "next-page"
 
 type answeringAudit struct{ failingAudit }
 
-func (answeringAudit) ExportAuditLog(context.Context, string, string) (*audith.ExportAuditLogResult, error) {
-	return &audith.ExportAuditLogResult{Destination: "s3://exported", RowCount: 1}, nil
+func (answeringAudit) ExportAuditLog(context.Context, string) (*audith.ExportAuditLogResult, error) {
+	return &audith.ExportAuditLogResult{Entries: []admindomain.AuditEntry{{EntryID: ansID}}}, nil
 }
 func (answeringAudit) GetAuditLogEntry(context.Context, uuid.UUID) (*admindomain.AuditEntry, error) {
 	return &admindomain.AuditEntry{EntryID: ansID}, nil
@@ -364,7 +364,7 @@ func TestAdminShimsCarryTheHandlersAnswer(t *testing.T) {
 		"Audit": {&AuditServer{H: answeringAudit{}}, shimtest.Answers{
 			"ListAuditLog":     {id, nextPage},
 			"GetAuditLogEntry": {id},
-			"ExportAuditLog":   {"s3://exported"},
+			"ExportAuditLog":   {ansID.String()},
 		}},
 		"Backend": {&BackendServer{H: answeringBackend{}}, shimtest.Answers{
 			"CreateBackend":         backend,
