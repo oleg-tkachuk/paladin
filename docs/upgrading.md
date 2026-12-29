@@ -89,6 +89,88 @@ here.
 
 <!-- sections: written by the release from docs/upgrading/, newest first; add a file there instead -->
 
+## Unreleased — event sinks reach public addresses and assigned Secrets only
+
+- **HTTP, NATS, RabbitMQ and Kafka sinks no longer reach internal addresses**:
+  private, loopback, link-local, shared and reserved ranges are refused when
+  the connection is made, whatever name led there. If any of your subscriptions
+  delivers inside the cluster or to a private network, list those networks
+  before the upgrade, on both the admin plane and the dispatcher:
+
+  ```yaml
+  dispatcher:
+    sinks:
+      allowed_networks: ["10.96.0.0/12"]
+  ```
+
+  A Service is dialed at its ClusterIP and a headless one at its pods'
+  addresses, so list the ranges your sinks need, as narrow as they allow. A
+  Kafka or NATS cluster must be listed for every address it advertises. An
+  egress proxy named by `HTTPS_PROXY` counts as a destination. SQS is not
+  affected.
+- **A `k8s:` reference reads only a Secret assigned to the subscription's
+  tenant.** Annotate each Secret your sinks use with the ids of its tenants:
+
+  ```bash
+  kubectl -n <runtime_secrets.namespace> annotate secret <name> \
+    paladin.io/sink-tenants=<tenant id>[,<tenant id>]
+  ```
+
+  Without the annotation its deliveries fail and are retried. Deliveries that
+  ran out of attempts are queued again by `RedriveFailedDeliveries`.
+
+## Unreleased — more published credentials stop a deployment from starting
+
+- Outside the disposable environments, the server also refuses to start when a
+  Postgres DSN, `ingest.rabbitmq.url`, `ingest.nats.token`,
+  `capability.dpop_nonce.key`, an OAuth seed client or the MCP exchange client
+  carries a password this repository publishes, or a placeholder. Set a real
+  secret in each field the error names.
+
+## Unreleased — the OAuth sign-in page is rate limited
+
+- Signing in at `/oauth/authorize` counts against the same limits as
+  `AuthService.Login`, per subject and per address, and a failed attempt is
+  audited as `iam.OAuthLoginFailed`.
+- `/oauth/token` limits count per client and address rather than per client.
+- `/oauth/register` is limited per address by the new
+  `auth.oauth.register_rate_limit_per_minute`, 10 when unset.
+- The console server passes the browser's address on, so
+  the IAM listener's `trusted_proxies` and `real_ip_header` must cover it;
+  otherwise everyone behind the console counts as one address.
+
+## sdk/python/v0.174.0, sdk/go/v0.174.0 — switching tenant takes the password of the user there
+
+- **`AuthService.SwitchTenant` requires `password`**, the password of the
+  caller's user in the target tenant. A request without it is refused with
+  `InvalidArgument`, and a missing user and a wrong password with the same
+  `PermissionDenied`. A federated user, who has no password, signs in to the
+  other tenant instead. The console asks for it; regenerate or update SDKs to
+  send it.
+- `SwitchTenant` counts against the login rate limit of the target tenant.
+- `ListMyMemberships` fills `roles` and `disabled` for the caller's current
+  tenant only.
+- `Login` answers a disabled or federated user, and one that does not exist,
+  as a wrong password unless the password was right.
+
+## Unreleased — a tenant admin grants only the roles of its own tenant
+
+- **`UserService` refuses a grant above the caller's own authority**, with
+  `PermissionDenied`. A `platform.admin` still grants anything. Anyone else
+  grants the roles they hold, `tenant.user` and `mcp.operator`; a
+  `tenant.admin` also grants `collection:admin` and `policy.author`. Every
+  other role takes a `platform.admin`, one only your own policies know
+  included.
+- The same bound holds for managing a user who already holds more: updating,
+  deleting, changing scopes and resetting the password.
+- Only a `platform.admin` grants the `*` scope, and a caller confined to
+  scopes cannot create or manage a user with wider ones. A user with no scopes
+  counts as unconfined.
+- `ResetPassword` ends every session of the user. It fails with `Internal` if
+  the sessions could not be ended: repeat it.
+- Before the upgrade, review who holds `platform.*` and `iam.admin` and
+  unscoped users you did not create: existing grants are kept.
+
 ## Unreleased — batch trash, restore and tag updates are announced
 
 - Each object a batch moves to the trash, restores or retags now reaches event

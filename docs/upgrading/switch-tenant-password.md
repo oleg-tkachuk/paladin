@@ -1,4 +1,4 @@
-## Unreleased — switching tenant takes the password of the user there
+## sdk/python/v0.174.0, sdk/go/v0.174.0 — switching tenant takes the password of the user there
 
 - **`AuthService.SwitchTenant` requires `password`**, the password of the
   caller's user in the target tenant. A request without it is refused with
