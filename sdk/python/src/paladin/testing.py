@@ -161,8 +161,6 @@ _PART = "part"
 # Carries a download's Content-Disposition, as S3's presigned GET does.
 _DISPOSITION_QUERY = "response-content-disposition"
 _CONTENT_DISPOSITION = "Content-Disposition"
-# expires_at as the server formats it: RFC 3339, UTC, whole seconds.
-_RFC3339_UTC = "%Y-%m-%dT%H:%M:%SZ"
 _OBJECTS_SEP = "/objects/"
 _PUT = "PUT"
 _GET = "GET"
@@ -2634,7 +2632,7 @@ class FakePaladin(
                 query[_DISPOSITION_QUERY] = request.content_disposition
             path = o.msg.object_id + (f"?{urlencode(query)}" if query else "")
             url = self._signed(path, _GET)
-            url.expires_at_rfc3339 = (datetime.now(UTC) + ttl).strftime(_RFC3339_UTC)
+            url.expires_at.FromDatetime(datetime.now(UTC) + ttl)
             if request.require_etag_match:
                 url.required_headers[_IF_MATCH] = f'"{etag}"'
             return presign_service_pb2.PresignDownloadResponse(download_url=url)

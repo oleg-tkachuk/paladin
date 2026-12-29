@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import type { ReactNode } from "react";
 
 import { ObjectState, TaintSignal } from "@/gen/paladin/data/v1/types_pb";
@@ -51,7 +52,7 @@ describe("useObject", () => {
       state: ObjectState.AVAILABLE,
     });
     h.presignDownload.mockResolvedValue({
-      downloadUrl: { url: "https://s3/x", expiresAtRfc3339: "" },
+      downloadUrl: { url: "https://s3/x", expiresAt: undefined },
     });
     renderHook(() => useObject("docs/report.pdf"), { wrapper });
     await waitFor(() => expect(h.presignDownload).toHaveBeenCalled());
@@ -71,14 +72,9 @@ describe("downloadUrlLifetime", () => {
 
   it("is how long the URL stays usable", () => {
     const left = 60_000;
-    const expiresAtRfc3339 = new Date(
-      now + PRESIGN_EXPIRY_SKEW_MS + left,
-    ).toISOString();
+    const expiresAt = timestampFromMs(now + PRESIGN_EXPIRY_SKEW_MS + left);
     expect(
-      downloadUrlLifetime(
-        { object, downloadUrl: { expiresAtRfc3339 } as never },
-        now,
-      ),
+      downloadUrlLifetime({ object, downloadUrl: { expiresAt } as never }, now),
     ).toBe(left);
   });
 

@@ -40,3 +40,10 @@ calls below.
   `page_token` and `next_page_token` of their own; those fields are gone, as
   is `SummarizeTenantBudgets`' `limit`, now `page.page_size`. A `page_size`
   above 1000 is refused, as in the other lists.
+- **`PresignedUrl.expires_at` is a `Timestamp`** and replaces the string
+  `expires_at_rfc3339`. In JSON it is still an RFC 3339 string, named
+  `expiresAt`. The SDKs' `PresignExpiry` and `presign_expiry` read it.
+- **An object lock's `mode` is the enum `ObjectLockMode`** in
+  `SetObjectRetentionRequest` and `ObjectLockState`, as it is in a bucket's
+  lock settings: JSON says `OBJECT_LOCK_MODE_GOVERNANCE` where it said
+  `GOVERNANCE`. The enum moved from `paladin.admin.v1` to `paladin.common.v1`.

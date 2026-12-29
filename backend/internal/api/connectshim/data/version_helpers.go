@@ -51,7 +51,7 @@ func versionToProto(parent paladin.ObjectName, v *objecth.ObjectVersion) *pb.Obj
 	}
 	if v.LockMode != "" || v.LockRetainUntil != nil || v.LegalHold {
 		out.Lock = &pb.ObjectLockState{
-			Mode:        v.LockMode,
+			Mode:        convx.LockModeProto(v.LockMode),
 			RetainUntil: convx.TsPtrProto(v.LockRetainUntil),
 			LegalHold:   v.LegalHold,
 		}
@@ -64,7 +64,7 @@ func versionToProto(parent paladin.ObjectName, v *objecth.ObjectVersion) *pb.Obj
 // answers "what is the lock here", and "none" is an answer.
 func lockStateToProto(l objecth.ObjectLock) *pb.ObjectLockState {
 	return &pb.ObjectLockState{
-		Mode:        l.Mode,
+		Mode:        convx.LockModeProto(l.Mode),
 		RetainUntil: convx.TsPtrProto(l.RetainUntil),
 		LegalHold:   l.LegalHold,
 	}

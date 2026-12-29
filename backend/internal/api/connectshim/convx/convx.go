@@ -97,3 +97,33 @@ func TsPtrProto(t *time.Time) *timestamppb.Timestamp {
 	}
 	return TsProto(*t)
 }
+
+// The names the domain and the database give the object-lock modes.
+const (
+	lockModeGovernance = "GOVERNANCE"
+	lockModeCompliance = "COMPLIANCE"
+)
+
+// LockModeProto names a domain lock mode in the contract; none is unspecified.
+func LockModeProto(mode string) commonpb.ObjectLockMode {
+	switch mode {
+	case lockModeGovernance:
+		return commonpb.ObjectLockMode_OBJECT_LOCK_MODE_GOVERNANCE
+	case lockModeCompliance:
+		return commonpb.ObjectLockMode_OBJECT_LOCK_MODE_COMPLIANCE
+	default:
+		return commonpb.ObjectLockMode_OBJECT_LOCK_MODE_UNSPECIFIED
+	}
+}
+
+// LockModeFromProto is the domain's name of a lock mode, "" for unspecified.
+func LockModeFromProto(mode commonpb.ObjectLockMode) string {
+	switch mode {
+	case commonpb.ObjectLockMode_OBJECT_LOCK_MODE_GOVERNANCE:
+		return lockModeGovernance
+	case commonpb.ObjectLockMode_OBJECT_LOCK_MODE_COMPLIANCE:
+		return lockModeCompliance
+	default:
+		return ""
+	}
+}

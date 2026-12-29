@@ -64,6 +64,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1/paladinadminv1connect"
 	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
@@ -1130,7 +1131,7 @@ func (s *Server) PresignDownload(ctx context.Context, req *datav1.PresignDownloa
 		path += "?" + query.Encode()
 	}
 	signed := s.signed(path, http.MethodGet)
-	signed.ExpiresAtRfc3339 = time.Now().Add(ttl).UTC().Format(time.RFC3339)
+	signed.ExpiresAt = timestamppb.New(time.Now().Add(ttl))
 	if req.GetRequireEtagMatch() {
 		signed.RequiredHeaders = map[string]string{headerIfMatch: etagQuote + etag + etagQuote}
 	}

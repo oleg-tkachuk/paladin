@@ -274,3 +274,18 @@ func TestOperationTarget(t *testing.T) {
 		t.Errorf("copy target = %v, want its key prefix", got)
 	}
 }
+
+func TestLockModeRoundTrips(t *testing.T) {
+	t.Parallel()
+
+	for mode, want := range map[string]commonpb.ObjectLockMode{
+		"GOVERNANCE": commonpb.ObjectLockMode_OBJECT_LOCK_MODE_GOVERNANCE,
+		"COMPLIANCE": commonpb.ObjectLockMode_OBJECT_LOCK_MODE_COMPLIANCE,
+		"":           commonpb.ObjectLockMode_OBJECT_LOCK_MODE_UNSPECIFIED,
+	} {
+		got := LockModeProto(mode)
+		if got != want || LockModeFromProto(got) != mode {
+			t.Errorf("LockModeProto(%q) = %v and back %q, want %v", mode, got, LockModeFromProto(got), want)
+		}
+	}
+}

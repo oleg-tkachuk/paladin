@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -338,8 +337,8 @@ func TestPresignedUrlProto(t *testing.T) {
 		if got.RequiredHeaders["host"] != "s3" {
 			t.Errorf("headers = %v", got.RequiredHeaders)
 		}
-		if got.ExpiresAtRfc3339 != "2026-07-22T10:30:00Z" {
-			t.Errorf("expiry = %q, want RFC3339 UTC", got.ExpiresAtRfc3339)
+		if !got.GetExpiresAt().AsTime().Equal(expires) {
+			t.Errorf("expiry = %v, want %v", got.GetExpiresAt(), expires)
 		}
 		if got.PostPolicy != nil {
 			t.Error("no post action ⇒ no post policy")
@@ -349,20 +348,8 @@ func TestPresignedUrlProto(t *testing.T) {
 	// A zero expiry must leave the field empty rather than emitting year 1.
 	t.Run("zero expiry omitted", func(t *testing.T) {
 		got := presignedUrlProto("u", "GET", nil, time.Time{}, "", nil)
-		if got.ExpiresAtRfc3339 != "" {
-			t.Errorf("expiry = %q, want empty", got.ExpiresAtRfc3339)
-		}
-	})
-
-	// Non-UTC input must still serialise as UTC, or clients skew the deadline.
-	t.Run("expiry normalised to UTC", func(t *testing.T) {
-		zone := time.FixedZone("UTC+5", 5*3600)
-		got := presignedUrlProto("u", "GET", nil, expires.In(zone), "", nil)
-		if got.ExpiresAtRfc3339 != "2026-07-22T10:30:00Z" {
-			t.Errorf("expiry = %q, want the UTC form", got.ExpiresAtRfc3339)
-		}
-		if !strings.HasSuffix(got.ExpiresAtRfc3339, "Z") {
-			t.Error("expiry must serialise with a Z suffix")
+		if got.GetExpiresAt() != nil {
+			t.Errorf("expiry = %v, want none", got.GetExpiresAt())
 		}
 	})
 
@@ -434,7 +421,7 @@ func TestLockStateToProtoCarriesAllThreeFacts(t *testing.T) {
 	got := lockStateToProto(objecth.ObjectLock{
 		Mode: "COMPLIANCE", RetainUntil: &until, LegalHold: true,
 	})
-	if got.GetMode() != "COMPLIANCE" {
+	if got.GetMode() != commonpb.ObjectLockMode_OBJECT_LOCK_MODE_COMPLIANCE {
 		t.Errorf("mode = %q", got.GetMode())
 	}
 	if !got.GetRetainUntil().AsTime().Equal(until) {
@@ -453,7 +440,7 @@ func TestLockStateToProtoAnswersUnlockedRatherThanNil(t *testing.T) {
 	if got == nil {
 		t.Fatal("unlocked rendered as nil; the caller cannot tell that from an error")
 	}
-	if got.GetMode() != "" || got.GetLegalHold() || got.GetRetainUntil() != nil {
+	if got.GetMode() != commonpb.ObjectLockMode_OBJECT_LOCK_MODE_UNSPECIFIED || got.GetLegalHold() || got.GetRetainUntil() != nil {
 		t.Errorf("unlocked state is not zero: %+v", got)
 	}
 }

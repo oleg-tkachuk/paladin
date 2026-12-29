@@ -7,6 +7,7 @@ option go_package = "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1;
 import "buf/validate/validate.proto";
 import "google/protobuf/timestamp.proto";
 import "google/api/field_behavior.proto";
+import "paladin/common/v1/resource.proto";
 
 // Object is the data-plane representation. Hides backend internals;
 // `bucket` and `backend_id` surface only when the caller has the
@@ -100,7 +101,9 @@ message ChecksumDigest {
 }
 
 message ObjectLockState {
-  string mode = 1; // GOVERNANCE | COMPLIANCE
+  reserved 1;
+  // Unspecified without a retention.
+  paladin.common.v1.ObjectLockMode mode = 4;
   google.protobuf.Timestamp retain_until = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
   bool legal_hold = 3;
 }

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@/test/utils";
 import userEvent from "@testing-library/user-event";
 
-import { ObjectLockMode } from "@/gen/paladin/admin/v1/types_pb";
+import { ObjectLockMode } from "@/gen/paladin/common/v1/resource_pb";
 import type { Bucket } from "@/gen/paladin/admin/v1/types_pb";
 
 const h = vi.hoisted(() => ({

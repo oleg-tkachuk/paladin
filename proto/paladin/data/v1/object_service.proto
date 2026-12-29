@@ -396,16 +396,13 @@ message SetObjectRetentionRequest {
   // Object resource name: "tenants/{tenant_id}/collections/{ok}/objects/{id}".
   string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 1024}];
 
-  // GOVERNANCE | COMPLIANCE. Required.
-  //
-  // COMPLIANCE cannot be downgraded to GOVERNANCE and its window cannot be
-  // shortened by anyone, including a platform admin — that is what makes it
-  // usable as a regulatory control rather than a strong suggestion.
-  string mode = 2 [(buf.validate.field).string = {
-    in: [
-      "GOVERNANCE",
-      "COMPLIANCE"
-    ]
+  reserved 2;
+  // Required. COMPLIANCE cannot be downgraded to GOVERNANCE and its window
+  // cannot be shortened by anyone, including a platform admin — that is what
+  // makes it usable as a regulatory control rather than a strong suggestion.
+  paladin.common.v1.ObjectLockMode mode = 5 [(buf.validate.field).enum = {
+    defined_only: true,
+    not_in: [0]
   }];
 
   // When the retention expires. Must be in the future, and must not be

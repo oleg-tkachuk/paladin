@@ -297,10 +297,10 @@ class SetObjectRetentionRequest(_message.Message):
     RETAIN_UNTIL_FIELD_NUMBER: _ClassVar[int]
     BYPASS_GOVERNANCE_RETENTION_FIELD_NUMBER: _ClassVar[int]
     name: str
-    mode: str
+    mode: _resource_pb2.ObjectLockMode
     retain_until: _timestamp_pb2.Timestamp
     bypass_governance_retention: bool
-    def __init__(self, name: _Optional[str] = ..., mode: _Optional[str] = ..., retain_until: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., bypass_governance_retention: _Optional[bool] = ...) -> None: ...
+    def __init__(self, name: _Optional[str] = ..., mode: _Optional[_Union[_resource_pb2.ObjectLockMode, str]] = ..., retain_until: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., bypass_governance_retention: _Optional[bool] = ...) -> None: ...
 
 class SetObjectLegalHoldRequest(_message.Message):
     __slots__ = ("name", "legal_hold")

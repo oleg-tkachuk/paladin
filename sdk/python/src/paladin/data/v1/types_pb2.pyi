@@ -3,6 +3,7 @@ import datetime
 from buf.validate import validate_pb2 as _validate_pb2
 from google.protobuf import timestamp_pb2 as _timestamp_pb2
 from google.api import field_behavior_pb2 as _field_behavior_pb2
+from paladin.common.v1 import resource_pb2 as _resource_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
 from google.protobuf import descriptor as _descriptor
@@ -117,10 +118,10 @@ class ObjectLockState(_message.Message):
     MODE_FIELD_NUMBER: _ClassVar[int]
     RETAIN_UNTIL_FIELD_NUMBER: _ClassVar[int]
     LEGAL_HOLD_FIELD_NUMBER: _ClassVar[int]
-    mode: str
+    mode: _resource_pb2.ObjectLockMode
     retain_until: _timestamp_pb2.Timestamp
     legal_hold: bool
-    def __init__(self, mode: _Optional[str] = ..., retain_until: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., legal_hold: _Optional[bool] = ...) -> None: ...
+    def __init__(self, mode: _Optional[_Union[_resource_pb2.ObjectLockMode, str]] = ..., retain_until: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., legal_hold: _Optional[bool] = ...) -> None: ...
 
 class PhysicalPlacement(_message.Message):
     __slots__ = ("backend_id", "bucket_id", "storage_path")

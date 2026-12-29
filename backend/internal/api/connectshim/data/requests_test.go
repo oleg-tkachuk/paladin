@@ -7,6 +7,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/connectshim/shimtest"
+	commonpb "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	pb "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1"
 )
 
@@ -37,7 +38,7 @@ func dataRequests() map[string]shimtest.Requests {
 			"GetObjectVersion":     &pb.GetObjectVersionRequest{Name: version},
 			"RestoreObjectVersion": &pb.RestoreObjectVersionRequest{Name: version},
 			"DeleteObjectVersion":  &pb.DeleteObjectVersionRequest{Name: version},
-			"SetObjectRetention":   &pb.SetObjectRetentionRequest{Name: object, Mode: "GOVERNANCE", RetainUntil: timestamppb.New(time.Now().Add(time.Hour))},
+			"SetObjectRetention":   &pb.SetObjectRetentionRequest{Name: object, Mode: commonpb.ObjectLockMode_OBJECT_LOCK_MODE_GOVERNANCE, RetainUntil: timestamppb.New(time.Now().Add(time.Hour))},
 			"SetObjectLegalHold":   &pb.SetObjectLegalHoldRequest{Name: object, LegalHold: true},
 			"GetObjectLock":        &pb.GetObjectLockRequest{Name: object},
 			"SetObjectTaint":       &pb.SetObjectTaintRequest{Name: object},

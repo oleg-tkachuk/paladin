@@ -74,18 +74,14 @@ func retryable(ctx context.Context, err error) bool {
 }
 
 // PresignExpiry is when a presigned URL stops working, from its
-// expires_at_rfc3339; ok is false when the server sent none or one that does
-// not parse. Treat it as an upper bound: the signer may clamp a TTL further.
+// expires_at; ok is false when the server sent none or an invalid one. Treat
+// it as an upper bound: the signer may clamp a TTL further.
 func PresignExpiry(signed *commonv1.PresignedUrl) (time.Time, bool) {
-	raw := signed.GetExpiresAtRfc3339()
-	if raw == "" {
+	exp := signed.GetExpiresAt()
+	if exp == nil || exp.CheckValid() != nil {
 		return time.Time{}, false
 	}
-	exp, err := time.Parse(time.RFC3339, raw)
-	if err != nil {
-		return time.Time{}, false
-	}
-	return exp, true
+	return exp.AsTime(), true
 }
 
 // usable reports whether a presigned URL still has PresignExpirySkew left; a

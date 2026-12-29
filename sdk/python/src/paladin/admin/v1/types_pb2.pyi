@@ -60,12 +60,6 @@ class EventTarget(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     EVENT_TARGET_SQS: _ClassVar[EventTarget]
     EVENT_TARGET_REDIS: _ClassVar[EventTarget]
 
-class ObjectLockMode(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    OBJECT_LOCK_MODE_UNSPECIFIED: _ClassVar[ObjectLockMode]
-    OBJECT_LOCK_MODE_GOVERNANCE: _ClassVar[ObjectLockMode]
-    OBJECT_LOCK_MODE_COMPLIANCE: _ClassVar[ObjectLockMode]
-
 class CollectionAccess(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     COLLECTION_ACCESS_UNSPECIFIED: _ClassVar[CollectionAccess]
@@ -99,9 +93,6 @@ EVENT_TARGET_UNSPECIFIED: EventTarget
 EVENT_TARGET_NONE: EventTarget
 EVENT_TARGET_SQS: EventTarget
 EVENT_TARGET_REDIS: EventTarget
-OBJECT_LOCK_MODE_UNSPECIFIED: ObjectLockMode
-OBJECT_LOCK_MODE_GOVERNANCE: ObjectLockMode
-OBJECT_LOCK_MODE_COMPLIANCE: ObjectLockMode
 COLLECTION_ACCESS_UNSPECIFIED: CollectionAccess
 COLLECTION_ACCESS_PRIVATE: CollectionAccess
 COLLECTION_ACCESS_PUBLIC_READ: CollectionAccess
@@ -323,9 +314,9 @@ class ObjectLockConfig(_message.Message):
     DEFAULT_MODE_FIELD_NUMBER: _ClassVar[int]
     DEFAULT_RETENTION_FIELD_NUMBER: _ClassVar[int]
     enabled: bool
-    default_mode: ObjectLockMode
+    default_mode: _resource_pb2.ObjectLockMode
     default_retention: _duration_pb2.Duration
-    def __init__(self, enabled: _Optional[bool] = ..., default_mode: _Optional[_Union[ObjectLockMode, str]] = ..., default_retention: _Optional[_Union[datetime.timedelta, _duration_pb2.Duration, _Mapping]] = ...) -> None: ...
+    def __init__(self, enabled: _Optional[bool] = ..., default_mode: _Optional[_Union[_resource_pb2.ObjectLockMode, str]] = ..., default_retention: _Optional[_Union[datetime.timedelta, _duration_pb2.Duration, _Mapping]] = ...) -> None: ...
 
 class BucketVersioning(_message.Message):
     __slots__ = ("enabled", "keep_deletes_forever")

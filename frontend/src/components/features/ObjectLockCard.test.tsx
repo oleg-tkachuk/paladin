@@ -3,6 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
+import { ObjectLockMode } from "@/gen/paladin/common/v1/resource_pb";
 import { ObjectLockCard } from "./ObjectLockCard";
 
 // The card's job is to make an irreversible choice legible before it is made,
@@ -11,7 +12,7 @@ import { ObjectLockCard } from "./ObjectLockCard";
 
 const h = vi.hoisted(() => ({
   lock: null as {
-    mode: string;
+    mode: ObjectLockMode;
     retainUntil?: { seconds: bigint };
     legalHold: boolean;
   } | null,
@@ -54,7 +55,11 @@ describe("ObjectLockCard", () => {
   });
 
   it("names the mode and the date for a retained object", () => {
-    h.lock = { mode: "COMPLIANCE", retainUntil: tsIn(30), legalHold: false };
+    h.lock = {
+      mode: ObjectLockMode.COMPLIANCE,
+      retainUntil: tsIn(30),
+      legalHold: false,
+    };
     render(<ObjectLockCard objectName={NAME} />);
     // "COMPLIANCE" also names an option in the mode picker, so match the
     // status line rather than the bare word.
@@ -75,7 +80,7 @@ describe("ObjectLockCard", () => {
 
     await waitFor(() => expect(h.setRetention).toHaveBeenCalledTimes(1));
     expect(h.setRetention.mock.calls[0][0]).toMatchObject({
-      mode: "GOVERNANCE",
+      mode: ObjectLockMode.GOVERNANCE,
       bypassGovernance: false,
     });
   });
@@ -106,18 +111,26 @@ describe("ObjectLockCard", () => {
     );
     await waitFor(() => expect(h.setRetention).toHaveBeenCalledTimes(1));
     expect(h.setRetention.mock.calls[0][0]).toMatchObject({
-      mode: "COMPLIANCE",
+      mode: ObjectLockMode.COMPLIANCE,
     });
   });
 
   it("offers the governance bypass only against an active GOVERNANCE window", () => {
-    h.lock = { mode: "GOVERNANCE", retainUntil: tsIn(10), legalHold: false };
+    h.lock = {
+      mode: ObjectLockMode.GOVERNANCE,
+      retainUntil: tsIn(10),
+      legalHold: false,
+    };
     const { unmount } = render(<ObjectLockCard objectName={NAME} />);
     expect(screen.getByText(/use governance bypass/i)).toBeInTheDocument();
     unmount();
 
     // Not offered against COMPLIANCE, where it does nothing.
-    h.lock = { mode: "COMPLIANCE", retainUntil: tsIn(10), legalHold: false };
+    h.lock = {
+      mode: ObjectLockMode.COMPLIANCE,
+      retainUntil: tsIn(10),
+      legalHold: false,
+    };
     render(<ObjectLockCard objectName={NAME} />);
     expect(
       screen.queryByText(/use governance bypass/i),
@@ -143,7 +156,7 @@ describe("ObjectLockCard", () => {
   });
 
   it("states that the bypass does not lift a hold", () => {
-    h.lock = { mode: "", legalHold: true };
+    h.lock = { mode: ObjectLockMode.UNSPECIFIED, legalHold: true };
     render(<ObjectLockCard objectName={NAME} />);
     expect(
       screen.getByText(/governance bypass does not lift it/i),

@@ -13,6 +13,7 @@ import (
 
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 )
 
 const (
@@ -128,6 +129,56 @@ func (ChecksumAlgorithm) EnumDescriptor() ([]byte, []int) {
 	return file_paladin_common_v1_resource_proto_rawDescGZIP(), []int{1}
 }
 
+// ObjectLockMode is how firmly a retention window holds an object version.
+type ObjectLockMode int32
+
+const (
+	ObjectLockMode_OBJECT_LOCK_MODE_UNSPECIFIED ObjectLockMode = 0
+	ObjectLockMode_OBJECT_LOCK_MODE_GOVERNANCE  ObjectLockMode = 1 // bypassable by privileged role
+	ObjectLockMode_OBJECT_LOCK_MODE_COMPLIANCE  ObjectLockMode = 2 // not bypassable until expiry
+)
+
+// Enum value maps for ObjectLockMode.
+var (
+	ObjectLockMode_name = map[int32]string{
+		0: "OBJECT_LOCK_MODE_UNSPECIFIED",
+		1: "OBJECT_LOCK_MODE_GOVERNANCE",
+		2: "OBJECT_LOCK_MODE_COMPLIANCE",
+	}
+	ObjectLockMode_value = map[string]int32{
+		"OBJECT_LOCK_MODE_UNSPECIFIED": 0,
+		"OBJECT_LOCK_MODE_GOVERNANCE":  1,
+		"OBJECT_LOCK_MODE_COMPLIANCE":  2,
+	}
+)
+
+func (x ObjectLockMode) Enum() *ObjectLockMode {
+	p := new(ObjectLockMode)
+	*p = x
+	return p
+}
+
+func (x ObjectLockMode) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ObjectLockMode) Descriptor() protoreflect.EnumDescriptor {
+	return file_paladin_common_v1_resource_proto_enumTypes[2].Descriptor()
+}
+
+func (ObjectLockMode) Type() protoreflect.EnumType {
+	return &file_paladin_common_v1_resource_proto_enumTypes[2]
+}
+
+func (x ObjectLockMode) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ObjectLockMode.Descriptor instead.
+func (ObjectLockMode) EnumDescriptor() ([]byte, []int) {
+	return file_paladin_common_v1_resource_proto_rawDescGZIP(), []int{2}
+}
+
 // PresignedUrl: time-limited URL the client uses to talk to the storage
 // backend directly. Paladin is a control plane — it never proxies S3 traffic;
 // these URLs are issued by `internal/storage` adapters and verbatim-passed
@@ -150,9 +201,9 @@ type PresignedUrl struct {
 	PostPolicy *PresignedPostPolicy `protobuf:"bytes,4,opt,name=post_policy,json=postPolicy,proto3" json:"post_policy,omitempty"`
 	// Authoritative expiry as reported by the signer; clients MUST treat as
 	// upper bound (server-side TTL clamping may have shortened it).
-	ExpiresAtRfc3339 string `protobuf:"bytes,5,opt,name=expires_at_rfc3339,json=expiresAtRfc3339,proto3" json:"expires_at_rfc3339,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PresignedUrl) Reset() {
@@ -213,11 +264,11 @@ func (x *PresignedUrl) GetPostPolicy() *PresignedPostPolicy {
 	return nil
 }
 
-func (x *PresignedUrl) GetExpiresAtRfc3339() string {
+func (x *PresignedUrl) GetExpiresAt() *timestamppb.Timestamp {
 	if x != nil {
-		return x.ExpiresAtRfc3339
+		return x.ExpiresAt
 	}
-	return ""
+	return nil
 }
 
 type PresignedPostPolicy struct {
@@ -278,17 +329,18 @@ var File_paladin_common_v1_resource_proto protoreflect.FileDescriptor
 
 const file_paladin_common_v1_resource_proto_rawDesc = "" +
 	"\n" +
-	" paladin/common/v1/resource.proto\x12\x11paladin.common.v1\"\xd4\x02\n" +
+	" paladin/common/v1/resource.proto\x12\x11paladin.common.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xfb\x02\n" +
 	"\fPresignedUrl\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x16\n" +
 	"\x06method\x18\x02 \x01(\tR\x06method\x12_\n" +
 	"\x10required_headers\x18\x03 \x03(\v24.paladin.common.v1.PresignedUrl.RequiredHeadersEntryR\x0frequiredHeaders\x12G\n" +
 	"\vpost_policy\x18\x04 \x01(\v2&.paladin.common.v1.PresignedPostPolicyR\n" +
-	"postPolicy\x12,\n" +
-	"\x12expires_at_rfc3339\x18\x05 \x01(\tR\x10expiresAtRfc3339\x1aB\n" +
+	"postPolicy\x129\n" +
+	"\n" +
+	"expires_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x1aB\n" +
 	"\x14RequiredHeadersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xb4\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01J\x04\b\x05\x10\x06R\x12expires_at_rfc3339\"\xb4\x01\n" +
 	"\x13PresignedPostPolicy\x12J\n" +
 	"\x06fields\x18\x01 \x03(\v22.paladin.common.v1.PresignedPostPolicy.FieldsEntryR\x06fields\x12\x16\n" +
 	"\x06action\x18\x02 \x01(\tR\x06action\x1a9\n" +
@@ -303,7 +355,11 @@ const file_paladin_common_v1_resource_proto_rawDesc = "" +
 	"\x1eCHECKSUM_ALGORITHM_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19CHECKSUM_ALGORITHM_CRC32C\x10\x01\x12\x1d\n" +
 	"\x19CHECKSUM_ALGORITHM_SHA256\x10\x02\x12\x1a\n" +
-	"\x16CHECKSUM_ALGORITHM_MD5\x10\x03BNZLgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1;paladincommonv1b\x06proto3"
+	"\x16CHECKSUM_ALGORITHM_MD5\x10\x03*t\n" +
+	"\x0eObjectLockMode\x12 \n" +
+	"\x1cOBJECT_LOCK_MODE_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bOBJECT_LOCK_MODE_GOVERNANCE\x10\x01\x12\x1f\n" +
+	"\x1bOBJECT_LOCK_MODE_COMPLIANCE\x10\x02BNZLgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1;paladincommonv1b\x06proto3"
 
 var (
 	file_paladin_common_v1_resource_proto_rawDescOnce sync.Once
@@ -317,25 +373,28 @@ func file_paladin_common_v1_resource_proto_rawDescGZIP() []byte {
 	return file_paladin_common_v1_resource_proto_rawDescData
 }
 
-var file_paladin_common_v1_resource_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_paladin_common_v1_resource_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
 var file_paladin_common_v1_resource_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_paladin_common_v1_resource_proto_goTypes = []any{
-	(CompletionMode)(0),         // 0: paladin.common.v1.CompletionMode
-	(ChecksumAlgorithm)(0),      // 1: paladin.common.v1.ChecksumAlgorithm
-	(*PresignedUrl)(nil),        // 2: paladin.common.v1.PresignedUrl
-	(*PresignedPostPolicy)(nil), // 3: paladin.common.v1.PresignedPostPolicy
-	nil,                         // 4: paladin.common.v1.PresignedUrl.RequiredHeadersEntry
-	nil,                         // 5: paladin.common.v1.PresignedPostPolicy.FieldsEntry
+	(CompletionMode)(0),           // 0: paladin.common.v1.CompletionMode
+	(ChecksumAlgorithm)(0),        // 1: paladin.common.v1.ChecksumAlgorithm
+	(ObjectLockMode)(0),           // 2: paladin.common.v1.ObjectLockMode
+	(*PresignedUrl)(nil),          // 3: paladin.common.v1.PresignedUrl
+	(*PresignedPostPolicy)(nil),   // 4: paladin.common.v1.PresignedPostPolicy
+	nil,                           // 5: paladin.common.v1.PresignedUrl.RequiredHeadersEntry
+	nil,                           // 6: paladin.common.v1.PresignedPostPolicy.FieldsEntry
+	(*timestamppb.Timestamp)(nil), // 7: google.protobuf.Timestamp
 }
 var file_paladin_common_v1_resource_proto_depIdxs = []int32{
-	4, // 0: paladin.common.v1.PresignedUrl.required_headers:type_name -> paladin.common.v1.PresignedUrl.RequiredHeadersEntry
-	3, // 1: paladin.common.v1.PresignedUrl.post_policy:type_name -> paladin.common.v1.PresignedPostPolicy
-	5, // 2: paladin.common.v1.PresignedPostPolicy.fields:type_name -> paladin.common.v1.PresignedPostPolicy.FieldsEntry
-	3, // [3:3] is the sub-list for method output_type
-	3, // [3:3] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	5, // 0: paladin.common.v1.PresignedUrl.required_headers:type_name -> paladin.common.v1.PresignedUrl.RequiredHeadersEntry
+	4, // 1: paladin.common.v1.PresignedUrl.post_policy:type_name -> paladin.common.v1.PresignedPostPolicy
+	7, // 2: paladin.common.v1.PresignedUrl.expires_at:type_name -> google.protobuf.Timestamp
+	6, // 3: paladin.common.v1.PresignedPostPolicy.fields:type_name -> paladin.common.v1.PresignedPostPolicy.FieldsEntry
+	4, // [4:4] is the sub-list for method output_type
+	4, // [4:4] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_paladin_common_v1_resource_proto_init() }
@@ -348,7 +407,7 @@ func file_paladin_common_v1_resource_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_paladin_common_v1_resource_proto_rawDesc), len(file_paladin_common_v1_resource_proto_rawDesc)),
-			NumEnums:      2,
+			NumEnums:      3,
 			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   0,

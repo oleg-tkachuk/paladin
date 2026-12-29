@@ -505,9 +505,7 @@ def _fetch(url: object, headers: Mapping[str, str]) -> tuple[int, bytes, Mapping
 
 
 def _expires(url: object) -> datetime:
-    return datetime.strptime(url.expires_at_rfc3339, "%Y-%m-%dT%H:%M:%SZ").replace(  # type: ignore[attr-defined]
-        tzinfo=UTC
-    )
+    return url.expires_at.ToDatetime(tzinfo=UTC)  # type: ignore[attr-defined]
 
 
 def test_presign_download_reads_the_object(fake: FakePaladin) -> None:

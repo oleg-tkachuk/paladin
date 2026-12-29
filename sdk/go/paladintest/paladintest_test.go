@@ -641,11 +641,7 @@ func TestPresignDownloadReadsTheObject(t *testing.T) {
 	if signed.GetMethod() != http.MethodGet || len(signed.GetRequiredHeaders()) != 0 {
 		t.Errorf("url = %v, want a GET with no required headers", signed)
 	}
-	expires, err := time.Parse(time.RFC3339, signed.GetExpiresAtRfc3339())
-	if err != nil {
-		t.Fatalf("expires_at %q: %v", signed.GetExpiresAtRfc3339(), err)
-	}
-	// RFC 3339 here has whole seconds: allow one either way.
+	expires := signed.GetExpiresAt().AsTime()
 	if lo, hi := before.Add(paladintest.DefaultDownloadTTL-time.Second), time.Now().Add(paladintest.DefaultDownloadTTL+time.Second); expires.Before(lo) || expires.After(hi) {
 		t.Errorf("expires_at = %s, want about %s from now", expires, paladintest.DefaultDownloadTTL)
 	}
@@ -674,10 +670,7 @@ func TestPresignDownloadHonoursTheRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	signed := resp.GetDownloadUrl()
-	expires, err := time.Parse(time.RFC3339, signed.GetExpiresAtRfc3339())
-	if err != nil {
-		t.Fatal(err)
-	}
+	expires := signed.GetExpiresAt().AsTime()
 	if left := time.Until(expires); left < ttl-time.Minute || left > ttl+time.Second {
 		t.Errorf("expires in %s, want the requested %s", left, ttl)
 	}

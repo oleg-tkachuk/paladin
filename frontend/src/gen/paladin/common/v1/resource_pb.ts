@@ -8,6 +8,8 @@ import type {
   GenMessage,
 } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
@@ -16,7 +18,8 @@ import type { Message } from "@bufbuild/protobuf";
 export const file_paladin_common_v1_resource: GenFile =
   /*@__PURE__*/
   fileDesc(
-    "CiBwYWxhZGluL2NvbW1vbi92MS9yZXNvdXJjZS5wcm90bxIRcGFsYWRpbi5jb21tb24udjEijAIKDFByZXNpZ25lZFVybBILCgN1cmwYASABKAkSDgoGbWV0aG9kGAIgASgJEk4KEHJlcXVpcmVkX2hlYWRlcnMYAyADKAsyNC5wYWxhZGluLmNvbW1vbi52MS5QcmVzaWduZWRVcmwuUmVxdWlyZWRIZWFkZXJzRW50cnkSOwoLcG9zdF9wb2xpY3kYBCABKAsyJi5wYWxhZGluLmNvbW1vbi52MS5QcmVzaWduZWRQb3N0UG9saWN5EhoKEmV4cGlyZXNfYXRfcmZjMzMzORgFIAEoCRo2ChRSZXF1aXJlZEhlYWRlcnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIpgBChNQcmVzaWduZWRQb3N0UG9saWN5EkIKBmZpZWxkcxgBIAMoCzIyLnBhbGFkaW4uY29tbW9uLnYxLlByZXNpZ25lZFBvc3RQb2xpY3kuRmllbGRzRW50cnkSDgoGYWN0aW9uGAIgASgJGi0KC0ZpZWxkc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEqbQoOQ29tcGxldGlvbk1vZGUSHwobQ09NUExFVElPTl9NT0RFX1VOU1BFQ0lGSUVEEAASHAoYQ09NUExFVElPTl9NT0RFX0lNUExJQ0lUEAESHAoYQ09NUExFVElPTl9NT0RFX0VYUExJQ0lUEAIqkQEKEUNoZWNrc3VtQWxnb3JpdGhtEiIKHkNIRUNLU1VNX0FMR09SSVRITV9VTlNQRUNJRklFRBAAEh0KGUNIRUNLU1VNX0FMR09SSVRITV9DUkMzMkMQARIdChlDSEVDS1NVTV9BTEdPUklUSE1fU0hBMjU2EAISGgoWQ0hFQ0tTVU1fQUxHT1JJVEhNX01ENRADQk5aTGdpdGh1Yi5jb20vb2xlZy10a2FjaHVrL3BhbGFkaW4vc2RrL2dvL2dlbi9wYWxhZGluL2NvbW1vbi92MTtwYWxhZGluY29tbW9udjFiBnByb3RvMw",
+    "CiBwYWxhZGluL2NvbW1vbi92MS9yZXNvdXJjZS5wcm90bxIRcGFsYWRpbi5jb21tb24udjEiugIKDFByZXNpZ25lZFVybBILCgN1cmwYASABKAkSDgoGbWV0aG9kGAIgASgJEk4KEHJlcXVpcmVkX2hlYWRlcnMYAyADKAsyNC5wYWxhZGluLmNvbW1vbi52MS5QcmVzaWduZWRVcmwuUmVxdWlyZWRIZWFkZXJzRW50cnkSOwoLcG9zdF9wb2xpY3kYBCABKAsyJi5wYWxhZGluLmNvbW1vbi52MS5QcmVzaWduZWRQb3N0UG9saWN5Ei4KCmV4cGlyZXNfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wGjYKFFJlcXVpcmVkSGVhZGVyc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAFKBAgFEAZSEmV4cGlyZXNfYXRfcmZjMzMzOSKYAQoTUHJlc2lnbmVkUG9zdFBvbGljeRJCCgZmaWVsZHMYASADKAsyMi5wYWxhZGluLmNvbW1vbi52MS5QcmVzaWduZWRQb3N0UG9saWN5LkZpZWxkc0VudHJ5Eg4KBmFjdGlvbhgCIAEoCRotCgtGaWVsZHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBKm0KDkNvbXBsZXRpb25Nb2RlEh8KG0NPTVBMRVRJT05fTU9ERV9VTlNQRUNJRklFRBAAEhwKGENPTVBMRVRJT05fTU9ERV9JTVBMSUNJVBABEhwKGENPTVBMRVRJT05fTU9ERV9FWFBMSUNJVBACKpEBChFDaGVja3N1bUFsZ29yaXRobRIiCh5DSEVDS1NVTV9BTEdPUklUSE1fVU5TUEVDSUZJRUQQABIdChlDSEVDS1NVTV9BTEdPUklUSE1fQ1JDMzJDEAESHQoZQ0hFQ0tTVU1fQUxHT1JJVEhNX1NIQTI1NhACEhoKFkNIRUNLU1VNX0FMR09SSVRITV9NRDUQAyp0Cg5PYmplY3RMb2NrTW9kZRIgChxPQkpFQ1RfTE9DS19NT0RFX1VOU1BFQ0lGSUVEEAASHwobT0JKRUNUX0xPQ0tfTU9ERV9HT1ZFUk5BTkNFEAESHwobT0JKRUNUX0xPQ0tfTU9ERV9DT01QTElBTkNFEAJCTlpMZ2l0aHViLmNvbS9vbGVnLXRrYWNodWsvcGFsYWRpbi9zZGsvZ28vZ2VuL3BhbGFkaW4vY29tbW9uL3YxO3BhbGFkaW5jb21tb252MWIGcHJvdG8z",
+    [file_google_protobuf_timestamp],
   );
 
 /**
@@ -65,9 +68,9 @@ export type PresignedUrl = Message<"paladin.common.v1.PresignedUrl"> & {
    * Authoritative expiry as reported by the signer; clients MUST treat as
    * upper bound (server-side TTL clamping may have shortened it).
    *
-   * @generated from field: string expires_at_rfc3339 = 5;
+   * @generated from field: google.protobuf.Timestamp expires_at = 6;
    */
-  expiresAtRfc3339: string;
+  expiresAt?: Timestamp | undefined;
 };
 
 /**
@@ -175,3 +178,36 @@ export enum ChecksumAlgorithm {
 export const ChecksumAlgorithmSchema: GenEnum<ChecksumAlgorithm> =
   /*@__PURE__*/
   enumDesc(file_paladin_common_v1_resource, 1);
+
+/**
+ * ObjectLockMode is how firmly a retention window holds an object version.
+ *
+ * @generated from enum paladin.common.v1.ObjectLockMode
+ */
+export enum ObjectLockMode {
+  /**
+   * @generated from enum value: OBJECT_LOCK_MODE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * bypassable by privileged role
+   *
+   * @generated from enum value: OBJECT_LOCK_MODE_GOVERNANCE = 1;
+   */
+  GOVERNANCE = 1,
+
+  /**
+   * not bypassable until expiry
+   *
+   * @generated from enum value: OBJECT_LOCK_MODE_COMPLIANCE = 2;
+   */
+  COMPLIANCE = 2,
+}
+
+/**
+ * Describes the enum paladin.common.v1.ObjectLockMode.
+ */
+export const ObjectLockModeSchema: GenEnum<ObjectLockMode> =
+  /*@__PURE__*/
+  enumDesc(file_paladin_common_v1_resource, 2);

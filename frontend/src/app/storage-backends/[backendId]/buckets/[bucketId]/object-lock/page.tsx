@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/Select";
 
 import { bucketClient } from "@/lib/connect/client";
-import { ObjectLockMode } from "@/gen/paladin/admin/v1/types_pb";
+import { ObjectLockMode } from "@/gen/paladin/common/v1/resource_pb";
 
 import { useBucket } from "../bucket-context";
 import { errorMessage } from "@/hooks/errorContract";

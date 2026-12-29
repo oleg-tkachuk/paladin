@@ -110,7 +110,7 @@ class Fake(ObjectServiceSync, MultipartUploadServiceSync):
             self.replaced.append(request.replace_existing)
         url = self._signed(f"/{request.key}")
         if self.expired_url:
-            url.expires_at_rfc3339 = _PAST
+            url.expires_at.FromJsonString(_PAST)
         return object_service_pb2.UploadObjectResponse(
             object=types_pb2.Object(name=f"{request.parent}/objects/{request.key}"),
             upload_url=url,

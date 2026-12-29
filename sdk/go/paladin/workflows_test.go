@@ -17,6 +17,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	adminv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1"
 	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
@@ -287,7 +288,7 @@ func (d *dataPlane) UploadObject(_ context.Context, req *datav1.UploadObjectRequ
 	name := req.GetParent() + "/objects/" + req.GetKey()
 	url := d.signed("/" + req.GetKey())
 	if d.expiredURL {
-		url.ExpiresAtRfc3339 = time.Now().Add(-time.Hour).Format(time.RFC3339)
+		url.ExpiresAt = timestamppb.New(time.Now().Add(-time.Hour))
 	}
 	return &datav1.UploadObjectResponse{
 		Object: &datav1.Object{Name: name}, UploadUrl: url, VersionId: d.version,

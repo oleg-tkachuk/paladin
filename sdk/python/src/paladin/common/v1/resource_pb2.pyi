@@ -1,3 +1,6 @@
+import datetime
+
+from google.protobuf import timestamp_pb2 as _timestamp_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
 from google.protobuf import descriptor as _descriptor
@@ -19,6 +22,12 @@ class ChecksumAlgorithm(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     CHECKSUM_ALGORITHM_CRC32C: _ClassVar[ChecksumAlgorithm]
     CHECKSUM_ALGORITHM_SHA256: _ClassVar[ChecksumAlgorithm]
     CHECKSUM_ALGORITHM_MD5: _ClassVar[ChecksumAlgorithm]
+
+class ObjectLockMode(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    OBJECT_LOCK_MODE_UNSPECIFIED: _ClassVar[ObjectLockMode]
+    OBJECT_LOCK_MODE_GOVERNANCE: _ClassVar[ObjectLockMode]
+    OBJECT_LOCK_MODE_COMPLIANCE: _ClassVar[ObjectLockMode]
 COMPLETION_MODE_UNSPECIFIED: CompletionMode
 COMPLETION_MODE_IMPLICIT: CompletionMode
 COMPLETION_MODE_EXPLICIT: CompletionMode
@@ -26,9 +35,12 @@ CHECKSUM_ALGORITHM_UNSPECIFIED: ChecksumAlgorithm
 CHECKSUM_ALGORITHM_CRC32C: ChecksumAlgorithm
 CHECKSUM_ALGORITHM_SHA256: ChecksumAlgorithm
 CHECKSUM_ALGORITHM_MD5: ChecksumAlgorithm
+OBJECT_LOCK_MODE_UNSPECIFIED: ObjectLockMode
+OBJECT_LOCK_MODE_GOVERNANCE: ObjectLockMode
+OBJECT_LOCK_MODE_COMPLIANCE: ObjectLockMode
 
 class PresignedUrl(_message.Message):
-    __slots__ = ("url", "method", "required_headers", "post_policy", "expires_at_rfc3339")
+    __slots__ = ("url", "method", "required_headers", "post_policy", "expires_at")
     class RequiredHeadersEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -40,13 +52,13 @@ class PresignedUrl(_message.Message):
     METHOD_FIELD_NUMBER: _ClassVar[int]
     REQUIRED_HEADERS_FIELD_NUMBER: _ClassVar[int]
     POST_POLICY_FIELD_NUMBER: _ClassVar[int]
-    EXPIRES_AT_RFC3339_FIELD_NUMBER: _ClassVar[int]
+    EXPIRES_AT_FIELD_NUMBER: _ClassVar[int]
     url: str
     method: str
     required_headers: _containers.ScalarMap[str, str]
     post_policy: PresignedPostPolicy
-    expires_at_rfc3339: str
-    def __init__(self, url: _Optional[str] = ..., method: _Optional[str] = ..., required_headers: _Optional[_Mapping[str, str]] = ..., post_policy: _Optional[_Union[PresignedPostPolicy, _Mapping]] = ..., expires_at_rfc3339: _Optional[str] = ...) -> None: ...
+    expires_at: _timestamp_pb2.Timestamp
+    def __init__(self, url: _Optional[str] = ..., method: _Optional[str] = ..., required_headers: _Optional[_Mapping[str, str]] = ..., post_policy: _Optional[_Union[PresignedPostPolicy, _Mapping]] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class PresignedPostPolicy(_message.Message):
     __slots__ = ("fields", "action")

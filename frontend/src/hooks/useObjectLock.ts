@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 
 import { objectClient } from "@/lib/connect/client";
+import { ObjectLockMode } from "@/gen/paladin/common/v1/resource_pb";
 import type { ObjectLockState } from "@/gen/paladin/data/v1/types_pb";
 import { useActingTenantId } from "@/hooks/useActingTenant";
 import { useRefreshSignal, useBumpRefresh } from "@/context/RefreshContext";
@@ -31,7 +32,7 @@ export interface UseObjectLockResult {
   isLoading: boolean;
   error: string | null;
   setRetention: (args: {
-    mode: "GOVERNANCE" | "COMPLIANCE";
+    mode: ObjectLockMode;
     retainUntil: Date;
     bypassGovernance?: boolean;
   }) => Promise<void>;
@@ -70,7 +71,7 @@ export function useObjectLock(
       retainUntil,
       bypassGovernance = false,
     }: {
-      mode: "GOVERNANCE" | "COMPLIANCE";
+      mode: ObjectLockMode;
       retainUntil: Date;
       bypassGovernance?: boolean;
     }) => {
@@ -88,7 +89,7 @@ export function useObjectLock(
           type: "success",
           title: "Retention applied",
           message:
-            mode === "COMPLIANCE"
+            mode === ObjectLockMode.COMPLIANCE
               ? "This version is now retained under COMPLIANCE and cannot be released early."
               : "Retention window updated.",
         });

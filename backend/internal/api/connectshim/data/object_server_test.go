@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
+	commonpb "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	pb "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1"
 )
 
@@ -203,7 +204,7 @@ func TestHandlerErrorsReachTheCaller(t *testing.T) {
 		}},
 		{"SetObjectRetention", func() error {
 			_, err := s.SetObjectRetention(ctx, &pb.SetObjectRetentionRequest{
-				Name: objName, Mode: "GOVERNANCE",
+				Name: objName, Mode: commonpb.ObjectLockMode_OBJECT_LOCK_MODE_GOVERNANCE,
 				RetainUntil: timestamppb.New(time.Now().Add(time.Hour)),
 			})
 			return err
