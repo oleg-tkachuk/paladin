@@ -20,6 +20,7 @@ import (
 	celpkg "github.com/oleg-tkachuk/paladin/backend/internal/filter/cel"
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 )
 
 type Handler struct {
@@ -101,8 +102,8 @@ func (h *Handler) refuseOffKind(ctx context.Context, s admindomain.EventSubscrip
 	}
 	h.log.Warn("event subscription refused: sink kind is off",
 		append(subFields(ctx, s), zap.String("switch", config.SinkSwitchKey(kind)))...)
-	return connect.NewError(connect.CodeFailedPrecondition,
-		fmt.Sprintf("sink kind %s is off by configuration: %s", kind, config.SinkSwitchKey(kind)))
+	return rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition,
+		fmt.Sprintf("sink kind %s is off by configuration: %s", kind, config.SinkSwitchKey(kind))), commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED)
 }
 
 func NewHandler(r admindomain.EventSubscriptionRepository, policy cedar.Authorizer) *Handler {
@@ -323,7 +324,7 @@ func (h *Handler) RedriveFailedDeliveries(ctx context.Context, tenantID, id uuid
 	}
 	if sub.Disabled {
 		h.log.Warn("event subscription redrive refused: disabled", subFields(ctx, *sub)...)
-		return 0, connect.NewError(connect.CodeFailedPrecondition, errRedriveDisabled.Error()).WithCause(errRedriveDisabled)
+		return 0, rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, errRedriveDisabled.Error()), commonv1.ErrorReason_ERROR_REASON_SUBSCRIPTION_DISABLED).WithCause(errRedriveDisabled)
 	}
 	n, err := h.repo.RequeueFailedDeliveries(ctx, sub.SubscriptionID)
 	if err != nil {
@@ -355,7 +356,7 @@ func (h *Handler) TestSubscription(ctx context.Context, tenantID, id uuid.UUID) 
 	}
 	if err := h.dispatcher.DeliverOne(ctx, *sub, eventtype.SubscriptionTest); err != nil {
 		h.log.Warn("event subscription test delivery failed", append(subFields(ctx, *sub), zap.Error(err))...)
-		return rpcerr.New(connect.CodeFailedPrecondition, fmt.Errorf("test delivery failed: %w", err))
+		return rpcerr.WithReason(rpcerr.New(connect.CodeFailedPrecondition, fmt.Errorf("test delivery failed: %w", err)), commonv1.ErrorReason_ERROR_REASON_TEST_DELIVERY_FAILED)
 	}
 	h.log.Info("event subscription test delivered", subFields(ctx, *sub)...)
 	return nil

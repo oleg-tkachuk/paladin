@@ -1,32 +1,33 @@
 "use client";
 
-import { ExportCsvButton } from "@/components/ui/ExportCsvButton";
-import type { CsvExport } from "@/lib/table/csv";
-import { COLUMN_OPTIONS } from "@/components/features/objects/columns";
+import { useId, useState } from "react";
 import {
-  MagnifyingGlassIcon,
-  FunnelIcon,
-  ArrowPathIcon,
-  DocumentIcon,
-  EllipsisVerticalIcon,
-  CheckIcon,
+  BookmarkIcon,
   ChevronDownIcon,
   PlusIcon,
   TrashIcon,
 } from "@heroicons/react/24/outline";
-import { useState } from "react";
-import { Select } from "@/components/ui/Select";
-import { TablePrefsMenu } from "@/components/ui/TablePrefsMenu";
+
+import { RefreshButton } from "@/components/ui/RefreshButton";
+import { COLUMN_OPTIONS } from "@/components/features/objects/columns";
+import { buttonVariants } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dropdown } from "@/components/ui/Dropdown";
-import { FacetFilter } from "@/components/ui/FacetFilter";
-import { SavedFacetsChip } from "@/components/ui/TableToolbar";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/Select";
+import { TableToolbar } from "@/components/ui/TableToolbar";
 import type { FacetControl, SavedFacets } from "@/hooks/useTableFacets";
 import { tagOptionLabel } from "@/lib/objectFacets";
+import type { CsvExport } from "@/lib/table/csv";
 import {
   FACET_COUNTING,
   type FacetCounting,
   type FacetCounts,
 } from "@/lib/table/facets";
+import { cn } from "@/lib/utils";
+
+/** The tag select's value for no tag filter. */
+const ALL_TAGS = "all";
 
 /** No counts: the tags are offered by name alone. */
 const NO_TAG_COUNTS = {
@@ -89,6 +90,8 @@ interface ObjectsFilterBarProps {
    * the listing, in the columns not hidden. Omitted, no export shows.
    */
   csv?: CsvExport;
+  /** What the page does with the list, set after the refresh. */
+  actions?: React.ReactNode;
 }
 
 export function ObjectsFilterBar({
@@ -107,172 +110,142 @@ export function ObjectsFilterBar({
   loading,
   onRefresh,
   csv,
+  actions,
 }: ObjectsFilterBarProps) {
-  // Re-derive the per-field values + setters from the bundled filter so the
-  // markup below stays unchanged. Each setter emits a single-field patch.
   const { search, tag, meta, recursive } = filter;
-  const onSearchChange = (value: string) => onFilterChange({ search: value });
-  const onTagChange = (value: string | undefined) =>
-    onFilterChange({ tag: value });
-  const onRecursiveChange = (value: boolean) =>
-    onFilterChange({ recursive: value });
+  const recursiveId = useId();
   return (
-    <div className="flex flex-col gap-3 bg-card/30 border border-border rounded-2xl p-4">
-      {/* The refresh sits with the search, on the line every width keeps:
-          last in the wrapping filter row, it fell onto a line of its own. */}
-      <div className="flex items-center gap-2" data-testid="objects-search-row">
-        <div className="flex-1 min-w-0 relative group">
-          <MagnifyingGlassIcon className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" />
-          <input
-            type="text"
-            placeholder="Search objects..."
-            className="w-full bg-foreground/5 border border-border rounded-xl pl-10 pr-4 py-2 text-sm text-foreground focus:outline-none focus:border-primary/50 focus:bg-foreground/[0.08] transition-all"
-            value={search}
-            onChange={(e) => onSearchChange(e.target.value)}
+    <TableToolbar
+      query={search}
+      onQueryChange={(value) => onFilterChange({ search: value })}
+      searchLabel="Search objects"
+      placeholder="Search objects…"
+      facets={facets}
+      savedFacets={savedFacets}
+      csv={csv}
+      columns={{
+        options: COLUMN_OPTIONS,
+        visible: visibleColumns,
+        onToggle: onToggleColumn,
+      }}
+      actions={
+        <>
+          <RefreshButton
+            onClick={onRefresh}
+            busy={loading}
+            label="Refresh the object list"
           />
-        </div>
-        <button
-          type="button"
-          onClick={() => onRefresh()}
-          aria-label="Refresh the object list"
-          title="Refresh the object list"
-          className="shrink-0 p-2.5 text-muted-foreground hover:text-foreground bg-foreground/5 border border-border rounded-xl transition-colors"
-        >
-          <ArrowPathIcon
-            className={`w-4 h-4 ${loading ? "animate-spin" : ""}`}
-          />
-        </button>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <FunnelIcon className="w-4 h-4 text-muted-foreground" />
-
-        <div className="flex items-center gap-2 px-3 py-2 bg-foreground/5 border border-border rounded-xl">
-          <input
-            id="recursive-toggle"
-            type="checkbox"
-            className="rounded border-border bg-foreground/5 text-primary focus:ring-offset-0 focus:ring-primary focus:ring-opacity-50 cursor-pointer w-3.5 h-3.5"
-            checked={recursive}
-            onChange={(e) => onRecursiveChange(e.target.checked)}
-          />
-          <label
-            htmlFor="recursive-toggle"
-            className="text-xs font-medium text-muted-foreground cursor-pointer select-none"
-          >
-            Recursive
-          </label>
-        </div>
-
-        {facets.map(({ id, ...facet }) => (
-          <FacetFilter key={id} {...facet} />
-        ))}
-        {savedFacets ? <SavedFacetsChip saved={savedFacets} /> : null}
-
-        {tagOptions.length > 0 && (
-          <Select
-            aria-label="Filter by tag"
-            options={[
-              { value: "all", label: "All Tags" },
-              ...tagOptions.map((t) => ({
-                value: t,
-                label: tagOptionLabel(
-                  t,
-                  tagCounts.counts,
-                  tagCounts.counting,
-                  tagCounts.truncated,
-                ),
-              })),
-            ]}
-            value={tag || "all"}
-            onChange={(val) => onTagChange(val === "all" ? undefined : val)}
-          />
-        )}
-
-        <MetadataFilterInput
-          value={meta}
-          onCommit={(value) => onFilterChange({ meta: value })}
+          {actions}
+        </>
+      }
+    >
+      <label
+        htmlFor={recursiveId}
+        className="flex cursor-pointer items-center gap-2 px-1 text-sm select-none"
+      >
+        <Checkbox
+          id={recursiveId}
+          checked={recursive}
+          onCheckedChange={(on) => onFilterChange({ recursive: on === true })}
         />
+        Include subfolders
+      </label>
+      {tagOptions.length > 0 && (
+        <Select
+          aria-label="Filter by tag"
+          options={[
+            { value: ALL_TAGS, label: "All tags" },
+            ...tagOptions.map((t) => ({
+              value: t,
+              label: tagOptionLabel(
+                t,
+                tagCounts.counts,
+                tagCounts.counting,
+                tagCounts.truncated,
+              ),
+            })),
+          ]}
+          value={tag || ALL_TAGS}
+          onChange={(v) =>
+            onFilterChange({ tag: v === ALL_TAGS ? undefined : v })
+          }
+        />
+      )}
+      <MetadataFilterInput
+        value={meta}
+        onCommit={(value) => onFilterChange({ meta: value })}
+      />
+      <SavedViewsMenu
+        views={savedViews}
+        onApply={onApplyView}
+        onDelete={onDeleteView}
+        onSave={onSaveView}
+      />
+    </TableToolbar>
+  );
+}
 
-        <Dropdown align="right" width="w-72">
-          <Dropdown.Trigger className="flex items-center gap-2 px-3 py-2 bg-foreground/5 border border-border rounded-xl text-muted-foreground hover:text-foreground transition-all">
-            <DocumentIcon className="w-4 h-4" />
-            <span className="text-xs font-medium">Views</span>
-            <ChevronDownIcon className="w-3 h-3 ml-1 opacity-50" />
-          </Dropdown.Trigger>
-          <Dropdown.Menu className="p-2 space-y-1">
-            {savedViews.length === 0 && (
-              <div className="p-4 text-center">
-                <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wider">
-                  No Saved Views
-                </p>
-              </div>
-            )}
-            {savedViews.map((view) => (
-              <Dropdown.Item
-                key={view.name}
-                className="group/view p-0"
-                // On the item, which takes Enter and Space; a click handler on
-                // an inner div applied the view for a mouse only.
-                onClick={() => onApplyView(view)}
+/** The filters saved under a name on this browser, and saving another. */
+function SavedViewsMenu({
+  views,
+  onApply,
+  onDelete,
+  onSave,
+}: {
+  views: SavedView[];
+  onApply: (view: SavedView) => void;
+  onDelete: (name: string) => void;
+  onSave: () => void;
+}) {
+  return (
+    <Dropdown align="right" width="w-72">
+      <Dropdown.Trigger
+        className={cn(buttonVariants({ variant: "outline" }), "h-9 gap-2")}
+      >
+        <BookmarkIcon className="size-4" />
+        Views
+        <ChevronDownIcon className="size-3 opacity-50" />
+      </Dropdown.Trigger>
+      <Dropdown.Menu className="space-y-1 p-2">
+        {views.length === 0 && (
+          <p className="px-3 py-2 text-sm text-muted-foreground">
+            No saved views yet.
+          </p>
+        )}
+        {views.map((view) => (
+          <Dropdown.Item
+            key={view.name}
+            className="group/view p-0"
+            // On the item, which takes Enter and Space; a click handler on
+            // an inner div applied the view for a mouse only.
+            onClick={() => onApply(view)}
+          >
+            <div className="flex w-full items-center justify-between gap-3 px-3 py-2 text-sm">
+              <span className="min-w-0 truncate">{view.name}</span>
+              <button
+                type="button"
+                aria-label={`Delete view ${view.name}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDelete(view.name);
+                }}
+                onKeyDown={(e) => e.stopPropagation()}
+                className="p-1 text-muted-foreground transition-colors hover:text-destructive"
               >
-                <div className="w-full flex items-center justify-between gap-3 px-4 py-3 text-xs font-bold uppercase tracking-wider text-foreground hover:text-foreground hover:bg-foreground/5 transition-all rounded-xl">
-                  <div className="flex-1 cursor-pointer">{view.name}</div>
-                  <button
-                    type="button"
-                    aria-label={`Delete view ${view.name}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDeleteView(view.name);
-                    }}
-                    onKeyDown={(e) => e.stopPropagation()}
-                    className="opacity-0 group-hover/view:opacity-100 focus-visible:opacity-100 p-1 hover:text-destructive transition-all"
-                  >
-                    <TrashIcon className="w-3 h-3" />
-                  </button>
-                </div>
-              </Dropdown.Item>
-            ))}
-            <div className="h-px bg-foreground/5 my-1" />
-            <Dropdown.Item onClick={onSaveView}>
-              <div className="w-full flex items-center gap-3 px-4 py-3 text-xs font-bold uppercase tracking-wider text-primary hover:text-primary hover:bg-primary/5 transition-all rounded-xl">
-                <PlusIcon className="w-4 h-4" />
-                Save Current View
-              </div>
-            </Dropdown.Item>
-          </Dropdown.Menu>
-        </Dropdown>
-
-        <Dropdown align="right" width="w-56">
-          <Dropdown.Trigger className="flex items-center gap-2 px-3 py-2 bg-foreground/5 border border-border rounded-xl text-muted-foreground hover:text-foreground transition-all">
-            <EllipsisVerticalIcon className="w-4 h-4" />
-            <span className="text-xs font-medium">Layout</span>
-          </Dropdown.Trigger>
-          <Dropdown.Menu className="p-2 space-y-1">
-            <div className="px-4 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider border-b border-border mb-1">
-              Table Columns
+                <TrashIcon className="size-4" />
+              </button>
             </div>
-            {COLUMN_OPTIONS.map((col) => (
-              <Dropdown.Item
-                key={col.id}
-                onClick={() => onToggleColumn(col.id)}
-                className="p-0"
-                closeOnClick={false}
-              >
-                <div className="w-full flex items-center justify-between px-4 py-2.5 text-xs font-semibold text-foreground hover:text-foreground hover:bg-foreground/5 rounded-lg transition-all">
-                  {col.label}
-                  {visibleColumns.has(col.id) && (
-                    <CheckIcon className="w-3.5 h-3.5 text-primary" />
-                  )}
-                </div>
-              </Dropdown.Item>
-            ))}
-          </Dropdown.Menu>
-        </Dropdown>
-
-        <TablePrefsMenu />
-        {csv ? <ExportCsvButton csv={csv} /> : null}
-      </div>
-    </div>
+          </Dropdown.Item>
+        ))}
+        <div className="my-1 h-px bg-border" />
+        <Dropdown.Item onClick={onSave}>
+          <span className="flex items-center gap-2 text-sm text-primary">
+            <PlusIcon className="size-4" />
+            Save this view
+          </span>
+        </Dropdown.Item>
+      </Dropdown.Menu>
+    </Dropdown>
   );
 }
 
@@ -309,11 +282,11 @@ export function MetadataFilterInput({
     if (next !== value) onCommit(next);
   };
   return (
-    <input
+    <Input
       type="text"
       aria-label="Filter by metadata"
       placeholder="metadata key=value"
-      className="w-44 bg-foreground/5 border border-border rounded-xl px-3 py-2 text-xs text-foreground focus:outline-none focus:border-primary/50 transition-all"
+      className="w-44"
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}

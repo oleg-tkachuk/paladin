@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { onlineManager } from "@tanstack/react-query";
-import { render, screen } from "@/test/utils";
+import { render, screen, within } from "@/test/utils";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { CAPABILITIES_DOCS_URL } from "@/constants";
 import { create, fromJson } from "@bufbuild/protobuf";
@@ -168,9 +168,9 @@ describe("DashboardWidgets", () => {
 
     render(<DashboardWidgets />);
 
-    expect(await screen.findByText("BatchDelete")).toBeInTheDocument();
+    expect(await screen.findByText("Move to trash")).toBeInTheDocument();
     expect(screen.getByText(/1 failed/)).toBeInTheDocument();
-    expect(screen.queryByText("BatchCopy")).toBeNull();
+    expect(screen.queryByText("Copy objects")).toBeNull();
     expect(h.ops).toHaveBeenCalledWith(
       expect.objectContaining({ filter: "has_failures" }),
       expect.anything(),
@@ -185,10 +185,10 @@ describe("DashboardWidgets", () => {
     render(<DashboardWidgets />);
 
     expect(
-      await screen.findByText("Activity unavailable."),
+      await screen.findByText(/^Recent activity unavailable: /),
     ).toBeInTheDocument();
     expect(
-      await screen.findByText("Operations unavailable."),
+      await screen.findByText(/^Failed operations unavailable: /),
     ).toBeInTheDocument();
     for (const text of EMPTY_STATES) {
       expect(screen.queryByText(text)).toBeNull();
@@ -210,7 +210,7 @@ describe("DashboardWidgets", () => {
 
     expect(
       await screen.findByText(
-        "Summary unavailable: capability subsystem disabled; tenant budget unavailable",
+        "Budget alerts unavailable: capability subsystem disabled; tenant budget unavailable",
       ),
     ).toBeInTheDocument();
     expect(
@@ -247,7 +247,9 @@ describe("DashboardWidgets", () => {
       expect(notice).toHaveTextContent(
         /2 tenants are in the trash past their retention/,
       );
-      expect(notice).toHaveAttribute("href", "/trash");
+      expect(
+        within(notice).getByRole("link", { name: /Review in Trash/ }),
+      ).toHaveAttribute("href", "/trash");
     });
 
     it("says there are more when the page is full", async () => {

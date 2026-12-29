@@ -317,11 +317,11 @@ type Querier interface {
 	// policy set; ordering only affects diagnostic output.
 	GetEffectivePolicy(ctx context.Context, iD pgtype.UUID, collection *string) (GetEffectivePolicyRow, error)
 	GetEventSubscription(ctx context.Context, id pgtype.UUID) (EventSubscription, error)
-	// Idempotency-key queries. Scoped per (tenant, rpc method, key).
+	// Idempotency-key queries. Scoped per (tenant, rpc method, principal, key).
 	// LIMIT 1 keeps this :one-safe even if two concurrent first-writers raced
 	// and each inserted a row (they differ only in expires_at — see Put). The
 	// freshest live row wins; the loser ages out with its partition.
-	GetIdempotencyKey(ctx context.Context, tenantID pgtype.UUID, method string, key string) (GetIdempotencyKeyRow, error)
+	GetIdempotencyKey(ctx context.Context, tenantID pgtype.UUID, method string, principal string, key string) (GetIdempotencyKeyRow, error)
 	// The upload_* columns are the bucket an object's URL was signed for
 	// (migration 113) and the bucket gate's state there; NULL once settled.
 	// The placement_* columns are the bucket the object's bytes are in (123,
@@ -949,6 +949,8 @@ type Querier interface {
 	// Bounded batch (10k). Worker loops until result is 0. Partitioned, so a row is
 	// matched by (tableoid, ctid), as in PurgeAuditOlderThan.
 	PurgeExpiredIdempotencyKeys(ctx context.Context) (int64, error)
+	// What a replica that died left behind, when no retry took it over.
+	PurgeExpiredIdempotencyReservations(ctx context.Context) (int64, error)
 	// Bounded batch (10k). Worker loops until result is 0.
 	PurgeExpiredRefreshTokens(ctx context.Context, expiresAt pgtype.Timestamptz) (int64, error)
 	// Drops rows older than the cutoff in batches of 10k. Reaper loops
@@ -963,6 +965,9 @@ type Querier interface {
 	// idx_operations_terminal_done_at (added in the schema baseline (001_initial_schema.sql)) so the planner
 	// never scans the live PENDING/RUNNING tail.
 	PurgeTerminalOperations(ctx context.Context, doneAt pgtype.Timestamptz) (int64, error)
+	// Releases the holder's reservation in the same statement, so a waiting retry
+	// sees either the reservation or the response, never neither.
+	//
 	// The ON CONFLICT target MUST match a real unique constraint.
 	// `001_initial_schema.sql` range-partitions this table on expires_at, so its
 	// unique key is (tenant_id, method, key, expires_at) — a partitioned
@@ -980,7 +985,7 @@ type Querier interface {
 	// expires_at, new partition); GetIdempotencyKey filters the expired one and
 	// the daily DROP PARTITION reclaims it — so the old expired-overwrite
 	// DO UPDATE is no longer needed.
-	PutIdempotencyKey(ctx context.Context, tenantID pgtype.UUID, method string, key string, response []byte, responseSha []byte, requestHash []byte, expiresAt pgtype.Timestamptz) error
+	PutIdempotencyKey(ctx context.Context, tenantID pgtype.UUID, method string, principal string, key string, holder pgtype.UUID, response []byte, responseSha []byte, requestHash []byte, expiresAt pgtype.Timestamptz) error
 	// Fails operations left RUNNING by a worker that went away.
 	//
 	// ClaimNext only ever selects PENDING, and there is no lease to expire, so a
@@ -1045,6 +1050,7 @@ type Querier interface {
 	// row a claim or an outcome is writing is waited for and its predicate read
 	// again, so a row just copied is left alone and one just failed is redriven.
 	RedriveFailedReplicas(ctx context.Context, backendName string, bucketName string, tenantID pgtype.UUID) (int64, error)
+	ReleaseIdempotencyKey(ctx context.Context, tenantID pgtype.UUID, method string, principal string, key string, holder pgtype.UUID) error
 	// Undoes a claim whose handling failed, so the broker's redelivery is
 	// handled rather than skipped as a duplicate.
 	ReleaseIngestedEvent(ctx context.Context, source string, eventID string) error
@@ -1073,6 +1079,9 @@ type Querier interface {
 	// worker so a crash between the storage call and this update cannot lose the
 	// count.
 	ReschedulePendingPurge(ctx context.Context, iD pgtype.UUID, lastError *string, column3 pgtype.Interval) error
+	// One row means the caller holds the key; none, that another call does. A
+	// lapsed reservation is taken over: its replica died before releasing it.
+	ReserveIdempotencyKey(ctx context.Context, tenantID pgtype.UUID, method string, principal string, key string, holder pgtype.UUID, ttl pgtype.Interval) (int64, error)
 	ResetBucketQuotaDaily(ctx context.Context, iD pgtype.UUID, lastResetAt pgtype.Timestamptz) (int64, error)
 	// A target bucket whose provisioning failed gets a fresh attempt budget, so a
 	// retried migration does not wait on a reconciler that has given up on it.

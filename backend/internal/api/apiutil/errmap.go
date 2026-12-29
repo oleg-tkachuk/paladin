@@ -6,11 +6,9 @@ import (
 	"sync"
 
 	"connectrpc.com/connect/v2"
-	"connectrpc.com/connect/v2/connectproto"
-	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
+	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
-	"github.com/oleg-tkachuk/paladin/sdk/go/paladin"
 )
 
 // Canonical domain error sentinels. Store / domain layers wrap these
@@ -99,14 +97,14 @@ func MapError(err error) error {
 	}
 	for sentinel, m := range canonical {
 		if errors.Is(err, sentinel) {
-			return withReason(connect.NewError(m.code, err.Error()).WithCause(err), m.reason, metadataOf(err))
+			return rpcerr.WithReasonMetadata(connect.NewError(m.code, err.Error()).WithCause(err), m.reason, metadataOf(err))
 		}
 	}
 	registryMu.RLock()
 	defer registryMu.RUnlock()
 	for sentinel, m := range registry {
 		if errors.Is(err, sentinel) {
-			return withReason(connect.NewError(m.code, err.Error()).WithCause(err), m.reason, metadataOf(err))
+			return rpcerr.WithReasonMetadata(connect.NewError(m.code, err.Error()).WithCause(err), m.reason, metadataOf(err))
 		}
 	}
 	return connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
@@ -118,13 +116,4 @@ func metadataOf(err error) map[string]string {
 		return me.ErrorMetadata()
 	}
 	return nil
-}
-
-// withReason attaches the ErrorInfo for reason, and its metadata, to e.
-func withReason(e *connect.Error, reason commonv1.ErrorReason, metadata map[string]string) *connect.Error {
-	detail, err := connectproto.NewErrorDetail(&errdetails.ErrorInfo{Reason: reason.String(), Domain: paladin.ErrorDomain, Metadata: metadata})
-	if err != nil { // only a message that cannot be marshalled fails, and this one can
-		return e
-	}
-	return e.WithDetail(detail)
 }

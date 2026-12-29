@@ -8,27 +8,9 @@ import {
   ArrowUpIcon,
 } from "@heroicons/react/24/outline";
 
-import { TableHead } from "@/components/ui/table";
+import { HEAD_LABEL, TableHead } from "@/components/ui/table";
 import type { SortState } from "@/hooks/useTableSort";
 import { cn } from "@/lib/utils";
-
-/** A column header's label, sortable or not, so the two read alike. */
-export const HEAD_LABEL = "text-xs font-medium uppercase tracking-wider";
-
-/** A header cell that does not sort, styled as the sortable ones beside it. */
-export function StaticHead({
-  className,
-  children,
-}: {
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <TableHead className={cn(HEAD_LABEL, "text-muted-foreground", className)}>
-      {children}
-    </TableHead>
-  );
-}
 
 interface SortHeaderProps<C extends string> {
   label: string;

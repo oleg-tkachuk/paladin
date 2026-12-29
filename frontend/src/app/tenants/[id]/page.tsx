@@ -6,11 +6,10 @@
 //   - Status panel: health (frozen or active), quota by its fullest cap,
 //     budget, the last change and the policy layers, after Argo CD's
 //     application status panel.
-//   - Identity (slug + tenant_id + display).
-//   - Counts row: buckets it may bind to (owned or granted, ADR-0032),
+//   - Identity (slug + tenant_id + storage layout).
+//   - Counts: buckets it may bind to (owned or granted, ADR-0032),
 //     collections provisioned. Each tile
 //     links into the matching tab so the number doubles as a CTA.
-//   - Budget tile: cap + current-period spend (or "no budget set").
 //   - Recent audit: top 5 entries scoped to this tenant, link out to
 //     the full Audit tab.
 //
@@ -20,21 +19,17 @@
 // client-side (buckets) or server-side (collections via parent,
 // audit via filter expression).
 
-import { IconChip, IconTone } from "@/components/ui/IconChip";
+import { IconTone } from "@/components/ui/IconChip";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
-import { ConnectError, Code } from "@connectrpc/connect";
 import {
   ArchiveBoxIcon,
+  FolderIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
-  BanknotesIcon,
   ClipboardDocumentListIcon,
-  ServerStackIcon,
-  ShieldCheckIcon,
-  TagIcon,
   BuildingOffice2Icon,
 } from "@heroicons/react/24/outline";
 
@@ -66,40 +61,6 @@ import { API_PAGE_SIZE_MAX } from "@/constants";
 
 import { useTenant } from "./tenant-context";
 
-const QUICK_LINKS: Array<{
-  label: string;
-  href: (slug: string) => string;
-  description: string;
-  icon: React.ElementType;
-}> = [
-  {
-    label: "Buckets",
-    href: (s) => `/tenants/${s}/buckets`,
-    description: "S3 buckets this tenant owns or was granted.",
-    icon: ArchiveBoxIcon,
-  },
-  {
-    label: "Collections",
-    href: (s) => `/tenants/${s}/collections`,
-    description: "Tenant-scoped namespaces routed to a bucket.",
-    icon: TagIcon,
-  },
-  {
-    label: "Policies",
-    href: (s) => `/tenants/${s}/policies`,
-    description: "Effective Cedar policy graph.",
-    icon: ShieldCheckIcon,
-  },
-];
-
-// Re-export the shared money formatter so the Budget tile renders
-// consistently with /billing and the Tenant Budget tab. The local
-// duplicate that used to live here printed bare numbers for the
-// XXX case (no suffix), so a metering-only tenant looked like
-// "0 / 1,000" — same digits the cap had. The shared formatter
-// emits "0 units / 1,000 units" for that case.
-import { formatMoney, unitOf } from "@/lib/format/money";
-import { budgetLimit, budgetUnit } from "@/lib/format/budgetCeiling";
 import { ActorName } from "@/components/features/audit/ActorName";
 import { plainAction } from "@/lib/history";
 import { effectivePolicyQuery, tenantQuotaQuery } from "@/lib/queries/details";
@@ -114,9 +75,8 @@ import { formatCount } from "@/lib/format/locale";
 import { errorMessage } from "@/hooks/errorContract";
 import { FOCUS_RING } from "@/lib/ui/states";
 
-// IdentityCard renders the tenant's three identity fields in priority
-// order — display name as the heading (mutable, human-friendly), slug
-// as the immutable handle (operator-friendly), tenant_id as the
+// IdentityCard renders what identifies the tenant beside its name, which
+// heads the page: slug as the immutable handle (operator-friendly), tenant_id as the
 // immutable canonical UUID (audit / debug). Lock icons mark immutable
 // fields; copy buttons sit beside slug + UUID since those are what
 // operators paste into shells, configs, and Cedar policies.
@@ -150,26 +110,15 @@ function IdentityCard({
   tenant: {
     tenantId: string;
     slug: string;
-    displayName: string;
     storageLayout: string;
   };
 }) {
   return (
     <Card>
       <CardHeader className="pb-3">
-        <div className="flex items-baseline justify-between gap-3">
-          <CardTitle
-            className="text-lg leading-tight"
-            icon={BuildingOffice2Icon}
-          >
-            {tenant.displayName || (
-              <span className="text-muted-foreground italic">(unnamed)</span>
-            )}
-          </CardTitle>
-          <span className="text-sm uppercase tracking-wider text-muted-foreground">
-            Tenant
-          </span>
-        </div>
+        <CardTitle className="text-base" icon={BuildingOffice2Icon}>
+          Identity
+        </CardTitle>
       </CardHeader>
       <CardContent className="space-y-2 pt-0">
         <IdentityField label="slug" value={tenant.slug} immutable />
@@ -244,7 +193,6 @@ export default function TenantOverviewPage() {
   // ── budget ────────────────────────────────────────────────────
   const [budget, setBudget] = useState<TenantBudget | null>(null);
   const [budgetLoaded, setBudgetLoaded] = useState(false);
-  const [budgetMissing, setBudgetMissing] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -257,18 +205,9 @@ export default function TenantOverviewPage() {
           );
         if (cancelled) return;
         setBudget(res.budget ?? null);
-        setBudgetMissing(!res.budget);
-      } catch (err) {
-        if (cancelled) return;
-        // NotFound = no budget configured (a state, not an error);
-        // anything else we still surface as "missing" so the tile
-        // fails gracefully — the dedicated /tenant-budgets page
-        // shows the real diagnostic.
-        if (err instanceof ConnectError && err.code === Code.NotFound) {
-          setBudgetMissing(true);
-        } else {
-          setBudgetMissing(true);
-        }
+      } catch {
+        // No budget reads as none set; the Budget tab shows any other
+        // failure's diagnostic.
       } finally {
         if (!cancelled) setBudgetLoaded(true);
       }
@@ -326,11 +265,11 @@ export default function TenantOverviewPage() {
         lastChangeError={auditError}
       />
 
-      {/* ─── Identity ──────────────────────────────────────────── */}
-      <IdentityCard tenant={tenant} />
-
-      {/* ─── Counts row ────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {/* ─── Identity and counts ───────────────────────────────── */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="sm:col-span-2">
+          <IdentityCard tenant={tenant} />
+        </div>
         <CountTile
           href={`/tenants/${tenant.slug}/buckets`}
           label="Buckets"
@@ -343,38 +282,10 @@ export default function TenantOverviewPage() {
           href={`/tenants/${tenant.slug}/collections`}
           label="Collections"
           value={okCount}
-          icon={ServerStackIcon}
+          icon={FolderIcon}
           accent="text-chart-4/85"
           subtitle="provisioned namespaces"
         />
-        <BudgetTile
-          href={`/tenants/${tenant.slug}/budget`}
-          loaded={budgetLoaded}
-          budget={budget}
-          missing={budgetMissing}
-        />
-      </div>
-
-      {/* ─── Quick links ───────────────────────────────────────── */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {QUICK_LINKS.map(({ label, href, description, icon: Icon }) => (
-          <Link
-            key={label}
-            href={href(tenant.slug)}
-            className={cn("group rounded-xl", FOCUS_RING)}
-          >
-            <Card className="h-full transition-colors hover:border-primary/40 hover:bg-card/60">
-              <CardHeader className="flex flex-row items-start gap-3 px-4">
-                <IconChip icon={Icon} size="lg" />
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <CardTitle className="text-sm">{label}</CardTitle>
-                  <p className={cn(T.hint, "leading-snug")}>{description}</p>
-                </div>
-                <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
-              </CardHeader>
-            </Card>
-          </Link>
-        ))}
       </div>
 
       {/* ─── Storage migration (ADR-0015 Phase 3) ──────────────── */}
@@ -591,87 +502,10 @@ function CountTile({
                 formatCount(value.n)
               )}
             </div>
-            <div className="mt-1 flex items-baseline gap-2">
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
               <span className="text-sm font-medium">{label}</span>
               <span className={cn(T.hint, "leading-none")}>{subtitle}</span>
             </div>
-          </div>
-          <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
-        </CardContent>
-      </Card>
-    </Link>
-  );
-}
-
-function BudgetTile({
-  href,
-  loaded,
-  budget,
-  missing,
-}: {
-  href: string;
-  loaded: boolean;
-  budget: TenantBudget | null;
-  missing: boolean;
-}) {
-  const cap = budgetLimit(budget?.budgetCeiling);
-  const spent = budget?.spent;
-  // Default to XXX (no currency) when neither the budget nor its spend
-  // carries a unit — covers freshly-created budgets and tenants doing
-  // non-currency metering. Avoids a misleading "$0.00" label on a tenant
-  // that doesn't actually pay in USD.
-  const unit = budgetUnit(budget?.budgetCeiling) || unitOf(spent);
-  // The share and the state the status panel reads too, so the two agree.
-  const { capped, pct, overCap, tone } = budgetStanding(budget);
-
-  return (
-    <Link href={href} className={cn("group rounded-xl", FOCUS_RING)}>
-      <Card className="h-full transition-colors hover:border-primary/40 hover:bg-card/60">
-        <CardContent className="flex items-start gap-3 p-4">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-secondary">
-            <BanknotesIcon className="size-5 text-chart-5/85" />
-          </div>
-          <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex items-baseline gap-2">
-              <span className="text-sm font-medium">Budget</span>
-              {overCap && <Badge variant="destructive">over cap</Badge>}
-              {!overCap && !capped && budget && (
-                <Badge variant="outline">unlimited</Badge>
-              )}
-            </div>
-
-            {!loaded ? (
-              <Skeleton className="h-5 w-32" />
-            ) : missing ? (
-              <p className={cn(T.hint, "italic")}>No budget set</p>
-            ) : (
-              <>
-                <div className="text-sm font-mono tabular-nums">
-                  {formatMoney(spent, { fallbackUnit: unit })}
-                  {capped && (
-                    <span className="text-muted-foreground">
-                      {" "}
-                      / {formatMoney(cap, { fallbackUnit: unit })}
-                    </span>
-                  )}
-                </div>
-                {pct !== null && (
-                  <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
-                    <div
-                      className={cn(
-                        "h-full transition-all",
-                        tone === StatusTone.Danger
-                          ? "bg-destructive"
-                          : tone === StatusTone.Warning
-                            ? "bg-warning"
-                            : "bg-success",
-                      )}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                )}
-              </>
-            )}
           </div>
           <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
         </CardContent>

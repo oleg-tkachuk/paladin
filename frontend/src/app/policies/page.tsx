@@ -1,11 +1,11 @@
 "use client";
 
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { Confirmation } from "@/components/ui/Confirmation";
 import { useConfirmation } from "@/hooks/useConfirmation";
 import React, { useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowPathIcon,
   CheckCircleIcon,
   ClockIcon,
   PlayIcon,
@@ -496,17 +496,12 @@ export default function PoliciesPage() {
           </div>
 
           <div className="flex items-end">
-            <Button
-              variant="outline"
-              size="icon"
+            <RefreshButton
               onClick={handleReload}
-              disabled={!target || loadingPolicy}
-              aria-label="Reload policy"
-            >
-              <ArrowPathIcon
-                className={cn("size-4", loadingPolicy && "animate-spin")}
-              />
-            </Button>
+              busy={loadingPolicy}
+              disabled={!target}
+              label="Reload policy"
+            />
           </div>
         </div>
       </Card>

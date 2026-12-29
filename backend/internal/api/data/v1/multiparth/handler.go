@@ -35,6 +35,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/pgerr"
 	"github.com/oleg-tkachuk/paladin/backend/internal/uploadpolicy"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 )
@@ -527,8 +528,8 @@ func (h *Handler) notPending(ctx context.Context, sess Session, composite string
 		return rpcerr.New(connect.CodeInternal, fmt.Errorf("read object past pending: %w", err))
 	}
 	if obj.State != statemachine.StateAvailable || obj.Checksum != composite {
-		return connect.Errorf(connect.CodeFailedPrecondition,
-			"object state %s is not waiting for these parts", obj.State)
+		return rpcerr.WithReason(connect.Errorf(connect.CodeFailedPrecondition,
+			"object state %s is not waiting for these parts", obj.State), commonv1.ErrorReason_ERROR_REASON_OBJECT_STATE)
 	}
 	logger.FromContext(ctx).Info("multipart completion retried after its object was promoted",
 		zap.String("upload_id", sess.UploadID), zap.String("object_id", sess.ObjectID.String()))
@@ -550,8 +551,8 @@ type assembled struct {
 func (h *Handler) assemble(ctx context.Context, sess Session, backendID, bucket string, args CompleteArgs) (assembled, error) {
 	etag, size, err := h.storage.CompleteMultipart(ctx, backendID, bucket, sess.Path, sess.StorageUploadID, sess.ChecksumAlgo, args.Parts)
 	if errors.Is(err, ErrPartsRejected) {
-		return assembled{}, rpcerr.New(connect.CodeFailedPrecondition,
-			fmt.Errorf("upload %s: %w; list the parts that landed and complete with their ETags", args.UploadID, err))
+		return assembled{}, rpcerr.WithReason(rpcerr.New(connect.CodeFailedPrecondition,
+			fmt.Errorf("upload %s: %w; list the parts that landed and complete with their ETags", args.UploadID, err)), commonv1.ErrorReason_ERROR_REASON_PARTS_REJECTED)
 	}
 	if err != nil {
 		return assembled{}, rpcerr.New(connect.CodeInternal, fmt.Errorf("storage complete: %w", err))
@@ -716,8 +717,8 @@ func (s Session) checkPart(partNumber int32, checksumValue string) error {
 	// registered size, and to a checksum, which needs the session's
 	// algorithm. A session without them predates the binding.
 	if s.SizeBytes <= 0 || s.TotalParts <= 0 || !checksum.Known(s.ChecksumAlgo) {
-		return connect.NewError(connect.CodeFailedPrecondition,
-			"upload was initiated without a size and checksum algorithm; start a new upload")
+		return rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition,
+			"upload was initiated without a size and checksum algorithm; start a new upload"), commonv1.ErrorReason_ERROR_REASON_UPLOAD_UNBOUND)
 	}
 	if err := checksum.Validate(s.ChecksumAlgo, checksumValue); err != nil {
 		return rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("checksum_value: %w", err))
@@ -800,7 +801,7 @@ func (h *Handler) discardMismatched(ctx context.Context, sess Session, uploadID 
 	if err := h.sm.DiscardFailed(ctx, sess.ObjectID, statemachine.FailedContentMismatch); err != nil {
 		return rpcerr.New(connect.CodeInternal, fmt.Errorf("%w; discarding the object failed: %w", cause, err))
 	}
-	return connect.NewError(connect.CodeFailedPrecondition, cause.Error()).WithCause(cause)
+	return rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, cause.Error()), commonv1.ErrorReason_ERROR_REASON_CONTENT_MISMATCH).WithCause(cause)
 }
 
 // ListParts reports which parts of an in-flight upload have actually landed

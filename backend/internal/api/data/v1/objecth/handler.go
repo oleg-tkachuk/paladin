@@ -1125,8 +1125,8 @@ func (h *Handler) CompleteObject(ctx context.Context, in CompleteObjectInput) (_
 		return &obj, nil
 	}
 	if obj.State != statemachine.StatePending {
-		return nil, connect.Errorf(connect.CodeFailedPrecondition,
-			"cannot complete in state %s", obj.State)
+		return nil, rpcerr.WithReason(connect.Errorf(connect.CodeFailedPrecondition,
+			"cannot complete in state %s", obj.State), commonv1.ErrorReason_ERROR_REASON_OBJECT_STATE)
 	}
 	return h.completeUpload(ctx, tenantID, in, obj)
 }
@@ -1196,11 +1196,11 @@ func (h *Handler) completeUpload(ctx context.Context, tenantID uuid.UUID, in Com
 // for. Either means the caller believes it uploaded something it did not.
 func checkUploadClaims(in CompleteObjectInput, obj Object, storedETag string) error {
 	if in.ETag != "" && storedETag != in.ETag {
-		return connect.NewError(connect.CodeFailedPrecondition, "etag mismatch")
+		return rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, "etag mismatch"), commonv1.ErrorReason_ERROR_REASON_CONTENT_MISMATCH)
 	}
 	if in.Checksum != "" && obj.Checksum != "" && in.Checksum != obj.Checksum {
-		return connect.NewError(connect.CodeFailedPrecondition,
-			"checksum_value differs from the checksum the object was registered with")
+		return rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition,
+			"checksum_value differs from the checksum the object was registered with"), commonv1.ErrorReason_ERROR_REASON_CONTENT_MISMATCH)
 	}
 	return nil
 }
@@ -1269,7 +1269,7 @@ func (h *Handler) discardMismatched(ctx context.Context, objectID uuid.UUID, loc
 	if err := h.sm.DiscardFailed(ctx, objectID, statemachine.FailedContentMismatch); err != nil {
 		return rpcerr.New(connect.CodeInternal, fmt.Errorf("%w; discarding the object failed: %w", cause, err))
 	}
-	return connect.NewError(connect.CodeFailedPrecondition, cause.Error()).WithCause(cause)
+	return rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, cause.Error()), commonv1.ErrorReason_ERROR_REASON_CONTENT_MISMATCH).WithCause(cause)
 }
 
 // ─── ListObjects ────────────────────────────────────────────────────────────
@@ -1833,8 +1833,8 @@ func checkDownloadInput(collection, objectID, disposition string) (string, error
 // presigned GET, whose lifetime the bucket's constraints bound.
 func (h *Handler) downloadTarget(ctx context.Context, tenantID uuid.UUID, collection string, obj Object, ttl time.Duration) (BucketMeta, time.Duration, error) {
 	if obj.State != statemachine.StateAvailable {
-		return BucketMeta{}, 0, connect.Errorf(connect.CodeFailedPrecondition,
-			"object state %s does not allow download", obj.State)
+		return BucketMeta{}, 0, rpcerr.WithReason(connect.Errorf(connect.CodeFailedPrecondition,
+			"object state %s does not allow download", obj.State), commonv1.ErrorReason_ERROR_REASON_OBJECT_STATE)
 	}
 	meta, err := h.repo.LookupBucketMeta(ctx, tenantID, collection, bucketgate.Read) // download (read)
 	if err != nil {
@@ -1866,8 +1866,8 @@ func (h *Handler) presignDownload(ctx context.Context, tenantID uuid.UUID, colle
 	}
 	if requireETagMatch {
 		if obj.ETag == "" {
-			return nil, connect.NewError(connect.CodeFailedPrecondition,
-				"the object has no recorded ETag to bind the URL to")
+			return nil, rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition,
+				"the object has no recorded ETag to bind the URL to"), commonv1.ErrorReason_ERROR_REASON_UPLOAD_UNBOUND)
 		}
 		args.IfMatch = obj.ETag
 	}
@@ -1971,8 +1971,8 @@ func (h *Handler) updateResource(ctx context.Context, tenantID uuid.UUID, collec
 // never land.
 func takesMetadataUpdate(cur Object) error {
 	if cur.State != statemachine.StateAvailable {
-		return connect.Errorf(connect.CodeFailedPrecondition,
-			"object state %s takes no metadata update", cur.State)
+		return rpcerr.WithReason(connect.Errorf(connect.CodeFailedPrecondition,
+			"object state %s takes no metadata update", cur.State), commonv1.ErrorReason_ERROR_REASON_OBJECT_STATE)
 	}
 	return nil
 }
@@ -2111,7 +2111,7 @@ func (h *Handler) softDelete(ctx context.Context, tenantID uuid.UUID, collection
 			}))
 	})
 	if errors.Is(err, statemachine.ErrConflict) {
-		return connect.NewError(connect.CodeAborted, err.Error()).WithCause(err)
+		return rpcerr.WithReason(connect.NewError(connect.CodeAborted, err.Error()), commonv1.ErrorReason_ERROR_REASON_VERSION_CONFLICT).WithCause(err)
 	}
 	if err != nil {
 		return connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
@@ -2131,10 +2131,10 @@ const pendingNotTrashable = "the upload has not completed, so there is nothing t
 // PENDING object is an upload that never completed: it holds no bytes to keep.
 func SoftDeleteRefusal(state statemachine.State) error {
 	if state == statemachine.StatePending {
-		return connect.NewError(connect.CodeFailedPrecondition, pendingNotTrashable)
+		return rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, pendingNotTrashable), commonv1.ErrorReason_ERROR_REASON_OBJECT_STATE)
 	}
-	return connect.Errorf(connect.CodeFailedPrecondition,
-		"object state %s cannot move to the trash", state)
+	return rpcerr.WithReason(connect.Errorf(connect.CodeFailedPrecondition,
+		"object state %s cannot move to the trash", state), commonv1.ErrorReason_ERROR_REASON_OBJECT_STATE)
 }
 
 // MetadataUpdateRefusal says why an object in state takes no metadata or tag
@@ -2142,8 +2142,8 @@ func SoftDeleteRefusal(state statemachine.State) error {
 // back as a version conflict, which reads as worth a retry and never is.
 // Batch tag updates report it per object.
 func MetadataUpdateRefusal(state statemachine.State) error {
-	return connect.Errorf(connect.CodeFailedPrecondition,
-		"object state %s takes no metadata update", state)
+	return rpcerr.WithReason(connect.Errorf(connect.CodeFailedPrecondition,
+		"object state %s takes no metadata update", state), commonv1.ErrorReason_ERROR_REASON_OBJECT_STATE)
 }
 
 // assertBypassAllowed gates the governance-retention override. It lives on
@@ -2175,8 +2175,8 @@ func (h *Handler) lockRefusal(ctx context.Context, tenantID, objectID uuid.UUID,
 		return nil
 	}
 	if lock, ok := activeLock(locks, time.Now(), bypassGovernance); ok {
-		return connect.Errorf(connect.CodeFailedPrecondition,
-			"cannot delete: %s", lock.Reason())
+		return rpcerr.WithReason(connect.Errorf(connect.CodeFailedPrecondition,
+			"cannot delete: %s", lock.Reason()), commonv1.ErrorReason_ERROR_REASON_OBJECT_LOCKED)
 	}
 	return nil
 }
@@ -2429,8 +2429,8 @@ const msgResourceVersionRequired = "resource_version is required"
 // bytes left to serve.
 func (h *Handler) checkRestorable(ctx context.Context, tenantID uuid.UUID, collection string, obj Object, expected int64) error {
 	if obj.State != statemachine.StateDeleted {
-		return connect.Errorf(connect.CodeFailedPrecondition,
-			"cannot restore from state %s", obj.State)
+		return rpcerr.WithReason(connect.Errorf(connect.CodeFailedPrecondition,
+			"cannot restore from state %s", obj.State), commonv1.ErrorReason_ERROR_REASON_OBJECT_STATE)
 	}
 	// OCC against the row just loaded. The guard is mandatory (validated at
 	// the top); the old form skipped the check on an empty string, arguing a
@@ -2438,16 +2438,16 @@ func (h *Handler) checkRestorable(ctx context.Context, tenantID uuid.UUID, colle
 	// not "impossible", and HardDelete is the other mutation path on that
 	// row — restoring over one is exactly the race worth refusing.
 	if expected != obj.ResourceVersion {
-		return connect.Errorf(connect.CodeAborted,
-			"resource_version mismatch: expected %d, current %d", expected, obj.ResourceVersion)
+		return rpcerr.WithReason(connect.Errorf(connect.CodeAborted,
+			"resource_version mismatch: expected %d, current %d", expected, obj.ResourceVersion), commonv1.ErrorReason_ERROR_REASON_VERSION_CONFLICT)
 	}
 	collision, err := h.repo.LiveCollision(ctx, tenantID, collection, obj.Key)
 	if err != nil {
 		return connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
 	if collision {
-		return connect.Errorf(connect.CodeFailedPrecondition,
-			"a live object already occupies %s/%s", collection, obj.Key)
+		return rpcerr.WithReason(connect.Errorf(connect.CodeFailedPrecondition,
+			"a live object already occupies %s/%s", collection, obj.Key), commonv1.ErrorReason_ERROR_REASON_OBJECT_EXISTS)
 	}
 	return h.assertBytesPresent(ctx, tenantID, obj)
 }
@@ -2561,8 +2561,8 @@ func (h *Handler) copySource(ctx context.Context, tenantID uuid.UUID, in CopyObj
 		return Object{}, objectLookupError(err)
 	}
 	if src.State != statemachine.StateAvailable {
-		return Object{}, connect.Errorf(connect.CodeFailedPrecondition,
-			"cannot copy from state %s", src.State)
+		return Object{}, rpcerr.WithReason(connect.Errorf(connect.CodeFailedPrecondition,
+			"cannot copy from state %s", src.State), commonv1.ErrorReason_ERROR_REASON_OBJECT_STATE)
 	}
 	return src, nil
 }
@@ -2731,7 +2731,7 @@ var ErrPathTaken = errors.New("an object already exists at this key in the colle
 // AlreadyExists in the product's words; the index and its SQLSTATE stay in
 // the cause, for the log.
 func PathTaken(err error) error {
-	return connect.NewError(connect.CodeAlreadyExists, ErrPathTaken.Error()).WithCause(errors.Join(ErrPathTaken, err))
+	return rpcerr.WithReason(connect.NewError(connect.CodeAlreadyExists, ErrPathTaken.Error()), commonv1.ErrorReason_ERROR_REASON_OBJECT_EXISTS).WithCause(errors.Join(ErrPathTaken, err))
 }
 
 func mapCreateErr(err error) error {
@@ -2759,7 +2759,7 @@ func headFailure(err error) error {
 		return err
 	}
 	if errors.Is(err, ErrStoredObjectNotFound) {
-		return connect.NewError(connect.CodeFailedPrecondition, ErrNotUploaded.Error()).WithCause(errors.Join(ErrNotUploaded, err))
+		return rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, ErrNotUploaded.Error()), commonv1.ErrorReason_ERROR_REASON_OBJECT_NOT_UPLOADED).WithCause(errors.Join(ErrNotUploaded, err))
 	}
 	return connect.NewError(connect.CodeUnavailable, msgUploadUnchecked).WithCause(fmt.Errorf("check the uploaded bytes: %w", err))
 }

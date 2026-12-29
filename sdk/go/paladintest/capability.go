@@ -15,6 +15,7 @@ import (
 
 	adminv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1"
 	"github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1/paladinadminv1connect"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	"github.com/oleg-tkachuk/paladin/sdk/go/paladin"
 )
 
@@ -103,8 +104,8 @@ func requireBiscuit(status adminv1.BiscuitStatus) error {
 	if status == adminv1.BiscuitStatus_BISCUIT_STATUS_ISSUED {
 		return nil
 	}
-	return withReason(connect.Errorf(connect.CodeFailedPrecondition,
-		"require_biscuit: the capability cannot be sealed as a Biscuit (%s): %s", status, biscuitRefusals[status]))
+	return withErrorReason(connect.Errorf(connect.CodeFailedPrecondition,
+		"require_biscuit: the capability cannot be sealed as a Biscuit (%s): %s", status, biscuitRefusals[status]), commonv1.ErrorReason_ERROR_REASON_BISCUIT_UNAVAILABLE)
 }
 
 // validOps refuses an operation the server refuses in a caveat. Caveats
@@ -168,7 +169,7 @@ func (s capabilityService) Delegate(ctx context.Context, req *adminv1.Capability
 	header := requestHeader(ctx)
 	presented := capabilityToken(header.Get(paladin.HeaderCapability), header.Get(paladin.HeaderAuthorization))
 	if presented == "" {
-		return nil, withReason(connect.NewError(connect.CodeFailedPrecondition, msgNotPresented))
+		return nil, withErrorReason(connect.NewError(connect.CodeFailedPrecondition, msgNotPresented), commonv1.ErrorReason_ERROR_REASON_CAPABILITY_NO_CREDENTIALS)
 	}
 	s.mu.Lock()
 	cred, ok := s.credentials[presented]
@@ -207,7 +208,7 @@ func (s capabilityService) Delegate(ctx context.Context, req *adminv1.Capability
 	case parent.msg.GetId() != req.GetParentId():
 		return nil, withReason(connect.NewError(connect.CodePermissionDenied, msgNotOwnParent))
 	case cred.biscuit:
-		return nil, withReason(connect.NewError(connect.CodeFailedPrecondition, msgBiscuitDelegates))
+		return nil, withErrorReason(connect.NewError(connect.CodeFailedPrecondition, msgBiscuitDelegates), commonv1.ErrorReason_ERROR_REASON_BISCUIT_COPY_NOT_ALLOWED)
 	case !slices.Contains(allowed, string(paladin.OpShare)):
 		return nil, capabilityRefusal(connect.CodePermissionDenied,
 			fmt.Errorf("%w: parent %s does not allow %q", limes.ErrOpNotAllowed, parent.msg.GetId(), limes.OpShare))

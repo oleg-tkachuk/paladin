@@ -36,6 +36,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
 	adminv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 )
 
 // TokenVerifier verifies a capability token, as limes.Verifier does. The
@@ -597,8 +598,8 @@ func requireBiscuit(jkt string, nbf time.Time) error {
 	if status == adminv1.BiscuitStatus_BISCUIT_STATUS_ISSUED {
 		return nil
 	}
-	return connect.Errorf(connect.CodeFailedPrecondition,
-		"require_biscuit: the capability cannot be sealed as a Biscuit (%s): %s", status, biscuitRefusals[status])
+	return rpcerr.WithReason(connect.Errorf(connect.CodeFailedPrecondition,
+		"require_biscuit: the capability cannot be sealed as a Biscuit (%s): %s", status, biscuitRefusals[status]), commonv1.ErrorReason_ERROR_REASON_BISCUIT_UNAVAILABLE)
 }
 
 // seal is the capability just minted as a Biscuit its holder can narrow
@@ -734,7 +735,7 @@ func presentedParent(ctx context.Context, parentIDStr string) (limes.VerifiedCap
 	}
 	verified, ok := auth.VerifiedCapabilityFromContext(ctx)
 	if !ok {
-		return limes.VerifiedCapability{}, connect.NewError(connect.CodeFailedPrecondition, errDelegateNotPresented)
+		return limes.VerifiedCapability{}, rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, errDelegateNotPresented), commonv1.ErrorReason_ERROR_REASON_CAPABILITY_NO_CREDENTIALS)
 	}
 	if verified.Capability().ID != parentID {
 		return limes.VerifiedCapability{}, connect.NewError(connect.CodePermissionDenied, errDelegateNotOwnParent)
@@ -745,7 +746,7 @@ func presentedParent(ctx context.Context, parentIDStr string) (limes.VerifiedCap
 	// ErrDelegationTooWide; asking first answers with a precondition the
 	// caller can act on, not a permission denial.
 	if verified.FromBiscuit() {
-		return limes.VerifiedCapability{}, connect.NewError(connect.CodeFailedPrecondition, errDelegateByCopy)
+		return limes.VerifiedCapability{}, rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, errDelegateByCopy), commonv1.ErrorReason_ERROR_REASON_BISCUIT_COPY_NOT_ALLOWED)
 	}
 	return verified, nil
 }

@@ -11,6 +11,8 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/unary"
 	"github.com/oleg-tkachuk/paladin/backend/internal/clientip"
 	"github.com/oleg-tkachuk/paladin/backend/internal/ratecount"
+	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	"github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/iam/v1/paladiniamv1connect"
 	"github.com/oleg-tkachuk/paladin/sdk/go/paladin"
 )
@@ -120,7 +122,7 @@ func (l *LoginRateLimiter) Interceptor() connect.ServerInterceptor {
 			subject, ip := l.coords(ctx, req)
 			if ok, retryAfter := l.admit(ctx, spec.Procedure, subject, ip); !ok {
 				unary.Info(ctx).ResponseHeader().Set(paladin.HeaderRetryAfter, retryAfterHeader(retryAfter.Seconds()))
-				return nil, connect.NewError(connect.CodeResourceExhausted, msgTooManyAttempts)
+				return nil, rpcerr.WithReason(connect.NewError(connect.CodeResourceExhausted, msgTooManyAttempts), commonv1.ErrorReason_ERROR_REASON_RATE_LIMITED)
 			}
 			return next(ctx, spec, req)
 		}

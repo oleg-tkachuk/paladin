@@ -5,11 +5,13 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strings"
 	"sync"
 	"testing"
 
 	"connectrpc.com/connect/v2"
 
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	datav1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1"
 	"github.com/oleg-tkachuk/paladin/sdk/go/paladin"
 	"github.com/oleg-tkachuk/paladin/sdk/go/paladintest"
@@ -111,22 +113,40 @@ func TestMultipartUploadUnderAContextKeyPresignsEachPart(t *testing.T) {
 func TestTheFakeRefusesAKeyReusedForAnotherRequest(t *testing.T) {
 	srv := paladintest.New(t)
 	p := srv.Connect()
-	a := srv.Put(srv.Collection(), "a", "text/plain", []byte("a"))
-	b := srv.Put(srv.Collection(), "b", "text/plain", []byte("b"))
 	// The raw client, so nothing between the caller and the fake narrows
 	// the key the way the SDK's helpers now do.
 	ctx := paladin.WithIdempotencyKey(context.Background(), operationKey)
-	call := func(name string) error {
-		_, err := p.Data.Object.DownloadObject(ctx, &datav1.DownloadObjectRequest{Name: name})
-		return err
+	call := func(key string) (*datav1.UploadObjectResponse, error) {
+		return p.Data.Object.UploadObject(ctx, &datav1.UploadObjectRequest{
+			Parent: srv.Collection().String(), Key: key, ContentType: "text/plain", SizeHintBytes: 1, ChecksumValue: strings.Repeat("A", 43) + "=",
+		})
 	}
-	if err := call(a.GetName()); err != nil {
+	first, err := call("a")
+	if err != nil {
 		t.Fatalf("first: %v", err)
 	}
-	if err := call(a.GetName()); err != nil {
-		t.Fatalf("same request again must replay: %v", err)
+	again, err := call("a")
+	if err != nil || again.GetObject().GetName() != first.GetObject().GetName() {
+		t.Fatalf("same request again must replay: %v, %v", again, err)
 	}
-	if err := call(b.GetName()); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	_, err = call("b")
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument for the key reused on another object", connect.CodeOf(err))
+	}
+	if got := paladin.Reason(err); got != commonv1.ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_REUSED {
+		t.Errorf("reason = %v, want IDEMPOTENCY_KEY_REUSED", got)
+	}
+}
+
+// A download signs a new URL whatever key it carries, as on the server.
+func TestTheFakeDoesNotReplayADownload(t *testing.T) {
+	srv := paladintest.New(t)
+	p := srv.Connect()
+	ctx := paladin.WithIdempotencyKey(context.Background(), operationKey)
+	for _, key := range []string{"a", "b"} {
+		obj := srv.Put(srv.Collection(), key, "text/plain", []byte(key))
+		if _, err := p.Data.Object.DownloadObject(ctx, &datav1.DownloadObjectRequest{Name: obj.GetName()}); err != nil {
+			t.Errorf("DownloadObject %s: %v", key, err)
+		}
 	}
 }

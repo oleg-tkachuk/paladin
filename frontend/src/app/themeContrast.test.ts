@@ -152,6 +152,7 @@ const ICON_CHIP_PAIRS = Object.entries(ICON_CHIP_TONE).map(
 // rows and card bodies. On the light ground itself the tint takes these to
 // about 4.1:1; the old chart-N tints read below 2:1 on any surface.
 const BADGE_TINT_PAIRS: [string, Paint][] = [
+  "--destructive",
   "--success",
   "--warning",
   "--info",

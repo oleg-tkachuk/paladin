@@ -1,5 +1,6 @@
 "use client";
 
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { usePageAction } from "@/context/ActionsContext";
 import { CREATE_ACTION } from "@/lib/paletteActions";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -9,7 +10,6 @@ import Link from "next/link";
 
 import {
   ArchiveBoxIcon,
-  ArrowPathIcon,
   ClockIcon,
   EllipsisHorizontalIcon,
   PlusIcon,
@@ -31,7 +31,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { failedRead } from "@/components/ui/ListLoadError";
-import { cn } from "@/lib/utils";
 import { searchFilter } from "@/lib/cel";
 import { useTableSort } from "@/hooks/useTableSort";
 import { useTableQuery } from "@/hooks/useTableUrl";
@@ -199,16 +198,7 @@ export default function BucketsPage() {
           }
           actions={
             <>
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() => void refetch()}
-                aria-label="Refresh"
-              >
-                <ArrowPathIcon
-                  className={cn("size-4", loading && "animate-spin")}
-                />
-              </Button>
+              <RefreshButton onClick={() => void refetch()} busy={loading} />
             </>
           }
         />

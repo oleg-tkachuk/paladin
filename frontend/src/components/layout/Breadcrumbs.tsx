@@ -55,7 +55,12 @@ export function Breadcrumbs() {
           return (
             <li
               key={`${path}-${index}`}
-              className="flex min-w-0 items-center gap-1.5"
+              className={cn(
+                "flex min-w-0 items-center gap-1.5",
+                // A phone has room for the page and what holds it; five
+                // crumbs there were squeezed to a letter each.
+                index < paths.length - 2 && "max-sm:hidden",
+              )}
             >
               <ChevronRightIcon
                 className="size-4 shrink-0 text-muted-foreground/40"

@@ -153,4 +153,81 @@ enum ErrorReason {
   // registered and still being created there. Not permanent: retry once it
   // has been created.
   ERROR_REASON_BUCKET_PROVISIONING = 64;
+  // Another call with the same Idempotency-Key has not finished. Not
+  // permanent: retry with the same key to get that call's response.
+  ERROR_REASON_IDEMPOTENCY_KEY_IN_USE = 65;
+  // The call needs an Idempotency-Key and carried none.
+  ERROR_REASON_IDEMPOTENCY_KEY_REQUIRED = 66;
+  // The Idempotency-Key was already used for a different request to the same
+  // method. Use a new key for a new request.
+  ERROR_REASON_IDEMPOTENCY_KEY_REUSED = 67;
+  // The Idempotency-Key header and the idempotency_key field disagree.
+  ERROR_REASON_IDEMPOTENCY_KEY_MISMATCH = 68;
+  // The call already completed under this Idempotency-Key, and its response
+  // carried a credential, which is returned once and not stored.
+  ERROR_REASON_CREDENTIAL_NOT_REPLAYED = 69;
+  // Too many calls in a window or at once: the tenant's, the API token's, the
+  // login attempts' or the policy replays'. Not permanent: retry after the Retry-After header, when sent.
+  ERROR_REASON_RATE_LIMITED = 70;
+  // A quota of the tenant or the bucket leaves no room for the call.
+  ERROR_REASON_QUOTA_EXCEEDED = 71;
+  // The object is in a state that does not allow the call: still being
+  // uploaded, in the trash, or gone.
+  ERROR_REASON_OBJECT_STATE = 72;
+  // Another object already has the key, one in the trash included.
+  ERROR_REASON_OBJECT_EXISTS = 73;
+  // A retention or a legal hold keeps the bytes from being deleted.
+  ERROR_REASON_OBJECT_LOCKED = 74;
+  // The object's bucket has object lock off.
+  ERROR_REASON_OBJECT_LOCK_NOT_ENABLED = 75;
+  // The new retention is weaker than the one in force.
+  ERROR_REASON_RETENTION_WEAKENED = 76;
+  // Object lock needs versioning: one cannot be on with the other off.
+  ERROR_REASON_OBJECT_LOCK_NEEDS_VERSIONING = 77;
+  // The stored bytes are not the ones the upload was registered with or the
+  // caller claims: another size, checksum or ETag.
+  ERROR_REASON_CONTENT_MISMATCH = 78;
+  // The store refused the list of parts: one is missing, or its ETag is not
+  // the one that landed.
+  ERROR_REASON_PARTS_REJECTED = 79;
+  // The version does not allow the call: a delete marker, one without bytes,
+  // the last one with bytes, or one no upload is waiting for.
+  ERROR_REASON_OBJECT_VERSION_STATE = 80;
+  // The collection is bound to another bucket than the one that holds the
+  // object, so a new version cannot be stored beside its others.
+  ERROR_REASON_COLLECTION_REBOUND = 81;
+  // The object or upload lacks what the call binds its URL to: a size, a
+  // checksum or an ETag. Upload it again.
+  ERROR_REASON_UPLOAD_UNBOUND = 82;
+  // The request names a storage backend that does not exist.
+  ERROR_REASON_BACKEND_NOT_FOUND = 83;
+  // The backend is registered, and the server's storage.backends does not
+  // declare it.
+  ERROR_REASON_BACKEND_NOT_CONFIGURED = 84;
+  // Something still refers to the bucket. The message says what.
+  ERROR_REASON_BUCKET_IN_USE = 85;
+  // The tenant has no default bucket, and the request names none.
+  ERROR_REASON_NO_DEFAULT_BINDING = 86;
+  // The deployment has the feature the call needs switched off.
+  ERROR_REASON_FEATURE_DISABLED = 87;
+  // The tenant's storage migration, or its storage layout, does not allow the
+  // call.
+  ERROR_REASON_STORAGE_MIGRATION_STATE = 88;
+  // The operation has already finished, so it cannot be cancelled.
+  ERROR_REASON_OPERATION_NOT_CANCELLABLE = 89;
+  // The event subscription is disabled.
+  ERROR_REASON_SUBSCRIPTION_DISABLED = 90;
+  // The sink did not take the test delivery. The message says why.
+  ERROR_REASON_TEST_DELIVERY_FAILED = 91;
+  // The call needs the capability itself, and a Biscuit copy of it was
+  // presented.
+  ERROR_REASON_BISCUIT_COPY_NOT_ALLOWED = 92;
+  // require_biscuit asked for a Biscuit of a capability that cannot be one.
+  ERROR_REASON_BISCUIT_UNAVAILABLE = 93;
+  // Another request rotated the refresh token first. The session is fine: get
+  // an access token with ExchangeAudience.
+  ERROR_REASON_REFRESH_TOKEN_ROTATED = 94;
+  // The upload's bytes have not reached the storage backend. Not permanent:
+  // send them, then complete again.
+  ERROR_REASON_OBJECT_NOT_UPLOADED = 95;
 }

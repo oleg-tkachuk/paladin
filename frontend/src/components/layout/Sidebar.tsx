@@ -25,6 +25,7 @@ import {
   UserCircleIcon,
   ChevronDoubleLeftIcon,
   ChevronDoubleRightIcon,
+  ChevronRightIcon,
   ArrowRightOnRectangleIcon,
   CubeTransparentIcon,
   CommandLineIcon,
@@ -46,7 +47,8 @@ import {
 
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
-import { canUseAdminPlane } from "@/constants/roles";
+import { STORAGE_KEYS } from "@/constants";
+import { canUseAdminPlane, isPlatformAdmin } from "@/constants/roles";
 import { routeNeedsAdminPlane } from "@/lib/adminPlaneRoutes";
 import { BuildVersion } from "@/components/layout/BuildVersion";
 import { ACCOUNT_ICONS } from "@/components/layout/accountIcons";
@@ -119,6 +121,24 @@ export const SESSION_TENANT_GROUP = "Your tenant";
 /** The group of the signed-in user's own pages. */
 export const ACCOUNT_GROUP = "Account";
 
+/** The first two rows, which need no heading over them. */
+const CORE_GROUP = "Core";
+const MCP_GROUP = "MCP";
+
+/**
+ * Whether a group starts closed. All of them open ran to twenty-eight rows,
+ * and the last three groups sat below the fold on a laptop. The MCP server is
+ * set up once, the account's pages are in the user menu too, and a platform
+ * admin comes for the platform rather than for the tenant they sign in to.
+ */
+export function closedAtFirst(
+  title: string,
+  roles: readonly string[],
+): boolean {
+  if (title === SESSION_TENANT_GROUP) return isPlatformAdmin(roles);
+  return title === MCP_GROUP || title === ACCOUNT_GROUP;
+}
+
 // The line under that group's heading naming the tenant: the heading keeps
 // the short label every group has, and a long name — or the id, when nothing
 // names the tenant — is cut to the sidebar's width rather than wrapping the
@@ -136,7 +156,7 @@ const navigationGroups: Array<{
     // /tenants/<id>/collections/<name>/objects, reached via
     // Resources). Upload stays in Core because it doesn't need a
     // pre-selected OK and is the most-used Core entry-point.
-    title: "Core",
+    title: CORE_GROUP,
     items: [
       { name: "Dashboard", path: "/", icon: HomeIcon },
       { name: "Upload", path: "/upload", icon: CloudArrowUpIcon },
@@ -215,7 +235,7 @@ const navigationGroups: Array<{
       {
         name: "Capabilities",
         tenantTab: "capabilities",
-        icon: ShieldCheckIcon,
+        icon: IdentificationIcon,
       },
       { name: "M2M Tokens", tenantTab: "m2m-tokens", icon: CpuChipIcon },
       { name: "Tenant Budget", tenantTab: "budget", icon: BanknotesIcon },
@@ -233,7 +253,7 @@ const navigationGroups: Array<{
     // different times, which one page answered only below the fold. Named
     // MCP, not Agents: an agent's capabilities and M2M tokens are a tenant's
     // and stay in its workspace (ADR-0033).
-    title: "MCP",
+    title: MCP_GROUP,
     items: [
       { name: "Overview", path: SECTION.mcp, icon: CommandLineIcon },
       { name: "Tools", path: SECTION.mcpTools, icon: WrenchScrewdriverIcon },
@@ -291,7 +311,7 @@ export const BRAND_NAME_CLASS = "block text-base font-semibold tracking-tight";
 // dropped as a colour clash with text-muted-foreground, and the label
 // rendered at the inherited 16px, above its own items.
 export const GROUP_LABEL_CLASS =
-  "px-2 pb-2 text-xs font-medium uppercase tracking-widest text-muted-foreground/80";
+  "px-2 py-1.5 text-xs font-medium uppercase tracking-widest text-muted-foreground";
 
 export function visibleNavigationGroups(roles: readonly string[] | null) {
   if (roles === null || canUseAdminPlane(roles)) return navigationGroups;
@@ -309,6 +329,47 @@ interface SidebarProps {
   onClose: () => void;
 }
 
+// Read once, as the sidebar mounts: AuthGate holds the shell back until the
+// session is known, so this never runs while the page hydrates. Storage a
+// browser refuses leaves the sidebar expanded.
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEYS.sidebarCollapsed) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeCollapsed(collapsed: boolean) {
+  try {
+    if (collapsed) localStorage.setItem(STORAGE_KEYS.sidebarCollapsed, "1");
+    else localStorage.removeItem(STORAGE_KEYS.sidebarCollapsed);
+  } catch {
+    // The choice then lasts until the page is reloaded.
+  }
+}
+
+type GroupChoices = Record<string, boolean>;
+
+function readGroupChoices(): GroupChoices {
+  try {
+    const kept: unknown = JSON.parse(
+      localStorage.getItem(STORAGE_KEYS.sidebarGroups) ?? "{}",
+    );
+    return kept && typeof kept === "object" ? (kept as GroupChoices) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeGroupChoices(choices: GroupChoices) {
+  try {
+    localStorage.setItem(STORAGE_KEYS.sidebarGroups, JSON.stringify(choices));
+  } catch {
+    // The choice then lasts until the page is reloaded.
+  }
+}
+
 /**
  * Sidebar — desktop fixed nav + Sheet on mobile.
  *
@@ -316,7 +377,11 @@ interface SidebarProps {
  * gives us the mobile slide-in & overlay for free.
  */
 export function Sidebar({ isOpen, onClose }: SidebarProps) {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const toggleCollapsed = () => {
+    setCollapsed(!collapsed);
+    writeCollapsed(!collapsed);
+  };
 
   return (
     <>
@@ -332,7 +397,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
       >
         <SidebarBody
           collapsed={collapsed}
-          onToggleCollapse={() => setCollapsed((v) => !v)}
+          onToggleCollapse={toggleCollapsed}
           onNavigate={() => {}}
         />
       </aside>
@@ -419,6 +484,15 @@ function SidebarBody({
   );
   const isCurrent = (href: string) => href === activeHref;
 
+  const [groupChoices, setGroupChoices] = useState(readGroupChoices);
+  const isOpen = (title: string) =>
+    groupChoices[title] ?? !closedAtFirst(title, user?.roles ?? []);
+  const toggleGroup = (title: string) => {
+    const next = { ...groupChoices, [title]: !isOpen(title) };
+    setGroupChoices(next);
+    writeGroupChoices(next);
+  };
+
   return (
     <div className="flex h-full w-full flex-col">
       {/* Brand */}
@@ -469,115 +543,132 @@ function SidebarBody({
               groupLabelClass={GROUP_LABEL_CLASS}
             />
           )}
-          {groups.map((group, groupIdx) => (
-            <div key={group.title} className="space-y-0.5">
-              {!collapsed && (
-                <div
-                  className={cn(
-                    // Each group except the first gets an explicit
-                    // top margin so the previous group's last (often
-                    // active-tinted) item can never butt up against
-                    // the SETTINGS / SYSTEM / etc. label. Picked over
-                    // a parent `space-y-X` because the inter-group
-                    // gap is the only spacing concern that needs
-                    // calling out — items inside a group keep their
-                    // tight space-y-0.5.
-                    GROUP_LABEL_CLASS,
-                    groupIdx > 0 && "mt-7",
-                  )}
-                >
-                  {group.title}
-                </div>
-              )}
-              {!collapsed &&
-              group.title === SESSION_TENANT_GROUP &&
-              sessionTenantName ? (
-                <div
-                  className={SESSION_TENANT_NAME_CLASS}
-                  title={user?.tenantId}
-                  data-testid="session-tenant-name"
-                >
-                  {sessionTenantName}
-                </div>
-              ) : null}
-              {group.items.map((item) => {
-                const href = resolveItemHref(item);
-                // Tenant-scoped item without a known tenant — hide
-                // rather than render a broken `/tenants//capabilities`
-                // placeholder. Restored after auth resolves.
-                if (href === null) return null;
-                const active = isCurrent(href);
-                const Icon = item.icon;
-                const chord = chordFor(href, jumpBase);
-                const link = (
-                  <Link
-                    key={item.name}
-                    href={href}
-                    onClick={onNavigate}
+          {groups.map((group) => {
+            // The icon rail has no headings to open a group by, so it shows
+            // every row.
+            const headed = !collapsed && group.title !== CORE_GROUP;
+            const open = !headed || isOpen(group.title);
+            return (
+              <div
+                key={group.title}
+                role="group"
+                aria-label={group.title}
+                className="space-y-0.5"
+              >
+                {headed && (
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    onClick={() => toggleGroup(group.title)}
                     className={cn(
-                      // Layout — left rail consumes 2px on the inside
-                      "group relative flex h-9 items-center gap-3 rounded-md pr-2 text-sm transition-colors",
-                      collapsed ? "justify-center pl-0" : "pl-3",
+                      GROUP_LABEL_CLASS,
+                      "mt-3 flex w-full items-center justify-between rounded-md text-left transition-colors hover:text-foreground",
                       FOCUS_RING,
-                      // Active = the accent's tint filled in, and the rail
-                      active
-                        ? cn(
-                            SIDEBAR_SELECTED_SURFACE,
-                            "text-foreground font-medium",
-                          )
-                        : cn(
-                            SIDEBAR_HOVER_SURFACE,
-                            "text-muted-foreground hover:text-foreground",
-                          ),
                     )}
-                    aria-current={active ? "page" : undefined}
                   >
-                    {/* Left rail accent — visible on active row only */}
-                    {active && !collapsed && (
-                      <span
-                        aria-hidden
-                        className="absolute inset-y-1 left-0 w-0.5 rounded-full bg-primary"
-                      />
-                    )}
-                    <Icon
+                    {group.title}
+                    <ChevronRightIcon
+                      aria-hidden
                       className={cn(
-                        "size-4 shrink-0 transition-colors",
-                        active
-                          ? "text-primary"
-                          : "text-muted-foreground group-hover:text-foreground",
+                        "size-3 transition-transform",
+                        open && "rotate-90",
                       )}
                     />
-                    {!collapsed && (
-                      <>
-                        <span className="truncate">{item.name}</span>
-                        {chord && (
-                          <KeyChord
-                            chord={chord}
-                            className="ml-auto hidden group-hover:flex group-focus-visible:flex"
-                          />
-                        )}
-                      </>
-                    )}
-                  </Link>
-                );
-
-                return collapsed ? (
-                  <Tooltip key={item.name}>
-                    <TooltipTrigger asChild>{link}</TooltipTrigger>
-                    <TooltipContent
-                      side="right"
-                      className="flex items-center gap-2"
+                  </button>
+                )}
+                {!collapsed &&
+                open &&
+                group.title === SESSION_TENANT_GROUP &&
+                sessionTenantName ? (
+                  <div
+                    className={SESSION_TENANT_NAME_CLASS}
+                    title={user?.tenantId}
+                    data-testid="session-tenant-name"
+                  >
+                    {sessionTenantName}
+                  </div>
+                ) : null}
+                {group.items.map((item) => {
+                  const href = resolveItemHref(item);
+                  // Tenant-scoped item without a known tenant — hide
+                  // rather than render a broken `/tenants//capabilities`
+                  // placeholder. Restored after auth resolves.
+                  if (href === null) return null;
+                  const active = isCurrent(href);
+                  // A closed group still shows where the reader is.
+                  if (!open && !active) return null;
+                  const Icon = item.icon;
+                  const chord = chordFor(href, jumpBase);
+                  const link = (
+                    <Link
+                      key={item.name}
+                      href={href}
+                      onClick={onNavigate}
+                      className={cn(
+                        // Layout — left rail consumes 2px on the inside
+                        "group relative flex h-8 items-center gap-3 rounded-md pr-2 text-sm transition-colors",
+                        collapsed ? "justify-center pl-0" : "pl-3",
+                        FOCUS_RING,
+                        // Active = the accent's tint filled in, and the rail
+                        active
+                          ? cn(
+                              SIDEBAR_SELECTED_SURFACE,
+                              "text-foreground font-medium",
+                            )
+                          : cn(
+                              SIDEBAR_HOVER_SURFACE,
+                              "text-muted-foreground hover:text-foreground",
+                            ),
+                      )}
+                      aria-current={active ? "page" : undefined}
                     >
-                      {item.name}
-                      {chord && <KeyChord chord={chord} />}
-                    </TooltipContent>
-                  </Tooltip>
-                ) : (
-                  link
-                );
-              })}
-            </div>
-          ))}
+                      {/* Left rail accent — visible on active row only */}
+                      {active && !collapsed && (
+                        <span
+                          aria-hidden
+                          className="absolute inset-y-1 left-0 w-0.5 rounded-full bg-primary"
+                        />
+                      )}
+                      <Icon
+                        className={cn(
+                          "size-4 shrink-0 transition-colors",
+                          active
+                            ? "text-primary"
+                            : "text-muted-foreground group-hover:text-foreground",
+                        )}
+                      />
+                      {!collapsed && (
+                        <>
+                          <span className="truncate">{item.name}</span>
+                          {chord && (
+                            <KeyChord
+                              chord={chord}
+                              className="ml-auto hidden group-hover:flex group-focus-visible:flex"
+                            />
+                          )}
+                        </>
+                      )}
+                    </Link>
+                  );
+
+                  return collapsed ? (
+                    <Tooltip key={item.name}>
+                      <TooltipTrigger asChild>{link}</TooltipTrigger>
+                      <TooltipContent
+                        side="right"
+                        className="flex items-center gap-2"
+                      >
+                        {item.name}
+                        {chord && <KeyChord chord={chord} />}
+                      </TooltipContent>
+                    </Tooltip>
+                  ) : (
+                    link
+                  );
+                })}
+              </div>
+            );
+          })}
         </nav>
       </ScrollArea>
 

@@ -12,6 +12,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/apiutil"
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
 	"github.com/oleg-tkachuk/paladin/backend/internal/publicread"
+	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 	"github.com/oleg-tkachuk/paladin/backend/internal/storage/features"
 	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 )
@@ -83,7 +84,7 @@ func (h *Handler) checkPublicBackend(ctx context.Context, backendID string) erro
 	backend, err := h.backends.Get(ctx, backendID)
 	switch {
 	case errors.Is(err, admindomain.ErrNotFound):
-		return connect.Errorf(connect.CodeFailedPrecondition, "backend %q does not exist", backendID)
+		return rpcerr.WithReason(connect.Errorf(connect.CodeFailedPrecondition, "backend %q does not exist", backendID), commonv1.ErrorReason_ERROR_REASON_BACKEND_NOT_FOUND)
 	case err != nil:
 		return err
 	}

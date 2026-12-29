@@ -26,6 +26,7 @@ import { CrumbNamesProvider, useCrumbNames } from "@/context/CrumbNamesContext";
 import { pageTitle } from "./crumbs";
 import { PlatformBanner } from "./PlatformBanner";
 import { ShellPageTitle } from "./ShellPageTitle";
+import { MAIN_ID, SkipToContent } from "./SkipToContent";
 
 // Routes that DON'T require an authenticated session — these render
 // without the shell and bypass the AuthGate. Login is the canonical
@@ -107,6 +108,7 @@ function Shell({ children }: { children: React.ReactNode }) {
                 <UndoTrashProvider>
                   <AuthGate publicRoutes={STANDALONE_ROUTES}>
                     <div className="flex min-h-screen w-full bg-background text-foreground">
+                      <SkipToContent />
                       <LoadingBar />
                       <GlobalShortcuts />
                       <RecordVisits />
@@ -122,7 +124,11 @@ function Shell({ children }: { children: React.ReactNode }) {
                           onMenuToggle={() => setSidebarOpen((v) => !v)}
                         />
                         <PlatformBanner edge="top" />
-                        <main className="flex-1">
+                        <main
+                          id={MAIN_ID}
+                          tabIndex={-1}
+                          className="flex-1 outline-none"
+                        >
                           <div className="mx-auto w-full max-w-400 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
                             <SettingsSync>
                               <PageTransition>

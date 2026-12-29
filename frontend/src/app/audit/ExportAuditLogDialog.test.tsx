@@ -1,76 +1,113 @@
+import { create } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@/test/utils";
 import userEvent from "@testing-library/user-event";
 
-const h = vi.hoisted(() => ({ export: vi.fn(), notify: vi.fn() }));
+import { ExportAuditLogResponseSchema } from "@/gen/paladin/admin/v1/audit_service_pb";
+
+const h = vi.hoisted(() => ({
+  export: vi.fn(),
+  notify: vi.fn(),
+  save: vi.fn(),
+}));
 vi.mock("@/lib/connect/client", () => ({
   auditClient: { exportAuditLog: h.export },
 }));
 vi.mock("@/components/ui/Notification", () => ({
   useNotification: () => ({ showNotification: h.notify }),
 }));
+vi.mock("@/lib/saveText", () => ({ saveText: h.save }));
 
 import { ExportAuditLogDialog } from "./ExportAuditLogDialog";
 
+const FILTER = 'action.startsWith("admin.")';
+const enc = (text: string) => new TextEncoder().encode(text);
+
+function answer(truncated: boolean) {
+  return create(ExportAuditLogResponseSchema, {
+    generatedAt: timestampFromDate(new Date("2026-07-01T10:20:30Z")),
+    truncated,
+    entries: [
+      {
+        entryId: "e1",
+        action: "CreateBucket",
+        requestJson: enc('{"name":"b1"}'),
+        stateAfterJson: enc("not json"),
+      },
+    ],
+  });
+}
+
 describe("ExportAuditLogDialog", () => {
   beforeEach(() => {
-    h.export.mockReset();
-    h.notify.mockReset();
+    vi.resetAllMocks();
   });
 
-  it("requires a destination, then starts the export with filter + destination", async () => {
-    h.export.mockResolvedValue({ name: "operations/exp-1" });
+  const exportWith = async (filter?: string) => {
+    const onOpenChange = vi.fn();
     render(
       <ExportAuditLogDialog
         open
-        onOpenChange={() => {}}
-        initialFilter='action.startsWith("admin.")'
+        onOpenChange={onOpenChange}
+        initialFilter={filter}
       />,
     );
-
-    const start = await screen.findByRole("button", { name: /start export/i });
-    // Guard: disabled with an empty destination.
-    expect(start).toBeDisabled();
-
-    await userEvent.type(
-      screen.getByLabelText(/destination/i),
-      "audit/2026-07.ndjson",
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Export" }),
     );
-    expect(start).toBeEnabled();
-    await userEvent.click(start);
+    return onOpenChange;
+  };
 
-    await waitFor(() => expect(h.export).toHaveBeenCalledTimes(1));
-    expect(h.export).toHaveBeenCalledWith({
-      filter: 'action.startsWith("admin.")',
-      destination: "audit/2026-07.ndjson",
+  it("saves the matching entries, their recorded JSON readable", async () => {
+    h.export.mockResolvedValue(answer(false));
+    const onOpenChange = await exportWith(FILTER);
+
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    expect(h.export).toHaveBeenCalledWith({ filter: FILTER });
+    const [text, name, type] = h.save.mock.calls[0];
+    expect(name).toBe("audit-log-2026-07-01T102030Z.json");
+    expect(type).toBe("application/json");
+    expect(JSON.parse(text)).toEqual({
+      generatedAt: "2026-07-01T10:20:30.000Z",
+      filter: FILTER,
+      truncated: false,
+      entries: [
+        {
+          entryId: "e1",
+          action: "CreateBucket",
+          request: { name: "b1" },
+          stateAfter: "not json",
+        },
+      ],
     });
-    // Surfaces the returned operation name so the operator can track it.
     expect(h.notify).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: "success",
-        message: "operations/exp-1",
-      }),
+      expect.objectContaining({ type: "success", message: "1 entry" }),
+    );
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("says when the file holds only part of the log", async () => {
+    h.export.mockResolvedValue(answer(true));
+    await exportWith();
+
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    expect(h.save.mock.calls[0][1]).toContain("partial");
+    expect(h.notify).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "warning" }),
     );
   });
 
   it("surfaces an export failure via notification and stays open", async () => {
     h.export.mockRejectedValue(new Error("nope"));
-    const onOpenChange = vi.fn();
-    render(<ExportAuditLogDialog open onOpenChange={onOpenChange} />);
+    const onOpenChange = await exportWith();
 
-    await userEvent.type(
-      screen.getByLabelText(/destination/i),
-      "audit/x.ndjson",
+    await waitFor(() =>
+      expect(h.notify).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "error" }),
+      ),
     );
-    await userEvent.click(
-      screen.getByRole("button", { name: /start export/i }),
-    );
-
-    await waitFor(() => expect(h.export).toHaveBeenCalledTimes(1));
-    expect(h.notify).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "error" }),
-    );
-    // Failure keeps the dialog open (no onDone → no close call).
+    expect(h.save).not.toHaveBeenCalled();
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 });

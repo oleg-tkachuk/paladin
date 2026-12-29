@@ -1,5 +1,6 @@
 "use client";
 
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { usePageAction } from "@/context/ActionsContext";
 import { CREATE_ACTION } from "@/lib/paletteActions";
 import { IntentTableRow } from "@/components/ui/IntentTableRow";
@@ -25,7 +26,6 @@ import { useTableQuery } from "@/hooks/useTableUrl";
 import { PAGE_TABLE } from "@/lib/table/urlState";
 import Link from "next/link";
 import {
-  ArrowPathIcon,
   EllipsisHorizontalIcon,
   PlusIcon,
   ServerStackIcon,
@@ -267,16 +267,10 @@ export default function TenantCollectionsPage() {
             count={{ shown: sorted.length, total: list.length }}
             actions={
               <>
-                <Button
-                  variant="outline"
-                  size="icon"
+                <RefreshButton
                   onClick={() => void fetchList(search)}
-                  aria-label="Refresh"
-                >
-                  <ArrowPathIcon
-                    className={cn("size-4", loading && "animate-spin")}
-                  />
-                </Button>
+                  busy={loading}
+                />
               </>
             }
           />

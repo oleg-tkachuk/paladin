@@ -496,3 +496,34 @@ describe("BackgroundOpsDrawer operations page link", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 });
+
+// Six batches running under one old failure read as six failures: the whole
+// button was red, and its number added the two together.
+describe("BackgroundOpsDrawer trigger", () => {
+  const failedOp = {
+    name: "operations/failed-1",
+    type: "BatchCopy",
+    done: true,
+    createdAt: undefined,
+    result: { case: "error", value: { code: 13, message: "boom" } },
+  };
+  const trigger = () =>
+    screen.findByRole("button", { name: /^Background operations/ });
+
+  it("counts the failures apart from the work under way", async () => {
+    shellOps([runningOp, failedOp]);
+    render(<BackgroundOpsDrawer />);
+    const button = await trigger();
+    expect(button).toHaveAccessibleName(
+      "Background operations: 1 active · 1 failed",
+    );
+    expect(button).toHaveTextContent("1 running");
+    expect(button).not.toHaveClass("text-destructive");
+  });
+
+  it("turns red once a failure is all there is", async () => {
+    shellOps([failedOp]);
+    render(<BackgroundOpsDrawer />);
+    expect(await trigger()).toHaveClass("text-destructive");
+  });
+});

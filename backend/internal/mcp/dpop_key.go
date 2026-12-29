@@ -14,6 +14,8 @@ import (
 	"connectrpc.com/connect/v2"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	"github.com/oleg-tkachuk/paladin/sdk/go/paladin"
 )
 
@@ -66,8 +68,8 @@ func ParseBridgeKey(pemText string) (*BridgeKey, error) {
 
 // errNoBridgeKey answers paladin_get_bridge_key on a bridge configured
 // without mcp.dpop_key: nothing delegated to it could be forwarded.
-var errNoBridgeKey = connect.NewError(connect.CodeFailedPrecondition,
-	"this bridge holds no DPoP key, so it forwards unbound capabilities only")
+var errNoBridgeKey = rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition,
+	"this bridge holds no DPoP key, so it forwards unbound capabilities only"), commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED)
 
 // bridgeKeyResult is what paladin_get_bridge_key returns.
 type bridgeKeyResult struct {

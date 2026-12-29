@@ -176,6 +176,83 @@ const (
 	// registered and still being created there. Not permanent: retry once it
 	// has been created.
 	ErrorReason_ERROR_REASON_BUCKET_PROVISIONING ErrorReason = 64
+	// Another call with the same Idempotency-Key has not finished. Not
+	// permanent: retry with the same key to get that call's response.
+	ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_IN_USE ErrorReason = 65
+	// The call needs an Idempotency-Key and carried none.
+	ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_REQUIRED ErrorReason = 66
+	// The Idempotency-Key was already used for a different request to the same
+	// method. Use a new key for a new request.
+	ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_REUSED ErrorReason = 67
+	// The Idempotency-Key header and the idempotency_key field disagree.
+	ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_MISMATCH ErrorReason = 68
+	// The call already completed under this Idempotency-Key, and its response
+	// carried a credential, which is returned once and not stored.
+	ErrorReason_ERROR_REASON_CREDENTIAL_NOT_REPLAYED ErrorReason = 69
+	// Too many calls in a window or at once: the tenant's, the API token's, the
+	// login attempts' or the policy replays'. Not permanent: retry after the Retry-After header, when sent.
+	ErrorReason_ERROR_REASON_RATE_LIMITED ErrorReason = 70
+	// A quota of the tenant or the bucket leaves no room for the call.
+	ErrorReason_ERROR_REASON_QUOTA_EXCEEDED ErrorReason = 71
+	// The object is in a state that does not allow the call: still being
+	// uploaded, in the trash, or gone.
+	ErrorReason_ERROR_REASON_OBJECT_STATE ErrorReason = 72
+	// Another object already has the key, one in the trash included.
+	ErrorReason_ERROR_REASON_OBJECT_EXISTS ErrorReason = 73
+	// A retention or a legal hold keeps the bytes from being deleted.
+	ErrorReason_ERROR_REASON_OBJECT_LOCKED ErrorReason = 74
+	// The object's bucket has object lock off.
+	ErrorReason_ERROR_REASON_OBJECT_LOCK_NOT_ENABLED ErrorReason = 75
+	// The new retention is weaker than the one in force.
+	ErrorReason_ERROR_REASON_RETENTION_WEAKENED ErrorReason = 76
+	// Object lock needs versioning: one cannot be on with the other off.
+	ErrorReason_ERROR_REASON_OBJECT_LOCK_NEEDS_VERSIONING ErrorReason = 77
+	// The stored bytes are not the ones the upload was registered with or the
+	// caller claims: another size, checksum or ETag.
+	ErrorReason_ERROR_REASON_CONTENT_MISMATCH ErrorReason = 78
+	// The store refused the list of parts: one is missing, or its ETag is not
+	// the one that landed.
+	ErrorReason_ERROR_REASON_PARTS_REJECTED ErrorReason = 79
+	// The version does not allow the call: a delete marker, one without bytes,
+	// the last one with bytes, or one no upload is waiting for.
+	ErrorReason_ERROR_REASON_OBJECT_VERSION_STATE ErrorReason = 80
+	// The collection is bound to another bucket than the one that holds the
+	// object, so a new version cannot be stored beside its others.
+	ErrorReason_ERROR_REASON_COLLECTION_REBOUND ErrorReason = 81
+	// The object or upload lacks what the call binds its URL to: a size, a
+	// checksum or an ETag. Upload it again.
+	ErrorReason_ERROR_REASON_UPLOAD_UNBOUND ErrorReason = 82
+	// The request names a storage backend that does not exist.
+	ErrorReason_ERROR_REASON_BACKEND_NOT_FOUND ErrorReason = 83
+	// The backend is registered, and the server's storage.backends does not
+	// declare it.
+	ErrorReason_ERROR_REASON_BACKEND_NOT_CONFIGURED ErrorReason = 84
+	// Something still refers to the bucket. The message says what.
+	ErrorReason_ERROR_REASON_BUCKET_IN_USE ErrorReason = 85
+	// The tenant has no default bucket, and the request names none.
+	ErrorReason_ERROR_REASON_NO_DEFAULT_BINDING ErrorReason = 86
+	// The deployment has the feature the call needs switched off.
+	ErrorReason_ERROR_REASON_FEATURE_DISABLED ErrorReason = 87
+	// The tenant's storage migration, or its storage layout, does not allow the
+	// call.
+	ErrorReason_ERROR_REASON_STORAGE_MIGRATION_STATE ErrorReason = 88
+	// The operation has already finished, so it cannot be cancelled.
+	ErrorReason_ERROR_REASON_OPERATION_NOT_CANCELLABLE ErrorReason = 89
+	// The event subscription is disabled.
+	ErrorReason_ERROR_REASON_SUBSCRIPTION_DISABLED ErrorReason = 90
+	// The sink did not take the test delivery. The message says why.
+	ErrorReason_ERROR_REASON_TEST_DELIVERY_FAILED ErrorReason = 91
+	// The call needs the capability itself, and a Biscuit copy of it was
+	// presented.
+	ErrorReason_ERROR_REASON_BISCUIT_COPY_NOT_ALLOWED ErrorReason = 92
+	// require_biscuit asked for a Biscuit of a capability that cannot be one.
+	ErrorReason_ERROR_REASON_BISCUIT_UNAVAILABLE ErrorReason = 93
+	// Another request rotated the refresh token first. The session is fine: get
+	// an access token with ExchangeAudience.
+	ErrorReason_ERROR_REASON_REFRESH_TOKEN_ROTATED ErrorReason = 94
+	// The upload's bytes have not reached the storage backend. Not permanent:
+	// send them, then complete again.
+	ErrorReason_ERROR_REASON_OBJECT_NOT_UPLOADED ErrorReason = 95
 )
 
 // Enum value maps for ErrorReason.
@@ -246,6 +323,37 @@ var (
 		62: "ERROR_REASON_CAPABILITY_UNRECORDED",
 		63: "ERROR_REASON_CAPABILITY_PROOF_QUOTA_EXCEEDED",
 		64: "ERROR_REASON_BUCKET_PROVISIONING",
+		65: "ERROR_REASON_IDEMPOTENCY_KEY_IN_USE",
+		66: "ERROR_REASON_IDEMPOTENCY_KEY_REQUIRED",
+		67: "ERROR_REASON_IDEMPOTENCY_KEY_REUSED",
+		68: "ERROR_REASON_IDEMPOTENCY_KEY_MISMATCH",
+		69: "ERROR_REASON_CREDENTIAL_NOT_REPLAYED",
+		70: "ERROR_REASON_RATE_LIMITED",
+		71: "ERROR_REASON_QUOTA_EXCEEDED",
+		72: "ERROR_REASON_OBJECT_STATE",
+		73: "ERROR_REASON_OBJECT_EXISTS",
+		74: "ERROR_REASON_OBJECT_LOCKED",
+		75: "ERROR_REASON_OBJECT_LOCK_NOT_ENABLED",
+		76: "ERROR_REASON_RETENTION_WEAKENED",
+		77: "ERROR_REASON_OBJECT_LOCK_NEEDS_VERSIONING",
+		78: "ERROR_REASON_CONTENT_MISMATCH",
+		79: "ERROR_REASON_PARTS_REJECTED",
+		80: "ERROR_REASON_OBJECT_VERSION_STATE",
+		81: "ERROR_REASON_COLLECTION_REBOUND",
+		82: "ERROR_REASON_UPLOAD_UNBOUND",
+		83: "ERROR_REASON_BACKEND_NOT_FOUND",
+		84: "ERROR_REASON_BACKEND_NOT_CONFIGURED",
+		85: "ERROR_REASON_BUCKET_IN_USE",
+		86: "ERROR_REASON_NO_DEFAULT_BINDING",
+		87: "ERROR_REASON_FEATURE_DISABLED",
+		88: "ERROR_REASON_STORAGE_MIGRATION_STATE",
+		89: "ERROR_REASON_OPERATION_NOT_CANCELLABLE",
+		90: "ERROR_REASON_SUBSCRIPTION_DISABLED",
+		91: "ERROR_REASON_TEST_DELIVERY_FAILED",
+		92: "ERROR_REASON_BISCUIT_COPY_NOT_ALLOWED",
+		93: "ERROR_REASON_BISCUIT_UNAVAILABLE",
+		94: "ERROR_REASON_REFRESH_TOKEN_ROTATED",
+		95: "ERROR_REASON_OBJECT_NOT_UPLOADED",
 	}
 	ErrorReason_value = map[string]int32{
 		"ERROR_REASON_UNSPECIFIED":                         0,
@@ -313,6 +421,37 @@ var (
 		"ERROR_REASON_CAPABILITY_UNRECORDED":               62,
 		"ERROR_REASON_CAPABILITY_PROOF_QUOTA_EXCEEDED":     63,
 		"ERROR_REASON_BUCKET_PROVISIONING":                 64,
+		"ERROR_REASON_IDEMPOTENCY_KEY_IN_USE":              65,
+		"ERROR_REASON_IDEMPOTENCY_KEY_REQUIRED":            66,
+		"ERROR_REASON_IDEMPOTENCY_KEY_REUSED":              67,
+		"ERROR_REASON_IDEMPOTENCY_KEY_MISMATCH":            68,
+		"ERROR_REASON_CREDENTIAL_NOT_REPLAYED":             69,
+		"ERROR_REASON_RATE_LIMITED":                        70,
+		"ERROR_REASON_QUOTA_EXCEEDED":                      71,
+		"ERROR_REASON_OBJECT_STATE":                        72,
+		"ERROR_REASON_OBJECT_EXISTS":                       73,
+		"ERROR_REASON_OBJECT_LOCKED":                       74,
+		"ERROR_REASON_OBJECT_LOCK_NOT_ENABLED":             75,
+		"ERROR_REASON_RETENTION_WEAKENED":                  76,
+		"ERROR_REASON_OBJECT_LOCK_NEEDS_VERSIONING":        77,
+		"ERROR_REASON_CONTENT_MISMATCH":                    78,
+		"ERROR_REASON_PARTS_REJECTED":                      79,
+		"ERROR_REASON_OBJECT_VERSION_STATE":                80,
+		"ERROR_REASON_COLLECTION_REBOUND":                  81,
+		"ERROR_REASON_UPLOAD_UNBOUND":                      82,
+		"ERROR_REASON_BACKEND_NOT_FOUND":                   83,
+		"ERROR_REASON_BACKEND_NOT_CONFIGURED":              84,
+		"ERROR_REASON_BUCKET_IN_USE":                       85,
+		"ERROR_REASON_NO_DEFAULT_BINDING":                  86,
+		"ERROR_REASON_FEATURE_DISABLED":                    87,
+		"ERROR_REASON_STORAGE_MIGRATION_STATE":             88,
+		"ERROR_REASON_OPERATION_NOT_CANCELLABLE":           89,
+		"ERROR_REASON_SUBSCRIPTION_DISABLED":               90,
+		"ERROR_REASON_TEST_DELIVERY_FAILED":                91,
+		"ERROR_REASON_BISCUIT_COPY_NOT_ALLOWED":            92,
+		"ERROR_REASON_BISCUIT_UNAVAILABLE":                 93,
+		"ERROR_REASON_REFRESH_TOKEN_ROTATED":               94,
+		"ERROR_REASON_OBJECT_NOT_UPLOADED":                 95,
 	}
 )
 
@@ -347,7 +486,7 @@ var File_paladin_common_v1_error_reason_proto protoreflect.FileDescriptor
 
 const file_paladin_common_v1_error_reason_proto_rawDesc = "" +
 	"\n" +
-	"$paladin/common/v1/error_reason.proto\x12\x11paladin.common.v1*\x8e\x15\n" +
+	"$paladin/common/v1/error_reason.proto\x12\x11paladin.common.v1*\xa7\x1e\n" +
 	"\vErrorReason\x12\x1c\n" +
 	"\x18ERROR_REASON_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16ERROR_REASON_NOT_FOUND\x10\x01\x12!\n" +
@@ -414,7 +553,38 @@ const file_paladin_common_v1_error_reason_proto_rawDesc = "" +
 	".ERROR_REASON_CAPABILITY_REVOCATION_UNAVAILABLE\x10=\x12&\n" +
 	"\"ERROR_REASON_CAPABILITY_UNRECORDED\x10>\x120\n" +
 	",ERROR_REASON_CAPABILITY_PROOF_QUOTA_EXCEEDED\x10?\x12$\n" +
-	" ERROR_REASON_BUCKET_PROVISIONING\x10@BNZLgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1;paladincommonv1b\x06proto3"
+	" ERROR_REASON_BUCKET_PROVISIONING\x10@\x12'\n" +
+	"#ERROR_REASON_IDEMPOTENCY_KEY_IN_USE\x10A\x12)\n" +
+	"%ERROR_REASON_IDEMPOTENCY_KEY_REQUIRED\x10B\x12'\n" +
+	"#ERROR_REASON_IDEMPOTENCY_KEY_REUSED\x10C\x12)\n" +
+	"%ERROR_REASON_IDEMPOTENCY_KEY_MISMATCH\x10D\x12(\n" +
+	"$ERROR_REASON_CREDENTIAL_NOT_REPLAYED\x10E\x12\x1d\n" +
+	"\x19ERROR_REASON_RATE_LIMITED\x10F\x12\x1f\n" +
+	"\x1bERROR_REASON_QUOTA_EXCEEDED\x10G\x12\x1d\n" +
+	"\x19ERROR_REASON_OBJECT_STATE\x10H\x12\x1e\n" +
+	"\x1aERROR_REASON_OBJECT_EXISTS\x10I\x12\x1e\n" +
+	"\x1aERROR_REASON_OBJECT_LOCKED\x10J\x12(\n" +
+	"$ERROR_REASON_OBJECT_LOCK_NOT_ENABLED\x10K\x12#\n" +
+	"\x1fERROR_REASON_RETENTION_WEAKENED\x10L\x12-\n" +
+	")ERROR_REASON_OBJECT_LOCK_NEEDS_VERSIONING\x10M\x12!\n" +
+	"\x1dERROR_REASON_CONTENT_MISMATCH\x10N\x12\x1f\n" +
+	"\x1bERROR_REASON_PARTS_REJECTED\x10O\x12%\n" +
+	"!ERROR_REASON_OBJECT_VERSION_STATE\x10P\x12#\n" +
+	"\x1fERROR_REASON_COLLECTION_REBOUND\x10Q\x12\x1f\n" +
+	"\x1bERROR_REASON_UPLOAD_UNBOUND\x10R\x12\"\n" +
+	"\x1eERROR_REASON_BACKEND_NOT_FOUND\x10S\x12'\n" +
+	"#ERROR_REASON_BACKEND_NOT_CONFIGURED\x10T\x12\x1e\n" +
+	"\x1aERROR_REASON_BUCKET_IN_USE\x10U\x12#\n" +
+	"\x1fERROR_REASON_NO_DEFAULT_BINDING\x10V\x12!\n" +
+	"\x1dERROR_REASON_FEATURE_DISABLED\x10W\x12(\n" +
+	"$ERROR_REASON_STORAGE_MIGRATION_STATE\x10X\x12*\n" +
+	"&ERROR_REASON_OPERATION_NOT_CANCELLABLE\x10Y\x12&\n" +
+	"\"ERROR_REASON_SUBSCRIPTION_DISABLED\x10Z\x12%\n" +
+	"!ERROR_REASON_TEST_DELIVERY_FAILED\x10[\x12)\n" +
+	"%ERROR_REASON_BISCUIT_COPY_NOT_ALLOWED\x10\\\x12$\n" +
+	" ERROR_REASON_BISCUIT_UNAVAILABLE\x10]\x12&\n" +
+	"\"ERROR_REASON_REFRESH_TOKEN_ROTATED\x10^\x12$\n" +
+	" ERROR_REASON_OBJECT_NOT_UPLOADED\x10_BNZLgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1;paladincommonv1b\x06proto3"
 
 var (
 	file_paladin_common_v1_error_reason_proto_rawDescOnce sync.Once

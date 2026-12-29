@@ -22,7 +22,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowPathIcon,
   BanknotesIcon,
   CheckCircleIcon,
   ExclamationTriangleIcon,
@@ -30,6 +29,7 @@ import {
 import { ConnectError, Code } from "@connectrpc/connect";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { Card, CardTitle, CardHeader, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -280,15 +280,7 @@ export default function TenantBudgetPage() {
             once the cap is reached.
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={refresh}
-          disabled={loading}
-        >
-          <ArrowPathIcon className={cn("size-4", loading && "animate-spin")} />
-          Refresh
-        </Button>
+        <RefreshButton onClick={refresh} busy={loading} />
       </div>
 
       {/* Snapshot */}

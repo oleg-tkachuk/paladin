@@ -2,12 +2,12 @@
 
 import { useMemo, useState } from "react";
 import {
-  ArrowPathIcon,
   ClipboardDocumentIcon,
   ExclamationTriangleIcon,
   LockClosedIcon,
 } from "@heroicons/react/24/outline";
 
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useNotification } from "@/components/ui/Notification";
 import { Button } from "@/components/ui/button";
@@ -125,17 +125,7 @@ export default function ConfigPage() {
         showDefaultActions={false}
         actions={
           <>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void refresh()}
-              disabled={loading}
-            >
-              <ArrowPathIcon
-                className={cn("size-4", loading && "animate-spin")}
-              />
-              Refresh
-            </Button>
+            <RefreshButton onClick={() => void refresh()} busy={loading} />
             <Button
               variant="outline"
               size="sm"

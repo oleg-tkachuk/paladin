@@ -183,7 +183,7 @@ export const ObjectTableRow = React.memo(function ObjectTableRow({
           <span
             className={cn(
               T.code,
-              "inline-flex items-center rounded-md bg-chart-2/15 text-chart-2 ring-1 ring-chart-2/30 px-2 py-0.5",
+              "inline-flex items-center rounded-md bg-muted text-foreground ring-1 ring-border px-2 py-0.5",
             )}
           >
             {obj.collection || "—"}
@@ -275,11 +275,10 @@ export const ObjectTableRow = React.memo(function ObjectTableRow({
                         key={k}
                         className={cn(
                           T.codeSmall,
-                          "inline-flex items-center gap-1 rounded-md bg-chart-5/15 text-chart-5 ring-1 ring-chart-5/30 px-1.5 py-0.5",
+                          "inline-flex items-center gap-1 rounded-md bg-muted text-foreground ring-1 ring-border px-1.5 py-0.5",
                         )}
                       >
-                        <span className="opacity-80">{k}</span>
-                        <span className="opacity-50">:</span>
+                        <span className="text-muted-foreground">{k}:</span>
                         <span>{String(v)}</span>
                       </span>
                     ))}

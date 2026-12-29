@@ -7,6 +7,7 @@ import { AdjustmentsHorizontalIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -28,7 +29,14 @@ const DENSITY_LABEL: Record<Density, string> = {
   compact: "Compact",
 };
 
-export function TablePrefsMenu() {
+/** The columns a list can hide, for the menu to offer. */
+export interface ColumnChoices {
+  options: readonly { id: string; label: string }[];
+  visible: ReadonlySet<string>;
+  onToggle: (id: string) => void;
+}
+
+export function TablePrefsMenu({ columns }: { columns?: ColumnChoices }) {
   const scope = useTableScope();
   if (!scope) return null;
   const { prefs, sort } = scope;
@@ -74,6 +82,23 @@ export function TablePrefsMenu() {
             ? `Clear (${prefs.sort.column}, ${prefs.sort.direction})`
             : "No default sort"}
         </DropdownMenuItem>
+        {columns && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>Columns</DropdownMenuLabel>
+            {columns.options.map((c) => (
+              <DropdownMenuCheckboxItem
+                key={c.id}
+                checked={columns.visible.has(c.id)}
+                // Stays open: several are often hidden at once.
+                onSelect={(e) => e.preventDefault()}
+                onCheckedChange={() => columns.onToggle(c.id)}
+              >
+                {c.label}
+              </DropdownMenuCheckboxItem>
+            ))}
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

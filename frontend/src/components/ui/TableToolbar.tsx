@@ -14,7 +14,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { TablePrefsMenu } from "@/components/ui/TablePrefsMenu";
+import {
+  TablePrefsMenu,
+  type ColumnChoices,
+} from "@/components/ui/TablePrefsMenu";
 import { FacetFilter } from "@/components/ui/FacetFilter";
 import { ExportCsvButton } from "@/components/ui/ExportCsvButton";
 import type { CsvExport } from "@/lib/table/csv";
@@ -90,6 +93,8 @@ interface TableToolbarProps<V extends string> {
    * after the search and the facets, in the sort. Omitted, no export shows.
    */
   csv?: CsvExport;
+  /** The columns the list can hide, offered in its settings menu. */
+  columns?: ColumnChoices;
   /** The page's actions on the list, set at the end of the bar. */
   actions?: React.ReactNode;
   className?: string;
@@ -106,6 +111,7 @@ export function TableToolbar<V extends string>({
   count,
   children,
   csv,
+  columns,
   actions,
   className,
 }: TableToolbarProps<V>) {
@@ -180,7 +186,7 @@ export function TableToolbar<V extends string>({
       ) : null}
       <div className="ml-auto flex items-center gap-2">
         {/* The table's own menu, when the list is in a TableScope. */}
-        <TablePrefsMenu />
+        <TablePrefsMenu columns={columns} />
         {csv ? <ExportCsvButton csv={csv} /> : null}
         {actions}
       </div>

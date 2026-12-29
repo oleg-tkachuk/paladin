@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -12,9 +12,10 @@ vi.mock("@/hooks/useResourceLinks", () => ({
     isPinned: () => false,
   }),
 }));
+const nav = vi.hoisted(() => ({ path: "/" }));
 vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
-  usePathname: () => "/",
+  usePathname: () => nav.path,
   useRouter: () => ({ push: vi.fn() }),
 }));
 const TENANT_ID = "01a0f4a9-7600-77a9-862e-11ea31d523ca";
@@ -43,7 +44,7 @@ vi.mock("@/components/layout/BuildVersion", () => ({
 }));
 
 import { TooltipProvider } from "@/components/ui/Tooltip";
-import { SESSION_TENANT_GROUP, Sidebar } from "./Sidebar";
+import { ACCOUNT_GROUP, SESSION_TENANT_GROUP, Sidebar } from "./Sidebar";
 import { SIDEBAR_COLLAPSED_ATTR } from "./sidebarWidth";
 
 // A bar fixed to the viewport clears the sidebar by reading this attribute
@@ -70,15 +71,39 @@ describe("Sidebar collapse", () => {
     expect(aside).not.toHaveAttribute(SIDEBAR_COLLAPSED_ATTR);
   });
 
+  it("stays collapsed when the page is loaded again", async () => {
+    const shown = () =>
+      render(
+        <TooltipProvider>
+          <Sidebar isOpen={false} onClose={vi.fn()} />
+        </TooltipProvider>,
+      );
+    const first = shown();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Collapse sidebar" }),
+    );
+    first.unmount();
+
+    const again = shown();
+    expect(again.container.querySelector("aside")).toHaveAttribute(
+      SIDEBAR_COLLAPSED_ATTR,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Expand sidebar" }),
+    );
+  });
+
   // The group's heading is the short label every group has; the tenant is
   // named on its own line, cut to the sidebar's width, its id on hover.
-  it("names the session tenant under its group's heading", () => {
+  it("names the session tenant under its group's heading", async () => {
     render(
       <TooltipProvider>
         <Sidebar isOpen={false} onClose={vi.fn()} />
       </TooltipProvider>,
     );
-    expect(screen.getByText(SESSION_TENANT_GROUP)).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: SESSION_TENANT_GROUP }),
+    );
     const name = screen.getByTestId("session-tenant-name");
     expect(name).toHaveTextContent(TENANT_NAME);
     expect(name).toHaveAttribute("title", TENANT_ID);
@@ -86,9 +111,68 @@ describe("Sidebar collapse", () => {
   });
 });
 
+// Twenty-eight rows ran past the fold; the groups an operator seldom opens
+// start closed, and each reader's choice is kept.
+describe("Sidebar groups", () => {
+  const shown = () =>
+    render(
+      <TooltipProvider>
+        <Sidebar isOpen={false} onClose={vi.fn()} />
+      </TooltipProvider>,
+    );
+  beforeEach(() => {
+    localStorage.clear();
+    nav.path = "/";
+  });
+
+  it("opens the platform's groups and closes the rest", () => {
+    shown();
+    expect(screen.getByRole("link", { name: "Tenants" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Health Status" }),
+    ).toBeInTheDocument();
+    for (const name of ["MCP", ACCOUNT_GROUP, SESSION_TENANT_GROUP]) {
+      expect(screen.getByRole("button", { name })).toHaveAttribute(
+        "aria-expanded",
+        "false",
+      );
+    }
+    expect(screen.queryByRole("link", { name: "Tools" })).toBeNull();
+  });
+
+  it("remembers a group opened or closed", async () => {
+    const first = shown();
+    await userEvent.click(screen.getByRole("button", { name: "MCP" }));
+    await userEvent.click(screen.getByRole("button", { name: "System" }));
+    first.unmount();
+    shown();
+    expect(screen.getByRole("link", { name: "Tools" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Audit Logs" })).toBeNull();
+  });
+
+  it("keeps the page on screen in a closed group", () => {
+    nav.path = "/mcp/tools";
+    shown();
+    expect(screen.getByRole("link", { name: "Tools" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.queryByRole("link", { name: "Connect" })).toBeNull();
+  });
+
+  it("shows every row on the icon rail, which has no headings", async () => {
+    shown();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Collapse sidebar" }),
+    );
+    expect(document.querySelector('a[href="/mcp/tools"]')).not.toBeNull();
+  });
+});
+
 // The g-jump that lands on a row is named beside it, from the same table the
 // handler serves (lib/navShortcuts), so the hint cannot name another place.
 describe("Sidebar shortcut hints", () => {
+  beforeEach(() => localStorage.clear());
   const caps = (name: string) =>
     [...screen.getByRole("link", { name }).querySelectorAll("kbd")].map(
       (k) => k.textContent,

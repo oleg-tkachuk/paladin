@@ -17,6 +17,8 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/metrics"
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
+	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 )
 
 // Object Lock (ADR-0013): write-once-read-many retention on an object
@@ -151,7 +153,7 @@ func (h *LockHandler) SetRetention(ctx context.Context, in SetRetentionInput) (_
 		return ObjectLock{}, err
 	}
 	if !res.meta.ObjectLockEnabled {
-		return ObjectLock{}, connect.NewError(connect.CodeFailedPrecondition, ErrObjectLockNotEnabled.Error()).WithCause(ErrObjectLockNotEnabled)
+		return ObjectLock{}, rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, ErrObjectLockNotEnabled.Error()), commonv1.ErrorReason_ERROR_REASON_OBJECT_LOCK_NOT_ENABLED).WithCause(ErrObjectLockNotEnabled)
 	}
 
 	// The bypass flag is a request to weaken a control, so it is gated on a
@@ -192,7 +194,7 @@ func (h *LockHandler) writeRetention(ctx context.Context, res resolved, in SetRe
 	})
 	if errors.Is(err, ErrRetentionWeakened) {
 		metrics.RecordObjectLock(ctx, lockMetricRetention, in.Mode, lockOutcomeRefusedWeakening)
-		return ObjectLock{}, connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
+		return ObjectLock{}, rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, err.Error()), commonv1.ErrorReason_ERROR_REASON_RETENTION_WEAKENED).WithCause(err)
 	}
 	if err != nil {
 		metrics.RecordObjectLock(ctx, lockMetricRetention, in.Mode, lockOutcomeError)
@@ -225,7 +227,7 @@ func (h *LockHandler) SetLegalHold(ctx context.Context, collection, objectID str
 	// setting was turned off afterwards must still be releasable, or the hold
 	// outlives every way of lifting it.
 	if hold && !res.meta.ObjectLockEnabled {
-		return ObjectLock{}, connect.NewError(connect.CodeFailedPrecondition, ErrObjectLockNotEnabled.Error()).WithCause(ErrObjectLockNotEnabled)
+		return ObjectLock{}, rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, ErrObjectLockNotEnabled.Error()), commonv1.ErrorReason_ERROR_REASON_OBJECT_LOCK_NOT_ENABLED).WithCause(ErrObjectLockNotEnabled)
 	}
 
 	lock, err := h.locks.SetLegalHold(ctx, res.tenantID, res.versionID, hold)
@@ -332,7 +334,7 @@ func (h *LockHandler) lockedVersion(ctx context.Context, objectID uuid.UUID) (uu
 		return uuid.Nil(), connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
 	if versionID == uuid.Nil() {
-		return uuid.Nil(), connect.NewError(connect.CodeFailedPrecondition, ErrNoCurrentVersion.Error()).WithCause(ErrNoCurrentVersion)
+		return uuid.Nil(), rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, ErrNoCurrentVersion.Error()), commonv1.ErrorReason_ERROR_REASON_OBJECT_VERSION_STATE).WithCause(ErrNoCurrentVersion)
 	}
 	return versionID, nil
 }

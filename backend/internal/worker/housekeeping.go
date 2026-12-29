@@ -16,6 +16,7 @@ package worker
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"go.uber.org/zap"
@@ -269,6 +270,7 @@ type IdempotencyKeyPurger struct {
 // IdempotencyPurgerRepo is the narrow seam over the sqlc query.
 type IdempotencyPurgerRepo interface {
 	PurgeExpiredIdempotencyKeys(ctx context.Context) (int64, error)
+	PurgeExpiredIdempotencyReservations(ctx context.Context) (int64, error)
 }
 
 func (p *IdempotencyKeyPurger) Run(ctx context.Context) error {
@@ -294,6 +296,11 @@ func (p *IdempotencyKeyPurger) Run(ctx context.Context) error {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
+		}
+		// Only what replicas that died left behind, so no batches.
+		if _, err := p.Purger.PurgeExpiredIdempotencyReservations(ctx); err != nil {
+			p.log().Warn("failed to purge idempotency reservations", zap.Error(err))
+			tickErr = errors.Join(tickErr, err)
 		}
 		return tickErr
 	})

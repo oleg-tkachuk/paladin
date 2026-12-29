@@ -29,7 +29,7 @@ func adminRequests() map[string]shimtest.Requests {
 		"Audit": {
 			"ListAuditLog":     &pb.ListAuditLogRequest{TenantId: tenantID},
 			"GetAuditLogEntry": &pb.GetAuditLogEntryRequest{EntryId: id},
-			"ExportAuditLog":   &pb.ExportAuditLogRequest{Destination: "s3://bucket/prefix"},
+			"ExportAuditLog":   &pb.ExportAuditLogRequest{Filter: "is_error"},
 		},
 		"Backend": {
 			"CreateBackend":         &pb.CreateBackendRequest{BackendId: "primary", Backend: &pb.StorageBackend{Provider: "s3", Endpoint: "https://s3.example"}},

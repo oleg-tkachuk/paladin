@@ -22,6 +22,7 @@ import (
 	celpkg "github.com/oleg-tkachuk/paladin/backend/internal/filter/cel"
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 )
 
 // State mirrors the operation_state SQL enum.
@@ -229,7 +230,7 @@ func (h *Handler) CancelOperation(ctx context.Context, opID uuid.UUID) error {
 	case errors.Is(err, ErrOperationNotFound):
 		return rpcerr.New(connect.CodeNotFound, fmt.Errorf("operation not found: %w", err))
 	case errors.Is(err, ErrNotCancellable):
-		return rpcerr.New(connect.CodeFailedPrecondition, fmt.Errorf("operation not cancellable: %w", err))
+		return rpcerr.WithReason(rpcerr.New(connect.CodeFailedPrecondition, fmt.Errorf("operation not cancellable: %w", err)), commonv1.ErrorReason_ERROR_REASON_OPERATION_NOT_CANCELLABLE)
 	case err != nil:
 		return h.internal("cancel", tenantID, err)
 	}

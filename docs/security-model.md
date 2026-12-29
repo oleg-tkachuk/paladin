@@ -62,7 +62,8 @@ closed with a pointer here.
   `debug_redact` in the protos. They are cleared before a request is written
   to the audit log, before a response is stored for idempotent replay, and a
   repeated idempotency key for a credential-bearing response is answered with
-  `AlreadyExists` rather than replayed. Broker URLs are logged with their
+  `AlreadyExists` rather than replayed. A signed download or part URL is not
+  stored for replay at all. Broker URLs are logged with their
   password masked. A credential that still reaches storage or a log is in
   scope.
 - **MCP write access.** The MCP bridge has no transport-level read-only

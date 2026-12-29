@@ -33,7 +33,7 @@ import {
 } from "@/components/features/objects/columns";
 import type { Object$ } from "@/gen/paladin/data/v1/types_pb";
 
-import { SortableHead, StaticHead } from "@/components/ui/SortHeader";
+import { SortableHead } from "@/components/ui/SortHeader";
 import { OBJECT_ORDER } from "@/lib/objectOrder";
 import type { SortState } from "./_view";
 import { folderName } from "@/lib/objectFolders";
@@ -143,9 +143,9 @@ export function ObjectsTable({
             )}
             {/* Tags are a map, so there is no one value to sort them by. */}
             {visibleColumns.has("object_tag") && (
-              <StaticHead className={OBJECT_COLUMN_CLASS.object_tag}>
+              <TableHead className={OBJECT_COLUMN_CLASS.object_tag}>
                 {OBJECT_COLUMNS.object_tag.header}
-              </StaticHead>
+              </TableHead>
             )}
             {visibleColumns.has("mime") && (
               <SortableHead
@@ -185,7 +185,7 @@ export function ObjectsTable({
                   <button
                     type="button"
                     onClick={onToggleRelativeTime}
-                    className="text-muted-foreground hover:text-foreground"
+                    className="inline-flex size-6 items-center justify-center text-muted-foreground hover:text-foreground"
                     title="Toggle timestamp format"
                   >
                     <ClockIcon className="size-3" />

@@ -166,7 +166,9 @@ vi.mock("@/components/features/objects/ObjectsFilterBar", async () => {
       savedViews,
       onApplyView,
       csv,
+      actions,
     }: {
+      actions?: React.ReactNode;
       csv?: import("@/lib/table/csv").CsvExport;
       onFilterChange: (patch: {
         search?: string;
@@ -181,6 +183,7 @@ vi.mock("@/components/features/objects/ObjectsFilterBar", async () => {
       (h.csv = csv),
       (
         <div>
+          {actions}
           {facets.map(({ id, ...facet }) => (
             <FacetFilter key={id} {...facet} />
           ))}
@@ -359,10 +362,12 @@ beforeEach(() => {
 });
 
 describe("CollectionObjectsPage", () => {
-  it("renders the Collection scope and the object count", () => {
+  it("counts the objects, and leaves the collection's name to the heading", () => {
     render(<CollectionObjectsPage />);
-    expect(screen.getAllByText("ok-1").length).toBeGreaterThan(0);
-    expect(screen.getByText("1 objects")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("navigation", { name: "Folder" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("1 object loaded")).toBeInTheDocument();
   });
 
   it("opens the copy dialog and copies on confirm", async () => {

@@ -21,8 +21,10 @@ import (
 	oauthpkg "github.com/oleg-tkachuk/paladin/backend/internal/auth/oauth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/config"
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
+	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 	adminv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1"
 	"github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1/paladinadminv1connect"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 )
 
 // resourcePrefix names a client in the audit log.
@@ -89,8 +91,8 @@ func (h *Handler) DeleteOAuthClient(ctx context.Context, req *adminv1.DeleteOAut
 	}
 	apiutil.StashResource(ctx, resourcePrefix+id)
 	if _, ok := h.seeded[id]; ok {
-		return nil, h.refused(ctx, id, connect.NewError(connect.CodeFailedPrecondition,
-			fmt.Sprintf("client %q is seeded by auth.oauth.seed_clients and would be registered again at the next boot; remove it from the configuration first", id)))
+		return nil, h.refused(ctx, id, rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition,
+			fmt.Sprintf("client %q is seeded by auth.oauth.seed_clients and would be registered again at the next boot; remove it from the configuration first", id)), commonv1.ErrorReason_ERROR_REASON_FAILED_PRECONDITION))
 	}
 	err := h.clients.DeleteClient(ctx, id)
 	gone := errors.Is(err, oauthpkg.ErrClientNotFound)

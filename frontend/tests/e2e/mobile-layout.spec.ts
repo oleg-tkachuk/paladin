@@ -45,12 +45,17 @@ test.describe("Phone-width layout", () => {
 
     for (const path of [
       "/",
+      tenantPath,
       `${tenantPath}/capabilities`,
       `${tenantPath}/collections/${encodeURIComponent(collection.collection)}/objects`,
     ]) {
       await gotoSettled(page, path);
       // Soft, so one run names every page that overflows, not just the first.
       expect.soft(await horizontalOverflow(page), path).toBeLessThanOrEqual(0);
+      // A resource page adds a pin to the bar, which pushed the menu off it.
+      await expect
+        .soft(page.getByRole("button", { name: "Open user menu" }), path)
+        .toBeInViewport({ ratio: 1 });
     }
   });
 

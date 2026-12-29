@@ -1,5 +1,6 @@
 "use client";
 
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { tenantDetailQuery } from "@/lib/queries/details";
 import { IntentTableRow } from "@/components/ui/IntentTableRow";
 import { usePageAction } from "@/context/ActionsContext";
@@ -16,7 +17,6 @@ import type { Facet } from "@/lib/table/facets";
 import { PAGE_TABLE } from "@/lib/table/urlState";
 import Link from "next/link";
 import {
-  ArrowPathIcon,
   ArrowRightIcon,
   BuildingOfficeIcon,
   EllipsisHorizontalIcon,
@@ -55,7 +55,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { T } from "@/lib/ui/typography";
-import { SortableHead, StaticHead } from "@/components/ui/SortHeader";
+import { SortableHead } from "@/components/ui/SortHeader";
 import { TableScope } from "@/components/ui/TableScope";
 import { NoticeIcon } from "@/components/ui/Notice";
 import { noticeFromLabels } from "@/lib/notice";
@@ -256,18 +256,12 @@ export default function TenantsPage() {
             }
             actions={
               <>
-                <Button
-                  variant="outline"
-                  size="icon"
+                <RefreshButton
                   onClick={() => {
                     void refetchTenants();
                   }}
-                  aria-label="Refresh"
-                >
-                  <ArrowPathIcon
-                    className={cn("size-4", loading && "animate-spin")}
-                  />
-                </Button>
+                  busy={loading}
+                />
               </>
             }
           />
@@ -289,15 +283,15 @@ export default function TenantsPage() {
                 current={sort}
                 onSort={handleSort}
               />
-              <StaticHead className="hidden @4xl:table-cell">
+              <TableHead className="hidden @4xl:table-cell">
                 {COLUMNS.bucket.header}
-              </StaticHead>
-              <StaticHead className="hidden @md:table-cell">
+              </TableHead>
+              <TableHead className="hidden @md:table-cell">
                 {COLUMNS.labels.header}
-              </StaticHead>
-              <StaticHead className="hidden @5xl:table-cell w-70">
+              </TableHead>
+              <TableHead className="hidden @5xl:table-cell w-70">
                 {COLUMNS.id.header}
-              </StaticHead>
+              </TableHead>
               <TableHead className="w-12 text-right">
                 <span className="sr-only">{COLUMNS.actions.header}</span>
               </TableHead>

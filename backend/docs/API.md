@@ -61,15 +61,18 @@ what idempotent means.
 Idempotency-Key: my-service-tenant-<tenant-id>
 ```
 
-The replay is cached per (tenant, method, key), together with a fingerprint
-of the request. The same key with the same request replays; the same key with
+The replay is cached per (tenant, method, caller, key), together with a
+fingerprint of the request. A key sent while its first call is still running
+is `Unavailable` with a `Retry-After`: retry, and get that call's response. The same key with the same request replays; the same key with
 a different request to that method is `InvalidArgument` — a key names one
 request, not a session. Failures are not memoized — a call that errored can be
 retried and succeed.
 
-Two exceptions to the replay (`backend/internal/middleware/idempotency_skip.go`):
+Three exceptions to the replay (`backend/internal/middleware/idempotency_skip.go`):
 `AuthService` `Login`, `RefreshToken`, `ExchangeAudience` and `SwitchTenant`
-are never memoized, whatever key is sent; and a repeated key on an RPC whose
+are never memoized, whatever key is sent; nor are `DownloadObject`,
+`PresignDownload` and `PresignPart`, which sign a new URL on every call and
+charge for it; and a repeated key on an RPC whose
 response carries a credential (`CapabilityService.Issue`/`Delegate`,
 `APITokenService.Create`, `UserService.ResetPassword`) answers
 `AlreadyExists` instead of replaying, because the credential was delivered

@@ -21,6 +21,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	"github.com/oleg-tkachuk/paladin/sdk/go/paladin"
 )
 
@@ -98,7 +99,7 @@ func (h *Handler) RestoreObjectVersion(ctx context.Context, name, resourceVersio
 		return nil, err
 	}
 	if !v.HasBytes() {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, msgVersionNoBytes)
+		return nil, rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, msgVersionNoBytes), commonv1.ErrorReason_ERROR_REASON_OBJECT_VERSION_STATE)
 	}
 	if err := h.versionBytesPresent(ctx, r.tenantID, r.parent, v.StorageKey); err != nil {
 		return nil, err
@@ -252,10 +253,10 @@ func (h *Handler) repointedVersion(ctx context.Context, r versionCall) (ObjectVe
 		return ObjectVersion{}, rpcerr.New(connect.CodeInternal, fmt.Errorf("read version %s: %w", r.versionID, err))
 	}
 	if r.parent.State != statemachine.StateAvailable {
-		return ObjectVersion{}, connect.NewError(connect.CodeFailedPrecondition, msgVersionTrashed)
+		return ObjectVersion{}, rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, msgVersionTrashed), commonv1.ErrorReason_ERROR_REASON_OBJECT_STATE)
 	}
 	if v.IsDeleteMarker {
-		return ObjectVersion{}, connect.NewError(connect.CodeFailedPrecondition, msgVersionIsMarker)
+		return ObjectVersion{}, rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, msgVersionIsMarker), commonv1.ErrorReason_ERROR_REASON_OBJECT_VERSION_STATE)
 	}
 	return v, nil
 }
@@ -274,7 +275,7 @@ func (h *Handler) versionBytesPresent(ctx context.Context, tenantID uuid.UUID, p
 	case err == nil:
 		return nil
 	case errors.Is(err, ErrStoredObjectNotFound):
-		return connect.NewError(connect.CodeFailedPrecondition, msgVersionBytesGone).WithCause(err)
+		return rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, msgVersionBytesGone), commonv1.ErrorReason_ERROR_REASON_OBJECT_BYTES_MISSING).WithCause(err)
 	default:
 		return connect.NewError(connect.CodeUnavailable, msgBytesUnchecked).WithCause(fmt.Errorf("check the version's bytes: %w", err))
 	}
@@ -295,7 +296,7 @@ func (h *Handler) versionLockRefusal(ctx context.Context, versionID uuid.UUID, b
 		return nil
 	}
 	if lock.Active(time.Now(), bypassGovernance) {
-		return connect.Errorf(connect.CodeFailedPrecondition, "cannot delete the version: %s", lock.Reason())
+		return rpcerr.WithReason(connect.Errorf(connect.CodeFailedPrecondition, "cannot delete the version: %s", lock.Reason()), commonv1.ErrorReason_ERROR_REASON_OBJECT_LOCKED)
 	}
 	return nil
 }
@@ -318,19 +319,19 @@ func repointError(err error) error {
 	case errors.As(err, &cerr):
 		return err
 	case errors.Is(err, statemachine.ErrConflict):
-		return connect.NewError(connect.CodeAborted, err.Error()).WithCause(err)
+		return rpcerr.WithReason(connect.NewError(connect.CodeAborted, err.Error()), commonv1.ErrorReason_ERROR_REASON_VERSION_CONFLICT).WithCause(err)
 	case errors.Is(err, statemachine.ErrNotFound), errors.Is(err, statemachine.ErrVersionNotFound):
 		return connect.NewError(connect.CodeNotFound, msgVersionNotOfObject).WithCause(err)
 	case errors.Is(err, statemachine.ErrObjectNotAvailable):
-		return connect.NewError(connect.CodeFailedPrecondition, msgVersionTrashed).WithCause(err)
+		return rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, msgVersionTrashed), commonv1.ErrorReason_ERROR_REASON_OBJECT_STATE).WithCause(err)
 	case errors.Is(err, statemachine.ErrVersionIsDeleteMarker):
-		return connect.NewError(connect.CodeFailedPrecondition, msgVersionIsMarker).WithCause(err)
+		return rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, msgVersionIsMarker), commonv1.ErrorReason_ERROR_REASON_OBJECT_VERSION_STATE).WithCause(err)
 	case errors.Is(err, statemachine.ErrVersionHasNoBytes):
-		return connect.NewError(connect.CodeFailedPrecondition, msgVersionNoBytes).WithCause(err)
+		return rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, msgVersionNoBytes), commonv1.ErrorReason_ERROR_REASON_OBJECT_VERSION_STATE).WithCause(err)
 	case errors.Is(err, statemachine.ErrLastVersionWithBytes):
-		return connect.NewError(connect.CodeFailedPrecondition, msgLastVersionBytes).WithCause(err)
+		return rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, msgLastVersionBytes), commonv1.ErrorReason_ERROR_REASON_OBJECT_VERSION_STATE).WithCause(err)
 	case errors.Is(err, statemachine.ErrVersionLocked):
-		return connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
+		return rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, err.Error()), commonv1.ErrorReason_ERROR_REASON_OBJECT_LOCKED).WithCause(err)
 	default:
 		return rpcerr.New(connect.CodeInternal, err)
 	}

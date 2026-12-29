@@ -159,6 +159,9 @@ export const NUMERIC_ATTR = "data-numeric";
 
 type Numeric = { numeric?: boolean };
 
+/** A column header's label, sortable or not, so every table's read alike. */
+export const HEAD_LABEL = "text-xs font-medium uppercase tracking-wider";
+
 function TableHead({
   className,
   numeric,
@@ -169,7 +172,8 @@ function TableHead({
       data-slot="table-head"
       {...(numeric ? { [NUMERIC_ATTR]: true } : {})}
       className={cn(
-        "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0",
+        HEAD_LABEL,
+        "h-10 px-2 text-left align-middle whitespace-nowrap text-muted-foreground [&:has([role=checkbox])]:pr-0",
         numeric && NUMERIC,
         className,
       )}

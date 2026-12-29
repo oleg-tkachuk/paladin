@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/Card";
-import { SortableHead, StaticHead } from "@/components/ui/SortHeader";
+import { SortableHead } from "@/components/ui/SortHeader";
 import { TableToolbar } from "@/components/ui/TableToolbar";
 import {
   SelectContent,
@@ -21,6 +21,7 @@ import {
   TableCell,
   TableHeader,
   TableRow,
+  TableHead,
 } from "@/components/ui/table";
 import type {
   MCPInspectResponse,
@@ -442,9 +443,9 @@ export function MCPTools({ inspect }: { inspect: MCPInspectResponse }) {
                 className="hidden @md:table-cell"
                 {...sortProps}
               />
-              <StaticHead className="hidden @2xl:table-cell">
+              <TableHead className="hidden @2xl:table-cell">
                 {columns.description.header}
-              </StaticHead>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -512,10 +513,10 @@ export function MCPProfiles({ inspect }: { inspect: MCPInspectResponse }) {
       <Table>
         <TableHeader>
           <TableRow>
-            <StaticHead>Profile</StaticHead>
-            <StaticHead>Source</StaticHead>
-            <StaticHead className="hidden @md:table-cell">Allows</StaticHead>
-            <StaticHead className="text-right">Tools visible</StaticHead>
+            <TableHead>Profile</TableHead>
+            <TableHead>Source</TableHead>
+            <TableHead className="hidden @md:table-cell">Allows</TableHead>
+            <TableHead className="text-right">Tools visible</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -605,11 +606,11 @@ export function MCPAlwaysDeny({ inspect }: { inspect: MCPInspectResponse }) {
       <Table>
         <TableHeader>
           <TableRow>
-            <StaticHead>Denied</StaticHead>
-            <StaticHead>Plane</StaticHead>
-            <StaticHead className="hidden @2xl:table-cell">
+            <TableHead>Denied</TableHead>
+            <TableHead>Plane</TableHead>
+            <TableHead className="hidden @2xl:table-cell">
               Why it matters
-            </StaticHead>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

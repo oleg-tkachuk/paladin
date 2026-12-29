@@ -45,7 +45,7 @@ import { BulkActionsToolbar } from "@/components/features/objects/BulkActionsToo
 import { SaveViewModal } from "@/components/features/objects/SaveViewModal";
 import { BulkEditModal } from "@/components/features/objects/BulkEditModal";
 
-import { Badge } from "@/components/ui/badge";
+import { formatCount } from "@/lib/format/locale";
 
 import { useCollection } from "../collection-context";
 import {
@@ -754,52 +754,17 @@ function CollectionObjectsContent() {
           isProcessing={isBulkDeleting}
         />
 
-        {/* The collection is named in the row above (the collection
-          layout); this one line says where its objects are stored and
-          holds what acts on them, so the list starts right below. */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {collectionResource.bucket ? (
-            <span
-              className="min-w-0 truncate text-xs text-muted-foreground font-mono"
-              title={collectionResource.bucket}
-            >
-              → {collectionResource.bucket}
-            </span>
-          ) : (
-            <span />
-          )}
-          <div className="flex items-center gap-3">
-            <p className="text-xs text-muted-foreground">
-              Drop files on the list to upload them here.
-            </p>
-            <input
-              ref={fileInput}
-              type="file"
-              multiple
-              hidden
-              aria-label={`Files to upload to ${collection}`}
-              onChange={(e) => {
-                uploadFiles(Array.from(e.target.files ?? []));
-                e.target.value = "";
-              }}
-            />
-            <LiveToggle
-              state={liveState({ live })}
-              onToggle={() => setLive((v) => !v)}
-              intervalMs={OBJECTS_LIVE_POLL_MS}
-            />
-            <Button
-              size="sm"
-              onClick={() => fileInput.current?.click()}
-              disabled={!!changesBlocked}
-              title={changesBlocked ?? undefined}
-            >
-              <ArrowUpTrayIcon className="size-4" />
-              Upload
-            </Button>
-          </div>
-        </div>
-
+        <input
+          ref={fileInput}
+          type="file"
+          multiple
+          hidden
+          aria-label={`Files to upload to ${collection}`}
+          onChange={(e) => {
+            uploadFiles(Array.from(e.target.files ?? []));
+            e.target.value = "";
+          }}
+        />
         <UploadQueue queue={queue} onClear={clearQueue} />
 
         <div {...dropProps} data-drop-zone className="relative space-y-4">
@@ -849,13 +814,34 @@ function CollectionObjectsContent() {
               // request; the folders beside the objects are not rows.
               view: (rows) => rows,
             })}
+            actions={
+              <>
+                <LiveToggle
+                  state={liveState({ live })}
+                  onToggle={() => setLive((v) => !v)}
+                  intervalMs={OBJECTS_LIVE_POLL_MS}
+                />
+                <Button
+                  size="sm"
+                  onClick={() => fileInput.current?.click()}
+                  disabled={!!changesBlocked}
+                  title={changesBlocked ?? undefined}
+                >
+                  <ArrowUpTrayIcon className="size-4" />
+                  Upload
+                </Button>
+              </>
+            }
           />
 
-          <FolderTrail
-            collection={collection}
-            prefix={prefix}
-            onOpen={handlePrefixChange}
-          />
+          {/* At the root it would only repeat the page's heading. */}
+          {prefix ? (
+            <FolderTrail
+              collection={collection}
+              prefix={prefix}
+              onOpen={handlePrefixChange}
+            />
+          ) : null}
           <ObjectsTable
             folders={
               delimiter
@@ -929,10 +915,22 @@ function CollectionObjectsContent() {
           />
         </div>
 
-        <div className="flex justify-center pb-4">
-          <Badge variant="secondary" className="font-mono tabular-nums">
-            {objects.length} objects
-          </Badge>
+        {/* Where the objects are stored, and the other way to add one: said
+            below the list, which starts as high on the page as it can. */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pb-4 text-xs text-muted-foreground">
+          <span className="tabular-nums">
+            {formatCount(objects.length)}{" "}
+            {objects.length === 1 ? "object" : "objects"} loaded
+          </span>
+          <span>Drop files on the list to upload them here.</span>
+          {collectionResource.bucket ? (
+            <span
+              className="ml-auto min-w-0 truncate font-mono"
+              title={collectionResource.bucket}
+            >
+              {collectionResource.bucket}
+            </span>
+          ) : null}
         </div>
 
         <BulkCopyDialog

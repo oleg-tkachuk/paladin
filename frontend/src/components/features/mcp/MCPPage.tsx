@@ -1,16 +1,14 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowPathIcon } from "@heroicons/react/24/outline";
 
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/Card";
 import { ListLoadError } from "@/components/ui/ListLoadError";
 import { Skeleton } from "@/components/ui/Skeleton";
 import type { MCPInspectResponse } from "@/gen/paladin/admin/v1/mcp_inspect_service_pb";
 import { mcpInspectClient } from "@/lib/connect/client";
-import { cn } from "@/lib/utils";
 import { errorMessage } from "@/hooks/errorContract";
 
 /** The query every MCP page reads its configuration from. */
@@ -60,19 +58,7 @@ export function MCPPage({
         title={title}
         description={description}
         showDefaultActions={false}
-        actions={
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={refresh}
-            disabled={query.isFetching}
-          >
-            <ArrowPathIcon
-              className={cn("size-4", query.isFetching && "animate-spin")}
-            />
-            Refresh
-          </Button>
-        }
+        actions={<RefreshButton onClick={refresh} busy={query.isFetching} />}
       />
       {before?.(inspect)}
       {query.isPending ? (

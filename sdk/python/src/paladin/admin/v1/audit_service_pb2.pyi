@@ -1,5 +1,7 @@
+import datetime
+
 from buf.validate import validate_pb2 as _validate_pb2
-from paladin.admin.v1 import operation_service_pb2 as _operation_service_pb2
+from google.protobuf import timestamp_pb2 as _timestamp_pb2
 from paladin.admin.v1 import types_pb2 as _types_pb2
 from paladin.common.v1 import facet_pb2 as _facet_pb2
 from paladin.common.v1 import pagination_pb2 as _pagination_pb2
@@ -66,9 +68,17 @@ class GetAuditLogEntryRequest(_message.Message):
     def __init__(self, entry_id: _Optional[str] = ...) -> None: ...
 
 class ExportAuditLogRequest(_message.Message):
-    __slots__ = ("filter", "destination")
+    __slots__ = ("filter",)
     FILTER_FIELD_NUMBER: _ClassVar[int]
-    DESTINATION_FIELD_NUMBER: _ClassVar[int]
     filter: str
-    destination: str
-    def __init__(self, filter: _Optional[str] = ..., destination: _Optional[str] = ...) -> None: ...
+    def __init__(self, filter: _Optional[str] = ...) -> None: ...
+
+class ExportAuditLogResponse(_message.Message):
+    __slots__ = ("generated_at", "truncated", "entries")
+    GENERATED_AT_FIELD_NUMBER: _ClassVar[int]
+    TRUNCATED_FIELD_NUMBER: _ClassVar[int]
+    ENTRIES_FIELD_NUMBER: _ClassVar[int]
+    generated_at: _timestamp_pb2.Timestamp
+    truncated: bool
+    entries: _containers.RepeatedCompositeFieldContainer[_types_pb2.AuditLogEntry]
+    def __init__(self, generated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., truncated: _Optional[bool] = ..., entries: _Optional[_Iterable[_Union[_types_pb2.AuditLogEntry, _Mapping]]] = ...) -> None: ...

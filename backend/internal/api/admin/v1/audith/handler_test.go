@@ -100,12 +100,9 @@ func TestExportAuditLogPaginatesAndProjects(t *testing.T) {
 		},
 	}
 	h := NewHandler(repo, allowAuthorizer{})
-	res, err := h.ExportAuditLog(ctxWithPlatformAdmin(t), "", "")
+	res, err := h.ExportAuditLog(ctxWithPlatformAdmin(t), "")
 	if err != nil {
 		t.Fatalf("export: %v", err)
-	}
-	if res.RowCount != 3 {
-		t.Errorf("row_count: got %d want 3", res.RowCount)
 	}
 	if res.Truncated {
 		t.Error("should not be truncated under cap")
@@ -113,9 +110,8 @@ func TestExportAuditLogPaginatesAndProjects(t *testing.T) {
 	if len(res.Entries) != 3 {
 		t.Fatalf("entries len: got %d want 3", len(res.Entries))
 	}
-	// The request must round-trip as raw JSON, not double-encoded.
-	if string(res.Entries[0].Request) != `{"display_name":"new"}` {
-		t.Errorf("request raw: got %q", string(res.Entries[0].Request))
+	if string(res.Entries[0].RequestJSON) != `{"display_name":"new"}` {
+		t.Errorf("request raw: got %q", string(res.Entries[0].RequestJSON))
 	}
 }
 
@@ -129,15 +125,43 @@ func TestExportAuditLogTruncatesAtCap(t *testing.T) {
 	}
 	repo := &fakeAuditRepo{pages: [][]admindomain.AuditEntry{bulk}}
 	h := NewHandler(repo, allowAuthorizer{})
-	res, err := h.ExportAuditLog(ctxWithPlatformAdmin(t), "", "")
+	res, err := h.ExportAuditLog(ctxWithPlatformAdmin(t), "")
 	if err != nil {
 		t.Fatalf("export: %v", err)
 	}
 	if !res.Truncated {
 		t.Error("expected Truncated=true at cap")
 	}
-	if res.RowCount != exportRowCap {
-		t.Errorf("row_count: got %d want %d", res.RowCount, exportRowCap)
+	if len(res.Entries) != exportRowCap {
+		t.Errorf("entries: got %d want %d", len(res.Entries), exportRowCap)
+	}
+}
+
+// Exactly the cap is the whole log, not a truncated one.
+func TestExportAuditLogAtTheCapIsWhole(t *testing.T) {
+	bulk := make([]admindomain.AuditEntry, exportRowCap)
+	h := NewHandler(&fakeAuditRepo{pages: [][]admindomain.AuditEntry{bulk}}, allowAuthorizer{})
+	res, err := h.ExportAuditLog(ctxWithPlatformAdmin(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Truncated || len(res.Entries) != exportRowCap {
+		t.Errorf("%d entries, truncated %v; want all %d", len(res.Entries), res.Truncated, exportRowCap)
+	}
+}
+
+// A few entries with large requests would pass the planes' response limit long
+// before exportRowCap.
+func TestExportAuditLogTruncatesAtTheByteCap(t *testing.T) {
+	big := mkEntry(time.Unix(1_700_000_000, 0))
+	big.RequestJSON = make([]byte, exportByteCap/2-exportEntryOverhead)
+	h := NewHandler(&fakeAuditRepo{pages: [][]admindomain.AuditEntry{{big, big, big}}}, allowAuthorizer{})
+	res, err := h.ExportAuditLog(ctxWithPlatformAdmin(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Truncated || len(res.Entries) != 2 {
+		t.Errorf("%d entries, truncated %v; want 2, truncated", len(res.Entries), res.Truncated)
 	}
 }
 
@@ -265,12 +289,9 @@ func TestExportAuditLogAppliesCELFilter(t *testing.T) {
 	h := NewHandler(repo, allowAuthorizer{})
 
 	res, err := h.ExportAuditLog(ctxWithPlatformAdmin(t),
-		`action.endsWith("DeleteBucket")`, "")
+		`action.endsWith("DeleteBucket")`)
 	if err != nil {
 		t.Fatalf("export: %v", err)
-	}
-	if res.RowCount != 1 {
-		t.Errorf("row_count: got %d want 1", res.RowCount)
 	}
 	if len(res.Entries) != 1 || res.Entries[0].Action != b.Action {
 		t.Errorf("expected only DeleteBucket entry; got %+v", res.Entries)

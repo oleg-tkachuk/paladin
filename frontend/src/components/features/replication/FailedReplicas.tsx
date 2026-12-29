@@ -7,11 +7,9 @@
 // all of the bucket's, due now.
 import { useState } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowPathIcon,
-  ExclamationTriangleIcon,
-} from "@heroicons/react/24/outline";
+import { ExclamationTriangleIcon } from "@heroicons/react/24/outline";
 
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
@@ -101,16 +99,11 @@ export function FailedReplicas({
             </p>
           </div>
           <div className="flex shrink-0 gap-2">
-            <Button
-              variant="outline"
-              size="icon"
+            <RefreshButton
               onClick={() => void query.refetch()}
-              aria-label="Refresh failed replicas"
-            >
-              <ArrowPathIcon
-                className={query.isFetching ? "size-4 animate-spin" : "size-4"}
-              />
-            </Button>
+              busy={query.isFetching}
+              label="Refresh failed replicas"
+            />
             <Button
               variant="outline"
               size="sm"

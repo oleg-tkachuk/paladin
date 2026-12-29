@@ -14,6 +14,8 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/clienttext"
 	celpkg "github.com/oleg-tkachuk/paladin/backend/internal/filter/cel"
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
+	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 )
 
 // Failed replicas (ADR-0050): a replica location whose last attempt failed
@@ -160,7 +162,7 @@ func (h *Handler) redriveGate(ctx context.Context, op, backendID, bucketName str
 	}
 	if !stored.Replication.Enabled || stored.Replication.DestinationBucket == "" {
 		return admindomain.Bucket{}, h.answer(op, backendID, bucketName,
-			connect.NewError(connect.CodeFailedPrecondition, errRedriveNotReplicating.Error()).WithCause(errRedriveNotReplicating))
+			rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, errRedriveNotReplicating.Error()), commonv1.ErrorReason_ERROR_REASON_FAILED_PRECONDITION).WithCause(errRedriveNotReplicating))
 	}
 	return stored, nil
 }

@@ -72,9 +72,10 @@ type AuditLogServiceClient interface {
 	// GetAuditLogEntry returns a single entry by id, including the full request
 	// context recorded at the time.
 	GetAuditLogEntry(context.Context, *v1.GetAuditLogEntryRequest) (*v1.AuditLogEntry, error)
-	// ExportAuditLog emits entries to a sink (S3 object, webhook batch).
-	// Returns an Operation whose response contains the export location.
-	ExportAuditLog(context.Context, *v1.ExportAuditLogRequest) (*v1.Operation, error)
+	// ExportAuditLog returns the matching entries in one answer, newest first,
+	// for a compliance snapshot: up to 10,000 of them, or 10 MiB, whichever comes
+	// first. ListAuditLog reads any number, page by page.
+	ExportAuditLog(context.Context, *v1.ExportAuditLogRequest) (*v1.ExportAuditLogResponse, error)
 }
 
 // NewAuditLogServiceClient constructs a client for the paladin.admin.v1.AuditLogService service.
@@ -92,9 +93,10 @@ type AuditLogServiceHandler interface {
 	// GetAuditLogEntry returns a single entry by id, including the full request
 	// context recorded at the time.
 	GetAuditLogEntry(context.Context, *v1.GetAuditLogEntryRequest) (*v1.AuditLogEntry, error)
-	// ExportAuditLog emits entries to a sink (S3 object, webhook batch).
-	// Returns an Operation whose response contains the export location.
-	ExportAuditLog(context.Context, *v1.ExportAuditLogRequest) (*v1.Operation, error)
+	// ExportAuditLog returns the matching entries in one answer, newest first,
+	// for a compliance snapshot: up to 10,000 of them, or 10 MiB, whichever comes
+	// first. ListAuditLog reads any number, page by page.
+	ExportAuditLog(context.Context, *v1.ExportAuditLogRequest) (*v1.ExportAuditLogResponse, error)
 }
 
 // RegisterAuditLogServiceHandler registers svc as the paladin.admin.v1.AuditLogService
@@ -119,7 +121,7 @@ func (UnimplementedAuditLogServiceHandler) GetAuditLogEntry(context.Context, *v1
 	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.AuditLogService.GetAuditLogEntry is not implemented")
 }
 
-func (UnimplementedAuditLogServiceHandler) ExportAuditLog(context.Context, *v1.ExportAuditLogRequest) (*v1.Operation, error) {
+func (UnimplementedAuditLogServiceHandler) ExportAuditLog(context.Context, *v1.ExportAuditLogRequest) (*v1.ExportAuditLogResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "paladin.admin.v1.AuditLogService.ExportAuditLog is not implemented")
 }
 
@@ -143,8 +145,8 @@ func (c *auditLogServiceClient) GetAuditLogEntry(ctx context.Context, req *v1.Ge
 	return &res, nil
 }
 
-func (c *auditLogServiceClient) ExportAuditLog(ctx context.Context, req *v1.ExportAuditLogRequest) (*v1.Operation, error) {
-	var res v1.Operation
+func (c *auditLogServiceClient) ExportAuditLog(ctx context.Context, req *v1.ExportAuditLogRequest) (*v1.ExportAuditLogResponse, error) {
+	var res v1.ExportAuditLogResponse
 	if err := c.client.CallUnary(ctx, auditLogServiceExportAuditLogSpec(), req, &res); err != nil {
 		return nil, err
 	}

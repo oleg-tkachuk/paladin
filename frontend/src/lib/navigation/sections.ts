@@ -61,6 +61,19 @@ export function scopeFor(pathname: string): Scope {
   return { kind: "platform" };
 }
 
+/** What a page under a tenant's collection shows. */
+export type CollectionPage = "collection" | "object";
+
+/**
+ * Whether a page is a collection's, or one of its objects', or neither. Each
+ * is headed by its own name, with its own tabs, as a bucket's page is.
+ */
+export function collectionPageOf(pathname: string): CollectionPage | null {
+  const [root, , tab, name, page, object] = segmentsOf(pathname);
+  if (root !== TENANTS_ROOT || tab !== "collections" || !name) return null;
+  return page === "objects" && object ? "object" : "collection";
+}
+
 /**
  * The sidebar section that owns a page. A bucket lives under its backend's
  * URL but is a Buckets page; a backend is a Storage Backends page; a tenant's

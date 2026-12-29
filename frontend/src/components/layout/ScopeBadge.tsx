@@ -36,7 +36,7 @@ export function ScopeBadge() {
   return (
     <Badge
       variant="accent"
-      className="max-w-60 gap-1"
+      className="max-w-40 gap-1 sm:max-w-60"
       data-scope="tenant"
       title={tenant?.tenantId}
     >

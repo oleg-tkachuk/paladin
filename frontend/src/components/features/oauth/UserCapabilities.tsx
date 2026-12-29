@@ -16,7 +16,7 @@ import { EmptyTableRow } from "@/components/ui/EmptyState";
 import { LifecycleBadge } from "@/components/ui/LifecycleBadge";
 import { ListLoadError } from "@/components/ui/ListLoadError";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { SortableHead, StaticHead } from "@/components/ui/SortHeader";
+import { SortableHead } from "@/components/ui/SortHeader";
 import { TableToolbar } from "@/components/ui/TableToolbar";
 import {
   Table,
@@ -24,6 +24,7 @@ import {
   TableCell,
   TableHeader,
   TableRow,
+  TableHead,
 } from "@/components/ui/table";
 import { RelativeTime } from "@/components/RelativeTime";
 import type { UserCapability } from "@/gen/paladin/iam/v1/user_service_pb";
@@ -204,7 +205,7 @@ export function UserCapabilities({
                 column="application"
                 {...sortProps}
               />
-              <StaticHead>{TABLE.may.header}</StaticHead>
+              <TableHead>{TABLE.may.header}</TableHead>
               <SortableHead
                 label={TABLE.state.header}
                 column="state"
@@ -221,9 +222,9 @@ export function UserCapabilities({
                 column="expires"
                 {...sortProps}
               />
-              <StaticHead className="hidden @2xl:table-cell">
+              <TableHead className="hidden @2xl:table-cell">
                 {TABLE.grant.header}
-              </StaticHead>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

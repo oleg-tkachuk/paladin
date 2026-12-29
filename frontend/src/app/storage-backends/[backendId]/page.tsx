@@ -7,11 +7,11 @@
 // and files. This is the "physical layout" half of the IA — the
 // tenant-first half is at /tenants/[id]/.../objects.
 
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { CopyableId } from "@/components/ui/CopyableId";
 import React, { useMemo } from "react";
 import Link from "next/link";
 import {
-  ArrowPathIcon,
   CloudIcon,
   PlusIcon,
   ServerStackIcon,
@@ -212,16 +212,7 @@ export default function StorageBackendDetailPage() {
             {bucketsError ? "—" : bucketsHere.length}
           </span>
         </h2>
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={refetchBuckets}
-          aria-label="Refresh"
-        >
-          <ArrowPathIcon
-            className={cn("size-4", loadingBuckets && "animate-spin")}
-          />
-        </Button>
+        <RefreshButton onClick={refetchBuckets} busy={loadingBuckets} />
       </div>
 
       <TableToolbar

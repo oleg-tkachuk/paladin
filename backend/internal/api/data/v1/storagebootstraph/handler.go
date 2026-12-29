@@ -28,6 +28,8 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/apiutil"
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
+	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 )
 
 // BucketEnsurer idempotently ensures the physical Paladin bucket exists, reusing
@@ -104,13 +106,13 @@ func (h *Handler) checkBackend(ctx context.Context, tenantID uuid.UUID, backendI
 	switch enabled, err := h.backends.BackendEnabled(ctx, backendID); {
 	case errors.Is(err, admindomain.ErrNotFound):
 		h.log.Warn("tenant storage refused: unknown backend", fields...)
-		return connect.Errorf(connect.CodeFailedPrecondition, "unknown storage backend %q", backendID)
+		return rpcerr.WithReason(connect.Errorf(connect.CodeFailedPrecondition, "unknown storage backend %q", backendID), commonv1.ErrorReason_ERROR_REASON_BACKEND_NOT_FOUND)
 	case err != nil:
 		h.log.Error("tenant storage failed: backend lookup", append(fields, zap.Error(err))...)
 		return connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	case !enabled:
 		h.log.Warn("tenant storage refused: backend disabled", fields...)
-		return connect.Errorf(connect.CodeFailedPrecondition, "storage backend %q is disabled", backendID)
+		return rpcerr.WithReason(connect.Errorf(connect.CodeFailedPrecondition, "storage backend %q is disabled", backendID), commonv1.ErrorReason_ERROR_REASON_BACKEND_DISABLED)
 	}
 	return nil
 }

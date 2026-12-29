@@ -13,7 +13,10 @@ import { Breadcrumbs } from "./Breadcrumbs";
 import { ScopeBadge } from "./ScopeBadge";
 
 interface PageHeaderProps {
+  /** The page's name, set as its h1; a node brings an h1 of its own. */
   title: React.ReactNode;
+  /** Set beside the title, outside the heading: a help tip, a badge. */
+  titleAside?: React.ReactNode;
   description?: string;
   actions?: React.ReactNode;
   /**
@@ -38,6 +41,7 @@ interface PageHeaderProps {
  */
 export const PageHeader: React.FC<PageHeaderProps> = ({
   title,
+  titleAside,
   description,
   actions,
   showDefaultActions = false,
@@ -57,9 +61,12 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 flex-1 space-y-2">
           {typeof title === "string" ? (
-            <h1 className="truncate text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-              {title}
-            </h1>
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="truncate text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                {title}
+              </h1>
+              {titleAside}
+            </div>
           ) : (
             title
           )}

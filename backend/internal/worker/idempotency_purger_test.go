@@ -9,6 +9,13 @@ import (
 type fakeIdemPurger struct {
 	returns []int64 // successive rowcounts
 	calls   int
+	// reservations counts the sweeps of reservations.
+	reservations int
+}
+
+func (f *fakeIdemPurger) PurgeExpiredIdempotencyReservations(context.Context) (int64, error) {
+	f.reservations++
+	return 0, nil
 }
 
 func (f *fakeIdemPurger) PurgeExpiredIdempotencyKeys(_ context.Context) (int64, error) {
@@ -37,5 +44,8 @@ func TestIdempotencyPurgerDrainsInBatches(t *testing.T) {
 	_ = purger.Run(ctx)
 	if p.calls < 3 {
 		t.Errorf("expected at least 3 batched purge calls, got %d", p.calls)
+	}
+	if p.reservations == 0 {
+		t.Error("lapsed reservations were not swept")
 	}
 }

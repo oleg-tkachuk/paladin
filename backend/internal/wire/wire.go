@@ -96,7 +96,7 @@ type Repos struct {
 	// SetObjectTaint Unimplemented and the capability taint gate off.
 	ObjectTaint objecth.TaintRepository
 
-	// Idempotency is the per-(tenant, method, key) response cache used
+	// Idempotency is the per-(tenant, method, principal, key) response cache used
 	// by the Idempotency-Key gate (see internal/middleware/idempotency.go).
 	Idempotency middleware.IdempotencyStore
 }

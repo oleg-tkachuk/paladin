@@ -24,7 +24,7 @@ import {
   OBJECT_ORDER_FIELDS,
   type ObjectOrderField,
 } from "@/lib/objectOrder";
-import { SortableHead, StaticHead } from "@/components/ui/SortHeader";
+import { SortableHead } from "@/components/ui/SortHeader";
 import type { Object$ } from "@/gen/paladin/data/v1/types_pb";
 import { buildObjectFilter } from "@/lib/objectFilter";
 import { ObjectTagBadge } from "@/components/features/ObjectTagBadge";
@@ -314,9 +314,9 @@ export default function CollectionTrashPage() {
                 column={OBJECT_ORDER.key}
                 {...sortProps}
               />
-              <StaticHead className="hidden @md:table-cell">
+              <TableHead className="hidden @md:table-cell">
                 {TRASH_COLUMNS.tag.header}
-              </StaticHead>
+              </TableHead>
               <SortableHead
                 label={TRASH_COLUMNS.mime.header}
                 column={OBJECT_ORDER.contentType}

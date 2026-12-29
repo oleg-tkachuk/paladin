@@ -9,10 +9,12 @@
 //     those are is keyRequired (idempotency_required.go).
 //
 //  2. **Memoize / replay.** When the header IS present, the first
-//     request executes the handler normally, the serialized response
-//     is cached per (tenant, method, key) with a TTL, and any
-//     subsequent request with the same key returns the cached
-//     response without re-executing the handler. This collapses
+//     request reserves the key, executes the handler normally, and
+//     the serialized response is cached per (tenant, method,
+//     principal, key) with a TTL. Any subsequent request with the
+//     same key returns the cached response without re-executing the
+//     handler; one that arrives while the first is still running is
+//     answered Unavailable with a Retry-After. This collapses
 //     retries (network flake, client double-click) onto a single
 //     resource.
 //
@@ -35,6 +37,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/logger"
 	"go.uber.org/zap"
 
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	"github.com/oleg-tkachuk/paladin/sdk/go/paladin"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/unary"
@@ -45,6 +48,7 @@ import (
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/metrics"
+	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 )
 
 const idempotencyHeader = paladin.HeaderIdempotencyKey
@@ -58,19 +62,57 @@ type IdempotencyRecord struct {
 	RequestHash []byte
 }
 
-// IdempotencyStore persists and returns cached responses.
-type IdempotencyStore interface {
-	Get(ctx context.Context, tenantID uuid.UUID, method, key string) (rec IdempotencyRecord, found bool, err error)
-	Put(ctx context.Context, tenantID uuid.UUID, method, key string, rec IdempotencyRecord, expiresAt time.Time) error
+// IdempotencyKey names one memoised call.
+type IdempotencyKey struct {
+	TenantID uuid.UUID
+	Method   string
+	// Principal is the caller. A replay runs no handler and so no Cedar
+	// check, so a response is replayed only to the caller it was given to.
+	Principal string
+	Key       string
 }
+
+// IdempotencyStore persists and returns cached responses, and the
+// reservations of calls still running.
+type IdempotencyStore interface {
+	Get(ctx context.Context, k IdempotencyKey) (rec IdempotencyRecord, found bool, err error)
+	// Reserve takes k for holder until ttl passes, and reports false when
+	// another call holds it.
+	Reserve(ctx context.Context, k IdempotencyKey, holder uuid.UUID, ttl time.Duration) (bool, error)
+	// Release gives up holder's reservation of k, if it still has it.
+	Release(ctx context.Context, k IdempotencyKey, holder uuid.UUID) error
+	// Put keeps the response and releases holder's reservation as one write.
+	Put(ctx context.Context, k IdempotencyKey, holder uuid.UUID, rec IdempotencyRecord, expiresAt time.Time) error
+}
+
+// reservationTTL is how long a call may hold its key before a retry takes it
+// over, which is how long a replica that died holding one blocks the retry.
+// Longer than any plane's write_timeout, past which the call has no caller
+// left to answer.
+const reservationTTL = 2 * time.Minute
+
+// reservationRetryAfter is the Retry-After, in seconds, of a call whose key
+// another one holds.
+const reservationRetryAfter = "1"
+
+// idempotencyWriteTimeout bounds the write that keeps a response or releases
+// a key, which runs whether or not the caller is still there.
+const idempotencyWriteTimeout = 5 * time.Second
+
+// errKeyInUse answers a key whose first call has not finished. Unavailable,
+// which clients retry by themselves: the retry then gets the first call's
+// response.
+var errKeyInUse = rpcerr.WithReason(connect.NewError(connect.CodeUnavailable,
+	"idempotency: a call with this Idempotency-Key is still running; retry to get its response"),
+	commonv1.ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_IN_USE)
 
 // errKeyReused answers a key already used, within its TTL, for a different
 // request to the same method. Replaying would hand back a response to a
 // question the caller did not ask — another object's download URL, another
 // part's presigned PUT — and nothing downstream could tell.
-var errKeyReused = connect.NewError(connect.CodeInvalidArgument,
+var errKeyReused = rpcerr.WithReason(connect.NewError(connect.CodeInvalidArgument,
 	"idempotency: this Idempotency-Key was already used for a different request to this method; "+
-		"use a new key for a new request")
+		"use a new key for a new request"), commonv1.ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_REUSED)
 
 // requestFingerprint identifies a request's content: SHA-256 over its
 // deterministic protobuf encoding, so a JSON and a binary client sending the
@@ -129,11 +171,14 @@ func NewIdempotencyInterceptor(store IdempotencyStore, cfg IdempotencyConfig) co
 	if cfg.TTL == 0 {
 		cfg.TTL = 24 * time.Hour
 	}
-	skip := make(map[string]bool, len(cfg.SkipMethods)+len(CredentialMintingProcedures))
+	skip := make(map[string]bool, len(cfg.SkipMethods)+len(CredentialMintingProcedures)+len(presigningProcedures))
 	for p := range cfg.SkipMethods {
 		skip[p] = true
 	}
 	for p := range CredentialMintingProcedures {
+		skip[p] = true
+	}
+	for p := range presigningProcedures {
 		skip[p] = true
 	}
 	cfg.SkipMethods = skip
@@ -173,8 +218,8 @@ func idempotencyKey(headers *connect.Header, req proto.Message) (string, error) 
 	}
 	switch {
 	case header != "" && body != "" && header != body:
-		return "", connect.NewError(connect.CodeInvalidArgument,
-			"idempotency: Idempotency-Key header and idempotency_key field disagree")
+		return "", rpcerr.WithReason(connect.NewError(connect.CodeInvalidArgument,
+			"idempotency: Idempotency-Key header and idempotency_key field disagree"), commonv1.ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_MISMATCH)
 	case header != "":
 		return header, nil
 	default:
@@ -208,82 +253,141 @@ func (i *idempotencyInterceptor) wrap(next unary.Func) unary.Func {
 		}
 		if key == "" {
 			if i.cfg.RequireKey && requiresIdempotencyKey(method) {
-				return nil, connect.NewError(connect.CodeInvalidArgument,
-					"idempotency: missing Idempotency-Key header; repeating this call without one would do its work twice")
+				return nil, rpcerr.WithReason(connect.NewError(connect.CodeInvalidArgument,
+					"idempotency: missing Idempotency-Key header; repeating this call without one would do its work twice"), commonv1.ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_REQUIRED)
 			}
 			return next(ctx, spec, req)
 		}
-		// The tenant the request acts on: a platform admin's data-plane call
-		// names another one (ActOnNamedTenant), and keying it on the admin's
-		// own let one key collide across every tenant the admin worked in.
-		tenantID, err := auth.EffectiveTenant(ctx)
-		if err != nil {
+		k, ok := idempotencyKeyOf(ctx, method, key)
+		if !ok {
 			// Pre-auth or auth-failed: skip memoize, defer to next()
 			// which will surface the auth error to the caller.
 			return next(ctx, spec, req)
 		}
-
-		// Replay path: the cached response, decoded into the method's
-		// response type, answers without invoking the handler.
-		//
-		// Side-effecting handlers (CreateTenant) are still expected to guard
-		// their natural key with ON CONFLICT: a cached row that cannot be
-		// decoded falls through to the handler, and so do two first calls
-		// racing past an empty cache.
 		fingerprint, ferr := requestFingerprint(req)
 		if ferr != nil {
 			// Cannot tell one request from another, so cannot memoise
 			// safely; run the handler unmemoised.
 			return next(ctx, spec, req)
 		}
-		rec, found, err := i.store.Get(ctx, tenantID, method, key)
-		if err == nil && found && !sameRequest(rec.RequestHash, fingerprint) {
-			metrics.RecordIdempotencyLookup(ctx, method, lookupKeyReused)
-			return nil, errKeyReused
+
+		if replay, err := i.replay(ctx, spec, k, fingerprint); replay != nil || err != nil {
+			return replay, err
 		}
-		if err == nil && found {
-			if replay, rerr := replayResponse(ctx, spec, rec.Response); rerr == nil {
-				if err := refuseCredentialReplay(replay); err != nil {
-					metrics.RecordIdempotencyLookup(ctx, method, lookupRefused)
-					return nil, err
-				}
-				metrics.RecordIdempotencyLookup(ctx, method, "replayed")
-				return replay, nil
+		holder := uuid.New()
+		reserved, err := i.store.Reserve(ctx, k, holder, reservationTTL)
+		if err != nil {
+			// The handler needs the same database, so this rarely changes
+			// whether the call succeeds; only a concurrent repeat of it
+			// would now run too.
+			logger.FromContext(ctx).Warn(idempotencyNotReservedMessage,
+				zap.String("rpc", method), zap.Error(err))
+		} else if !reserved {
+			metrics.RecordIdempotencyLookup(ctx, method, lookupInUse)
+			unary.Info(ctx).ResponseHeader().Set(paladin.HeaderRetryAfter, reservationRetryAfter)
+			return nil, errKeyInUse
+		}
+		kept := false
+		defer func() {
+			if !kept && reserved {
+				i.release(ctx, k, holder)
 			}
-			// Cached, and not replayable — proto drift or a corrupt row: the
-			// handler is about to run for a key that already succeeded once.
-			// That is the only outcome here that can produce a duplicate side
-			// effect, so it is counted.
-			metrics.RecordIdempotencyLookup(ctx, method, "unreplayable")
-		} else {
-			metrics.RecordIdempotencyLookup(ctx, method, "miss")
+		}()
+		// Again under the reservation: the call that held it may have
+		// finished between the lookup and the reservation.
+		if replay, err := i.replay(ctx, spec, k, fingerprint); replay != nil || err != nil {
+			return replay, err
 		}
+		metrics.RecordIdempotencyLookup(ctx, method, "miss")
 
 		resp, err := next(ctx, spec, req)
 		if err != nil {
 			// Don't memoize failures — the caller can retry and succeed.
 			return resp, err
 		}
-
-		// Cache the response. The store Put is ON CONFLICT DO NOTHING
-		// so concurrent first-time writers race harmlessly.
-		body, merr := marshalResponse(resp)
-		if merr != nil {
-			// Marshal failure means we can't memoize this method. The
-			// original response still flows back to the caller.
-			logger.FromContext(ctx).Warn(idempotencyNotKeptMessage,
-				zap.String("rpc", method), zap.Error(merr))
-			return resp, nil
-		}
-		// Put errors are non-fatal — losing the cache write means the next
-		// retry will re-run the handler, which a non-idempotent write then
-		// does twice: worth a line.
-		if perr := i.store.Put(ctx, tenantID, method, key,
-			IdempotencyRecord{Response: body, RequestHash: fingerprint}, time.Now().Add(i.cfg.TTL)); perr != nil {
-			logger.FromContext(ctx).Warn(idempotencyNotKeptMessage,
-				zap.String("rpc", method), zap.Error(perr))
-		}
+		kept = i.keep(ctx, k, holder, fingerprint, resp)
 		return resp, nil
+	}
+}
+
+// idempotencyKeyOf is the stored key of a call, false for one with no
+// principal or no tenant.
+//
+// The tenant is the one the request acts on: a platform admin's data-plane
+// call names another one (ActOnNamedTenant), and keying it on the admin's own
+// let one key collide across every tenant the admin worked in.
+func idempotencyKeyOf(ctx context.Context, method, key string) (IdempotencyKey, bool) {
+	tenantID, err := auth.EffectiveTenant(ctx)
+	if err != nil {
+		return IdempotencyKey{}, false
+	}
+	p, err := auth.PrincipalFromContext(ctx)
+	if err != nil {
+		return IdempotencyKey{}, false
+	}
+	return IdempotencyKey{
+		TenantID: tenantID, Method: method, Key: key,
+		Principal: p.Kind.String() + ":" + p.Subject,
+	}, true
+}
+
+// replay answers a repeated key from the cached response, without invoking
+// the handler. Both results are nil when there is nothing to replay.
+//
+// Side-effecting handlers (CreateTenant) are still expected to guard their
+// natural key with ON CONFLICT: a cached row that cannot be decoded falls
+// through to the handler.
+func (i *idempotencyInterceptor) replay(ctx context.Context, spec connect.Spec, k IdempotencyKey, fingerprint []byte) (proto.Message, error) {
+	rec, found, err := i.store.Get(ctx, k)
+	if err != nil || !found {
+		return nil, nil //nolint:nilerr,nilnil // an unreadable store is a miss: the handler runs
+	}
+	if !sameRequest(rec.RequestHash, fingerprint) {
+		metrics.RecordIdempotencyLookup(ctx, k.Method, lookupKeyReused)
+		return nil, errKeyReused
+	}
+	replay, err := replayResponse(ctx, spec, rec.Response)
+	if err != nil {
+		// Cached, and not replayable — proto drift or a corrupt row: the
+		// handler is about to run for a key that already succeeded once, a
+		// duplicate side effect, so it is counted.
+		metrics.RecordIdempotencyLookup(ctx, k.Method, "unreplayable")
+		return nil, nil //nolint:nilerr,nilnil // as above
+	}
+	if err := refuseCredentialReplay(replay); err != nil {
+		metrics.RecordIdempotencyLookup(ctx, k.Method, lookupRefused)
+		return nil, err
+	}
+	metrics.RecordIdempotencyLookup(ctx, k.Method, "replayed")
+	return replay, nil
+}
+
+// keep memoises resp and reports whether it did. A failure is not the
+// caller's: the call succeeded, and only a retry with its key will run it
+// again, which is worth a line.
+//
+// It outlives the caller's own context: a client that gave up waiting is the
+// one that will retry.
+func (i *idempotencyInterceptor) keep(ctx context.Context, k IdempotencyKey, holder uuid.UUID, fingerprint []byte, resp proto.Message) bool {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), idempotencyWriteTimeout)
+	defer cancel()
+	body, err := marshalResponse(resp)
+	if err == nil {
+		err = i.store.Put(ctx, k, holder, IdempotencyRecord{Response: body, RequestHash: fingerprint}, time.Now().Add(i.cfg.TTL))
+	}
+	if err != nil {
+		logger.FromContext(ctx).Warn(idempotencyNotKeptMessage, zap.String("rpc", k.Method), zap.Error(err))
+	}
+	return err == nil
+}
+
+// release gives the key back after a call that kept no response, so that a
+// retry runs at once.
+func (i *idempotencyInterceptor) release(ctx context.Context, k IdempotencyKey, holder uuid.UUID) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), idempotencyWriteTimeout)
+	defer cancel()
+	if err := i.store.Release(ctx, k, holder); err != nil {
+		logger.FromContext(ctx).Warn(idempotencyNotReleasedMessage, zap.String("rpc", k.Method), zap.Error(err))
 	}
 }
 
@@ -313,12 +417,15 @@ const lookupRefused = "refused"
 // lookupKeyReused is the outcome for a key repeated with a different request.
 const lookupKeyReused = "key_reused"
 
+// lookupInUse is the outcome for a key whose first call is still running.
+const lookupInUse = "in_use"
+
 // errCredentialNotReplayed answers a repeated key whose response type carries
 // a credential. The cached copy has it cleared, and a success without it
 // would read as a token that is empty rather than one that was not kept.
-var errCredentialNotReplayed = connect.NewError(connect.CodeAlreadyExists,
+var errCredentialNotReplayed = rpcerr.WithReason(connect.NewError(connect.CodeAlreadyExists,
 	"this Idempotency-Key already completed; its response carried a credential, "+
-		"which is returned once and not stored — use a new key to issue another")
+		"which is returned once and not stored — use a new key to issue another"), commonv1.ErrorReason_ERROR_REASON_CREDENTIAL_NOT_REPLAYED)
 
 // refuseCredentialReplay returns errCredentialNotReplayed when replay is of a
 // type that can carry a credential, and nil otherwise.
@@ -332,3 +439,11 @@ func refuseCredentialReplay(replay proto.Message) error {
 // idempotencyNotKeptMessage is the log line of a response the idempotency
 // store could not keep: a retry with its key will run the call again.
 const idempotencyNotKeptMessage = "idempotent response not kept"
+
+// idempotencyNotReservedMessage is the log line of a key that could not be
+// reserved: a concurrent repeat of the call would run as well.
+const idempotencyNotReservedMessage = "idempotency key not reserved"
+
+// idempotencyNotReleasedMessage is the log line of a reservation left to
+// lapse: until it does, a retry with its key is told to wait.
+const idempotencyNotReleasedMessage = "idempotency key not released"

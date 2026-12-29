@@ -268,10 +268,8 @@ describe("TrashPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Purge smoke-old" }));
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent("still owns 2 users");
-    fireEvent.change(
-      within(dialog).getByRole("textbox", { name: /to confirm/ }),
-      { target: { value: "smoke-old" } },
-    );
+    // Nothing to confirm, so no name is asked for.
+    expect(within(dialog).queryByRole("textbox")).toBeNull();
     expect(
       within(dialog).getByRole("button", { name: "Purge permanently" }),
     ).toBeDisabled();

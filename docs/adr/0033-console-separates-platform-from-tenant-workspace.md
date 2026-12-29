@@ -74,7 +74,9 @@
      by the session tenant's name for the shortcuts into its workspace. The
      workspace's tabs are grouped: Overview, Collections,
      Storage, Access, Activity, Limits; a group with several pages shows them
-     as a second row.
+     as a second row. A collection's pages are headed by the collection, with
+     its own tabs in place of the workspace's, as a bucket's are; the trail
+     climbs to the tenant.
   6. **Lists show what the decisions rest on.** Bucket lists — the platform's,
      a backend's and a tenant's — are one component with the columns bucket,
      owner, shared with and state (a public bucket marked in it); the backend column appears only when

@@ -2,7 +2,6 @@ package admin
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"uuid"
 
@@ -13,8 +12,6 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 
 	"connectrpc.com/connect/v2"
-	"google.golang.org/protobuf/types/known/anypb"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/admindomain"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/audith"
@@ -109,30 +106,20 @@ func (s *AuditServer) GetAuditLogEntry(ctx context.Context, req *pb.GetAuditLogE
 	return auditEntryToProto(out), nil
 }
 
-func (s *AuditServer) ExportAuditLog(ctx context.Context, req *pb.ExportAuditLogRequest) (*pb.Operation, error) {
-	res, err := s.H.ExportAuditLog(ctx, req.GetFilter(), req.GetDestination())
+func (s *AuditServer) ExportAuditLog(ctx context.Context, req *pb.ExportAuditLogRequest) (*pb.ExportAuditLogResponse, error) {
+	res, err := s.H.ExportAuditLog(ctx, req.GetFilter())
 	if err != nil {
 		return nil, err
 	}
-	payload, err := json.Marshal(res)
-	if err != nil {
-		return nil, rpcerr.New(connect.CodeInternal, fmt.Errorf("export: marshal result: %w", err))
+	out := &pb.ExportAuditLogResponse{
+		GeneratedAt: convx.TsProto(res.GeneratedAt),
+		Truncated:   res.Truncated,
+		Entries:     make([]*pb.AuditLogEntry, 0, len(res.Entries)),
 	}
-	now := timestamppb.New(res.GeneratedAt)
-	op := &pb.Operation{
-		Name: "operations/audit-export-" + uuid.New().String(),
-		Type: "paladin.admin.v1.AuditLogService/ExportAuditLog",
-		Done: true,
-		Result: &pb.Operation_Response{
-			Response: &anypb.Any{
-				TypeUrl: "type.googleapis.com/paladin.admin.v1.ExportAuditLogResult",
-				Value:   payload,
-			},
-		},
-		CreatedAt: now,
-		UpdatedAt: now,
+	for i := range res.Entries {
+		out.Entries = append(out.Entries, auditEntryToProto(&res.Entries[i]))
 	}
-	return op, nil
+	return out, nil
 }
 
 var _ paladinadminv1connect.AuditLogServiceHandler = (*AuditServer)(nil)
