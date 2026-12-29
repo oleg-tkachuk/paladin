@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/bytesize"
+	"github.com/oleg-tkachuk/paladin/backend/internal/netguard"
 
 	_ "embed"
 
@@ -361,6 +362,9 @@ func (c *Config) Validate() error {
 	// Last, so an operator sees the structural errors above first: a
 	// config that fails both is more likely mis-assembled than merely
 	// under-secured.
+	if _, err := netguard.New(c.Dispatcher.Sinks.AllowedNetworks); err != nil {
+		return fmt.Errorf("dispatcher.sinks.allowed_networks: %w", err)
+	}
 	if err := validateNoWeakSecrets(c); err != nil {
 		return err
 	}

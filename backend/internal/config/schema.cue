@@ -544,6 +544,8 @@ dispatcher: {
     sqs:      #SinkSwitch
     rabbitmq: #SinkSwitch
     kafka:    #SinkSwitch
+    // CIDRs a delivery may reach besides public addresses.
+    allowed_networks: [...string] | *[]
   }
 }
 

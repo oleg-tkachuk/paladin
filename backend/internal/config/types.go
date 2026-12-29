@@ -451,7 +451,7 @@ type OAuthAS struct {
 	// effectively disable.
 	TokenRateLimitPerMinute int `yaml:"token_rate_limit_per_minute" json:"token_rate_limit_per_minute"`
 	// TokenExchangeRateLimitPerMinute caps the RFC 8693 exchange grant per
-	// client_id, apart from the other grants. Every exchange the MCP server
+	// client_id and address, apart from the other grants. Every exchange the MCP server
 	// makes is one client's — each agent session costs one per token — so the
 	// cap that guards a client secret from guessing would refuse them under
 	// ordinary load. The exchanging client authenticates on every call.
@@ -816,6 +816,12 @@ type DispatcherSinks struct {
 	SQS      SinkSwitch `yaml:"sqs" json:"sqs"`
 	RabbitMQ SinkSwitch `yaml:"rabbitmq" json:"rabbitmq"`
 	Kafka    SinkSwitch `yaml:"kafka" json:"kafka"`
+
+	// AllowedNetworks are the CIDRs a delivery may reach besides public
+	// addresses. A tenant names its own sinks, so a broker or webhook on an
+	// internal address (a cluster Service, a private subnet) is refused
+	// unless its network is here. SQS is not affected: its endpoint is AWS's.
+	AllowedNetworks []string `yaml:"allowed_networks" json:"allowed_networks"`
 }
 
 // SinkSwitch turns one sink kind on or off. On by default (schema.cue).

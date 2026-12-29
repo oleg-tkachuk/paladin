@@ -24,6 +24,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"strings"
 	"sync"
 	"time"
@@ -36,6 +37,7 @@ import (
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/admindomain"
 	"github.com/oleg-tkachuk/paladin/backend/internal/logfield"
+	"github.com/oleg-tkachuk/paladin/backend/internal/netguard"
 	"github.com/oleg-tkachuk/paladin/backend/internal/sinkkind"
 )
 
@@ -54,6 +56,7 @@ type NatsConnPool struct {
 	// failed holds the last failed dial per key, until a dial to it
 	// succeeds, so the health probe names a server it cannot reach.
 	failed map[natsPoolKey]BrokerConn
+	guard  *netguard.Guard
 	log    *zap.Logger
 }
 
@@ -68,6 +71,23 @@ func NewNatsConnPool(log *zap.Logger) *NatsConnPool {
 		failed: make(map[natsPoolKey]BrokerConn),
 		log:    log,
 	}
+}
+
+// WithGuard confines the servers the pool dials, the ones a cluster
+// advertises included.
+func (p *NatsConnPool) WithGuard(g *netguard.Guard) *NatsConnPool {
+	p.guard = g
+	return p
+}
+
+// natsDialTimeout bounds one dial to a server.
+const natsDialTimeout = 5 * time.Second
+
+// natsDialer is a guarded dial in the shape nats.go takes.
+type natsDialer netguard.Dialer
+
+func (d natsDialer) Dial(network, address string) (net.Conn, error) {
+	return d(context.Background(), network, address)
 }
 
 // natsPoolKey segregates connections by (url, credentialsRef) so two
@@ -104,9 +124,12 @@ func (p *NatsConnPool) get(url, credentialsRef string) (*nats.Conn, error) {
 	}
 	opts := []nats.Option{
 		nats.Name("paladin-dispatcher"),
-		nats.Timeout(5 * time.Second),
+		nats.Timeout(natsDialTimeout),
 		nats.ReconnectWait(time.Second),
 		nats.MaxReconnects(-1),
+	}
+	if p.guard != nil {
+		opts = append(opts, nats.SetCustomDialer(natsDialer(p.guard.Dialer(natsDialTimeout))))
 	}
 	c, err := dialNATS(url, credentialsRef, opts)
 	if err != nil {
@@ -394,7 +417,7 @@ func (d *Dispatcher) deliverNATS(ctx context.Context, sub admindomain.EventSubsc
 	// credentials_ref may itself be a "k8s:" Secret ref (sink_secrets.go);
 	// the resolved value carries the usual scheme string (token:/nkey:/jwt:).
 	// The resolved form keys the pool, so a rotated Secret dials fresh.
-	credentialsRef, err := d.resolveSinkValue(ctx, cfg.CredentialsRef)
+	credentialsRef, err := d.resolveSinkValue(ctx, sub.TenantID, cfg.CredentialsRef)
 	if err != nil {
 		return 0, fmt.Errorf("nats sink: %w", err)
 	}
@@ -439,6 +462,15 @@ type natsBatchItem struct {
 	Evt   Event
 }
 
+// natsGroupKey keeps apart the tenants whose sinks name Secrets (refTenant).
+type natsGroupKey struct {
+	tenantID uuid.UUID
+	pool     natsPoolKey
+}
+
+// String prints the server only, with no credential.
+func (k natsGroupKey) String() string { return logfield.RedactURL(k.pool.url) }
+
 // natsGroupTarget derives the batch-group key for a subscription IFF it is a
 // well-formed NATS sink. The key is the CONNECTION — url + raw credentials_ref
 // — NOT the subject: every row on one connection shares a single Flush
@@ -447,18 +479,18 @@ type natsBatchItem struct {
 // failing with the same error text as before batching. So do JetStream rows:
 // the batch is a core publish, which the stream neither acknowledges nor
 // deduplicates.
-func natsGroupTarget(sub admindomain.EventSubscription) (key natsPoolKey, ok bool) {
+func natsGroupTarget(sub admindomain.EventSubscription) (key natsGroupKey, ok bool) {
 	if sub.SinkKind != sinkkind.NATS {
-		return natsPoolKey{}, false
+		return natsGroupKey{}, false
 	}
 	var cfg natsSinkConfig
 	if err := json.Unmarshal(sub.SinkConfig, &cfg); err != nil {
-		return natsPoolKey{}, false
+		return natsGroupKey{}, false
 	}
 	if cfg.URL == "" || cfg.Subject == "" || cfg.JetStream {
-		return natsPoolKey{}, false
+		return natsGroupKey{}, false
 	}
-	return poolKey(cfg.URL, cfg.CredentialsRef), true
+	return natsGroupKey{tenantID: refTenant(sub.TenantID, cfg.CredentialsRef), pool: poolKey(cfg.URL, cfg.CredentialsRef)}, true
 }
 
 // deliverNATSBatch publishes every row in one group to its own subject over a
@@ -486,7 +518,7 @@ func (d *Dispatcher) deliverNATSBatch(ctx context.Context, items []natsBatchItem
 	if err := json.Unmarshal(items[0].Sub.SinkConfig, &cfg0); err != nil {
 		return failAll(fmt.Errorf("nats sink: decode config: %w", err))
 	}
-	credentialsRef, err := d.resolveSinkValue(ctx, cfg0.CredentialsRef)
+	credentialsRef, err := d.resolveSinkValue(ctx, items[0].Sub.TenantID, cfg0.CredentialsRef)
 	if err != nil {
 		return failAll(fmt.Errorf("nats sink: %w", err))
 	}

@@ -283,27 +283,52 @@ func (r *K8sSecretResolver) ResolveSecret(ctx context.Context, ref *SecretRef) (
 }
 
 func (r *K8sSecretResolver) resolveSecret(ctx context.Context, ref *SecretRef) (string, error) {
-	if ref.Name == "" {
-		return "", fmt.Errorf("secret name is required")
+	secret, err := r.readSecret(ctx, ref)
+	if err != nil {
+		return "", err
 	}
+	return secretValue(secret, ref.Key)
+}
 
-	key := ref.Key
+// secretValue is key of secret; an empty key means DefaultSecretKey.
+func secretValue(secret *corev1.Secret, key string) (string, error) {
 	if key == "" {
 		key = DefaultSecretKey
+	}
+	if val, ok := secret.Data[key]; ok {
+		return string(val), nil
+	}
+	return "", fmt.Errorf("key %q not found in secret", key)
+}
+
+// errSecretUnreadable marks a Secret the API answered for but did not give:
+// missing, or outside what the service account may read.
+var errSecretUnreadable = errors.New("secret unreadable")
+
+type unreadableSecretError struct{ msg string }
+
+func (e unreadableSecretError) Error() string        { return e.msg }
+func (e unreadableSecretError) Is(target error) bool { return target == errSecretUnreadable }
+
+// readSecret fetches the Secret ref names, in the pod's namespace when it
+// names none.
+func (r *K8sSecretResolver) readSecret(ctx context.Context, ref *SecretRef) (*corev1.Secret, error) {
+	if ref.Name == "" {
+		return nil, fmt.Errorf("secret name is required")
 	}
 
 	namespace := ref.Namespace
 	if namespace == "" {
 		nsBytes, err := os.ReadFile(r.nsPath)
 		if err != nil {
-			return "", fmt.Errorf("failed to read pod namespace (are you in cluster?): %w", err)
+			return nil, fmt.Errorf("failed to read pod namespace (are you in cluster?): %w", err)
 		}
 		namespace = string(nsBytes)
 	}
 
 	client, err := r.clientset()
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	var secret *corev1.Secret
 	attempt := 0
@@ -321,18 +346,14 @@ func (r *K8sSecretResolver) resolveSecret(ctx context.Context, ref *SecretRef) (
 	})
 	switch {
 	case apierrors.IsForbidden(err):
-		return "", fmt.Errorf("access denied reading secret %s (ensure RBAC allows get secrets)", ref.Name)
+		return nil, unreadableSecretError{fmt.Sprintf("access denied reading secret %s (ensure RBAC allows get secrets)", ref.Name)}
 	case apierrors.IsNotFound(err):
-		return "", fmt.Errorf("secret %s not found in namespace %s", ref.Name, namespace)
+		return nil, unreadableSecretError{fmt.Sprintf("secret %s not found in namespace %s", ref.Name, namespace)}
 	case err != nil:
-		return "", fmt.Errorf("failed to fetch secret: %w", err)
+		return nil, fmt.Errorf("failed to fetch secret: %w", err)
 	}
 
-	if val, ok := secret.Data[key]; ok {
-		return string(val), nil
-	}
-
-	return "", fmt.Errorf("key %q not found in secret", key)
+	return secret, nil
 }
 
 // Obfuscated returns a deep copy of the configuration structure with all resolved secret

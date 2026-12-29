@@ -220,6 +220,7 @@ dispatcher.ops.write_timeout
 dispatcher.ops_url
 dispatcher.poll_interval
 dispatcher.sinks
+dispatcher.sinks.allowed_networks
 dispatcher.sinks.http
 dispatcher.sinks.http.enabled
 dispatcher.sinks.kafka
