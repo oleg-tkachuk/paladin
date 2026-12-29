@@ -396,7 +396,7 @@ func (r *BucketRepoV2) List(ctx context.Context, args admindomain.ListBucketsArg
 	var next string
 	if len(out) == int(pageSize) && len(out) > 0 {
 		last := out[len(out)-1]
-		next = last.BackendID + "/" + last.BucketName
+		next = admindomain.BucketCursor(last.BackendID, last.BucketName)
 	}
 	return out, next, nil
 }
@@ -414,7 +414,7 @@ func (r *BucketRepoV2) ListAccessible(ctx context.Context, tenantID uuid.UUID, p
 	var next string
 	if len(out) == int(pageSize) && len(out) > 0 {
 		last := out[len(out)-1]
-		next = last.BackendID + "/" + last.BucketName
+		next = admindomain.BucketCursor(last.BackendID, last.BucketName)
 	}
 	return out, next, nil
 }

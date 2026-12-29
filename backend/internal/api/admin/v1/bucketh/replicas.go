@@ -3,7 +3,6 @@ package bucketh
 import (
 	"context"
 	"errors"
-	"fmt"
 	"uuid"
 
 	"connectrpc.com/connect/v2"
@@ -15,7 +14,6 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/clienttext"
 	celpkg "github.com/oleg-tkachuk/paladin/backend/internal/filter/cel"
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
-	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 )
 
 // Failed replicas (ADR-0050): a replica location whose last attempt failed
@@ -41,8 +39,6 @@ const (
 
 // ListFailedReplicas returns one page of the bucket's failed replicas that
 // match filter (CEL over FailedReplicaSchema), and where the next page starts.
-// The filter narrows the page the store read; the cursor is the store's, so a
-// page the filter emptied still leads to the next.
 func (h *Handler) ListFailedReplicas(
 	ctx context.Context, args admindomain.ListFailedReplicasArgs, filter string,
 ) ([]admindomain.FailedReplica, *admindomain.ReplicaLocation, error) {
@@ -51,17 +47,18 @@ func (h *Handler) ListFailedReplicas(
 	}
 	// The rows are every tenant's; the gate above is what licenses the read.
 	args.Filter = filter
-	page, next, err := h.replicas.ListFailedReplicas(auth.WithCrossTenantRead(ctx), args)
+	readCtx := auth.WithCrossTenantRead(ctx)
+	page, next, err := celpkg.FillPage(h.cel, celpkg.FailedReplicaSchema, filter, args.PageSize, args.After,
+		func(size int32, after *admindomain.ReplicaLocation) ([]admindomain.FailedReplica, *admindomain.ReplicaLocation, error) {
+			args.PageSize, args.After = size, after
+			page, next, err := h.replicas.ListFailedReplicas(readCtx, args)
+			for i := range page {
+				page[i].LastError = clienttext.Printable(page[i].LastError)
+			}
+			return page, next, err
+		}, failedReplicaRow)
 	if err != nil {
 		return nil, nil, h.answer(opListFailedReplicas, args.BackendID, args.BucketName, err)
-	}
-	for i := range page {
-		page[i].LastError = clienttext.Printable(page[i].LastError)
-	}
-	page, err = celpkg.FilterPage(h.cel, celpkg.FailedReplicaSchema, filter, page, failedReplicaRow)
-	if err != nil {
-		return nil, nil, h.answer(opListFailedReplicas, args.BackendID, args.BucketName,
-			rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("filter: %w", err)))
 	}
 	h.log.Debug("failed replicas listed",
 		zap.String("op", opListFailedReplicas), zap.String("backend_id", args.BackendID),

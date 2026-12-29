@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 	"github.com/oleg-tkachuk/paladin/backend/internal/safecast"
 
 	"connectrpc.com/connect/v2"
@@ -348,8 +347,7 @@ func (h *Handler) GetBackend(ctx context.Context, backendID string) (*admindomai
 }
 
 // ListBackends returns one page of registered backends. filter is an optional
-// CEL expression over StorageBackendSchema, applied after the fetch; the repo
-// cursor is returned unchanged so paging survives a fully-filtered page.
+// CEL expression over StorageBackendSchema.
 func (h *Handler) ListBackends(ctx context.Context, pageSize int32, afterID, filter string) ([]admindomain.StorageBackend, string, error) {
 	if err := apiutil.RequireAnyRole(ctx, readRoles...); err != nil {
 		return nil, "", err
@@ -357,7 +355,10 @@ func (h *Handler) ListBackends(ctx context.Context, pageSize int32, afterID, fil
 	if err := h.authorize(ctx, cedar.ActionReadBackend, ""); err != nil {
 		return nil, "", err
 	}
-	out, next, err := h.repo.List(ctx, pageSize, afterID, filter)
+	out, next, err := celpkg.FillPage(h.cel, celpkg.StorageBackendSchema, filter, pageSize, afterID,
+		func(size int32, after string) ([]admindomain.StorageBackend, string, error) {
+			return h.repo.List(ctx, size, after, filter)
+		}, backendRow)
 	if err != nil {
 		return nil, "", h.answer(opList, "", err)
 	}
@@ -365,10 +366,6 @@ func (h *Handler) ListBackends(ctx context.Context, pageSize int32, afterID, fil
 		for i := range out {
 			redact(&out[i])
 		}
-	}
-	out, err = celpkg.FilterPage(h.cel, celpkg.StorageBackendSchema, filter, out, backendRow)
-	if err != nil {
-		return nil, "", h.answer(opList, "", rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("filter: %w", err)))
 	}
 	return out, next, nil
 }

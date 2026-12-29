@@ -521,13 +521,14 @@ func (h *Handler) ListBuckets(ctx context.Context, args admindomain.ListBucketsA
 		}
 		ctx = auth.WithActingTenant(ctx, *args.UsedByTenantID)
 	}
-	page, next, err := h.repo.List(ctx, args)
+	page, next, err := celpkg.FillPage(h.cel, celpkg.PhysicalBucketSchema, args.Filter, args.PageSize, admindomain.BucketCursor(args.AfterBackend, args.AfterName),
+		func(size int32, after string) ([]admindomain.Bucket, string, error) {
+			args.PageSize = size
+			args.AfterBackend, args.AfterName = admindomain.SplitBucketCursor(after)
+			return h.repo.List(ctx, args)
+		}, bucketRow)
 	if err != nil {
 		return nil, "", h.answer(opList, args.BackendID, "", err)
-	}
-	page, err = celpkg.FilterPage(h.cel, celpkg.PhysicalBucketSchema, args.Filter, page, bucketRow)
-	if err != nil {
-		return nil, "", h.answer(opList, args.BackendID, "", rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("filter: %w", err)))
 	}
 	return page, next, nil
 }
