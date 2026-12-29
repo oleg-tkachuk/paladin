@@ -339,8 +339,10 @@ type ListBucketsRequest struct {
 	Parent string          `protobuf:"bytes,1,opt,name=parent,proto3" json:"parent,omitempty"`
 	Page   *v1.PageRequest `protobuf:"bytes,2,opt,name=page,proto3" json:"page,omitempty"`
 	// CEL filter, evaluated against the Bucket schema (see internal/filter/cel).
-	// Applied to each fetched page; the page cursor is unaffected, so a page
-	// whose rows all fail the predicate still returns next_page_token.
+	// Rows it
+	// refuses are skipped until the page is full, so a page is short only when
+	// it is the last, or when the server stopped looking: next_page_token is
+	// then set, and the next page goes on from there.
 	Filter string `protobuf:"bytes,3,opt,name=filter,proto3" json:"filter,omitempty"`
 	// owner_tenant_id narrows the listing to buckets owned by exactly
 	// this tenant (matches buckets.owner_tenant_id). Tenant UUID only —
@@ -950,9 +952,10 @@ type ListFailedReplicasRequest struct {
 	Name string          `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Page *v1.PageRequest `protobuf:"bytes,2,opt,name=page,proto3" json:"page,omitempty"`
 	// CEL over FailedReplica: tenant_id, collection, key, attempts, last_error,
-	// next_attempt_at, updated_at, in_flight. Applied to each fetched page; the
-	// page cursor is unaffected, so a page whose rows all fail the predicate
-	// still returns next_page_token.
+	// next_attempt_at, updated_at, in_flight. Rows it
+	// refuses are skipped until the page is full, so a page is short only when
+	// it is the last, or when the server stopped looking: next_page_token is
+	// then set, and the next page goes on from there.
 	Filter string `protobuf:"bytes,3,opt,name=filter,proto3" json:"filter,omitempty"`
 	// Narrows the listing to one tenant's objects, by UUID; empty lists every
 	// tenant's.

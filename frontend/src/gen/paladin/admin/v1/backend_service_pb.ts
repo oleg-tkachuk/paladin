@@ -175,8 +175,10 @@ export type ListBackendsRequest =
 
     /**
      * CEL filter, evaluated against the StorageBackendSchema (see internal/filter/cel).
-     * Applied to each fetched page; the page cursor is unaffected, so a page
-     * whose rows all fail the predicate still returns next_page_token.
+     * Rows it
+     * refuses are skipped until the page is full, so a page is short only when
+     * it is the last, or when the server stopped looking: next_page_token is
+     * then set, and the next page goes on from there.
      *
      * CEL over StorageBackend
      *

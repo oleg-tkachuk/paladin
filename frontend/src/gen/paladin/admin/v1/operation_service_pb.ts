@@ -216,10 +216,10 @@ export type ListOperationsRequest =
     page?: PageRequest | undefined;
 
     /**
-     * CEL filter over the Operation schema (see internal/filter/cel). The
-     * SQL-expressible conjuncts are pushed into the query; the full expression
-     * is then evaluated over the fetched page, so a page whose rows all fail the
-     * predicate still returns next_page_token and the caller keeps paging.
+     * CEL filter over the Operation schema (see internal/filter/cel). Rows it
+     * refuses are skipped until the page is full, so a page is short only when
+     * it is the last, or when the server stopped looking: next_page_token is
+     * then set, and the next page goes on from there.
      *
      * @generated from field: string filter = 2;
      */

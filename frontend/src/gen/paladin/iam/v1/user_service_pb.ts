@@ -219,7 +219,10 @@ export type ListUsersRequest = Message<"paladin.iam.v1.ListUsersRequest"> & {
   page?: PageRequest | undefined;
 
   /**
-   * CEL filter against User schema.
+   * CEL filter against User schema. Rows it
+   * refuses are skipped until the page is full, so a page is short only when
+   * it is the last, or when the server stopped looking: next_page_token is
+   * then set, and the next page goes on from there.
    *
    * @generated from field: string filter = 3;
    */

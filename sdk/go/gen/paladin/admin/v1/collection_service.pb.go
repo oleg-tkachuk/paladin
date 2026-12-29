@@ -309,8 +309,10 @@ type ListCollectionsRequest struct {
 	Parent string          `protobuf:"bytes,1,opt,name=parent,proto3" json:"parent,omitempty"`
 	Page   *v1.PageRequest `protobuf:"bytes,2,opt,name=page,proto3" json:"page,omitempty"`
 	// CEL filter, evaluated against the Collection schema (see internal/filter/cel).
-	// Applied to each fetched page; the page cursor is unaffected, so a page
-	// whose rows all fail the predicate still returns next_page_token.
+	// Rows it
+	// refuses are skipped until the page is full, so a page is short only when
+	// it is the last, or when the server stopped looking: next_page_token is
+	// then set, and the next page goes on from there.
 	Filter string `protobuf:"bytes,3,opt,name=filter,proto3" json:"filter,omitempty"`
 	// bucket — optional server-side narrow to Collections bound to a
 	// specific (backend, bucket) pair. Resource-name form

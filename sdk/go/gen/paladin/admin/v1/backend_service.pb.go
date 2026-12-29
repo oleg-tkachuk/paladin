@@ -286,8 +286,10 @@ type ListBackendsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Page  *v1.PageRequest        `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
 	// CEL filter, evaluated against the StorageBackendSchema (see internal/filter/cel).
-	// Applied to each fetched page; the page cursor is unaffected, so a page
-	// whose rows all fail the predicate still returns next_page_token.
+	// Rows it
+	// refuses are skipped until the page is full, so a page is short only when
+	// it is the last, or when the server stopped looking: next_page_token is
+	// then set, and the next page goes on from there.
 	Filter        string `protobuf:"bytes,2,opt,name=filter,proto3" json:"filter,omitempty"` // CEL over StorageBackend
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
