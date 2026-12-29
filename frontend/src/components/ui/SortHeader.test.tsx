@@ -9,7 +9,8 @@ vi.mock("@heroicons/react/24/outline", () => ({
   ArrowDownIcon: () => <svg data-testid="desc" />,
 }));
 
-import { HEAD_LABEL, SortableHead, StaticHead } from "./SortHeader";
+import { SortableHead } from "./SortHeader";
+import { HEAD_LABEL, TableHead } from "./table";
 import type { SortState } from "@/hooks/useTableSort";
 
 type Col = "name" | "size";
@@ -58,14 +59,14 @@ describe("SortableHead", () => {
 
 // A column that does not sort reads as a header beside the ones that do: the
 // audit log's Request header was plain text in a row of capitals.
-describe("StaticHead", () => {
+describe("a header that does not sort", () => {
   it("styles its label as a sortable header's", () => {
     head({ column: null, direction: null });
     render(
       <table>
         <thead>
           <tr>
-            <StaticHead>Request</StaticHead>
+            <TableHead>Request</TableHead>
           </tr>
         </thead>
       </table>,

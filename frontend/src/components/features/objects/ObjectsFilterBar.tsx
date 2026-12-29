@@ -2,15 +2,15 @@
 
 import { useId, useState } from "react";
 import {
-  ArrowPathIcon,
   BookmarkIcon,
   ChevronDownIcon,
   PlusIcon,
   TrashIcon,
 } from "@heroicons/react/24/outline";
 
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { COLUMN_OPTIONS } from "@/components/features/objects/columns";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { Input } from "@/components/ui/input";
@@ -130,17 +130,11 @@ export function ObjectsFilterBar({
       }}
       actions={
         <>
-          <Button
-            variant="outline"
-            size="icon"
+          <RefreshButton
             onClick={onRefresh}
-            aria-label="Refresh the object list"
-            title="Refresh the object list"
-          >
-            <ArrowPathIcon
-              className={cn("size-4", loading && "animate-spin")}
-            />
-          </Button>
+            busy={loading}
+            label="Refresh the object list"
+          />
           {actions}
         </>
       }

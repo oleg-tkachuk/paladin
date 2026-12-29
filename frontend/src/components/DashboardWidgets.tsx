@@ -293,11 +293,7 @@ function FailedOpsWidget() {
     return null;
   }
   return (
-    <Card
-      className={cn(
-        ops.length > 0 && "border-destructive/40 bg-destructive/[0.02]",
-      )}
-    >
+    <Card className={cn(ops.length > 0 && "border-destructive/40")}>
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between gap-2">
           <CardTitle
@@ -405,11 +401,7 @@ function BudgetAlertsWidget() {
   }
 
   return (
-    <Card
-      className={cn(
-        overCap > 0 && "border-destructive/40 bg-destructive/[0.02]",
-      )}
-    >
+    <Card className={cn(overCap > 0 && "border-destructive/40")}>
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between gap-2">
           <CardTitle

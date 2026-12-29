@@ -23,12 +23,12 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { create } from "@bufbuild/protobuf";
 import {
-  ArrowPathIcon,
   CheckCircleIcon,
   ExclamationTriangleIcon,
   ScaleIcon,
 } from "@heroicons/react/24/outline";
 
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { Card, CardTitle, CardHeader, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
@@ -217,15 +217,7 @@ export default function TenantQuotasPage() {
             presign time; a cap of 0 allows nothing.
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => void fetchQuota()}
-          disabled={loading}
-        >
-          <ArrowPathIcon className={cn("size-4", loading && "animate-spin")} />
-          Refresh
-        </Button>
+        <RefreshButton onClick={() => void fetchQuota()} busy={loading} />
       </div>
 
       {/* Snapshot */}

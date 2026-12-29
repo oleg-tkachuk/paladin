@@ -9,6 +9,7 @@
 // Free-text search filters client-side over the loaded page, same
 // affordance as /audit, and a row opens the entry beside the log, as there.
 
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { ListPage } from "@/components/layout/templates/ListPage";
 import { useMemo } from "react";
 import Link from "next/link";
@@ -19,10 +20,7 @@ import { AUDIT_FACETS, auditFacetCounts } from "@/lib/auditFacets";
 import { PAGE_TABLE } from "@/lib/table/urlState";
 import { AUDIT_ORDER_FIELDS, type AuditOrderField } from "@/lib/auditOrder";
 import { TableToolbar } from "@/components/ui/TableToolbar";
-import {
-  ArrowPathIcon,
-  ExclamationTriangleIcon,
-} from "@heroicons/react/24/outline";
+import { ExclamationTriangleIcon } from "@heroicons/react/24/outline";
 
 import { useAuditLogs } from "@/hooks/useAuditLogs";
 
@@ -124,17 +122,7 @@ export default function TenantAuditLogPage() {
                 (platform-admin oversight).
               </p>
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void refresh()}
-              disabled={loading}
-            >
-              <ArrowPathIcon
-                className={cn("size-4", loading && "animate-spin")}
-              />
-              Refresh
-            </Button>
+            <RefreshButton onClick={() => void refresh()} busy={loading} />
           </div>
         }
         toolbar={

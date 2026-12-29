@@ -1,5 +1,6 @@
 "use client";
 
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { usePageAction } from "@/context/ActionsContext";
 import { CREATE_ACTION } from "@/lib/paletteActions";
 import { listAllPages } from "@/lib/listAllPages";
@@ -7,12 +8,7 @@ import { API_PAGE_SIZE_MAX } from "@/constants";
 import { useTenantChangesBlocked } from "../tenant-context";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowPathIcon,
-  KeyIcon,
-  PlusIcon,
-  TrashIcon,
-} from "@heroicons/react/24/outline";
+import { KeyIcon, PlusIcon, TrashIcon } from "@heroicons/react/24/outline";
 import { Code, ConnectError } from "@connectrpc/connect";
 
 import { ListBody, ListPage } from "@/components/layout/templates/ListPage";
@@ -26,7 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { SortableHead, StaticHead } from "@/components/ui/SortHeader";
+import { SortableHead } from "@/components/ui/SortHeader";
 import { TableToolbar } from "@/components/ui/TableToolbar";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { useTableView } from "@/hooks/useTableView";
@@ -307,17 +303,10 @@ export default function M2MTokensPage() {
               </p>
             </div>
             <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
+              <RefreshButton
                 onClick={() => void fetchTokens()}
-                disabled={loading}
-              >
-                <ArrowPathIcon
-                  className={cn("size-4", loading && "animate-spin")}
-                />
-                Refresh
-              </Button>
+                busy={loading}
+              />
               <Button
                 size="sm"
                 onClick={() => setCreateOpen(true)}
@@ -377,9 +366,9 @@ export default function M2MTokensPage() {
                 className={COL_RATE}
                 {...sortProps}
               />
-              <StaticHead className={cn(COL_USAGE, "w-35")}>
+              <TableHead className={cn(COL_USAGE, "w-35")}>
                 {COLUMNS.usage.header}
-              </StaticHead>
+              </TableHead>
               <SortableHead
                 label={COLUMNS.used.header}
                 column="used"

@@ -11,6 +11,7 @@
 // state it is in, what the last probe found. Every state change sits behind
 // the row's menu or the bulk bar, and disabling asks first.
 
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { usePageAction } from "@/context/ActionsContext";
 import { CREATE_ACTION } from "@/lib/paletteActions";
 import { ListBody, ListPage } from "@/components/layout/templates/ListPage";
@@ -62,7 +63,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { cn } from "@/lib/utils";
 import { searchFilter } from "@/lib/cel";
 import {
   GUESSED_PROVIDER_HINT,
@@ -447,16 +447,7 @@ export default function StorageBackendsPage() {
             count={{ shown: sorted.length, total: backends.length }}
             actions={
               <>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  onClick={() => void refetch()}
-                  aria-label="Refresh"
-                >
-                  <ArrowPathIcon
-                    className={cn("size-4", loading && "animate-spin")}
-                  />
-                </Button>
+                <RefreshButton onClick={() => void refetch()} busy={loading} />
               </>
             }
           />

@@ -1,12 +1,12 @@
 "use client";
 
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { ListPage } from "@/components/layout/templates/ListPage";
 import { useDetailPanel } from "@/hooks/useDetailPanel";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import {
   ArrowDownTrayIcon,
-  ArrowPathIcon,
   ExclamationTriangleIcon,
 } from "@heroicons/react/24/outline";
 
@@ -26,7 +26,6 @@ import { AUDIT_FACETS, auditFacetCounts } from "@/lib/auditFacets";
 import { PAGE_TABLE } from "@/lib/table/urlState";
 import { AUDIT_ORDER_FIELDS, type AuditOrderField } from "@/lib/auditOrder";
 import { TableToolbar } from "@/components/ui/TableToolbar";
-import { cn } from "@/lib/utils";
 import { T } from "@/lib/ui/typography";
 import { TableScope } from "@/components/ui/TableScope";
 import { AuditLogTable } from "@/components/features/audit/AuditLogTable";
@@ -120,17 +119,7 @@ export default function AuditPage() {
                   state={liveState({ live, connected })}
                   onToggle={() => setLive((v) => !v)}
                 />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void refresh()}
-                  disabled={loading}
-                >
-                  <ArrowPathIcon
-                    className={cn("size-4", loading && "animate-spin")}
-                  />
-                  Refresh
-                </Button>
+                <RefreshButton onClick={() => void refresh()} busy={loading} />
                 <Button
                   variant="outline"
                   size="sm"

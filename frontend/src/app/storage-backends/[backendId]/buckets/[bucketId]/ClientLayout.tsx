@@ -9,8 +9,9 @@ import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { notFound } from "next/navigation";
 import { ConnectError, Code } from "@connectrpc/connect";
-import { ArrowPathIcon, MegaphoneIcon } from "@heroicons/react/24/outline";
+import { MegaphoneIcon } from "@heroicons/react/24/outline";
 
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { BucketTabs } from "@/components/layout/BucketTabs";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { NoticeBanner } from "@/components/ui/Notice";
@@ -23,7 +24,6 @@ import type { Bucket } from "@/gen/paladin/admin/v1/types_pb";
 import { errorMessage } from "@/hooks/errorContract";
 import { tenantHref } from "@/lib/navigation/hrefs";
 import { TRASHED_TENANT_BLOCK } from "@/app/tenants/[id]/tenant-context";
-import { cn } from "@/lib/utils";
 
 import { BucketProvider, type BucketOwner } from "./bucket-context";
 import { SharedBucketNotice } from "./SharedBucketNotice";
@@ -106,17 +106,7 @@ export default function BucketLayout({
               <MegaphoneIcon className="size-4" />
               Edit notice
             </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => void refetch()}
-              aria-label="Refresh"
-              disabled={loading}
-            >
-              <ArrowPathIcon
-                className={cn("size-4", loading && "animate-spin")}
-              />
-            </Button>
+            <RefreshButton onClick={() => void refetch()} busy={loading} />
           </>
         }
       />

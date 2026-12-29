@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/Card";
 import { NoticeIcon } from "@/components/ui/Notice";
 import { ListLoadError } from "@/components/ui/ListLoadError";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { SortableHead, StaticHead } from "@/components/ui/SortHeader";
+import { SortableHead } from "@/components/ui/SortHeader";
 import {
   Table,
   TableBody,
@@ -216,11 +216,11 @@ export function BucketTable({
             {head(cols.name.header, "name")}
             {showBackend &&
               head(cols.backend.header, "backend", "hidden @md:table-cell")}
-            <StaticHead>{cols.owner.header}</StaticHead>
-            <StaticHead className="hidden @lg:table-cell">
+            <TableHead>{cols.owner.header}</TableHead>
+            <TableHead className="hidden @lg:table-cell">
               {cols.shared.header}
-            </StaticHead>
-            <StaticHead className="@md:w-40">{cols.state.header}</StaticHead>
+            </TableHead>
+            <TableHead className="@md:w-40">{cols.state.header}</TableHead>
             {rowActions && (
               <TableHead className="w-12 text-right">
                 <span className="sr-only">{cols.actions.header}</span>

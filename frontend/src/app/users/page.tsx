@@ -5,6 +5,7 @@
 // Operators can see who has which roles across all tenants; each user
 // opens on a page of their own, where roles and scopes are edited.
 
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { usePageAction } from "@/context/ActionsContext";
 import { CREATE_ACTION } from "@/lib/paletteActions";
 import { IntentTableRow } from "@/components/ui/IntentTableRow";
@@ -14,11 +15,7 @@ import { emptyReason } from "@/lib/emptyState";
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowPathIcon,
-  PlusIcon,
-  UserCircleIcon,
-} from "@heroicons/react/24/outline";
+import { PlusIcon, UserCircleIcon } from "@heroicons/react/24/outline";
 
 import { PageHeader } from "@/components/layout/PageHeader";
 import { UserCreateDialog } from "@/components/features/users/UserCreateDialog";
@@ -36,7 +33,7 @@ import { API_PAGE_SIZE_MAX } from "@/constants";
 
 import { Button } from "@/components/ui/button";
 import { TableToolbar } from "@/components/ui/TableToolbar";
-import { SortableHead, StaticHead } from "@/components/ui/SortHeader";
+import { SortableHead } from "@/components/ui/SortHeader";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import type { User } from "@/gen/paladin/iam/v1/types_pb";
 import { useTableView } from "@/hooks/useTableView";
@@ -49,9 +46,14 @@ import type { SearchText, SortAccessors } from "@/lib/table/view";
 import { StatusTone } from "@/lib/ui/status";
 import { failedRead } from "@/components/ui/ListLoadError";
 import { Badge } from "@/components/ui/badge";
-import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableCell,
+  TableHeader,
+  TableRow,
+  TableHead,
+} from "@/components/ui/table";
 import { RelativeTime } from "@/components/RelativeTime";
-import { cn } from "@/lib/utils";
 import { exportColumns, type TableColumns } from "@/lib/table/columns";
 import { csvExport } from "@/lib/table/csv";
 import { formatTimestampUTC } from "@/lib/format/timestamp";
@@ -218,16 +220,7 @@ export default function UsersPage() {
             }
             actions={
               <>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  onClick={refreshUsers}
-                  aria-label="Refresh"
-                >
-                  <ArrowPathIcon
-                    className={cn("size-4", loading && "animate-spin")}
-                  />
-                </Button>
+                <RefreshButton onClick={refreshUsers} busy={loading} />
                 <Button onClick={() => setCreateOpen(true)}>New user</Button>
               </>
             }
@@ -249,9 +242,9 @@ export default function UsersPage() {
                 className="hidden @lg:table-cell"
                 {...sortProps}
               />
-              <StaticHead className="hidden @md:table-cell">
+              <TableHead className="hidden @md:table-cell">
                 {columns.roles.header}
-              </StaticHead>
+              </TableHead>
               <SortableHead
                 label={columns.login.header}
                 column="login"
@@ -264,9 +257,9 @@ export default function UsersPage() {
                 className="w-20"
                 {...sortProps}
               />
-              <StaticHead className="text-right @md:w-30">
+              <TableHead className="text-right @md:w-30">
                 {columns.actions.header}
-              </StaticHead>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <ListBody
