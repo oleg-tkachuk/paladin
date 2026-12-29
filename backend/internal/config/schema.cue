@@ -312,6 +312,9 @@ auth: {
     authorization_code_ttl:   =~"^[0-9]+(ns|us|ms|s|m|h)$" | *"60s"
     allowed_redirect_schemes: [...string] | *["https"]
     consent_url:              string | *""
+    // Clients one address may register a minute.
+    register_rate_limit_per_minute: int | *10
+    // Per client_id and address.
     token_rate_limit_per_minute:    int | *60
     // The exchange grant's own cap: the MCP server's sessions all count
     // against one client (ADR-0041).

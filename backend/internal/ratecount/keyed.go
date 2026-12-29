@@ -19,6 +19,7 @@ const (
 	loginSubjectKeyPrefix  = "login-subject:"
 	oauthTokenKeyPrefix    = "oauth-token:" // #nosec G101 -- a key prefix, not a credential
 	oauthExchangeKeyPrefix = "oauth-exchange:"
+	oauthRegisterKeyPrefix = "oauth-register:"
 )
 
 // digestLengthEnd ends the length written before each part digest hashes.
@@ -48,13 +49,20 @@ func LoginSubjectKey(subject, ip string) string {
 	return loginSubjectKeyPrefix + digest(subject, ip)
 }
 
-// OAuthTokenKey is the key a client's /oauth/token and /oauth/revoke calls
-// count under.
-func OAuthTokenKey(clientID string) string { return oauthTokenKeyPrefix + digest(clientID) }
+// OAuthTokenKey is the key the /oauth/token and /oauth/revoke calls that name
+// a client from one address count under. The call is counted before the client
+// is authenticated, so the address keeps a stranger who names the client from
+// using up its ceiling.
+func OAuthTokenKey(clientID, ip string) string { return oauthTokenKeyPrefix + digest(clientID, ip) }
 
-// OAuthExchangeKey is the key a client's token-exchange grants count under,
-// apart from its other grants.
-func OAuthExchangeKey(clientID string) string { return oauthExchangeKeyPrefix + digest(clientID) }
+// OAuthExchangeKey is the key those of them that are token-exchange grants
+// count under, apart from the other grants.
+func OAuthExchangeKey(clientID, ip string) string {
+	return oauthExchangeKeyPrefix + digest(clientID, ip)
+}
+
+// OAuthRegisterKey is the key an address's client registrations count under.
+func OAuthRegisterKey(ip string) string { return oauthRegisterKeyPrefix + digest(ip) }
 
 // KeyLimiter holds each key to a per-window ceiling on a Counter.
 type KeyLimiter struct{ counter Counter }

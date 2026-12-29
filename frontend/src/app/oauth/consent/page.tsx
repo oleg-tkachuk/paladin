@@ -25,6 +25,9 @@ import { OAUTH_AUTHORIZE_PATH } from "@/lib/auth/oauthAuthorize";
 // Where the consent form POSTs: the console's own relay to the IAM plane
 // (src/app/oauth/authorize), so the form works whichever host serves IAM.
 
+/** The error the AS sends back when it stopped checking passwords. */
+const TOO_MANY_ATTEMPTS = "too_many_attempts";
+
 function ConsentForm() {
   const search = useSearchParams();
 
@@ -35,7 +38,7 @@ function ConsentForm() {
   const codeChallenge = search.get("code_challenge") || "";
   const codeChallengeMethod = search.get("code_challenge_method") || "S256";
   const resource = search.get("resource") || "";
-  const hadError = search.get("error") !== null;
+  const error = search.get("error");
   // Advisory hint from the backend: a pre-authorized (trusted) client renders
   // a plain login with no per-user consent prompt. The backend re-derives this
   // from config on POST — this flag only shapes the UI, it grants nothing.
@@ -120,9 +123,11 @@ function ConsentForm() {
             <Input id="tenant" name="tenant" placeholder="tenant id" />
           </div>
 
-          {hadError ? (
+          {error !== null ? (
             <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-              Invalid credentials or tenant. Please try again.
+              {error === TOO_MANY_ATTEMPTS
+                ? "Too many attempts. Try again in a minute."
+                : "Invalid credentials or tenant. Please try again."}
             </div>
           ) : null}
 

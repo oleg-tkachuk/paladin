@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -35,9 +36,11 @@ const (
 	jsonContentType = "application/json"
 	headerCache     = "Cache-Control"
 	headerType      = "Content-Type"
-	cacheNoStore    = "no-store"
-	rscExt          = ".txt"
-	pathSeparator   = "/"
+	// headerForwardedFor carries the browser's address up the proxy chain.
+	headerForwardedFor = "X-Forwarded-For"
+	cacheNoStore       = "no-store"
+	rscExt             = ".txt"
+	pathSeparator      = "/"
 	// indexDoc is the root page's name in the export: "/" asks for /index.txt.
 	indexDoc = "index"
 )
@@ -133,6 +136,12 @@ func (s *server) relay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Header.Set(headerType, formContentType)
+	// The AS limits and audits sign-ins by address, which is the browser's.
+	if chain := r.Header.Get(headerForwardedFor); chain != "" {
+		req.Header.Set(headerForwardedFor, chain)
+	} else if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+		req.Header.Set(headerForwardedFor, host)
+	}
 	resp, err := s.cfg.Relay.Do(req)
 	if err != nil {
 		log.Error("consent relay: the IAM plane did not answer", zap.String("upstream", s.cfg.AuthorizeURL), zap.Error(err))

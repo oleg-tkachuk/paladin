@@ -17,8 +17,9 @@ func TestCallerKeysNeverMeet(t *testing.T) {
 	keys := map[string]string{
 		"login ip":       LoginIPKey(value),
 		"login subject":  LoginSubjectKey(value, value),
-		"oauth token":    OAuthTokenKey(value),
-		"oauth exchange": OAuthExchangeKey(value),
+		"oauth token":    OAuthTokenKey(value, value),
+		"oauth exchange": OAuthExchangeKey(value, value),
+		"oauth register": OAuthRegisterKey(value),
 	}
 	seen := map[string]string{}
 	for name, key := range keys {
@@ -38,14 +39,14 @@ func TestCallerKeysAreDigests(t *testing.T) {
 	for name, key := range map[string]string{
 		"login ip":       LoginIPKey(subject),
 		"login subject":  LoginSubjectKey(subject, "198.51.100.7"),
-		"oauth token":    OAuthTokenKey(subject),
-		"oauth exchange": OAuthExchangeKey(subject),
+		"oauth token":    OAuthTokenKey(subject, subject),
+		"oauth exchange": OAuthExchangeKey(subject, subject),
 	} {
 		if strings.Contains(key, subject) {
 			t.Errorf("%s key %q holds the caller's value", name, key)
 		}
 	}
-	if len(OAuthTokenKey(long)) != len(OAuthTokenKey("c")) {
+	if len(OAuthTokenKey(long, long)) != len(OAuthTokenKey("c", "1")) {
 		t.Error("a longer client_id made a longer key")
 	}
 }

@@ -441,8 +441,11 @@ type OAuthAS struct {
 	// decision and POSTs them back to /oauth/authorize. Empty → use the
 	// built-in server-rendered consent (works standalone, no front-end).
 	ConsentURL string `yaml:"consent_url" json:"consent_url"`
-	// TokenRateLimitPerMinute caps /oauth/token requests per client_id
-	// to blunt code/secret brute-forcing, counted where
+	// RegisterRateLimitPerMinute caps POST /oauth/register per client address,
+	// which nobody signs in to. <= 0 falls back to a built-in default (10/min).
+	RegisterRateLimitPerMinute int `yaml:"register_rate_limit_per_minute" json:"register_rate_limit_per_minute"`
+	// TokenRateLimitPerMinute caps /oauth/token requests per client_id and
+	// address to blunt code/secret brute-forcing, counted where
 	// middleware.rate_limit.backend names so every replica shares it.
 	// <= 0 falls back to a built-in default (60/min); set a high value to
 	// effectively disable.

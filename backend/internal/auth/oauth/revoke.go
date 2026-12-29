@@ -45,7 +45,7 @@ func (h *Handler) handleRevoke(w http.ResponseWriter, r *http.Request) {
 	}
 	clientID := r.PostForm.Get("client_id")
 	// The token endpoint's ceiling: a revoke authenticates the client too.
-	if h.throttled(w, r, ratecount.OAuthTokenKey(clientID), clientID, perMinute(h.cfg.TokenRateLimitPerMinute)) {
+	if h.throttled(w, r, ratecount.OAuthTokenKey(clientID, clientAddress(r.Context())), clientID, perMinute(h.cfg.TokenRateLimitPerMinute)) {
 		return
 	}
 	client, ok := h.tokenClient(w, r, clientID)

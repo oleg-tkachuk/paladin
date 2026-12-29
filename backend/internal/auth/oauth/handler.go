@@ -62,7 +62,11 @@ type Handler struct {
 	dec     *auth.RefreshDecoder
 	// rate holds each client to its ceiling on /oauth/token and
 	// /oauth/revoke, the token-exchange grant under its own.
-	rate        RateLimiter
+	rate RateLimiter
+	// loginPerSubject and loginPerIP bound the passwords /oauth/authorize
+	// checks a minute (WithLoginLimits).
+	loginPerSubject, loginPerIP int
+
 	corsOrigins []string
 	authz       Authorizer
 	audit       AuditWriter
@@ -106,7 +110,7 @@ func (h *Handler) WithAudit(a AuditWriter) *Handler {
 // NewHandler builds the AS. rate is where a client's calls count: the shared
 // store in a server, so every replica holds it to one ceiling.
 func NewHandler(cfg config.OAuthAS, store Store, users UserResolver, refresh authstore.RefreshTokenRepository, iss *issuer.Issuer, dec *auth.RefreshDecoder, rate RateLimiter, l *zap.Logger) *Handler {
-	return &Handler{
+	h := &Handler{
 		cfg:         cfg,
 		store:       store,
 		users:       users,
@@ -118,6 +122,7 @@ func NewHandler(cfg config.OAuthAS, store Store, users UserResolver, refresh aut
 		log:         l,
 		now:         time.Now,
 	}
+	return h.WithLoginLimits(0, 0)
 }
 
 // Mount registers the OAuth endpoints on the given mux.
@@ -226,6 +231,10 @@ func (h *Handler) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 	subject := r.PostForm.Get("username")
 	password := r.PostForm.Get("password")
 	tenantHint := r.PostForm.Get("tenant")
+	if h.loginThrottled(r.Context(), subject) {
+		h.refuseLogin(w, r, client, p, skip, loginRefusalThrottled)
+		return
+	}
 	u, err := h.authenticate(r.Context(), subject, password, tenantHint)
 	if err != nil && !errors.Is(err, errBadCredentials) {
 		logServerError(r.Context(), "user lookup failed", err, zap.String("client_id", client.ClientID))
@@ -233,13 +242,12 @@ func (h *Handler) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		// Bounce back to the consent UI with an error rather than leaking
-		// which factor failed.
-		if h.cfg.ConsentURL != "" {
-			h.redirectToConsentUI(w, r, p, "invalid_credentials", skip)
-			return
-		}
-		h.renderConsent(w, client, p, "Invalid credentials or tenant.", skip)
+		h.record(r.Context(), admindomain.AuditEntry{
+			Action:       actionLoginFailed,
+			ResourceName: clientResource + client.ClientID,
+			ErrorMessage: loginRefusalCredentials.message,
+		}, loginDetail{Subject: recordedSubject(subject)})
+		h.refuseLogin(w, r, client, p, skip, loginRefusalCredentials)
 		return
 	}
 
@@ -325,6 +333,24 @@ func (h *Handler) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 	redirectWithCode(w, r, registered, code, p.State)
 }
 
+// loginRefusal is why a sign-in was refused, as the console's consent page
+// reads it and as the built-in form says it. Neither says which factor failed.
+type loginRefusal struct{ code, message string }
+
+var (
+	loginRefusalCredentials = loginRefusal{"invalid_credentials", "Invalid credentials or tenant."}
+	loginRefusalThrottled   = loginRefusal{"too_many_attempts", "Too many attempts. Try again in a minute."}
+)
+
+// refuseLogin sends the user back to the form that asked, with why.
+func (h *Handler) refuseLogin(w http.ResponseWriter, r *http.Request, client Client, p authorizeParams, skip bool, why loginRefusal) {
+	if h.cfg.ConsentURL != "" {
+		h.redirectToConsentUI(w, r, p, why.code, skip)
+		return
+	}
+	h.renderConsent(w, client, p, why.message, skip)
+}
+
 // errBadCredentials is what authenticate returns for credentials that do not
 // name an eligible user. Any other error is the store failing, which the
 // caller must not answer as wrong credentials.
@@ -353,22 +379,28 @@ func (h *Handler) authenticate(ctx context.Context, subject, password, tenantHin
 		case err == nil && len(matches) == 1:
 			u = matches[0]
 		case err == nil && len(matches) > 1:
-			return authstore.User{}, fmt.Errorf("%w: ambiguous subject; tenant required", errBadCredentials)
+			err = fmt.Errorf("%w: ambiguous subject; tenant required", errBadCredentials)
 		case err == nil:
-			return authstore.User{}, fmt.Errorf("%w: no such user", errBadCredentials)
+			err = authstore.ErrNotFound
 		}
 	}
-	if errors.Is(err, authstore.ErrNotFound) {
-		return authstore.User{}, fmt.Errorf("%w: no such user", errBadCredentials)
-	}
-	if err != nil {
+	if err != nil && !errors.Is(err, authstore.ErrNotFound) && !errors.Is(err, errBadCredentials) {
 		return authstore.User{}, err
 	}
-	if u.Disabled || len(u.PasswordHash) == 0 {
-		return authstore.User{}, fmt.Errorf("%w: user not eligible", errBadCredentials)
+	if err != nil {
+		u = authstore.User{}
 	}
-	if err := auth.CheckPassword(u.PasswordHash, password); err != nil {
+	// Checked whoever was found, so how long the answer takes does not say.
+	badPassword := auth.CheckPassword(u.PasswordHash, password)
+	switch {
+	case errors.Is(err, errBadCredentials):
+		return authstore.User{}, err
+	case err != nil:
+		return authstore.User{}, fmt.Errorf("%w: no such user", errBadCredentials)
+	case badPassword != nil:
 		return authstore.User{}, fmt.Errorf("%w: invalid credentials", errBadCredentials)
+	case u.Disabled:
+		return authstore.User{}, fmt.Errorf("%w: user not eligible", errBadCredentials)
 	}
 	return u, nil
 }
@@ -390,12 +422,13 @@ func (h *Handler) handleToken(w http.ResponseWriter, r *http.Request) {
 		h.jsonError(w, http.StatusBadRequest, "invalid_request", "malformed form")
 		return
 	}
-	// Per client_id, the token-exchange grant under its own ceiling: the
-	// exchanges an MCP server makes are one client's, one per agent token.
-	clientID := r.PostForm.Get("client_id")
-	key, capacity := ratecount.OAuthTokenKey(clientID), perMinute(h.cfg.TokenRateLimitPerMinute)
+	// Per client_id and address, the token-exchange grant under its own
+	// ceiling: the exchanges an MCP server makes are one client's, one per
+	// agent token.
+	clientID, ip := r.PostForm.Get("client_id"), clientAddress(r.Context())
+	key, capacity := ratecount.OAuthTokenKey(clientID, ip), perMinute(h.cfg.TokenRateLimitPerMinute)
 	if r.PostForm.Get("grant_type") == GrantTypeTokenExchange {
-		key, capacity = ratecount.OAuthExchangeKey(clientID), perMinute(h.cfg.TokenExchangeRateLimitPerMinute)
+		key, capacity = ratecount.OAuthExchangeKey(clientID, ip), perMinute(h.cfg.TokenExchangeRateLimitPerMinute)
 	}
 	if h.throttled(w, r, key, clientID, capacity) {
 		return
@@ -788,6 +821,9 @@ func registeredScopes(req registerRequest) []string {
 func (h *Handler) handleRegister(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		h.jsonError(w, http.StatusMethodNotAllowed, "invalid_request", "POST required")
+		return
+	}
+	if h.throttled(w, r, ratecount.OAuthRegisterKey(clientAddress(r.Context())), "", orCeiling(h.cfg.RegisterRateLimitPerMinute, defaultRegisterRatePerMinute)) {
 		return
 	}
 	var req registerRequest
