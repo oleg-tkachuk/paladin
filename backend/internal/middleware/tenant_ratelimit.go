@@ -15,6 +15,8 @@ import (
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/unary"
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
+	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	"github.com/oleg-tkachuk/paladin/sdk/go/paladin"
 )
 
@@ -121,8 +123,8 @@ func (i *TenantRateLimitInterceptor) Intercept(next connect.ServerFunc) connect.
 			// service: ResourceExhausted alone does not say whether to back
 			// off or give up.
 			unary.Info(ctx).ResponseHeader().Set(paladin.HeaderRetryAfter, retryAfterHeader(retryAfter))
-			return connect.NewError(connect.CodeResourceExhausted,
-				"per-tenant request rate exceeded; retry shortly")
+			return rpcerr.WithReason(connect.NewError(connect.CodeResourceExhausted,
+				"per-tenant request rate exceeded; retry shortly"), commonv1.ErrorReason_ERROR_REASON_RATE_LIMITED)
 		}
 		if spec.StreamType&connect.StreamTypeClient != 0 {
 			stream = &meteredStream{ServerStream: stream, limiter: i, ctx: ctx, tenant: tenant}
@@ -155,8 +157,8 @@ func (m *meteredStream) Receive(msg any) error {
 	allowed, retryAfter := m.limiter.admit(m.ctx, m.tenant)
 	recordTenantRateLimitDecision(m.ctx, m.tenant.String(), allowed)
 	if !allowed {
-		return connect.NewError(connect.CodeResourceExhausted, fmt.Sprintf(
-			"per-tenant request rate exceeded; retry in %ss", retryAfterHeader(retryAfter)))
+		return rpcerr.WithReason(connect.NewError(connect.CodeResourceExhausted, fmt.Sprintf(
+			"per-tenant request rate exceeded; retry in %ss", retryAfterHeader(retryAfter))), commonv1.ErrorReason_ERROR_REASON_RATE_LIMITED)
 	}
 	return nil
 }

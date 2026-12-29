@@ -12,12 +12,32 @@ import (
 	"errors"
 
 	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connectproto"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
+
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
+	"github.com/oleg-tkachuk/paladin/sdk/go/paladin"
 )
 
 // New is a Connect error with code whose message is err's text and whose
 // cause is err.
 func New(code connect.Code, err error) *connect.Error {
 	return connect.NewError(code, err.Error()).WithCause(err)
+}
+
+// WithReason attaches the ErrorInfo for reason to e, for a refusal made where
+// no domain error is mapped.
+func WithReason(e *connect.Error, reason commonv1.ErrorReason) *connect.Error {
+	return WithReasonMetadata(e, reason, nil)
+}
+
+// WithReasonMetadata attaches the ErrorInfo for reason, and its metadata, to e.
+func WithReasonMetadata(e *connect.Error, reason commonv1.ErrorReason, metadata map[string]string) *connect.Error {
+	detail, err := connectproto.NewErrorDetail(&errdetails.ErrorInfo{Reason: reason.String(), Domain: paladin.ErrorDomain, Metadata: metadata})
+	if err != nil { // only a message that cannot be marshalled fails, and this one can
+		return e
+	}
+	return e.WithDetail(detail)
 }
 
 // Refusal is an error that is a verdict on the request — the server decided,

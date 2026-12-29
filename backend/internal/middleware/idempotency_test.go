@@ -12,6 +12,7 @@ import (
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/unary/unarytest"
 	"github.com/oleg-tkachuk/paladin/backend/internal/auth"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	iamv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/iam/v1"
 	"github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/iam/v1/paladiniamv1connect"
 )
@@ -342,6 +343,9 @@ func TestKeyReusedWithADifferentRequestIsRefused(t *testing.T) {
 	_, err := client.UpdateMine(withIdempotencyKey(ctx, key), other)
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument for a key reused with another request", connect.CodeOf(err))
+	}
+	if got := reasonOf(err); got != commonv1.ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_REUSED.String() {
+		t.Errorf("reason = %v, want IDEMPOTENCY_KEY_REUSED", got)
 	}
 	if svc.calls != 1 {
 		t.Errorf("handler ran %d times, want 1 — the refused call must not reach it", svc.calls)

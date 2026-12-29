@@ -23,6 +23,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/publicread"
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 	"github.com/oleg-tkachuk/paladin/backend/internal/worker"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 )
 
 // EventProducer mirrors the seam used by tenanth — narrow interface
@@ -289,10 +290,10 @@ func (h *Handler) admitCreate(ctx context.Context, in CreateBucketInput) error {
 		return err
 	}
 	if h.configured != nil && !h.configured[in.Bucket.BackendID] {
-		return rpcerr.New(connect.CodeFailedPrecondition, fmt.Errorf(
+		return rpcerr.WithReason(rpcerr.New(connect.CodeFailedPrecondition, fmt.Errorf(
 			"backend %q is not declared in storage.backends; the data plane and the worker "+
 				"build their storage clients from the configuration only, so a bucket on it "+
-				"could not be provisioned or reached — declare the backend there first", in.Bucket.BackendID))
+				"could not be provisioned or reached — declare the backend there first", in.Bucket.BackendID)), commonv1.ErrorReason_ERROR_REASON_BACKEND_NOT_CONFIGURED)
 	}
 	return h.checkOwnership(ctx, in.Bucket.BackendID, in.Bucket.BucketName, in.ProvisionOnBackend)
 }
@@ -304,11 +305,11 @@ func (h *Handler) admitCreate(ctx context.Context, in CreateBucketInput) error {
 func (h *Handler) usableBackend(ctx context.Context, backendID string) error {
 	switch enabled, err := h.repo.BackendEnabled(ctx, backendID); {
 	case errors.Is(err, admindomain.ErrNotFound):
-		return connect.Errorf(connect.CodeFailedPrecondition, "backend %q does not exist", backendID)
+		return rpcerr.WithReason(connect.Errorf(connect.CodeFailedPrecondition, "backend %q does not exist", backendID), commonv1.ErrorReason_ERROR_REASON_BACKEND_NOT_FOUND)
 	case err != nil:
 		return connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	case !enabled:
-		return connect.Errorf(connect.CodeFailedPrecondition, "backend %q is disabled", backendID)
+		return rpcerr.WithReason(connect.Errorf(connect.CodeFailedPrecondition, "backend %q is disabled", backendID), commonv1.ErrorReason_ERROR_REASON_BACKEND_DISABLED)
 	}
 	return nil
 }
@@ -756,8 +757,8 @@ func (h *Handler) SetObjectLock(ctx context.Context, backendID, bucketName strin
 	// fail on "no current version" while the bucket reported object lock as
 	// enabled. S3 has the same precondition, for the same reason.
 	if lock.Enabled && !stored.Versioning.Enabled {
-		return nil, h.answer(opSetObjectLock, backendID, bucketName, connect.NewError(connect.CodeFailedPrecondition,
-			"object lock requires versioning; enable versioning on the bucket first"))
+		return nil, h.answer(opSetObjectLock, backendID, bucketName, rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition,
+			"object lock requires versioning; enable versioning on the bucket first"), commonv1.ErrorReason_ERROR_REASON_OBJECT_LOCK_NEEDS_VERSIONING))
 	}
 	if err := h.repo.SetObjectLock(ctx, backendID, bucketName, lock, expectedVersion); err != nil {
 		return nil, h.answer(opSetObjectLock, backendID, bucketName, err)
@@ -780,8 +781,8 @@ func (h *Handler) SetVersioning(ctx context.Context, backendID, bucketName strin
 	// to disable object lock first, which is the decision they are actually
 	// making.
 	if !v.Enabled && stored.ObjectLock.Enabled {
-		return nil, h.answer(opSetVersioning, backendID, bucketName, connect.NewError(connect.CodeFailedPrecondition,
-			"cannot disable versioning while object lock is enabled; disable object lock first"))
+		return nil, h.answer(opSetVersioning, backendID, bucketName, rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition,
+			"cannot disable versioning while object lock is enabled; disable object lock first"), commonv1.ErrorReason_ERROR_REASON_OBJECT_LOCK_NEEDS_VERSIONING))
 	}
 	if err := h.repo.SetVersioning(ctx, backendID, bucketName, v, expectedVersion); err != nil {
 		return nil, h.answer(opSetVersioning, backendID, bucketName, err)
@@ -948,9 +949,9 @@ func (h *Handler) deletable(ctx context.Context, in DeleteBucketInput, stored ad
 		return hold
 	}
 	if held := heldBy(refs); held != "" {
-		return connect.Errorf(connect.CodeFailedPrecondition,
+		return rpcerr.WithReason(connect.Errorf(connect.CodeFailedPrecondition,
 			"bucket %q is still referenced by %s; remove those first",
-			in.BucketName, held)
+			in.BucketName, held), commonv1.ErrorReason_ERROR_REASON_BUCKET_IN_USE)
 	}
 	if !in.DeleteOnBackend {
 		return nil

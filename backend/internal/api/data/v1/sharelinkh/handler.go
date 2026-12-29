@@ -20,6 +20,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 	"github.com/oleg-tkachuk/paladin/backend/internal/sharelink"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	"github.com/oleg-tkachuk/paladin/sdk/go/paladin"
 )
 
@@ -309,9 +310,9 @@ func mapError(err error) error {
 	case errors.Is(err, sharelink.ErrTooWide):
 		return connect.NewError(connect.CodePermissionDenied, err.Error()).WithCause(err)
 	case errors.Is(err, sharelink.ErrQuota):
-		return connect.NewError(connect.CodeResourceExhausted, err.Error()).WithCause(err)
+		return rpcerr.WithReason(connect.NewError(connect.CodeResourceExhausted, err.Error()), commonv1.ErrorReason_ERROR_REASON_QUOTA_EXCEEDED).WithCause(err)
 	case errors.Is(err, sharelink.ErrObjectUnavailable):
-		return connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
+		return rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, err.Error()), commonv1.ErrorReason_ERROR_REASON_OBJECT_STATE).WithCause(err)
 	}
 	return apiutil.MapError(err)
 }

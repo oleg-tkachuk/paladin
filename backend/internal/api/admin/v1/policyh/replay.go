@@ -15,6 +15,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/replay"
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 )
 
 // defaultReplayInterval is how far back a replay reads when not told.
@@ -100,7 +101,7 @@ func (h *Handler) ReplayPolicy(ctx context.Context, in ReplayInput) (*ReplayOutp
 		return nil, connect.Errorf(connect.CodeInvalidArgument, "cedar_policy: %s", checked.Diagnostics[0].Message)
 	}
 	if h.replayer == nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, "authorization decisions are not recorded: features.authz_decision_log is off")
+		return nil, rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, "authorization decisions are not recorded: features.authz_decision_log is off"), commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED)
 	}
 	report, err := h.replayer.Run(ctx, req)
 	if err != nil {
@@ -133,7 +134,7 @@ func (h *Handler) replayError(resource string, err error) error {
 	case errors.Is(err, replay.ErrNoLayer):
 		return connect.Errorf(connect.CodeNotFound, "%q does not exist", resource).WithCause(err)
 	case errors.Is(err, replay.ErrBusy):
-		return connect.NewError(connect.CodeResourceExhausted, err.Error()+"; try again shortly").WithCause(err)
+		return rpcerr.WithReason(connect.NewError(connect.CodeResourceExhausted, err.Error()+"; try again shortly"), commonv1.ErrorReason_ERROR_REASON_RATE_LIMITED).WithCause(err)
 	case errors.Is(err, replay.ErrTooLong):
 		return connect.NewError(connect.CodeDeadlineExceeded, err.Error()+"; choose a shorter interval").WithCause(err)
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):

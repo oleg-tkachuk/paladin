@@ -9,14 +9,15 @@ import (
 	"connectrpc.com/connect/v2"
 	"google.golang.org/protobuf/proto"
 
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	"github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1/paladindatav1connect"
 	"github.com/oleg-tkachuk/paladin/sdk/go/paladin"
 )
 
 // errKeyReused is the server's answer to a key reused for another request.
-var errKeyReused = connect.NewError(connect.CodeInvalidArgument,
+var errKeyReused = withErrorReason(connect.NewError(connect.CodeInvalidArgument,
 	"idempotency: this Idempotency-Key was already used for a different request to this method; "+
-		"use a new key for a new request")
+		"use a new key for a new request"), commonv1.ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_REUSED)
 
 // presigns are the calls that sign a new URL whatever key they carry, as on
 // the server.

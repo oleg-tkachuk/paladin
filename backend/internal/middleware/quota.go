@@ -19,6 +19,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/logger"
 	"github.com/oleg-tkachuk/paladin/backend/internal/metrics"
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 )
 
 // QuotaReader is the read-only slice of the QuotaRepository the interceptor
@@ -338,7 +339,7 @@ func checkCaps(quota admindomain.Quota, scope string, sizeHint int64, newObject 
 }
 
 func exhausted(format string, args ...any) error {
-	return rpcerr.New(connect.CodeResourceExhausted, fmt.Errorf(format, args...))
+	return rpcerr.WithReason(rpcerr.New(connect.CodeResourceExhausted, fmt.Errorf(format, args...)), commonv1.ErrorReason_ERROR_REASON_QUOTA_EXCEEDED)
 }
 
 // extractSizeHint reads a `size_hint_bytes` (UploadObject) or `size_bytes`

@@ -19,6 +19,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	"github.com/oleg-tkachuk/paladin/sdk/go/paladin"
 )
 
@@ -177,13 +178,13 @@ func (h *Handler) recordVersionComposite(ctx context.Context, sess Session, comp
 func (h *Handler) versionNotPending(ctx context.Context, sess Session, composite string) error {
 	got, err := h.versionStore.VersionChecksum(ctx, sess.VersionID)
 	if errors.Is(err, objecth.ErrVersionNotFound) {
-		return connect.Errorf(connect.CodeFailedPrecondition, "version %s is not waiting for these parts", sess.VersionID)
+		return rpcerr.WithReason(connect.Errorf(connect.CodeFailedPrecondition, "version %s is not waiting for these parts", sess.VersionID), commonv1.ErrorReason_ERROR_REASON_OBJECT_VERSION_STATE)
 	}
 	if err != nil {
 		return rpcerr.New(connect.CodeInternal, fmt.Errorf("read version past pending: %w", err))
 	}
 	if got != composite {
-		return connect.Errorf(connect.CodeFailedPrecondition, "version %s is not waiting for these parts", sess.VersionID)
+		return rpcerr.WithReason(connect.Errorf(connect.CodeFailedPrecondition, "version %s is not waiting for these parts", sess.VersionID), commonv1.ErrorReason_ERROR_REASON_OBJECT_VERSION_STATE)
 	}
 	logger.FromContext(ctx).Info("multipart completion retried after its version was promoted",
 		zap.String(logFieldUploadID, sess.UploadID), zap.String(logFieldVersionID, sess.VersionID.String()))
@@ -219,7 +220,7 @@ func (h *Handler) discardMismatchedVersion(ctx context.Context, sess Session, up
 	if err := h.versionSM.DiscardVersion(ctx, sess.VersionID, statemachine.FailedContentMismatch); err != nil {
 		return rpcerr.New(connect.CodeInternal, fmt.Errorf("%w; discarding the version failed: %w", cause, err))
 	}
-	return connect.NewError(connect.CodeFailedPrecondition, cause.Error()).WithCause(cause)
+	return rpcerr.WithReason(connect.NewError(connect.CodeFailedPrecondition, cause.Error()), commonv1.ErrorReason_ERROR_REASON_CONTENT_MISMATCH).WithCause(cause)
 }
 
 // afterVersionPromote charges the bytes of a version this call promoted,
