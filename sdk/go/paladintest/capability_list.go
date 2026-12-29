@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/oleg-tkachuk/limes"
+	"github.com/oleg-tkachuk/limes/meter"
 	adminv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1"
 	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 )
@@ -45,6 +46,9 @@ func (s capabilityService) List(ctx context.Context, req *adminv1.CapabilityServ
 		if caller != req.GetTenantId() {
 			return nil, withReason(connect.NewError(connect.CodePermissionDenied, msgListElsewhere))
 		}
+	}
+	if req.GetIncludeUsage() {
+		return nil, connect.NewError(connect.CodeUnimplemented, "the fake answers no usage, as it serves no GetUsage")
 	}
 	descending := req.GetSortOrder() == commonv1.SortOrder_SORT_ORDER_DESC
 	after, err := listCursor(req.GetPageToken(), descending, listFilters(req))
@@ -96,6 +100,34 @@ func (s capabilityService) List(ctx context.Context, req *adminv1.CapabilityServ
 		out.NextPageToken = prefix + listFilters(req) + cursorSeparator + listed[len(listed)-1].GetId()
 	}
 	out.Capabilities = append(out.Capabilities, listed...)
+	if req.GetIncludeLeases() {
+		if out.Leases, err = s.listedLeases(ctx, listed); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// listedLeases is the lease each active one of listed holds.
+func (s capabilityService) listedLeases(ctx context.Context, listed []*adminv1.Capability) ([]*adminv1.CapabilityLease, error) {
+	var out []*adminv1.CapabilityLease
+	for _, c := range listed {
+		if c.GetDisposition() != adminv1.CapabilityDisposition_CAPABILITY_DISPOSITION_ACTIVE {
+			continue
+		}
+		subject, err := s.usage.subject(c.GetId())
+		if err != nil {
+			continue // it was never metered, so it leased nothing
+		}
+		l, err := s.usage.store.GetLease(ctx, subject.CapabilityID())
+		if code, ok := limes.CodeOf(err); ok && code == meter.CodeLeaseNotFound {
+			continue
+		}
+		if err != nil {
+			return nil, limesRefusal(limesStatus(err, leaseExceptionCodes), err)
+		}
+		out = append(out, leaseProto(l))
+	}
 	return out, nil
 }
 
