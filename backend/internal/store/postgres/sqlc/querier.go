@@ -95,12 +95,14 @@ type Querier interface {
 	// way out (admindomain.StorageMigrationHoldError).
 	// Not the debts for the key a deleted object's upload URL could write
 	// (writable_until, migration 139): they go with the bucket
-	// (DropBucketUploadURLDebts), so they hold no delete of it.
+	// (DropBucketUploadURLDebts), so they hold no delete of it. A version's bytes
+	// (version_bytes, migration 169) hold a delete of the registration alone, as
+	// that function keeps them: a delete on the backend takes them with it.
 	// An object holds the bucket it is placed in and the one its upload URL is
 	// anchored to (migration 132).
 	// A new version of an object whose upload URL is anchored to the bucket
 	// (migration 155).
-	CountBucketReferences(ctx context.Context, backendName string, bucketName string, holdingStates []string) ([]CountBucketReferencesRow, error)
+	CountBucketReferences(ctx context.Context, backendName string, bucketName string, holdingStates []string, registrationOnly bool) ([]CountBucketReferencesRow, error)
 	CountBucketsForBackend(ctx context.Context, name string) (int64, error)
 	// What the share_links_active quota counts, and the tenant's own ceiling on
 	// it: NULL when its quota sets none.
@@ -225,7 +227,9 @@ type Querier interface {
 	// Paladin owes those keys only while it holds the bucket: once the operator
 	// deletes it, its contents are the operator's — removed with it on the
 	// backend, or left to them — and a URL signed for it writes outside Paladin.
-	// A debt for bytes an object owned is kept, and refuses the delete. Through
+	// A debt for bytes an object or one of its versions owned is kept, and refuses
+	// the delete; a version's (migration 169) only while the bucket is not being
+	// deleted already, where the drainer would never pay it. Through
 	// drop_bucket_upload_url_debts, which sees every tenant's debts whatever the
 	// caller's session (migration 139). No bucket by those names drops none.
 	DropBucketUploadURLDebts(ctx context.Context, name string, name_2 string) (int64, error)

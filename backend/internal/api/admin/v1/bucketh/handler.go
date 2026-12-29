@@ -940,7 +940,7 @@ func (h *Handler) deletable(ctx context.Context, in DeleteBucketInput, stored ad
 	// sees the row either way. The platform.admin / bucket.admin gate in
 	// DeleteBucket is what licenses the wider read.
 	refs, err := h.repo.CountBucketReferences(
-		auth.WithCrossTenantRead(ctx), in.BackendID, in.BucketName)
+		auth.WithCrossTenantRead(ctx), in.BackendID, in.BucketName, !in.DeleteOnBackend)
 	if err != nil {
 		return rpcerr.New(connect.CodeInternal, fmt.Errorf("count references to bucket: %w", err))
 	}

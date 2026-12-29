@@ -127,8 +127,8 @@ func TestDeletingTheCurrentVersionServesThePreviousOne(t *testing.T) {
 	if got := download(t, v.ctx, v.h, v.f, objectID); !bytes.Equal(got, first) {
 		t.Fatalf("a download after the delete serves %q, want %q", got, first)
 	}
-	if n := v.debts(t, versions[1].storageKey); n != 1 {
-		t.Fatalf("%d debts for the deleted version's key, want 1", n)
+	if n := v.debts(t, versions[1].storageKey); n != 2 {
+		t.Fatalf("%d debts for the deleted version's key, want 2: its bytes, and what its live URL may write", n)
 	}
 	if left := objectVersions(t, v.ctx, v.pool, objectID); len(left) != 1 || left[0].id != versions[0].id {
 		t.Fatalf("versions left = %+v, want only %v", left, versions[0].id)

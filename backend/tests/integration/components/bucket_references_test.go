@@ -95,7 +95,7 @@ func TestBucketReferenceListMatchesSchema(t *testing.T) {
 
 	// The query answers for a bucket that does not exist, which is fine: the
 	// relations it reports are fixed by the SQL, and the counts are all zero.
-	counted, err := q.CountBucketReferences(ctx, "no-such-backend", "no-such-bucket", migstate.HoldsBuckets())
+	counted, err := q.CountBucketReferences(ctx, "no-such-backend", "no-such-bucket", migstate.HoldsBuckets(), true)
 	if err != nil {
 		t.Fatalf("CountBucketReferences: %v", err)
 	}

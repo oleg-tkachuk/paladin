@@ -60,6 +60,8 @@ type fakeRepo struct {
 	bucketRefs      []admindomain.BucketReference
 	bucketRefsErr   error
 	bucketRefsCross bool
+	// bucketRefsRegistrationOnly is what the count was told of the delete.
+	bucketRefsRegistrationOnly bool
 
 	// List / ListAccessible: configurable return + captured args.
 	listResult []admindomain.Bucket
@@ -175,8 +177,9 @@ func (f *fakeRepo) SetConstraints(context.Context, string, string, admindomain.B
 	return nil
 }
 func (f *fakeRepo) Delete(context.Context, string, string, int64) error { return nil }
-func (f *fakeRepo) CountBucketReferences(ctx context.Context, _, _ string) ([]admindomain.BucketReference, error) {
+func (f *fakeRepo) CountBucketReferences(ctx context.Context, _, _ string, registrationOnly bool) ([]admindomain.BucketReference, error) {
 	f.bucketRefsCross = auth.CrossTenantRead(ctx)
+	f.bucketRefsRegistrationOnly = registrationOnly
 	return f.bucketRefs, f.bucketRefsErr
 }
 func (f *fakeRepo) ListPendingProvisions(context.Context, int32, int32) ([]admindomain.BucketProvisionRow, error) {

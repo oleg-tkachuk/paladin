@@ -37,7 +37,7 @@ func unboundFixture(t *testing.T, ctx context.Context, pool *pgxpool.Pool, f fix
 // pendingPurgeRefs is how many purge debts DeleteBucket counts on f's bucket.
 func pendingPurgeRefs(t *testing.T, ctx context.Context, pool *pgxpool.Pool, f fixture) int64 {
 	t.Helper()
-	rows, err := sqlc.New(pool).CountBucketReferences(ctx, f.backend, f.bucket, migstate.HoldsBuckets())
+	rows, err := sqlc.New(pool).CountBucketReferences(ctx, f.backend, f.bucket, migstate.HoldsBuckets(), true)
 	if err != nil {
 		t.Fatalf("count references: %v", err)
 	}

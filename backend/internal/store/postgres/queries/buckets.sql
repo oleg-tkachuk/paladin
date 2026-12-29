@@ -45,7 +45,9 @@ WHERE id = (SELECT b2.id FROM buckets b2
 -- Paladin owes those keys only while it holds the bucket: once the operator
 -- deletes it, its contents are the operator's — removed with it on the
 -- backend, or left to them — and a URL signed for it writes outside Paladin.
--- A debt for bytes an object owned is kept, and refuses the delete. Through
+-- A debt for bytes an object or one of its versions owned is kept, and refuses
+-- the delete; a version's (migration 169) only while the bucket is not being
+-- deleted already, where the drainer would never pay it. Through
 -- drop_bucket_upload_url_debts, which sees every tenant's debts whatever the
 -- caller's session (migration 139). No bucket by those names drops none.
 SELECT COALESCE(drop_bucket_upload_url_debts(b.id), 0)::bigint AS dropped
@@ -121,10 +123,15 @@ SELECT 'multipart_uploads'::text, count(*)::bigint, '{}'::text[]
 UNION ALL
 -- Not the debts for the key a deleted object's upload URL could write
 -- (writable_until, migration 139): they go with the bucket
--- (DropBucketUploadURLDebts), so they hold no delete of it.
+-- (DropBucketUploadURLDebts), so they hold no delete of it. A version's bytes
+-- (version_bytes, migration 169) hold a delete of the registration alone, as
+-- that function keeps them: a delete on the backend takes them with it.
 SELECT 'pending_purges'::text, count(*)::bigint, '{}'::text[]
-    FROM pending_purges WHERE bucket_id IN (SELECT id FROM target)
-                          AND writable_until IS NULL
+    FROM pending_purges p JOIN buckets b ON b.id = p.bucket_id
+    WHERE p.bucket_id IN (SELECT id FROM target)
+      AND (p.writable_until IS NULL
+           OR (p.version_bytes AND sqlc.arg('registration_only')::boolean
+               AND b.provision_state NOT IN ('deleting', 'deletion_failed')))
 UNION ALL
 SELECT 'pending_multipart_aborts'::text, count(*)::bigint, '{}'::text[]
     FROM pending_multipart_aborts WHERE bucket_id IN (SELECT id FROM target)

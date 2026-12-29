@@ -147,7 +147,9 @@ ADR-0052 already made the key a recorded value with a single owner and a
      was on) are recorded as a version at the first such promote. Deleting
      an object owes the keys of its other versions to `pending_purges`, and
      a `PENDING` version discarded on its own owes its key until its URL
-     expires. An upload is refused `FAILED_PRECONDITION` while the
+     expires. The debt for an `AVAILABLE` version's bytes
+     (`version_bytes`, migration 169) holds the bucket against a delete of
+     its registration alone, as an object's own does. An upload is refused `FAILED_PRECONDITION` while the
      collection is bound to another bucket than the one the object's bytes
      are in: an object's versions share its bucket, and a storage migration
      moves them together (4b).
