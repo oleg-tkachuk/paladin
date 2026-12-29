@@ -57,7 +57,7 @@ func objectRPCs() []objectRPC {
 		{opUpdate, func(ctx context.Context, l *zap.Logger) {
 			_, _ = h(l).UpdateObject(ctx, UpdateObjectInput{Collection: "docs", ObjectID: "o"})
 		}},
-		{opDelete, func(ctx context.Context, l *zap.Logger) { _ = h(l).DeleteObject(ctx, "docs", "o", "", false, false) }},
+		{opDelete, func(ctx context.Context, l *zap.Logger) { _ = h(l).DeleteObject(ctx, "docs", "o", "1", false, false) }},
 		{opRestore, func(ctx context.Context, l *zap.Logger) { _, _ = h(l).RestoreObject(ctx, "docs", "o", "1") }},
 		{opCopy, func(ctx context.Context, l *zap.Logger) {
 			_, _ = h(l).CopyObject(ctx, CopyObjectInput{SourceCollection: "docs", SourceObjectID: "o", DestCollection: "b"})

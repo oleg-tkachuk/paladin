@@ -20,15 +20,17 @@ import (
 // unconditional write and returns 200. The caller believes it held a lock it
 // never had.
 //
-// Two ways that happens, and this file gates both:
+// Three ways that happens, and this file gates each:
 //
 //   - The schema does not require the field, and nothing else refuses an empty
 //     one. TestOCCGuardIsRequired.
 //   - The code parses the field but discards the parse error, so a malformed
 //     guard like "abc" satisfies min_len and still lands on 0.
 //     TestParseRVErrorIsNotDiscarded.
+//   - "0" satisfies min_len and is the value that disables the check.
+//     TestZeroVersionIsRefused.
 //
-// Both were live defects before these gates existed: DeleteCollection had a
+// All were live defects before these gates existed: DeleteCollection had a
 // force flag with no guard behind it, DeleteBucket hung its bypass on
 // delete_on_backend (so the most destructive call was the only unguarded one),
 // and eleven call sites wrote `rv, _ := parseRV(...)`.
@@ -144,6 +146,49 @@ func TestParseRVErrorIsNotDiscarded(t *testing.T) {
 	for _, h := range hits {
 		t.Errorf("discarded resource_version parse error — a malformed guard "+
 			"becomes 0, which disables the check:\n    %s", h)
+	}
+}
+
+// parseRVCallers are the files that may call convx.ParseRV, which lets a zero
+// through, each with what it does about one.
+var parseRVCallers = map[string]string{
+	"bucket_server.go":        "DeleteBucket refuses it unless skip_version_check",
+	"collection_server.go":    "DeleteCollection refuses it unless skip_version_check",
+	"quota_server.go":         `"0" asserts that no quota exists yet`,
+	"tenant_budget_server.go": `"0" asserts that no budget exists yet`,
+}
+
+// TestZeroVersionIsRefused holds every other call to convx.RequireRV, and
+// each of those files to its one exception.
+func TestZeroVersionIsRefused(t *testing.T) {
+	t.Parallel()
+
+	calls := map[string]int{}
+	files, err := filepath.Glob(filepath.Join(repoPath(t, "internal"), "api", "connectshim", "*", "*.go"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no connectshim files: %v", err)
+	}
+	for _, path := range files {
+		if strings.HasSuffix(path, "_test.go") || filepath.Base(filepath.Dir(path)) == "convx" {
+			continue
+		}
+		src, err := os.ReadFile(path) // #nosec G304 — repo-local path
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := strings.Count(string(src), "convx.ParseRV("); n > 0 {
+			calls[filepath.Base(path)] = n
+		}
+	}
+	for file, n := range calls {
+		if parseRVCallers[file] == "" || n > 1 {
+			t.Errorf("%s calls convx.ParseRV %d times: a zero version disables the check in SQL, use convx.RequireRV", file, n)
+		}
+	}
+	for file := range parseRVCallers {
+		if calls[file] == 0 {
+			t.Errorf("%s no longer calls convx.ParseRV; drop it from parseRVCallers", file)
+		}
 	}
 }
 

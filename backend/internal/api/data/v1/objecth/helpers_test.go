@@ -138,24 +138,17 @@ func errWrap(err error) error { return errors.Join(errors.New("context"), err) }
 
 // ─── small helpers ─────────────────────────────────────────────────────────
 
-func TestParseInt64(t *testing.T) {
-	t.Run("empty is zero, not an error", func(t *testing.T) {
-		got, err := parseInt64("")
-		if err != nil || got != 0 {
-			t.Errorf("got %d, %v", got, err)
+// A version below 1 is refused with an absent one: the store reads zero as
+// "skip the check".
+func TestRequiredResourceVersion(t *testing.T) {
+	if got, err := requiredResourceVersion("42"); err != nil || got != 42 {
+		t.Errorf("got %d, %v", got, err)
+	}
+	for _, in := range []string{"", "0", "-1", "12abc"} {
+		if _, err := requiredResourceVersion(in); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("requiredResourceVersion(%q) = %v, want InvalidArgument", in, err)
 		}
-	})
-	t.Run("digits", func(t *testing.T) {
-		got, err := parseInt64("-42")
-		if err != nil || got != -42 {
-			t.Errorf("got %d, %v", got, err)
-		}
-	})
-	t.Run("rejects garbage", func(t *testing.T) {
-		if _, err := parseInt64("12abc"); err == nil {
-			t.Error("want an error")
-		}
-	})
+	}
 }
 
 // coalesceMap picks the request's map when it has entries, otherwise the

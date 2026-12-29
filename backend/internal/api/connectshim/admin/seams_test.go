@@ -527,25 +527,25 @@ func TestEveryAdminShimPropagatesHandlerErrors(t *testing.T) {
 		}},
 		{"Bucket.SetVersioning", func() error {
 			_, err := bucketSrv.SetVersioning(ctx, &pb.SetVersioningRequest{
-				Name: bucketName, Versioning: &pb.BucketVersioning{Enabled: true},
+				Name: bucketName, Versioning: &pb.BucketVersioning{Enabled: true}, ResourceVersion: "1",
 			})
 			return err
 		}},
 		{"Bucket.SetObjectLock", func() error {
-			_, err := bucketSrv.SetObjectLock(ctx, &pb.SetObjectLockRequest{Name: bucketName})
+			_, err := bucketSrv.SetObjectLock(ctx, &pb.SetObjectLockRequest{Name: bucketName, ResourceVersion: "1"})
 			return err
 		}},
 		{"Bucket.SetLifecycleRules", func() error {
-			_, err := bucketSrv.SetLifecycleRules(ctx, &pb.SetLifecycleRulesRequest{Name: bucketName})
+			_, err := bucketSrv.SetLifecycleRules(ctx, &pb.SetLifecycleRulesRequest{Name: bucketName, ResourceVersion: "1"})
 			return err
 		}},
 		{"Bucket.SetReplication", func() error {
-			_, err := bucketSrv.SetReplication(ctx, &pb.SetReplicationRequest{Name: bucketName})
+			_, err := bucketSrv.SetReplication(ctx, &pb.SetReplicationRequest{Name: bucketName, ResourceVersion: "1"})
 			return err
 		}},
 		{"Bucket.SetBucketPolicy", func() error {
 			_, err := bucketSrv.SetBucketPolicy(ctx, &pb.SetBucketPolicyRequest{
-				Name: bucketName, CedarPolicy: okPolicy,
+				Name: bucketName, CedarPolicy: okPolicy, ResourceVersion: "1",
 			})
 			return err
 		}},
@@ -578,13 +578,13 @@ func TestEveryAdminShimPropagatesHandlerErrors(t *testing.T) {
 		}},
 		{"Collection.SetCollectionPolicy", func() error {
 			_, err := collSrv.SetCollectionPolicy(ctx, &pb.SetCollectionPolicyRequest{
-				Name: collName, CedarPolicy: okPolicy,
+				Name: collName, CedarPolicy: okPolicy, ResourceVersion: "1",
 			})
 			return err
 		}},
 		{"Collection.BindCollectionToBucket", func() error {
 			_, err := collSrv.BindCollectionToBucket(ctx, &pb.BindCollectionToBucketRequest{
-				Name: collName, Bucket: bucketName,
+				Name: collName, Bucket: bucketName, ResourceVersion: "1",
 			})
 			return err
 		}},
@@ -614,7 +614,7 @@ func TestEveryAdminShimPropagatesHandlerErrors(t *testing.T) {
 			return err
 		}},
 		{"EventSubscription.DeleteSubscription", func() error {
-			_, err := subSrv.DeleteSubscription(ctx, &pb.DeleteSubscriptionRequest{Name: subName})
+			_, err := subSrv.DeleteSubscription(ctx, &pb.DeleteSubscriptionRequest{Name: subName, ResourceVersion: "1"})
 			return err
 		}},
 		{"EventSubscription.RedriveFailedDeliveries", func() error {
@@ -746,7 +746,7 @@ func TestEveryAdminShimPropagatesHandlerErrors(t *testing.T) {
 		}},
 		{"Tenant.SetInheritedPolicy", func() error {
 			_, err := tenantSrv.SetInheritedPolicy(ctx, &pb.SetInheritedPolicyRequest{
-				Name: tenantName, CedarPolicy: okPolicy,
+				Name: tenantName, CedarPolicy: okPolicy, ResourceVersion: "1",
 			})
 			return err
 		}},

@@ -9,7 +9,6 @@ import (
 	"uuid"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/connectshim/convx"
-	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 
 	"connectrpc.com/connect/v2"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -133,9 +132,9 @@ func (s *TenantServer) CancelTenantStorageMigration(ctx context.Context, req *pb
 	if err != nil {
 		return nil, err
 	}
-	rv, err := convx.ParseRV(req.GetResourceVersion())
+	rv, err := convx.RequireRV(req.GetResourceVersion())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+		return nil, err
 	}
 	m, err := s.H.CancelTenantStorageMigration(ctx, id, rv)
 	if err != nil {
@@ -181,9 +180,9 @@ func (s *TenantServer) UpdateTenant(ctx context.Context, req *pb.UpdateTenantReq
 	if err != nil {
 		return nil, err
 	}
-	rv, err := convx.ParseRV(m.GetResourceVersion())
+	rv, err := convx.RequireRV(m.GetResourceVersion())
 	if err != nil {
-		return nil, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid resource_version: %w", err))
+		return nil, err
 	}
 	args := tenanth.UpdateTenantArgs{TenantID: id, ExpectedVersion: rv}
 	mask := m.GetUpdateMask().GetPaths()
@@ -228,18 +227,14 @@ func (s *TenantServer) DeleteTenant(ctx context.Context, req *pb.DeleteTenantReq
 	if err != nil {
 		return nil, err
 	}
-	rv, err := convx.ParseRV(req.GetResourceVersion())
+	rv, err := convx.RequireRV(req.GetResourceVersion())
 	if err != nil {
-		return nil, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid resource_version: %w", err))
+		return nil, err
 	}
 	// The OCC guard is required. A race-delete is otherwise silent: caller A
 	// reads version 7, caller B deletes without a version, and A's next
 	// mutation returns 404 with no signal that the row was concurrently
 	// removed.
-	if rv == 0 {
-		return nil, connect.Errorf(connect.CodeInvalidArgument,
-			"resource_version is required")
-	}
 	// Always the trash. Hard deletion is PurgeTenant, which is a separate
 	// call because it is a separate decision.
 	if err := s.H.DeleteTenant(ctx, id, rv); err != nil {
@@ -333,9 +328,9 @@ func (s *TenantServer) SetInheritedPolicy(ctx context.Context, req *pb.SetInheri
 	if err != nil {
 		return nil, err
 	}
-	rv, err := convx.ParseRV(m.GetResourceVersion())
+	rv, err := convx.RequireRV(m.GetResourceVersion())
 	if err != nil {
-		return nil, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid resource_version: %w", err))
+		return nil, err
 	}
 	policy := m.GetCedarPolicy()
 	if err := requireCompilablePolicy(policy); err != nil {

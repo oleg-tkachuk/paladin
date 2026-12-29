@@ -6,7 +6,6 @@ import (
 	"uuid"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/connectshim/convx"
-	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 
 	"connectrpc.com/connect/v2"
 
@@ -175,9 +174,9 @@ func (s *ObjectServer) UpdateObject(ctx context.Context, req *pb.UpdateObjectReq
 	if err != nil {
 		return nil, badName(err)
 	}
-	rv, err := convx.ParseRV(m.GetResourceVersion())
+	rv, err := convx.RequireRV(m.GetResourceVersion())
 	if err != nil {
-		return nil, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid resource_version: %w", err))
+		return nil, err
 	}
 	if err := convx.CheckMask(m.GetUpdateMask().GetPaths(), updateObjectPaths); err != nil {
 		return nil, err

@@ -95,9 +95,9 @@ func (s *EventSubscriptionServer) UpdateSubscription(ctx context.Context, req *p
 	if err != nil {
 		return nil, err
 	}
-	rv, err := convx.ParseRV(m.GetResourceVersion())
+	rv, err := convx.RequireRV(m.GetResourceVersion())
 	if err != nil {
-		return nil, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid resource_version: %w", err))
+		return nil, err
 	}
 	if err := convx.CheckMask(m.GetUpdateMask().GetPaths(), updateEventSubscriptionPaths); err != nil {
 		return nil, err
@@ -122,9 +122,9 @@ func (s *EventSubscriptionServer) DeleteSubscription(ctx context.Context, req *p
 	if err != nil {
 		return nil, err
 	}
-	rv, err := convx.ParseRV(req.GetResourceVersion())
+	rv, err := convx.RequireRV(req.GetResourceVersion())
 	if err != nil {
-		return nil, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid resource_version: %w", err))
+		return nil, err
 	}
 	if err := s.H.Delete(ctx, tenantID, id, rv); err != nil {
 		return nil, err

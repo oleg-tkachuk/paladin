@@ -2,12 +2,8 @@ package data
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/connectshim/convx"
-	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
-
-	"connectrpc.com/connect/v2"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
 	commonpb "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
@@ -43,9 +39,9 @@ func (s *ObjectTagServer) PutObjectTags(ctx context.Context, req *pb.PutObjectTa
 	if err != nil {
 		return nil, badName(err)
 	}
-	rv, err := convx.ParseRV(m.GetResourceVersion())
+	rv, err := convx.RequireRV(m.GetResourceVersion())
 	if err != nil {
-		return nil, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid resource_version: %w", err))
+		return nil, err
 	}
 	out, err := s.H.UpdateObject(ctx, objecth.UpdateObjectInput{
 		Collection:      collection,
@@ -66,9 +62,9 @@ func (s *ObjectTagServer) DeleteObjectTags(ctx context.Context, req *pb.DeleteOb
 	if err != nil {
 		return nil, badName(err)
 	}
-	rv, err := convx.ParseRV(m.GetResourceVersion())
+	rv, err := convx.RequireRV(m.GetResourceVersion())
 	if err != nil {
-		return nil, rpcerr.New(connect.CodeInvalidArgument, fmt.Errorf("invalid resource_version: %w", err))
+		return nil, err
 	}
 	current, err := s.H.GetObject(ctx, collection, objectID)
 	if err != nil {

@@ -65,11 +65,11 @@ func TestUserOperationsCarryTheNamedTenant(t *testing.T) {
 				return err
 			},
 			"UpdateUser": func(s *UserServer) error {
-				_, err := s.UpdateUser(admin, &pb.UpdateUserRequest{Name: name})
+				_, err := s.UpdateUser(admin, &pb.UpdateUserRequest{Name: name, ResourceVersion: "1"})
 				return err
 			},
 			"DeleteUser": func(s *UserServer) error {
-				_, err := s.DeleteUser(admin, &pb.DeleteUserRequest{Name: name})
+				_, err := s.DeleteUser(admin, &pb.DeleteUserRequest{Name: name, ResourceVersion: "1"})
 				return err
 			},
 			"GrantScopes": func(s *UserServer) error {
