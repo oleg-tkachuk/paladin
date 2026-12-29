@@ -22,17 +22,4 @@ describe("CollectionTabs", () => {
       "false",
     );
   });
-
-  // In the collection's one-row header the row draws the rule, so the strip
-  // takes the row's classes in place of its own full-width one.
-  it("takes the classes of the row it sits in", () => {
-    render(
-      <CollectionTabs
-        tenantId="acme"
-        collection="docs"
-        className="border-b-0"
-      />,
-    );
-    expect(screen.getByRole("tablist")).toHaveClass("border-b-0");
-  });
 });

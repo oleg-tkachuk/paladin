@@ -13,17 +13,18 @@
 import { collectionDetailQuery } from "@/lib/queries/details";
 import { useEffect, type Dispatch, type SetStateAction } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { notFound, useRouter } from "next/navigation";
+import { notFound, usePathname, useRouter } from "next/navigation";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { ArrowPathIcon, KeyIcon } from "@heroicons/react/24/outline";
+import { ArrowPathIcon } from "@heroicons/react/24/outline";
 
+import { PageHeader } from "@/components/layout/PageHeader";
 import { CollectionTabs } from "@/components/layout/CollectionTabs";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Button } from "@/components/ui/button";
 import type { Collection } from "@/gen/paladin/admin/v1/types_pb";
 import { cn } from "@/lib/utils";
 import { useRouteParams } from "@/lib/navigation/routeParams";
-import { T } from "@/lib/ui/typography";
+import { collectionPageOf } from "@/lib/navigation/sections";
 
 import { useTenant } from "../../tenant-context";
 import { CollectionProvider } from "./collection-context";
@@ -41,6 +42,7 @@ export default function CollectionDetailLayout({
     "/tenants/[id]/collections/[name]",
   );
 
+  const page = collectionPageOf(usePathname());
   const queryClient = useQueryClient();
   // The same query a list row warms on hover (lib/queries/details).
   const detail = collectionDetailQuery(tenant.tenantId, collectionName);
@@ -84,42 +86,34 @@ export default function CollectionDetailLayout({
   }
 
   return (
-    // No second PageHeader here — TenantLayout already owns the
-    // page chrome (breadcrumbs + separator + tab strip). Inside it the
-    // collection is one row: its name, its tabs and a refresh, so the
-    // tab's content — an object list above all — starts right below
-    // the tenant's chrome rather than under a second header band.
+    // The collection heads its own pages: its name is what the operator came
+    // for, and the trail above it climbs to the tenant. An object's page
+    // names the object instead.
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-2 border-b border-border/60">
-        <h2
-          className="order-1 flex min-w-0 max-w-full items-center gap-2 pb-2 text-base font-semibold text-foreground"
-          title={collection?.displayName || undefined}
-        >
-          <KeyIcon className="size-4 shrink-0 text-primary" />
-          <span className="truncate font-mono">{collectionName}</span>
-          {collection?.displayName && (
-            <span className={cn(T.helper, "truncate font-normal")}>
-              {collection.displayName}
-            </span>
-          )}
-        </h2>
-        <CollectionTabs
-          tenantId={tenant.slug}
-          collection={collectionName}
-          // A row of its own on a phone, beside the name from sm up.
-          className="order-3 border-b-0 sm:order-2 sm:w-auto sm:flex-1"
-        />
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => void refetch()}
-          aria-label="Refresh"
-          disabled={loading}
-          className="order-2 mb-1 ml-auto shrink-0 sm:order-3 sm:ml-0"
-        >
-          <ArrowPathIcon className={cn("size-4", loading && "animate-spin")} />
-        </Button>
-      </div>
+      {page === "collection" && (
+        <>
+          <PageHeader
+            title={collectionName}
+            description={
+              collection?.displayName || `Collection of ${tenant.displayName}`
+            }
+            actions={
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() => void refetch()}
+                aria-label="Refresh"
+                disabled={loading}
+              >
+                <ArrowPathIcon
+                  className={cn("size-4", loading && "animate-spin")}
+                />
+              </Button>
+            }
+          />
+          <CollectionTabs tenantId={tenant.slug} collection={collectionName} />
+        </>
+      )}
 
       {error && !collection ? (
         <div className="rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">

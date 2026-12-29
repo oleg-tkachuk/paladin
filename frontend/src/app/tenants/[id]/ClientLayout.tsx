@@ -6,7 +6,8 @@
 //   1. Tenant resolution (slug-or-UUID → canonical) with a single
 //      RPC at mount; child routes read the resolved tenant from
 //      the TenantContext below.
-//   2. Sticky page header with tenant display name + tabs.
+//   2. Page header with tenant display name + tabs, except on a
+//      collection's pages, which head themselves.
 //   3. Loading / not-found shells.
 //
 // Why a layout (not just a wrapper component on each page): Next's
@@ -16,7 +17,7 @@
 // own content area underneath.
 
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, usePathname } from "next/navigation";
 import {
   ArrowPathIcon,
   ExclamationTriangleIcon,
@@ -30,6 +31,7 @@ import { Card } from "@/components/ui/Card";
 import { NoticeBanner } from "@/components/ui/Notice";
 import { useTenantResolve } from "@/lib/resources/tenant-resolve";
 import { useRouteParams } from "@/lib/navigation/routeParams";
+import { collectionPageOf } from "@/lib/navigation/sections";
 
 import { TenantProvider } from "./tenant-context";
 
@@ -44,6 +46,8 @@ export default function TenantLayout({
   // skeleton. Reading the path keeps this layout mounted and
   // useTenantResolve's cache alive.
   const { id } = useRouteParams("/tenants/[id]");
+  // A collection heads its own pages; the tenant is named in their trail.
+  const ownHeader = collectionPageOf(usePathname()) === null;
   const { tenant, loading, error, errorIsNotFound, retry } =
     useTenantResolve(id);
 
@@ -91,11 +95,13 @@ export default function TenantLayout({
   return (
     <TenantProvider value={tenant}>
       <div className="space-y-4">
-        <PageHeader
-          title={tenant.displayName}
-          description={`Tenant workspace · ${tenant.slug}`}
-          showDefaultActions={false}
-        />
+        {ownHeader && (
+          <PageHeader
+            title={tenant.displayName}
+            description={`Tenant workspace · ${tenant.slug}`}
+            showDefaultActions={false}
+          />
+        )}
         {/* The operator's word on this tenant, from its labels. */}
         {tenant.notice && (
           <NoticeBanner notice={tenant.notice} className="rounded-md" />
@@ -123,7 +129,7 @@ export default function TenantLayout({
         {/* Tab strip uses slug-form URLs; if the page landed via a
             UUID, the resolver has already canonicalised the address
             bar by the time we render. */}
-        <TenantTabs tenantId={tenant.slug} />
+        {ownHeader && <TenantTabs tenantId={tenant.slug} />}
         <div>{children}</div>
       </div>
     </TenantProvider>
