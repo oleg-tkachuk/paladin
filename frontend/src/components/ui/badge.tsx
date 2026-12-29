@@ -21,7 +21,7 @@ const badgeVariants = cva(
         secondary:
           "bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80",
         destructive:
-          "bg-destructive/10 text-destructive ring-1 ring-destructive/30 dark:bg-destructive/20 [a]:hover:bg-destructive/20",
+          "bg-destructive/10 text-destructive ring-1 ring-destructive/30 [a]:hover:bg-destructive/20",
         // Tinted status variants: the status token's ink on a tenth of
         // itself, the same tokens a StatusIcon and a StatusBar use
         // (lib/ui/status). themeContrast.test.ts holds the ink to 4.5:1 on
@@ -38,7 +38,7 @@ const badgeVariants = cva(
         unknown:
           "bg-unknown/10 text-unknown ring-1 ring-unknown/30 [a]:hover:bg-unknown/20",
         accent:
-          "bg-primary/15 text-primary ring-1 ring-primary/30 [a]:hover:bg-primary/25",
+          "bg-primary/10 text-foreground ring-1 ring-primary/30 [a]:hover:bg-primary/20",
         outline:
           "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
         ghost:

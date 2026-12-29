@@ -9,9 +9,9 @@
 // stacked rather than collapsing to a single "first error" line.
 //
 // Behaviour:
-//   - Empty policy → "valid" (the backend treats empty as match-all
-//     and accepts a save). Avoids flashing red on a freshly cleared
-//     textarea.
+//   - Empty policy → "idle": there is nothing to check, so nothing is
+//     said. The backend accepts a save of an empty policy, and only
+//     "invalid" holds Save.
 //   - Debounced (default 350ms) with AbortController + reqId stale-
 //     response guard, identical to the CEL hook.
 //   - Transport / Connect failures collapse to a single synthetic
@@ -120,7 +120,7 @@ export function useCedarValidation(
     };
   }, [cedarPolicy, debounceMs, isEmpty]);
 
-  return isEmpty ? { status: "valid" } : asyncState;
+  return isEmpty ? { status: "idle" } : asyncState;
 }
 
 // True iff at least one diagnostic carries error severity. Warnings

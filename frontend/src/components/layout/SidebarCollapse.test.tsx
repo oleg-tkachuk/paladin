@@ -70,6 +70,28 @@ describe("Sidebar collapse", () => {
     expect(aside).not.toHaveAttribute(SIDEBAR_COLLAPSED_ATTR);
   });
 
+  it("stays collapsed when the page is loaded again", async () => {
+    const shown = () =>
+      render(
+        <TooltipProvider>
+          <Sidebar isOpen={false} onClose={vi.fn()} />
+        </TooltipProvider>,
+      );
+    const first = shown();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Collapse sidebar" }),
+    );
+    first.unmount();
+
+    const again = shown();
+    expect(again.container.querySelector("aside")).toHaveAttribute(
+      SIDEBAR_COLLAPSED_ATTR,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Expand sidebar" }),
+    );
+  });
+
   // The group's heading is the short label every group has; the tenant is
   // named on its own line, cut to the sidebar's width, its id on hover.
   it("names the session tenant under its group's heading", () => {

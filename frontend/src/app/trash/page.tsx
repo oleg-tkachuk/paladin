@@ -275,11 +275,8 @@ export default function TrashPage() {
     <TableScope id={TABLE_ID} sort={view.sort}>
       <div className="space-y-6">
         <PageHeader
-          title={
-            <span className="flex items-center gap-2">
-              Trash <HelpTip topic="tenantTrash" />
-            </span>
-          }
+          title="Trash"
+          titleAside={<HelpTip topic="tenantTrash" />}
           description="Deleted tenants wait here until they are restored or purged. Nothing is purged automatically."
           showDefaultActions={false}
         />
@@ -513,7 +510,12 @@ export default function TrashPage() {
           onConfirm={() => (pending ? handlePurge(pending.tenant) : undefined)}
           loading={busyId !== null}
           type="danger"
-          typeToConfirm={pending?.tenant.slug || pending?.tenant.tenantId}
+          // A refused purge has nothing to confirm, so it asks for no name.
+          typeToConfirm={
+            blockers === null
+              ? pending?.tenant.slug || pending?.tenant.tenantId
+              : undefined
+          }
           affected={
             preview.data ? affectedByPurge(preview.data) : PURGE_CASCADE
           }

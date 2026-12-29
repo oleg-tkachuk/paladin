@@ -24,6 +24,27 @@ describe("ConfirmModal", () => {
     expect(screen.getByText("This cannot be undone.")).toBeInTheDocument();
   });
 
+  // A long list of what goes pushed the buttons off the screen, and nothing
+  // scrolled to them.
+  it("scrolls what it says and keeps the buttons out of the scroll", () => {
+    render(
+      <ConfirmModal
+        isOpen
+        onClose={vi.fn()}
+        onConfirm={vi.fn()}
+        title="Purge?"
+        message="Gone for good."
+        confirmText="Purge"
+      />,
+    );
+    const body = screen.getByTestId("confirm-body");
+    expect(body).toHaveClass("overflow-y-auto", "min-h-0");
+    expect(body).toHaveTextContent("Gone for good.");
+    expect(body).not.toContainElement(
+      screen.getByRole("button", { name: "Purge" }),
+    );
+  });
+
   it("renders nothing when closed", () => {
     render(
       <ConfirmModal

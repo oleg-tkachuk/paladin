@@ -53,6 +53,8 @@ export const STORAGE_KEYS = {
   scopeCollection: "paladin_scope_object_key",
   /** Saved filter views on /objects. */
   savedViews: "paladin_saved_views",
+  /** Whether the sidebar is collapsed: this screen's width, not the user's. */
+  sidebarCollapsed: "paladin_sidebar_collapsed",
 } as const;
 
 /**

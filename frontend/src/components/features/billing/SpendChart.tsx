@@ -103,7 +103,8 @@ export function SpendChart({
         width="100%"
         height={HEIGHT}
         className="overflow-visible"
-        role="img"
+        role="group"
+        aria-label="Spend over time"
         aria-describedby={tableId}
         onMouseLeave={() => setActive(null)}
       >
@@ -147,6 +148,7 @@ export function SpendChart({
                 onMouseEnter={() => setActive(i)}
                 onFocus={() => setActive(i)}
                 onBlur={() => setActive(null)}
+                role="img"
                 tabIndex={p.value > 0 ? 0 : -1}
                 aria-label={`${bucketLabel(p.start, granularity)}: ${pointText(p)}`}
               />

@@ -185,7 +185,7 @@ export function ObjectsTable({
                   <button
                     type="button"
                     onClick={onToggleRelativeTime}
-                    className="text-muted-foreground hover:text-foreground"
+                    className="inline-flex size-6 items-center justify-center text-muted-foreground hover:text-foreground"
                     title="Toggle timestamp format"
                   >
                     <ClockIcon className="size-3" />

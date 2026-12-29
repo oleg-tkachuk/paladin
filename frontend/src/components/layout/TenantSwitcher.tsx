@@ -60,7 +60,9 @@ const HEADING_TENANTS = "Your tenants";
  * It replaced a picker that also held a backend and a bucket. Nothing in the
  * console read either choice, so they changed only the picker's own label.
  */
-export const TenantSwitcher: React.FC = () => {
+export const TenantSwitcher: React.FC<{ className?: string }> = ({
+  className,
+}) => {
   const router = useRouter();
   const { tenantId, tenant } = useScope();
   const { user, switchTenant } = useAuth();
@@ -133,21 +135,22 @@ export const TenantSwitcher: React.FC = () => {
           type="button"
           aria-label={`${TENANT_SWITCHER_LABEL} — ${SIGNED_IN_TO.toLowerCase()} ${tenantLabel}`}
           className={cn(
-            "group inline-flex h-9 max-w-64 items-center gap-2 rounded-lg border border-input bg-muted/40 px-3 text-left transition-colors",
+            "group inline-flex h-9 min-w-0 max-w-64 items-center gap-2 rounded-lg border border-input bg-muted/40 px-3 text-left transition-colors",
             "hover:bg-muted/60",
             FOCUS_RING,
             open && "ring-2 ring-ring",
+            className,
           )}
         >
-          <Avatar className="size-5 shrink-0 rounded-md">
-            <AvatarFallback className="rounded-md bg-primary text-sm font-semibold text-primary-foreground">
+          <Avatar className="size-6 shrink-0 rounded-md">
+            <AvatarFallback className="rounded-md bg-primary text-xs font-semibold text-primary-foreground">
               {tenantMonogram(tenantLabel)}
             </AvatarFallback>
           </Avatar>
-          <span className="flex min-w-0 flex-col leading-tight">
-            <span className={cn(T.hint, "hidden sm:block")}>
-              {SIGNED_IN_TO}
-            </span>
+          {/* A phone has room for the monogram; the button's name says the
+              rest. */}
+          <span className="hidden min-w-0 flex-col leading-tight sm:flex">
+            <span className={cn(T.hint, "truncate")}>{SIGNED_IN_TO}</span>
             <span className={cn(T.body, "min-w-0 truncate font-medium")}>
               {tenantLabel}
             </span>

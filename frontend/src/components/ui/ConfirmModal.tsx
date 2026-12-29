@@ -155,7 +155,9 @@ export function ConfirmModal({
           question it raised. */}
       <AlertDialogContent
         overlayClassName="z-100"
-        className="z-100 max-w-sm rounded-[2rem] border border-border bg-popover shadow-overlay p-8 gap-6"
+        // Never taller than the screen: what the action reaches scrolls, and the
+        // title above it and the buttons below it are always on it.
+        className="z-100 flex max-h-[calc(100dvh-2rem)] max-w-sm flex-col rounded-[2rem] border border-border bg-popover shadow-overlay p-0 gap-0"
         // The typed field is what has to be filled before anything else
         // works, so it takes the focus; otherwise the first control would,
         // which may be an option the action takes.
@@ -165,115 +167,125 @@ export function ConfirmModal({
           typedRef.current.focus();
         }}
       >
-        <div className="flex flex-col items-center text-center space-y-4">
-          <div
-            className={cn(
-              "w-14 h-14 rounded-2xl flex items-center justify-center",
-              isDanger
-                ? "bg-destructive/10 text-destructive"
-                : "bg-warning/10 text-warning",
-            )}
-          >
-            {isDanger ? (
-              <TrashIcon className="w-7 h-7" />
-            ) : (
-              <ExclamationTriangleIcon className="w-7 h-7" />
-            )}
-          </div>
-          <div>
-            <AlertDialogTitle className="text-lg font-bold text-popover-foreground">
-              {title}
-            </AlertDialogTitle>
-            <AlertDialogDescription asChild>
-              <div className="text-sm text-muted-foreground mt-2 leading-relaxed">
-                {message}
-              </div>
-            </AlertDialogDescription>
-          </div>
-        </div>
-        {warning && (
-          <div
-            role="note"
-            className={cn(
-              "flex items-start gap-2 rounded-xl px-3 py-2.5 text-left text-xs leading-relaxed",
-              isDanger
-                ? "bg-destructive/10 text-destructive"
-                : "bg-warning/10 text-warning",
-            )}
-          >
-            <ExclamationTriangleIcon className="mt-px size-4 shrink-0" />
-            <div>{warning}</div>
-          </div>
-        )}
-        {affectedLists(affected).map((a) => (
-          <AffectedList key={a.heading} {...a} />
-        ))}
-        {children}
-        {typeToConfirm !== undefined && (
-          <div className="space-y-1.5 text-left">
-            <label
-              htmlFor={typedId}
-              className="block text-xs leading-relaxed text-muted-foreground"
+        <div
+          data-testid="confirm-body"
+          className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-8 pb-6"
+        >
+          <div className="flex flex-col items-center text-center space-y-4">
+            <div
+              className={cn(
+                "w-14 h-14 rounded-2xl flex items-center justify-center",
+                isDanger
+                  ? "bg-destructive/10 text-destructive"
+                  : "bg-warning/10 text-warning",
+              )}
             >
-              Type{" "}
-              <span className="font-mono font-semibold break-all text-foreground">
-                {typeToConfirm}
-              </span>{" "}
-              to confirm
-            </label>
-            <Input
-              ref={typedRef}
-              id={typedId}
-              value={typed}
-              onChange={(e) => setTyped(e.target.value)}
-              // Enter confirms only once the text matches; before that it
-              // does nothing, rather than acting on a half-typed name.
-              onKeyDown={(e) => {
-                if (e.key !== "Enter") return;
-                e.preventDefault();
-                if (canConfirm) void handleConfirm();
-              }}
-              aria-describedby={`${typedId}-hint`}
-              autoComplete="off"
-              autoCapitalize="off"
-              autoCorrect="off"
-              spellCheck={false}
-              className="font-mono"
-            />
-            <p id={`${typedId}-hint`} className="text-xs text-muted-foreground">
-              It has to match exactly, capitals included.
-            </p>
+              {isDanger ? (
+                <TrashIcon className="w-7 h-7" />
+              ) : (
+                <ExclamationTriangleIcon className="w-7 h-7" />
+              )}
+            </div>
+            <div>
+              <AlertDialogTitle className="text-lg font-bold text-popover-foreground">
+                {title}
+              </AlertDialogTitle>
+              <AlertDialogDescription asChild>
+                <div className="text-sm text-muted-foreground mt-2 leading-relaxed">
+                  {message}
+                </div>
+              </AlertDialogDescription>
+            </div>
           </div>
-        )}
-        {reason && (
-          <p
-            role="alert"
-            className="rounded-xl bg-destructive/10 px-3 py-2.5 text-left text-xs leading-relaxed text-destructive"
-          >
-            {reason}
-          </p>
-        )}
-        <div className="flex gap-3">
-          <button
-            onClick={onClose}
-            disabled={busy}
-            className="flex-1 px-4 py-2.5 rounded-xl bg-muted/50 border border-border text-sm font-semibold text-foreground hover:bg-muted transition-all disabled:opacity-50"
-          >
-            {cancelText}
-          </button>
-          <button
-            onClick={handleConfirm}
-            disabled={!canConfirm}
-            className={cn(
-              "flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all disabled:opacity-50",
-              PRESSED,
-              isDanger
-                ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                : "bg-warning text-warning-foreground hover:bg-warning/90",
-            )}
-          >
-            {busy ? "Processing..." : confirmText}
-          </button>
+          {warning && (
+            <div
+              role="note"
+              className={cn(
+                "flex items-start gap-2 rounded-xl px-3 py-2.5 text-left text-xs leading-relaxed",
+                isDanger
+                  ? "bg-destructive/10 text-destructive"
+                  : "bg-warning/10 text-warning",
+              )}
+            >
+              <ExclamationTriangleIcon className="mt-px size-4 shrink-0" />
+              <div>{warning}</div>
+            </div>
+          )}
+          {affectedLists(affected).map((a) => (
+            <AffectedList key={a.heading} {...a} />
+          ))}
+          {children}
+          {typeToConfirm !== undefined && (
+            <div className="space-y-1.5 text-left">
+              <label
+                htmlFor={typedId}
+                className="block text-xs leading-relaxed text-muted-foreground"
+              >
+                Type{" "}
+                <span className="font-mono font-semibold break-all text-foreground">
+                  {typeToConfirm}
+                </span>{" "}
+                to confirm
+              </label>
+              <Input
+                ref={typedRef}
+                id={typedId}
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                // Enter confirms only once the text matches; before that it
+                // does nothing, rather than acting on a half-typed name.
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter") return;
+                  e.preventDefault();
+                  if (canConfirm) void handleConfirm();
+                }}
+                aria-describedby={`${typedId}-hint`}
+                autoComplete="off"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                className="font-mono"
+              />
+              <p
+                id={`${typedId}-hint`}
+                className="text-xs text-muted-foreground"
+              >
+                It has to match exactly, capitals included.
+              </p>
+            </div>
+          )}
+        </div>
+        <div className="shrink-0 space-y-4 px-8 pt-2 pb-8">
+          {reason && (
+            <p
+              role="alert"
+              className="rounded-xl bg-destructive/10 px-3 py-2.5 text-left text-xs leading-relaxed text-destructive"
+            >
+              {reason}
+            </p>
+          )}
+          <div className="flex gap-3">
+            <button
+              onClick={onClose}
+              disabled={busy}
+              className="flex-1 px-4 py-2.5 rounded-xl bg-muted/50 border border-border text-sm font-semibold text-foreground hover:bg-muted transition-all disabled:opacity-50"
+            >
+              {cancelText}
+            </button>
+            <button
+              onClick={handleConfirm}
+              disabled={!canConfirm}
+              className={cn(
+                "flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all disabled:opacity-50",
+                PRESSED,
+                isDanger
+                  ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  : "bg-warning text-warning-foreground hover:bg-warning/90",
+              )}
+            >
+              {busy ? "Processing..." : confirmText}
+            </button>
+          </div>
         </div>
       </AlertDialogContent>
     </AlertDialog>

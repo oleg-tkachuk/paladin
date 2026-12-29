@@ -340,6 +340,7 @@ export function OperationProgressBar({ progress }: { progress: OpProgress }) {
     <div className="space-y-0.5">
       <div
         role="progressbar"
+        aria-label="Objects processed"
         aria-valuemin={0}
         aria-valuemax={progress.total}
         aria-valuenow={progress.processed}
