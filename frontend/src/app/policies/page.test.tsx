@@ -1,7 +1,8 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@/test/utils";
 import userEvent from "@testing-library/user-event";
 import { create } from "@bufbuild/protobuf";
+import { Code, ConnectError } from "@connectrpc/connect";
 
 import { ReplayPolicyResponseSchema } from "@/gen/paladin/admin/v1/policy_service_pb";
 
@@ -17,6 +18,7 @@ const h = vi.hoisted(() => ({
   collectionOptions: [] as unknown[],
   fetchCollections: vi.fn(),
   showNotification: vi.fn(),
+  push: vi.fn(),
   tenantsError: null as string | null,
   tenants: [] as Array<{ tenantId: string; displayName: string }>,
   getTenant: vi.fn(),
@@ -94,6 +96,13 @@ vi.mock("./_TestSuite", () => ({
   saveTestCase: vi.fn(),
 }));
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: h.push }),
+  useSearchParams: () => new URLSearchParams(""),
+}));
+
+import Link from "next/link";
+
 import PoliciesPage from "./page";
 
 beforeEach(() => {
@@ -101,6 +110,8 @@ beforeEach(() => {
   h.fetchBuckets.mockClear();
   h.fetchCollections.mockClear();
   h.showNotification.mockClear();
+  h.setInheritedPolicy.mockReset();
+  h.push.mockClear();
 });
 
 describe("PoliciesPage", () => {
@@ -275,7 +286,8 @@ describe("PoliciesPage policy history", () => {
       draft: "permit (principal, action, resource);\nx",
     });
     expect(h.invalidatePolicyVersions).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: /^Save/ }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Save policy" }));
     await waitFor(() =>
       expect(h.invalidatePolicyVersions).toHaveBeenCalledWith(
         expect.anything(),
@@ -322,5 +334,252 @@ describe("PoliciesPage replay", () => {
     );
     expect(h.replayPolicy).toHaveBeenCalledTimes(1);
     h.tenants = [];
+  });
+});
+
+const PERMIT = "permit (principal, action, resource);";
+
+/** Opens the page and picks the named tenant as the target. */
+async function pick(user: ReturnType<typeof userEvent.setup>, name: RegExp) {
+  await user.click(screen.getByLabelText("Target"));
+  await user.click(screen.getByRole("option", { name }));
+}
+
+// A policy decides who may do what: text read for one target must never be
+// written to another, whatever the read of the second one does.
+describe("PoliciesPage target change", () => {
+  const cedarEditor = () =>
+    screen.getByRole("textbox", { name: /Cedar policy/ });
+  const save = () => screen.getByRole("button", { name: "Save" });
+
+  async function openAcme() {
+    h.tenants = [
+      { tenantId: "acme", displayName: "Acme" },
+      { tenantId: "globex", displayName: "Globex" },
+    ];
+    h.getTenant.mockImplementation(({ name }: { name: string }) =>
+      name === "tenants/acme"
+        ? Promise.resolve({
+            inheritedCedarPolicy: PERMIT,
+            resourceVersion: "7",
+          })
+        : new Promise(() => {}),
+    );
+    const user = userEvent.setup();
+    render(
+      <>
+        <Link href="/tenants">Tenants page</Link>
+        <PoliciesPage />
+      </>,
+    );
+    await pick(user, /Acme/);
+    await screen.findByDisplayValue(/permit \(principal/);
+    return user;
+  }
+  afterEach(() => {
+    h.tenants = [];
+    h.getTenant.mockReset();
+  });
+
+  it("holds Save, and hides the last target's text, while the next loads", async () => {
+    const user = await openAcme();
+    await pick(user, /Globex/);
+    expect(save()).toBeDisabled();
+    expect(screen.queryByRole("textbox", { name: /Cedar policy/ })).toBeNull();
+    await user.click(save());
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(h.setInheritedPolicy).not.toHaveBeenCalled();
+  });
+
+  it("holds Save when the next target's read fails", async () => {
+    const user = await openAcme();
+    h.getTenant.mockRejectedValue(new Error("unavailable"));
+    await pick(user, /Globex/);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/unavailable/);
+    expect(save()).toBeDisabled();
+    expect(screen.queryByDisplayValue(/permit/)).toBeNull();
+    expect(h.setInheritedPolicy).not.toHaveBeenCalled();
+  });
+
+  it("writes the second target's own version once it has loaded", async () => {
+    const user = await openAcme();
+    h.getTenant.mockResolvedValue({
+      inheritedCedarPolicy: "// globex",
+      resourceVersion: "3",
+    });
+    h.setInheritedPolicy.mockResolvedValue({ resourceVersion: "4" });
+    await pick(user, /Globex/);
+    await user.type(await screen.findByDisplayValue("// globex"), "!");
+    await user.click(save());
+    await user.click(screen.getByRole("button", { name: "Save policy" }));
+    await waitFor(() =>
+      expect(h.setInheritedPolicy).toHaveBeenCalledWith({
+        name: "tenants/globex",
+        resourceVersion: "3",
+        cedarPolicy: "// globex!",
+      }),
+    );
+  });
+
+  it("asks before another target drops the draft", async () => {
+    const user = await openAcme();
+    await user.type(cedarEditor(), "x");
+    await pick(user, /Globex/);
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "Discard unsaved changes?",
+    });
+    expect(h.getTenant).not.toHaveBeenCalledWith(
+      { name: "tenants/globex" },
+      expect.anything(),
+    );
+    await user.click(
+      within(dialog).getByRole("button", { name: "Keep editing" }),
+    );
+    expect(cedarEditor()).toHaveValue(PERMIT + "x");
+
+    await pick(user, /Globex/);
+    await user.click(
+      screen.getByRole("button", { name: "Discard and switch" }),
+    );
+    await waitFor(() =>
+      expect(h.getTenant).toHaveBeenCalledWith(
+        { name: "tenants/globex" },
+        expect.anything(),
+      ),
+    );
+  });
+
+  it("asks before another scope drops the draft", async () => {
+    const user = await openAcme();
+    await user.type(cedarEditor(), "x");
+    await user.click(screen.getByRole("combobox", { name: "Scope" }));
+    await user.click(screen.getByRole("option", { name: "Bucket" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Discard and switch" }),
+    );
+    expect(
+      screen.getByText("Pick a target above to load its policy."),
+    ).toBeInTheDocument();
+  });
+
+  it("asks before a link leaves an unsaved draft", async () => {
+    const user = await openAcme();
+    await user.type(cedarEditor(), "x");
+    await user.click(screen.getByRole("link", { name: "Tenants page" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Discard and leave" }),
+    );
+    expect(h.push).toHaveBeenCalledWith("/tenants");
+  });
+});
+
+describe("PoliciesPage save", () => {
+  async function openWith(policy: string) {
+    h.tenants = [{ tenantId: "acme", displayName: "Acme" }];
+    h.getTenant.mockResolvedValue({
+      inheritedCedarPolicy: policy,
+      resourceVersion: "7",
+    });
+    const user = userEvent.setup();
+    render(<PoliciesPage />);
+    await pick(user, /Acme/);
+    const editor = await screen.findByRole("textbox", { name: /Cedar policy/ });
+    return { user, editor };
+  }
+  const save = () => screen.getByRole("button", { name: "Save" });
+  afterEach(() => {
+    h.tenants = [];
+  });
+
+  it("offers Save only once there is a change", async () => {
+    const { user, editor } = await openWith(PERMIT);
+    expect(save()).toBeDisabled();
+    await user.type(editor, "x");
+    expect(save()).toBeEnabled();
+  });
+
+  it("names what it replaces, and can be replayed first", async () => {
+    const { user, editor } = await openWith(PERMIT);
+    await user.type(editor, "x");
+    await user.click(save());
+    const dialog = screen.getByRole("alertdialog", {
+      name: "Save this policy?",
+    });
+    expect(dialog).toHaveTextContent(/Replaces the policy of the tenant Acme/);
+    await user.click(
+      within(dialog).getByRole("button", { name: "Replay it first" }),
+    );
+    expect(screen.getByRole("tab", { name: /Replay/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(h.setInheritedPolicy).not.toHaveBeenCalled();
+  });
+
+  it("says so when the save clears the policy", async () => {
+    const { user, editor } = await openWith(PERMIT);
+    await user.clear(editor);
+    await user.click(save());
+    const dialog = screen.getByRole("alertdialog", {
+      name: "Clear this policy?",
+    });
+    expect(within(dialog).getByRole("note")).toHaveTextContent(
+      "With no policy of its own, the built-in layer decides.",
+    );
+  });
+
+  it("keeps the dialog open with the reason when the save is refused", async () => {
+    const { user, editor } = await openWith(PERMIT);
+    h.setInheritedPolicy.mockRejectedValue(new Error("not allowed"));
+    await user.type(editor, "x");
+    await user.click(save());
+    await user.click(screen.getByRole("button", { name: "Save policy" }));
+    expect(
+      await within(screen.getByRole("alertdialog")).findByRole("alert"),
+    ).toHaveTextContent("not allowed");
+  });
+
+  // The draft survives a conflict, over the version somebody else saved.
+  it("keeps the draft when the policy changed elsewhere, and saves over it", async () => {
+    const { user, editor } = await openWith(PERMIT);
+    await user.type(editor, "x");
+    h.setInheritedPolicy.mockRejectedValueOnce(
+      new ConnectError("version mismatch", Code.Aborted),
+    );
+    h.getTenant.mockResolvedValue({
+      inheritedCedarPolicy: "// theirs",
+      resourceVersion: "8",
+    });
+    await user.click(save());
+    await user.click(screen.getByRole("button", { name: "Save policy" }));
+    expect(
+      await screen.findByText("Policy changed elsewhere"),
+    ).toBeInTheDocument();
+    expect(screen.getByDisplayValue(PERMIT + "x")).toBeInTheDocument();
+    expect(
+      screen.getByRole("table", { name: "Changes from saved to draft" }),
+    ).toHaveTextContent("// theirs");
+
+    h.setInheritedPolicy.mockResolvedValue({ resourceVersion: "9" });
+    await user.click(save());
+    await user.click(screen.getByRole("button", { name: "Save policy" }));
+    await waitFor(() =>
+      expect(h.setInheritedPolicy).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          resourceVersion: "8",
+          cedarPolicy: PERMIT + "x",
+        }),
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText("Policy changed elsewhere")).toBeNull(),
+    );
+  });
+
+  it("says which layers decide when the target has no policy", async () => {
+    await openWith("");
+    expect(
+      screen.getByText(/No policy of its own: the built-in layer decides/),
+    ).toBeInTheDocument();
   });
 });

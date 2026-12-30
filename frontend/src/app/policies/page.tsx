@@ -5,6 +5,7 @@ import { Confirmation } from "@/components/ui/Confirmation";
 import { useConfirmation } from "@/hooks/useConfirmation";
 import React, { useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Code, ConnectError } from "@connectrpc/connect";
 import {
   CheckCircleIcon,
   ClockIcon,
@@ -20,6 +21,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { useNotification } from "@/components/ui/Notification";
+import { useLeaveGuard } from "@/hooks/useLeaveGuard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
@@ -68,6 +70,60 @@ import { POLICY_TEMPLATES } from "./templates";
 // answer "is principal X allowed to do Y on Z?" without actually doing it.
 
 type Scope = "tenant" | "bucket" | "collection";
+type Tab = "editor" | "effective" | "simulate" | "replay";
+
+/** One target's saved policy, at the version a write of it must name. */
+interface PolicyBase {
+  target: string;
+  policy: string;
+  resourceVersion: string;
+}
+
+/** What would drop an unsaved draft, held until the user says to. */
+type Discard =
+  | { kind: "reload" }
+  | { kind: "move"; scope: Scope; target: string }
+  | { kind: "leave" };
+
+/** What each discard does, and what its button says. */
+const DISCARD: Record<Discard["kind"], { message: string; confirm: string }> = {
+  reload: {
+    message:
+      "Reloading replaces the editor's text with the saved policy. Your unsaved Cedar edits are lost.",
+    confirm: "Reload saved policy",
+  },
+  move: {
+    message:
+      "The editor opens another target's policy. Your unsaved Cedar edits are lost.",
+    confirm: "Discard and switch",
+  },
+  leave: {
+    message: "The policy was not saved. Your unsaved Cedar edits are lost.",
+    confirm: "Discard and leave",
+  },
+};
+
+/** What each scope calls itself in a sentence. */
+const SCOPE_NOUN: Record<Scope, string> = {
+  tenant: "tenant",
+  bucket: "bucket",
+  collection: "collection",
+};
+
+/** The layers left to decide once a scope has no policy of its own. */
+const DECIDES_WITHOUT: Record<Scope, string> = {
+  tenant: "the built-in layer decides",
+  bucket: "the built-in and tenant layers decide",
+  collection: "the built-in, tenant and bucket layers decide",
+};
+
+const policyKey = (scope: Scope, target: string) =>
+  ["policyForTarget", scope, target] as const;
+
+/** The write named a version that is no longer the saved one. */
+function isConflict(err: unknown): boolean {
+  return err instanceof ConnectError && err.code === Code.Aborted;
+}
 
 const SCOPES: { value: Scope; label: string; help: string }[] = [
   {
@@ -142,14 +198,6 @@ export default function PoliciesPage() {
     // while the scope picks one.
   } = useCollections({ catalogue: true, enabled: scope === "collection" });
 
-  // Reset the selected target whenever the scope changes — render-phase
-  // adjust-on-change (not set-state-in-effect).
-  const [prevScope, setPrevScope] = useState(scope);
-  if (scope !== prevScope) {
-    setPrevScope(scope);
-    setTarget("");
-  }
-
   const targetOptions = useMemo(() => {
     if (scope === "tenant") {
       return tenants.map((t) => ({
@@ -170,11 +218,14 @@ export default function PoliciesPage() {
     }));
   }, [scope, tenants, buckets, collections]);
 
+  const [tab, setTab] = useState<Tab>("editor");
+
   // ─── policy state ────────────────────────────────────────────────────────
   const [policyText, setPolicyText] = useState("");
-  const [resourceVersion, setResourceVersion] = useState("");
-  const [saving, setSaving] = useState(false);
-
+  // What the draft was started from: the saved text and version of one
+  // target. A write takes its target and version from here, and only while it
+  // is of the target chosen, so one target's text never lands on another.
+  const [base, setBase] = useState<PolicyBase | null>(null);
   const [diagnostics, setDiagnostics] = useState<PolicyDiagnostic[] | null>(
     null,
   );
@@ -187,10 +238,6 @@ export default function PoliciesPage() {
   const cedarState = useCedarValidation(policyText);
   const hasErrors = hasCedarErrors(cedarState);
 
-  // Track the currently-loaded server snapshot so the "load template"
-  // confirm dialog only fires when there's unsaved divergence. Reset
-  // every time the target's policy is (re)loaded.
-  const [serverSnapshot, setServerSnapshot] = useState("");
   const [templateId, setTemplateId] = useState<string>("");
 
   const [layers, setLayers] = useState<PolicyLayer[]>([]);
@@ -200,7 +247,7 @@ export default function PoliciesPage() {
   const [loadingEffective, setLoadingEffective] = useState(false);
 
   const policyQuery = useQuery({
-    queryKey: ["policyForTarget", scope, target],
+    queryKey: policyKey(scope, target),
     enabled: !!target,
     retry: false, // queryFn toasts real failures.
     queryFn: async ({ signal }) => {
@@ -239,45 +286,53 @@ export default function PoliciesPage() {
   // it: without this, a failed read followed by Save would replace the
   // target's real policy with the previous target's text, or with nothing.
   const policyFailed = policyQuery.isError && !policyQuery.data;
+  // The editor holds the chosen target's policy, or a draft started from it.
+  const seeded = base !== null && base.target === target;
+  const serverSnapshot = seeded ? base.policy : "";
+  const resourceVersion = seeded ? base.resourceVersion : "";
+  const dirty = seeded && policyText !== base.policy;
   // Reload puts what is saved back in the editor, even when the saved
-  // version has not moved: the snapshot below is applied only when its
-  // version changes, so a bare refetch kept the draft and Reload looked broken.
+  // version has not moved: a snapshot is applied only when its version
+  // changes, so a bare refetch kept the draft and Reload looked broken.
+  const [reloading, setReloading] = useState(false);
   const loadPolicyForTarget = async () => {
+    setReloading(true);
     const { data } = await policyQuery.refetch();
+    setReloading(false);
     if (!data) return;
     setPolicyText(data.policy);
-    setServerSnapshot(data.policy);
-    setResourceVersion(data.resourceVersion);
+    setBase({ target, ...data });
     setDiagnostics(null);
+    setMovedOn(false);
   };
 
+  // The saved policy changed under an unsaved draft. The draft is kept and
+  // compared with the new version, which the next save replaces.
+  const [movedOn, setMovedOn] = useState(false);
+
   // Apply a freshly-loaded snapshot to the editor, or clear when no target is
-  // selected — render-phase adjust-on-change (not set-state-in-effect). Keyed
-  // on target+resourceVersion so a reload re-seeds, while in-flight loads and
-  // post-save local edits aren't clobbered (handleSave bumps the version
-  // locally without a refetch).
+  // selected — render-phase adjust-on-change (not set-state-in-effect). A
+  // target still loading leaves the editor as it is, unseeded.
   const snapshot = policyQuery.data;
-  const wantedKey = !target
-    ? ""
-    : snapshot
-      ? `${target}@${snapshot.resourceVersion}`
-      : null; // loading: leave current editor state untouched
-  const [appliedKey, setAppliedKey] = useState<string>("");
-  if (wantedKey !== null && wantedKey !== appliedKey) {
-    setAppliedKey(wantedKey);
-    if (!target) {
+  if (!target) {
+    if (base !== null) {
+      setBase(null);
       setPolicyText("");
-      setServerSnapshot("");
-      setResourceVersion("");
       setLayers([]);
       setMerged("");
-    } else if (snapshot) {
+      setMovedOn(false);
+    }
+  } else if (
+    snapshot &&
+    (!seeded || base.resourceVersion !== snapshot.resourceVersion)
+  ) {
+    setBase({ target, ...snapshot });
+    setMovedOn(dirty && policyText !== snapshot.policy);
+    if (!dirty) {
       setPolicyText(snapshot.policy);
-      setServerSnapshot(snapshot.policy);
-      setResourceVersion(snapshot.resourceVersion);
-      setTemplateId("");
       setDiagnostics(null);
     }
+    if (!seeded) setTemplateId("");
   }
 
   const loadEffective = useCallback(async () => {
@@ -329,15 +384,20 @@ export default function PoliciesPage() {
   const [pendingTemplateId, setPendingTemplateId] = useState<string | null>(
     null,
   );
-  // Reload discards a draft that differs from what is saved, so it asks first.
-  const [confirmReload, setConfirmReload] = useState(false);
-  const handleReload = () => {
-    if (policyText !== serverSnapshot) {
-      setConfirmReload(true);
-      return;
-    }
-    void loadPolicyForTarget();
+  // What would drop the draft waits here for the user's answer: a reload, a
+  // move to another scope or target, or leaving the page (useLeaveGuard).
+  const [discard, setDiscard] = useState<Discard | null>(null);
+  const guard = useLeaveGuard(dirty);
+  const asked: Discard | null = guard.pending ? { kind: "leave" } : discard;
+  const go = (action: Discard) => {
+    if (action.kind === "reload") void loadPolicyForTarget();
+    else if (action.kind === "move") {
+      setScope(action.scope);
+      setTarget(action.target);
+    } else guard.leave();
   };
+  const goOrAsk = (action: Discard) =>
+    dirty ? setDiscard(action) : go(action);
 
   const applyTemplate = useCallback((id: string) => {
     const tpl = POLICY_TEMPLATES.find((t) => t.id === id);
@@ -351,15 +411,13 @@ export default function PoliciesPage() {
     (id: string) => {
       const tpl = POLICY_TEMPLATES.find((t) => t.id === id);
       if (!tpl) return;
-      const dirty =
-        policyText.trim().length > 0 && policyText !== serverSnapshot;
-      if (dirty) {
+      if (dirty && policyText.trim().length > 0) {
         setPendingTemplateId(id);
         return;
       }
       applyTemplate(id);
     },
-    [policyText, serverSnapshot, applyTemplate],
+    [dirty, policyText, applyTemplate],
   );
 
   const pendingTemplate = useMemo(
@@ -372,55 +430,55 @@ export default function PoliciesPage() {
 
   // Confirmed beside the Save button, where it was pressed.
   const { shown: saved, confirm: confirmSaved } = useConfirmation();
-  const handleSave = useCallback(async () => {
-    if (!target) return;
-    setSaving(true);
-    try {
-      if (scope === "tenant") {
-        const updated = await tenantClient.setInheritedPolicy({
-          name: target,
-          resourceVersion,
-          cedarPolicy: policyText,
-        });
-        setResourceVersion(updated.resourceVersion);
-      } else if (scope === "bucket") {
-        const updated = await bucketClient.setBucketPolicy({
-          name: target,
-          resourceVersion,
-          cedarPolicy: policyText,
-        });
-        setResourceVersion(updated.resourceVersion);
-      } else {
-        const updated = await collectionClient.setCollectionPolicy({
-          name: target,
-          resourceVersion,
-          cedarPolicy: policyText,
-        });
-        setResourceVersion(updated.resourceVersion);
-      }
-      setServerSnapshot(policyText);
-      // The save is the layer's newest version.
-      void invalidatePolicyVersions(qc, target);
-      confirmSaved();
-    } catch (err) {
-      const msg = errorMessage(err, "Save failed");
-      showNotification({
-        type: "error",
-        title: "Save failed",
-        message: msg,
-      });
-    } finally {
-      setSaving(false);
+  // What the confirmation was opened for, so a policy read again behind the
+  // dialog cannot change what is written: the server refuses an old version.
+  const [toSave, setToSave] = useState<PolicyBase | null>(null);
+  const canSave =
+    dirty && !loadingPolicy && !policyFailed && !hasErrors && !toSave;
+  const askSave = () => {
+    if (!canSave) return;
+    setToSave({ target, policy: policyText, resourceVersion });
+  };
+  const handleSave = async () => {
+    // Again here, past the button: the text must be of the target it names.
+    if (!toSave) return;
+    if (!seeded || toSave.target !== target || loadingPolicy) {
+      throw new Error("The saved policy is being read. Try again in a moment.");
     }
-  }, [
-    scope,
-    target,
-    resourceVersion,
-    policyText,
-    showNotification,
-    confirmSaved,
-    qc,
-  ]);
+    const request = {
+      name: toSave.target,
+      resourceVersion: toSave.resourceVersion,
+      cedarPolicy: toSave.policy,
+    };
+    let updated: { resourceVersion: string };
+    try {
+      updated =
+        scope === "tenant"
+          ? await tenantClient.setInheritedPolicy(request)
+          : scope === "bucket"
+            ? await bucketClient.setBucketPolicy(request)
+            : await collectionClient.setCollectionPolicy(request);
+    } catch (err) {
+      if (!isConflict(err)) throw err;
+      // Somebody saved first: the draft stays, over the version they left.
+      const { data } = await policyQuery.refetch();
+      if (!data || data.resourceVersion === toSave.resourceVersion) throw err;
+      setMovedOn(true);
+      return;
+    }
+    const saved = {
+      policy: toSave.policy,
+      resourceVersion: updated.resourceVersion,
+    };
+    // A read begun before the save would bring the old version back.
+    await qc.cancelQueries({ queryKey: policyKey(scope, target) });
+    setBase({ target, ...saved });
+    setMovedOn(false);
+    qc.setQueryData(policyKey(scope, target), saved);
+    // The save is the layer's newest version.
+    void invalidatePolicyVersions(qc, target);
+    confirmSaved();
+  };
 
   // The scope's list failed to load. Its select said "No buckets available"
   // and stayed disabled, which reads as nothing to attach a policy to.
@@ -430,6 +488,9 @@ export default function PoliciesPage() {
       : scope === "bucket"
         ? failedRead(bucketsError, refetchBuckets)
         : failedRead(collectionsError, refetchCollections);
+  const clearing = toSave !== null && !toSave.policy.trim();
+  const targetName =
+    targetOptions.find((o) => o.value === target)?.label ?? target;
   const targetLabel = SCOPES.find((s) => s.value === scope)?.label ?? scope;
 
   const targetLoading =
@@ -450,7 +511,9 @@ export default function PoliciesPage() {
             <Label>Scope</Label>
             <SelectRoot
               value={scope}
-              onValueChange={(v) => setScope(v as Scope)}
+              onValueChange={(v) =>
+                goOrAsk({ kind: "move", scope: v as Scope, target: "" })
+              }
             >
               <SelectTrigger aria-label="Scope" className="w-full">
                 <SelectValue />
@@ -482,7 +545,7 @@ export default function PoliciesPage() {
               aria-label="Target"
               options={targetOptions}
               value={target}
-              onChange={setTarget}
+              onChange={(to) => goOrAsk({ kind: "move", scope, target: to })}
               placeholder={
                 targetLoading
                   ? "Loading…"
@@ -503,6 +566,7 @@ export default function PoliciesPage() {
                 variant="inline"
                 what="The current policy"
                 reason={errorMessage(policyQuery.error)}
+                error={policyQuery.error}
                 onRetry={() => void policyQuery.refetch()}
               />
             )}
@@ -512,7 +576,7 @@ export default function PoliciesPage() {
               them pushed the button off their line. */}
           <div className="flex items-start md:pt-5">
             <RefreshButton
-              onClick={handleReload}
+              onClick={() => goOrAsk({ kind: "reload" })}
               busy={loadingPolicy}
               disabled={!target}
               label="Reload policy"
@@ -521,7 +585,7 @@ export default function PoliciesPage() {
         </div>
       </Card>
 
-      <Tabs defaultValue="editor">
+      <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
         <TabsList>
           <TabsTrigger value="editor">
             <ShieldCheckIcon className="size-4" />
@@ -547,6 +611,7 @@ export default function PoliciesPage() {
                   <SelectRoot
                     value={templateId}
                     onValueChange={handleLoadTemplate}
+                    disabled={!seeded}
                   >
                     <SelectTrigger id="policy-template" className="w-full">
                       <SelectValue placeholder="Pick a starter…" />
@@ -573,20 +638,35 @@ export default function PoliciesPage() {
                   <Button
                     variant="outline"
                     onClick={handleValidate}
-                    disabled={validating || !policyText}
+                    disabled={validating || !seeded || !policyText}
                   >
                     {validating ? "Validating…" : "Validate"}
                   </Button>
-                  <Button
-                    onClick={handleSave}
-                    disabled={saving || hasErrors || policyFailed}
-                  >
-                    {saving ? "Saving…" : "Save"}
+                  <Button onClick={askSave} disabled={!canSave}>
+                    Save
                   </Button>
                 </div>
               </div>
               <Label htmlFor="policy-textarea">Cedar policy</Label>
-              {loadingPolicy ? (
+              {movedOn && (
+                <div
+                  role="alert"
+                  className="space-y-1 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm"
+                >
+                  <p className="font-medium text-warning">
+                    Policy changed elsewhere
+                  </p>
+                  <p>
+                    Your draft is kept, and the changes below are against the
+                    new saved policy. Saving replaces it.
+                  </p>
+                </div>
+              )}
+              {policyFailed ? (
+                <p className={T.hint}>
+                  The editor opens once the saved policy has been read.
+                </p>
+              ) : !seeded ? (
                 <Skeleton className="h-64 w-full" />
               ) : (
                 <Textarea
@@ -596,14 +676,26 @@ export default function PoliciesPage() {
                   placeholder="// permit ( principal, action, resource );"
                   className="min-h-70 font-mono text-xs leading-relaxed"
                   spellCheck={false}
+                  // What is typed while a reload runs would be replaced by it.
+                  readOnly={reloading}
                 />
               )}
-              <CedarIndicator state={cedarState} />
+              {seeded && !policyText.trim() && !serverSnapshot.trim() && (
+                <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
+                  No policy of its own: {DECIDES_WITHOUT[scope]}.
+                  <Button
+                    variant="link"
+                    className="h-auto p-0"
+                    onClick={() => setTab("effective")}
+                  >
+                    See the effective policy
+                  </Button>
+                </p>
+              )}
+              {seeded && <CedarIndicator state={cedarState} />}
               {/* What Save would change, read before pressing it: the draft
                 against the text last loaded or saved. */}
-              {!loadingPolicy &&
-              !policyFailed &&
-              policyText !== serverSnapshot ? (
+              {dirty ? (
                 <section aria-label="Unsaved changes" className="space-y-1.5">
                   <p className="text-sm font-medium">Unsaved changes</p>
                   <DiffView
@@ -627,17 +719,16 @@ export default function PoliciesPage() {
                   ))}
                 </div>
               )}
-              <p className="text-xs text-muted-foreground">
-                resourceVersion:{" "}
-                <span className="font-mono">{resourceVersion || "—"}</span>
-              </p>
             </Card>
           ) : (
             <NoTarget />
           )}
           {target && (
             <Card className="p-4">
-              <PolicyHistory resourceName={target} draft={policyText} />
+              <PolicyHistory
+                resourceName={target}
+                draft={seeded ? policyText : undefined}
+              />
             </Card>
           )}
         </TabsContent>
@@ -698,7 +789,7 @@ export default function PoliciesPage() {
             draft={policyText}
             saved={serverSnapshot}
             resourceVersion={resourceVersion}
-            ready={!loadingPolicy && !policyFailed}
+            ready={seeded && !loadingPolicy}
             run={replayRun}
             onRun={setReplayRun}
           />
@@ -728,18 +819,59 @@ export default function PoliciesPage() {
         cancelText="Keep editing"
       />
       <ConfirmModal
-        isOpen={confirmReload}
-        onClose={() => setConfirmReload(false)}
+        isOpen={asked !== null}
+        onClose={() => {
+          setDiscard(null);
+          guard.stay();
+        }}
         onConfirm={() => {
-          setConfirmReload(false);
-          void loadPolicyForTarget();
+          if (asked) go(asked);
         }}
         title="Discard unsaved changes?"
-        message="Reloading replaces the editor's text with the saved policy. Your unsaved Cedar edits are lost."
+        message={asked ? DISCARD[asked.kind].message : ""}
         type="warning"
-        confirmText="Reload saved policy"
+        confirmText={asked ? DISCARD[asked.kind].confirm : undefined}
         cancelText="Keep editing"
       />
+      <ConfirmModal
+        isOpen={toSave !== null}
+        onClose={() => setToSave(null)}
+        onConfirm={handleSave}
+        title={clearing ? "Clear this policy?" : "Save this policy?"}
+        message={
+          <>
+            {clearing ? "Removes" : "Replaces"} the policy of the{" "}
+            {SCOPE_NOUN[scope]}{" "}
+            <span className="font-medium break-all text-foreground">
+              {targetName}
+            </span>
+            . It decides requests as soon as it is saved.
+          </>
+        }
+        warning={
+          clearing
+            ? `With no policy of its own, ${DECIDES_WITHOUT[scope]}.`
+            : undefined
+        }
+        type="warning"
+        confirmText={clearing ? "Clear policy" : "Save policy"}
+        busyText="Saving…"
+        cancelText="Keep editing"
+      >
+        <p className="text-center text-sm text-muted-foreground">
+          Not sure what it changes?{" "}
+          <Button
+            variant="link"
+            className="h-auto p-0"
+            onClick={() => {
+              setToSave(null);
+              setTab("replay");
+            }}
+          >
+            Replay it first
+          </Button>
+        </p>
+      </ConfirmModal>
     </div>
   );
 }
