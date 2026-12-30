@@ -89,6 +89,28 @@ here.
 
 <!-- sections: written by the release from docs/upgrading/, newest first; add a file there instead -->
 
+## Unreleased — the console's dashboard says what it could not check
+
+- **"All clear" takes every check to have answered.** One that could not be
+  read is named, with its reason and a retry; health is every role's, not the
+  IAM role's. The page asks again every 30 seconds, and its Live switch
+  pauses it.
+- **Health Status, Operations and Audit Logs** moved to a Monitoring group at
+  the top of the sidebar.
+- **The operations page keeps its scope and failures filter in the address**,
+  and lists every tenant's for a platform admin. That needs the admin role on
+  the same release: an older one refuses `all_tenants` as an unknown field, and
+  the dashboard says it could not check the operations.
+
+## sdk/python/v0.175.0, sdk/go/v0.175.0 — a platform admin lists every tenant's operations
+
+- **`paladin.admin.v1.ListOperationsRequest` gains `all_tenants`**: every
+  tenant's operations in one order, for a platform admin alone; refused beside
+  `tenant_id`. Additive: an empty `tenant_id` still lists the caller's own
+  tenant.
+- **Migration `170`** lets a cross-tenant read see `operations` through
+  row-level security; nothing to do.
+
 ## Unreleased — event sinks reach public addresses and assigned Secrets only
 
 - **HTTP, NATS, RabbitMQ and Kafka sinks no longer reach internal addresses**:
