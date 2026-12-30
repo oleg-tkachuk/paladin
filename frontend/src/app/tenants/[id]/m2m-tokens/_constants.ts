@@ -1,6 +1,8 @@
 // Shared constants + pure helpers for the m2m-tokens page and its dialogs.
 // No React here.
 import type { APIToken } from "@/gen/paladin/admin/v1/api_token_service_pb";
+import type { Collection } from "@/gen/paladin/admin/v1/types_pb";
+import { parseBucketResourceName } from "@/lib/resources/bucket-name";
 import type { Lifecycle } from "@/lib/table/lifecycle";
 
 export const TTL_OPTIONS: {
@@ -27,25 +29,42 @@ export const AUDIENCE_CHOICES = ["data", "iam", "mcp"];
 //   tenant:<tenant_uuid>
 //   backend:<backend_id>
 //   bucket:<bucket_name>
-//   object_key:<bucket_name>/<object_key>
+//   collection:<bucket_name>/<collection>
 //
 // The list mirrors the backend's mint-time validation — invalid scopes
 // are rejected there too, so this is a client-side pre-flight only.
-export const SCOPE_PREFIXES = [
+const COLLECTION_SCOPE = "collection";
+const SCOPE_PREFIXES: readonly string[] = [
   "tenant",
   "backend",
   "bucket",
-  "object_key",
-] as const;
+  COLLECTION_SCOPE,
+];
+/** Between a collection scope's bucket and its collection. */
+const BUCKET_SEPARATOR = "/";
 
-// parseScopes splits a free-form comma-, space-, or newline-separated
-// string into trimmed, non-empty scope tokens (the wire form sent to the
-// backend).
-export function parseScopes(raw: string): string[] {
-  return raw
-    .split(/[\s,]+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
+/** The scopes the form offers to pick, from the tenant's collections. */
+export function scopeOptions(
+  collections: readonly Pick<Collection, "bucket" | "collection">[],
+): { value: string; label: string }[] {
+  const buckets = new Set<string>();
+  const within: { value: string; label: string }[] = [];
+  for (const c of collections) {
+    const bucket = parseBucketResourceName(c.bucket)?.bucketId;
+    if (!bucket) continue;
+    buckets.add(bucket);
+    within.push({
+      value: `${COLLECTION_SCOPE}:${bucket}${BUCKET_SEPARATOR}${c.collection}`,
+      label: `Collection ${c.collection} in ${bucket}`,
+    });
+  }
+  return [
+    ...[...buckets].map((b) => ({
+      value: `bucket:${b}`,
+      label: `Bucket ${b}`,
+    })),
+    ...within,
+  ];
 }
 
 // isValidScope returns true when `scope` is exactly "*" or has one of the
@@ -58,9 +77,36 @@ export function isValidScope(scope: string): boolean {
   if (idx <= 0) return false;
   const prefix = s.slice(0, idx);
   const value = s.slice(idx + 1);
-  return (
-    (SCOPE_PREFIXES as readonly string[]).includes(prefix) && value.length > 0
-  );
+  if (!SCOPE_PREFIXES.includes(prefix) || value === "") return false;
+  if (prefix !== COLLECTION_SCOPE) return true;
+  // Matched whole: a bucket alone would match no collection.
+  const at = value.indexOf(BUCKET_SEPARATOR);
+  return at > 0 && at < value.length - 1;
+}
+
+/** A new token's lifetime, unless the one it replaces had another. */
+export const DEFAULT_TTL = "90d";
+
+/** The lifetime option a token was created with, for its replacement. */
+export function ttlOf(t: APIToken): string {
+  if (!t.expiresAt || !t.createdAt) return DEFAULT_TTL;
+  const seconds = Number(t.expiresAt.seconds - t.createdAt.seconds);
+  return TTL_OPTIONS.find((o) => o.seconds === seconds)?.value ?? DEFAULT_TTL;
+}
+
+/** How a token is named where its display name is optional. */
+export function tokenLabel(t: APIToken): string {
+  return t.displayName || shownPrefix(t);
+}
+
+/** The start of a token's secret, which tells it from the others. */
+export function shownPrefix(t: Pick<APIToken, "prefix">): string {
+  return `paladin_pat_${t.prefix}…`;
+}
+
+/** What a token reaches, in words when it names no scope. */
+export function scopesText(t: APIToken): string {
+  return t.scopes.join(" ") || "Whole tenant";
 }
 
 export function isRevoked(t: APIToken): boolean {

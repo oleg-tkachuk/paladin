@@ -8,13 +8,27 @@ import { API_PAGE_SIZE_MAX } from "@/constants";
 import { useTenantChangesBlocked } from "../tenant-context";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { KeyIcon, PlusIcon, TrashIcon } from "@heroicons/react/24/outline";
+import {
+  ArrowPathIcon,
+  EyeIcon,
+  KeyIcon,
+  PlusIcon,
+  TrashIcon,
+} from "@heroicons/react/24/outline";
 
 import { ListBody, ListPage } from "@/components/layout/templates/ListPage";
 import { lifecycleEmpty } from "@/lib/table/lifecycleEmpty";
 import { activeFacets } from "@/lib/table/facets";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import { HelpTip } from "@/components/ui/HelpTip";
+import { RowMenu } from "@/components/ui/RowMenu";
+import { SelectionBar } from "@/components/ui/SelectionBar";
 import {
   Table,
   TableCell,
@@ -43,7 +57,13 @@ import { cn } from "@/lib/utils";
 import { T } from "@/lib/ui/typography";
 import type { APIToken } from "@/gen/paladin/admin/v1/api_token_service_pb";
 import { errorMessage } from "@/hooks/errorContract";
-import { isRevoked, tokenLifecycle } from "./_constants";
+import {
+  isRevoked,
+  scopesText,
+  shownPrefix,
+  tokenLabel,
+  tokenLifecycle,
+} from "./_constants";
 import { CreateTokenDialog } from "./CreateTokenDialog";
 import { RevokeTokenDialog } from "./RevokeTokenDialog";
 import {
@@ -67,7 +87,7 @@ const TABLE_ID = TABLE_IDS.m2mTokens;
 // Optional columns appear by the width of the table's card (see Table):
 // least useful goes first, so Status and the actions menu always fit.
 const COL_PREFIX = "hidden @md:table-cell";
-const COL_AUDIENCE = "hidden @2xl:table-cell";
+const COL_PLANES = "hidden @2xl:table-cell";
 const COL_EXPIRES = "hidden @3xl:table-cell";
 const COL_RATE = "hidden @4xl:table-cell";
 const COL_LAST_USED = "hidden @5xl:table-cell";
@@ -77,7 +97,7 @@ type UsageMap = Map<string, UsageSnap>;
 const EMPTY_USAGE: UsageMap = new Map();
 
 // The columns of the table; the placeholder rows span them.
-const TOKEN_COLUMNS = 9;
+const TOKEN_COLUMNS = 10;
 
 type TokenColumn =
   "prefix" | "name" | "audience" | "rate" | "used" | "expires" | "status";
@@ -111,7 +131,7 @@ const timeOrNever = (ts: APIToken["expiresAt"]) =>
 const COLUMNS: TableColumns<APIToken, TokenColumn | "usage" | "actions"> = {
   prefix: { header: "Prefix", text: (t) => t.prefix },
   name: { header: "Name", text: (t) => t.displayName },
-  audience: { header: "Audience", text: (t) => t.audience.join(" ") },
+  audience: { header: "Planes", text: (t) => t.audience.join(" ") },
   rate: {
     header: "Rate (rpm)",
     text: (t) =>
@@ -137,7 +157,7 @@ const TOKEN_SEARCH = (t: APIToken) => [
   LIFECYCLE_BADGE[tokenLifecycle(t)].label,
 ];
 
-// /m2m-tokens — service-to-service hashed-bearer tokens.
+// /m2m-tokens — the tokens services call Paladin with as this tenant.
 //
 // The surviving M2M token surface: admin/v1.APITokenService tokens (the
 // former user-scoped iam.ApiKey / ApiKeyService was removed and unified
@@ -233,6 +253,12 @@ export default function M2MTokensPage() {
   // ── create / revoke dialog targets ──────────────────────────────────
   // The dialogs own their own form + RPC; the page only tracks open state.
   const [createOpen, setCreateOpen] = useState(false);
+  // The token a new one copies the settings of.
+  const [replacing, setReplacing] = useState<APIToken | null>(null);
+  const openCreate = (from: APIToken | null) => {
+    setReplacing(from);
+    setCreateOpen(true);
+  };
   // The palette offers the create while this page does.
   usePageAction(
     !changesBlocked
@@ -242,11 +268,12 @@ export default function M2MTokensPage() {
           description: "A machine-to-machine token of this tenant",
           icon: PlusIcon,
           category: "create",
-          perform: () => setCreateOpen(true),
+          perform: () => openCreate(null),
         }
       : null,
   );
-  const [revokeTarget, setRevokeTarget] = useState<APIToken | null>(null);
+  const [revoking, setRevoking] = useState<readonly APIToken[]>([]);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   // The open token is in the URL, so its panel is a link and survives a
   // reload; it opens beside the list.
   const detail = useDetailPanel();
@@ -265,6 +292,18 @@ export default function M2MTokensPage() {
     tableId: TABLE_ID,
     resetOn: [view.query, facets.selection],
   });
+  // Only what is on this page: one that a search or a turn of the page hides
+  // is let go.
+  const revocable = paged.rows.filter((t) => tokenLifecycle(t) === "active");
+  const chosen = revocable.filter((t) => selected.has(t.id));
+  const allChosen = revocable.length > 0 && chosen.length === revocable.length;
+  const select = (id: string, on: boolean) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
   const activeOnly = showsActiveOnly(facets.selection);
   const sortProps = { current: view.sort, onSort: view.toggleSort };
 
@@ -277,9 +316,9 @@ export default function M2MTokensPage() {
             <div>
               <h2 className="text-lg font-semibold">M2M Tokens</h2>
               <p className={cn(T.helper, "max-w-prose")}>
-                Service-to-service hashed-bearer tokens for{" "}
-                <span className="font-mono">{tenant.displayName}</span>.
-                Audience-pinned and optionally rate-limited.
+                Tokens services use to call Paladin as{" "}
+                {tenant.displayName || "this tenant"}, each on the planes it
+                names.
               </p>
             </div>
             <div className="flex gap-2">
@@ -288,7 +327,7 @@ export default function M2MTokensPage() {
                 busy={loading}
               />
               <Button
-                onClick={() => setCreateOpen(true)}
+                onClick={() => openCreate(null)}
                 disabled={Boolean(changesBlocked)}
                 title={changesBlocked ?? undefined}
               >
@@ -303,7 +342,7 @@ export default function M2MTokensPage() {
             query={view.query}
             onQueryChange={view.setQuery}
             searchLabel="Search M2M tokens"
-            placeholder="Search by name, prefix, audience, role or scope…"
+            placeholder="Search by name, prefix, plane, role or scope…"
             facets={facets.controls}
             savedFacets={facets.saved}
             csv={csvExport(
@@ -322,6 +361,18 @@ export default function M2MTokensPage() {
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead className="w-10">
+                <Checkbox
+                  aria-label="Select every active token shown"
+                  checked={allChosen}
+                  disabled={revocable.length === 0}
+                  onCheckedChange={(on) =>
+                    setSelected(
+                      new Set(on === true ? revocable.map((t) => t.id) : []),
+                    )
+                  }
+                />
+              </TableHead>
               <SortableHead
                 label={COLUMNS.prefix.header}
                 column="prefix"
@@ -336,7 +387,8 @@ export default function M2MTokensPage() {
               <SortableHead
                 label={COLUMNS.audience.header}
                 column="audience"
-                className={COL_AUDIENCE}
+                className={COL_PLANES}
+                after={<HelpTip topic="plane" />}
                 {...sortProps}
               />
               <SortableHead
@@ -406,13 +458,13 @@ export default function M2MTokensPage() {
                       facets.clear();
                     },
                     purpose:
-                      "An M2M token lets a service call Paladin's APIs as this tenant, with the roles and scopes it was issued.",
+                      "An M2M token lets a service call Paladin as this tenant, on the planes and for the buckets it names.",
                     action: {
                       label:
                         tokens.length > 0
                           ? "New token"
                           : "Create the first token",
-                      onClick: () => setCreateOpen(true),
+                      onClick: () => openCreate(null),
                       disabled: Boolean(changesBlocked),
                       title: changesBlocked ?? undefined,
                     },
@@ -422,6 +474,7 @@ export default function M2MTokensPage() {
           >
             {paged.rows.map((t) => {
               const revoked = isRevoked(t);
+              const active = tokenLifecycle(t) === "active";
               const row = openableRow(() => detail.open(t.id));
               return (
                 <TableRow
@@ -429,11 +482,21 @@ export default function M2MTokensPage() {
                   {...row}
                   {...detail.rowProps(t.id)}
                   className={cn(row.className, "group")}
+                  data-state={
+                    active && selected.has(t.id) ? "selected" : undefined
+                  }
                 >
+                  <TableCell className="w-10">
+                    {active ? (
+                      <Checkbox
+                        aria-label={`Select ${tokenLabel(t)}`}
+                        checked={selected.has(t.id)}
+                        onCheckedChange={(on) => select(t.id, on === true)}
+                      />
+                    ) : null}
+                  </TableCell>
                   <TableCell className={COL_PREFIX}>
-                    <span className="font-mono text-xs">
-                      paladin_pat_{t.prefix}…
-                    </span>
+                    <span className="font-mono text-xs">{shownPrefix(t)}</span>
                   </TableCell>
                   <TableCell className="font-medium whitespace-normal break-words">
                     {t.displayName || (
@@ -454,10 +517,10 @@ export default function M2MTokensPage() {
                         ))}
                       </div>
                     ) : (
-                      <div className={cn("mt-1", T.hint)}>tenant-wide</div>
+                      <div className={cn("mt-1", T.hint)}>{scopesText(t)}</div>
                     )}
                   </TableCell>
-                  <TableCell className={COL_AUDIENCE}>
+                  <TableCell className={COL_PLANES}>
                     <div className="flex flex-wrap gap-1">
                       {t.audience.map((a) => (
                         <Badge key={a} variant="secondary">
@@ -498,23 +561,51 @@ export default function M2MTokensPage() {
                     <TokenStatus token={t} />
                   </TableCell>
                   <TableCell className="text-right">
-                    {!revoked && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-8 opacity-60 group-hover:opacity-100"
-                        aria-label={`Revoke ${t.displayName || t.prefix}`}
-                        onClick={() => setRevokeTarget(t)}
+                    <RowMenu label={`Actions for ${tokenLabel(t)}`}>
+                      <DropdownMenuItem onSelect={() => detail.open(t.id)}>
+                        <EyeIcon className="size-4" />
+                        Open token
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        disabled={Boolean(changesBlocked)}
+                        onSelect={() => openCreate(t)}
                       >
-                        <TrashIcon className="size-4" />
-                      </Button>
-                    )}
+                        <ArrowPathIcon className="size-4" />
+                        Replace…
+                      </DropdownMenuItem>
+                      {active ? (
+                        <>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            variant="destructive"
+                            onSelect={() => setRevoking([t])}
+                          >
+                            <TrashIcon className="size-4" />
+                            Revoke…
+                          </DropdownMenuItem>
+                        </>
+                      ) : null}
+                    </RowMenu>
                   </TableCell>
                 </TableRow>
               );
             })}
           </ListBody>
         </Table>
+        <SelectionBar
+          count={chosen.length}
+          onClear={() => setSelected(new Set())}
+        >
+          <Button
+            size="sm"
+            variant="ghost"
+            className="text-destructive"
+            onClick={() => setRevoking(chosen)}
+          >
+            <TrashIcon className="size-4" />
+            Revoke…
+          </Button>
+        </SelectionBar>
       </ListPage>
 
       <TokenRecordPanel
@@ -522,11 +613,14 @@ export default function M2MTokensPage() {
         usage={opened ? usage.get(opened.id) : undefined}
         readAtMs={readAtMs}
         onClose={detail.close}
-        onRevoke={setRevokeTarget}
+        onRevoke={(t) => setRevoking([t])}
       />
 
       {/* ─── Create dialog ───────────────────────────────────────────── */}
       <CreateTokenDialog
+        // Its fields open with the replaced token's, so each has its own.
+        key={replacing?.id ?? ""}
+        replacing={replacing}
         open={createOpen}
         tenantId={tenantId}
         onClose={() => {
@@ -538,8 +632,8 @@ export default function M2MTokensPage() {
 
       {/* ─── Revoke confirm ────────────────────────────────────────── */}
       <RevokeTokenDialog
-        token={revokeTarget}
-        onClose={() => setRevokeTarget(null)}
+        tokens={revoking}
+        onClose={() => setRevoking([])}
         onRevoked={() => void fetchTokens()}
       />
     </TableScope>
