@@ -18,7 +18,6 @@ import {
   type Capability,
   type RevokeCapabilityResponse,
 } from "@/gen/paladin/admin/v1/capability_service_pb";
-import { errorMessage } from "@/hooks/errorContract";
 
 /**
  * What a revoke did, as the notification says it. A revoke is idempotent: a
@@ -78,32 +77,24 @@ export function RevokeCapabilityDialog({
   const [revokeCascade, setRevokeCascade] = useState(false);
   const [revokeReason, setRevokeReason] = useState("");
 
-  const reset = () => {
+  const handleClose = () => {
     setRevokeCascade(false);
     setRevokeReason("");
-  };
-  const handleClose = () => {
-    reset();
     onClose();
   };
 
+  // A refusal is thrown to the dialog, which stays open and says it with the
+  // reason still in its field; the dialog closes itself on success.
   const handleRevoke = async () => {
     if (!cap) return;
-    try {
-      const res = await capabilityClient.revokeCapability({
-        id: cap.id,
-        reason: revokeReason.trim(),
-        cascadeChildren: revokeCascade,
-      });
-      showNotification(noticeOfRevoke(cap.id, res));
-      void queryClient.invalidateQueries({ queryKey: CAPABILITY_RECORDS_KEY });
-      reset();
-      onRevoked();
-      onClose();
-    } catch (err) {
-      const msg = errorMessage(err, "Revoke failed");
-      showNotification({ type: "error", title: "Revoke failed", message: msg });
-    }
+    const res = await capabilityClient.revokeCapability({
+      id: cap.id,
+      reason: revokeReason.trim(),
+      cascadeChildren: revokeCascade,
+    });
+    showNotification(noticeOfRevoke(cap.id, res));
+    void queryClient.invalidateQueries({ queryKey: CAPABILITY_RECORDS_KEY });
+    onRevoked();
   };
 
   // Every delegation under a revoked capability stops verifying whatever the

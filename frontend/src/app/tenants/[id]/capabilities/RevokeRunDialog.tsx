@@ -12,7 +12,6 @@ import {
 } from "@/components/ui/Notification";
 import { capabilityClient } from "@/lib/connect/client";
 import { CAPABILITY_RECORDS_KEY } from "@/lib/queries/details";
-import { errorMessage } from "@/hooks/errorContract";
 
 /**
  * What a run's revocation did, as the notification says it. It is
@@ -62,26 +61,18 @@ export function RevokeRunDialog({
     setReason("");
     onClose();
   };
+  // A refusal is thrown to the dialog, which stays open and says it with the
+  // reason still in its field; the dialog closes itself on success.
   const handleRevoke = async () => {
     if (!run) return;
-    try {
-      const res = await capabilityClient.revokeRun({
-        tenantId,
-        runId: run,
-        reason: reason.trim(),
-      });
-      showNotification(noticeOfRevokeRun(run, res.revoked));
-      void queryClient.invalidateQueries({ queryKey: CAPABILITY_RECORDS_KEY });
-      setReason("");
-      onRevoked();
-      onClose();
-    } catch (err) {
-      showNotification({
-        type: "error",
-        title: "Revoke failed",
-        message: errorMessage(err, "The run was not revoked"),
-      });
-    }
+    const res = await capabilityClient.revokeRun({
+      tenantId,
+      runId: run,
+      reason: reason.trim(),
+    });
+    showNotification(noticeOfRevokeRun(run, res.revoked));
+    void queryClient.invalidateQueries({ queryKey: CAPABILITY_RECORDS_KEY });
+    onRevoked();
   };
 
   return (

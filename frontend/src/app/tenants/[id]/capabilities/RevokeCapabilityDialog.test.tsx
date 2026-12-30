@@ -78,6 +78,20 @@ describe("RevokeCapabilityDialog", () => {
     expect(onRevoked).toHaveBeenCalledOnce();
   });
 
+  it("stays open on a refusal, with why and the typed reason", async () => {
+    h.revoke.mockRejectedValue(new Error("permission denied"));
+    const { onClose, onRevoked } = open();
+    await userEvent.type(screen.getByLabelText(/Reason/), "leaked");
+    await typeToConfirm("revoke");
+    await userEvent.click(screen.getByRole("button", { name: "Revoke" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "permission denied",
+    );
+    expect(screen.getByLabelText(/Reason/)).toHaveValue("leaked");
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onRevoked).not.toHaveBeenCalled();
+  });
+
   it("revokes nothing on cancel", async () => {
     const { onClose } = open();
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));

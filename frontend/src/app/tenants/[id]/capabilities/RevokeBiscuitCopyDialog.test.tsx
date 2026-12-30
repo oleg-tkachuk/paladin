@@ -88,16 +88,16 @@ describe("RevokeBiscuitCopyDialog", () => {
     ).toMatchObject({ type: "success", title: "Copy revoked" });
   });
 
-  it("reports a refusal from the server", async () => {
+  it("stays open on a refusal, with why and the pasted copy", async () => {
     h.revokeBiscuit.mockRejectedValue(new Error("token: invalid signature"));
-    open();
+    const onClose = open();
     fireEvent.change(tokenBox(), { target: { value: BISCUIT } });
     fireEvent.click(submit());
-    await waitFor(() =>
-      expect(h.showNotification).toHaveBeenCalledWith(
-        expect.objectContaining({ type: "error", title: "Revoke failed" }),
-      ),
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "invalid signature",
     );
+    expect(tokenBox()).toHaveValue(BISCUIT);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("warns which copies keep working and that the revoke is final", () => {
