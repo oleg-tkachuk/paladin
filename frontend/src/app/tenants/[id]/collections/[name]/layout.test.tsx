@@ -3,6 +3,9 @@ import { render, screen } from "@/test/utils";
 
 const h = vi.hoisted(() => ({ pathname: "" }));
 
+vi.mock("@/context/AuthContext", () => ({
+  useAuth: () => ({ user: null }),
+}));
 vi.mock("next/navigation", () => ({
   notFound: vi.fn(),
   usePathname: () => h.pathname,

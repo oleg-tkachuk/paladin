@@ -8,6 +8,8 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { useTenantOptional } from "@/app/tenants/[id]/tenant-context";
+import { isPlatformAdmin } from "@/constants/roles";
+import { useAuth } from "@/context/AuthContext";
 import { scopeFor } from "@/lib/navigation/sections";
 
 /** What the badge says on a platform page. */
@@ -18,13 +20,16 @@ export const TENANT_SCOPE_PREFIX = "Tenant";
 /**
  * The space the page is in (ADR-0033): the platform's, or one tenant's
  * workspace — named, so an operator acting on a tenant other than the one
- * the session is signed in to sees which.
+ * the session is signed in to sees which. Only a platform admin sees every
+ * tenant's records on a platform page, so nobody else is told they do.
  */
 export function ScopeBadge() {
   const scope = scopeFor(usePathname());
   const tenant = useTenantOptional();
+  const { user } = useAuth();
 
   if (scope.kind === "platform") {
+    if (!isPlatformAdmin(user?.roles ?? [])) return null;
     return (
       <Badge variant="outline" className="gap-1" data-scope="platform">
         <ServerStackIcon className="size-3.5" aria-hidden="true" />

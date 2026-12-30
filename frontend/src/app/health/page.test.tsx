@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { render, screen, within } from "@/test/utils";
 
+vi.mock("@/context/AuthContext", () => ({
+  useAuth: () => ({ user: null }),
+}));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/health",
   useSearchParams: () => new URLSearchParams(),

@@ -8,6 +8,9 @@ const h = vi.hoisted(() => ({
   getPlatformStats: vi.fn(),
   listPlatformStatsTenants: vi.fn(),
 }));
+vi.mock("@/context/AuthContext", () => ({
+  useAuth: () => ({ user: null }),
+}));
 vi.mock("@/lib/connect/client", () => ({
   adminSystemClient: {
     getPlatformStats: h.getPlatformStats,
