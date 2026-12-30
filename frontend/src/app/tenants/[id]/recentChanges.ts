@@ -4,9 +4,7 @@
 // change and push the real ones out of the few shown.
 import type { AuditLogEntry } from "@/gen/paladin/admin/v1/types_pb";
 import { auditClient } from "@/lib/connect/client";
-
-/** A user saving their own settings (paladin.iam.v1.UserSettingsService). */
-const SETTINGS_WRITE = "/paladin.iam.v1.UserSettingsService/UpdateMine";
+import { SETTINGS_WRITE_ACTION } from "@/lib/history";
 
 /** How many changes the overview shows. */
 export const RECENT_CHANGES = 5;
@@ -35,7 +33,9 @@ export async function readRecentChanges(
       { page: { pageSize: PAGE_SIZE, pageToken }, tenantId },
       { signal },
     );
-    entries.push(...res.entries.filter((e) => e.action !== SETTINGS_WRITE));
+    entries.push(
+      ...res.entries.filter((e) => e.action !== SETTINGS_WRITE_ACTION),
+    );
     pageToken = res.page?.nextPageToken ?? "";
     if (entries.length >= RECENT_CHANGES || !pageToken) break;
   }

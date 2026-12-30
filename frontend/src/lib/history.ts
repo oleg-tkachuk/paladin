@@ -27,6 +27,14 @@ import {
 import { StatusTone } from "@/lib/ui/status";
 
 /**
+ * A user saving their own settings (paladin.iam.v1.UserSettingsService). The
+ * console does it as they browse, recent items among them, so a list of what
+ * changed lately leaves it out.
+ */
+export const SETTINGS_WRITE_ACTION =
+  "/paladin.iam.v1.UserSettingsService/UpdateMine";
+
+/**
  * Who made a change: a person signed in; a token — an API key, a capability,
  * an OAuth client — which is how automation acts; or Paladin itself.
  */

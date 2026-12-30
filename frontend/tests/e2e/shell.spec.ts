@@ -11,8 +11,9 @@
  * renamed, a plane the session role does not route, or an answer the registry
  * cannot decode all stay invisible. Only a real stack answers those.
  */
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures/resources";
 import { loginAsAdmin } from "./fixtures/auth";
+import { gotoSettled } from "./fixtures/navigate";
 
 // The calls the shell makes: three RPCs through the session role (ADR-0048)
 // and the console's own banner.
@@ -59,5 +60,23 @@ test.describe("Console shell", () => {
     for (const path of SHELL_CALLS) {
       expect(answered.get(path), `${path} did not answer ok`).toBe(HTTP_OK);
     }
+  });
+
+  // Opening a tenant saves it as a recent item, and each save is audited:
+  // the card showed those in place of what changed.
+  test("the dashboard's recent activity leaves out saved settings", async ({
+    page,
+    makeTenant,
+  }) => {
+    await loginAsAdmin(page);
+    const tenant = await makeTenant();
+    const saved = page.waitForResponse(/UserSettingsService\/UpdateMine/);
+    await gotoSettled(page, `/tenants/${encodeURIComponent(tenant.slug)}`);
+    expect((await saved).ok()).toBe(true);
+
+    await gotoSettled(page, "/");
+    const main = page.getByRole("main");
+    await expect(main.getByText("Create tenant").first()).toBeVisible();
+    await expect(main.getByText("Update mine")).toHaveCount(0);
   });
 });
