@@ -1,7 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@/test/utils";
+import { fireEvent, render, screen, waitFor } from "@/test/utils";
 import userEvent from "@testing-library/user-event";
 
 import { ExportAuditLogResponseSchema } from "@/gen/paladin/admin/v1/audit_service_pb";
@@ -44,14 +44,10 @@ describe("ExportAuditLogDialog", () => {
     vi.resetAllMocks();
   });
 
-  const exportWith = async (filter?: string) => {
+  const exportWith = async (filter = "") => {
     const onOpenChange = vi.fn();
     render(
-      <ExportAuditLogDialog
-        open
-        onOpenChange={onOpenChange}
-        initialFilter={filter}
-      />,
+      <ExportAuditLogDialog open onOpenChange={onOpenChange} shown={filter} />,
     );
     await userEvent.click(
       await screen.findByRole("button", { name: "Export" }),
@@ -85,6 +81,30 @@ describe("ExportAuditLogDialog", () => {
       expect.objectContaining({ type: "success", message: "1 entry" }),
     );
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("exports everything when asked to, though the page is filtered", async () => {
+    h.export.mockResolvedValue(answer(false));
+    render(<ExportAuditLogDialog open onOpenChange={vi.fn()} shown={FILTER} />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Everything" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    await waitFor(() => expect(h.export).toHaveBeenCalledWith({ filter: "" }));
+  });
+
+  it("starts an advanced filter from the page's, and names its fields", async () => {
+    h.export.mockResolvedValue(answer(false));
+    render(<ExportAuditLogDialog open onOpenChange={vi.fn()} shown={FILTER} />);
+    await userEvent.click(await screen.findByText("Advanced"));
+    const box = screen.getByLabelText("Filter (CEL)");
+    expect(box).toHaveValue(FILTER);
+    expect(screen.getByText("actor_subject")).toBeInTheDocument();
+    fireEvent.change(box, { target: { value: "is_error" } });
+    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    await waitFor(() =>
+      expect(h.export).toHaveBeenCalledWith({ filter: "is_error" }),
+    );
   });
 
   it("says when the file holds only part of the log", async () => {

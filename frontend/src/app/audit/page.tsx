@@ -15,7 +15,9 @@ import { LiveToggle } from "@/components/ui/LiveToggle";
 import { liveState } from "@/lib/live";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useAuditLogs } from "@/hooks/useAuditLogs";
-import { searchFilter } from "@/lib/cel";
+import { auditExportFilter, auditListFilter } from "@/lib/auditFilter";
+import { useAuditWindow } from "@/hooks/useAuditWindow";
+import { textParam, useUrlState } from "@/hooks/useUrlState";
 import { useAuditStream } from "@/hooks/useAuditStream";
 import { ExportAuditLogDialog } from "./ExportAuditLogDialog";
 
@@ -30,6 +32,11 @@ import { TableToolbar } from "@/components/ui/TableToolbar";
 import { T } from "@/lib/ui/typography";
 import { TableScope } from "@/components/ui/TableScope";
 import { AuditLogTable } from "@/components/features/audit/AuditLogTable";
+import { AuditWhen } from "@/components/features/audit/AuditWhen";
+import {
+  ActorChip,
+  PeopleNamed,
+} from "@/components/features/audit/ActorFilter";
 import {
   AUDIT_ENTRY_TABS,
   AuditEntryPanel,
@@ -44,16 +51,28 @@ const TABLE_ID = TABLE_IDS.audit;
 // The previous page targeted a legacy HTTP-style payload (method/path/
 // httpStatus/logType) that the backend stopped emitting; the table has
 // been rebuilt around the live AuditLogEntry shape (action / actor /
-// resource / error). The search box is the server's CEL `filter` over the
-// entry's derived `search` text, applied to every page it reads, so it reaches
+// resource / error). The search box, the actor and the time range are the
+// server's CEL `filter`, applied to every page it reads, so it reaches
 // entries not loaded yet; Load more pages on through the matches.
 
 /** Entries a page of the log holds. */
 const AUDIT_PAGE_SIZE = 100;
 
+/** The address's name for the one actor shown. */
+const ACTOR_PARAM = textParam("actor");
+
 export default function AuditPage() {
   const [search, setSearch] = useTableQuery(PAGE_TABLE);
   const debouncedSearch = useDebouncedValue(search);
+  const [actor, setActor] = useUrlState(ACTOR_PARAM, "");
+  // Of a person picked by name, whose entries may not have loaded yet.
+  const [picked, setPicked] = useState({ subject: "", tenantId: "" });
+  const when = useAuditWindow();
+  const { bounds } = when;
+  const view = useMemo(
+    () => ({ search: debouncedSearch, actor, ...bounds }),
+    [debouncedSearch, actor, bounds],
+  );
   // Sorted on the server: the log loads a page at a time, so a sort in the
   // browser would order only what has loaded. A new sort starts over.
   const { sort, toggleSort } = useTableSort<AuditOrderField>(undefined, {
@@ -74,7 +93,7 @@ export default function AuditPage() {
     loadMore,
   } = useAuditLogs(
     AUDIT_PAGE_SIZE,
-    searchFilter(debouncedSearch),
+    auditListFilter(view),
     "",
     sort,
     facets.selection,
@@ -106,6 +125,15 @@ export default function AuditPage() {
   }, [refresh]);
   const { connected } = useAuditStream(live, onStreamEvent);
 
+  const actorTenant =
+    picked.subject === actor
+      ? picked.tenantId
+      : (entries.find((e) => e.actorSubject === actor)?.actorTenantId ?? "");
+  // A span back from now moves with a refresh, and is then a new read.
+  const refreshNow = () => {
+    if (!when.renew()) void refresh();
+  };
+
   return (
     <TableScope id={TABLE_ID} sort={sort}>
       <ListPage
@@ -120,7 +148,7 @@ export default function AuditPage() {
                   state={liveState({ live, connected })}
                   onToggle={() => setLive((v) => !v)}
                 />
-                <RefreshButton onClick={() => void refresh()} busy={loading} />
+                <RefreshButton onClick={refreshNow} busy={loading} />
                 <Button variant="outline" onClick={() => setExportOpen(true)}>
                   <ArrowDownTrayIcon className="size-4" />
                   Export
@@ -139,11 +167,31 @@ export default function AuditPage() {
               facets={facetControls}
               savedFacets={facets.saved}
             >
+              <AuditWhen
+                value={when.value}
+                bounds={bounds}
+                onChange={when.set}
+              />
+              {actor ? (
+                <ActorChip
+                  subject={actor}
+                  tenantId={actorTenant}
+                  onClear={() => setActor("")}
+                />
+              ) : null}
               <span className={T.hint}>
                 {entries.length} loaded
                 {nextCursor ? " · more available" : ""}
               </span>
             </TableToolbar>
+            <PeopleNamed
+              text={debouncedSearch}
+              onPick={(person) => {
+                setPicked(person);
+                setActor(person.subject);
+                setSearch("");
+              }}
+            />
 
             {error && (
               <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
@@ -175,6 +223,7 @@ export default function AuditPage() {
           sort={sort}
           onSort={toggleSort}
           onOpen={(id) => detail.open(id)}
+          onActor={setActor}
           rowProps={detail.rowProps}
         />
       </ListPage>
@@ -185,7 +234,11 @@ export default function AuditPage() {
         onTabChange={detail.setTab}
         onClose={detail.close}
       />
-      <ExportAuditLogDialog open={exportOpen} onOpenChange={setExportOpen} />
+      <ExportAuditLogDialog
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+        shown={auditExportFilter(view, facets.selection)}
+      />
     </TableScope>
   );
 }

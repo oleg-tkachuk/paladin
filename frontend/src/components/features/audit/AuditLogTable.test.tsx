@@ -46,6 +46,28 @@ function table(onOpen = vi.fn()) {
 }
 
 describe("AuditLogTable", () => {
+  it("narrows to a row's actor in one click, without opening the row", () => {
+    const onActor = vi.fn();
+    const onOpen = vi.fn();
+    render(
+      <AuditLogTable
+        entries={[ENTRY]}
+        loading={false}
+        filtered={false}
+        sort={{ column: null, direction: null }}
+        onSort={vi.fn()}
+        onOpen={onOpen}
+        onActor={onActor}
+        rowProps={() => ({})}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Filter by this actor" }),
+    );
+    expect(onActor).toHaveBeenCalledWith(ENTRY.actorSubject);
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
   it("sorts by the client that made each call", () => {
     const onSort = vi.fn();
     render(

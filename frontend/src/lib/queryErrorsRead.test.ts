@@ -42,6 +42,8 @@ const ALLOWED: Record<string, string> = {
     "a failed read keeps the current theme and zone; /profile renders the error",
   "context/ScopeContext.tsx#tenantQuery":
     "the scope shows the tenant id it already has, and logs the failure",
+  "hooks/usePeopleNamed.ts#{data}":
+    "offers the people a search may name; a failed or refused read offers none, and the search itself still runs",
   "hooks/usePreference.ts#{data}":
     "the pinned and recent lists read as empty until the settings load; /profile renders a failed read",
   "hooks/useDistinctTags.ts#{data}":

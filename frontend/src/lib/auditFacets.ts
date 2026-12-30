@@ -29,15 +29,21 @@ function outcomeValue(outcome: AuditOutcome): string {
   return AuditOutcomeSchema.value[outcome]?.localName ?? "";
 }
 
+/** The outcome facet's answers. */
+export const AUDIT_OUTCOME_VALUE = {
+  ok: outcomeValue(AuditOutcome.OK),
+  error: outcomeValue(AuditOutcome.ERROR),
+};
+
 /** The outcomes the facet offers. */
 const AUDIT_OUTCOME_OPTIONS: readonly FacetOption[] = [
   {
-    value: outcomeValue(AuditOutcome.OK),
+    value: AUDIT_OUTCOME_VALUE.ok,
     label: "Succeeded",
     tone: StatusTone.Success,
   },
   {
-    value: outcomeValue(AuditOutcome.ERROR),
+    value: AUDIT_OUTCOME_VALUE.error,
     label: "Failed",
     tone: StatusTone.Danger,
   },
