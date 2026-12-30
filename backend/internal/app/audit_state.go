@@ -33,6 +33,18 @@ func byName[G any, R proto.Message](get func(context.Context, *G) (R, error), bu
 	}
 }
 
+// setQuota is get for a quota somebody set; nothing for a tenant's that never
+// was, so the action that first sets one is recorded with no state before it.
+func setQuota(get func(context.Context, *adminv1.GetQuotaRequest) (*adminv1.Quota, error)) func(context.Context, *adminv1.GetQuotaRequest) (*adminv1.Quota, error) {
+	return func(ctx context.Context, req *adminv1.GetQuotaRequest) (*adminv1.Quota, error) {
+		q, err := get(ctx, req)
+		if err != nil || q.GetResourceVersion() == admin.QuotaNoRowVersion {
+			return nil, err
+		}
+		return q, nil
+	}
+}
+
 // adminStateServers are the admin plane's servers the audit log reads a
 // resource through, as its caller would.
 type adminStateServers struct {
@@ -102,7 +114,7 @@ func (s adminStateServers) fill(readers middleware.StateReaders) {
 	} {
 		readers[p] = collection
 	}
-	quota := byName(s.quota.GetQuota, func(n string) *adminv1.GetQuotaRequest { return &adminv1.GetQuotaRequest{Name: n} })
+	quota := byName(setQuota(s.quota.GetQuota), func(n string) *adminv1.GetQuotaRequest { return &adminv1.GetQuotaRequest{Name: n} })
 	readers[adminconnect.QuotaServiceSetQuotaProcedure] = quota
 	readers[adminconnect.QuotaServiceResetUsageProcedure] = quota
 	subscription := byName(s.subscription.GetSubscription, func(n string) *adminv1.GetSubscriptionRequest {

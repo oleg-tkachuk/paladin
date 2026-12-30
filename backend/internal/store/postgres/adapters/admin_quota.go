@@ -130,6 +130,11 @@ func (r *QuotaRepoV2) GetTenant(ctx context.Context, tenantID uuid.UUID) (admind
 	return quotaFromSQLC(row), nil
 }
 
+// TenantExists is whether tenantID names a tenant, trashed ones included.
+func (r *QuotaRepoV2) TenantExists(ctx context.Context, tenantID uuid.UUID) (bool, error) {
+	return r.q.QuotaTenantExists(ctx, pgUUID(tenantID))
+}
+
 func (r *QuotaRepoV2) GetBucket(ctx context.Context, backendID, bucketName string) (admindomain.Quota, error) {
 	return getBucketQuota(ctx, r.q, backendID, bucketName)
 }

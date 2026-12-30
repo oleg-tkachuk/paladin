@@ -52,9 +52,7 @@ import TenantOverviewPage from "./page";
 
 beforeEach(() => {
   h.trashed = false;
-  h.getQuota.mockReset().mockImplementation(async () => {
-    throw new ConnectError("no quota", Code.NotFound);
-  });
+  h.getQuota.mockReset().mockResolvedValue({ resourceVersion: "0" });
 });
 
 // Recent activity is the tenant's trail as the server selects it. A CEL

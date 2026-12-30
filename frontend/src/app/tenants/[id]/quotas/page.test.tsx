@@ -82,6 +82,26 @@ describe("TenantQuotasPage reset", () => {
   });
 });
 
+describe("TenantQuotasPage with no quota set", () => {
+  it("says so and creates one at the version the server answered", async () => {
+    h.getQuota.mockResolvedValue({
+      name: "tenants/t-1/quota",
+      resourceVersion: "0",
+    });
+    render(<TenantQuotasPage />);
+    expect(await screen.findByText("No quota configured.")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Reset daily counters" }),
+    ).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Create quota" }));
+    await waitFor(() =>
+      expect(h.setQuota).toHaveBeenCalledWith(
+        expect.objectContaining({ resourceVersion: "0" }),
+      ),
+    );
+  });
+});
+
 // A failed read left an empty card and Reset disabled, as if unconfigured.
 describe("TenantQuotasPage failed read", () => {
   it("says the quota could not be loaded", async () => {

@@ -231,6 +231,18 @@ func (q *Queries) IncrementQuotaUsage(ctx context.Context, iD pgtype.UUID, usage
 	return err
 }
 
+const quotaTenantExists = `-- name: QuotaTenantExists :one
+SELECT EXISTS (SELECT 1 FROM tenants WHERE id = $1)
+`
+
+// Tells a tenant without a quota from no tenant at all.
+func (q *Queries) QuotaTenantExists(ctx context.Context, id pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, quotaTenantExists, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const resetBucketQuotaDaily = `-- name: ResetBucketQuotaDaily :execrows
 UPDATE bucket_quotas
 SET usage_bytes_today = 0,

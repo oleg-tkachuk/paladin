@@ -11,7 +11,10 @@ import "paladin/admin/v1/types.proto";
 // QuotaService manages per-tenant / per-bucket usage caps. Quota is set by
 // platform/bucket admins; usage is read by tenant admins and end-users.
 service QuotaService {
-  // GetQuota returns the tenant's limits and its current usage counters.
+  // GetQuota returns the limits and the current usage counters. A tenant that
+  // never had a quota set is answered with no caps, no usage and
+  // resource_version "0", which SetQuota takes to create it; NotFound is a
+  // tenant that is not there, or a bucket without a quota.
   rpc GetQuota(GetQuotaRequest) returns (Quota) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }

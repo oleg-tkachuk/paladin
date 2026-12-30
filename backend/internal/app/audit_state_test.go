@@ -1,6 +1,8 @@
 package app
 
 import (
+	"context"
+	"errors"
 	"sort"
 	"testing"
 
@@ -13,7 +15,7 @@ import (
 	connectdata "github.com/oleg-tkachuk/paladin/backend/internal/api/connectshim/data"
 	connectiam "github.com/oleg-tkachuk/paladin/backend/internal/api/connectshim/iam"
 	"github.com/oleg-tkachuk/paladin/backend/internal/middleware"
-	_ "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1" // registers the admin contract
+	adminv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1"
 	adminconnect "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1/paladinadminv1connect"
 	_ "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1" // registers the data contract
 	dataconnect "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/data/v1/paladindatav1connect"
@@ -128,6 +130,30 @@ func checkStateReaders(t *testing.T, pkg protoreflect.FullName, readers middlewa
 		if !audited[p] {
 			t.Errorf("a reader for %s, which the log does not record", p)
 		}
+	}
+}
+
+// A tenant's quota that was never set is no state to record; one that was, and
+// a failed read, reach the log as they are.
+func TestSetQuotaIsNothingForAQuotaNeverSet(t *testing.T) {
+	boom := errors.New("down")
+	for name, tc := range map[string]struct {
+		q    *adminv1.Quota
+		err  error
+		want bool
+	}{
+		"never set": {q: &adminv1.Quota{ResourceVersion: admin.QuotaNoRowVersion}},
+		"set":       {q: &adminv1.Quota{ResourceVersion: "3"}, want: true},
+		"failed":    {err: boom},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := setQuota(func(context.Context, *adminv1.GetQuotaRequest) (*adminv1.Quota, error) {
+				return tc.q, tc.err
+			})(t.Context(), &adminv1.GetQuotaRequest{})
+			if !errors.Is(err, tc.err) || (got != nil) != tc.want {
+				t.Errorf("= %v, %v; want a quota %v and err %v", got, err, tc.want, tc.err)
+			}
+		})
 	}
 }
 

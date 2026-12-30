@@ -145,24 +145,19 @@ export function bucketDetailQuery(backendId: string, bucketId: string) {
 export const tenantQuotaName = (tenantId: string) =>
   `tenants/${tenantId}/quota`;
 
+/** The resource_version of a tenant's quota that was never set: the one
+ *  SetQuota takes to create it. */
+export const QUOTA_NOT_SET_VERSION = "0";
+
 /**
- * A tenant's quota, or none: a tenant that never had one set has no row, and
- * NotFound is that answer, not a failure. Shared by the quotas tab and the
- * overview's status panel.
+ * A tenant's quota, or null when none was ever set. Shared by the quotas tab
+ * and the overview's status panel.
  */
 export async function fetchTenantQuota(name: string, signal?: AbortSignal) {
-  try {
-    const quota = await quotaClient.getQuota(
-      { name },
-      notFoundIsAnswer({ signal }),
-    );
-    return { quota, notFound: false };
-  } catch (err) {
-    if (err instanceof ConnectError && err.code === Code.NotFound) {
-      return { quota: null, notFound: true };
-    }
-    throw err;
-  }
+  const quota = await quotaClient.getQuota({ name }, { signal });
+  return {
+    quota: quota.resourceVersion === QUOTA_NOT_SET_VERSION ? null : quota,
+  };
 }
 
 export function tenantQuotaQuery(tenantId: string) {

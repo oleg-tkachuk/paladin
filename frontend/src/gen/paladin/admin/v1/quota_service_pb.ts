@@ -124,7 +124,10 @@ export const ResetUsageRequestSchema: GenMessage<ResetUsageRequest> =
  */
 export const QuotaService: GenService<{
   /**
-   * GetQuota returns the tenant's limits and its current usage counters.
+   * GetQuota returns the limits and the current usage counters. A tenant that
+   * never had a quota set is answered with no caps, no usage and
+   * resource_version "0", which SetQuota takes to create it; NotFound is a
+   * tenant that is not there, or a bucket without a quota.
    *
    * @generated from rpc paladin.admin.v1.QuotaService.GetQuota
    */
