@@ -94,7 +94,9 @@ function barycentre(
  * Reorders each column by the barycentre of its neighbours in the columns
  * before it (a down sweep) or after it (an up sweep). A node with no
  * neighbour that way keeps its place; ties keep the current order, so the
- * result depends on the graph alone.
+ * result depends on the graph alone. An up sweep passes over a leaf held by
+ * one node: it follows its parent, and pulling the parent to it would move a
+ * tenant when its collections are shown.
  */
 function orderRanks(
   layers: string[][],
@@ -107,6 +109,8 @@ function orderRanks(
     parents.set(e.to, [...(parents.get(e.to) ?? []), e.from]);
     children.set(e.from, [...(children.get(e.from) ?? []), e.to]);
   }
+  const hangsOnOne = (id: string) =>
+    !children.has(id) && parents.get(id)?.length === 1;
   const position = new Map<string, number>();
   const index = () =>
     layers.forEach((layer) => layer.forEach((id, i) => position.set(id, i)));
@@ -116,7 +120,7 @@ function orderRanks(
     const layer = layers[r];
     const keyed = layer.map((id, i) => {
       const side = (by.get(id) ?? []).filter((n) =>
-        before ? rank.get(n)! < r : rank.get(n)! > r,
+        before ? rank.get(n)! < r : rank.get(n)! > r && !hangsOnOne(n),
       );
       return { id, i, key: barycentre(side, position) ?? i };
     });

@@ -3,6 +3,7 @@
 // the builders, the grouping and the layout can be tested without a page, and
 // the drawing only places what they decided.
 
+import { formatCount } from "@/lib/format/locale";
 import { STATUS_ORDER, type StatusTone } from "@/lib/ui/status";
 
 /** What a node stands for. */
@@ -55,10 +56,12 @@ export interface TopologyNode {
   links?: readonly NodeLink[];
   /** What its menu shows or hides on demand. */
   toggle?: NodeToggle;
-  /** Nothing uses it: a bucket no collection is bound to, a tenant with no bucket. */
+  /** It lacks what would put it to use; ORPHAN_WORDS says what, by kind. */
   orphan?: boolean;
   /** For a group, the siblings it stands for. */
   members?: readonly TopologyNode[];
+  /** The group it was opened from, which its menu folds again. */
+  openedFrom?: { id: string; label: string };
 }
 
 /** An edge reads from what holds or serves to what it holds or serves. */
@@ -87,6 +90,53 @@ export const KIND_NOUN: Record<NodeKind, { one: string; many: string }> = {
   policy: { one: "Policy", many: "policies" },
   principal: { one: "Principal", many: "principals" },
 };
+
+/**
+ * What an orphan of each kind lacks, on its node and in the legend. A tenant
+ * with no bucket is a setup left undone, a backend with none is idle: one
+ * phrase for both would hide the first.
+ */
+export const ORPHAN_WORDS: Partial<
+  Record<NodeKind, { node: string; legend: string }>
+> = {
+  tenant: { node: "No bucket", legend: "Tenant with no bucket" },
+  backend: {
+    node: "No buckets on it",
+    legend: "Storage backend with no buckets on it",
+  },
+  bucket: {
+    node: "No collection in it",
+    legend: "Bucket with no collection in it",
+  },
+};
+
+/** Each thing the nodes stand for, a group's members one by one. */
+export function thingsBehind(nodes: readonly TopologyNode[]): TopologyNode[] {
+  return nodes.flatMap((n) => n.members ?? [n]);
+}
+
+/** How many of each kind: "1 storage backend, 10 buckets, 31 tenants". */
+export function countByKind(nodes: readonly TopologyNode[]): string {
+  const counts = new Map<NodeKind, number>();
+  for (const n of thingsBehind(nodes)) {
+    counts.set(n.kind, (counts.get(n.kind) ?? 0) + 1);
+  }
+  return [...counts]
+    .map(([kind, n]) =>
+      n === 1
+        ? `1 ${KIND_NOUN[kind].one.toLowerCase()}`
+        : `${formatCount(n)} ${KIND_NOUN[kind].many}`,
+    )
+    .join(", ");
+}
+
+/** A group's second line under a filter: how many match, and which. */
+export function groupMatches(group: TopologyNode, query: string): string {
+  const members = group.members ?? [];
+  const found = members.filter((m) => nodeMatches(m, query));
+  const names = found.map((m) => m.label).join(", ");
+  return `${found.length} of ${members.length}${names ? `: ${names}` : ""}`;
+}
 
 /**
  * The status that most needs a look, in STATUS_ORDER: a failed probe
@@ -120,6 +170,7 @@ export function nodeMatches(node: TopologyNode, query: string): boolean {
     node.label,
     ...(node.aliases ?? []),
     node.detail ?? "",
+    node.orphan ? (ORPHAN_WORDS[node.kind]?.node ?? "") : "",
     KIND_NOUN[node.kind].one,
     node.status?.label ?? "",
   ].some((s) => s.toLowerCase().includes(q));

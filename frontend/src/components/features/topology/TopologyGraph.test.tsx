@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@/test/utils";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { fireEvent, render, screen, waitFor, within } from "@/test/utils";
 
 const h = vi.hoisted(() => ({ save: vi.fn() }));
 vi.mock("@/lib/saveText", () => ({ saveText: h.save }));
@@ -62,6 +63,130 @@ describe("TopologyGraph highlighting", () => {
     // The backend's two children, and nothing past them.
     expect(lit()).toHaveLength(2);
     expect(box("acme")).toHaveClass("opacity-40");
+  });
+});
+
+// Six tenants of one bucket: enough to fold.
+const CROWD: Graph = {
+  ...GRAPH,
+  nodes: [
+    ...GRAPH.nodes.slice(0, 2),
+    ...Array.from({ length: 6 }, (_, i) => ({
+      id: `tenant:${i}`,
+      kind: "tenant" as const,
+      label: `team-${i}`,
+      detail: "Shared layout",
+    })),
+  ],
+  edges: [
+    GRAPH.edges[0],
+    ...Array.from({ length: 6 }, (_, i) => ({
+      from: "bucket:a",
+      to: `tenant:${i}`,
+    })),
+  ],
+};
+
+describe("TopologyGraph groups", () => {
+  const folded = () =>
+    screen.queryByRole("button", { name: "Show the 6 tenants one by one" });
+
+  it("names the members a filter matches in the folded group", () => {
+    render(<TopologyGraph graph={CROWD} label="Topology" />);
+    fireEvent.change(
+      screen.getByRole("searchbox", { name: "Filter the topology" }),
+      { target: { value: "team-4" } },
+    );
+    expect(folded()).toHaveTextContent("1 of 6: team-4");
+    expect(screen.getByText("1 of 8")).toBeInTheDocument();
+    expect(screen.getByText("1 tenant")).toBeInTheDocument();
+  });
+
+  it("counts what the boxes stand for, by kind", () => {
+    render(<TopologyGraph graph={CROWD} label="Topology" />);
+    expect(screen.getByText("8 shown")).toBeInTheDocument();
+    expect(
+      screen.getByText("1 storage backend, 1 bucket, 6 tenants"),
+    ).toBeInTheDocument();
+  });
+
+  it("folds an opened group again from a member's menu", async () => {
+    render(<TopologyGraph graph={CROWD} label="Topology" />);
+    await userEvent.click(folded()!);
+    expect(folded()).toBeNull();
+    expect(screen.getAllByText("Tenant · Shared layout")[0]).toHaveAttribute(
+      "title",
+      "Tenant · Shared layout",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for team-2" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Fold the 6 tenants" }),
+    );
+    expect(folded()).toBeInTheDocument();
+  });
+});
+
+describe("TopologyGraph on a narrow screen", () => {
+  afterEach(() => {
+    Reflect.deleteProperty(window, "matchMedia");
+  });
+
+  it("lists the topology indented, with the drawing a click away", async () => {
+    window.matchMedia = vi.fn(() => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })) as unknown as typeof window.matchMedia;
+    render(<TopologyGraph graph={GRAPH} label="Topology" />);
+    const list = screen.getByRole("list", { name: "Topology" });
+    const bucket = within(list).getByRole("link", { name: "alpha" });
+    expect(
+      within(bucket.closest("li")!).getByRole("link", { name: "acme" }),
+    ).toHaveAttribute("href", "/t/t");
+    expect(screen.queryByRole("group", { name: "Zoom" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Drawing" }));
+    expect(screen.getByRole("group", { name: "Topology" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Zoom" })).toBeInTheDocument();
+  });
+});
+
+describe("TopologyGraph opening a node", () => {
+  it("scrolls the column it opened into view", async () => {
+    const root = {
+      ...GRAPH.nodes[3],
+      toggle: { key: "t", label: "Show collections" },
+    };
+    const closed: Graph = {
+      columns: ["tenant", "collection"],
+      nodes: [root],
+      edges: [],
+    };
+    const { rerender } = render(
+      <TopologyGraph graph={closed} label="Topology" onToggle={vi.fn()} />,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for acme" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Show collections" }),
+    );
+    const frame = screen.getByRole("group", { name: "Topology" });
+    expect(frame.scrollLeft).toBe(0);
+    rerender(
+      <TopologyGraph
+        graph={{
+          ...closed,
+          nodes: [root, { id: "c", kind: "collection", label: "docs" }],
+          edges: [{ from: root.id, to: "c" }],
+        }}
+        label="Topology"
+        onToggle={vi.fn()}
+      />,
+    );
+    // jsdom lays nothing out: a frame 0 wide scrolls to the column's end.
+    expect(frame.scrollLeft).toBeGreaterThan(0);
   });
 });
 

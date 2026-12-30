@@ -167,6 +167,8 @@ describe("platformTopology's collections on demand", () => {
               tenantId: ACME,
               collection: "docs",
               displayName: "Documents",
+              // The bucket its objects land in is on its node.
+              bucket: "storageBackends/be/buckets/home",
             }),
           ],
         ],
@@ -174,8 +176,8 @@ describe("platformTopology's collections on demand", () => {
     });
     const drawn = g.nodes.filter((n) => n.kind === "collection");
     expect(drawn.map((n) => [n.label, n.detail, n.href])).toEqual([
-      ["docs", "Documents", "/tenants/acme/collections/docs"],
-      ["media", "Collection", "/tenants/acme/collections/media"],
+      ["docs", "Documents · home", "/tenants/acme/collections/docs"],
+      ["media", "No bucket", "/tenants/acme/collections/media"],
     ]);
     for (const n of drawn) {
       expect(g.edges).toContainEqual({ from: `tenant:${ACME}`, to: n.id });

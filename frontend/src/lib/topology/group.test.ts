@@ -81,6 +81,10 @@ describe("groupSiblings", () => {
     const id = folded.nodes.find(isGroup)!.id;
     const open = groupSiblings(fanOut(4), 3, new Set([id]));
     expect(open.nodes.some(isGroup)).toBe(false);
+    // Each member names the group, so it can be folded again by itself.
+    expect(
+      open.nodes.filter((n) => n.openedFrom).map((n) => n.openedFrom),
+    ).toEqual(Array(4).fill({ id, label: "4 collections" }));
   });
 
   it("gives a group its members' worst state, and orphans only if all are", () => {
