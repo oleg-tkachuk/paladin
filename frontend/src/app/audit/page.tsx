@@ -16,6 +16,8 @@ import { liveState } from "@/lib/live";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useAuditLogs } from "@/hooks/useAuditLogs";
 import { auditExportFilter, auditListFilter } from "@/lib/auditFilter";
+import { ANY_TIME } from "@/lib/auditWindow";
+import { formatCount } from "@/lib/format/locale";
 import { useAuditWindow } from "@/hooks/useAuditWindow";
 import { textParam, useUrlState } from "@/hooks/useUrlState";
 import { useAuditStream } from "@/hooks/useAuditStream";
@@ -58,6 +60,9 @@ const TABLE_ID = TABLE_IDS.audit;
 /** Entries a page of the log holds. */
 const AUDIT_PAGE_SIZE = 100;
 
+/** Says the server is still looking; a search that finds nothing is slowest. */
+const SEARCHING = "Searching the log…";
+
 /** The address's name for the one actor shown. */
 const ACTOR_PARAM = textParam("actor");
 
@@ -88,6 +93,7 @@ export default function AuditPage() {
     facetCounts,
     loading,
     error,
+    failure,
     nextCursor,
     refresh,
     loadMore,
@@ -125,6 +131,20 @@ export default function AuditPage() {
   }, [refresh]);
   const { connected } = useAuditStream(live, onStreamEvent);
 
+  const filtered = Boolean(
+    search || actor || when.value.span !== "any" || facets.active,
+  );
+  const clearFilters = () => {
+    setSearch("");
+    setActor("");
+    when.set(ANY_TIME);
+    facets.clear();
+  };
+  // A search that has not been asked yet, or not answered: the entries on
+  // screen, or their absence, say nothing about it.
+  const searching =
+    search !== debouncedSearch || (loading && entries.length === 0 && filtered);
+
   const actorTenant =
     picked.subject === actor
       ? picked.tenantId
@@ -140,7 +160,7 @@ export default function AuditPage() {
         header={
           <PageHeader
             title={PAGE_NAME.audit}
-            description="Append-only log of every mutation served by the control plane."
+            description="Every change made through the control plane, refused ones included, and what the server checks and sets up at startup. Entries are only ever added."
             showDefaultActions={false}
             actions={
               <>
@@ -179,9 +199,10 @@ export default function AuditPage() {
                   onClear={() => setActor("")}
                 />
               ) : null}
-              <span className={T.hint}>
-                {entries.length} loaded
-                {nextCursor ? " · more available" : ""}
+              <span className={T.hint} role="status">
+                {searching
+                  ? SEARCHING
+                  : `${formatCount(entries.length)} loaded${nextCursor ? " · more available" : ""}`}
               </span>
             </TableToolbar>
             <PeopleNamed
@@ -193,10 +214,17 @@ export default function AuditPage() {
               }}
             />
 
-            {error && (
+            {error && entries.length > 0 && (
               <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
                 <ExclamationTriangleIcon className="mt-0.5 size-4 shrink-0" />
-                <span>{error}</span>
+                <span>Not refreshed: {error}</span>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  onClick={() => void refresh()}
+                >
+                  Retry
+                </Button>
               </div>
             )}
           </>
@@ -219,7 +247,18 @@ export default function AuditPage() {
         <AuditLogTable
           entries={entries}
           loading={loading}
-          filtered={!!search}
+          error={
+            error
+              ? {
+                  what: "Audit entries",
+                  reason: error,
+                  error: failure,
+                  onRetry: () => void refresh(),
+                }
+              : null
+          }
+          filtered={filtered}
+          onClearFilters={clearFilters}
           sort={sort}
           onSort={toggleSort}
           onOpen={(id) => detail.open(id)}

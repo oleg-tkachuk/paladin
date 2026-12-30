@@ -14,6 +14,9 @@ const h = vi.hoisted(() => ({
   facets: [] as unknown[],
   entries: [] as unknown[],
   facetCounts: [] as unknown[],
+  loading: false,
+  error: null as string | null,
+  refresh: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -32,10 +35,11 @@ vi.mock("@/hooks/useAuditLogs", () => ({
     {
       entries: h.entries,
       facetCounts: h.facetCounts,
-      loading: false,
-      error: null,
+      loading: h.loading,
+      error: h.error,
+      failure: null,
       nextCursor: "",
-      refresh: vi.fn(),
+      refresh: h.refresh,
       loadMore: vi.fn(),
     }
   ),
@@ -208,6 +212,54 @@ describe("AuditPage facets", () => {
     expect(
       (h.facets.at(-1) as Record<string, string[]>)[AUDIT_FACET_PLANE],
     ).toEqual(["paladin-iam"]);
+  });
+});
+
+// "No audit entries yet" is a claim about the log; none of these support it.
+describe("AuditPage with nothing to show", () => {
+  beforeEach(() => {
+    h.search = "";
+    h.entries = [];
+    h.loading = false;
+    h.error = null;
+    h.refresh.mockClear();
+  });
+
+  it.each(["?outcome=ERROR", "?when=1h", `?actor=${ADA}`, "?q=x"])(
+    "blames %s and clears it",
+    async (query) => {
+      window.history.replaceState(null, "", `/audit${query}`);
+      render(<AuditPage />);
+      expect(
+        screen.getByText("No audit entries match your filters."),
+      ).toBeInTheDocument();
+      await userEvent.click(
+        screen.getByRole("button", { name: "Clear filters" }),
+      );
+      expect(screen.getByText("No audit entries yet.")).toBeInTheDocument();
+      expect(window.location.search).toBe("");
+    },
+  );
+
+  it("says why a read failed and reads again on Retry", async () => {
+    h.error = "admin is down";
+    render(<AuditPage />);
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(/Audit entries could not be loaded/);
+    expect(alert).toHaveTextContent("admin is down");
+    expect(screen.queryByText(/No audit entries/)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(h.refresh).toHaveBeenCalledTimes(1);
+    h.error = null;
+  });
+
+  it("says it is searching, not that nothing loaded", () => {
+    window.history.replaceState(null, "", "/audit?q=x");
+    h.loading = true;
+    render(<AuditPage />);
+    expect(screen.getByText("Searching the log…")).toBeInTheDocument();
+    expect(screen.queryByText(/0 loaded/)).toBeNull();
+    h.loading = false;
   });
 });
 

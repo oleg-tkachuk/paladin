@@ -6,7 +6,10 @@ import {
   FunnelIcon,
 } from "@heroicons/react/24/outline";
 
-import { ListBody } from "@/components/layout/templates/ListPage";
+import {
+  ListBody,
+  type ListError,
+} from "@/components/layout/templates/ListPage";
 import { openableRow } from "@/components/ui/RecordDialog";
 import { SortableHead } from "@/components/ui/SortHeader";
 import {
@@ -55,7 +58,9 @@ const DASH = <span className="text-muted-foreground">—</span>;
 export function AuditLogTable({
   entries,
   loading,
+  error = null,
   filtered,
+  onClearFilters,
   sort,
   onSort,
   onOpen,
@@ -65,8 +70,12 @@ export function AuditLogTable({
   entries: AuditLogEntry[];
   /** The first page is in flight and there is nothing to show yet. */
   loading: boolean;
+  /** The read that failed before it gave a row; a page may say it itself. */
+  error?: ListError | null;
   /** A filter is applied, so an empty table says so. */
   filtered: boolean;
+  /** Drops every filter; offered when they hid every entry. */
+  onClearFilters?: () => void;
   sort: SortState<AuditOrderField>;
   onSort: (column: AuditOrderField) => void;
   onOpen: (entryId: string) => void;
@@ -115,14 +124,14 @@ export function AuditLogTable({
       <ListBody
         colSpan={COLUMNS}
         loading={loading && entries.length === 0}
-        // A failed read is the banner above the table.
-        error={null}
+        error={entries.length === 0 ? error : null}
         empty={
           entries.length === 0
             ? {
                 icon: ClipboardDocumentListIcon,
                 what: "audit entries",
                 reason: emptyReason({ filtered }),
+                onClearFilters,
               }
             : null
         }
