@@ -77,6 +77,10 @@ func (s *recordingStore) ListRecords(ctx context.Context, args limes.ListRecords
 	if s.listErr != nil {
 		return limes.Page[limes.RecordListing]{}, s.listErr
 	}
+	// As every limes store does before it reads.
+	if err := args.Validate(); err != nil {
+		return limes.Page[limes.RecordListing]{}, err
+	}
 	return limes.Page[limes.RecordListing]{Items: s.listOut, Next: s.listNext}, nil
 }
 
@@ -433,6 +437,21 @@ func TestListATenantAlone(t *testing.T) {
 	if a.PrincipalType != limes.PrincipalTypeUnspecified || a.Subject != "" || a.Order != limes.ListOrderAscending {
 		t.Errorf("a tenant alone listed %+v", a)
 	}
+}
+
+// A subject prefix reaches the store as one, not as the exact subject.
+func TestListBySubjectPrefix(t *testing.T) {
+	store := &recordingStore{}
+	h := mkHandler(t, store, nil, &allowAuthorizer{})
+	if _, err := h.ListCapabilities(adminCtx(), &adminv1.ListCapabilitiesRequest{SubjectPrefix: "agent-"}); err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	if a := store.listArgs; a.SubjectPrefix != "agent-" || a.Subject != "" {
+		t.Errorf("listed subject %q, prefix %q; want the prefix agent- alone", a.Subject, a.SubjectPrefix)
+	}
+
+	_, err := h.ListCapabilities(adminCtx(), &adminv1.ListCapabilitiesRequest{Subject: "agent-1", SubjectPrefix: "agent-"})
+	assertKind(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_INVALID_ARGUMENT)
 }
 
 // No tenant lists every tenant's together, under a platform-wide read, for a

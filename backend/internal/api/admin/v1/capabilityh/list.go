@@ -46,6 +46,7 @@ func (h *Handler) ListCapabilities(ctx context.Context, req *adminv1.ListCapabil
 		AllTenants:    listing.AllTenants,
 		PrincipalType: protoToPrincipalKind(req.GetPrincipalKind()),
 		Subject:       req.GetSubject(),
+		SubjectPrefix: req.GetSubjectPrefix(),
 		Session:       req.GetSession(),
 		RunID:         run,
 		Dispositions:  listDispositions(req),

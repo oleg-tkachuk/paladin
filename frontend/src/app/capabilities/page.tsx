@@ -3,8 +3,8 @@
 // /capabilities — every tenant's capabilities in one list, newest first: the
 // platform's index beside Buckets and Collections, for a caller spanning
 // tenants. Each row opens the capability in its tenant's workspace; one or
-// several are revoked from here. The states narrow the listing on the server,
-// the search the rows read.
+// several are revoked from here. The states and a principal's prefix narrow
+// the listing on the server, the search the rows read.
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -56,6 +56,7 @@ import type { Capability } from "@/gen/paladin/admin/v1/capability_service_pb";
 import { errorMessage } from "@/hooks/errorContract";
 import { useServerFacets } from "@/hooks/useTableFacets";
 import { useTableView } from "@/hooks/useTableView";
+import { textParam, useUrlState } from "@/hooks/useUrlState";
 import { principalKindLabel } from "@/lib/capabilityPrincipal";
 import {
   CAPABILITY_FACETS,
@@ -75,6 +76,7 @@ import { LIFECYCLE_BADGE, showsActiveOnly } from "@/lib/table/lifecycle";
 import { SHOW_MORE_LABEL, lifecycleEmpty } from "@/lib/table/lifecycleEmpty";
 import { exportColumns, type TableColumns } from "@/lib/table/columns";
 import { pagedCsvExport } from "@/lib/table/csv";
+import { formatCount } from "@/lib/format/locale";
 import { formatTimestampUTC } from "@/lib/format/timestamp";
 import { PAGE_TABLE } from "@/lib/table/urlState";
 import type { SortAccessors } from "@/lib/table/view";
@@ -86,6 +88,8 @@ import { TABLE_IDS } from "@/lib/preferences/tableIds";
 // The columns of the table; the empty and loading rows span them.
 const COLUMNS = 9;
 const STATE_FACET = CAPABILITY_FACETS[0].id;
+/** The address's name for the start of the principals listed. */
+const PRINCIPAL_PARAM = textParam("principal");
 // The facets are not counted: the listing pages, and a count would take a
 // read of every page.
 const NO_COUNTS = new Map();
@@ -111,7 +115,9 @@ export default function PlatformCapabilitiesPage() {
     () => dispositionsFor(facets.selection[STATE_FACET] ?? []),
     [facets.selection],
   );
-  const query = useInfiniteQuery(platformCapabilitiesQuery(dispositions));
+  const [subjectPrefix, setSubjectPrefix] = useUrlState(PRINCIPAL_PARAM, "");
+  const listing = { dispositions, subjectPrefix };
+  const query = useInfiniteQuery(platformCapabilitiesQuery(listing));
   // Names each row's tenant; trashed ones too, whose capabilities remain.
   const tenants = useQuery(tenantsQuery("all"));
   const tenantOf = useMemo(
@@ -173,6 +179,7 @@ export default function PlatformCapabilitiesPage() {
     url: PAGE_TABLE,
   });
   const sortProps = { current: view.sort, onSort: view.toggleSort };
+  const searchText = view.query.trim();
   const router = useRouter();
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -231,7 +238,7 @@ export default function PlatformCapabilitiesPage() {
               columns: exportColumns(columns),
               shown: view.rows,
               more: query.hasNextPage,
-              fetchPage: platformCapabilitiesExportPages(dispositions),
+              fetchPage: platformCapabilitiesExportPages(listing),
               view: view.apply,
             })}
             actions={
@@ -241,6 +248,43 @@ export default function PlatformCapabilitiesPage() {
               />
             }
           />
+          {subjectPrefix ? (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-muted-foreground">
+                Principals starting with
+              </span>
+              <code className={cn(T.code, "break-all")}>{subjectPrefix}</code>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setSubjectPrefix("")}
+              >
+                Every principal
+              </Button>
+            </div>
+          ) : null}
+          {/* The search reads the loaded rows; a principal on a later page is
+              one the server has to find. */}
+          {searchText !== "" && query.hasNextPage ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={T.hint}>
+                Searched the {formatCount(rows.length)} loaded. On the server:
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                className="max-w-full"
+                onClick={() => {
+                  setSubjectPrefix(searchText);
+                  view.setQuery("");
+                }}
+              >
+                <span className="truncate">
+                  Find principals starting with “{searchText}”
+                </span>
+              </Button>
+            </div>
+          ) : null}
           <Card className="@container p-0">
             <Table>
               <TableHeader>
@@ -313,7 +357,8 @@ export default function PlatformCapabilitiesPage() {
                       what: "capabilities",
                       searched: view.query !== "",
                       narrowed:
-                        !activeOnly && activeFacets(facets.selection) > 0,
+                        subjectPrefix !== "" ||
+                        (!activeOnly && activeFacets(facets.selection) > 0),
                       loaded: rows.length,
                       more: query.hasNextPage
                         ? {
@@ -326,6 +371,7 @@ export default function PlatformCapabilitiesPage() {
                     onClearFilters={() => {
                       view.setQuery("");
                       facets.clear();
+                      setSubjectPrefix("");
                     }}
                     purpose="A capability is issued in a tenant's workspace, or exchanged by an agent connected through OAuth."
                   />

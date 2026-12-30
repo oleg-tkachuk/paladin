@@ -357,6 +357,39 @@ the same commit. Treat this file like a runtime invariant.
 
 ## Features
 
+### The console explains configuration by block, not by setting
+
+- **Status:** Deferred.
+- **Reason:** `GetConfig` answers YAML and defaults with no descriptions, and
+  the comments in `backend/internal/config/schema.cue` are written for whoever
+  changes the code, so showing them would explain little.
+- **Definition of Done:** the schema carries one operator-facing line for each
+  setting, a test refuses a setting without one, `GetConfig` answers them, and
+  the configuration page shows a setting's line on demand.
+- **Blockers:** none; about 400 lines to write and review.
+
+### The audit search does not find API tokens and capabilities by name
+
+- **Status:** Deferred.
+- **Reason:** the log records an id. The console turns a person's name into
+  one through the user list, but tokens are listed one tenant at a time, so
+  there is no such list to search across tenants.
+- **Definition of Done:** a caller spanning tenants can list API tokens by
+  name across them, and the audit page offers a matching token as it offers
+  a person.
+- **Blockers:** none.
+
+### Nothing in the API says a bucket is a pool the platform runs
+
+- **Status:** Deferred.
+- **Reason:** a pool is a bucket the bootstrap tenant owns, and that tenant is
+  known only by its configured slug. The console would have to guess from the
+  default slug, which an installation may change.
+- **Definition of Done:** the tenant message says which tenant is the
+  platform's, and the bucket lists mark that tenant's buckets and can put
+  them first.
+- **Blockers:** none.
+
 ### A lifecycle expiration ignores locks and versioning
 
 - **Status:** Open.

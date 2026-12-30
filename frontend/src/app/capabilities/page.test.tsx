@@ -116,6 +116,42 @@ describe("/capabilities", () => {
   const listed = (...capabilities: object[]) =>
     h.list.mockResolvedValue({ capabilities, page: { nextPageToken: "" } });
 
+  // The search reads the loaded rows alone, so with more to load a principal
+  // it misses is one to ask the server for.
+  it("asks the server for a principal beyond the loaded rows", async () => {
+    h.list.mockResolvedValue({
+      capabilities: [CAP],
+      page: { nextPageToken: "p2" },
+    });
+    render(<PlatformCapabilitiesPage />);
+    await screen.findByRole("row", { name: /mcp-relay/ });
+    const find = { name: "Find principals starting with “nightly”" };
+    expect(screen.queryByRole("button", find)).toBeNull();
+    await userEvent.type(screen.getByRole("searchbox"), " nightly ");
+    await userEvent.click(await screen.findByRole("button", find));
+    await waitFor(() =>
+      expect(h.list).toHaveBeenLastCalledWith(
+        expect.objectContaining({ subjectPrefix: "nightly" }),
+        expect.anything(),
+      ),
+    );
+    expect(window.location.search).toContain("principal=nightly");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Every principal" }),
+    );
+    await waitFor(() =>
+      expect(window.location.search).not.toContain("principal="),
+    );
+  });
+
+  it("does not offer it once every row is loaded", async () => {
+    listed(CAP);
+    render(<PlatformCapabilitiesPage />);
+    await screen.findByRole("row", { name: /mcp-relay/ });
+    await userEvent.type(screen.getByRole("searchbox"), "nightly");
+    expect(screen.queryByText(/Find principals/)).toBeNull();
+  });
+
   it("opens the capability from anywhere on its row", async () => {
     listed(CAP);
     render(<PlatformCapabilitiesPage />);
