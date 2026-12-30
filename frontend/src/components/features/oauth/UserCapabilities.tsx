@@ -372,6 +372,9 @@ function CapabilityGroup({
   const shown = all ? rows : rows.slice(0, GROUP_SHOWN);
   const name = clientId || "Unnamed application";
   const count = `${formatCount(rows.length)} ${rows.length === 1 ? "capability" : "capabilities"}${partial ? " loaded" : ""}`;
+  const toggle = all
+    ? `Show the first ${formatCount(GROUP_SHOWN)}`
+    : `Show all ${formatCount(rows.length)}`;
   // Ended ones alone leave nothing to stop here; the grant's page can.
   const revocable =
     grantId !== "" && rows.some((c) => userCapabilityLifecycle(c) === "active");
@@ -381,7 +384,7 @@ function CapabilityGroup({
         <TableHead
           scope="rowgroup"
           colSpan={COLUMNS}
-          className="h-auto py-2 whitespace-normal"
+          className="h-auto py-2 whitespace-normal @max-md:block"
         >
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <div className="min-w-0 flex-1">
@@ -426,9 +429,7 @@ function CapabilityGroup({
               aria-expanded={all}
               onClick={() => setAll((v) => !v)}
             >
-              {all
-                ? `Show the first ${formatCount(GROUP_SHOWN)}`
-                : `Show all ${formatCount(rows.length)}`}
+              {toggle}
             </Button>
           </TableCell>
         </TableRow>

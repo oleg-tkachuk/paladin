@@ -54,6 +54,9 @@ async function call(
   return ((await res.json()) as { code: string }).code;
 }
 
+// How the connected applications page names what a data-plane grant reaches.
+const DATA_PLANE_REACH = "Objects";
+
 // The RPC the connected applications page ends a grant with.
 const REVOKE_GRANT_RPC = "/paladin.iam.v1.UserService/RevokeOAuthGrant";
 
@@ -146,7 +149,7 @@ test.describe("OAuth grant", () => {
     const ours = page
       .getByRole("row")
       .filter({ hasText: CLIENT_ID })
-      .filter({ hasText: AUDIENCE_DATA })
+      .filter({ hasText: DATA_PLANE_REACH })
       .filter({ has: page.getByRole("button", { name: "Revoke" }) });
     await expect(ours.first()).toBeVisible({ timeout: 15_000 });
 

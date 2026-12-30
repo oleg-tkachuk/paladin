@@ -232,11 +232,7 @@ export function ConnectedApplications({
             )}
             actions={
               live.length >= REVOKE_ALL_FROM ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setRevoking(live)}
-                >
+                <Button variant="outline" onClick={() => setRevoking(live)}>
                   Revoke all…
                 </Button>
               ) : null
