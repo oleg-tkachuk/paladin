@@ -56,7 +56,7 @@ export function LimitInput({
         onClick={() => onUnlimitedChange(!unlimited)}
         aria-pressed={unlimited}
         className={cn(
-          "h-9 shrink-0 rounded-md border px-3 text-xs font-medium transition-colors",
+          "h-9 shrink-0 rounded-md border px-3 text-xs font-medium transition-colors pointer-coarse:min-h-11",
           unlimited
             ? "border-primary bg-primary/10 text-primary"
             : "border-input bg-background hover:bg-muted",

@@ -10,7 +10,6 @@ import { LockClosedIcon } from "@heroicons/react/24/outline";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
-import { EmptyTableRow } from "@/components/ui/EmptyState";
 import { ListLoadError } from "@/components/ui/ListLoadError";
 import { Skeleton } from "@/components/ui/Skeleton";
 import {
@@ -30,9 +29,6 @@ import { T } from "@/lib/ui/typography";
 
 import { holdLapsed } from "./reservations";
 
-/** The table's columns, which its empty row spans. */
-const COLUMNS = 5;
-
 /** What the badge on a hold past its expiry says. */
 export const LAPSED_LABEL = "expired, not released";
 
@@ -49,6 +45,20 @@ export function TenantReservations({
 }) {
   const query = useInfiniteQuery(tenantReservationsQuery(tenantId));
   const holds = query.data?.pages.flatMap((p) => p.reservations) ?? [];
+
+  // Nothing held is one line, not a table with no rows.
+  if (query.isSuccess && holds.length === 0) {
+    return (
+      <Card className="flex-row flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
+        <CardTitle className="text-sm font-medium" icon={LockClosedIcon}>
+          Open holds
+        </CardTitle>
+        <p className={T.helper}>
+          No holds: no request in flight has set a cost aside.
+        </p>
+      </Card>
+    );
+  }
 
   return (
     <Card>
@@ -69,8 +79,9 @@ export function TenantReservations({
           </div>
         ) : query.isError ? (
           <ListLoadError
-            what="holds"
+            what="Holds"
             reason={errorMessage(query.error)}
+            error={query.error}
             onRetry={() => void query.refetch()}
           />
         ) : (
@@ -86,43 +97,31 @@ export function TenantReservations({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {holds.length === 0 ? (
-                  <EmptyTableRow
-                    colSpan={COLUMNS}
-                    icon={LockClosedIcon}
-                    what="holds"
-                    reason="empty"
-                    purpose="A metered request holds its cost here until it settles."
-                  />
-                ) : (
-                  holds.map((h) => (
-                    <TableRow key={h.id}>
-                      <TableCell className="font-mono text-xs">
-                        <Link
-                          href={capabilityHref(tenant, h.capabilityId)}
-                          className="hover:underline"
-                        >
-                          {h.capabilityId}
-                        </Link>
-                      </TableCell>
-                      <TableCell numeric>{formatMoney(h.amount)}</TableCell>
-                      <TableCell className="font-mono text-xs">
-                        {h.op}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs">
-                        {h.actor}
-                      </TableCell>
-                      <TableCell className="text-sm">
-                        <Timestamp ts={h.expiresAt} />
-                        {holdLapsed(h.expiresAt, now) && (
-                          <Badge variant="outline" className="ml-2">
-                            {LAPSED_LABEL}
-                          </Badge>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
+                {holds.map((h) => (
+                  <TableRow key={h.id}>
+                    <TableCell className="font-mono text-xs">
+                      <Link
+                        href={capabilityHref(tenant, h.capabilityId)}
+                        className="hover:underline"
+                      >
+                        {h.capabilityId}
+                      </Link>
+                    </TableCell>
+                    <TableCell numeric>{formatMoney(h.amount)}</TableCell>
+                    <TableCell className="font-mono text-xs">{h.op}</TableCell>
+                    <TableCell className="font-mono text-xs">
+                      {h.actor}
+                    </TableCell>
+                    <TableCell className="text-sm">
+                      <Timestamp ts={h.expiresAt} />
+                      {holdLapsed(h.expiresAt, now) && (
+                        <Badge variant="outline" className="ml-2">
+                          {LAPSED_LABEL}
+                        </Badge>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
               </TableBody>
             </Table>
             {query.hasNextPage && (
