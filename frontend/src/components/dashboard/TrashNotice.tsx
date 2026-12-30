@@ -1,10 +1,11 @@
 "use client";
 
-import Link from "next/link";
-import { ArrowRightIcon, TrashIcon } from "@heroicons/react/24/outline";
+import { TrashIcon } from "@heroicons/react/24/outline";
 
+import { IconTone } from "@/components/ui/IconChip";
 import { tenantClient } from "@/lib/connect/client";
-import { CheckState } from "@/lib/dashboard/checks";
+import { READ_DEADLINE_MS } from "@/lib/connect/deadline";
+import { checkAnchor, CheckState } from "@/lib/dashboard/checks";
 import { SECTION } from "@/lib/navigation/sections";
 
 import { DASHBOARD_QUERY_KEY, useCheck } from "./board";
@@ -36,7 +37,7 @@ export function TrashNotice() {
             filter: PURGE_ELIGIBLE_FILTER,
             page: { pageSize: TRASH_NOTICE_PAGE_SIZE },
           },
-          { signal },
+          { signal, timeoutMs: READ_DEADLINE_MS },
         )
         .then((res) => ({
           count: res.tenants.length,
@@ -48,9 +49,10 @@ export function TrashNotice() {
     d.count > 0 ? CheckState.Attention : CheckState.Quiet,
   );
   const tenants = `${count}${more ? "+" : ""} ${count === 1 && !more ? "tenant" : "tenants"}`;
-  useCheck({
+  const shown = useCheck({
     id: "trash",
     state,
+    error: read.error,
     label:
       state === CheckState.Attention
         ? `${tenants} past retention in the trash`
@@ -58,33 +60,29 @@ export function TrashNotice() {
     href: SECTION.trash,
     updatedAt: read.updatedAt,
   });
-  if (state === CheckState.Unreadable) {
-    return (
-      <BoardCard title="Trash" icon={TrashIcon}>
+  if (!shown) return null;
+  return (
+    <BoardCard
+      id={checkAnchor("trash")}
+      title="Trash"
+      icon={TrashIcon}
+      tone={count > 0 ? IconTone.Warning : undefined}
+      link={{ href: SECTION.trash, label: "Review in Trash" }}
+    >
+      {read.error && (
         <ReadError
           what="Trash"
           error={read.error}
           onRetry={read.retry}
-          busy={read.busy}
           lastRead={read.updatedAt}
         />
-      </BoardCard>
-    );
-  }
-  if (state !== CheckState.Attention) return null;
-  return (
-    <Link
-      href={SECTION.trash}
-      className="col-span-full flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-warning/40 bg-warning/[0.06] px-3 py-2 text-sm hover:bg-warning/10"
-    >
-      <TrashIcon aria-hidden className="size-4 shrink-0 text-warning" />
-      <span>
-        {tenants} {count === 1 && !more ? "is" : "are"} in the trash past
-        retention. Nothing purges them on its own.
-      </span>
-      <span className="ml-auto inline-flex items-center gap-1 text-muted-foreground">
-        Review in Trash <ArrowRightIcon aria-hidden className="size-3" />
-      </span>
-    </Link>
+      )}
+      {count > 0 && (
+        <p className="text-sm">
+          {tenants} {count === 1 && !more ? "is" : "are"} in the trash past
+          retention. Nothing purges them on its own.
+        </p>
+      )}
+    </BoardCard>
   );
 }

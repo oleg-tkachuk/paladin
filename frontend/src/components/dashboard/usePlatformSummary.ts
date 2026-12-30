@@ -1,6 +1,7 @@
 "use client";
 
 import { adminSystemClient } from "@/lib/connect/client";
+import { READ_DEADLINE_MS } from "@/lib/connect/deadline";
 
 import { DASHBOARD_QUERY_KEY } from "./board";
 import { useBoardQuery } from "./useBoardQuery";
@@ -15,7 +16,7 @@ export function usePlatformSummary() {
     queryFn: ({ signal }) =>
       adminSystemClient.getPlatformStats(
         { tenantPage: { pageSize: SUMMARY_TENANT_ROWS, pageToken: "" } },
-        { signal },
+        { signal, timeoutMs: READ_DEADLINE_MS },
       ),
     retry: false,
   });

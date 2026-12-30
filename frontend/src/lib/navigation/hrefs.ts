@@ -120,6 +120,11 @@ export function eventSubscriptionsHref(tenant: string): string {
   return `${tenantHref(tenant)}/event-subscriptions`;
 }
 
+/** A tenant's quotas. */
+export function tenantQuotasHref(tenant: string): string {
+  return `${tenantHref(tenant)}/quotas`;
+}
+
 /** A tenant's M2M tokens. */
 export function m2mTokensHref(tenant: string): string {
   return `${tenantHref(tenant)}/m2m-tokens`;

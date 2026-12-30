@@ -13,6 +13,7 @@ import { FailedOperationsCard } from "@/components/dashboard/FailedOperationsCar
 import { FirstRunChecklist } from "@/components/dashboard/FirstRunChecklist";
 import { MyOperationsWidget } from "@/components/dashboard/MyOperationsWidget";
 import { QuotaAlertsWidget } from "@/components/dashboard/QuotaAlertsWidget";
+import { SharedFailure } from "@/components/dashboard/SharedFailure";
 import { StatusLine } from "@/components/dashboard/StatusLine";
 import { TrashNotice } from "@/components/dashboard/TrashNotice";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -77,20 +78,23 @@ function AdminDashboard({ roles }: { roles: readonly string[] }) {
           actions={<BoardActions />}
         />
         {platform && <FirstRunChecklist />}
-        <div className="space-y-4">
-          <StatusLine />
-          <BuildSkew />
-          {/* As many columns as fit at a readable width; a card alone takes
-              the row. */}
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))] items-start gap-4">
-            {platform && <TrashNotice />}
-            <FailedOperationsCard />
-            {platform && <DeliveriesCard />}
-            {budgets && <BudgetCard />}
-            {platform && <QuotaAlertsWidget />}
-            <MyOperationsWidget />
-            <ActivityCard />
+        {/* What is wrong in the main column, what happened beside it: a card
+            that arrives late does not push the activity down the page. */}
+        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]">
+          <div className="min-w-0 space-y-4">
+            <StatusLine />
+            <BuildSkew />
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))] items-start gap-4">
+              <SharedFailure />
+              {platform && <DeliveriesCard />}
+              {budgets && <BudgetCard />}
+              {platform && <QuotaAlertsWidget />}
+              <FailedOperationsCard />
+              <MyOperationsWidget />
+              {platform && <TrashNotice />}
+            </div>
           </div>
+          <ActivityCard />
         </div>
       </div>
     </Board>

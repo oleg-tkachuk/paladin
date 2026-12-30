@@ -12,6 +12,7 @@ import { OperationSchema } from "@/gen/paladin/admin/v1/operation_service_pb";
 import {
   GetDispatcherStatsResponseSchema,
   GetPlatformStatsResponseSchema,
+  PlatformStatsSignal,
 } from "@/gen/paladin/admin/v1/system_service_pb";
 import {
   TenantBudgetSchema,
@@ -37,6 +38,7 @@ const h = vi.hoisted(() => ({
   getHealth: vi.fn(),
   platformStats: vi.fn(),
   dispatcher: vi.fn(),
+  signalTenants: vi.fn(),
   audit: vi.fn(),
   ops: vi.fn(),
   budgets: vi.fn(),
@@ -91,6 +93,7 @@ vi.mock("@/lib/connect/client", () => ({
     getPlatformHealth: h.getHealth,
     getPlatformStats: h.platformStats,
     getDispatcherStats: h.dispatcher,
+    listPlatformStatsTenants: h.signalTenants,
   },
   auditClient: { listAuditLog: h.audit },
   adminOperationClient: { listOperations: h.ops },
@@ -173,6 +176,7 @@ beforeEach(() => {
     .mockResolvedValue(
       create(GetDispatcherStatsResponseSchema, { available: true }),
     );
+  h.signalTenants.mockReset().mockResolvedValue({ tenants: [] });
   h.audit.mockReset().mockResolvedValue({ entries: [] });
   h.ops.mockReset().mockResolvedValue({ operations: [], page: {} });
   h.budgets.mockReset().mockResolvedValue({ summaries: [], page: {} });
@@ -213,8 +217,36 @@ describe("the dashboard's status line", () => {
     expect(screen.queryByText(ALL_CLEAR)).toBeNull();
     expect(spoken()).toBe("6 of 7 checks answered. Trash not checked");
     expect(
-      (await cardOf("Trash")).getByRole("button", { name: "Retry" }),
+      (await cardOf("Trash")).getByRole("button", {
+        name: "Retry Trash",
+      }),
     ).toBeInTheDocument();
+  });
+
+  // The button did nothing one could see when the second read failed too.
+  it("says a retry was made and changed nothing", async () => {
+    h.tenants.mockRejectedValue(new ConnectError("down", Code.Unavailable));
+    render(<DashboardPage />);
+    const c = await cardOf("Trash");
+    expect(c.getByText(/the admin role did not answer/)).toBeInTheDocument();
+    const retry = c.getByRole("button", { name: "Retry Trash" });
+    await userEvent.click(retry);
+    expect(await c.findByText(/^Tried again at /)).toBeInTheDocument();
+    expect(retry).toHaveFocus();
+  });
+
+  it("says one failure once, however many checks it took", async () => {
+    const down = new ConnectError("refused", Code.Unavailable);
+    for (const read of [h.tenants, h.ops, h.budgets, h.dispatcher]) {
+      read.mockRejectedValue(down);
+    }
+    render(<DashboardPage />);
+    const c = await cardOf("4 checks could not be read");
+    expect(c.getAllByRole("button")).toHaveLength(1);
+    expect(card("Trash")).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Trash not checked" }),
+    ).toHaveAttribute("href", "#check-shared");
   });
 
   // One role's health was read as the platform's: a dead worker was "Healthy".
@@ -224,7 +256,9 @@ describe("the dashboard's status line", () => {
       role("worker", "unhealthy", "no jobs run"),
     );
     render(<DashboardPage />);
-    expect(await screen.findByText("1 needs attention")).toBeInTheDocument();
+    expect(
+      await screen.findAllByText("Platform unhealthy: queue on worker"),
+    ).not.toHaveLength(0);
     expect(screen.getByText(/no jobs run/)).toBeInTheDocument();
     expect(spoken()).toContain("queue on worker");
     expect(
@@ -416,15 +450,27 @@ describe("budget alerts", () => {
 });
 
 describe("quotas", () => {
-  it("counts the ones at and near their limits, and draws the split", async () => {
+  it("draws the split, and names the tenants at a limit first", async () => {
+    h.signalTenants.mockImplementation(async ({ signal }) => ({
+      tenants:
+        signal === PlatformStatsSignal.QUOTA_AT_LIMIT
+          ? [{ tenantId: "t-full" }]
+          : [{ tenantId: "t-near" }, { tenantId: "t-full" }],
+    }));
     h.platformStats.mockResolvedValue(stats({ at: 2, near: 3, limits: 10 }));
     render(<DashboardPage />);
     const c = await cardOf("Quotas");
-    expect(c.getByText("2 at their limit")).toBeInTheDocument();
-    expect(c.getByText("3 near it")).toBeInTheDocument();
     expect(
       c.getByRole("img", { name: "2 at limit · 3 near · 5 within" }),
     ).toBeInTheDocument();
+    expect(await c.findByRole("link", { name: "t-full" })).toHaveAttribute(
+      "href",
+      "/tenants/t-full/quotas",
+    );
+    expect(c.getAllByRole("listitem").map((r) => r.textContent)).toEqual([
+      "t-fullat its limit",
+      "t-nearnear it",
+    ]);
   });
 
   it("says no limits are set rather than none is near", async () => {
@@ -526,9 +572,14 @@ describe("tenants past their retention", () => {
       page: { nextPageToken: "next" },
     });
     render(<DashboardPage />);
+    const c = await cardOf("Trash");
     expect(
-      await screen.findByRole("link", { name: /Review in Trash/ }),
-    ).toHaveTextContent(/1\+ tenants are in the trash past retention/);
+      c.getByText(/1\+ tenants are in the trash past retention/),
+    ).toBeInTheDocument();
+    expect(c.getByRole("link", { name: "Review in Trash" })).toHaveAttribute(
+      "href",
+      "/trash",
+    );
     expect(h.tenants).toHaveBeenCalledWith(
       expect.objectContaining({ onlyTrashed: true, filter: "purge_eligible" }),
       expect.anything(),
@@ -571,7 +622,7 @@ describe("the reader's own operations", () => {
   const op = (id: string, state: OperationState) =>
     create(OperationSchema, { name: `operations/${id}`, state });
 
-  it("lists the running and the failed, not the finished", async () => {
+  it("lists the running ones only; failures have a card of their own", async () => {
     h.operations = {
       status: "ok",
       data: [
@@ -582,7 +633,7 @@ describe("the reader's own operations", () => {
     };
     render(<DashboardPage />);
     const c = await cardOf("My operations");
-    expect(c.getAllByRole("listitem")).toHaveLength(2);
+    expect(c.getAllByRole("listitem")).toHaveLength(1);
     expect(
       await screen.findByRole("link", { name: "1 of yours running" }),
     ).toBeInTheDocument();
@@ -630,6 +681,16 @@ describe("the first steps", () => {
         }),
       ),
     );
+  });
+
+  // It vanished as if saved, and was back on the next visit.
+  it("comes back, with the reason, when hiding it was not saved", async () => {
+    h.platformStats.mockResolvedValue(fresh());
+    h.updateMine.mockRejectedValue(new Error("settings down"));
+    render(<DashboardPage />, { preferences: {} });
+    await userEvent.click(await screen.findByRole("button", { name: "Hide" }));
+    await waitFor(() => expect(h.updateMine).toHaveBeenCalled());
+    expect(await screen.findByTestId("first-run")).toBeInTheDocument();
   });
 
   it("stays hidden once the reader hid it", async () => {

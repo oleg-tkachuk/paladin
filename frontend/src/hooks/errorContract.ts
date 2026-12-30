@@ -44,6 +44,13 @@ export function errorMessage(
   return fallback;
 }
 
+/** The code a failed call ended with, raw or normalized; null for any other. */
+export function failureCode(err: unknown): Code | null {
+  return err instanceof ConnectError || err instanceof CallError
+    ? err.code
+    : null;
+}
+
 const NEXT_STEP: Partial<Record<Code, string>> = {
   [Code.PermissionDenied]:
     "Your roles do not allow it. A platform admin can grant one that does.",
@@ -60,8 +67,7 @@ const NEXT_STEP: Partial<Record<Code, string>> = {
  * refusal is not an outage. Null when the code suggests nothing.
  */
 export function nextStep(err: unknown): string | null {
-  const code =
-    err instanceof ConnectError || err instanceof CallError ? err.code : null;
+  const code = failureCode(err);
   return code === null ? null : (NEXT_STEP[code] ?? null);
 }
 
