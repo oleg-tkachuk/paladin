@@ -63,6 +63,11 @@ const VALUE_SEPARATOR = ",";
  */
 const FACET_ANY = "any";
 
+/** Several choices of one facet as its URL parameter holds them. */
+export function facetChoice(values: readonly string[]): string {
+  return values.join(VALUE_SEPARATOR);
+}
+
 const NO_CHOICE: readonly string[] = [];
 
 /** Each facet at its initial choice. */
@@ -332,7 +337,7 @@ export function facetUpdates<R>(
       let value: string | null;
       if (sameChoice(values, initial)) value = null;
       else if (values.length === 0) value = FACET_ANY;
-      else value = values.join(VALUE_SEPARATOR);
+      else value = facetChoice(values);
       return [facetParam(f, url), value];
     }),
   );

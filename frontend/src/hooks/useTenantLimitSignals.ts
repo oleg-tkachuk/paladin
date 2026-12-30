@@ -31,6 +31,8 @@ export function useTenantLimitSignals(): {
   signals: ReadonlyMap<string, TenantLimitSignals>;
   loading: boolean;
   error: string | null;
+  /** Runs the reads that failed again. */
+  retry: () => void;
 } {
   const atLimit = useQuery({
     ...quotaSignalTenantsQuery(QUOTA_LIMIT_SIGNALS.atLimit),
@@ -67,5 +69,10 @@ export function useTenantLimitSignals(): {
       nearLimit.isPending ||
       (budgetsReadable && budgets.isPending),
     error: failed ? errorMessage(failed) : null,
+    retry: () => {
+      for (const read of [atLimit, nearLimit, budgets]) {
+        if (read.isError) void read.refetch();
+      }
+    },
   };
 }

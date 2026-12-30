@@ -12,6 +12,7 @@ import {
   budgetExcess,
   budgetPercent,
   limitSignalsByTenant,
+  tenantLimitLevel,
   tenantLimitState,
   type TenantLimitSignals,
 } from "./limits";
@@ -54,6 +55,24 @@ describe("tenantLimitState of a budget past the threshold", () => {
     ],
   ])("%s", (_, budget, want) => {
     expect(tenantLimitState({ budget })?.label).toBe(want);
+  });
+});
+
+describe("tenantLimitLevel", () => {
+  it.each<[string, TenantLimitSignals | undefined, string | undefined]>([
+    ["no signals", undefined, undefined],
+    ["nothing listed", {}, undefined],
+    ["a quota at its cap", { quota: "at-limit" }, "over"],
+    ["a budget at its cap", { budget: capped(100n, 100n) }, "over"],
+    ["a quota near its cap", { quota: "near-limit" }, "near"],
+    ["a budget near its cap", { budget: capped(85n, 100n) }, "near"],
+    [
+      "a near quota and a budget over its cap",
+      { quota: "near-limit", budget: capped(120n, 100n) },
+      "over",
+    ],
+  ])("%s", (_, signals, want) => {
+    expect(tenantLimitLevel(signals)).toBe(want);
   });
 });
 

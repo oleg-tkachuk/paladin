@@ -23,6 +23,7 @@ const h = vi.hoisted(() => ({
       signals: new Map() as ReadonlyMap<string, TenantLimitSignals>,
       loading: false,
       error: null as string | null,
+      retry: vi.fn(),
     },
   },
 }));
@@ -85,7 +86,12 @@ beforeEach(() => {
   h.showNotification.mockReset();
   h.state.tenants = [];
   h.state.loading = false;
-  h.state.limits = { signals: new Map(), loading: false, error: null };
+  h.state.limits = {
+    signals: new Map(),
+    loading: false,
+    error: null,
+    retry: vi.fn(),
+  };
 });
 
 describe("TenantsPage", () => {
@@ -483,7 +489,11 @@ describe("TenantsPage limit states", () => {
 
   it("lists the tenants without limit states while the reads load", () => {
     h.state.tenants = tenants();
-    h.state.limits = { signals: new Map(), loading: true, error: null };
+    h.state.limits = {
+      ...h.state.limits,
+      signals: new Map(),
+      loading: true,
+    };
     renderPage();
     expect(screen.getByText("acme")).toBeInTheDocument();
     expect(screen.queryByText("Over budget")).not.toBeInTheDocument();
@@ -493,8 +503,8 @@ describe("TenantsPage limit states", () => {
   it("lists the tenants without limit states when a read is refused", () => {
     h.state.tenants = tenants();
     h.state.limits = {
+      ...h.state.limits,
       signals: new Map(),
-      loading: false,
       error: "permission denied",
     };
     renderPage();
@@ -502,6 +512,85 @@ describe("TenantsPage limit states", () => {
     expect(screen.queryByText(/could not be loaded/i)).not.toBeInTheDocument();
     expect(screen.queryByText("permission denied")).not.toBeInTheDocument();
     expect(screen.getByRole("img", { name: "4 Active" })).toBeInTheDocument();
+  });
+});
+
+// The dashboard links here with both choices made (tenantsNearLimitsHref).
+describe("TenantsPage limits facet", () => {
+  const LINK = "/tenants?limits=over,near";
+  const tenants = () =>
+    ["acme", "globex", "umbrella"].map((slug, i) => ({
+      tenantId: `t-${i + 1}`,
+      slug,
+      displayName: `${slug} Inc`,
+      labels: {},
+      resourceVersion: "1",
+    }));
+  const signals = () =>
+    new Map<string, TenantLimitSignals>([
+      ["t-1", { quota: "at-limit" }],
+      ["t-2", { quota: "near-limit" }],
+    ]);
+  const open = async () =>
+    userEvent.click(screen.getByRole("button", { name: /^Filter by limits/ }));
+  beforeEach(() => {
+    window.history.replaceState(null, "", LINK);
+    h.state.tenants = tenants();
+  });
+  afterEach(() => window.history.replaceState(null, "", "/tenants"));
+
+  it("keeps the tenants near or over a limit, and counts each", async () => {
+    h.state.limits.signals = signals();
+    render(<TenantsPage />);
+    expect(screen.getByText("acme")).toBeInTheDocument();
+    expect(screen.getByText("globex")).toBeInTheDocument();
+    expect(screen.queryByText("umbrella")).not.toBeInTheDocument();
+    await open();
+    await userEvent.click(
+      screen.getByRole("menuitemcheckbox", { name: "Near a limit, 1 row" }),
+    );
+    expect(screen.queryByText("globex")).not.toBeInTheDocument();
+    expect(screen.getByText("acme")).toBeInTheDocument();
+  });
+
+  it("says none match once the limits are read", () => {
+    render(<TenantsPage />);
+    expect(
+      screen.getByText("No tenants match your filters."),
+    ).toBeInTheDocument();
+  });
+
+  it("does not say none match while the limits load", async () => {
+    h.state.limits.loading = true;
+    render(<TenantsPage />);
+    expect(screen.getByText("Searching…")).toBeInTheDocument();
+    expect(screen.queryByText(/match your filters/)).not.toBeInTheDocument();
+    expect(screen.queryByText("0 of 3")).not.toBeInTheDocument();
+    await open();
+    expect(
+      screen.getByRole("menuitemcheckbox", { name: "Near a limit" }),
+    ).toBeInTheDocument();
+  });
+
+  it("says the limits are unknown when their read failed", async () => {
+    h.state.limits.error = "unavailable";
+    render(<TenantsPage />);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /Tenant limits could not be loaded/,
+    );
+    expect(screen.queryByText(/match your filters/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(h.state.limits.retry).toHaveBeenCalled();
+  });
+
+  it("says the list may be short when one of the reads failed", () => {
+    h.state.limits.signals = signals();
+    h.state.limits.error = "unavailable";
+    render(<TenantsPage />);
+    expect(screen.getByText("acme")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /Some tenant limits could not be loaded/,
+    );
   });
 });
 

@@ -5,7 +5,9 @@
  */
 
 import { SECTION } from "@/lib/navigation/sections";
+import { facetChoice } from "@/lib/table/facets";
 import { FLAG_ON, PAGE_TABLE, tableParam } from "@/lib/table/urlState";
+import { TENANT_LIMIT_LEVEL, TENANT_LIMITS_FACET } from "@/lib/tenant/limits";
 
 const enc = encodeURIComponent;
 
@@ -27,6 +29,17 @@ export function bucketHref(
 /** A tenant's workspace, by slug or id. */
 export function tenantHref(tenant: string): string {
   return `/tenants/${enc(tenant)}`;
+}
+
+/** The tenants list, narrowed to the tenants near, at or over a limit. */
+export function tenantsNearLimitsHref(): string {
+  const params = new URLSearchParams({
+    [TENANT_LIMITS_FACET]: facetChoice([
+      TENANT_LIMIT_LEVEL.over,
+      TENANT_LIMIT_LEVEL.near,
+    ]),
+  });
+  return `${SECTION.tenants}?${params}`;
 }
 
 /**

@@ -9,10 +9,14 @@ import {
   parseBucketName,
   tenantBudgetHref,
   tenantHref,
+  tenantsNearLimitsHref,
   capabilityHref,
   eventSubscriptionsHref,
   operationsHref,
 } from "./hrefs";
+import { TENANT_FACETS } from "@/app/tenants/tenantFacets";
+import { parseFacets } from "@/lib/table/facets";
+import { PAGE_TABLE } from "@/lib/table/urlState";
 
 describe("hrefs", () => {
   it("builds each entity's one URL", () => {
@@ -55,6 +59,17 @@ describe("parseBucketName", () => {
     "storageBackends/a/buckets/b/c",
   ])("refuses %o", (name) => {
     expect(parseBucketName(name)).toBeNull();
+  });
+});
+
+describe("tenantsNearLimitsHref", () => {
+  // Read back as the list reads it, so the link and the facet cannot drift.
+  it("opens the tenants list with both limit choices made", () => {
+    const url = new URL(tenantsNearLimitsHref(), "http://console");
+    expect(url.pathname).toBe("/tenants");
+    expect(
+      parseFacets(url.searchParams, TENANT_FACETS, PAGE_TABLE).limits,
+    ).toEqual(["over", "near"]);
   });
 });
 
