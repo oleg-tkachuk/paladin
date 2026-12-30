@@ -13,6 +13,7 @@
 // second leg can be absent while the first is fine, so every card fed by
 // it says "unavailable" rather than rendering a misleading all-zero view.
 
+import { PAGE_NAME } from "@/lib/navigation/sections";
 import { RefreshButton } from "@/components/ui/RefreshButton";
 import { IconChip } from "@/components/ui/IconChip";
 import { useMemo } from "react";
@@ -471,7 +472,7 @@ export default function StatsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Platform Statistics"
+        title={PAGE_NAME.stats}
         description="Cross-tenant census of tenants, storage, and objects."
         showDefaultActions={false}
         actions={

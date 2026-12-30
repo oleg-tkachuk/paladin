@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_NAME } from "@/lib/navigation/sections";
 import { RefreshButton } from "@/components/ui/RefreshButton";
 import { ListPage } from "@/components/layout/templates/ListPage";
 import { useDetailPanel } from "@/hooks/useDetailPanel";
@@ -110,7 +111,7 @@ export default function AuditPage() {
       <ListPage
         header={
           <PageHeader
-            title="Audit Logs"
+            title={PAGE_NAME.audit}
             description="Append-only log of every mutation served by the control plane."
             showDefaultActions={false}
             actions={

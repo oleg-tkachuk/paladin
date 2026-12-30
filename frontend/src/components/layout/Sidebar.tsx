@@ -53,7 +53,7 @@ import { routeNeedsAdminPlane } from "@/lib/adminPlaneRoutes";
 import { BuildVersion } from "@/components/layout/BuildVersion";
 import { ACCOUNT_ICONS } from "@/components/layout/accountIcons";
 import { ACCOUNT_PAGES } from "@/lib/navigation/account";
-import { SECTION, sectionFor } from "@/lib/navigation/sections";
+import { PAGE_NAME, SECTION, sectionFor } from "@/lib/navigation/sections";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import {
@@ -167,11 +167,11 @@ const navigationGroups: Array<{
     // dashboard, which links into all three, rather than below the fold.
     title: "Monitoring",
     items: [
-      { name: "Health Status", path: SECTION.health, icon: CheckCircleIcon },
+      { name: PAGE_NAME.health, path: SECTION.health, icon: CheckCircleIcon },
       // Batch work as it runs — the drawer's list, with room for detail.
       { name: "Operations", path: SECTION.operations, icon: QueueListIcon },
       {
-        name: "Audit Logs",
+        name: PAGE_NAME.audit,
         path: SECTION.audit,
         icon: ClipboardDocumentListIcon,
       },
@@ -279,14 +279,14 @@ const navigationGroups: Array<{
   {
     title: "System",
     items: [
-      // Platform Statistics — cross-tenant census (tenants / backends /
+      // Statistics — cross-tenant census (tenants / backends /
       // buckets / collections / users + objects by state).
-      { name: "Platform Stats", path: "/stats", icon: ChartBarSquareIcon },
+      { name: PAGE_NAME.stats, path: "/stats", icon: ChartBarSquareIcon },
       // Billing spans every tenant: a platform page, not the session tenant's.
       { name: "Billing", path: "/billing", icon: CurrencyDollarIcon },
       // The platform's configuration, not the user's: a page of the admin
       // plane like the rest of System.
-      { name: "Configuration", path: SECTION.config, icon: Cog6ToothIcon },
+      { name: PAGE_NAME.config, path: SECTION.config, icon: Cog6ToothIcon },
     ],
   },
   {

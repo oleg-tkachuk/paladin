@@ -42,11 +42,11 @@ function watchRPC(page: Page) {
  * landed", which is the difference a heading check cannot see.
  */
 const PAGES = [
-  { path: "/audit", heading: /Audit Logs/i, content: /Action/ },
+  { path: "/audit", heading: /^Audit log$/, content: /Action/ },
   // The roles rail lists every role once the snapshot has answered; the panel
   // beside it opens on the role with a finding, so a component name such as
   // postgres shows only when that role is the database.
-  { path: "/health", heading: /Health & Diagnostics/i, content: /^database$/ },
+  { path: "/health", heading: /^Health$/, content: /^database$/ },
   { path: "/mcp", heading: /MCP server/i, content: /Sessions/ },
   { path: "/mcp/tools", heading: /^Tools$/, content: /paladin_list_backends/ },
   { path: "/mcp/access", heading: /^Access$/, content: /How agents authorize/ },
@@ -55,7 +55,7 @@ const PAGES = [
     heading: /Connect an agent/i,
     content: /Streamable HTTP/,
   },
-  { path: "/stats", heading: /Platform Statistics/i, content: /By backend/i },
+  { path: "/stats", heading: /^Statistics$/, content: /By backend/i },
   { path: "/config", heading: /Configuration/i, content: /datastores/ },
   {
     path: "/billing",
@@ -115,7 +115,7 @@ test.describe("Read-only pages", () => {
     await page.goto("/ops");
     await expect(page).toHaveURL(/\/health$/, { timeout: 15_000 });
     await expect(
-      page.getByRole("heading", { level: 1, name: /Health & Diagnostics/i }),
+      page.getByRole("heading", { level: 1, name: /^Health$/ }),
     ).toBeVisible({ timeout: 15_000 });
   });
 });

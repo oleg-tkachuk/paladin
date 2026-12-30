@@ -129,9 +129,7 @@ describe("Sidebar groups", () => {
   it("opens the platform's groups and closes the rest", () => {
     shown();
     expect(screen.getByRole("link", { name: "Tenants" })).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "Health Status" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Health" })).toBeInTheDocument();
     for (const name of ["MCP", ACCOUNT_GROUP, SESSION_TENANT_GROUP]) {
       expect(screen.getByRole("button", { name })).toHaveAttribute(
         "aria-expanded",
@@ -203,7 +201,7 @@ describe("Sidebar shortcut hints", () => {
         <Sidebar isOpen={false} onClose={vi.fn()} />
       </TooltipProvider>,
     );
-    expect(caps("Audit Logs")).toEqual(["G", "A"]);
+    expect(caps("Audit log")).toEqual(["G", "A"]);
     expect(caps("Users")).toEqual(["G", "U"]);
     expect(caps("Upload")).toEqual([]);
   });
@@ -217,7 +215,7 @@ describe("Sidebar shortcut hints", () => {
       </TooltipProvider>,
     );
     expect(caps("Buckets")).toEqual([]);
-    expect(caps("Audit Logs")).toEqual(["G", "A"]);
+    expect(caps("Audit log")).toEqual(["G", "A"]);
     acting.tenant = null;
   });
 });

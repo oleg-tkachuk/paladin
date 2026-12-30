@@ -149,7 +149,9 @@ describe("StatsPage", () => {
     // separate, secondary number). findBy — the strip replaces skeletons
     // only once the RPC resolves.
     expect(await screen.findByText("1 in trash")).toBeInTheDocument();
-    expect(screen.getByText("Platform Statistics")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Statistics" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("2 unbound")).toBeInTheDocument();
 
     // Per-tenant row is labelled by slug, with the display name beneath.

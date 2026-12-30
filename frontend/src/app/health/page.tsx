@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_NAME } from "@/lib/navigation/sections";
 import { RefreshButton } from "@/components/ui/RefreshButton";
 import { IconChip, IconTone } from "@/components/ui/IconChip";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -635,7 +636,7 @@ export default function HealthPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Health & Diagnostics"
+        title={PAGE_NAME.health}
         description="Per-role component status across the control plane."
         showDefaultActions={false}
         actions={

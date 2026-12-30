@@ -24,7 +24,7 @@ describe("visibleNavigationGroups", () => {
   it("gives a tenant.user only what works without the admin plane", () => {
     expect(names([ROLES.tenantUser])).toEqual([
       "Dashboard",
-      "Health Status",
+      "Health",
       "Profile",
       // A user's own OAuth grants, and what acts for them, read from IAM.
       "Connected applications",
@@ -56,7 +56,7 @@ describe("visibleNavigationGroups", () => {
   it("gives an admin-tier role everything", () => {
     const all = names([ROLES.platformAdmin]);
     expect(all).toContain("Tenants");
-    expect(all).toContain("Audit Logs");
+    expect(all).toContain("Audit log");
     expect(all).toEqual(names([ROLES.tenantAdmin]));
   });
 

@@ -33,6 +33,17 @@ export const SECTION = {
   config: "/config",
 } as const;
 
+/**
+ * What a page is called wherever it is named: its sidebar row, its crumb and
+ * document title, its heading and the command palette.
+ */
+export const PAGE_NAME = {
+  health: "Health",
+  audit: "Audit log",
+  stats: "Statistics",
+  config: "Configuration",
+} as const;
+
 export type Section = (typeof SECTION)[keyof typeof SECTION];
 
 const TENANTS_ROOT = "tenants";

@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_NAME } from "@/lib/navigation/sections";
 import { useMemo, useState } from "react";
 import {
   ClipboardDocumentIcon,
@@ -121,7 +122,7 @@ export default function ConfigPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Configuration"
+        title={PAGE_NAME.config}
         description="The control plane's running configuration, as loaded at boot. Secrets are redacted by the server; nothing here is editable."
         showDefaultActions={false}
         actions={
