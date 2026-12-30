@@ -24,13 +24,10 @@ import {
 
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
-import { EmptyTableRow } from "@/components/ui/EmptyState";
 import { TableToolbar } from "@/components/ui/TableToolbar";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/Skeleton";
 import {
   Table,
-  TableBody,
   TableCell,
   TableHead,
   TableHeader,
@@ -94,7 +91,7 @@ import { ABSTRACT_UNIT_CODE, formatMoney } from "@/lib/format/money";
 import { isAbortError, errorMessage } from "@/hooks/errorContract";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { Timestamp } from "@/components/Timestamp";
-import { ListLoadError } from "@/components/ui/ListLoadError";
+import { ListBody } from "@/components/layout/templates/ListPage";
 
 // Where the list's query key holds its tenant.
 const CAPABILITIES_TENANT_INDEX = 1;
@@ -527,240 +524,227 @@ export default function CapabilitiesPage() {
               </TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
-            {loading && items.length === 0 ? (
-              [0, 1, 2].map((i) => (
-                <TableRow key={`s-${i}`}>
-                  <TableCell colSpan={COLUMN_COUNT} className="py-3">
-                    <Skeleton className="h-7 w-full" />
+          <ListBody
+            colSpan={COLUMN_COUNT}
+            loading={loading && items.length === 0}
+            // "No capabilities for this principal" for a failed list hides live grants.
+            error={
+              browseQuery.isError && !browseQuery.data
+                ? {
+                    what: "Capabilities",
+                    reason: errorMessage(browseQuery.error),
+                    error: browseQuery.error,
+                    onRetry: () => void browseQuery.refetch(),
+                  }
+                : null
+            }
+            empty={
+              items.length === 0
+                ? {
+                    icon: KeyIcon,
+                    what: "capabilities",
+                    ...empty,
+                    onClearFilters: clearFilters,
+                    purpose:
+                      "A capability lets an agent or a service act for this tenant, for a short time and only for what it names.",
+                    action: {
+                      label: "Issue capability",
+                      onClick: () => setCreateOpen(true),
+                      disabled: Boolean(changesBlocked),
+                      title: changesBlocked ?? undefined,
+                    },
+                  }
+                : null
+            }
+          >
+            {items.map((c) => {
+              const status = capabilityStatus(c);
+              const row = openableRow(() => linked.open(c.id));
+              return (
+                <TableRow
+                  key={c.id}
+                  {...row}
+                  {...linked.rowProps(c.id)}
+                  className={cn("group", row.className)}
+                >
+                  <TableCell>
+                    <span
+                      className="block max-w-24 truncate @xl:max-w-65 font-mono text-xs"
+                      title={c.id}
+                    >
+                      {c.id}
+                    </span>
+                    {c.parentId && (
+                      <span
+                        className={cn(
+                          T.codeSmall,
+                          "block max-w-24 truncate @xl:max-w-65 text-muted-foreground",
+                        )}
+                        title={`parent: ${c.parentId}`}
+                      >
+                        ↪ {c.parentId.slice(0, 8)}…
+                      </span>
+                    )}
                   </TableCell>
-                </TableRow>
-              ))
-            ) : browseQuery.isError && !browseQuery.data ? (
-              // "No capabilities for this principal" for a failed list hides live grants.
-              <TableRow>
-                <TableCell colSpan={COLUMN_COUNT} className="h-40 text-center">
-                  <ListLoadError
-                    what="Capabilities"
-                    reason={errorMessage(browseQuery.error)}
-                    error={browseQuery.error}
-                    onRetry={() => void browseQuery.refetch()}
-                  />
-                </TableCell>
-              </TableRow>
-            ) : items.length === 0 ? (
-              <EmptyTableRow
-                colSpan={COLUMN_COUNT}
-                icon={KeyIcon}
-                what="capabilities"
-                {...empty}
-                onClearFilters={clearFilters}
-                purpose="A capability lets an agent or a service act for this tenant, for a short time and only for what it names."
-                action={{
-                  label: "Issue capability",
-                  onClick: () => setCreateOpen(true),
-                  disabled: Boolean(changesBlocked),
-                  title: changesBlocked ?? undefined,
-                }}
-              />
-            ) : (
-              items.map((c) => {
-                const status = capabilityStatus(c);
-                const row = openableRow(() => linked.open(c.id));
-                return (
-                  <TableRow
-                    key={c.id}
-                    {...row}
-                    {...linked.rowProps(c.id)}
-                    className={cn("group", row.className)}
-                  >
-                    <TableCell>
-                      <span
-                        className="block max-w-24 truncate @xl:max-w-65 font-mono text-xs"
-                        title={c.id}
-                      >
-                        {c.id}
-                      </span>
-                      {c.parentId && (
-                        <span
-                          className={cn(
-                            T.codeSmall,
-                            "block max-w-24 truncate @xl:max-w-65 text-muted-foreground",
-                          )}
-                          title={`parent: ${c.parentId}`}
-                        >
-                          ↪ {c.parentId.slice(0, 8)}…
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <span className="block text-xs text-muted-foreground">
-                        {principalKindLabel(c.subject?.kind)}
-                      </span>
-                      <span
-                        className="block max-w-32 truncate @xl:max-w-48 font-mono text-xs"
-                        title={c.subject?.subject}
-                      >
-                        {c.subject?.subject || "—"}
-                      </span>
-                      <GrantLink cap={c} />
-                    </TableCell>
-                    {/* Caveats wrap: resource prefixes are free text, and a
+                  <TableCell>
+                    <span className="block text-xs text-muted-foreground">
+                      {principalKindLabel(c.subject?.kind)}
+                    </span>
+                    <span
+                      className="block max-w-32 truncate @xl:max-w-48 font-mono text-xs"
+                      title={c.subject?.subject}
+                    >
+                      {c.subject?.subject || "—"}
+                    </span>
+                    <GrantLink cap={c} />
+                  </TableCell>
+                  {/* Caveats wrap: resource prefixes are free text, and a
                         long one on a single line would widen the whole table. */}
-                    <TableCell className="whitespace-normal">
-                      <div className="flex flex-wrap gap-1">
-                        {(c.caveats?.ops ?? []).map((op) => (
-                          <Badge
-                            key={op}
-                            variant="outline"
-                            className="font-mono"
-                          >
-                            {op}
-                          </Badge>
-                        ))}
-                      </div>
-                      {/* One label per prefix, the full URI on hover and in
+                  <TableCell className="whitespace-normal">
+                    <div className="flex flex-wrap gap-1">
+                      {(c.caveats?.ops ?? []).map((op) => (
+                        <Badge key={op} variant="outline" className="font-mono">
+                          {op}
+                        </Badge>
+                      ))}
+                    </div>
+                    {/* One label per prefix, the full URI on hover and in
                           the details panel. The column is narrow, so a label
                           wraps only between path segments and id groups,
                           never a character per line. */}
-                      {(c.caveats?.resourcePrefixes ?? []).map((p) => (
-                        <div
-                          key={p}
-                          className={cn(
-                            T.codeSmall,
-                            "mt-1 text-muted-foreground",
-                          )}
-                          title={p}
-                        >
-                          {labelBreakPieces(
-                            objectGrantLabel(p, c.subject?.tenantId ?? ""),
-                          ).map((piece, i) => (
-                            <Fragment key={i}>
-                              {piece}
-                              <wbr />
-                            </Fragment>
-                          ))}
-                        </div>
-                      ))}
-                    </TableCell>
-                    <TableCell className={COL_AUDIENCE}>
-                      <div className="flex flex-wrap gap-1">
-                        {c.audience.map((a) => (
-                          <Badge key={a} variant="secondary">
-                            {a}
-                          </Badge>
+                    {(c.caveats?.resourcePrefixes ?? []).map((p) => (
+                      <div
+                        key={p}
+                        className={cn(
+                          T.codeSmall,
+                          "mt-1 text-muted-foreground",
+                        )}
+                        title={p}
+                      >
+                        {labelBreakPieces(
+                          objectGrantLabel(p, c.subject?.tenantId ?? ""),
+                        ).map((piece, i) => (
+                          <Fragment key={i}>
+                            {piece}
+                            <wbr />
+                          </Fragment>
                         ))}
                       </div>
-                    </TableCell>
-                    <TableCell
-                      className={cn(
-                        COL_ISSUED,
-                        T.code,
-                        // Date, time and offset may stack: on one line the
-                        // timestamp alone pushed the table past its card.
-                        "whitespace-normal text-muted-foreground",
-                      )}
-                    >
-                      <Timestamp ts={c.issuedAt} wrap />
-                    </TableCell>
-                    <TableCell
-                      className={cn(
-                        COL_EXPIRES,
-                        T.code,
-                        // Date, time and offset may stack: on one line the
-                        // timestamp alone pushed the table past its card.
-                        "whitespace-normal text-muted-foreground",
-                      )}
-                    >
-                      <Timestamp ts={c.expiresAt} wrap />
-                    </TableCell>
-                    <TableCell numeric className={cn(COL_USAGE, T.code)}>
-                      {(() => {
-                        const u = usage.get(c.id);
-                        if (u === undefined)
-                          return (
-                            <span className="text-muted-foreground">…</span>
-                          );
-                        const lease = leases.get(c.id);
-                        const leaseLine = lease && (
-                          <div className="text-muted-foreground">
-                            {leaseSummary(lease, new Date(), SPEND_DIGITS)}
-                          </div>
-                        );
-                        if (u === "never")
-                          return (
-                            <div className="space-y-0.5">
-                              <span className="text-muted-foreground">
-                                never used
-                              </span>
-                              {leaseLine}
-                            </div>
-                          );
-                        const reqCap = requestLimit(c.caveats);
-                        const budgetCap = budgetLimit(c.caveats?.budgetCeiling);
-                        // Usage row → caveats → XXX fallback. A "USD"
-                        // default would lie about the actual unit when
-                        // both are absent (metering-only capabilities).
-                        const cellUnit =
-                          u.spent?.currencyCode ||
-                          budgetUnit(c.caveats?.budgetCeiling) ||
-                          ABSTRACT_UNIT_CODE;
+                    ))}
+                  </TableCell>
+                  <TableCell className={COL_AUDIENCE}>
+                    <div className="flex flex-wrap gap-1">
+                      {c.audience.map((a) => (
+                        <Badge key={a} variant="secondary">
+                          {a}
+                        </Badge>
+                      ))}
+                    </div>
+                  </TableCell>
+                  <TableCell
+                    className={cn(
+                      COL_ISSUED,
+                      T.code,
+                      // Date, time and offset may stack: on one line the
+                      // timestamp alone pushed the table past its card.
+                      "whitespace-normal text-muted-foreground",
+                    )}
+                  >
+                    <Timestamp ts={c.issuedAt} wrap />
+                  </TableCell>
+                  <TableCell
+                    className={cn(
+                      COL_EXPIRES,
+                      T.code,
+                      // Date, time and offset may stack: on one line the
+                      // timestamp alone pushed the table past its card.
+                      "whitespace-normal text-muted-foreground",
+                    )}
+                  >
+                    <Timestamp ts={c.expiresAt} wrap />
+                  </TableCell>
+                  <TableCell numeric className={cn(COL_USAGE, T.code)}>
+                    {(() => {
+                      const u = usage.get(c.id);
+                      if (u === undefined)
+                        return <span className="text-muted-foreground">…</span>;
+                      const lease = leases.get(c.id);
+                      const leaseLine = lease && (
+                        <div className="text-muted-foreground">
+                          {leaseSummary(lease, new Date(), SPEND_DIGITS)}
+                        </div>
+                      );
+                      if (u === "never")
                         return (
                           <div className="space-y-0.5">
-                            <div>
-                              <span className="text-muted-foreground">
-                                req{" "}
-                              </span>
-                              {u.requestCount.toString()}
-                              {reqCap !== null && (
-                                <span className="text-muted-foreground">
-                                  {" "}
-                                  / {reqCap}
-                                </span>
-                              )}
-                            </div>
-                            <div>
-                              {formatMoney(u.spent, {
-                                fallbackUnit: cellUnit,
-                                fractionDigits: SPEND_DIGITS,
-                              })}
-                              {budgetCap !== undefined && (
-                                <span className="text-muted-foreground">
-                                  {" "}
-                                  /{" "}
-                                  {formatMoney(budgetCap, {
-                                    fallbackUnit: cellUnit,
-                                  })}
-                                </span>
-                              )}
-                            </div>
+                            <span className="text-muted-foreground">
+                              never used
+                            </span>
                             {leaseLine}
                           </div>
                         );
-                      })()}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={status.variant} className={T.code}>
-                        {status.label}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <RowMenu label={`Actions for capability ${c.id}`}>
-                        <DropdownMenuItem onSelect={() => linked.open(c.id)}>
-                          <EyeIcon className="size-4" />
-                          Open capability
-                        </DropdownMenuItem>
-                        <RevokeCapabilityItem
-                          cap={c}
-                          onSelect={() => setRevokeTarget(c)}
-                        />
-                      </RowMenu>
-                    </TableCell>
-                  </TableRow>
-                );
-              })
-            )}
-          </TableBody>
+                      const reqCap = requestLimit(c.caveats);
+                      const budgetCap = budgetLimit(c.caveats?.budgetCeiling);
+                      // Usage row → caveats → XXX fallback. A "USD"
+                      // default would lie about the actual unit when
+                      // both are absent (metering-only capabilities).
+                      const cellUnit =
+                        u.spent?.currencyCode ||
+                        budgetUnit(c.caveats?.budgetCeiling) ||
+                        ABSTRACT_UNIT_CODE;
+                      return (
+                        <div className="space-y-0.5">
+                          <div>
+                            <span className="text-muted-foreground">req </span>
+                            {u.requestCount.toString()}
+                            {reqCap !== null && (
+                              <span className="text-muted-foreground">
+                                {" "}
+                                / {reqCap}
+                              </span>
+                            )}
+                          </div>
+                          <div>
+                            {formatMoney(u.spent, {
+                              fallbackUnit: cellUnit,
+                              fractionDigits: SPEND_DIGITS,
+                            })}
+                            {budgetCap !== undefined && (
+                              <span className="text-muted-foreground">
+                                {" "}
+                                /{" "}
+                                {formatMoney(budgetCap, {
+                                  fallbackUnit: cellUnit,
+                                })}
+                              </span>
+                            )}
+                          </div>
+                          {leaseLine}
+                        </div>
+                      );
+                    })()}
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={status.variant} className={T.code}>
+                      {status.label}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <RowMenu label={`Actions for capability ${c.id}`}>
+                      <DropdownMenuItem onSelect={() => linked.open(c.id)}>
+                        <EyeIcon className="size-4" />
+                        Open capability
+                      </DropdownMenuItem>
+                      <RevokeCapabilityItem
+                        cap={c}
+                        onSelect={() => setRevokeTarget(c)}
+                      />
+                    </RowMenu>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </ListBody>
         </Table>
         {browseQuery.hasNextPage && (
           <div className="flex justify-center border-t p-3">

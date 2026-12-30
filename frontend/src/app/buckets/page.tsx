@@ -72,6 +72,7 @@ export default function BucketsPage() {
     buckets,
     loading,
     error: listError,
+    failure,
     refetch,
     createBucket,
     deleteBucket,
@@ -206,6 +207,7 @@ export default function BucketsPage() {
           tenants={tenantNames}
           loading={loading}
           error={listError}
+          failure={failure}
           onRetry={() => void refetch()}
           sort={sort}
           onSort={handleSort}

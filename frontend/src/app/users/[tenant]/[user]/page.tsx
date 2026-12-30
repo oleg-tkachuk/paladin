@@ -116,6 +116,7 @@ export default function UserDetailPage() {
             ? {
                 what: "User",
                 reason: normalizeError(query.error).message,
+                error: query.error,
                 onRetry: refresh,
               }
             : null

@@ -86,6 +86,8 @@ export interface BucketTableProps {
   tenants: ReadonlyMap<string, TenantLabel>;
   loading: boolean;
   error: string | null;
+  /** The failure itself, which says what to do next. */
+  failure?: unknown;
   onRetry: () => void;
   /** What the table says when there are no rows. */
   empty: React.ReactNode;
@@ -212,6 +214,7 @@ export function BucketTable({
   tenants,
   loading,
   error,
+  failure,
   onRetry,
   empty,
   perspective,
@@ -280,6 +283,7 @@ export function BucketTable({
                 <ListLoadError
                   what="Buckets"
                   reason={error}
+                  error={failure}
                   onRetry={onRetry}
                 />
               </TableCell>

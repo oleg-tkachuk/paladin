@@ -167,6 +167,7 @@ export default function TrashPage() {
     tenants: trashedTenants,
     loading,
     error,
+    failure,
     refetch,
     fetchedAt,
     restoreTenant,
@@ -289,7 +290,12 @@ export default function TrashPage() {
               loading={loading && trashed.length === 0}
               error={
                 error
-                  ? { what: "Deleted tenants", reason: error, onRetry: refetch }
+                  ? {
+                      what: "Deleted tenants",
+                      reason: error,
+                      error: failure,
+                      onRetry: refetch,
+                    }
                   : null
               }
               empty={

@@ -119,6 +119,7 @@ export default function CollectionsPage() {
     collections,
     loading,
     error: listError,
+    failure,
     refetch: refetchCollections,
     createCollection,
     deleteCollection,
@@ -291,6 +292,7 @@ export default function CollectionsPage() {
                 ? {
                     what: "Collections",
                     reason: listError,
+                    error: failure,
                     onRetry: () => refetchCollections(),
                   }
                 : null

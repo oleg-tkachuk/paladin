@@ -247,6 +247,8 @@ export function useCollections({
     collections,
     loading: query.isFetching,
     error,
+    /** The failure itself, which says what to do next (nextStep). */
+    failure: query.error,
     refetch,
     createCollection,
     deleteCollection,

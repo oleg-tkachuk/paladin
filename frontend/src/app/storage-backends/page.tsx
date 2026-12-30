@@ -174,6 +174,7 @@ export default function StorageBackendsPage() {
     setBackendReadOnly,
     setBackendMaintenance,
     error: listError,
+    failure,
   } = useBackends({ filter: searchFilter(debouncedSearch) });
   const { showNotification } = useNotification();
   const router = useRouter();
@@ -493,6 +494,7 @@ export default function StorageBackendsPage() {
                 ? {
                     what: "Storage backends",
                     reason: listError,
+                    error: failure,
                     onRetry: () => void refetch(),
                   }
                 : null

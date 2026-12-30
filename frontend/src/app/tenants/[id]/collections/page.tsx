@@ -154,6 +154,7 @@ export default function TenantCollectionsPage() {
     collections: list,
     loading,
     error: listError,
+    failure,
     refetch: refetchList,
   } = useCollections({ filter: celFilter });
 
@@ -292,6 +293,7 @@ export default function TenantCollectionsPage() {
                 ? {
                     what: "Collections",
                     reason: listError,
+                    error: failure,
                     onRetry: refetchList,
                   }
                 : null

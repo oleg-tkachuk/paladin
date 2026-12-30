@@ -39,6 +39,8 @@ export function useRetiredTenantSlugs() {
     error: query.error
       ? errorMessage(query.error, "Failed to fetch retired slugs")
       : null,
+    /** The failure itself, which says what to do next (nextStep). */
+    failure: query.error,
     refetch,
     releaseSlug,
   };

@@ -271,6 +271,8 @@ export function useTenants(set: TenantSet = "active") {
     tenants,
     loading: query.isFetching,
     error,
+    /** The failure itself, which says what to do next (nextStep). */
+    failure: query.error,
     refetch,
     /** When the list was last read, for ages measured against it. */
     fetchedAt: query.dataUpdatedAt,

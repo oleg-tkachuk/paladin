@@ -117,6 +117,7 @@ export default function TenantsPage() {
     tenants,
     loading,
     error: listError,
+    failure,
     refetch: refetchTenants,
     createTenant,
     updateTenantMetadata,
@@ -328,6 +329,7 @@ export default function TenantsPage() {
                 ? {
                     what: "Tenants",
                     reason: listError,
+                    error: failure,
                     onRetry: () => void refetchTenants(),
                   }
                 : limitsFailed && filtered.length === 0

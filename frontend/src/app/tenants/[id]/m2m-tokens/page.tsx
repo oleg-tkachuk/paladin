@@ -432,6 +432,7 @@ export default function M2MTokensPage() {
                 ? {
                     what: "M2M tokens",
                     reason: errorMessage(tokensQuery.error),
+                    error: tokensQuery.error,
                     onRetry: () => void tokensQuery.refetch(),
                   }
                 : null

@@ -87,6 +87,7 @@ export default function TenantBucketsPage() {
     buckets,
     loading,
     error: bucketsError,
+    failure,
     refetch,
     createBucket,
     deleteBucket,
@@ -246,6 +247,7 @@ export default function TenantBucketsPage() {
         perspective={tenant.tenantId}
         loading={loading}
         error={bucketsError}
+        failure={failure}
         onRetry={() => void refetch()}
         sort={sort}
         onSort={handleSort}

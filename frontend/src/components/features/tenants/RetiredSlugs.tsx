@@ -59,7 +59,7 @@ const SORT: SortAccessors<RetiredTenantSlug, SlugColumn> = {
 const SEARCH = (r: RetiredTenantSlug) => [r.slug, r.formerTenantId];
 
 export function RetiredSlugs() {
-  const { slugs, enforced, loading, error, refetch, releaseSlug } =
+  const { slugs, enforced, loading, error, failure, refetch, releaseSlug } =
     useRetiredTenantSlugs();
   const [pending, setPending] = useState<string | null>(null);
   const { showNotification } = useNotification();
@@ -157,7 +157,12 @@ export function RetiredSlugs() {
               loading={loading && slugs.length === 0}
               error={
                 error
-                  ? { what: "Retired slugs", reason: error, onRetry: refetch }
+                  ? {
+                      what: "Retired slugs",
+                      reason: error,
+                      error: failure,
+                      onRetry: refetch,
+                    }
                   : null
               }
               empty={

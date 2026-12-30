@@ -293,7 +293,12 @@ export default function UsersPage() {
             loading={loading && users.length === 0}
             error={
               error
-                ? { what: "Users", reason: error, onRetry: refreshUsers }
+                ? {
+                    what: "Users",
+                    reason: error,
+                    error: usersQuery.error,
+                    onRetry: refreshUsers,
+                  }
                 : null
             }
             empty={

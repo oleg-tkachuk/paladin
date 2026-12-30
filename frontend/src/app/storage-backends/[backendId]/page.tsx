@@ -87,6 +87,7 @@ export default function StorageBackendDetailPage() {
     buckets,
     loading: loadingBuckets,
     error: bucketsError,
+    failure: bucketsFailure,
     refetch: refetchBuckets,
     // This backend's buckets, narrowed by the server: every bucket on every
     // backend, filtered here, read pages that held none of them.
@@ -236,6 +237,7 @@ export default function StorageBackendDetailPage() {
         tenants={tenantNames}
         loading={loadingBuckets}
         error={bucketsError}
+        failure={bucketsFailure}
         onRetry={refetchBuckets}
         empty={
           <div className="flex flex-col items-center gap-3 text-muted-foreground">
