@@ -1,15 +1,13 @@
 "use client";
 
 // The profile's switch for browser notifications about the user's own
-// operations. Saved at once, like the theme menu would be, since turning it
-// on asks the browser for its permission there and then.
+// operations. Saved at once, since turning it on asks the browser for its
+// permission there and then.
 import { useState } from "react";
 
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
+import { PreferenceSwitch } from "@/components/features/PreferenceSwitch";
 import { usePreference } from "@/hooks/usePreference";
 import { PREFERENCE_KEYS, readFlag } from "@/lib/preferences/keys";
-import { T } from "@/lib/ui/typography";
 
 /** What the browser says when a site may not notify. */
 const DENIED = "denied";
@@ -38,35 +36,23 @@ export function NotifyOperationsField() {
   );
   const blocker = notifyBlocker(supported, permission);
 
-  const onChange = async (on: boolean) => {
-    if (on && supported && Notification.permission !== GRANTED) {
-      const answer = await Notification.requestPermission();
-      setPermission(answer);
-      if (answer !== GRANTED) return;
-    }
-    await setEnabled(on);
-  };
-
   return (
-    <div className="flex items-start justify-between gap-4">
-      <div className="space-y-1">
-        <Label htmlFor="notify-operations">Operation notifications</Label>
-        <p className={T.hint}>
-          A browser notification when one of your operations finishes while the
-          console is in a background tab.
-        </p>
-        {blocker ? (
-          <p role="status" className="text-xs text-warning">
-            {blocker}
-          </p>
-        ) : null}
-      </div>
-      <Switch
-        id="notify-operations"
-        checked={enabled && !blocker}
-        disabled={!supported}
-        onCheckedChange={(on) => void onChange(on)}
-      />
-    </div>
+    <PreferenceSwitch
+      id="notify-operations"
+      label="Operation notifications"
+      hint="A browser notification when one of your operations finishes while the console is in a background tab."
+      note={blocker}
+      checked={enabled && !blocker}
+      disabled={!supported}
+      onChange={async (on) => {
+        if (on && supported && Notification.permission !== GRANTED) {
+          const answer = await Notification.requestPermission();
+          setPermission(answer);
+          if (answer !== GRANTED) return "unchanged";
+        }
+        await setEnabled(on);
+        return "saved";
+      }}
+    />
   );
 }

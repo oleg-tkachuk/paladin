@@ -2,11 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-import { render, screen, waitFor } from "@/test/utils";
+import { render, screen, waitFor, within } from "@/test/utils";
 
 const h = vi.hoisted(() => ({
   getMine: vi.fn(),
   updateMine: vi.fn(),
+  applyTheme: vi.fn(),
   user: {
     userId: "0199-user-id",
     subject: "admin",
@@ -30,6 +31,9 @@ vi.mock("@/lib/format/preferences", async (importOriginal) => {
 vi.mock("@/lib/connect/client", () => ({
   userSettingsClient: { getMine: h.getMine, updateMine: h.updateMine },
 }));
+vi.mock("next-themes", () => ({
+  useTheme: () => ({ theme: "dark", setTheme: h.applyTheme }),
+}));
 vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: h.user }) }));
 vi.mock("@/context/ScopeContext", () => ({
   useScope: () => ({ tenant: { displayName: "Acme Corp" } }),
@@ -42,7 +46,6 @@ vi.mock("@/components/features/ChangePasswordCard", () => ({
   ChangePasswordCard: () => null,
 }));
 
-import { setDisplayTimeZone } from "@/lib/format/locale";
 import { USER_SETTINGS_QUERY_KEY } from "@/lib/theme";
 import ProfilePage from "./page";
 import { LOCALE_NOT_APPLIED_NOTE } from "./_constants";
@@ -60,6 +63,7 @@ beforeEach(() => {
   h.sameZone = undefined;
   h.getMine.mockReset().mockResolvedValue(SAVED);
   h.updateMine.mockReset().mockResolvedValue({});
+  h.applyTheme.mockReset();
   h.user.roles = ["platform.admin"];
 });
 
@@ -74,10 +78,13 @@ describe("ProfilePage account", () => {
       "href",
       "/tenants/acme",
     );
-    expect(screen.getByText("platform.capability-issuer")).toHaveAttribute(
-      "title",
-      expect.stringMatching(/Issues capabilities for any tenant/),
-    );
+    // Printed: a tooltip is out of a touch or keyboard user's reach.
+    expect(
+      screen.getByText(/Issues capabilities for any tenant/),
+    ).toBeInTheDocument();
+    for (const name of ["Connected applications", "My capabilities"]) {
+      expect(screen.getByRole("link", { name })).toBeInTheDocument();
+    }
     expect(screen.getByText("0199-user-id")).toBeInTheDocument();
   });
 
@@ -90,20 +97,30 @@ describe("ProfilePage account", () => {
 });
 
 describe("ProfilePage preferences", () => {
-  it("says when the settings were saved, or that they never were", async () => {
-    setDisplayTimeZone("UTC");
-    const { unmount } = render(<ProfilePage />);
-    expect(
-      await screen.findByText("2026-09-30 10:00:00 +00:00"),
-    ).toBeInTheDocument();
-    unmount();
-    setDisplayTimeZone(undefined);
-
+  it("says when the settings were never saved", async () => {
     h.getMine.mockResolvedValue(DEFAULTS);
     render(<ProfilePage />);
     expect(
       await screen.findByText("Not saved yet — these are the defaults."),
     ).toBeInTheDocument();
+  });
+
+  // The record is written when the console stores a recent item too, so its
+  // time was not when the user saved anything.
+  it("shows no time of a save nobody made", async () => {
+    render(<ProfilePage />);
+    await screen.findByLabelText("Timezone");
+    expect(screen.queryByText(/2026-09-30/)).toBeNull();
+  });
+
+  it("sets the switches apart, as saved when changed", async () => {
+    render(<ProfilePage />);
+    const heading = await screen.findByRole("heading", {
+      name: "Saved as you change them",
+    });
+    const group = heading.closest("section") as HTMLElement;
+    expect(within(group).getAllByRole("switch")).toHaveLength(3);
+    expect(group.contains(save())).toBe(false);
   });
 
   it("says plainly that the console does not apply the locale", async () => {
@@ -113,57 +130,52 @@ describe("ProfilePage preferences", () => {
     ).toBeInTheDocument();
   });
 
-  it.each([
-    ["Timezone", "Europe/London"],
-    ["Locale", "uk-UA"],
-  ])("%s is one field, with suggestions", async (label, suggestion) => {
+  it("finds a time zone by searching, each with its time and offset", async () => {
     render(<ProfilePage />);
-    const field = await screen.findByLabelText(label);
-    const options = [
-      ...document.querySelectorAll(
-        `datalist#${field.getAttribute("list")} option`,
-      ),
-    ].map((o) => o.getAttribute("value"));
-    expect(options).toContain(suggestion);
-  });
-
-  it("shows the time in the chosen zone, and refuses one it does not know", async () => {
-    render(<ProfilePage />);
-    const tz = await screen.findByLabelText("Timezone");
+    await userEvent.click(await screen.findByLabelText("Timezone"));
+    await userEvent.type(
+      screen.getByRole("combobox", { name: "Search time zones" }),
+      "tokyo",
+    );
+    const option = screen.getByRole("option", { name: /Asia\/Tokyo/ });
+    expect(option).toHaveTextContent(/\d\d:\d\d · GMT\+9/);
+    await userEvent.click(option);
+    expect(screen.getByLabelText("Timezone")).toHaveTextContent("Asia/Tokyo");
     expect(screen.getByText(/^Now there: \d\d:\d\d · GMT/)).toBeInTheDocument();
-    await userEvent.clear(tz);
-    await userEvent.type(tz, "Mars/Olympus");
-    expect(tz).toHaveAttribute("aria-invalid", "true");
-    expect(
-      screen.getByText("Not a time zone this browser knows."),
-    ).toBeInTheDocument();
-    expect(save()).toBeDisabled();
+    expect(save()).toBeEnabled();
+    expect(screen.getByText("Unsaved changes.")).toBeInTheDocument();
   });
 
   it("requires a time zone and a locale, as the server does", async () => {
+    h.getMine.mockResolvedValue({ ...SAVED, locale: "" });
     render(<ProfilePage />);
-    await userEvent.clear(await screen.findByLabelText("Locale"));
-    expect(screen.getByText("Required.")).toBeInTheDocument();
+    expect(await screen.findByText("Required.")).toBeInTheDocument();
     expect(save()).toBeDisabled();
   });
 
-  it("shows how a locale writes numbers and dates", async () => {
+  it("takes a locale that is not listed, once it is one", async () => {
     render(<ProfilePage />);
-    const loc = await screen.findByLabelText("Locale");
-    await userEvent.clear(loc);
-    await userEvent.type(loc, "de-DE");
-    expect(screen.getByText(/^Writes 1\.234\.567,89/)).toBeInTheDocument();
+    await userEvent.click(await screen.findByLabelText("Locale"));
+    const search = screen.getByRole("combobox", { name: "Search locales" });
+    await userEvent.type(search, "not a tag");
+    expect(screen.getByText("No locales match.")).toBeInTheDocument();
+    await userEvent.clear(search);
+    await userEvent.type(search, "de-AT");
+    await userEvent.click(screen.getByRole("option", { name: "Use de-AT" }));
+    expect(screen.getByLabelText("Locale")).toHaveTextContent("de-AT");
+    expect(screen.getByText(/^Writes /)).toBeInTheDocument();
   });
 
   it("fills a field from this browser", async () => {
-    render(<ProfilePage />);
-    const tz = await screen.findByLabelText("Timezone");
     const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    await userEvent.clear(tz);
+    h.getMine.mockResolvedValue({ ...SAVED, timezone: "Pacific/Chatham" });
+    render(<ProfilePage />);
     await userEvent.click(
-      screen.getByRole("button", { name: `Use this browser's (${detected})` }),
+      await screen.findByRole("button", {
+        name: `Use this browser's (${detected})`,
+      }),
     );
-    expect(tz).toHaveValue(detected);
+    expect(screen.getByLabelText("Timezone")).toHaveTextContent(detected);
   });
 
   // Europe/Kyiv saved, Europe/Kiev detected: one zone under two names.
@@ -188,6 +200,8 @@ describe("ProfilePage preferences", () => {
     const confirmed = () =>
       screen.getAllByRole("status").some((s) => s.textContent === "Saved");
     expect(confirmed()).toBe(false);
+    // Seen before it is saved.
+    expect(h.applyTheme).toHaveBeenLastCalledWith("dusk");
     await userEvent.click(save());
     await waitFor(() =>
       expect(h.updateMine).toHaveBeenCalledWith(
@@ -200,6 +214,23 @@ describe("ProfilePage preferences", () => {
     );
     // Confirmed beside Save, where it was pressed.
     await waitFor(() => expect(confirmed()).toBe(true));
+  });
+
+  it.each([
+    [
+      "Reset",
+      () => userEvent.click(screen.getByRole("button", { name: "Reset" })),
+    ],
+    ["leaving", async (leave: () => void) => leave()],
+  ])("brings the theme back on %s", async (_, undo) => {
+    const { unmount } = render(<ProfilePage />);
+    await userEvent.click(
+      await screen.findByRole("combobox", { name: "Theme" }),
+    );
+    await userEvent.click(await screen.findByRole("option", { name: "Navy" }));
+    expect(h.applyTheme).toHaveBeenLastCalledWith("navy");
+    await undo(unmount);
+    expect(h.applyTheme).toHaveBeenLastCalledWith("dark");
   });
 
   it("says the preferences could not be loaded, and offers no Save", async () => {
@@ -227,7 +258,9 @@ describe("ProfilePage preferences", () => {
         <ProfilePage />
       </QueryClientProvider>,
     );
-    expect(await screen.findByLabelText("Timezone")).toHaveValue("Asia/Tokyo");
-    expect(screen.getByLabelText("Locale")).toHaveValue("uk-UA");
+    expect(await screen.findByLabelText("Timezone")).toHaveTextContent(
+      "Asia/Tokyo",
+    );
+    expect(screen.getByLabelText("Locale")).toHaveTextContent("uk-UA");
   });
 });

@@ -66,9 +66,8 @@ export function ChangePasswordCard() {
       showNotification({
         type: "success",
         title: "Password changed",
-        // Sessions are not invalidated server-side, so say so rather than
-        // letting the user assume other devices were signed out.
-        message: "Existing sessions stay signed in until their tokens expire.",
+        message:
+          "Every session ends within a few minutes, this one too. Sign in again with the new password.",
       });
     } catch (err) {
       showNotification({
@@ -88,8 +87,9 @@ export function ChangePasswordCard() {
           Password
         </CardTitle>
         <CardDescription>
-          Requires the current one. Other sessions stay signed in until their
-          tokens expire.
+          Changing it signs you out everywhere within a few minutes, this
+          browser included, and connected applications have to be authorized
+          again.
         </CardDescription>
       </CardHeader>
       <CardContent className="px-6">
@@ -99,6 +99,7 @@ export function ChangePasswordCard() {
               <Label htmlFor="current-password">Current password</Label>
               <PasswordInput
                 id="current-password"
+                what="current password"
                 autoComplete="current-password"
                 value={oldPassword}
                 onChange={(e) => setOldPassword(e.target.value)}
@@ -108,6 +109,7 @@ export function ChangePasswordCard() {
               <Label htmlFor="new-password">New password</Label>
               <PasswordInput
                 id="new-password"
+                what="new password"
                 autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
@@ -118,6 +120,7 @@ export function ChangePasswordCard() {
               <Label htmlFor="confirm-password">Confirm new password</Label>
               <PasswordInput
                 id="confirm-password"
+                what="confirmed password"
                 autoComplete="new-password"
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
