@@ -59,7 +59,7 @@ async function chooseReset() {
   await userEvent.click(
     screen.getByRole("button", { name: "Actions for alice" }),
   );
-  await userEvent.click(screen.getByText("Reset password"));
+  await userEvent.click(screen.getByText("Reset password…"));
 }
 
 describe("UserRowActions reset password", () => {
@@ -85,6 +85,16 @@ describe("UserRowActions reset password", () => {
     });
   });
 
+  it("keeps the dialog open with the reason when the reset is refused", async () => {
+    h.resetPassword.mockResolvedValue({ ok: false, error: "not allowed" });
+    await chooseReset();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Reset password" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("not allowed");
+    expect(h.onResetPassword).not.toHaveBeenCalled();
+  });
+
   it("does nothing when the operator backs out", async () => {
     await chooseReset();
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -104,7 +114,7 @@ async function chooseDelete() {
   await userEvent.click(
     screen.getByRole("button", { name: "Actions for alice" }),
   );
-  await userEvent.click(screen.getByText("Delete"));
+  await userEvent.click(screen.getByText("Delete…"));
 }
 
 // A user has no trash, so the login is typed before the delete goes.
@@ -136,7 +146,7 @@ describe("UserRowActions delete", () => {
   });
 });
 
-async function chooseToggle(user: typeof USER, item: "Disable" | "Enable") {
+async function chooseToggle(user: typeof USER, item: "Disable…" | "Enable") {
   render(
     <UserRowActions
       user={user}
@@ -155,7 +165,7 @@ async function chooseToggle(user: typeof USER, item: "Disable" | "Enable") {
 // and a Delete that ask first. Enabling takes nothing away, so it does not ask.
 describe("UserRowActions disable", () => {
   it("asks before disabling, and says what the user loses", async () => {
-    await chooseToggle(USER, "Disable");
+    await chooseToggle(USER, "Disable…");
     expect(h.updateUser).not.toHaveBeenCalled();
     expect(screen.getByRole("alertdialog")).toHaveTextContent(
       /Alice can no longer sign in/,
@@ -163,7 +173,7 @@ describe("UserRowActions disable", () => {
   });
 
   it("disables once confirmed", async () => {
-    await chooseToggle(USER, "Disable");
+    await chooseToggle(USER, "Disable…");
     await userEvent.click(screen.getByRole("button", { name: "Disable" }));
     await waitFor(() =>
       expect(h.updateUser).toHaveBeenCalledWith({
@@ -176,14 +186,14 @@ describe("UserRowActions disable", () => {
   });
 
   it("does nothing when the operator backs out", async () => {
-    await chooseToggle(USER, "Disable");
+    await chooseToggle(USER, "Disable…");
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(h.updateUser).not.toHaveBeenCalled();
   });
 
   it("keeps the dialog open with the reason when the disable is refused", async () => {
     h.updateUser.mockResolvedValue({ ok: false, error: "changed elsewhere" });
-    await chooseToggle(USER, "Disable");
+    await chooseToggle(USER, "Disable…");
     await userEvent.click(screen.getByRole("button", { name: "Disable" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "changed elsewhere",
@@ -202,5 +212,34 @@ describe("UserRowActions disable", () => {
       }),
     );
     expect(h.onChanged).toHaveBeenCalledOnce();
+  });
+});
+
+describe("UserRowActions in a list", () => {
+  const open = async (linked: boolean) => {
+    render(
+      <UserRowActions
+        user={USER}
+        linked={linked}
+        onChanged={h.onChanged}
+        onResetPassword={h.onResetPassword}
+      />,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Actions for alice" }),
+    );
+  };
+
+  it("leads to the user, first, and to their roles", async () => {
+    await open(true);
+    expect(screen.getAllByRole("menuitem")[0]).toHaveTextContent("Open user");
+    expect(
+      screen.getByRole("menuitem", { name: "Edit roles" }),
+    ).toHaveAttribute("href", "/users/t-1/u-1#roles");
+  });
+
+  it("does not lead to the page it is on", async () => {
+    await open(false);
+    expect(screen.queryByRole("menuitem", { name: "Open user" })).toBeNull();
   });
 });

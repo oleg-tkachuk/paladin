@@ -106,7 +106,7 @@ describe("UserDetailPage", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: "Actions for alice" }),
     );
-    await userEvent.click(screen.getByText("Delete"));
+    await userEvent.click(screen.getByText("Delete…"));
     await typeToConfirm("alice");
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(h.push).toHaveBeenCalledWith("/users"));

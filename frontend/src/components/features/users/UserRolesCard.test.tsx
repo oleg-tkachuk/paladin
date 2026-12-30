@@ -87,16 +87,12 @@ describe("UserRolesCard", () => {
     expect(h.showNotification).not.toHaveBeenCalled();
   });
 
-  it("says nothing saved when the save is refused", async () => {
+  it("says beside the button why a save was refused", async () => {
     h.updateUser.mockResolvedValue({ ok: false, error: "stale" });
     render(<UserRolesCard user={USER} onChanged={h.onChanged} />);
     fireEvent.click(screen.getByLabelText(new RegExp(ROLES.bucketAdmin)));
     fireEvent.click(save());
-    await waitFor(() =>
-      expect(h.showNotification).toHaveBeenCalledWith(
-        expect.objectContaining({ type: "error" }),
-      ),
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("stale");
     expect(screen.getByRole("status")).toHaveTextContent("");
   });
 });

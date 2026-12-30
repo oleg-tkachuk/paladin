@@ -10,8 +10,15 @@
  */
 
 import { useState } from "react";
+import Link from "next/link";
 
-import { KeyIcon, PowerIcon, TrashIcon } from "@heroicons/react/24/outline";
+import {
+  ArrowRightIcon,
+  KeyIcon,
+  PowerIcon,
+  TrashIcon,
+  UserGroupIcon,
+} from "@heroicons/react/24/outline";
 
 import {
   DropdownMenuItem,
@@ -23,6 +30,7 @@ import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Button } from "@/components/ui/button";
 import { useNotification } from "@/components/ui/Notification";
 import { useUserAdmin } from "@/hooks/useUserAdmin";
+import { userHref, userRolesHref } from "@/lib/userPath";
 
 export interface ResetTarget {
   subject: string;
@@ -39,11 +47,14 @@ interface UserLike {
 
 export function UserRowActions({
   user,
+  linked = false,
   onChanged,
   onDeleted = onChanged,
   onResetPassword,
 }: {
   user: UserLike;
+  /** In a list: the menu also leads to the user's page and their roles. */
+  linked?: boolean;
   onChanged: () => void;
   /** After a delete; a page about this one user leaves rather than reloads. */
   onDeleted?: () => void;
@@ -99,16 +110,10 @@ export function UserRowActions({
     onChanged();
   }
 
+  // A refusal is thrown for the confirmation to show, as Disable's is.
   async function doReset() {
     const res = await resetPassword(user.name);
-    if (!res.ok) {
-      showNotification({
-        type: "error",
-        title: "Could not reset password",
-        message: res.error ?? "",
-      });
-      return;
-    }
+    if (!res.ok) throw new Error(res.error ?? "");
     // Surfaced through the page, not a toast: this value cannot be
     // retrieved again, and a toast that scrolls away loses it.
     onResetPassword({ subject: user.subject, password: res.password ?? "" });
@@ -133,17 +138,34 @@ export function UserRowActions({
   return (
     <>
       <RowMenu label={`Actions for ${user.subject}`}>
+        {linked ? (
+          <>
+            <DropdownMenuItem asChild>
+              <Link href={userHref(user.name)}>
+                <ArrowRightIcon className="size-4" />
+                Open user
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href={userRolesHref(user.name)}>
+                <UserGroupIcon className="size-4" />
+                Edit roles
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        ) : null}
         <DropdownMenuItem
           onSelect={
             user.disabled ? () => void enable() : () => setConfirmDisable(true)
           }
         >
           <PowerIcon className="size-4" />
-          {user.disabled ? "Enable" : "Disable"}
+          {user.disabled ? "Enable" : "Disable…"}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => setConfirmReset(true)}>
           <KeyIcon className="size-4" />
-          Reset password
+          Reset password…
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
@@ -151,7 +173,7 @@ export function UserRowActions({
           onSelect={() => setConfirmDelete(true)}
         >
           <TrashIcon className="size-4" />
-          Delete
+          Delete…
         </DropdownMenuItem>
       </RowMenu>
 

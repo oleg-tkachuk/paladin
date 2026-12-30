@@ -3,7 +3,9 @@
 import { useState } from "react";
 
 import { type FailedRead, ListLoadError } from "@/components/ui/ListLoadError";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 import {
   SelectContent,
   SelectItem,
@@ -20,6 +22,7 @@ import {
 import { useUserAdmin } from "@/hooks/useUserAdmin";
 import { RoleOption } from "@/components/features/users/RoleOption";
 import { ASSIGNABLE_ROLES, ROLES } from "@/constants/roles";
+import { generatePassword } from "@/lib/password";
 import { ACTIVE_ON_POPOVER } from "@/lib/ui/states";
 
 /** Server floor on initial_password (buf.validate, min_len = 12). */
@@ -51,18 +54,24 @@ export function UserCreateDialog({
   const [subject, setSubject] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
-  const [tenantId, setTenantId] = useState("");
+  // How many passwords were generated: each one remounts the field revealed.
+  const [generated, setGenerated] = useState(0);
+  // A tenant's id, OWN_TENANT_VALUE, or empty while none is picked. Nothing
+  // is assumed: a user cannot be moved to another tenant afterwards.
+  const [tenant, setTenant] = useState("");
   const [roles, setRoles] = useState<string[]>([ROLES.tenantUser]);
   const [error, setError] = useState<string | null>(null);
 
   const tooShort = password.length > 0 && password.length < MIN_PASSWORD_LENGTH;
   const blockedReason = !subject.trim()
     ? "Enter a subject to continue."
-    : password.length < MIN_PASSWORD_LENGTH
-      ? `The password needs at least ${MIN_PASSWORD_LENGTH} characters.`
-      : roles.length === 0
-        ? "Pick at least one role."
-        : null;
+    : !tenant
+      ? "Pick the user's tenant."
+      : password.length < MIN_PASSWORD_LENGTH
+        ? `The password needs at least ${MIN_PASSWORD_LENGTH} characters.`
+        : roles.length === 0
+          ? "Pick at least one role."
+          : null;
 
   function toggleRole(role: string) {
     setRoles((prev) =>
@@ -74,7 +83,8 @@ export function UserCreateDialog({
     setSubject("");
     setDisplayName("");
     setPassword("");
-    setTenantId("");
+    setGenerated(0);
+    setTenant("");
     setRoles([ROLES.tenantUser]);
     setError(null);
   }
@@ -89,7 +99,7 @@ export function UserCreateDialog({
     const res = await createUser({
       // Empty parent is the caller's own tenant, as the proto documents:
       // every user belongs to exactly one tenant.
-      parent: tenantId ? `tenants/${tenantId}` : "",
+      parent: tenant === OWN_TENANT_VALUE ? "" : `tenants/${tenant}`,
       subject: subject.trim(),
       displayName: displayName.trim(),
       initialPassword: password,
@@ -160,16 +170,15 @@ export function UserCreateDialog({
           />
         ) : null}
         <FormRow>
-          <FormField label="Tenant">
+          <FormField
+            label="Tenant"
+            required
+            hint="A user belongs to one tenant and cannot be moved to another."
+          >
             {(control) => (
-              <SelectRoot
-                value={tenantId || OWN_TENANT_VALUE}
-                onValueChange={(v) =>
-                  setTenantId(v === OWN_TENANT_VALUE ? "" : v)
-                }
-              >
+              <SelectRoot value={tenant} onValueChange={setTenant}>
                 <SelectTrigger {...control}>
-                  <SelectValue />
+                  <SelectValue placeholder="Pick a tenant" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={OWN_TENANT_VALUE}>
@@ -191,11 +200,25 @@ export function UserCreateDialog({
               tooShort ? `At least ${MIN_PASSWORD_LENGTH} characters.` : null
             }
             hint="Pass it to the user; it cannot be read back."
+            aside={
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                onClick={() => {
+                  setPassword(generatePassword());
+                  setGenerated((n) => n + 1);
+                }}
+              >
+                Generate
+              </Button>
+            }
           >
             {(control) => (
-              <Input
+              <PasswordInput
                 {...control}
-                type="password"
+                key={generated}
+                defaultShown={generated > 0}
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

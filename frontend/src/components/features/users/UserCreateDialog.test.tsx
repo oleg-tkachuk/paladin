@@ -7,6 +7,7 @@ vi.mock("@/hooks/useUserAdmin", () => ({
   useUserAdmin: () => ({ busy: false, createUser: h.createUser }),
 }));
 
+import { GENERATED_PASSWORD_LENGTH } from "@/lib/password";
 import { OWN_TENANT_LABEL, UserCreateDialog } from "./UserCreateDialog";
 
 const TENANTS = [{ tenantId: "t-2", slug: "acme", displayName: "Acme" }];
@@ -22,7 +23,14 @@ function show() {
   );
 }
 
-function fill() {
+// Picked by hand: the dialog assumes no tenant.
+async function pickTenant(name: string) {
+  await userEvent.click(screen.getByLabelText(/^Tenant/));
+  await userEvent.click(screen.getByRole("option", { name }));
+}
+
+async function fill(tenant = OWN_TENANT_LABEL) {
+  await pickTenant(tenant);
   fireEvent.change(screen.getByLabelText(/Subject/), {
     target: { value: "alice" },
   });
@@ -46,10 +54,9 @@ describe("UserCreateDialog", () => {
   // tenant; labelling it "no tenant" promised something the API never does.
   it("offers the caller's own tenant, and sends no parent for it", async () => {
     show();
-    expect(screen.getByLabelText("Tenant")).toHaveTextContent(OWN_TENANT_LABEL);
     expect(screen.queryByText(/no tenant/i)).toBeNull();
 
-    fill();
+    await fill();
     submitForm();
 
     await waitFor(() => expect(h.createUser).toHaveBeenCalledTimes(1));
@@ -57,18 +64,42 @@ describe("UserCreateDialog", () => {
   });
 
   it("sends the picked tenant as the parent", async () => {
-    const user = userEvent.setup();
     show();
-    await user.click(screen.getByLabelText("Tenant"));
-    await user.click(screen.getByRole("option", { name: "Acme" }));
-    fill();
+    await fill("Acme");
     submitForm();
 
     await waitFor(() => expect(h.createUser).toHaveBeenCalledTimes(1));
     expect(h.createUser.mock.calls[0][0].parent).toBe("tenants/t-2");
   });
 
-  it("says what the held submit is waiting for", () => {
+  // A user cannot be moved afterwards, so no tenant is taken for granted.
+  it("holds the create until a tenant is picked", async () => {
+    show();
+    fireEvent.change(screen.getByLabelText(/Subject/), {
+      target: { value: "alice" },
+    });
+    expect(screen.getByText("Pick the user's tenant.")).toBeInTheDocument();
+    submitForm();
+    expect(h.createUser).not.toHaveBeenCalled();
+    await pickTenant("Acme");
+    expect(screen.queryByText("Pick the user's tenant.")).toBeNull();
+  });
+
+  it("generates a password, shown so it can be passed on", async () => {
+    show();
+    await fill();
+    const field = () => screen.getByLabelText(/Initial password/);
+    expect(field()).toHaveAttribute("type", "password");
+    await userEvent.click(screen.getByRole("button", { name: "Generate" }));
+    expect(field()).toHaveAttribute("type", "text");
+    const made = (field() as HTMLInputElement).value;
+    expect(made).toHaveLength(GENERATED_PASSWORD_LENGTH);
+    submitForm();
+    await waitFor(() => expect(h.createUser).toHaveBeenCalledTimes(1));
+    expect(h.createUser.mock.calls[0][0].initialPassword).toBe(made);
+  });
+
+  it("says what the held submit is waiting for", async () => {
     show();
     expect(
       screen.getByText("Enter a subject to continue."),
@@ -76,6 +107,7 @@ describe("UserCreateDialog", () => {
     fireEvent.change(screen.getByLabelText(/Subject/), {
       target: { value: "alice" },
     });
+    await pickTenant("Acme");
     expect(
       screen.getByText("The password needs at least 12 characters."),
     ).toBeInTheDocument();
@@ -83,8 +115,8 @@ describe("UserCreateDialog", () => {
 
   it("sends the roles that are ticked", async () => {
     show();
-    fill();
-    fireEvent.click(screen.getByLabelText(/tenant\.admin/));
+    await fill();
+    fireEvent.click(screen.getByLabelText(/^tenant\.admin/));
     submitForm();
     await waitFor(() => expect(h.createUser).toHaveBeenCalledTimes(1));
     expect(h.createUser.mock.calls[0][0].roles).toEqual([
@@ -118,7 +150,7 @@ describe("UserCreateDialog", () => {
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(retry).toHaveBeenCalledOnce();
 
-    fill();
+    await fill();
     submitForm();
     await waitFor(() => expect(h.createUser).toHaveBeenCalledTimes(1));
   });

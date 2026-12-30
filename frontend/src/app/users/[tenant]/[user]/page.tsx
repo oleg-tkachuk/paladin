@@ -16,7 +16,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { DetailPage } from "@/components/layout/templates/DetailPage";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle, CardHeader, CardContent } from "@/components/ui/Card";
-import { Badge } from "@/components/ui/badge";
+import { UserStandingBadge } from "@/components/features/users/UserStandingBadge";
 import { RelativeTime } from "@/components/RelativeTime";
 import {
   PasswordResetResult,
@@ -149,11 +149,7 @@ export default function UserDetailPage() {
                     </Link>
                   </Fact>
                   <Fact label="State">
-                    {user.disabled ? (
-                      <Badge variant="destructive">disabled</Badge>
-                    ) : (
-                      <Badge variant="outline">active</Badge>
-                    )}
+                    <UserStandingBadge disabled={user.disabled} />
                   </Fact>
                   <Fact label="Last login">
                     <RelativeTime ts={user.lastLoginAt} />

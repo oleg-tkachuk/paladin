@@ -16,6 +16,14 @@ export function userTenant(name: string): string | null {
   return USER_NAME.exec(name)?.[1] ?? null;
 }
 
+/** The Roles card on a user's page, as its address names it. */
+export const USER_ROLES_ANCHOR = "roles";
+
+/** The user's page, opened at their roles. */
+export function userRolesHref(name: string): string {
+  return `${userHref(name)}#${USER_ROLES_ANCHOR}`;
+}
+
 /** The user's page; the index when the name is not a user's. */
 export function userHref(name: string): string {
   const match = USER_NAME.exec(name);
