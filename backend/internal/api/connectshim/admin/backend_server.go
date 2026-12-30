@@ -26,9 +26,12 @@ func NewBackendServer(h *backendh.Handler) *BackendServer { return &BackendServe
 func (s *BackendServer) CreateBackend(ctx context.Context, req *pb.CreateBackendRequest) (*pb.StorageBackend, error) {
 	m := req
 	b := backendFromProto(m.GetBackend())
-	if b.BackendID == "" {
-		b.BackendID = m.GetBackendId()
+	// backend_id is the field whose format the schema checks, so the body
+	// may repeat it and never replace it.
+	if b.BackendID != "" && b.BackendID != m.GetBackendId() {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "backend.backend_id differs from backend_id; leave it empty or make them equal")
 	}
+	b.BackendID = m.GetBackendId()
 	out, err := s.H.CreateBackend(ctx, b)
 	if err != nil {
 		return nil, err

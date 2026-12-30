@@ -135,22 +135,26 @@ func (r *recordingBackendCreate) CreateBackend(_ context.Context, b admindomain.
 	return &b, nil
 }
 
-func TestCreateBackendTakesTheIDFromEitherPlace(t *testing.T) {
-	for name, req := range map[string]*pb.CreateBackendRequest{
-		"the request's backend_id": {BackendId: "from-request", Backend: &pb.StorageBackend{}},
-		"the body's own id":        {BackendId: "from-request", Backend: &pb.StorageBackend{BackendId: "from-body"}},
-	} {
+func TestCreateBackendTakesTheCheckedID(t *testing.T) {
+	const id = "from-request"
+	for name, body := range map[string]string{"the body names none": "", "the body repeats it": id} {
 		h := &recordingBackendCreate{}
+		req := &pb.CreateBackendRequest{BackendId: id, Backend: &pb.StorageBackend{BackendId: body}}
 		if _, err := (&BackendServer{H: h}).CreateBackend(context.Background(), req); err != nil {
-			t.Fatal(err)
+			t.Fatalf("%s: %v", name, err)
 		}
-		want := req.GetBackend().GetBackendId()
-		if want == "" {
-			want = req.GetBackendId()
+		if h.got.BackendID != id {
+			t.Errorf("%s: id %q, want %q", name, h.got.BackendID, id)
 		}
-		if h.got.BackendID != want {
-			t.Errorf("%s: id %q, want %q", name, h.got.BackendID, want)
-		}
+	}
+
+	// Only backend_id's format is checked, so another in the body is refused
+	// rather than registered unchecked.
+	h := &recordingBackendCreate{}
+	_, err := (&BackendServer{H: h}).CreateBackend(context.Background(),
+		&pb.CreateBackendRequest{BackendId: id, Backend: &pb.StorageBackend{BackendId: "a/b"}})
+	if connect.CodeOf(err) != connect.CodeInvalidArgument || h.got.BackendID != "" {
+		t.Errorf("err = %v, registered %q; want InvalidArgument and nothing registered", err, h.got.BackendID)
 	}
 }
 

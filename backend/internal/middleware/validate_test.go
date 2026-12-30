@@ -10,9 +10,12 @@ import (
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connectproto"
 
+	"buf.build/go/protovalidate"
+
 	validatepb "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/unary/unarytest"
+	adminv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1"
 	iamv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/iam/v1"
 	"github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/iam/v1/paladiniamv1connect"
 )
@@ -129,4 +132,24 @@ func hasViolation(t *testing.T, err *connect.Error, field string) bool {
 		}
 	}
 	return false
+}
+
+// A backend's id is a segment of the resource names under it, so one with a
+// "/" in it would name another resource, and nothing could address it.
+func TestProtoValidate_BackendIDIsANameSegment(t *testing.T) {
+	v, err := protovalidate.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, ok := range map[string]bool{
+		"primary": true, "aws-eu-1": true, "s3a": true, strings.Repeat("a", 63): true,
+		"": false, "ab": false, strings.Repeat("a", 64): false,
+		"a/b": false, "aws/buckets/x": false, "AWS-EU": false, "aws eu": false, "aws_eu": false,
+		"-aws": false, "aws-": false,
+	} {
+		err := v.Validate(&adminv1.CreateBackendRequest{BackendId: id, Backend: &adminv1.StorageBackend{}})
+		if (err == nil) != ok {
+			t.Errorf("backend_id %q: %v; want accepted %v", id, err, ok)
+		}
+	}
 }

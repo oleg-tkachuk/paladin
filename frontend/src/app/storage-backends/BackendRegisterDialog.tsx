@@ -32,11 +32,9 @@ import { errorMessage } from "@/hooks/errorContract";
 
 import { ACCESS_KEY_FIELD, SECRET_KEY_FIELD } from "./configEntry";
 
-// backend_id format mirrors the `backend_id` CHECK on the buckets table
-// and the existing `storage.backends.id` config keys (kebab-case, 3..63
-// chars, ASCII alnum + '-'). Letting the server reject is fine but a
-// client-side hint avoids the round-trip.
-const BACKEND_ID_RE = /^[a-z0-9]([a-z0-9-]{1,61}[a-z0-9])?$/;
+// CreateBackendRequest.backend_id's rule in backend_service.proto, checked
+// here too so a bad id is explained at the field.
+const BACKEND_ID_RE = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/;
 export const BACKEND_ID_ERROR =
   "3–63 characters: lowercase letters, digits and hyphens, not at either end.";
 

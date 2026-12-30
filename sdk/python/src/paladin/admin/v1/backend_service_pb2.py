@@ -28,7 +28,7 @@ from paladin.admin.v1 import types_pb2 as paladin_dot_admin_dot_v1_dot_types__pb
 from paladin.common.v1 import pagination_pb2 as paladin_dot_common_dot_v1_dot_pagination__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n&paladin/admin/v1/backend_service.proto\x12\x10paladin.admin.v1\x1a\x1b\x62uf/validate/validate.proto\x1a google/protobuf/field_mask.proto\x1a\x1cpaladin/admin/v1/types.proto\x1a\"paladin/common/v1/pagination.proto\"q\n\x14\x43reateBackendRequest\x12\x1e\n\nbackend_id\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\xff\x01\x12\x39\n\x07\x62\x61\x63kend\x18\x02 \x01(\x0b\x32 .paladin.admin.v1.StorageBackendB\x06\xbaH\x03\xc8\x01\x01\"-\n\x11GetBackendRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\"\xc2\x01\n\x14UpdateBackendRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12$\n\x10resource_version\x18\x02 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\xff\x01\x12\x37\n\x0bupdate_mask\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.FieldMaskB\x06\xbaH\x03\xc8\x01\x01\x12\x31\n\x07\x62\x61\x63kend\x18\x04 \x01(\x0b\x32 .paladin.admin.v1.StorageBackend\"c\n\x14\x44\x65leteBackendRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12$\n\x10resource_version\x18\x02 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\xff\x01J\x04\x08\x03\x10\x04R\x05\x66orce\"\x17\n\x15\x44\x65leteBackendResponse\"^\n\x13ListBackendsRequest\x12,\n\x04page\x18\x01 \x01(\x0b\x32\x1e.paladin.common.v1.PageRequest\x12\x19\n\x06\x66ilter\x18\x02 \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x01\"y\n\x14ListBackendsResponse\x12\x32\n\x08\x62\x61\x63kends\x18\x01 \x03(\x0b\x32 .paladin.admin.v1.StorageBackend\x12-\n\x04page\x18\x02 \x01(\x0b\x32\x1f.paladin.common.v1.PageResponse\"x\n\x18RotateCredentialsRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12\"\n\x0enew_secret_ref\x18\x02 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x10\x12\x1e\n\x0cgrace_period\x18\x03 \x01(\tB\x08\xbaH\x05r\x03\x18\xff\x01\".\n\x12TestBackendRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\"\xcd\x01\n\x13TestBackendResponse\x12\x11\n\treachable\x18\x01 \x01(\x08\x12\x15\n\rerror_message\x18\x02 \x01(\t\x12\x12\n\nlatency_ms\x18\x03 \x01(\x05\x12\x39\n\x08\x66\x65\x61tures\x18\x04 \x03(\x0b\x32\'.paladin.admin.v1.StorageFeatureSupport\x12=\n\rcompatibility\x18\x05 \x01(\x0e\x32&.paladin.admin.v1.StorageCompatibility\"k\n\x18SetBackendEnabledRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12\x0f\n\x07\x65nabled\x18\x02 \x01(\x08\x12$\n\x10resource_version\x18\x03 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\xff\x01\"n\n\x19SetBackendReadOnlyRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12\x11\n\tread_only\x18\x02 \x01(\x08\x12$\n\x10resource_version\x18\x03 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\xff\x01\"s\n\x1cSetBackendMaintenanceRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12\x13\n\x0bmaintenance\x18\x02 \x01(\x08\x12$\n\x10resource_version\x18\x03 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\xff\x01\x32\xf6\x07\n\x0e\x42\x61\x63kendService\x12Y\n\rCreateBackend\x12&.paladin.admin.v1.CreateBackendRequest\x1a .paladin.admin.v1.StorageBackend\x12X\n\nGetBackend\x12#.paladin.admin.v1.GetBackendRequest\x1a .paladin.admin.v1.StorageBackend\"\x03\x90\x02\x01\x12^\n\rUpdateBackend\x12&.paladin.admin.v1.UpdateBackendRequest\x1a .paladin.admin.v1.StorageBackend\"\x03\x90\x02\x02\x12\x65\n\rDeleteBackend\x12&.paladin.admin.v1.DeleteBackendRequest\x1a\'.paladin.admin.v1.DeleteBackendResponse\"\x03\x90\x02\x02\x12\x62\n\x0cListBackends\x12%.paladin.admin.v1.ListBackendsRequest\x1a&.paladin.admin.v1.ListBackendsResponse\"\x03\x90\x02\x01\x12\x61\n\x11RotateCredentials\x12*.paladin.admin.v1.RotateCredentialsRequest\x1a .paladin.admin.v1.StorageBackend\x12_\n\x0bTestBackend\x12$.paladin.admin.v1.TestBackendRequest\x1a%.paladin.admin.v1.TestBackendResponse\"\x03\x90\x02\x02\x12\x66\n\x11SetBackendEnabled\x12*.paladin.admin.v1.SetBackendEnabledRequest\x1a .paladin.admin.v1.StorageBackend\"\x03\x90\x02\x02\x12h\n\x12SetBackendReadOnly\x12+.paladin.admin.v1.SetBackendReadOnlyRequest\x1a .paladin.admin.v1.StorageBackend\"\x03\x90\x02\x02\x12n\n\x15SetBackendMaintenance\x12..paladin.admin.v1.SetBackendMaintenanceRequest\x1a .paladin.admin.v1.StorageBackend\"\x03\x90\x02\x02\x42LZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n&paladin/admin/v1/backend_service.proto\x12\x10paladin.admin.v1\x1a\x1b\x62uf/validate/validate.proto\x1a google/protobuf/field_mask.proto\x1a\x1cpaladin/admin/v1/types.proto\x1a\"paladin/common/v1/pagination.proto\"\x8e\x01\n\x14\x43reateBackendRequest\x12;\n\nbackend_id\x18\x01 \x01(\tB\'\xbaH$r\"\x10\x03\x18?2\x1c^[a-z0-9][a-z0-9-]*[a-z0-9]$\x12\x39\n\x07\x62\x61\x63kend\x18\x02 \x01(\x0b\x32 .paladin.admin.v1.StorageBackendB\x06\xbaH\x03\xc8\x01\x01\"-\n\x11GetBackendRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\"\xc2\x01\n\x14UpdateBackendRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12$\n\x10resource_version\x18\x02 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\xff\x01\x12\x37\n\x0bupdate_mask\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.FieldMaskB\x06\xbaH\x03\xc8\x01\x01\x12\x31\n\x07\x62\x61\x63kend\x18\x04 \x01(\x0b\x32 .paladin.admin.v1.StorageBackend\"c\n\x14\x44\x65leteBackendRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12$\n\x10resource_version\x18\x02 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\xff\x01J\x04\x08\x03\x10\x04R\x05\x66orce\"\x17\n\x15\x44\x65leteBackendResponse\"^\n\x13ListBackendsRequest\x12,\n\x04page\x18\x01 \x01(\x0b\x32\x1e.paladin.common.v1.PageRequest\x12\x19\n\x06\x66ilter\x18\x02 \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x01\"y\n\x14ListBackendsResponse\x12\x32\n\x08\x62\x61\x63kends\x18\x01 \x03(\x0b\x32 .paladin.admin.v1.StorageBackend\x12-\n\x04page\x18\x02 \x01(\x0b\x32\x1f.paladin.common.v1.PageResponse\"x\n\x18RotateCredentialsRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12\"\n\x0enew_secret_ref\x18\x02 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x10\x12\x1e\n\x0cgrace_period\x18\x03 \x01(\tB\x08\xbaH\x05r\x03\x18\xff\x01\".\n\x12TestBackendRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\"\xcd\x01\n\x13TestBackendResponse\x12\x11\n\treachable\x18\x01 \x01(\x08\x12\x15\n\rerror_message\x18\x02 \x01(\t\x12\x12\n\nlatency_ms\x18\x03 \x01(\x05\x12\x39\n\x08\x66\x65\x61tures\x18\x04 \x03(\x0b\x32\'.paladin.admin.v1.StorageFeatureSupport\x12=\n\rcompatibility\x18\x05 \x01(\x0e\x32&.paladin.admin.v1.StorageCompatibility\"k\n\x18SetBackendEnabledRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12\x0f\n\x07\x65nabled\x18\x02 \x01(\x08\x12$\n\x10resource_version\x18\x03 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\xff\x01\"n\n\x19SetBackendReadOnlyRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12\x11\n\tread_only\x18\x02 \x01(\x08\x12$\n\x10resource_version\x18\x03 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\xff\x01\"s\n\x1cSetBackendMaintenanceRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12\x13\n\x0bmaintenance\x18\x02 \x01(\x08\x12$\n\x10resource_version\x18\x03 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\xff\x01\x32\xf6\x07\n\x0e\x42\x61\x63kendService\x12Y\n\rCreateBackend\x12&.paladin.admin.v1.CreateBackendRequest\x1a .paladin.admin.v1.StorageBackend\x12X\n\nGetBackend\x12#.paladin.admin.v1.GetBackendRequest\x1a .paladin.admin.v1.StorageBackend\"\x03\x90\x02\x01\x12^\n\rUpdateBackend\x12&.paladin.admin.v1.UpdateBackendRequest\x1a .paladin.admin.v1.StorageBackend\"\x03\x90\x02\x02\x12\x65\n\rDeleteBackend\x12&.paladin.admin.v1.DeleteBackendRequest\x1a\'.paladin.admin.v1.DeleteBackendResponse\"\x03\x90\x02\x02\x12\x62\n\x0cListBackends\x12%.paladin.admin.v1.ListBackendsRequest\x1a&.paladin.admin.v1.ListBackendsResponse\"\x03\x90\x02\x01\x12\x61\n\x11RotateCredentials\x12*.paladin.admin.v1.RotateCredentialsRequest\x1a .paladin.admin.v1.StorageBackend\x12_\n\x0bTestBackend\x12$.paladin.admin.v1.TestBackendRequest\x1a%.paladin.admin.v1.TestBackendResponse\"\x03\x90\x02\x02\x12\x66\n\x11SetBackendEnabled\x12*.paladin.admin.v1.SetBackendEnabledRequest\x1a .paladin.admin.v1.StorageBackend\"\x03\x90\x02\x02\x12h\n\x12SetBackendReadOnly\x12+.paladin.admin.v1.SetBackendReadOnlyRequest\x1a .paladin.admin.v1.StorageBackend\"\x03\x90\x02\x02\x12n\n\x15SetBackendMaintenance\x12..paladin.admin.v1.SetBackendMaintenanceRequest\x1a .paladin.admin.v1.StorageBackend\"\x03\x90\x02\x02\x42LZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -37,7 +37,7 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'ZJgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1;paladinadminv1'
   _globals['_CREATEBACKENDREQUEST'].fields_by_name['backend_id']._loaded_options = None
-  _globals['_CREATEBACKENDREQUEST'].fields_by_name['backend_id']._serialized_options = b'\272H\007r\005\020\001\030\377\001'
+  _globals['_CREATEBACKENDREQUEST'].fields_by_name['backend_id']._serialized_options = b'\272H$r\"\020\003\030?2\034^[a-z0-9][a-z0-9-]*[a-z0-9]$'
   _globals['_CREATEBACKENDREQUEST'].fields_by_name['backend']._loaded_options = None
   _globals['_CREATEBACKENDREQUEST'].fields_by_name['backend']._serialized_options = b'\272H\003\310\001\001'
   _globals['_GETBACKENDREQUEST'].fields_by_name['name']._loaded_options = None
@@ -90,32 +90,32 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_BACKENDSERVICE'].methods_by_name['SetBackendReadOnly']._serialized_options = b'\220\002\002'
   _globals['_BACKENDSERVICE'].methods_by_name['SetBackendMaintenance']._loaded_options = None
   _globals['_BACKENDSERVICE'].methods_by_name['SetBackendMaintenance']._serialized_options = b'\220\002\002'
-  _globals['_CREATEBACKENDREQUEST']._serialized_start=189
-  _globals['_CREATEBACKENDREQUEST']._serialized_end=302
-  _globals['_GETBACKENDREQUEST']._serialized_start=304
-  _globals['_GETBACKENDREQUEST']._serialized_end=349
-  _globals['_UPDATEBACKENDREQUEST']._serialized_start=352
-  _globals['_UPDATEBACKENDREQUEST']._serialized_end=546
-  _globals['_DELETEBACKENDREQUEST']._serialized_start=548
-  _globals['_DELETEBACKENDREQUEST']._serialized_end=647
-  _globals['_DELETEBACKENDRESPONSE']._serialized_start=649
-  _globals['_DELETEBACKENDRESPONSE']._serialized_end=672
-  _globals['_LISTBACKENDSREQUEST']._serialized_start=674
-  _globals['_LISTBACKENDSREQUEST']._serialized_end=768
-  _globals['_LISTBACKENDSRESPONSE']._serialized_start=770
-  _globals['_LISTBACKENDSRESPONSE']._serialized_end=891
-  _globals['_ROTATECREDENTIALSREQUEST']._serialized_start=893
-  _globals['_ROTATECREDENTIALSREQUEST']._serialized_end=1013
-  _globals['_TESTBACKENDREQUEST']._serialized_start=1015
-  _globals['_TESTBACKENDREQUEST']._serialized_end=1061
-  _globals['_TESTBACKENDRESPONSE']._serialized_start=1064
-  _globals['_TESTBACKENDRESPONSE']._serialized_end=1269
-  _globals['_SETBACKENDENABLEDREQUEST']._serialized_start=1271
-  _globals['_SETBACKENDENABLEDREQUEST']._serialized_end=1378
-  _globals['_SETBACKENDREADONLYREQUEST']._serialized_start=1380
-  _globals['_SETBACKENDREADONLYREQUEST']._serialized_end=1490
-  _globals['_SETBACKENDMAINTENANCEREQUEST']._serialized_start=1492
-  _globals['_SETBACKENDMAINTENANCEREQUEST']._serialized_end=1607
-  _globals['_BACKENDSERVICE']._serialized_start=1610
-  _globals['_BACKENDSERVICE']._serialized_end=2624
+  _globals['_CREATEBACKENDREQUEST']._serialized_start=190
+  _globals['_CREATEBACKENDREQUEST']._serialized_end=332
+  _globals['_GETBACKENDREQUEST']._serialized_start=334
+  _globals['_GETBACKENDREQUEST']._serialized_end=379
+  _globals['_UPDATEBACKENDREQUEST']._serialized_start=382
+  _globals['_UPDATEBACKENDREQUEST']._serialized_end=576
+  _globals['_DELETEBACKENDREQUEST']._serialized_start=578
+  _globals['_DELETEBACKENDREQUEST']._serialized_end=677
+  _globals['_DELETEBACKENDRESPONSE']._serialized_start=679
+  _globals['_DELETEBACKENDRESPONSE']._serialized_end=702
+  _globals['_LISTBACKENDSREQUEST']._serialized_start=704
+  _globals['_LISTBACKENDSREQUEST']._serialized_end=798
+  _globals['_LISTBACKENDSRESPONSE']._serialized_start=800
+  _globals['_LISTBACKENDSRESPONSE']._serialized_end=921
+  _globals['_ROTATECREDENTIALSREQUEST']._serialized_start=923
+  _globals['_ROTATECREDENTIALSREQUEST']._serialized_end=1043
+  _globals['_TESTBACKENDREQUEST']._serialized_start=1045
+  _globals['_TESTBACKENDREQUEST']._serialized_end=1091
+  _globals['_TESTBACKENDRESPONSE']._serialized_start=1094
+  _globals['_TESTBACKENDRESPONSE']._serialized_end=1299
+  _globals['_SETBACKENDENABLEDREQUEST']._serialized_start=1301
+  _globals['_SETBACKENDENABLEDREQUEST']._serialized_end=1408
+  _globals['_SETBACKENDREADONLYREQUEST']._serialized_start=1410
+  _globals['_SETBACKENDREADONLYREQUEST']._serialized_end=1520
+  _globals['_SETBACKENDMAINTENANCEREQUEST']._serialized_start=1522
+  _globals['_SETBACKENDMAINTENANCEREQUEST']._serialized_end=1637
+  _globals['_BACKENDSERVICE']._serialized_start=1640
+  _globals['_BACKENDSERVICE']._serialized_end=2654
 # @@protoc_insertion_point(module_scope)
