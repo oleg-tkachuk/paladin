@@ -6,6 +6,7 @@ import {
   linkQualifier,
   RECENT_MAX,
   readLinks,
+  readRecent,
   resourceOf,
   sameLinks,
   togglePinned,
@@ -17,6 +18,8 @@ const link = (n: number) => ({
   label: `t${n}`,
   kind: "Tenant",
 });
+
+const TENANT_ID = "0199d3a0-0000-7000-8000-000000000001";
 
 describe("resourceOf", () => {
   it.each([
@@ -40,6 +43,13 @@ describe("resourceOf", () => {
   ])("names none on %s", (path) => {
     expect(resourceOf(path)).toBeNull();
   });
+  // The page replaces the address with the slug's, and is remembered by that.
+  it.each([`/tenants/${TENANT_ID}`, `/tenants/${TENANT_ID}/collections/docs`])(
+    "names none while the tenant is addressed by its id: %s",
+    (path) => {
+      expect(resourceOf(path)).toBeNull();
+    },
+  );
   it("takes the name the page gave its id", () => {
     expect(
       resourceOf("/tenants/0199", { "0199": { label: "Acme Corp" } })?.label,
@@ -88,6 +98,15 @@ describe("readLinks and sameLinks", () => {
     for (const href of ["//evil.test/x", "/\\evil.test"]) {
       expect(readLinks([{ href, label: "x", kind: "y" }])).toEqual([]);
     }
+  });
+  it("leaves out a recent link kept by a tenant's id, and no other id", () => {
+    const user = {
+      href: `/users/${TENANT_ID}/${TENANT_ID}`,
+      label: "ada",
+      kind: "User",
+    };
+    const byId = { ...link(1), href: `/tenants/${TENANT_ID}` };
+    expect(readRecent([byId, link(1), user])).toEqual([link(1), user]);
   });
   it("tells an unchanged list", () => {
     expect(sameLinks([link(1)], [link(1)])).toBe(true);

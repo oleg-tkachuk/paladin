@@ -12,6 +12,9 @@ export const RECENT_MAX = 8;
 /** How many resources may be pinned. */
 export const PINNED_MAX = 12;
 
+/** The first segment of every page under a tenant. */
+const TENANTS_SECTION = "tenants";
+
 /** The links a stored value holds, or none when it is not a list of links. */
 export function readLinks(value: unknown): ResourceLink[] {
   const parsed = ResourceLinksSchema.safeParse(value);
@@ -19,13 +22,30 @@ export function readLinks(value: unknown): ResourceLink[] {
 }
 
 /**
+ * Whether path is under a tenant by its id. Such an address is on screen only
+ * until the page knows the tenant's slug and replaces it (useTenantResolve),
+ * so remembering it would list the page twice, once under each address.
+ */
+function byTenantId(path: string): boolean {
+  const [section, tenant] = path.split("/").filter(Boolean);
+  return section === TENANTS_SECTION && isUuid(tenant ?? "");
+}
+
+/** The recent links a stored value holds, less any kept by a tenant's id. */
+export function readRecent(value: unknown): ResourceLink[] {
+  return readLinks(value).filter((l) => !byTenantId(l.href));
+}
+
+/**
  * The resource a page shows, when it shows one: its path ends in an id
- * (a tenant, a collection, a user), not a route name like "objects".
+ * (a tenant, a collection, a user), not a route name like "objects". None
+ * while the address is one about to be replaced (byTenantId).
  */
 export function resourceOf(
   pathname: string,
   names: SegmentNames = {},
 ): ResourceLink | null {
+  if (byTenantId(pathname)) return null;
   const trail = crumbs(pathname, names);
   const last = trail.at(-1);
   const parent = trail.at(-2);
