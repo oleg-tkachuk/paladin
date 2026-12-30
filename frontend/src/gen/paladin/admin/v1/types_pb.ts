@@ -717,6 +717,10 @@ export const LifecycleTransitionSchema: GenMessage<LifecycleTransition> =
   messageDesc(file_paladin_admin_v1_types, 8);
 
 /**
+ * Moves a matching object to the trash once it is at least `after` old. An
+ * object whose current version is under an active retention or a legal hold is
+ * left until the lock ends.
+ *
  * @generated from message paladin.admin.v1.LifecycleExpiration
  */
 export type LifecycleExpiration =

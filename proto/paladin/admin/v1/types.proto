@@ -314,6 +314,9 @@ message LifecycleTransition {
   string storage_class = 2 [(buf.validate.field).string.max_len = 255];
 }
 
+// Moves a matching object to the trash once it is at least `after` old. An
+// object whose current version is under an active retention or a legal hold is
+// left until the lock ends.
 message LifecycleExpiration {
   google.protobuf.Duration after = 1;
 }

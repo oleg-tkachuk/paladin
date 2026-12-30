@@ -1511,6 +1511,9 @@ func (x *LifecycleTransition) GetStorageClass() string {
 	return ""
 }
 
+// Moves a matching object to the trash once it is at least `after` old. An
+// object whose current version is under an active retention or a legal hold is
+// left until the lock ends.
 type LifecycleExpiration struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	After         *durationpb.Duration   `protobuf:"bytes,1,opt,name=after,proto3" json:"after,omitempty"`
