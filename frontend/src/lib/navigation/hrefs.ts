@@ -81,3 +81,8 @@ export function tenantBudgetHref(tenant: string): string {
 export function tenantBillingHref(tenant: string): string {
   return `${tenantHref(tenant)}/billing`;
 }
+
+/** A tenant's M2M tokens. */
+export function m2mTokensHref(tenant: string): string {
+  return `${tenantHref(tenant)}/m2m-tokens`;
+}

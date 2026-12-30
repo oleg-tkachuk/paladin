@@ -3,6 +3,7 @@
 import { Confirmation } from "@/components/ui/Confirmation";
 import { useConfirmation } from "@/hooks/useConfirmation";
 import { NotifyOperationsField } from "@/components/features/NotifyOperationsField";
+import { FirstRunField } from "@/components/features/FirstRunField";
 import { ResourceLinksField } from "@/components/features/ResourceLinksField";
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
@@ -405,6 +406,7 @@ function PreferencesCard() {
             <div className="space-y-4 border-t pt-4">
               <NotifyOperationsField />
               <ResourceLinksField />
+              <FirstRunField />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
               <p className={T.hint}>

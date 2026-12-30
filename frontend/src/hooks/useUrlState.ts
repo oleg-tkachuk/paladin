@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
-import { withParams, type ParamUpdates } from "@/lib/table/urlState";
+import { FLAG_ON, withParams, type ParamUpdates } from "@/lib/table/urlState";
 
 /** How a value reads from the query string and the parameters it writes. */
 export interface UrlCodec<T> {
@@ -18,9 +18,6 @@ export function textParam(key: string): UrlCodec<string> {
     write: (value) => ({ [key]: value || null }),
   };
 }
-
-/** The value a flag parameter carries when it is on. */
-const FLAG_ON = "true";
 
 /** An on/off parameter, present only when on. Built once, at module level. */
 export function flagParam(key: string): UrlCodec<boolean> {

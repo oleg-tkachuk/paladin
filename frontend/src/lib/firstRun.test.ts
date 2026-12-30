@@ -9,6 +9,7 @@ import {
   firstRunSteps,
 } from "./firstRun";
 
+const TENANT = "acme";
 const n = (v: number) => BigInt(v);
 
 const stats = (o: {
@@ -33,7 +34,7 @@ const stats = (o: {
   });
 
 const doneOf = (s: ReturnType<typeof stats>) =>
-  Object.fromEntries(firstRunSteps(s).map((x) => [x.id, x.done]));
+  Object.fromEntries(firstRunSteps(s, TENANT).map((x) => [x.id, x.done]));
 
 describe("firstRunSteps", () => {
   it("has nothing done on a fresh install, the platform tenant aside", () => {
@@ -60,6 +61,16 @@ describe("firstRunSteps", () => {
   });
 });
 
+describe("the token step", () => {
+  const href = (tenant: string | null) =>
+    firstRunSteps(stats({}), tenant).find((s) => s.id === "token")?.href;
+
+  it("opens the session tenant's M2M tokens, or the tenants without one", () => {
+    expect(href(TENANT)).toBe("/tenants/acme/m2m-tokens");
+    expect(href(null)).toBe("/tenants");
+  });
+});
+
 describe("firstRunPending", () => {
   const all = {
     backends: 1,
@@ -70,16 +81,16 @@ describe("firstRunPending", () => {
     tokens: 1,
   };
   it("goes away once every step is done", () => {
-    expect(firstRunPending(firstRunSteps(stats(all)))).toBe(false);
+    expect(firstRunPending(firstRunSteps(stats(all), TENANT))).toBe(false);
   });
   it("stays while one is not", () => {
-    expect(firstRunPending(firstRunSteps(stats({ ...all, buckets: 0 })))).toBe(
-      true,
-    );
+    expect(
+      firstRunPending(firstRunSteps(stats({ ...all, buckets: 0 }), TENANT)),
+    ).toBe(true);
   });
   it("is not held up by steps it cannot know", () => {
-    expect(firstRunPending(firstRunSteps(stats({ ...all, rls: false })))).toBe(
-      false,
-    );
+    expect(
+      firstRunPending(firstRunSteps(stats({ ...all, rls: false }), TENANT)),
+    ).toBe(false);
   });
 });

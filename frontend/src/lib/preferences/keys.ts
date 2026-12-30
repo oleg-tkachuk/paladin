@@ -9,6 +9,7 @@ export const PREFERENCE_KEYS = {
   pinned: "console.pinned",
   notifyOperations: "console.notifyOperations",
   hideResourceLinks: "console.hideResourceLinks",
+  hideFirstRun: "console.hideFirstRun",
   tables: "console.tables",
   diff: "console.diff",
   collapseStatusPanels: "console.collapseStatusPanels",

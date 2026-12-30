@@ -25,6 +25,9 @@ vi.mock("./usePlatformSummary", () => ({
 vi.mock("@/context/ShellContext", () => ({
   useShell: () => ({ operations: h.operations }),
 }));
+vi.mock("@/context/AuthContext", () => ({
+  useAuth: () => ({ user: { tenantSlug: "acme" } }),
+}));
 
 import { FirstRunChecklist } from "./FirstRunChecklist";
 import { MY_OPERATIONS_SHOWN, MyOperationsWidget } from "./MyOperationsWidget";
@@ -64,7 +67,9 @@ describe("FirstRunChecklist", () => {
   it("leads to what is left, and counts what is done", () => {
     h.summary.data = stats({ backends: 1, buckets: 0 });
     render(<FirstRunChecklist />);
-    expect(screen.getByText(/Getting started · 5 of 6/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Getting started: 5 of 6 done/),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /Create a bucket/ }),
     ).toHaveAttribute("href", "/buckets");

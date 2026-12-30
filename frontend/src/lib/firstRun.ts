@@ -2,6 +2,7 @@
 // platform's own counts (GetPlatformStats). Pure, so the dashboard and its
 // tests agree on when a step is done and when the checklist goes away.
 import type { GetPlatformStatsResponse } from "@/gen/paladin/admin/v1/system_service_pb";
+import { m2mTokensHref } from "@/lib/navigation/hrefs";
 import { SECTION } from "@/lib/navigation/sections";
 
 /**
@@ -18,7 +19,11 @@ export interface FirstRunStep {
   href: string;
 }
 
-export function firstRunSteps(stats: GetPlatformStatsResponse): FirstRunStep[] {
+/** `tenant` is the session's own, whose M2M tokens the last step opens. */
+export function firstRunSteps(
+  stats: GetPlatformStatsResponse,
+  tenant: string | null,
+): FirstRunStep[] {
   const rls = stats.rls?.available ? stats.rls : undefined;
   // More than `floor` of them, or unknown without a count.
   const big = (n: bigint | undefined, floor = BigInt(0)) =>
@@ -58,7 +63,7 @@ export function firstRunSteps(stats: GetPlatformStatsResponse): FirstRunStep[] {
       id: "token",
       label: "Issue a token for a client",
       done: rls ? big(rls.apiTokens?.total) : undefined,
-      href: SECTION.tenants,
+      href: tenant ? m2mTokensHref(tenant) : SECTION.tenants,
     },
   ];
 }

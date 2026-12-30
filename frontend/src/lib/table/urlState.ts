@@ -114,6 +114,9 @@ export function parseChoice<V extends string>(
   return options.find((o) => o === raw) ?? fallback;
 }
 
+/** The value a flag parameter carries when it is on. */
+export const FLAG_ON = "true";
+
 /** The parameter a choice sets; the default is left out of the URL. */
 export function choiceUpdate<V extends string>(
   value: V,
