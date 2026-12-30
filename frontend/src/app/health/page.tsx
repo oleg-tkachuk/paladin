@@ -29,11 +29,13 @@ import { StatusDot, StatusLabel } from "@/components/ui/StatusIcon";
 import { StatusBar } from "@/components/ui/StatusBar";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import { ListLoadError } from "@/components/ui/ListLoadError";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { FactTable } from "@/components/ui/FactTable";
 import { formatTime } from "@/lib/format/locale";
+import { errorMessage, nextStep } from "@/hooks/errorContract";
 import {
   componentSegments,
   countByStatus,
@@ -569,11 +571,43 @@ function AttentionCard({
   );
 }
 
+/**
+ * What is on screen is the last answer, not the current one: since when, why,
+ * and what to do. Said above the states, which would otherwise read as now.
+ */
+function StaleNotice({ since, error }: { since: Date | null; error: Error }) {
+  const step = nextStep(error);
+  return (
+    <div
+      role="alert"
+      className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-4 py-2.5 text-sm"
+    >
+      <ExclamationTriangleIcon
+        aria-hidden
+        className="mt-0.5 size-4 shrink-0 text-warning"
+      />
+      <p className="min-w-0 break-words">
+        <span className="font-medium">
+          Not refreshed{since ? ` since ${formatTime(since)}` : ""}:
+        </span>{" "}
+        {errorMessage(error)}
+        {step ? ` ${step}` : null}
+      </p>
+    </div>
+  );
+}
+
 // ─── Page ───────────────────────────────────────────────────────────────────
 
 export default function HealthPage() {
   const { version } = useStats(); // version info from api role's GetVersion
-  const { data, loading, syncedAt: lastSync, refresh } = usePlatformHealth();
+  const {
+    data,
+    loading,
+    error,
+    syncedAt: lastSync,
+    refresh,
+  } = usePlatformHealth();
 
   // Auto-refresh every HEALTH_POLL_MS — short enough that a degrading dep
   // shows up quickly, long enough that the page isn't a hot loop. Paused
@@ -642,7 +676,7 @@ export default function HealthPage() {
         actions={
           <>
             <LiveToggle
-              state={liveState({ live })}
+              state={liveState({ live, failing: error !== null })}
               onToggle={() => setLive((v) => !v)}
               intervalMs={HEALTH_POLL_MS}
             />
@@ -650,6 +684,8 @@ export default function HealthPage() {
           </>
         }
       />
+
+      {error && data ? <StaleNotice since={lastSync} error={error} /> : null}
 
       {/* ─── Top strip: rollup + counts + version. Single row, no padding
               waste. Replaces the previous grid of 6 cards. ─────────────── */}
@@ -727,7 +763,18 @@ export default function HealthPage() {
       ) : null}
 
       {/* ─── The roles' rail beside the chosen role's panel (ROLES_LAYOUT). */}
-      {!data && loading ? (
+      {!data && error ? (
+        <Card>
+          <CardContent className="py-10">
+            <ListLoadError
+              what="Role health"
+              reason={errorMessage(error)}
+              error={error}
+              onRetry={() => void refresh()}
+            />
+          </CardContent>
+        </Card>
+      ) : !data ? (
         <div className={ROLES_LAYOUT}>
           <Skeleton className="h-60 rounded-xl" />
           <Skeleton className="h-60 rounded-xl" />

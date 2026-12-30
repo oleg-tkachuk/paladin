@@ -1,7 +1,10 @@
 import { useEffect } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
+import { Code } from "@connectrpc/connect";
 import { render, screen, within } from "@/test/utils";
+import { CallError } from "@/lib/connect/error";
+import { LIVE_DOT_CLASS } from "@/lib/live";
 
 vi.mock("@/context/AuthContext", () => ({
   useAuth: () => ({ user: null }),
@@ -29,9 +32,9 @@ vi.mock("@/hooks/usePlatformHealth", () => ({
   usePlatformHealth: () => ({
     data: payload,
     loading: false,
-    error: null,
-    syncedAt: new Date(0),
-    refresh: async () => {},
+    error: failure,
+    syncedAt: payload ? new Date(0) : null,
+    refresh,
   }),
 }));
 
@@ -44,6 +47,8 @@ const component = (name: string, critical = false) => ({
   critical,
 });
 let payload: unknown;
+let failure: Error | null = null;
+const refresh = vi.fn(async () => {});
 const fivePayload = {
   roles: ["api", "admin", "worker", "dispatcher", "mcp"].map((role) => ({
     role,
@@ -54,6 +59,8 @@ const fivePayload = {
 
 beforeEach(() => {
   payload = fivePayload;
+  failure = null;
+  refresh.mockClear();
 });
 
 // A card by its title: a role's name also labels its pool in the database card.
@@ -78,6 +85,36 @@ const openRole = async (role: string) => {
   await userEvent.click(await railEntry(role));
   return roleCard(role);
 };
+
+// An unreadable health is not a healthy one, nor a platform with no roles.
+describe("HealthPage failed read", () => {
+  beforeEach(() => {
+    failure = new CallError("admin is down", Code.Unavailable, null);
+  });
+
+  it("says why there is nothing to show, and reads again on Retry", async () => {
+    payload = null;
+    render(<HealthPage />);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/Role health could not be loaded/);
+    expect(alert).toHaveTextContent("admin is down");
+    expect(screen.queryByText(/No roles reported/)).toBeNull();
+    refresh.mockClear();
+    await userEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks the last answer as old, and Live as failing", async () => {
+    render(<HealthPage />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /^Not refreshed since .+: admin is down/,
+    );
+    await roleCard("api");
+    expect(
+      screen.getByRole("button", { name: "Live" }).querySelector("span"),
+    ).toHaveClass(LIVE_DOT_CLASS.failing);
+  });
+});
 
 describe("HealthPage roles", () => {
   // Five cards in a grid squeezed each to a narrow column, and a role's
