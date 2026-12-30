@@ -89,6 +89,51 @@ here.
 
 <!-- sections: written by the release from docs/upgrading/, newest first; add a file there instead -->
 
+## sdk/python/v0.176.0, sdk/go/v0.176.0 — capabilities are listed by the start of their subject
+
+- `ListCapabilitiesRequest` takes `subject_prefix`: the capabilities issued to
+  a subject that starts with it. Naming both it and `subject` is
+  `InvalidArgument`.
+
+## sdk/python/v0.176.0, sdk/go/v0.176.0 — the platform statistics name the tenants behind two more counts
+
+- `ListPlatformStatsTenants` takes two more signals:
+  `PLATFORM_STATS_SIGNAL_API_TOKENS_NEVER_USED` and
+  `PLATFORM_STATS_SIGNAL_SUBSCRIPTIONS_DISABLED`. The worker answers them, so
+  it is upgraded no later than the admin role.
+
+## sdk/python/v0.176.0, sdk/go/v0.176.0 — `CreateBackend` refuses an id that is not a name segment
+
+- `CreateBackendRequest.backend_id` is 3 to 63 lowercase letters, digits and
+  hyphens, starting and ending with a letter or digit. Anything else is
+  `InvalidArgument`: an id with a `/` in it registered a backend no resource
+  name could address. A script that registers backends under other ids, such as
+  one with an underscore, renames them first. Backends already registered, and
+  those `storage.backends` lists, are not affected.
+- `backend.backend_id` in the same request is empty or equal to `backend_id`.
+  A different one is `InvalidArgument`; it used to win.
+
+## sdk/python/v0.176.0, sdk/go/v0.176.0 — a storage migration says when it completed
+
+- `StorageMigrationStatus` answers `completed_at`, when the last object had
+  moved. It is unset before that, and again once the migration rolls back.
+
+## sdk/python/v0.176.0, sdk/go/v0.176.0 — connected applications are named, and capabilities say what limits them
+
+- `OAuthGrant` and `UserCapability` answer `client_name`, what the client calls
+  itself. A client that registered itself chose the name, so show `client_id`
+  beside it.
+- `UserCapability` answers the resources a capability is narrowed to, and its
+  `request_ceiling` and `budget_ceiling`. A server older than this leaves both
+  ceilings unset, which says nothing of what limits the capability.
+
+## Unreleased — a bucket without a quota is answered, not `NotFound`
+
+- `GetQuota` for a bucket that never had a quota set answers a quota with no
+  caps, no `usage` and `resource_version` `"0"`, as it does for a tenant.
+  `NotFound` now means the bucket itself is not there. A client that read
+  `NotFound` as "no quota" checks for version `"0"` instead.
+
 ## release/v0.13.0 — a tenant without a quota is answered, not `NotFound`
 
 - `GetQuota` for a tenant that never had a quota set answers a quota with no
