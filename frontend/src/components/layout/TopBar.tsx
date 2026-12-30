@@ -105,7 +105,7 @@ export function TopBar({ onMenuToggle, menuButton }: TopBarProps) {
         <MagnifyingGlassIcon className="size-4 shrink-0" />
         {/* Below sm the trigger shrinks to its icon; the label stays as its
             accessible name. */}
-        <span className="truncate max-sm:sr-only">Search anything…</span>
+        <span className="truncate max-sm:sr-only">Search…</span>
         <kbd className="ml-auto hidden items-center gap-0.5 rounded border bg-background px-1.5 font-mono text-xs font-medium text-muted-foreground sm:inline-flex">
           ⌘K
         </kbd>

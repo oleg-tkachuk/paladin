@@ -745,7 +745,7 @@ function SidebarBody({
         {/* The running release, after Argo CD's: under who is signed in, at
           the foot of the navigation, rather than on every page. */}
         {!collapsed && (
-          <div className="mt-2 pl-1">
+          <div className="mt-2">
             <BuildVersion />
           </div>
         )}

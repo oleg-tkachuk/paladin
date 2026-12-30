@@ -12,7 +12,10 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => h.pathname }));
 vi.mock("@/context/AuthContext", () => ({
-  useAuth: () => ({ user: { roles: h.roles } }),
+  useAuth: () => ({ user: { roles: h.roles, tenantSlug: "acme" } }),
+}));
+vi.mock("@/context/ScopeContext", () => ({
+  useScope: () => ({ tenant: { displayName: "Acme Corp" } }),
 }));
 vi.mock("@/app/tenants/[id]/tenant-context", () => ({
   useTenantOptional: () => h.tenant,
@@ -37,9 +40,21 @@ describe("ScopeBadge", () => {
   it("does not claim every tenant to a tenant admin", () => {
     h.pathname = "/";
     h.roles = [ROLES.tenantAdmin];
-    const { container } = render(<ScopeBadge />);
-    expect(container).toBeEmptyDOMElement();
+    render(<ScopeBadge />);
+    expect(screen.queryByText("All tenants")).toBeNull();
+    // It says whose the dashboard is instead.
+    expect(screen.getByText("Acme Corp")).toBeInTheDocument();
   });
+
+  it.each(["/profile", "/applications", "/my-capabilities"])(
+    "says %s covers one account, to a platform admin too",
+    (path) => {
+      h.pathname = path;
+      render(<ScopeBadge />);
+      expect(screen.getByText("Your account")).toBeInTheDocument();
+      expect(screen.queryByText("All tenants")).toBeNull();
+    },
+  );
 
   it("names the tenant a workspace page acts on", () => {
     h.pathname = "/tenants/acme/collections";

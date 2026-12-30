@@ -2,6 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ArrowUpTrayIcon, CubeIcon } from "@heroicons/react/24/outline";
 
 import { Button } from "@/components/ui/button";
@@ -47,15 +48,15 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   showDefaultActions = false,
   showBreadcrumbs = true,
 }) => {
+  // The dashboard has no trail, and a row for the badge alone would push its
+  // answer down.
+  const atRoot = usePathname() === "/";
   return (
     <div className="space-y-4">
-      {showBreadcrumbs && (
+      {showBreadcrumbs && !atRoot && (
         <div className="flex items-center justify-between gap-3">
           <Breadcrumbs />
-          {/* ml-auto keeps the badge right where there are no crumbs (/). */}
-          <div className="ml-auto">
-            <ScopeBadge />
-          </div>
+          <ScopeBadge />
         </div>
       )}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -66,6 +67,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
                 {title}
               </h1>
               {titleAside}
+              {showBreadcrumbs && atRoot && <ScopeBadge />}
             </div>
           ) : (
             title
