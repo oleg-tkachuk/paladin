@@ -2,7 +2,7 @@
 
 import { KeyChord } from "@/components/ui/KeyChord";
 import { useResourceLinks } from "@/hooks/useResourceLinks";
-import { groupedLinks } from "@/lib/preferences/resourceLinks";
+import { groupedLinks, linkQualifier } from "@/lib/preferences/resourceLinks";
 import React, {
   useState,
   useEffect,
@@ -319,11 +319,20 @@ export function CommandPalette() {
   const { pinned, recent } = useResourceLinks();
   const linkNavs: SearchResult[] = useMemo(
     () =>
-      groupedLinks(pinned, recent).map(({ link, group }) => ({
+      groupedLinks(pinned, recent).map(({ link, group }, _, all) => ({
         id: `${group}-${link.href}`,
         type: "nav",
         title: link.label,
-        subtitle: `${group === "pinned" ? "Pinned" : "Recent"} · ${link.kind}`,
+        subtitle: [
+          group === "pinned" ? "Pinned" : "Recent",
+          link.kind,
+          linkQualifier(
+            link,
+            all.map((e) => e.link),
+          ),
+        ]
+          .filter(Boolean)
+          .join(" · "),
         icon: group === "pinned" ? StarIcon : ClockIcon,
         href: link.href,
         onSelect: () => router.push(link.href),
