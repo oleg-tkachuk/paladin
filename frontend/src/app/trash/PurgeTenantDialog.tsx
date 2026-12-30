@@ -32,7 +32,7 @@ import { useConfirmedRestore } from "./RestoreTenantDialog";
 function useBlockerNames(
   tenantId: string,
   blockers: readonly PurgeBlocker[],
-): Affected[] {
+): { lists: Affected[]; error: Error | null } {
   const count = (kind: PurgeBlockerKind) =>
     Number(blockers.find((b) => b.kind === kind)?.count ?? 0n);
   const collectionCount = count(PurgeBlockerKind.COLLECTIONS);
@@ -60,7 +60,10 @@ function useBlockerNames(
       total: bucketCount,
     },
   ];
-  return lists.filter((l) => l.items.length > 0);
+  return {
+    lists: lists.filter((l) => l.items.length > 0),
+    error: collections.error ?? buckets.error,
+  };
 }
 
 /**
@@ -122,10 +125,16 @@ export function PurgeTenantDialog({
             the trash. {blocked}
           </p>
         }
-        affected={names}
+        affected={names.lists}
         confirmDisabled={!restorable}
         confirmText={restorable ? "Restore tenant" : "Purge permanently"}
-      />
+      >
+        {names.error && (
+          <p role="status" className={T.hint}>
+            Their names could not be read: {errorMessage(names.error)}
+          </p>
+        )}
+      </ConfirmModal>
     );
   }
 

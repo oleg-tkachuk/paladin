@@ -6,8 +6,10 @@ import { useQuery } from "@tanstack/react-query";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { useNotification } from "@/components/ui/Notification";
 import type { Tenant } from "@/gen/paladin/admin/v1/types_pb";
+import { errorMessage } from "@/hooks/errorContract";
 import { useRetiredTenantSlugs } from "@/hooks/useRetiredTenantSlugs";
 import { tenantsQuery } from "@/lib/queries/tenants";
+import { T } from "@/lib/ui/typography";
 
 type RestoreTenant = (tenantId: string) => Promise<Tenant>;
 
@@ -79,6 +81,13 @@ export function RestoreTenantDialog({
       }
       confirmDisabled={holder !== undefined}
       confirmText="Restore tenant"
-    />
+    >
+      {active.error && (
+        <p role="status" className={T.hint}>
+          Whether another tenant has taken its slug could not be read:{" "}
+          {errorMessage(active.error)}
+        </p>
+      )}
+    </ConfirmModal>
   );
 }

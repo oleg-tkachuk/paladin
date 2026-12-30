@@ -358,6 +358,30 @@ describe("TrashPage", () => {
     });
   });
 
+  it("says when what it checks could not be read", async () => {
+    h.enforced = false;
+    h.listTenants.mockRejectedValue(new Error("unavailable"));
+    h.listBuckets.mockRejectedValue(new Error("denied"));
+    h.preview = {
+      isPending: false,
+      isError: false,
+      data: create(PreviewPurgeTenantResponseSchema, {
+        blockers: [{ kind: PurgeBlockerKind.BUCKETS, count: 1n }],
+      }),
+    };
+    render(<TrashPage />);
+    await screen.findByText("Older");
+    fireEvent.click(screen.getAllByRole("button", { name: "Restore" })[0]);
+    expect(
+      await screen.findByText(/its slug could not be read: unavailable/),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Purge smoke-old" }));
+    expect(
+      await screen.findByText(/names could not be read: denied/),
+    ).toBeInTheDocument();
+  });
+
   // Nothing to do but wait: a restore would not help.
   it("holds a purge that only waits for buckets being deleted", async () => {
     h.preview = {
