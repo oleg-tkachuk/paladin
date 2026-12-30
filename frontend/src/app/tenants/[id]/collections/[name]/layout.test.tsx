@@ -6,9 +6,6 @@ const h = vi.hoisted(() => ({ pathname: "" }));
 vi.mock("@/context/AuthContext", () => ({
   useAuth: () => ({ user: null }),
 }));
-vi.mock("@/context/ScopeContext", () => ({
-  useScope: () => ({ tenant: null }),
-}));
 vi.mock("next/navigation", () => ({
   notFound: vi.fn(),
   usePathname: () => h.pathname,

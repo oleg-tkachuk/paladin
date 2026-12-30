@@ -35,7 +35,6 @@ export const TENANT_SCOPE_PREFIX = "Tenant";
 export function ScopeBadge() {
   const pathname = usePathname();
   const scope = scopeFor(pathname);
-  const { tenant: acting } = useScope();
   const tenant = useTenantOptional();
   const { user } = useAuth();
 
@@ -50,10 +49,7 @@ export function ScopeBadge() {
   if (scope.kind === "platform") {
     if (!isPlatformAdmin(user?.roles ?? [])) {
       // The dashboard is every admin's, and covers only what they may read.
-      const own = acting?.displayName || user?.tenantSlug;
-      return pathname === DASHBOARD_PATH && own ? (
-        <TenantScope name={own} id={user?.tenantId} />
-      ) : null;
+      return pathname === DASHBOARD_PATH ? <OwnTenantScope /> : null;
     }
     return (
       <Badge variant="outline" className="gap-1" data-scope="platform">
@@ -64,6 +60,14 @@ export function ScopeBadge() {
   }
   const name = tenant?.displayName || tenant?.slug || scope.tenant;
   return <TenantScope name={name} id={tenant?.tenantId} />;
+}
+
+/** The tenant the session is signed in to. */
+function OwnTenantScope() {
+  const { tenant } = useScope();
+  const { user } = useAuth();
+  const name = tenant?.displayName || user?.tenantSlug;
+  return name ? <TenantScope name={name} id={user?.tenantId} /> : null;
 }
 
 function TenantScope({ name, id }: { name: string; id?: string }) {
