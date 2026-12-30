@@ -1,4 +1,9 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from "@tanstack/react-query";
 import { create } from "@bufbuild/protobuf";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -57,11 +62,17 @@ function Probe() {
   );
 }
 
-const renderProbe = () =>
+const renderProbe = (
+  client = new QueryClient(),
+  page: React.ReactNode = null,
+) =>
   render(
-    <AuthProvider>
-      <Probe />
-    </AuthProvider>,
+    <QueryClientProvider client={client}>
+      <AuthProvider>
+        <Probe />
+        {page}
+      </AuthProvider>
+    </QueryClientProvider>,
   );
 
 const click = (name: string) =>
@@ -161,6 +172,57 @@ describe("AuthProvider", () => {
     await act(async () => signalSessionEnded());
     expect(screen.getByText("status: unauthenticated")).toBeInTheDocument();
     expect(screen.getByText("user: none")).toBeInTheDocument();
+  });
+
+  // The queries' keys do not name the session, so an answer kept past it
+  // would show one tenant's records to the next.
+  describe("what a session read", () => {
+    const LEFT = ["left behind"];
+    const signedIn = async (page?: React.ReactNode) => {
+      session.refreshSession.mockResolvedValue(SIGNED_IN);
+      session.signIn.mockResolvedValue(undefined);
+      session.signOut.mockResolvedValue(undefined);
+      session.switchSessionTenant.mockResolvedValue(undefined);
+      whoAmI.mockResolvedValue(whoAmIAs("admin", "platform"));
+      const client = new QueryClient();
+      renderProbe(client, page);
+      await screen.findByText("status: authenticated");
+      client.setQueryData(LEFT, "platform's");
+      return client;
+    };
+
+    it.each(["sign out", "sign in", "switch"])(
+      "is dropped on %s",
+      async (how) => {
+        const client = await signedIn();
+        await click(how);
+        expect(client.getQueryData(LEFT)).toBeUndefined();
+      },
+    );
+
+    it("is dropped when the session ends elsewhere", async () => {
+      const client = await signedIn();
+      await act(async () => signalSessionEnded());
+      expect(client.getQueryData(LEFT)).toBeUndefined();
+    });
+
+    it("leaves the open page on a switch, a late answer included", async () => {
+      const answers: ((v: string) => void)[] = [];
+      function Page() {
+        const { data } = useQuery({
+          queryKey: ["page"],
+          queryFn: () => new Promise<string>((r) => answers.push(r)),
+        });
+        return <p>page: {data ?? "empty"}</p>;
+      }
+      await signedIn(<Page />);
+      await click("switch");
+      expect(answers).toHaveLength(2);
+      await act(async () => answers[0]("platform's"));
+      expect(screen.getByText("page: empty")).toBeInTheDocument();
+      await act(async () => answers[1]("acme's"));
+      expect(await screen.findByText("page: acme's")).toBeInTheDocument();
+    });
   });
 
   // The role could not check the session (503): the page keeps it, says so,
