@@ -22,7 +22,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { errorMessage } from "@/hooks/errorContract";
 import { useShareLinks, type ShareLinkScope } from "@/hooks/useShareLinks";
 import { formatTimestamp } from "@/lib/format/timestamp";
 
@@ -69,32 +68,30 @@ export function ShareLinksTable({
   /** Where a row's object links to; none leaves it plain text. */
   objectHref?: (objectName: string) => string | null;
 }) {
-  const { links, loading, error, refetch, revoke } = useShareLinks(scope);
+  const { links, loading, error, failure, refetch, revoke } =
+    useShareLinks(scope);
   const { showNotification } = useNotification();
   const [target, setTarget] = useState<ShareLink | null>(null);
 
   const handleRevoke = async () => {
     if (!target) return;
-    try {
-      await revoke(target.name);
-      showNotification({
-        type: "success",
-        title: "Link revoked",
-        message: "It stops working at once, downloads in progress included.",
-      });
-      setTarget(null);
-    } catch (err) {
-      showNotification({
-        type: "error",
-        title: "Revoke failed",
-        message: errorMessage(err, "Revoke failed"),
-      });
-    }
+    await revoke(target.name);
+    showNotification({
+      type: "success",
+      title: "Link revoked",
+      message: "It stops working at once, downloads in progress included.",
+    });
+    setTarget(null);
   };
 
   if (error) {
     return (
-      <ListLoadError what="Share links" reason={error} onRetry={refetch} />
+      <ListLoadError
+        what="Share links"
+        reason={error}
+        error={failure}
+        onRetry={refetch}
+      />
     );
   }
 

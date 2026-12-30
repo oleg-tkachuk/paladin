@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { ShareLinkState } from "@/gen/paladin/data/v1/share_link_service_pb";
@@ -99,6 +106,31 @@ describe("ShareLinksTable", () => {
     );
     await waitFor(() =>
       expect(h.revoke).toHaveBeenCalledWith({ name: ACTIVE.name }),
+    );
+  });
+
+  it("keeps the dialog open with the reason when the revoke is refused", async () => {
+    h.list.mockResolvedValue({ shareLinks: [ACTIVE] });
+    h.revoke.mockRejectedValue(new Error("denied by policy"));
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Revoke" }));
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.change(within(dialog).getByRole("textbox"), {
+      target: { value: "revoke" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Revoke" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "denied by policy",
+    );
+  });
+
+  it("says what to do about a list that may not be read", async () => {
+    h.list.mockRejectedValue(
+      new ConnectError("no such role", Code.PermissionDenied),
+    );
+    show();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "A platform admin can grant one that does.",
     );
   });
 });

@@ -314,6 +314,9 @@ describe("EventsPage optimistic changes", () => {
     expect(
       await screen.findByLabelText("Actions for subscription sub-1"),
     ).toBeInTheDocument();
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(
+      "denied by policy",
+    );
   });
 });
 

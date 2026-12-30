@@ -57,14 +57,14 @@ describe("LeaseCapabilityDialog", () => {
 
   it("says why nothing was leased", async () => {
     h.lease.mockRejectedValue(new Error("tenant budget exceeded"));
-    render(<LeaseCapabilityDialog id="cap-1" unit="EUR" onClose={vi.fn()} />);
+    const onClose = vi.fn();
+    render(<LeaseCapabilityDialog id="cap-1" unit="EUR" onClose={onClose} />);
     await userEvent.type(screen.getByLabelText("Requests"), "1");
     await userEvent.click(screen.getByRole("button", { name: "Lease" }));
-    await waitFor(() =>
-      expect(h.notify).toHaveBeenCalledWith(
-        expect.objectContaining({ type: "error", title: "Lease failed" }),
-      ),
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "tenant budget exceeded",
     );
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
 
@@ -86,12 +86,10 @@ describe("SettleLeaseDialog", () => {
 
   it("says why the lease was not settled", async () => {
     h.settleLease.mockRejectedValue(new Error("no lease"));
-    render(<SettleLeaseDialog id="cap-1" onClose={vi.fn()} />);
+    const onClose = vi.fn();
+    render(<SettleLeaseDialog id="cap-1" onClose={onClose} />);
     await userEvent.click(screen.getByRole("button", { name: "Settle lease" }));
-    await waitFor(() =>
-      expect(h.notify).toHaveBeenCalledWith(
-        expect.objectContaining({ type: "error", title: "Settle failed" }),
-      ),
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("no lease");
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

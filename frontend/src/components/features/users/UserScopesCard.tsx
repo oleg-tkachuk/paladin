@@ -86,14 +86,8 @@ export function UserScopesCard({
 
   async function revoke(scope: Pick<Scope, "type" | "value">) {
     const res = await revokeScopes(user.name, [scope]);
-    if (!res.ok) {
-      showNotification({
-        type: "error",
-        title: "Could not revoke the scope",
-        message: res.error ?? "",
-      });
-      return;
-    }
+    // Thrown for the dialog that asked, which stays open and says it.
+    if (!res.ok) throw new Error(res.error ?? "");
     showNotification({
       type: "success",
       title: "Scope revoked",
