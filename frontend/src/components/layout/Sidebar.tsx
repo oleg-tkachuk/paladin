@@ -192,11 +192,11 @@ const navigationGroups: Array<{
     title: "Management",
     items: [
       {
-        // Storage Backends — physical S3-compatible endpoints (AWS,
+        // Storage backends — physical S3-compatible endpoints (AWS,
         // R2, MinIO, SeaweedFS) registered with the platform. Buckets
         // FK into this table; tenants pick one of these as their
         // default binding at creation.
-        name: "Storage Backends",
+        name: "Storage backends",
         path: "/storage-backends",
         icon: ServerStackIcon,
       },

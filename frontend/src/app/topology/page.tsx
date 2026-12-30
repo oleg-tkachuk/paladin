@@ -6,7 +6,7 @@
 // lifecycle and its last probe, a bucket's from its provisioning, so a
 // failing backend shows which tenants stand behind it.
 //
-// Reads the lists the Storage Backends, Buckets and Tenants pages already
+// Reads the lists the Storage backends, Buckets and Tenants pages already
 // cache; there is no topology RPC to keep in step with them. A tenant opens
 // down to its collections on demand, reading that tenant's alone.
 

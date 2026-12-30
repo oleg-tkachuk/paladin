@@ -46,7 +46,7 @@ export function BackendStateConfirm({
   /** The backends the action changes; one, or those of a selection. */
   targets: readonly StorageBackend[];
   onClose: () => void;
-  /** Kept the same between renders, or a refusal's reason is dropped. */
+  /** Throws on a refusal, for the dialog to show. */
   onConfirm: () => Promise<void>;
 }) {
   const { verb, consequence } = QUESTION[action];

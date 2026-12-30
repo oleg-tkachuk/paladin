@@ -58,6 +58,8 @@ export interface ListError {
   /** The rows, plural: "Users". */
   what: string;
   reason: string;
+  /** The failure itself, where the caller has it: it says what to do next. */
+  error?: unknown;
   onRetry: () => void;
 }
 

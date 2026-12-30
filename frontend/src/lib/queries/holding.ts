@@ -4,7 +4,7 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { ObjectState } from "@/gen/paladin/data/v1/types_pb";
-import type { CollectionHolding } from "@/lib/collectionDeleteFailure";
+import type { CollectionHolding } from "@/lib/collectionHolding";
 import { objectClient } from "@/lib/connect/client";
 import { listAllCollections } from "@/lib/listAllCollections";
 import { COLLECTIONS_QUERY_KEY } from "@/lib/queries/collections";

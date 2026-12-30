@@ -152,7 +152,7 @@ describe("TenantCreateDialog", () => {
   });
 
   // Each of these used to answer a failed read with advice: "none is
-  // registered — open Storage Backends", "no bucket to bind to yet — open
+  // registered — open Storage backends", "no bucket to bind to yet — open
   // Buckets". The read failed; nothing needs registering.
   it("says the backend list failed rather than sending the operator to register one", () => {
     h.backends = [];

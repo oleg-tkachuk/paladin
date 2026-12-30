@@ -57,8 +57,7 @@ function DeleteBucket({
   const bound = holding.data ?? [];
   const held = bound.length > 0;
 
-  // A refusal is thrown on: ConfirmModal shows it beside the typed name, and
-  // keeps it only while this stays the same function.
+  // A refusal is thrown on: ConfirmModal shows it beside the typed name.
   const handleDelete = useCallback(async () => {
     await deleteBucket(
       target.backendId,

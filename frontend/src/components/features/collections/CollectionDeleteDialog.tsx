@@ -11,7 +11,7 @@ import { errorMessage } from "@/hooks/errorContract";
 import {
   collectionHolding,
   type CollectionHolding,
-} from "@/lib/collectionDeleteFailure";
+} from "@/lib/collectionHolding";
 import { formatCount } from "@/lib/format/locale";
 import { collectionTrashHref } from "@/lib/navigation/hrefs";
 import { collectionHoldingQuery } from "@/lib/queries/holding";
@@ -20,10 +20,7 @@ interface CollectionDeleteDialogProps {
   /** The collection to delete; the dialog is open while it is set. */
   target: Collection | null;
   onClose: () => void;
-  /**
-   * Makes the delete, throwing on a refusal so the dialog shows it. Kept the
-   * same between renders, or the reason is dropped.
-   */
+  /** Makes the delete, throwing on a refusal so the dialog shows it. */
   onConfirm: () => Promise<void>;
 }
 

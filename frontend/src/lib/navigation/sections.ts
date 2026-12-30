@@ -87,7 +87,7 @@ export function collectionPageOf(pathname: string): CollectionPage | null {
 
 /**
  * The sidebar section that owns a page. A bucket lives under its backend's
- * URL but is a Buckets page; a backend is a Storage Backends page; a tenant's
+ * URL but is a Buckets page; a backend is a Storage backends page; a tenant's
  * workspace belongs to Tenants. Anything else is owned by the section its
  * first segment names, or by none.
  */

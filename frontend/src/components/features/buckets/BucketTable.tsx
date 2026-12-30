@@ -332,7 +332,7 @@ function BucketRow({
     >
       {/* The bucket takes what the other columns leave, and its name wraps
           there: an id cut short could be another bucket's. */}
-      <TableCell className="w-full max-w-0">
+      <TableCell className="w-full @md:max-w-0">
         <div className="flex items-center gap-2">
           <Link
             href={bucketHref(b.backendId, b.bucketId)}

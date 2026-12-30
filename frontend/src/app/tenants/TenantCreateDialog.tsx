@@ -283,7 +283,7 @@ export function TenantCreateDialog({
         {!backendsFailed && backends.length === 0 ? (
           <Prerequisite
             href="/storage-backends"
-            action="Open Storage Backends"
+            action="Open Storage backends"
             onLeave={leave}
           >
             A tenant needs a storage backend, and none is registered.

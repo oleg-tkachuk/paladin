@@ -1,14 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { create } from "@bufbuild/protobuf";
 
 import { ErrorInfoSchema } from "@/gen/google/rpc/error_details_pb";
 import { PALADIN_ERROR_DOMAIN } from "@/hooks/errorContract";
 
-import {
-  collectionDeleteFailure,
-  collectionHolding,
-} from "./collectionDeleteFailure";
+import { collectionHolding } from "./collectionHolding";
 
 const NOT_EMPTY = "ERROR_REASON_COLLECTION_NOT_EMPTY";
 
@@ -56,37 +53,5 @@ describe("collectionHolding", () => {
         }),
       ),
     ).toBeNull();
-  });
-});
-
-describe("collectionDeleteFailure", () => {
-  const target = { tenantId: "acme", collection: "docs/2026" };
-
-  it("offers the trash when the trash holds the collection", () => {
-    const open = vi.fn();
-    const n = collectionDeleteFailure(
-      refused(NOT_EMPTY, { live_objects: "0", trashed_objects: "1" }),
-      target,
-      open,
-    );
-    expect(n.message).toMatch(/in its trash/);
-    n.action?.onClick();
-    expect(open).toHaveBeenCalledWith(
-      "/tenants/acme/collections/docs%2F2026/trash",
-    );
-  });
-
-  it("offers nothing when only live objects hold it, or nothing said what", () => {
-    const open = vi.fn();
-    expect(
-      collectionDeleteFailure(
-        refused(NOT_EMPTY, { live_objects: "2", trashed_objects: "0" }),
-        target,
-        open,
-      ).action,
-    ).toBeUndefined();
-    expect(
-      collectionDeleteFailure(new Error("network"), target, open).action,
-    ).toBeUndefined();
   });
 });

@@ -346,7 +346,7 @@ export default function CollectionsPage() {
                 </TableCell>
                 {/* The tenant and the bucket share what the other columns
                     leave and are cut there, so no width overflows the card. */}
-                <TableCell className="w-1/2 max-w-0">
+                <TableCell className="w-1/2 @md:max-w-0">
                   <TenantCell
                     tenantId={ok.tenantId}
                     tenant={tenantNames.get(ok.tenantId)}
@@ -359,7 +359,7 @@ export default function CollectionsPage() {
                 </TableCell>
                 <TableCell
                   className={cn(
-                    "hidden w-1/2 max-w-0 @md:table-cell",
+                    "hidden w-1/2 @md:table-cell @md:max-w-0",
                     SHOWN_IN_CARD,
                   )}
                 >

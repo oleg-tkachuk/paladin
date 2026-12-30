@@ -45,8 +45,7 @@ export function UndoTrashProvider({ children }: { children: React.ReactNode }) {
     [showNotification],
   );
 
-  // A refusal is thrown on, for the dialog to show; it keeps the reason only
-  // while this stays the same function.
+  // A refusal is thrown on, for the dialog to show.
   const restore = useCallback(async () => {
     if (!pending) return;
     await objectClient.restoreObject({

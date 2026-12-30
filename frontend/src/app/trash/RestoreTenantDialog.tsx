@@ -13,10 +13,7 @@ import { T } from "@/lib/ui/typography";
 
 type RestoreTenant = (tenantId: string) => Promise<Tenant>;
 
-/**
- * The restore a confirmation makes, the same function between renders. It
- * throws on a refusal, for the dialog to show.
- */
+/** The restore a confirmation makes. It throws on a refusal, for the dialog to show. */
 export function useConfirmedRestore(
   tenant: Tenant,
   restoreTenant: RestoreTenant,
