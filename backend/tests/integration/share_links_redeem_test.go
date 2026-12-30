@@ -30,7 +30,9 @@ import (
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
 	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
 	"go.uber.org/zap/zaptest"
+	"go.uber.org/zap/zaptest/observer"
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/oleg-tkachuk/limes"
@@ -124,11 +126,13 @@ type sharePlane struct {
 	tenant  uuid.UUID
 	object  string
 	body    []byte
+	cfg     config.Config
+	// logs is every line the plane logged, at every level.
+	logs *observer.ObservedLogs
 }
 
 func newSharePlane(t *testing.T, mutate func(*config.Config)) *sharePlane {
 	t.Helper()
-	ctx := context.Background()
 	h := pgharness.Setup(t)
 	endpoint := startShareS3(t)
 
@@ -152,13 +156,37 @@ func newSharePlane(t *testing.T, mutate func(*config.Config)) *sharePlane {
 	p.body = bytes.Repeat([]byte("s"), int(availableObjectSize))
 	putObject(t, cfg.Storage, p.tenant, p.body)
 
-	db, err := postgres.New(ctx, cfg.Datastores.Postgres, zap.NewNop())
+	p.cfg = cfg
+	p.token = mintData(t, cfg, wiringKeys(t, cfg), p.tenant)
+	p.serve(t)
+	return p
+}
+
+// replica is another API process over the same database and store.
+func (p *sharePlane) replica(t *testing.T) *sharePlane {
+	t.Helper()
+	other := *p
+	other.serve(t)
+	return &other
+}
+
+// serve builds an API process of the plane's config and points the plane at
+// it.
+func (p *sharePlane) serve(t *testing.T) {
+	t.Helper()
+	ctx := context.Background()
+	db, err := postgres.New(ctx, p.cfg.Datastores.Postgres, zap.NewNop())
 	if err != nil {
 		t.Fatalf("open db: %v", err)
 	}
 	t.Cleanup(db.Close)
 	// A logging server: a test that fails on an internal error shows its cause.
-	p.deps, err = app.BuildSharedDeps(ctx, cfg, db, zaptest.NewLogger(t), config.RoleAPI.Builds())
+	var kept zapcore.Core
+	kept, p.logs = observer.New(zapcore.DebugLevel)
+	log := zaptest.NewLogger(t, zaptest.WrapOptions(zap.WrapCore(func(c zapcore.Core) zapcore.Core {
+		return zapcore.NewTee(c, kept)
+	})))
+	p.deps, err = app.BuildSharedDeps(ctx, p.cfg, db, log, config.RoleAPI.Builds())
 	if err != nil {
 		t.Fatalf("BuildSharedDeps: %v", err)
 	}
@@ -169,11 +197,9 @@ func newSharePlane(t *testing.T, mutate func(*config.Config)) *sharePlane {
 	}
 	p.srv = httptest.NewServer(dataMux)
 	t.Cleanup(p.srv.Close)
-	p.token = mintData(t, cfg, wiringKeys(t, cfg), p.tenant)
 	client := connect.NewClient(connecthttp.NewTransport(http.DefaultClient, p.srv.URL))
 	p.links = paladindatav1connect.NewShareLinkServiceClient(client)
 	p.objects = paladindatav1connect.NewObjectServiceClient(client)
-	return p
 }
 
 // putObject stores body where the object's row says its bytes are.

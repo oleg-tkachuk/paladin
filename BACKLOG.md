@@ -390,23 +390,6 @@ the same commit. Treat this file like a runtime invariant.
   them first.
 - **Blockers:** none.
 
-### Share links: what the first cut leaves out
-
-- **Status:** Deferred.
-- **Reason:** ADR-0053 shipped behind `features.share_links` with a few
-  parts narrowed to what the code under it does today.
-- **Definition of Done:**
-  - Tests pin the acceptance criteria left unticked in
-    [specs/005](specs/005-share-links/spec.md#acceptance-criteria): revocation
-    seen with no wait on another replica, the 410 for an expired link,
-    orphaning on overwrite and delete, links kept through a storage migration,
-    a large download resumed with `Range` charging once, a capability expiring
-    without ending its links or being charged, a Cedar `forbid` and a missing
-    `share` op refusing creation, one audit row and one charge per redemption
-    with the secret in no log line, and ARCHITECTURE.md's storage calls naming
-    the share host.
-- **Blockers:** none.
-
 ### Policy replay: acceptance criteria without a test
 
 - **Status:** Deferred.
