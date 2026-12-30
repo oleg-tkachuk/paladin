@@ -49,11 +49,29 @@ export function actorKind(subject: string): ActorKind {
   return isUuid(subject) ? "user" : "token";
 }
 
-/** An audit action in words: "/paladin.admin.v1.BucketService/UpdateBucket" reads "Update bucket". */
+/** What an event's last step is called, where the step's own word is jargon. */
+const EVENT_STEP_WORDS: Record<string, string> = {
+  noop: "unchanged",
+  upsert: "saved",
+};
+const EVENT_STEP_SEPARATOR = ".";
+
+/**
+ * An audit action in words: "/paladin.admin.v1.BucketService/UpdateBucket"
+ * reads "Update bucket", and the event "iam.bootstrap_admin.reset" reads
+ * "Bootstrap admin reset" — its subject and what happened to it, since "Reset"
+ * alone does not say what was reset. The plane it came from is left out.
+ */
 export function plainAction(action: string): string {
-  const { name } = parseAuditAction(action);
-  // An event's last step is snake_case: "bootstrap_admin.reset" ends "reset".
-  return camelWords(name.replace(/_(\w)/g, (_, c: string) => c.toUpperCase()));
+  const { name, scope } = parseAuditAction(action);
+  if (!action.includes(EVENT_STEP_SEPARATOR) || action.startsWith("/")) {
+    return camelWords(name);
+  }
+  const subject = scope.split(EVENT_STEP_SEPARATOR).slice(1);
+  const words = [...subject, EVENT_STEP_WORDS[name] ?? name]
+    .join(" ")
+    .replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 export interface HistoryEntry {

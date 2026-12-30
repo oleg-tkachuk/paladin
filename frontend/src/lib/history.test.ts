@@ -34,13 +34,17 @@ describe("actorKind", () => {
 });
 
 describe("plainAction", () => {
-  it("says an RPC's method and an event's last step in words", () => {
+  it("says an RPC's method, and an event's subject with what happened to it", () => {
     expect(plainAction("/paladin.admin.v1.BucketService/UpdateBucket")).toBe(
       "Update bucket",
     );
-    expect(plainAction("iam.bootstrap_admin.password_reset")).toBe(
-      "Password reset",
+    expect(plainAction("iam.bootstrap_admin.reset")).toBe(
+      "Bootstrap admin reset",
     );
+    expect(plainAction("iam.bootstrap_backend.noop")).toBe(
+      "Bootstrap backend unchanged",
+    );
+    expect(plainAction("reset")).toBe("Reset");
   });
 });
 
