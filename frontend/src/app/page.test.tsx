@@ -36,6 +36,10 @@ const h = vi.hoisted(() => ({
   },
   health: {} as unknown,
   refreshShell: vi.fn(),
+  // One date for every render, as the shell's state gives: a new one each time
+  // makes the board report, and so render, for as long as a render takes a
+  // millisecond, and the test never ends.
+  lastUpdated: new Date("2026-01-01T00:00:00Z"),
   getHealth: vi.fn(),
   platformStats: vi.fn(),
   dispatcher: vi.fn(),
@@ -78,7 +82,7 @@ vi.mock("@/context/StatsContext", () => ({
 vi.mock("@/context/ShellContext", () => ({
   useShell: () => ({
     operations: h.operations,
-    lastUpdated: new Date(),
+    lastUpdated: h.lastUpdated,
     refresh: h.refreshShell,
   }),
 }));
