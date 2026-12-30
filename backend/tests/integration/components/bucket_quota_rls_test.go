@@ -54,13 +54,23 @@ func TestBucketQuota_SetReadChargeEnforceResetUnderRLS(t *testing.T) {
 	})
 	uploader := auth.WithPrincipal(ctx, &auth.Principal{TenantID: f.tenantID})
 
-	// One admission a day, so a single charged upload reaches the cap.
+	// Before anybody sets one: no caps, told from a bucket that is not there.
+	caps, err := h.GetBucketQuota(operator, backendID, bucketName)
+	if err != nil {
+		t.Fatalf("GetBucketQuota (never set): %v", err)
+	}
+	if want := (admindomain.Quota{BackendID: backendID, BucketName: bucketName}); *caps != want {
+		t.Errorf("never set = %+v, want %+v", *caps, want)
+	}
+	if _, err := h.GetBucketQuota(operator, backendID, bucketName+"-absent"); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("no such bucket: err = %v, want NotFound", err)
+	}
+
+	// One admission a day, so a single charged upload reaches the cap. Created
+	// at the version just answered.
 	const objectsPerDay = 1
-	set, err := h.SetQuota(operator, admindomain.Quota{
-		BackendID:        backendID,
-		BucketName:       bucketName,
-		MaxObjectsPerDay: new(int64(objectsPerDay)),
-	}, []string{quotah.CapMaxObjectsPerDay})
+	caps.MaxObjectsPerDay = new(int64(objectsPerDay))
+	set, err := h.SetQuota(operator, *caps, []string{quotah.CapMaxObjectsPerDay})
 	if err != nil {
 		t.Fatalf("SetQuota (bucket): %v", err)
 	}

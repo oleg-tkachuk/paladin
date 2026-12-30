@@ -135,6 +135,12 @@ func (r *QuotaRepoV2) TenantExists(ctx context.Context, tenantID uuid.UUID) (boo
 	return r.q.QuotaTenantExists(ctx, pgUUID(tenantID))
 }
 
+// BucketExists is whether backendID has a bucket bucketName, whoever owns it:
+// no row-level security covers buckets, so the caller authorizes the read.
+func (r *QuotaRepoV2) BucketExists(ctx context.Context, backendID, bucketName string) (bool, error) {
+	return r.q.QuotaBucketExists(ctx, backendID, bucketName)
+}
+
 func (r *QuotaRepoV2) GetBucket(ctx context.Context, backendID, bucketName string) (admindomain.Quota, error) {
 	return getBucketQuota(ctx, r.q, backendID, bucketName)
 }

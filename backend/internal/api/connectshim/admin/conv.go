@@ -395,8 +395,8 @@ func auditEntryToProto(e *admindomain.AuditEntry) *pb.AuditLogEntry {
 	}
 }
 
-// QuotaNoRowVersion is the resource_version of a tenant's quota that was never
-// set: the one SetQuota takes to create it.
+// QuotaNoRowVersion is the resource_version of a quota that was never set: the
+// one SetQuota takes to create it.
 const QuotaNoRowVersion = "0"
 
 // quotaToProto is q on the wire. A quota never set counts nothing, so it has no

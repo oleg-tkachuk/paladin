@@ -79,6 +79,14 @@ SELECT * FROM quotas WHERE tenant_id = $1;
 -- Tells a tenant without a quota from no tenant at all.
 SELECT EXISTS (SELECT 1 FROM tenants WHERE id = $1);
 
+-- name: QuotaBucketExists :one
+-- Tells a bucket without a quota from no bucket at all.
+SELECT EXISTS (
+    SELECT 1 FROM buckets b
+    JOIN storage_backends sb ON sb.id = b.backend_id
+    WHERE sb.name = sqlc.arg('backend')::text AND b.name = sqlc.arg('bucket')::text
+);
+
 -- name: GetBucketQuota :one
 SELECT sqlc.embed(bucket_quotas),
        sb.name AS backend_name,

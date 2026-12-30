@@ -33,8 +33,7 @@ func byName[G any, R proto.Message](get func(context.Context, *G) (R, error), bu
 	}
 }
 
-// setQuota is get for a quota somebody set; nothing for a tenant's that never
-// was, so the action that first sets one is recorded with no state before it.
+// setQuota is get for a quota somebody set; nothing for one that never was, so the action that first sets one is recorded with no state before it.
 func setQuota(get func(context.Context, *adminv1.GetQuotaRequest) (*adminv1.Quota, error)) func(context.Context, *adminv1.GetQuotaRequest) (*adminv1.Quota, error) {
 	return func(ctx context.Context, req *adminv1.GetQuotaRequest) (*adminv1.Quota, error) {
 		q, err := get(ctx, req)
