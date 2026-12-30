@@ -22,11 +22,14 @@ allowBuilds:
 #     line with `@5` so the already-patched 1.x consumers stay on 1.x.
 #   - sharp    < 0.35.5: GHSA-wq5f-xc86-pv6w.
 #   - source-map-js < 1.2.2: CVE-2026-93749.
+#   - minimatch 11.0.x < 11.0.25: CVE-2026-162207 (CPU exhaustion on a crafted
+#                        glob). Scoped with `@11`: the 3.x line is not affected.
 overrides:
   postcss: ^8.5.23
   sharp: ^0.35.5
   brace-expansion@5: ^5.0.8
   source-map-js: ^1.2.2
+  minimatch@11: ^11.0.25
 # pnpm 11 holds back any release younger than `minimumReleaseAge` as a
 # supply-chain cooling window, and `pnpm install --frozen-lockfile` refuses a
 # lockfile naming one. Set here rather than left to pnpm's default so
