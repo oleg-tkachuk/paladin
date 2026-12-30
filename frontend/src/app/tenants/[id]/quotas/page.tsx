@@ -39,6 +39,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { useNotification } from "@/components/ui/Notification";
 import { quotaClient } from "@/lib/connect/client";
 import {
+  QUOTA_NOT_SET_VERSION,
   fetchTenantQuota,
   tenantQuotaName,
   tenantQuotaQuery,
@@ -91,7 +92,6 @@ export default function TenantQuotasPage() {
     ...tenantQuotaQuery(tenant.tenantId),
     queryFn: async ({ signal }) => {
       try {
-        // No quota row yet is a normal "unlimited / create" state, not an error.
         return await fetchTenantQuota(quotaName, signal);
       } catch (err) {
         // An aborted query is not a failure the operator needs to see:
@@ -107,7 +107,8 @@ export default function TenantQuotasPage() {
     },
   });
   const quota = quotaQuery.data?.quota ?? null;
-  const notFound = quotaQuery.data?.notFound ?? false;
+  // Read, and none was ever set: a normal "unlimited / create" state.
+  const notSet = quotaQuery.data?.quota === null;
   const loading = quotaQuery.isFetching;
   const fetchQuota = () => quotaQuery.refetch();
 
@@ -165,7 +166,7 @@ export default function TenantQuotasPage() {
       // another operator's limits.
       await quotaClient.setQuota({
         name: quotaName,
-        resourceVersion: quota?.resourceVersion || "0",
+        resourceVersion: quota?.resourceVersion ?? QUOTA_NOT_SET_VERSION,
         updateMask: fieldMask(
           QuotaSchema,
           "maxTotalBytes",
@@ -233,7 +234,7 @@ export default function TenantQuotasPage() {
             reason={errorMessage(quotaQuery.error)}
             onRetry={() => void quotaQuery.refetch()}
           />
-        ) : notFound ? (
+        ) : notSet ? (
           <div className="flex items-start gap-3 text-sm">
             <ScaleIcon className="mt-0.5 size-5 text-muted-foreground" />
             <div>
@@ -364,7 +365,7 @@ export default function TenantQuotasPage() {
                 ) : (
                   <>
                     <CheckCircleIcon className="size-4" />
-                    {notFound ? "Create quota" : "Apply changes"}
+                    {notSet ? "Create quota" : "Apply changes"}
                   </>
                 )}
               </Button>

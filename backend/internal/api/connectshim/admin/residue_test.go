@@ -65,6 +65,19 @@ func TestQuotaNameByScope(t *testing.T) {
 	}
 }
 
+// A quota never set carries the version SetQuota creates it at, and no usage: a
+// zero would claim somebody counted.
+func TestQuotaToProto_NeverSet(t *testing.T) {
+	got := quotaToProto(&admindomain.Quota{TenantID: uuid.New()})
+	if got.GetResourceVersion() != QuotaNoRowVersion || got.Usage != nil || got.UpdatedAt != nil {
+		t.Errorf("never set = %v, want version %q and neither usage nor update time", got, QuotaNoRowVersion)
+	}
+	set := quotaToProto(&admindomain.Quota{QuotaID: uuid.New(), TenantID: uuid.New(), ResourceVersion: 3})
+	if set.GetResourceVersion() != "3" || set.Usage == nil {
+		t.Errorf("set = %v, want version 3 and its usage", set)
+	}
+}
+
 func TestResourceNameHelpers(t *testing.T) {
 	if _, err := backendIDFromName("storageBackends//x"); err == nil {
 		t.Error("a backend name with an empty first segment and a child was accepted")

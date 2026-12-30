@@ -148,3 +148,34 @@ func TestTenantQuota_StillUpsertsUnderRLS(t *testing.T) {
 		t.Errorf("max_object_count = %d, want %d", *got.MaxObjectCount, maxObjects)
 	}
 }
+
+// Through the runtime pool a tenant that never had a quota set is told from a
+// tenant that is not there, and its quota is created at the version answered.
+func TestTenantQuota_NeverSetIsToldFromNoTenantUnderRLS(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	admin := startPostgres(t)
+	f := seedFixture(t, ctx, admin)
+	pool := rlsPool(t, ctx, admin)
+	h := quotah.NewHandler(adapters.NewQuotaRepoV2(sqlc.New(pool), pool), quotaResetAllow{})
+	operator := auth.WithPrincipal(ctx, &auth.Principal{
+		Subject:  "operator",
+		TenantID: uuid.New(), // a platform admin from a tenant of its own
+		Roles:    []string{apiutil.RolePlatformAdmin},
+	})
+
+	got, err := h.GetTenantQuota(operator, f.tenantID)
+	if err != nil {
+		t.Fatalf("GetTenantQuota (never set): %v", err)
+	}
+	if want := (admindomain.Quota{TenantID: f.tenantID}); *got != want {
+		t.Errorf("never set = %+v, want %+v", *got, want)
+	}
+	if _, err := h.GetTenantQuota(operator, uuid.New()); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("no such tenant: err = %v, want NotFound", err)
+	}
+	got.MaxObjectCount = new(int64(1))
+	if _, err := h.SetQuota(operator, *got, []string{quotah.CapMaxObjectCount}); err != nil {
+		t.Errorf("SetQuota at the version answered: %v", err)
+	}
+}

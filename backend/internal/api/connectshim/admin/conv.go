@@ -395,6 +395,12 @@ func auditEntryToProto(e *admindomain.AuditEntry) *pb.AuditLogEntry {
 	}
 }
 
+// QuotaNoRowVersion is the resource_version of a tenant's quota that was never
+// set: the one SetQuota takes to create it.
+const QuotaNoRowVersion = "0"
+
+// quotaToProto is q on the wire. A quota never set counts nothing, so it has no
+// usage rather than a usage of zero.
 func quotaToProto(q *admindomain.Quota) *pb.Quota {
 	if q == nil {
 		return nil
@@ -406,23 +412,28 @@ func quotaToProto(q *admindomain.Quota) *pb.Quota {
 	case q.BackendID != "" && q.BucketName != "":
 		name = fmt.Sprintf("storageBackends/%s/buckets/%s/quota", q.BackendID, q.BucketName)
 	}
-	return &pb.Quota{
+	out := &pb.Quota{
 		Name:                name,
 		MaxTotalBytes:       q.MaxTotalBytes,
 		MaxObjectCount:      q.MaxObjectCount,
 		MaxBytesPerDay:      q.MaxBytesPerDay,
 		MaxObjectsPerDay:    q.MaxObjectsPerDay,
 		MaxShareLinksActive: q.MaxShareLinksActive,
-		Usage: &pb.QuotaUsage{
-			TotalBytes:   q.UsageTotalBytes,
-			ObjectCount:  q.UsageObjectCount,
-			BytesToday:   q.UsageBytesToday,
-			ObjectsToday: q.UsageObjectsToday,
-			LastResetAt:  convx.TsPtrProto(q.LastResetAt),
-		},
-		ResourceVersion: convx.ResourceVersion(q.ResourceVersion),
-		UpdatedAt:       convx.TsProto(q.UpdatedAt),
 	}
+	if q.QuotaID == uuid.Nil() {
+		out.ResourceVersion = QuotaNoRowVersion
+		return out
+	}
+	out.Usage = &pb.QuotaUsage{
+		TotalBytes:   q.UsageTotalBytes,
+		ObjectCount:  q.UsageObjectCount,
+		BytesToday:   q.UsageBytesToday,
+		ObjectsToday: q.UsageObjectsToday,
+		LastResetAt:  convx.TsPtrProto(q.LastResetAt),
+	}
+	out.ResourceVersion = convx.ResourceVersion(q.ResourceVersion)
+	out.UpdatedAt = convx.TsProto(q.UpdatedAt)
+	return out
 }
 
 func eventSubToProto(s *admindomain.EventSubscription) *pb.EventSubscription {

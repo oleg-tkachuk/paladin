@@ -43,7 +43,10 @@ describe("StorageMigrationCard", () => {
       objectsCopied: 0n,
     });
 
-    h.getQuota.mockResolvedValue({ usage: { objectCount: 1234n } });
+    h.getQuota.mockResolvedValue({
+      resourceVersion: "1",
+      usage: { objectCount: 1234n },
+    });
     render(
       <StorageMigrationCard
         tenantId="t-1"

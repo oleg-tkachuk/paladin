@@ -1096,16 +1096,8 @@ export async function seedQuota(opts: {
   const client = createClient(QuotaService, adminTransport());
   const name = `tenants/${opts.tenantId}/quota`;
 
-  let resourceVersion = "0";
-  try {
-    const current = await client.getQuota({ name });
-    resourceVersion = current.resourceVersion;
-  } catch (err) {
-    // NotFound is the expected shape for a tenant with no quota row — that is
-    // what "0" is for. Anything else is a real failure and must not be
-    // swallowed into a misleading create attempt.
-    if (!(err instanceof ConnectError) || err.code !== Code.NotFound) throw err;
-  }
+  // "0" for a tenant that never had one set.
+  const { resourceVersion } = await client.getQuota({ name });
 
   const res = await client.setQuota({
     name,

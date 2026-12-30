@@ -73,6 +73,7 @@ func TestQuotaStoreFailuresAreInternalAndLogged(t *testing.T) {
 		op     string
 	}{
 		{"get tenant", &fakeQuotaRepo{tenantErr: boom}, nil, getTenant, opGetTenantQuota},
+		{"get tenant: is it there", &fakeQuotaRepo{tenantErr: admindomain.ErrNotFound, existsErr: boom}, nil, getTenant, opGetTenantQuota},
 		{"get bucket", &fakeQuotaRepo{bucketErr: boom}, nil, getBucket, opGetBucketQuota},
 		{"set: read the stored caps", &fakeQuotaRepo{tenantErr: boom}, nil, setTenant, opSetQuota},
 		{"set: tenant upsert", &fakeQuotaRepo{upsertErr: boom}, nil, setTenant, opSetQuota},
@@ -109,7 +110,7 @@ func TestQuotaRefusalsKeepTheirCodeAndWarn(t *testing.T) {
 		call func(*Handler) error
 		want connect.Code
 	}{
-		{"get tenant: none", &fakeQuotaRepo{tenantErr: missing}, getTenant, connect.CodeNotFound},
+		{"get tenant: no such tenant", &fakeQuotaRepo{tenantErr: missing, noTenant: true}, getTenant, connect.CodeNotFound},
 		{"get bucket: none", &fakeQuotaRepo{bucketErr: missing}, getBucket, connect.CodeNotFound},
 		{"set: version moved", &fakeQuotaRepo{upsertErr: admindomain.ErrVersionMismatch}, setTenant, connect.CodeAborted},
 		{"set: no such tenant", &fakeQuotaRepo{upsertErr: missing}, setTenant, connect.CodeNotFound},

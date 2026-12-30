@@ -75,6 +75,10 @@ RETURNING resource_version;
 -- name: GetTenantQuota :one
 SELECT * FROM quotas WHERE tenant_id = $1;
 
+-- name: QuotaTenantExists :one
+-- Tells a tenant without a quota from no tenant at all.
+SELECT EXISTS (SELECT 1 FROM tenants WHERE id = $1);
+
 -- name: GetBucketQuota :one
 SELECT sqlc.embed(bucket_quotas),
        sb.name AS backend_name,

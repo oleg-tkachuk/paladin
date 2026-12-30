@@ -992,6 +992,8 @@ type Querier interface {
 	// the daily DROP PARTITION reclaims it — so the old expired-overwrite
 	// DO UPDATE is no longer needed.
 	PutIdempotencyKey(ctx context.Context, tenantID pgtype.UUID, method string, principal string, key string, holder pgtype.UUID, response []byte, responseSha []byte, requestHash []byte, expiresAt pgtype.Timestamptz) error
+	// Tells a tenant without a quota from no tenant at all.
+	QuotaTenantExists(ctx context.Context, id pgtype.UUID) (bool, error)
 	// Fails operations left RUNNING by a worker that went away.
 	//
 	// ClaimNext only ever selects PENDING, and there is no lease to expire, so a

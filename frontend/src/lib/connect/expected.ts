@@ -5,7 +5,7 @@ import {
 } from "@connectrpc/connect";
 
 // Some reads answer "nothing here yet" with NotFound — a capability or API
-// token never used, a tenant with no budget or quota row. The caller turns
+// token never used, a tenant with no budget. The caller turns
 // that into a state, so the transport must not report it as an RPC error.
 // The caller says so per call; NotFound from any other call is still logged.
 export const kNotFoundIsAnswer = createContextKey(false, {

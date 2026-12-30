@@ -8,6 +8,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/jackc/pgx/v5"
+	"go.uber.org/zap/zapcore"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/admindomain"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/apiutil"
@@ -60,7 +61,11 @@ type fakeQuotaRepo struct {
 	resetCtx context.Context
 	// bucketErr fails GetBucket and GetBucketTx; upsertErr fails both Tx
 	// upserts; readBackErr fails a GetTenant once a tenant upsert has run.
-	bucketErr   error
+	bucketErr error
+	// noTenant is a store without the tenant asked about; existsErr fails
+	// that question.
+	noTenant    bool
+	existsErr   error
 	upsertErr   error
 	readBackErr error
 }
@@ -79,6 +84,9 @@ func (f *fakeQuotaRepo) GetTenant(context.Context, uuid.UUID) (admindomain.Quota
 }
 func (f *fakeQuotaRepo) GetBucket(context.Context, string, string) (admindomain.Quota, error) {
 	return f.bucketQuota, f.bucketErr
+}
+func (f *fakeQuotaRepo) TenantExists(context.Context, uuid.UUID) (bool, error) {
+	return !f.noTenant && f.existsErr == nil, f.existsErr
 }
 func (f *fakeQuotaRepo) IncrementUsage(context.Context, uuid.UUID, int64, int64) error { return nil }
 func (f *fakeQuotaRepo) ResetDaily(ctx context.Context, _ uuid.UUID, _ time.Time) error {
@@ -171,11 +179,28 @@ func TestGetTenantQuota_PlatformAdminCrossTenant(t *testing.T) {
 
 func TestGetTenantQuota_NotFoundMapped(t *testing.T) {
 	caller := uuid.New()
-	repo := &fakeQuotaRepo{tenantErr: admindomain.ErrNotFound}
+	repo := &fakeQuotaRepo{tenantErr: admindomain.ErrNotFound, noTenant: true}
 	h := NewHandler(repo, allowAuthorizer{})
 	_, err := h.GetTenantQuota(ctxAs(caller, apiutil.RoleTenantAdmin), caller)
 	if codeOf(err) != connect.CodeNotFound {
 		t.Fatalf("code = %v, want NotFound", codeOf(err))
+	}
+}
+
+// A tenant that never had a quota set is a state, not a refused request: it is
+// answered with no caps at version 0, and nothing is logged above Debug.
+func TestGetTenantQuota_NeverSetIsNoCaps(t *testing.T) {
+	caller := uuid.New()
+	h, logs := observed(&fakeQuotaRepo{tenantErr: admindomain.ErrNotFound}, zapcore.InfoLevel)
+	got, err := h.GetTenantQuota(ctxAs(caller, apiutil.RoleTenantAdmin), caller)
+	if err != nil {
+		t.Fatalf("GetTenantQuota: %v", err)
+	}
+	if want := (admindomain.Quota{TenantID: caller}); *got != want {
+		t.Errorf("quota = %+v, want %+v", *got, want)
+	}
+	if lines := logs.All(); len(lines) != 0 {
+		t.Errorf("logged %v, want nothing", lines)
 	}
 }
 
