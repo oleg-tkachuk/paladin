@@ -7,7 +7,6 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
 
 import { useTenantOptional } from "@/app/tenants/[id]/tenant-context";
 
@@ -17,23 +16,8 @@ import {
   tenantPageHref,
   tenantTabState,
 } from "@/lib/navigation/tenantTabs";
+import { useCurrentInView } from "@/hooks/useCurrentInView";
 import { cn } from "@/lib/utils";
-
-/**
- * A row of tabs scrolled so the current one is in it: on a phone the row is
- * wider than the screen, and opened at its start it hid where the reader is.
- */
-function useCurrentInView(current: string) {
-  const row = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = row.current;
-    const tab = el?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (!el || !tab) return;
-    // The row alone moves; scrollIntoView would move the page as well.
-    el.scrollLeft = tab.offsetLeft - (el.clientWidth - tab.offsetWidth) / 2;
-  }, [current]);
-  return row;
-}
 
 const TAB_CLASS =
   "inline-flex shrink-0 items-center px-3 py-2 text-sm pointer-coarse:min-h-11 font-medium transition-colors";
@@ -46,8 +30,8 @@ export function TenantTabs({ tenantId }: { tenantId: string }) {
     scope.kind === "tenant" ? scope.tab : "",
   );
 
-  const groups = useCurrentInView(group.label);
-  const pages = useCurrentInView(page.slug);
+  const groups = useCurrentInView<HTMLDivElement>(group.label);
+  const pages = useCurrentInView<HTMLDivElement>(page.slug);
   // The sidebar has links of the same names that lead to every tenant's.
   const tenant = useTenantOptional();
   const name = tenant?.displayName || tenant?.slug || tenantId;

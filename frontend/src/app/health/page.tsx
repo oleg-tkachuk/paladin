@@ -3,7 +3,7 @@
 import { PAGE_NAME } from "@/lib/navigation/sections";
 import { RefreshButton } from "@/components/ui/RefreshButton";
 import { IconChip, IconTone } from "@/components/ui/IconChip";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   CheckCircleIcon,
@@ -22,6 +22,7 @@ import { useVisiblePolling } from "@/hooks/useVisiblePolling";
 import { LiveToggle } from "@/components/ui/LiveToggle";
 import { liveState } from "@/lib/live";
 
+import { useCurrentInView } from "@/hooks/useCurrentInView";
 import { cn } from "@/lib/utils";
 import { FOCUS_RING, STICKY_BELOW_TOPBAR_FROM_LG } from "@/lib/ui/states";
 import { textParam, useUrlState } from "@/hooks/useUrlState";
@@ -393,12 +394,9 @@ function RoleRail({
   selected: string;
   onSelect: (role: string) => void;
 }) {
-  // Below lg the rail scrolls across: bring the open role's entry into view,
-  // as one the address opens may start past the edge.
-  const current = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    current.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-  }, [selected]);
+  // Below lg the rail scrolls across, and the role the address opens may
+  // start past its edge.
+  const row = useCurrentInView<HTMLUListElement>(selected);
   const healthy = cards.filter((s) => s.status === "healthy").length;
   const entry = (s: Snapshot) => {
     const m = META[s.status];
@@ -406,7 +404,6 @@ function RoleRail({
     const isCurrent = s.role === selected;
     return (
       <button
-        ref={isCurrent ? current : undefined}
         type="button"
         onClick={() => onSelect(s.role)}
         aria-current={isCurrent ? "page" : undefined}
@@ -453,7 +450,10 @@ function RoleRail({
         </CardHeader>
         <Separator />
         <CardContent className="p-2">
-          <ul className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
+          <ul
+            ref={row}
+            className="relative flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0"
+          >
             {cards.map((s) => (
               <li key={s.role} className="shrink-0">
                 {entry(s)}
