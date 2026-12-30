@@ -62,6 +62,13 @@ export function NodeMenu({
   return (
     <div className={className}>
       <RowMenu label={`More for ${node.label}`}>
+        {node.href ? (
+          <DropdownMenuItem asChild>
+            <Link href={node.href}>
+              Open {KIND_NOUN[node.kind].one.toLowerCase()}
+            </Link>
+          </DropdownMenuItem>
+        ) : null}
         {toggle && onToggle ? (
           <DropdownMenuItem onSelect={() => onToggle(toggle.key)}>
             {toggle.label}

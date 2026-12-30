@@ -75,6 +75,7 @@ const CROWD: Graph = {
       id: `tenant:${i}`,
       kind: "tenant" as const,
       label: `team-${i}`,
+      href: `/t/${i}`,
       detail: "Shared layout",
     })),
   ],
@@ -121,6 +122,10 @@ describe("TopologyGraph groups", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "More for team-2" }),
     );
+    const items = (await screen.findAllByRole("menuitem")).map(
+      (m) => m.textContent,
+    );
+    expect(items).toEqual(["Open tenant", "Fold the 6 tenants"]);
     await userEvent.click(
       await screen.findByRole("menuitem", { name: "Fold the 6 tenants" }),
     );
