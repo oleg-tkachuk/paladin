@@ -61,11 +61,14 @@ describe("visibleNavigationGroups", () => {
   });
 
   // The operations page reads the admin plane, as the drawer does.
-  it("lists Operations under System, for the admin plane only", () => {
-    const system = visibleNavigationGroups([ROLES.platformAdmin]).find(
-      (g) => g.title === "System",
-    );
-    expect(system?.items.map((i) => i.path)).toContain(SECTION.operations);
+  // Where to look when something is wrong comes before what is managed.
+  it("lists health, operations and the audit log right under the dashboard", () => {
+    const [, monitoring] = visibleNavigationGroups([ROLES.platformAdmin]);
+    expect(monitoring.items.map((i) => i.path)).toEqual([
+      SECTION.health,
+      SECTION.operations,
+      SECTION.audit,
+    ]);
     expect(names([ROLES.tenantUser])).not.toContain("Operations");
   });
 

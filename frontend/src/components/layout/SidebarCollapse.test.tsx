@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { createRef } from "react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 // The pinned and recent resources are tested with their hook.
@@ -147,7 +148,24 @@ describe("Sidebar groups", () => {
     first.unmount();
     shown();
     expect(screen.getByRole("link", { name: "Tools" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Audit Logs" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Billing" })).toBeNull();
+  });
+
+  // Closing the phone's drawer left focus at the top of the page.
+  it("hands focus back to the menu button when the drawer closes", async () => {
+    const menuButton = createRef<HTMLButtonElement>();
+    const drawer = (isOpen: boolean) => (
+      <TooltipProvider>
+        <button ref={menuButton}>menu</button>
+        <Sidebar isOpen={isOpen} onClose={vi.fn()} menuButton={menuButton} />
+      </TooltipProvider>
+    );
+    const { rerender } = render(drawer(true));
+    expect(
+      screen.getByRole("navigation", { name: "Main" }),
+    ).toBeInTheDocument();
+    rerender(drawer(false));
+    await waitFor(() => expect(menuButton.current).toHaveFocus());
   });
 
   it("keeps the page on screen in a closed group", () => {

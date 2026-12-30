@@ -26,12 +26,17 @@ import { RealTimeStatus } from "@/components/features/RealTimeStatus";
 import { BackgroundOpsDrawer } from "@/components/BackgroundOpsDrawer";
 import { useAuth } from "@/context/AuthContext";
 import { TenantSwitcher } from "@/components/layout/TenantSwitcher";
+import { canUseAdminPlane } from "@/constants/roles";
 import { cn } from "@/lib/utils";
 import { FOCUS_RING } from "@/lib/ui/states";
 
 interface TopBarProps {
   onMenuToggle: () => void;
+  menuButton: React.RefObject<HTMLButtonElement | null>;
 }
+
+/** A finger's target; a pointer keeps the control's own size. */
+const TOUCH_SIZE = "pointer-coarse:size-11";
 
 function monogramFor(name: string): string {
   const trimmed = (name || "").trim();
@@ -47,7 +52,7 @@ function monogramFor(name: string): string {
   );
 }
 
-export function TopBar({ onMenuToggle }: TopBarProps) {
+export function TopBar({ onMenuToggle, menuButton }: TopBarProps) {
   const router = useRouter();
   const { user, logout } = useAuth();
 
@@ -76,11 +81,12 @@ export function TopBar({ onMenuToggle }: TopBarProps) {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 sm:gap-3 border-b border-border bg-background/80 px-4 backdrop-blur-xl sm:px-6">
+    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-1 sm:gap-3 border-b border-border bg-background/80 px-2 backdrop-blur-xl sm:px-6">
       <Button
         variant="ghost"
         size="icon"
-        className="lg:hidden"
+        ref={menuButton}
+        className={cn("lg:hidden", TOUCH_SIZE)}
         onClick={onMenuToggle}
         aria-label="Toggle navigation"
       >
@@ -92,7 +98,7 @@ export function TopBar({ onMenuToggle }: TopBarProps) {
         type="button"
         onClick={openCommand}
         className={cn(
-          "group inline-flex h-9 min-w-9 flex-1 max-w-md items-center gap-2 rounded-lg max-sm:flex-none max-sm:justify-center max-sm:px-0 border border-input bg-muted/40 px-3 text-left text-sm text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground",
+          "group inline-flex h-9 min-w-9 flex-1 max-w-md items-center gap-2 rounded-lg max-sm:flex-none max-sm:justify-center max-sm:px-0 pointer-coarse:h-11 pointer-coarse:min-w-11 border border-input bg-muted/40 px-3 text-left text-sm text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground",
           FOCUS_RING,
         )}
       >
@@ -105,12 +111,14 @@ export function TopBar({ onMenuToggle }: TopBarProps) {
         </kbd>
       </button>
 
-      <div className="ml-auto flex min-w-0 items-center gap-2 *:shrink-0 sm:gap-3">
+      <div className="ml-auto flex min-w-0 items-center gap-1 *:shrink-0 sm:gap-3">
         <PinToggle />
         <TenantSwitcher className="shrink!" />
         <Separator orientation="vertical" className="hidden h-6 sm:block" />
         <RealTimeStatus />
-        <BackgroundOpsDrawer />
+        {/* The list is the admin plane's; without it there is only a
+            refusal to show. */}
+        {canUseAdminPlane(user?.roles ?? []) && <BackgroundOpsDrawer />}
         <Separator orientation="vertical" className="hidden h-6 sm:block" />
         {/* Avatar → user menu. The avatar used to be a static fallback;
             now it's a dropdown trigger with a shortcut to /profile and
@@ -120,7 +128,11 @@ export function TopBar({ onMenuToggle }: TopBarProps) {
             <button
               type="button"
               aria-label="Open user menu"
-              className={cn("rounded-full", FOCUS_RING)}
+              className={cn(
+                "flex items-center justify-center rounded-full",
+                TOUCH_SIZE,
+                FOCUS_RING,
+              )}
             >
               <Avatar className="h-8 w-8">
                 <AvatarFallback className="bg-primary text-primary-foreground font-semibold text-xs">
