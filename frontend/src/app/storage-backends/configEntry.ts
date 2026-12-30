@@ -64,7 +64,7 @@ export function configEntry(b: Declared): string {
   return [
     "storage:",
     "  backends:",
-    `    ${b.backendId}:`,
+    `    ${quoted(b.backendId)}:`,
     kind && `      kind: ${kind}`,
     b.region && `      region: ${quoted(b.region)}`,
     `      endpoint: ${quoted(b.endpoint)}`,

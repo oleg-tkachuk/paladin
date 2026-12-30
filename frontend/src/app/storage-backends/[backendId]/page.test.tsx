@@ -124,7 +124,9 @@ describe("StorageBackendDetailPage configuration", () => {
     ];
     render(<StorageBackendDetailPage />);
     expect(screen.getByText("Not in server config")).toBeInTheDocument();
-    expect(screen.getByText(/mode: static_keys/)).toHaveTextContent("primary:");
+    expect(screen.getByText(/mode: static_keys/)).toHaveTextContent(
+      '"primary":',
+    );
     expect(
       screen.getByRole("button", { name: "Copy configuration entry" }),
     ).toBeInTheDocument();

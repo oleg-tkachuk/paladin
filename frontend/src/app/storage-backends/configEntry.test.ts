@@ -1,3 +1,4 @@
+import { load } from "js-yaml";
 import { describe, expect, it } from "vitest";
 
 import { StorageKind } from "@/gen/paladin/admin/v1/types_pb";
@@ -19,7 +20,7 @@ describe("configEntry", () => {
     expect(configEntry(BACKEND)).toBe(
       `storage:
   backends:
-    minio-dev:
+    "minio-dev":
       kind: s3-compatible
       region: "us-east-1"
       endpoint: "http://minio:9000"
@@ -30,6 +31,18 @@ describe("configEntry", () => {
         access_key_secret: { name: "minio-keys", key: access_key_id, namespace: "storage" }
         secret_key_secret: { name: "minio-keys", key: secret_access_key, namespace: "storage" }`,
     );
+  });
+
+  // An id is free text on the server, and this is pasted into its config.
+  it("keeps an id that holds YAML syntax one key", () => {
+    const backendId = "a: b\n  c";
+    const entry = load(configEntry({ ...BACKEND, backendId })) as {
+      storage: { backends: Record<string, { endpoint: string }> };
+    };
+    expect(Object.keys(entry)).toEqual(["storage"]);
+    expect(Object.keys(entry.storage)).toEqual(["backends"]);
+    expect(Object.keys(entry.storage.backends)).toEqual([backendId]);
+    expect(entry.storage.backends[backendId].endpoint).toBe(BACKEND.endpoint);
   });
 
   it("leaves out what the backend does not set", () => {
