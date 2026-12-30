@@ -33,7 +33,7 @@ const GUARDED: Record<string, string> = {
     "it is the confirmation",
   "components/features/buckets/BucketGrantsCard.tsx::revokeBucketGrant":
     "ConfirmModal",
-  "components/features/oauth/ConnectedApplications.tsx::revokeOAuthGrant":
+  "components/features/oauth/RevokeApplicationDialog.tsx::revokeOAuthGrant":
     "ConfirmModal",
   "components/features/mcp/MCPAuthorization.tsx::deleteOAuthClient":
     "ConfirmModal",
@@ -132,7 +132,7 @@ const UNTYPED: Record<string, string> = {
     "the copy itself is pasted, which is more than a typed name asks",
   "components/features/buckets/BucketGrantsCard.tsx::revokeBucketGrant":
     "a grant can be given again, the same as before",
-  "components/features/oauth/ConnectedApplications.tsx::revokeOAuthGrant":
+  "components/features/oauth/RevokeApplicationDialog.tsx::revokeOAuthGrant":
     "the user's own consent; the application asks for it again",
   "components/features/users/UserScopesCard.tsx::revokeScopes":
     "scopes can be granted again, the same as before",

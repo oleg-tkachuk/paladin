@@ -8,10 +8,17 @@ import {
   within,
 } from "@/test/utils";
 
-const h = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn() }));
+const h = vi.hoisted(() => ({
+  list: vi.fn(),
+  save: vi.fn(),
+  revoke: vi.fn(),
+}));
 vi.mock("@/lib/saveText", () => ({ saveText: h.save }));
+vi.mock("@/components/ui/Notification", () => ({
+  useNotification: () => ({ showNotification: vi.fn() }),
+}));
 vi.mock("@/lib/connect/client", () => ({
-  userClient: { listUserCapabilities: h.list },
+  userClient: { listUserCapabilities: h.list, revokeOAuthGrant: h.revoke },
 }));
 
 import { UserCapability_State } from "@/gen/paladin/iam/v1/user_service_pb";
@@ -34,9 +41,9 @@ const ACTIVE = {
   clientId: "claude-agent",
   grantId: "grant-1",
   audience: ["paladin-data"],
-  operations: ["read", "list"],
-  issuedAt: { seconds: 1_700_000_000n },
-  expiresAt: { seconds: 1_700_000_600n },
+  operations: ["get", "list"],
+  issuedAt: { seconds: 1_700_000_000n, nanos: 0 },
+  expiresAt: { seconds: 1_700_000_600n, nanos: 0 },
   state: UserCapability_State.ACTIVE,
   revocationReason: "",
 };
@@ -48,8 +55,11 @@ const REVOKED = {
   revocationReason: "an operator revoked the OAuth grant",
 };
 
-const row = (clientId: string) =>
-  screen.findByRole("row", { name: new RegExp(clientId) });
+/** An application's heading and the capabilities under it. */
+const row = async (clientId: string) =>
+  (
+    await screen.findByRole("rowheader", { name: new RegExp(clientId) })
+  ).closest("tbody") as HTMLElement;
 
 describe("UserCapabilities", () => {
   beforeEach(() => {
@@ -63,8 +73,8 @@ describe("UserCapabilities", () => {
     });
     render(<UserCapabilities userName={USER} own />);
     const r = await row(ACTIVE.clientId);
-    expect(within(r).getByText("read, list")).toBeInTheDocument();
-    expect(within(r).getByText("on paladin-data")).toBeInTheDocument();
+    expect(within(r).getByText("list")).toBeInTheDocument();
+    expect(within(r).getByText("on Objects")).toBeInTheDocument();
     expect(h.list).toHaveBeenCalledWith(
       {
         name: USER,
@@ -82,7 +92,9 @@ describe("UserCapabilities", () => {
     h.list.mockResolvedValue({ capabilities: [], page: { nextPageToken: "" } });
     render(<UserCapabilities userName={USER} own />);
     expect(await screen.findByText("No active capabilities.")).toBeVisible();
-    expect(screen.getByText(/exchanges its token/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/when an agent you connected starts working/),
+    ).toBeInTheDocument();
     // Ended ones were not asked for, so "none yet" would be a guess.
     fireEvent.click(screen.getByRole("button", { name: SHOW_ENDED_LABEL }));
     expect(await screen.findByText("No capabilities yet.")).toBeVisible();
@@ -173,6 +185,85 @@ describe("UserCapabilities", () => {
       name: "Open grant",
     });
     expect(link.getAttribute("href")).toBe(href);
+  });
+
+  it("groups them by application, counted, with the latest expiry", async () => {
+    const LATER = 1_700_009_000n;
+    h.list.mockResolvedValue({
+      capabilities: [
+        ACTIVE,
+        { ...ACTIVE, id: "other", clientId: "other-agent", grantId: "grant-2" },
+        ...["cap-4", "cap-5", "cap-6"].map((id) => ({
+          ...ACTIVE,
+          id,
+          expiresAt: { seconds: LATER, nanos: 0 },
+        })),
+      ],
+      page: { nextPageToken: "" },
+    });
+    render(<UserCapabilities userName={USER} own />);
+    const group = await row(ACTIVE.clientId);
+    const heading = within(group).getByRole("rowheader");
+    expect(heading).toHaveTextContent("4 capabilities, the last expiring");
+    expect(heading.querySelector("time")).toHaveAttribute(
+      "datetime",
+      new Date(Number(LATER) * 1000).toISOString(),
+    );
+    expect(within(group).getAllByText("on Objects")).toHaveLength(3);
+    fireEvent.click(within(group).getByRole("button", { name: "Show all 4" }));
+    expect(within(group).getAllByText("on Objects")).toHaveLength(4);
+    expect(
+      within(await row("other-agent")).getByRole("rowheader"),
+    ).toHaveTextContent("1 capability,");
+  });
+
+  it("marks what does more than read", async () => {
+    h.list.mockResolvedValue({
+      capabilities: [{ ...ACTIVE, operations: ["get", "delete"] }],
+      page: { nextPageToken: "" },
+    });
+    render(<UserCapabilities userName={USER} own />);
+    const group = await row(ACTIVE.clientId);
+    const variant = (op: string) =>
+      within(group).getByText(op).getAttribute("data-variant");
+    expect(variant("delete")).toBe("warning");
+    expect(variant("get")).toBe("outline");
+  });
+
+  it("revokes the application from its heading, once confirmed", async () => {
+    h.revoke.mockReset().mockResolvedValue({});
+    h.list.mockResolvedValue({
+      capabilities: [ACTIVE],
+      page: { nextPageToken: "" },
+    });
+    render(<UserCapabilities userName={USER} own />);
+    fireEvent.click(
+      within(await row(ACTIVE.clientId)).getByRole("button", {
+        name: `Revoke application ${ACTIVE.clientId}…`,
+      }),
+    );
+    const confirm = await screen.findByRole("alertdialog");
+    expect(h.revoke).not.toHaveBeenCalled();
+    fireEvent.click(within(confirm).getByRole("button", { name: "Revoke" }));
+    await waitFor(() =>
+      expect(h.revoke).toHaveBeenCalledWith({
+        name: USER,
+        grantId: ACTIVE.grantId,
+      }),
+    );
+  });
+
+  it("offers no revoke where nothing is active", async () => {
+    h.list.mockResolvedValue({
+      capabilities: [REVOKED],
+      page: { nextPageToken: "" },
+    });
+    render(<UserCapabilities userName={USER} own />);
+    expect(
+      within(await row(REVOKED.clientId)).queryByRole("button", {
+        name: /Revoke/,
+      }),
+    ).toBeNull();
   });
 
   it("narrows to the grant its link names, until told otherwise", async () => {
@@ -273,9 +364,9 @@ describe("UserCapabilities export", () => {
     });
     const [header, ...rows] = savedLines(h.save);
     expect(header).toBe(
-      '"Application","May","State","Issued","Expires","Grant"',
+      '"Application","Can do","State","Issued","Expires","Grant"',
     );
-    expect(rows[0]).toContain('"read, list on paladin-data"');
+    expect(rows[0]).toContain('"get, list on Objects"');
     expect(rows[1]).toContain(`: ${REVOKED.revocationReason}"`);
   });
 });

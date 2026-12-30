@@ -1,6 +1,7 @@
 "use client";
 
 import { PageHeader } from "@/components/layout/PageHeader";
+import { HelpTip } from "@/components/ui/HelpTip";
 import { ConnectedApplications } from "@/components/features/oauth/ConnectedApplications";
 import { useAuth } from "@/context/AuthContext";
 import { userResourceName } from "@/lib/userPath";
@@ -17,6 +18,7 @@ export default function ConnectedApplicationsPage() {
     <div className="space-y-4">
       <PageHeader
         title="Connected applications"
+        titleAside={<HelpTip topic="grant" />}
         description="Agents and tools you let act as you through OAuth, such as one connected to the MCP server. Revoking one ends its access."
         showDefaultActions={false}
       />
