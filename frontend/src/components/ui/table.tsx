@@ -35,6 +35,9 @@ const DENSITY_CLASS: Record<Density, string> = {
 export const SHOWN_IN_CARD = "@max-md:flex";
 
 const STACKED_CLASS = [
+  // As wide as its container, never as its longest value: the table is a
+  // block, and a value wraps or is cut inside its card.
+  "@max-md:block @max-md:max-w-full @max-md:[&_td]:max-w-full @max-md:[&_td]:min-w-0 @max-md:[&_td]:wrap-anywhere @max-md:[&_td>*]:min-w-0",
   "@max-md:[&_thead]:hidden",
   "@max-md:[&_tbody]:block @max-md:[&_tr]:block",
   "@max-md:[&_tbody_tr]:mb-2 @max-md:[&_tbody_tr]:rounded-lg @max-md:[&_tbody_tr]:border",

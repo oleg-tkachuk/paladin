@@ -75,7 +75,7 @@ function SortHeader<C extends string>({
       type="button"
       onClick={() => onSort(column)}
       className={cn(
-        "inline-flex items-center gap-1 transition-colors",
+        "inline-flex min-h-6 items-center gap-1 transition-colors pointer-coarse:min-h-11",
         HEAD_LABEL,
         active
           ? "text-foreground"

@@ -42,7 +42,10 @@ export function Segmented<V extends string>({
     <div
       role="group"
       aria-label={label}
-      className={cn(SEGMENT_TRACK, "inline-flex h-9 w-fit items-center")}
+      className={cn(
+        SEGMENT_TRACK,
+        "inline-flex h-9 w-fit items-center pointer-coarse:h-13",
+      )}
     >
       {options.map(({ icon: Icon, ...o }) => (
         <button

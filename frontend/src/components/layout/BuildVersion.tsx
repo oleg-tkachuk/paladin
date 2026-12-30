@@ -56,7 +56,7 @@ export function BuildVersion({ fallback = null }: BuildVersionProps) {
           href={HEALTH_PATH}
           aria-label={`Paladin ${label}${skew ? ", console built from a different commit" : ""}`}
           className={cn(
-            "flex min-w-0 items-center gap-1.5 rounded-sm font-mono text-xs text-muted-foreground transition-colors hover:text-foreground",
+            "flex min-h-6 min-w-0 items-center gap-1.5 rounded-sm font-mono text-xs text-muted-foreground transition-colors hover:text-foreground pointer-coarse:min-h-11",
             FOCUS_RING,
           )}
         >
