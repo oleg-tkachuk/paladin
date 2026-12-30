@@ -20,6 +20,30 @@ import { PRESSED } from "@/lib/ui/states";
 /** What the dialog says when the action failed and gave no reason. */
 export const CONFIRM_FAILED = "The action failed.";
 
+/** A confirm button's verb while its action runs. */
+const RUNNING_VERB: Readonly<Record<string, string>> = {
+  delete: "Deleting",
+  disable: "Disabling",
+  discard: "Discarding",
+  drain: "Draining",
+  move: "Moving",
+  purge: "Purging",
+  release: "Releasing",
+  remove: "Removing",
+  reset: "Resetting",
+  restore: "Restoring",
+  retry: "Retrying",
+  revoke: "Revoking",
+};
+const RUNNING_UNNAMED = "Working…";
+
+/** "Delete bucket" as it runs: "Deleting bucket…". */
+export function busyLabel(confirmText: string): string {
+  const [verb, ...rest] = confirmText.split(" ");
+  const running = RUNNING_VERB[verb.toLowerCase()];
+  return running ? `${[running, ...rest].join(" ")}…` : RUNNING_UNNAMED;
+}
+
 /** How many affected names are listed before the rest become a count. */
 const AFFECTED_SHOWN = 5;
 
@@ -56,6 +80,9 @@ interface ConfirmModalProps {
   children?: ReactNode;
   type?: "danger" | "warning";
   confirmText?: string;
+  // What the button says while the action runs; worked out from confirmText's
+  // verb when left out.
+  busyText?: string;
   // Holds the confirm button while the action's own input is not ready, such
   // as an empty field the action needs.
   confirmDisabled?: boolean;
@@ -92,6 +119,7 @@ export function ConfirmModal({
   children,
   type = "warning",
   confirmText = "Confirm",
+  busyText = busyLabel(confirmText),
   confirmDisabled = false,
   cancelText = "Cancel",
   loading = false,
@@ -102,25 +130,24 @@ export function ConfirmModal({
   // twice even when the caller passes no loading state of its own.
   const [running, setRunning] = useState(false);
   const busy = loading || running;
-  // Why the action failed, kept against the action it belongs to: the
-  // dialog stays open on a refusal and says it, where it used to sit there
-  // unchanged while the error went unhandled. A different action reopening
-  // the dialog does not inherit an old reason.
-  const [failure, setFailure] = useState<{
-    action: ConfirmModalProps["onConfirm"];
-    reason: string;
-  } | null>(null);
-  const reason = failure?.action === onConfirm ? failure.reason : null;
+  // Why the action failed: the dialog stays open on a refusal and says it.
+  const [reason, setReason] = useState<string | null>(null);
 
   // What the operator has typed, emptied whenever the dialog opens, closes or
   // names another target: a match typed for one bucket must not stand for
   // the next. Adjusted during render rather than in an effect, so no frame
-  // shows the old text holding the button enabled.
+  // shows the old text holding the button enabled. The reason goes with it:
+  // the next question does not inherit the last one's refusal.
   const [typed, setTyped] = useState("");
-  const [typedFor, setTypedFor] = useState({ isOpen, typeToConfirm });
-  if (typedFor.isOpen !== isOpen || typedFor.typeToConfirm !== typeToConfirm) {
-    setTypedFor({ isOpen, typeToConfirm });
+  const [asked, setAsked] = useState({ isOpen, title, typeToConfirm });
+  if (
+    asked.isOpen !== isOpen ||
+    asked.title !== title ||
+    asked.typeToConfirm !== typeToConfirm
+  ) {
+    setAsked({ isOpen, title, typeToConfirm });
     setTyped("");
+    setReason(null);
   }
   // Exact and case-sensitive, as the names are. Only the whitespace a paste
   // brings along at either end is let go, since no name begins or ends in it.
@@ -132,15 +159,12 @@ export function ConfirmModal({
 
   const handleConfirm = async () => {
     setRunning(true);
-    setFailure(null);
+    setReason(null);
     try {
       await onConfirm();
       onClose();
     } catch (err) {
-      setFailure({
-        action: onConfirm,
-        reason: errorMessage(err, CONFIRM_FAILED),
-      });
+      setReason(errorMessage(err, CONFIRM_FAILED));
     } finally {
       setRunning(false);
     }
@@ -283,7 +307,7 @@ export function ConfirmModal({
                   : "bg-warning text-warning-foreground hover:bg-warning/90",
               )}
             >
-              {busy ? "Processing..." : confirmText}
+              {busy ? busyText : confirmText}
             </button>
           </div>
         </div>

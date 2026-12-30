@@ -153,6 +153,32 @@ describe("layoutGraph", () => {
     expect(y.get("x")!).toBeLessThan(y.get("y")!);
   });
 
+  // Showing a tenant's collections must not move the tenant among the others.
+  it("keeps a column's order when one of its nodes gains leaves", () => {
+    const nodes: [NodeKind, string][] = [
+      ["bucket", "b"],
+      ["tenant", "1"],
+      ["tenant", "2"],
+      ["tenant", "3"],
+    ];
+    const edges: [string, string][] = [
+      ["b", "1"],
+      ["b", "2"],
+      ["b", "3"],
+    ];
+    const columns: NodeKind[] = ["bucket", "tenant", "collection"];
+    const order = (g: TopologyGraph) =>
+      layoutGraph(g)
+        .nodes.filter((p) => p.node.kind === "tenant")
+        .map((p) => p.node.id);
+    const opened = graph(
+      [...nodes, ["collection", "x"], ["collection", "y"]],
+      [...edges, ["3", "x"], ["3", "y"]],
+      columns,
+    );
+    expect(order(opened)).toEqual(order(graph(nodes, edges, columns)));
+  });
+
   it("lists nodes column by column, top to bottom, for tab order", () => {
     const l = layoutGraph(
       graph(

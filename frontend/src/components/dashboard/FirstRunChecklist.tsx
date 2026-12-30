@@ -10,9 +10,13 @@ import {
   RocketLaunchIcon,
 } from "@heroicons/react/24/outline";
 
+import { toast } from "sonner";
+
+import { MAIN_ID } from "@/components/layout/SkipToContent";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { useAuth } from "@/context/AuthContext";
+import { errorMessage } from "@/hooks/errorContract";
 import { useFirstRunShown } from "@/hooks/useFirstRunShown";
 import { firstRunPending, firstRunSteps } from "@/lib/firstRun";
 import { LINK_TARGET } from "@/lib/ui/links";
@@ -30,6 +34,26 @@ export function FirstRunChecklist() {
   if (!data || !shown) return null;
   const steps = firstRunSteps(data, user?.tenantSlug || user?.tenantId || null);
   if (!firstRunPending(steps)) return null;
+  const hide = async () => {
+    // The button goes with the card: the keyboard goes on from the page.
+    document.getElementById(MAIN_ID)?.focus();
+    try {
+      await setShown(false);
+      toast("Getting started is hidden", {
+        action: { label: "Undo", onClick: () => void show() },
+      });
+    } catch (err) {
+      toast.error("The list could not be hidden", {
+        description: errorMessage(err),
+      });
+    }
+  };
+  const show = () =>
+    setShown(true).catch((err: unknown) =>
+      toast.error("The list could not be brought back", {
+        description: errorMessage(err),
+      }),
+    );
   const done = steps.filter((s) => s.done).length;
   return (
     <Card data-testid="first-run">
@@ -42,7 +66,7 @@ export function FirstRunChecklist() {
             variant="ghost"
             size="sm"
             title="Hide the list; your profile brings it back"
-            onClick={() => void setShown(false).catch(() => undefined)}
+            onClick={() => void hide()}
           >
             Hide
           </Button>

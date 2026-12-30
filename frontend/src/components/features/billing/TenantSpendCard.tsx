@@ -6,6 +6,8 @@ import { BuildingOffice2Icon } from "@heroicons/react/24/outline";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Count } from "@/components/ui/Count";
+import { ExportCsvButton } from "@/components/ui/ExportCsvButton";
+import { HelpTip } from "@/components/ui/HelpTip";
 import { ListLoadError } from "@/components/ui/ListLoadError";
 import { Skeleton } from "@/components/ui/Skeleton";
 import {
@@ -20,10 +22,11 @@ import { errorMessage } from "@/hooks/errorContract";
 import type { Money } from "@/gen/google/type/money_pb";
 import { formatMoney } from "@/lib/format/money";
 import { tenantSpendQuery, type BillingPeriod } from "@/lib/queries/billing";
+import type { CsvExport } from "@/lib/table/csv";
 import { T } from "@/lib/ui/typography";
 import { cn } from "@/lib/utils";
 
-import { spendShare, type PlatformTotals } from "./platformSpend";
+import { spendCsv, spendShare, type PlatformTotals } from "./platformSpend";
 import { refundedNote } from "./refunds";
 import { tenantLabel } from "./tenantLabel";
 
@@ -51,16 +54,20 @@ export function TenantSpendCard({
 }) {
   const query = useQuery(tenantSpendQuery(period));
   const tenants = query.data?.tenants;
+  const csv: CsvExport = spendCsv(
+    tenants ?? [],
+    query.data?.truncated ?? false,
+  );
   return (
     <Card className="@container">
-      <CardHeader>
-        <CardTitle
-          level={3}
-          className={T.cardTitleProse}
-          icon={BuildingOffice2Icon}
-        >
+      <CardHeader className="flex flex-wrap items-center justify-between gap-3">
+        <CardTitle className={T.cardTitleProse} icon={BuildingOffice2Icon}>
           Tenants by spend
         </CardTitle>
+        <div className="flex items-center gap-2">
+          <HelpTip topic="charge" />
+          <ExportCsvButton csv={csv} />
+        </div>
       </CardHeader>
       <CardContent className="space-y-3">
         {query.error ? (
@@ -100,25 +107,27 @@ export function TenantSpendCard({
                     {/* A phone's card is a flex row, where max-w-0 would
                         leave no name. */}
                     <TableCell className="w-full @md:max-w-0">
-                      <Link
-                        href={hrefOf(t.slug || t.tenantId)}
-                        className="block truncate text-primary hover:underline"
-                        title={tenantLabel(t)}
-                      >
-                        {tenantLabel(t)}
-                      </Link>
-                      {/* The slug the tenant's pages are addressed by, when
-                          the name is not it already. */}
-                      {t.slug && t.displayName && t.slug !== t.displayName ? (
-                        <span
-                          className={cn(
-                            T.codeSmall,
-                            "block truncate text-muted-foreground",
-                          )}
+                      <div className="min-w-0 text-right @md:text-left">
+                        <Link
+                          href={hrefOf(t.slug || t.tenantId)}
+                          className="block truncate text-primary hover:underline"
+                          title={tenantLabel(t)}
                         >
-                          {t.slug}
-                        </span>
-                      ) : null}
+                          {tenantLabel(t)}
+                        </Link>
+                        {/* The slug the tenant's pages are addressed by, when
+                          the name is not it already. */}
+                        {t.slug && t.displayName && t.slug !== t.displayName ? (
+                          <span
+                            className={cn(
+                              T.codeSmall,
+                              "block truncate text-muted-foreground",
+                            )}
+                          >
+                            {t.slug}
+                          </span>
+                        ) : null}
+                      </div>
                     </TableCell>
                     {totals ? (
                       <TableCell className="hidden @md:table-cell">
@@ -126,8 +135,10 @@ export function TenantSpendCard({
                       </TableCell>
                     ) : null}
                     <TableCell numeric>
-                      {formatMoney(t.spent, { fractionDigits: SPEND_DIGITS })}
-                      <RefundedNote refunded={t.refunded} />
+                      <div>
+                        {formatMoney(t.spent, { fractionDigits: SPEND_DIGITS })}
+                        <RefundedNote refunded={t.refunded} />
+                      </div>
                     </TableCell>
                     <TableCell numeric className="font-mono text-sm">
                       <Count value={t.chargeCount} />

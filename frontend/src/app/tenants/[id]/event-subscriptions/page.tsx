@@ -297,8 +297,7 @@ export default function EventsPage() {
         setDeleteTarget(null);
         return;
       }
-      const msg = errorMessage(err, "Delete failed");
-      showNotification({ type: "error", title: "Delete failed", message: msg });
+      throw err;
     } finally {
       setDeleting(false);
     }
@@ -354,6 +353,7 @@ export default function EventsPage() {
                   <ListLoadError
                     what="Event subscriptions"
                     reason={errorMessage(listQuery.error)}
+                    error={listQuery.error}
                     onRetry={() => void listQuery.refetch()}
                   />
                 </TableCell>

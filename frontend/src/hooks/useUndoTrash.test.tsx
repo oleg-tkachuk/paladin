@@ -77,14 +77,11 @@ describe("useUndoTrash", () => {
     await user.click(screen.getByText("trash"));
     h.showNotification.mock.calls[0][0].action.onClick();
     await user.click(await screen.findByRole("button", { name: "Restore" }));
-    await waitFor(() =>
-      expect(h.showNotification).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          type: "error",
-          message: "the object changed",
-        }),
-      ),
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "the object changed",
     );
+    // Only the toast that offered the undo.
+    expect(h.showNotification).toHaveBeenCalledOnce();
   });
 
   it("says only that it is trashed outside the shell", async () => {

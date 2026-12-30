@@ -28,6 +28,7 @@ import { invalidatePolicyVersions } from "@/lib/queries/policyVersions";
 import { PolicyHistory } from "@/components/features/policy/PolicyHistory";
 import type { PolicyDiagnostic } from "@/gen/paladin/admin/v1/policy_service_pb";
 import { cn } from "@/lib/utils";
+import { policyEditorHref } from "@/lib/policyTarget";
 import { validateNotice } from "@/lib/policyValidation";
 
 import { useBucket } from "../bucket-context";
@@ -104,7 +105,7 @@ export default function BucketPolicyPage() {
         <CardTitle className="text-sm font-semibold" icon={ShieldCheckIcon}>
           Cedar policy{" "}
           <Link
-            href="/policies"
+            href={policyEditorHref(bucket.name)}
             className="ml-2 text-xs font-normal text-muted-foreground hover:text-primary hover:underline"
           >
             open in editor →

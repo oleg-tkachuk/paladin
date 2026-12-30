@@ -6,13 +6,15 @@ import { usePageAction } from "@/context/ActionsContext";
 import { CREATE_ACTION } from "@/lib/paletteActions";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { emptyReason } from "@/lib/emptyState";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import {
   ArchiveBoxIcon,
   ClockIcon,
   PlusIcon,
+  ShareIcon,
   TrashIcon,
 } from "@heroicons/react/24/outline";
 
@@ -36,16 +38,19 @@ import { useRefetchWhile } from "@/hooks/useRefetchWhile";
 import { BucketDeleteDialog } from "@/components/features/buckets/BucketDeleteDialog";
 import {
   BucketTable,
-  BUCKET_FACETS,
   bucketColumns,
   tenantLabelMap,
-  BUCKET_SORT_COLUMNS,
+  PLATFORM_BUCKET_SORT_COLUMNS,
+  platformBucketFacets,
+  tenantLabel,
   type BucketSortColumn,
 } from "@/components/features/buckets/BucketTable";
 import { useTableFacets } from "@/hooks/useTableFacets";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { sortRows } from "@/lib/table/view";
 import { useTablePage } from "@/hooks/useTablePage";
 import { TablePagination } from "@/components/ui/TablePagination";
-import { bucketHref } from "@/lib/navigation/hrefs";
+import { bucketGrantsHref, bucketHref } from "@/lib/navigation/hrefs";
 import { TableScope } from "@/components/ui/TableScope";
 import { exportColumns } from "@/lib/table/columns";
 import { csvExport } from "@/lib/table/csv";
@@ -60,12 +65,14 @@ const LIFECYCLE_TAB = "lifecycle";
 export default function BucketsPage() {
   // The search is server-side: see below.
   const [search, setSearch] = useTableQuery(PAGE_TABLE);
-  // Trails `search` by 300ms so a read does not fire per keystroke.
-  const [debouncedSearch, setDebouncedSearch] = useState(search);
+  // Trails `search`, so a read does not fire per keystroke.
+  const debouncedSearch = useDebouncedValue(search);
+  const router = useRouter();
   const {
     buckets,
     loading,
     error: listError,
+    failure,
     refetch,
     createBucket,
     deleteBucket,
@@ -98,14 +105,9 @@ export default function BucketsPage() {
     {
       url: PAGE_TABLE,
       tableId: TABLE_ID,
-      columns: BUCKET_SORT_COLUMNS,
+      columns: PLATFORM_BUCKET_SORT_COLUMNS,
     },
   );
-
-  useEffect(() => {
-    const t = setTimeout(() => setDebouncedSearch(search), 300);
-    return () => clearTimeout(t);
-  }, [search]);
 
   // ─── create ───────────────────────────────────────────────────────────────
   const [createOpen, setCreateOpen] = useState(false);
@@ -134,20 +136,22 @@ export default function BucketsPage() {
   // be dead code that quietly disagreed with the API the day the two
   // definitions of "matches" drifted apart.
   const tenantNames = useMemo(() => tenantLabelMap(tenants), [tenants]);
-  const facets = useTableFacets(buckets, BUCKET_FACETS, PAGE_TABLE, TABLE_ID);
+  const facetDefs = useMemo(
+    () => platformBucketFacets(tenantNames),
+    [tenantNames],
+  );
+  const facets = useTableFacets(buckets, facetDefs, PAGE_TABLE, TABLE_ID);
 
-  const filtered = useMemo(() => {
-    let list = facets.rows;
-    if (sort.column && sort.direction) {
-      const dir = sort.direction === "asc" ? 1 : -1;
-      list = [...list].sort((a, b) => {
-        const va = sort.column === "backend" ? a.backendId : a.bucketId;
-        const vb = sort.column === "backend" ? b.backendId : b.bucketId;
-        return va < vb ? -dir : va > vb ? dir : 0;
-      });
-    }
-    return list;
-  }, [facets.rows, sort]);
+  const filtered = useMemo(
+    () =>
+      sortRows<Bucket, BucketSortColumn>(facets.rows, sort, {
+        backend: (b) => b.backendId,
+        name: (b) => b.bucketId,
+        // As the row names it, so the order is the one on screen.
+        owner: (b) => tenantLabel(tenantNames, b.ownerTenantId),
+      }),
+    [facets.rows, sort, tenantNames],
+  );
 
   const hasFilters = search.trim() !== "" || facets.active > 0;
   const paged = useTablePage(filtered, {
@@ -203,9 +207,11 @@ export default function BucketsPage() {
           tenants={tenantNames}
           loading={loading}
           error={listError}
+          failure={failure}
           onRetry={() => void refetch()}
           sort={sort}
           onSort={handleSort}
+          sortsByOwner
           empty={
             <EmptyState
               icon={ArchiveBoxIcon}
@@ -233,6 +239,18 @@ export default function BucketsPage() {
           rowActions={(b) => (
             <RowMenu label={`Actions for ${b.bucketId}`}>
               <DropdownMenuItem asChild>
+                <Link href={bucketHref(b.backendId, b.bucketId)}>
+                  <ArchiveBoxIcon className="size-4" />
+                  Open bucket
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href={bucketGrantsHref(b.backendId, b.bucketId)}>
+                  <ShareIcon className="size-4" />
+                  Share with a tenant
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
                 <Link href={bucketHref(b.backendId, b.bucketId, LIFECYCLE_TAB)}>
                   <ClockIcon className="size-4" />
                   Lifecycle rules
@@ -243,7 +261,7 @@ export default function BucketsPage() {
                 onSelect={() => setDeleteTarget(b)}
               >
                 <TrashIcon className="size-4" />
-                Delete bucket
+                Delete bucket…
               </DropdownMenuItem>
             </RowMenu>
           )}
@@ -259,6 +277,9 @@ export default function BucketsPage() {
           tenants={tenants}
           tenantsFailed={failedRead(tenantsError, refetchTenants)}
           createBucket={createBucket}
+          onOpenBucket={(backendId, bucketId) =>
+            router.push(bucketHref(backendId, bucketId))
+          }
         />
 
         <BucketDeleteDialog

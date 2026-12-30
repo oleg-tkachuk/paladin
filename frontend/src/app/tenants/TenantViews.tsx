@@ -24,6 +24,7 @@ import { parseBucketName, tenantHref } from "@/lib/navigation/hrefs";
 import { noticeFromLabels } from "@/lib/notice";
 import { isDedicatedLayout } from "@/lib/storageLayout";
 import { tenantLimitState, type TenantLimitSignals } from "@/lib/tenant/limits";
+import { LINK_TARGET } from "@/lib/ui/links";
 import { T } from "@/lib/ui/typography";
 import { cn } from "@/lib/utils";
 
@@ -58,6 +59,22 @@ export function TenantTiles({
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Stands for a default bucket a tenant lacks, and leads to where it is set. */
+export function BucketNotSet({ tenant }: { tenant: string }) {
+  return (
+    <Link
+      href={`${tenantHref(tenant)}/default-binding`}
+      title="It cannot provision a collection until it has one"
+      className={cn(
+        LINK_TARGET,
+        "font-sans text-xs text-warning hover:underline",
+      )}
+    >
+      Not set
+    </Link>
   );
 }
 
@@ -109,7 +126,7 @@ function TenantTile({
           <div className="min-w-0">
             <dt className={T.hint}>Bucket</dt>
             <dd className={cn(T.codeSmall, "truncate")} title={t.defaultBucket}>
-              {bucket?.bucketId ?? "—"}
+              {bucket ? bucket.bucketId : <BucketNotSet tenant={handle} />}
             </dd>
           </div>
           <div>

@@ -1,5 +1,6 @@
 import React from "react";
 
+import { useFormEntered } from "@/components/ui/form-dialog";
 import { cn } from "@/lib/utils";
 
 // Presentational form building blocks for the capabilities page (the Issue
@@ -15,6 +16,7 @@ export function ToggleRow({
   selected: Set<string>;
   onToggle: (value: string) => void;
 }) {
+  const entered = useFormEntered();
   return (
     <div className="flex flex-wrap gap-1.5">
       {options.map((opt) => {
@@ -23,7 +25,10 @@ export function ToggleRow({
           <button
             key={opt}
             type="button"
-            onClick={() => onToggle(opt)}
+            onClick={() => {
+              entered();
+              onToggle(opt);
+            }}
             aria-pressed={active}
             className={cn(
               "rounded-md border px-2.5 py-1 font-mono text-xs transition-colors",

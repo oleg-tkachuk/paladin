@@ -32,6 +32,31 @@ const h = vi.hoisted(() => ({
   // mirrors its caller instead of the hook it stands for cannot catch a field
   // the caller forgot, which is exactly what happened here.
   error: null as string | null,
+  buckets: [] as unknown[],
+  bucketsFetched: true,
+  bucketsError: null as string | null,
+  bucketReads: [] as unknown[],
+  tenants: [] as unknown[],
+  push: vi.fn(),
+  testBackend: vi.fn(),
+}));
+
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useRouter: () => ({ push: h.push }),
+}));
+vi.mock("@/hooks/useBuckets", () => ({
+  useBuckets: (read: unknown) => {
+    h.bucketReads.push(read);
+    return {
+      buckets: h.buckets,
+      fetched: h.bucketsFetched,
+      error: h.bucketsError,
+    };
+  },
+}));
+vi.mock("@/hooks/useTenants", () => ({
+  useTenants: () => ({ tenants: h.tenants }),
 }));
 
 vi.mock("@/hooks/useBackends", () => ({
@@ -45,6 +70,7 @@ vi.mock("@/hooks/useBackends", () => ({
       error: h.error,
       refetch: h.fetchBackends,
       createBackend: h.createBackend,
+      testBackend: h.testBackend,
       setBackendEnabled: h.setBackendEnabled,
       setBackendReadOnly: h.setBackendReadOnly,
       setBackendMaintenance: h.setBackendMaintenance,
@@ -70,6 +96,7 @@ vi.mock("@/components/layout/PageHeader", () => ({
 }));
 
 import StorageBackendsPage from "./page";
+import { SHOWN_IN_CARD } from "@/components/ui/table";
 import {
   GUESSED_PROVIDER_HINT,
   GUESSED_PROVIDER_LABEL,
@@ -88,6 +115,11 @@ beforeEach(() => {
   h.setBackendMaintenance.mockClear();
   h.showNotification.mockClear();
   h.backends = [];
+  h.buckets = [];
+  h.bucketsFetched = true;
+  h.bucketsError = null;
+  h.bucketReads = [];
+  h.tenants = [];
   // A facet chosen in one test would otherwise open the next one narrowed.
   window.history.replaceState(null, "", "/storage-backends");
 });
@@ -107,6 +139,7 @@ const makeBackend = (over: Record<string, unknown> = {}) => ({
   maintenance: false,
   features: [],
   compatibility: StorageCompatibility.UNVERIFIED,
+  declared: true,
   ...over,
 });
 
@@ -135,28 +168,165 @@ describe("StorageBackendsPage", () => {
   it("renders the header and a create action", () => {
     render(<StorageBackendsPage />);
     expect(
-      screen.getByRole("heading", { name: "Storage Backends" }),
+      screen.getByRole("heading", { name: "Storage backends" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /New backend/i }),
+      screen.getByRole("button", { name: "Register backend" }),
     ).toBeInTheDocument();
+  });
+
+  it("marks a backend the server's configuration leaves out", () => {
+    h.backends = [
+      makeBackend(),
+      makeBackend({ backendId: "extra", declared: false }),
+    ];
+    render(<StorageBackendsPage />);
+    const mark = screen.getByText("Not in server config");
+    expect(mark.closest("tr")).toHaveTextContent("extra");
+    expect(mark).toHaveAttribute(
+      "title",
+      expect.stringContaining("storage.backends"),
+    );
+  });
+
+  it("tests a backend's connectivity from its row menu", async () => {
+    h.backends = [makeBackend()];
+    h.testBackend.mockResolvedValue({
+      reachable: false,
+      errorMessage: "connection refused",
+    });
+    render(<StorageBackendsPage />);
+    await openRowMenu("primary");
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Test connectivity" }),
+    );
+    await waitFor(() =>
+      expect(h.showNotification).toHaveBeenCalledWith({
+        type: "error",
+        title: "Backend unreachable",
+        message: "primary: connection refused",
+      }),
+    );
+    expect(h.fetchBackends).toHaveBeenCalled();
+  });
+
+  // On a phone the row is a card, which keeps what the columns drop.
+  it("keeps the endpoint and the health in a phone's card", () => {
+    h.backends = [makeBackend({ healthStatus: "ok" })];
+    render(<StorageBackendsPage />);
+    for (const text of ["https://s3.local", "Healthy"]) {
+      expect(screen.getByText(text).closest("td")).toHaveClass(SHOWN_IN_CARD);
+    }
   });
 
   it("opens the register-backend dialog from the header action", async () => {
     render(<StorageBackendsPage />);
-    await userEvent.click(screen.getByRole("button", { name: /New backend/i }));
-    expect(screen.getByText("Register storage backend")).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Register backend" }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: "Register backend" }),
+    ).toHaveTextContent("storage.backends configuration has to list it too");
     expect(
       screen.getByPlaceholderText("aws-eu, r2-global, minio-dev"),
     ).toBeInTheDocument();
   });
 
-  it("drains an enabled backend from its row menu (001_initial_schema.sql)", async () => {
+  it("drains a backend only once the operator confirms", async () => {
     h.backends = [makeBackend({ enabled: true, readOnly: false })];
     render(<StorageBackendsPage />);
     await openRowMenu("primary");
-    await userEvent.click(screen.getByRole("menuitem", { name: "Drain" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Drain…" }));
+
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog).toHaveTextContent("Drain primary?");
+    expect(dialog).toHaveTextContent("reads keep working");
+    expect(h.setBackendReadOnly).not.toHaveBeenCalled();
+
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Drain" }),
+    );
     expect(h.setBackendReadOnly).toHaveBeenCalledWith("primary", true, "7");
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  });
+
+  it.each(["Drain…", "Disable…"])(
+    "names the buckets and tenants %s reaches",
+    async (item) => {
+      h.backends = [makeBackend()];
+      h.buckets = [
+        {
+          backendId: "primary",
+          bucketId: "media",
+          ownerTenantId: "t-1",
+          grantedTenantIds: ["t-2"],
+        },
+        {
+          backendId: "primary",
+          bucketId: "logs",
+          ownerTenantId: "t-1",
+          grantedTenantIds: [],
+        },
+      ];
+      h.tenants = [
+        { tenantId: "t-1", slug: "acme", displayName: "Acme" },
+        { tenantId: "t-2", slug: "beta", displayName: "Beta" },
+      ];
+      render(<StorageBackendsPage />);
+      expect(h.bucketReads).toEqual([]);
+      await openRowMenu("primary");
+      await userEvent.click(screen.getByRole("menuitem", { name: item }));
+
+      expect(h.bucketReads[0]).toEqual({ backendId: "primary" });
+      const listed = (name: string) =>
+        within(screen.getByRole("list", { name }))
+          .getAllByRole("listitem")
+          .map((li) => li.textContent);
+      expect(listed("2 buckets affected")).toEqual(["media", "logs"]);
+      expect(listed("2 tenants affected")).toEqual(["Acme", "Beta"]);
+    },
+  );
+
+  // "No buckets" is said only of an answer that held none.
+  it.each([
+    [false, null, /Reading which buckets/],
+    [true, "unavailable", /could not be read: unavailable/],
+    [true, null, "No buckets are affected."],
+  ])(
+    "says what it knows of the buckets (fetched %s, error %s)",
+    async (fetched, error, said) => {
+      h.backends = [makeBackend()];
+      h.bucketsFetched = fetched;
+      h.bucketsError = error;
+      render(<StorageBackendsPage />);
+      await openRowMenu("primary");
+      await userEvent.click(screen.getByRole("menuitem", { name: "Drain…" }));
+      expect(
+        within(screen.getByRole("alertdialog")).getByRole("status"),
+      ).toHaveTextContent(said);
+    },
+  );
+
+  it("says what each state change does under its name", async () => {
+    h.backends = [makeBackend()];
+    render(<StorageBackendsPage />);
+    await openRowMenu("primary");
+    expect(
+      screen.getByRole("menuitem", { name: "Drain…" }),
+    ).toHaveAccessibleDescription("Refuses uploads; reads keep working.");
+    expect(
+      screen.getByRole("menuitem", { name: "Flag for maintenance" }),
+    ).toHaveAccessibleDescription("A mark for operators; blocks nothing.");
+    expect(
+      screen.getByRole("menuitem", { name: "Disable…" }),
+    ).toHaveAccessibleDescription("Refuses every read and write.");
+  });
+
+  it("explains the states beside the State heading", () => {
+    render(<StorageBackendsPage />);
+    expect(
+      screen.getByRole("button", { name: "What is backend state?" }),
+    ).toBeInTheDocument();
   });
 
   it("leads a read-only backend's row with Draining and offers Undrain", async () => {
@@ -216,19 +386,55 @@ describe("StorageBackendsPage", () => {
     expect(h.setBackendEnabled).not.toHaveBeenCalled();
   });
 
-  it("reports a refused state change as a toast", async () => {
+  it("keeps a refused drain in the dialog, with the reason", async () => {
     h.setBackendReadOnly.mockRejectedValueOnce(new Error("stale version"));
     h.backends = [makeBackend()];
     render(<StorageBackendsPage />);
     await openRowMenu("primary");
-    await userEvent.click(screen.getByRole("menuitem", { name: "Drain" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Drain…" }));
+    const dialog = screen.getByRole("alertdialog");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Drain" }),
+    );
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "stale version",
+    );
+    expect(h.showNotification).not.toHaveBeenCalled();
+  });
+
+  it("names the backend and the change in a refusal's toast", async () => {
+    h.setBackendReadOnly.mockRejectedValueOnce(new Error("stale version"));
+    h.backends = [makeBackend({ readOnly: true })];
+    render(<StorageBackendsPage />);
+    await openRowMenu("primary");
+    await userEvent.click(screen.getByRole("menuitem", { name: "Undrain" }));
     await waitFor(() =>
-      expect(h.showNotification).toHaveBeenCalledWith(
-        expect.objectContaining({
-          type: "error",
-          title: "Could not change drain state",
-        }),
-      ),
+      expect(h.showNotification).toHaveBeenCalledWith({
+        type: "error",
+        title: "Undrain failed: primary",
+        message: "stale version",
+      }),
+    );
+  });
+
+  it("reports a bulk change's refusals by backend, with the reason", async () => {
+    h.setBackendEnabled
+      .mockResolvedValueOnce({})
+      .mockRejectedValueOnce(new Error("it is the default backend"));
+    h.backends = [
+      makeBackend({ backendId: "a" }),
+      makeBackend({ backendId: "b" }),
+    ];
+    render(<StorageBackendsPage />);
+    await userEvent.click(screen.getByLabelText("Select all backends"));
+    await userEvent.click(screen.getByRole("button", { name: "Bulk disable" }));
+    await userEvent.click(screen.getByRole("button", { name: "Disable" }));
+    await waitFor(() =>
+      expect(h.showNotification).toHaveBeenCalledWith({
+        type: "error",
+        title: "1 backend disabled, 1 refused",
+        message: "b: it is the default backend",
+      }),
     );
   });
 
@@ -359,7 +565,7 @@ describe("StorageBackendsPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Bulk disable" }));
 
     const dialog = screen.getByRole("alertdialog");
-    expect(dialog).toHaveTextContent("Disable 2 selected backends?");
+    expect(dialog).toHaveTextContent("Disable 2 backends?");
     expect(h.setBackendEnabled).not.toHaveBeenCalled();
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Disable" }),
@@ -436,11 +642,13 @@ describe("StorageBackendsPage", () => {
     render(<StorageBackendsPage />);
     await userEvent.click(screen.getByLabelText("Select all backends"));
     await userEvent.click(screen.getByRole("button", { name: "Bulk drain" }));
+    expect(h.setBackendReadOnly).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Drain" }));
 
     await waitFor(() => expect(h.setBackendReadOnly).toHaveBeenCalledTimes(1));
     expect(h.setBackendReadOnly).toHaveBeenCalledWith("a", true, "1");
     expect(h.showNotification).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Drain: 1 ok, 2 skipped" }),
+      expect.objectContaining({ title: "1 backend draining, 2 unchanged" }),
     );
   });
 
@@ -453,7 +661,7 @@ describe("StorageBackendsPage", () => {
 
     expect(h.setBackendReadOnly).not.toHaveBeenCalled();
     expect(h.showNotification).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Nothing to do" }),
+      expect.objectContaining({ type: "info", title: "Nothing changed" }),
     );
   });
 

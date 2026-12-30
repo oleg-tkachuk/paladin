@@ -54,6 +54,19 @@ describe("usePreference", () => {
     await waitFor(() => expect(result.current[0]).toEqual([link(1)]));
   });
 
+  it("shows what is stored again when a write fails", async () => {
+    h.updateMine.mockRejectedValue(new Error("down"));
+    const { result } = renderHook(
+      () => usePreference(PREFERENCE_KEYS.pinned, readLinks),
+      { wrapper },
+    );
+    await waitFor(() => expect(h.getMine).toHaveBeenCalled());
+    await act(() =>
+      expect(result.current[1]([link(1)])).rejects.toThrow("down"),
+    );
+    expect(result.current[0]).toEqual([]);
+  });
+
   // Two writes at once each sent a copy without the other's key.
   it("loses neither of two writes made together", async () => {
     const { result } = renderHook(

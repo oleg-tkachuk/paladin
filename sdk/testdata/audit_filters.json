@@ -1,0 +1,77 @@
+{
+  "comment": "The audit console's views and the CEL each becomes. The console's builder must write `filter`; the server must compile it and keep the test's one entry when `matches` is true.",
+  "example": "is_error && at >= timestamp(\"2026-10-01T00:00:00Z\")",
+  "cases": [
+    {
+      "name": "nothing chosen",
+      "view": { "search": "", "actor": "", "from": null, "to": null },
+      "facets": {},
+      "filter": "",
+      "matches": true
+    },
+    {
+      "name": "a search",
+      "view": {
+        "search": " CreateBucket ",
+        "actor": "",
+        "from": null,
+        "to": null
+      },
+      "facets": {},
+      "filter": "search.contains(\"createbucket\")",
+      "matches": true
+    },
+    {
+      "name": "one actor in a time range",
+      "view": {
+        "search": "",
+        "actor": "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b",
+        "from": "2026-10-01T11:00:00.000Z",
+        "to": "2026-10-01T13:00:00.000Z"
+      },
+      "facets": {},
+      "filter": "actor_subject == \"0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b\" && at >= timestamp(\"2026-10-01T11:00:00.000Z\") && at <= timestamp(\"2026-10-01T13:00:00.000Z\")",
+      "matches": true
+    },
+    {
+      "name": "after the entry",
+      "view": {
+        "search": "",
+        "actor": "",
+        "from": "2026-10-01T12:30:00.000Z",
+        "to": null
+      },
+      "facets": {},
+      "filter": "at >= timestamp(\"2026-10-01T12:30:00.000Z\")",
+      "matches": false
+    },
+    {
+      "name": "every facet",
+      "view": { "search": "bucket", "actor": "", "from": null, "to": null },
+      "facets": {
+        "plane": ["paladin-admin", "paladin-iam"],
+        "outcome": ["ERROR"],
+        "service": [
+          "paladin.admin.v1.BucketService",
+          "iam.bootstrap_admin.reset"
+        ]
+      },
+      "filter": "search.contains(\"bucket\") && actor_audience in [\"paladin-admin\", \"paladin-iam\"] && is_error == true && (action.startsWith(\"/paladin.admin.v1.BucketService/\") || action == \"paladin.admin.v1.BucketService\" || action.startsWith(\"/iam.bootstrap_admin.reset/\") || action == \"iam.bootstrap_admin.reset\")",
+      "matches": true
+    },
+    {
+      "name": "succeeded only",
+      "view": { "search": "", "actor": "", "from": null, "to": null },
+      "facets": { "outcome": ["OK"] },
+      "filter": "is_error == false",
+      "matches": false
+    },
+    {
+      "name": "both outcomes are every entry",
+      "view": { "search": "", "actor": "", "from": null, "to": null },
+      "facets": { "outcome": ["OK", "ERROR"] },
+      "filter": "",
+      "matches": true
+    }
+  ]
+}

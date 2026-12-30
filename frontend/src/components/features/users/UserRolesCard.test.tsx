@@ -53,6 +53,17 @@ describe("UserRolesCard", () => {
     expect(h.onChanged).toHaveBeenCalled();
   });
 
+  // "console" beside a role read as a kind of role, not as what it opens.
+  it("says which roles open the admin console, and what each allows", () => {
+    render(<UserRolesCard user={USER} onChanged={h.onChanged} />);
+    const option = (role: string) =>
+      screen.getByLabelText(new RegExp(`^${role}`)).closest("label");
+    expect(option(ROLES.tenantAdmin)).toHaveTextContent(
+      /own tenant's users.*Can open the admin console\./,
+    );
+    expect(option(ROLES.tenantUser)).not.toHaveTextContent(/console/);
+  });
+
   it("takes an offered role away", async () => {
     render(<UserRolesCard user={USER} onChanged={h.onChanged} />);
     fireEvent.click(screen.getByLabelText(new RegExp(ROLES.tenantUser)));
@@ -76,16 +87,12 @@ describe("UserRolesCard", () => {
     expect(h.showNotification).not.toHaveBeenCalled();
   });
 
-  it("says nothing saved when the save is refused", async () => {
+  it("says beside the button why a save was refused", async () => {
     h.updateUser.mockResolvedValue({ ok: false, error: "stale" });
     render(<UserRolesCard user={USER} onChanged={h.onChanged} />);
     fireEvent.click(screen.getByLabelText(new RegExp(ROLES.bucketAdmin)));
     fireEvent.click(save());
-    await waitFor(() =>
-      expect(h.showNotification).toHaveBeenCalledWith(
-        expect.objectContaining({ type: "error" }),
-      ),
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("stale");
     expect(screen.getByRole("status")).toHaveTextContent("");
   });
 });

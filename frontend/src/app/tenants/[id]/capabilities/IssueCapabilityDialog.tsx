@@ -22,7 +22,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/Select";
 import { ChipInput } from "@/components/ui/ChipInput";
-import { Checkbox } from "@/components/ui/checkbox";
+import { HelpTip } from "@/components/ui/HelpTip";
+import { RadioChoices, type RadioChoice } from "@/components/ui/RadioChoices";
+import { PlaneNotes } from "@/components/features/PlaneNotes";
+import { SavedSecretCheck } from "@/components/features/SavedSecretCheck";
 import {
   FormDialog,
   FormField,
@@ -61,7 +64,7 @@ import {
   issuableRequestLimit,
   requestCeiling,
   wholeNumber,
-} from "./_ceilings";
+} from "@/lib/capability/ceilings";
 import { budgetCeiling } from "@/lib/format/budgetCeiling";
 import {
   TTL_OPTIONS,
@@ -71,6 +74,51 @@ import {
   PRINCIPAL_KIND_OPTIONS,
 } from "./_constants";
 import { errorMessage } from "@/hooks/errorContract";
+
+/** Which objects a capability reaches: the ones it names, or every one. */
+type Reach = "some" | "every";
+const REACH_CHOICES: readonly RadioChoice<Reach>[] = [
+  {
+    value: "some",
+    label: "Only these objects",
+    hint: "Collections, or keys under a prefix, that you name.",
+  },
+  {
+    value: "every",
+    label: "Every object in the tenant",
+    hint: "Every collection, those created later too.",
+  },
+];
+
+/** What the form would issue, in one line beside its button. */
+function grantSummary({
+  subject,
+  ops,
+  planes,
+  resources,
+  maxRequests,
+  hasBudget,
+}: {
+  subject: string;
+  ops: readonly string[];
+  planes: readonly string[];
+  /** How many resources it names; none is every object. */
+  resources: number;
+  /** Null without a limit. */
+  maxRequests: string | null;
+  hasBudget: boolean;
+}): string {
+  const on =
+    resources === 0
+      ? "every object in the tenant"
+      : resources === 1
+        ? "one resource"
+        : `${resources} resources`;
+  const requests =
+    maxRequests === null ? "no request limit" : `up to ${maxRequests} requests`;
+  const budget = hasBudget ? "a budget" : "no budget";
+  return `${subject} may ${ops.join(", ")} on ${on} (${planes.join(", ")}), with ${requests} and ${budget}.`;
+}
 
 interface IssueCapabilityDialogProps {
   open: boolean;
@@ -116,6 +164,9 @@ export function IssueCapabilityDialog({
   const [issueResourceGrants, setIssueResourceGrants] = useState<
     ObjectGrantDraft[]
   >([]);
+  // Unanswered at first: a capability for every object is asked for, never
+  // what a form left alone gives.
+  const [issueReach, setIssueReach] = useState<Reach | null>(null);
   const [issueSourceCidr, setIssueSourceCidr] = useState<string[]>([]);
   const [issueMaxRequests, setIssueMaxRequests] = useState("");
   const [issueMaxRequestsUnlimited, setIssueMaxRequestsUnlimited] =
@@ -143,6 +194,8 @@ export function IssueCapabilityDialog({
     capabilityId: string;
   } | null>(null);
   const [revealAcknowledged, setRevealAcknowledged] = useState(false);
+  // Closes refused while the secrets are unconfirmed.
+  const [refusals, setRefusals] = useState(0);
 
   const resetIssueForm = () => {
     setIssueSubject("");
@@ -150,6 +203,7 @@ export function IssueCapabilityDialog({
     setIssueOps(new Set(["get", "list"]));
     setIssueAudience(new Set(["data"]));
     setIssueResourceGrants([]);
+    setIssueReach(null);
     setIssueSourceCidr([]);
     setIssueMaxRequests("");
     setIssueMaxRequestsUnlimited(true);
@@ -161,6 +215,7 @@ export function IssueCapabilityDialog({
     setIssueTtl("1h");
     setReveal(null);
     setRevealAcknowledged(false);
+    setRefusals(0);
     setSubmitError(null);
   };
 
@@ -199,10 +254,9 @@ export function IssueCapabilityDialog({
       ? `An amount (up to ${NANOS_DECIMALS} decimals; 0 allows no spend), or Unlimited.`
       : null;
 
-  const resourceProblem = firstObjectGrantProblem(
-    tenantId,
-    issueResourceGrants,
-  );
+  // Rows of a choice taken back stay in the form and are not sent.
+  const resourceGrants = issueReach === "some" ? issueResourceGrants : [];
+  const resourceProblem = firstObjectGrantProblem(tenantId, resourceGrants);
 
   const blockedReason = !tenantId
     ? "Waiting for the tenant."
@@ -212,18 +266,31 @@ export function IssueCapabilityDialog({
         ? "Allow at least one op."
         : issueAudience.size === 0
           ? "Pick at least one plane."
-          : resourceProblem
-            ? `Resource ${resourceProblem.row}: ${resourceProblem.reason}`
-            : !issueMaxRequestsUnlimited &&
-                (maxRequestsError !== null || issueMaxRequests === "")
-              ? "Set max requests, or make it Unlimited."
-              : !issueMaxBudgetUnlimited &&
-                  (maxBudgetError !== null || issueMaxBudget === "")
-                ? "Set max budget, or make it Unlimited."
-                : !issueMaxCopiesUnlimited &&
-                    (maxCopiesError !== null || issueMaxCopies === "")
-                  ? "Set max Biscuit copies, or make it Unlimited."
-                  : null;
+          : issueReach === null
+            ? "Choose which objects it reaches."
+            : issueReach === "some" && resourceGrants.length === 0
+              ? "Add a resource, or choose every object."
+              : resourceProblem
+                ? `Resource ${resourceProblem.row}: ${resourceProblem.reason}`
+                : !issueMaxRequestsUnlimited &&
+                    (maxRequestsError !== null || issueMaxRequests === "")
+                  ? "Set max requests, or make it Unlimited."
+                  : !issueMaxBudgetUnlimited &&
+                      (maxBudgetError !== null || issueMaxBudget === "")
+                    ? "Set max budget, or make it Unlimited."
+                    : !issueMaxCopiesUnlimited &&
+                        (maxCopiesError !== null || issueMaxCopies === "")
+                      ? "Set max Biscuit copies, or make it Unlimited."
+                      : null;
+
+  const summary = grantSummary({
+    subject: issueSubject.trim(),
+    ops: OP_CHOICES.filter((op) => issueOps.has(op)),
+    planes: AUDIENCE_CHOICES.filter((a) => issueAudience.has(a)),
+    resources: resourceGrants.length,
+    maxRequests: issueMaxRequestsUnlimited ? null : issueMaxRequests,
+    hasBudget: !issueMaxBudgetUnlimited,
+  });
 
   const handleIssue = async () => {
     const ttlSeconds = TTL_OPTIONS.find((o) => o.value === issueTtl)?.seconds;
@@ -239,7 +306,7 @@ export function IssueCapabilityDialog({
         audience: Array.from(issueAudience),
         caveats: {
           ops: Array.from(issueOps),
-          resourcePrefixes: issueResourceGrants.map((g) =>
+          resourcePrefixes: resourceGrants.map((g) =>
             objectResource(tenantId, g.collection, g.key),
           ),
           resourceUris: [],
@@ -288,7 +355,10 @@ export function IssueCapabilityDialog({
   // Dismiss: while the reveal panel is up, block close until the operator
   // confirms they've handed off the token. Then reset + tell the page.
   const handleClose = () => {
-    if (reveal && !revealAcknowledged) return;
+    if (reveal && !revealAcknowledged) {
+      setRefusals((n) => n + 1);
+      return;
+    }
     resetIssueForm();
     onClose();
   };
@@ -325,6 +395,12 @@ export function IssueCapabilityDialog({
               Hand it over a secure channel: anyone holding it can act under its
               caveats until it expires.
             </div>
+            {reveal.biscuit ? (
+              <p className={T.helper}>
+                Give the JWT to most clients; the Biscuit if the agent will
+                narrow it before passing it on.
+              </p>
+            ) : null}
             <RevealedSecret
               id="cap-token"
               label="Capability JWT"
@@ -335,7 +411,7 @@ export function IssueCapabilityDialog({
               <RevealedSecret
                 id="cap-biscuit"
                 label="Biscuit"
-                hint="The same capability, which its holder narrows offline into copies; revoke or read the usage of one through Revoke a copy and Copy usage."
+                hint="The same capability, which its holder narrows offline into copies; revoke one or check its usage under Biscuit copies."
                 value={reveal.biscuit}
                 onCopy={() => void copySecret(reveal.biscuit, "Biscuit")}
               />
@@ -345,13 +421,12 @@ export function IssueCapabilityDialog({
             <p className={cn(T.code, "text-muted-foreground")}>
               id: {reveal.capabilityId}
             </p>
-            <label className="flex cursor-pointer items-center gap-2 text-sm">
-              <Checkbox
-                checked={revealAcknowledged}
-                onCheckedChange={(v) => setRevealAcknowledged(v === true)}
-              />
-              <span>I&apos;ve handed these tokens to the agent.</span>
-            </label>
+            <SavedSecretCheck
+              label="I've saved these tokens or handed them over."
+              checked={revealAcknowledged}
+              onChange={setRevealAcknowledged}
+              refusals={refusals}
+            />
           </div>
           <DialogFooter>
             <Button
@@ -381,6 +456,7 @@ export function IssueCapabilityDialog({
       submittingLabel="Issuing…"
       submitting={issuing}
       blockedReason={blockedReason}
+      summary={summary}
       error={submitError}
     >
       <FormSection title="Principal">
@@ -429,19 +505,25 @@ export function IssueCapabilityDialog({
             selected={issueAudience}
             onToggle={(v) => toggleSetEntry(setIssueAudience, issueAudience, v)}
           />
+          <PlaneNotes planes={AUDIENCE_CHOICES} />
         </fieldset>
       </FormSection>
 
-      <FormSection title="Restrictions">
-        <fieldset className="space-y-1.5">
-          <legend className="text-sm font-medium">Object resources</legend>
+      <FormSection title="Restrictions" aside={<HelpTip topic="caveat" />}>
+        <RadioChoices
+          legend="Objects it reaches"
+          choices={REACH_CHOICES}
+          value={issueReach}
+          onChange={setIssueReach}
+        />
+        {issueReach === "some" ? (
           <ObjectResourceGrants
             tenantId={tenantId}
             grants={issueResourceGrants}
             onChange={setIssueResourceGrants}
             enabled={open}
           />
-        </fieldset>
+        ) : null}
         <FormRow>
           <FormField
             label="Source IP ranges"

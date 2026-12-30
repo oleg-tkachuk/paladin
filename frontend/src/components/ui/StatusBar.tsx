@@ -5,6 +5,8 @@ import {
 } from "@/components/ui/Tooltip";
 import { formatCount } from "@/lib/format/locale";
 import { STATUS_TONE, TALLY_ORDER, type StatusTone } from "@/lib/ui/status";
+import { LINK_TARGET } from "@/lib/ui/links";
+import { FOCUS_RING } from "@/lib/ui/states";
 import { cn } from "@/lib/utils";
 
 /** One part of a tally: how many are in a state, and what it is called. */
@@ -50,9 +52,18 @@ export function statusSummary(segments: StatusSegment[]): string {
  */
 export function StatusBar({
   segments,
+  selected,
+  onSelect,
   className,
 }: {
   segments: StatusSegment[];
+  /** The states the list is narrowed to, shown as pressed. */
+  selected?: readonly string[];
+  /**
+   * Narrows the list to a state, or lifts that. With it the tally's words are
+   * buttons; the bar itself is too thin a target.
+   */
+  onSelect?: (label: string) => void;
   className?: string;
 }) {
   const shown = statusSegments(segments);
@@ -87,9 +98,32 @@ export function StatusBar({
           </TooltipRoot>
         ))}
       </div>
-      <span aria-hidden className="text-xs text-muted-foreground tabular-nums">
-        {summary}
-      </span>
+      {onSelect ? (
+        <div className="flex flex-wrap gap-x-1 text-xs text-muted-foreground tabular-nums">
+          {shown.map((s) => (
+            <button
+              key={s.label}
+              type="button"
+              aria-pressed={selected?.includes(s.label) ?? false}
+              onClick={() => onSelect(s.label)}
+              className={cn(
+                LINK_TARGET,
+                FOCUS_RING,
+                "rounded-md px-1.5 hover:bg-muted hover:text-foreground aria-pressed:bg-secondary aria-pressed:text-foreground",
+              )}
+            >
+              {`${formatCount(s.count)} ${s.label}`}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <span
+          aria-hidden
+          className="text-xs text-muted-foreground tabular-nums"
+        >
+          {summary}
+        </span>
+      )}
     </div>
   );
 }

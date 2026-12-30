@@ -10,6 +10,7 @@ export const PREFERENCE_KEYS = {
   notifyOperations: "console.notifyOperations",
   hideResourceLinks: "console.hideResourceLinks",
   hideFirstRun: "console.hideFirstRun",
+  pauseDashboard: "console.pauseDashboard",
   tables: "console.tables",
   diff: "console.diff",
   collapseStatusPanels: "console.collapseStatusPanels",

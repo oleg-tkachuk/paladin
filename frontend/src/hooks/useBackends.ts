@@ -394,6 +394,8 @@ export function useBackends({
     backends,
     loading: query.isFetching,
     error,
+    /** The failure itself, which says what to do next (nextStep). */
+    failure: query.error,
     refetch,
     createBackend,
     updateBackend,

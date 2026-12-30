@@ -115,9 +115,11 @@ export function useCollections({
       bucketId: string = "",
       cedarPolicy: string = "",
       publicRead: { cacheControl: string } | null = null,
+      // Another tenant's, which the server takes from a platform operator.
+      tenant?: string,
     ): Promise<Collection> => {
       try {
-        const tenantId = actingTenantId;
+        const tenantId = tenant || actingTenantId;
         const collectionResource = create(CollectionSchema, {
           name: collectionResourceName(tenantId, collection),
           tenantId,
@@ -137,7 +139,7 @@ export function useCollections({
           cacheControl: publicRead?.cacheControl ?? "",
         });
         const created = await collectionClient.createCollection({
-          parent: tenantParent,
+          parent: tenant ? `tenants/${tenant}` : tenantParent,
           collection,
           collectionResource,
         });
@@ -245,6 +247,8 @@ export function useCollections({
     collections,
     loading: query.isFetching,
     error,
+    /** The failure itself, which says what to do next (nextStep). */
+    failure: query.error,
     refetch,
     createCollection,
     deleteCollection,

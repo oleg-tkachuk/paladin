@@ -1,0 +1,19 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+
+/**
+ * Whether the window answers a media query, followed as it changes. False on
+ * the server and where the browser cannot say.
+ */
+export function useMediaQuery(query: string): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      const list = window.matchMedia?.(query);
+      list?.addEventListener("change", changed);
+      return () => list?.removeEventListener("change", changed);
+    },
+    () => window.matchMedia?.(query).matches ?? false,
+    () => false,
+  );
+}

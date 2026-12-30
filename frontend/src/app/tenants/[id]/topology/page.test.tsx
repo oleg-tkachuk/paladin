@@ -159,7 +159,7 @@ describe("TenantTopologyPage", () => {
     expect(spare.className).toContain("border-dashed");
     expect(home.className).not.toContain("border-dashed");
     expect(screen.getByRole("list", { name: "Legend" })).toHaveTextContent(
-      "Used by nothing",
+      "Bucket with no collection in it",
     );
   });
 

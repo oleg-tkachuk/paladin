@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_CHART_BARS,
   allowedGranularities,
+  customRange,
   isPeriod,
+  periodCaption,
   pickGranularity,
   resolvePeriod,
   type Period,
@@ -70,5 +72,30 @@ describe("pickGranularity", () => {
     expect(pickGranularity(period(7), "hour")).toBe("hour");
     expect(pickGranularity(period(30), "hour")).toBe("day");
     expect(pickGranularity(period(730), "day")).toBe("week");
+  });
+});
+
+describe("customRange", () => {
+  // A preset ends now, partway through a day, which the range includes; a
+  // custom period ends at a midnight, which it does not.
+  it("names the first and last days a period includes", () => {
+    expect(customRange(period(7))).toEqual({
+      from: "2026-10-12",
+      to: "2026-10-19",
+    });
+    const custom = resolvePeriod("custom", "2026-10-01", "2026-10-02", NOW);
+    expect(isPeriod(custom) && customRange(custom)).toEqual({
+      from: "2026-10-01",
+      to: "2026-10-02",
+    });
+  });
+});
+
+describe("periodCaption", () => {
+  it("names the last day a custom period includes, not the one after", () => {
+    const custom = resolvePeriod("custom", "2026-10-01", "2026-10-02", NOW);
+    expect(isPeriod(custom) && periodCaption("custom", custom)).toBe(
+      "1 Oct 2026 – 2 Oct 2026, whole UTC days",
+    );
   });
 });

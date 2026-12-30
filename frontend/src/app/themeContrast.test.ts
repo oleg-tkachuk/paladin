@@ -169,6 +169,9 @@ const BADGE_TINT_PAIRS: [string, Paint][] = [
 // The focus indicator against each surface a focusable control sits on.
 const RING_ON = ["--background", "--card", "--muted", "--sidebar"];
 
+// Where a field, a checkbox or a switch that is off sits.
+const FIELD_ON = ["--background", "--card", "--popover", "--muted", "--band"];
+
 describe.each(PALETTES)("the %s palette", (theme) => {
   const p = palette(theme);
 
@@ -195,6 +198,16 @@ describe.each(PALETTES)("the %s palette", (theme) => {
       ).toBeGreaterThanOrEqual(MIN_NONTEXT_CONTRAST);
     },
   );
+
+  // A field is found by its outline, so the outline is held to the same 3:1.
+  it.each(FIELD_ON)("a field's outline shows 3:1 against %s", (surface) => {
+    expect(
+      wcagContrast(
+        painted(p, { token: "--input", over: surface }),
+        colour(p, surface),
+      ),
+    ).toBeGreaterThanOrEqual(MIN_NONTEXT_CONTRAST);
+  });
 
   it.each(RING_ON)("the focus ring shows 3:1 against %s", (surface) => {
     expect(

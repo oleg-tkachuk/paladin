@@ -85,6 +85,11 @@ function open() {
 const issueButton = () =>
   screen.getByRole("button", { name: "Issue capability" });
 
+const choose = (reach: string) =>
+  fireEvent.click(screen.getByRole("radio", { name: reach }));
+const EVERY = "Every object in the tenant";
+const SOME = "Only these objects";
+
 async function addResource(n: number, collection: string, key: string) {
   fireEvent.click(screen.getByRole("button", { name: "Add resource" }));
   const row = screen.getByRole("listitem", { name: `Resource ${n}` });
@@ -127,8 +132,10 @@ describe("IssueCapabilityDialog", () => {
     fireEvent.change(screen.getByLabelText(/Subject/), {
       target: { value: "agent-7" },
     });
+    choose(EVERY);
     expect(issueButton()).toBeEnabled();
 
+    choose(SOME);
     fireEvent.click(screen.getByRole("button", { name: "Add resource" }));
     expect(
       screen.getByText("Resource 1: Choose a collection."),
@@ -153,6 +160,7 @@ describe("IssueCapabilityDialog", () => {
     fireEvent.change(screen.getByLabelText(/Subject/), {
       target: { value: "agent-7" },
     });
+    choose(SOME);
     await addResource(1, "docs", "contracts/2026/");
     await addResource(2, NESTED, "");
     fireEvent.click(issueButton());
@@ -252,6 +260,7 @@ describe("IssueCapabilityDialog", () => {
     fireEvent.change(screen.getByLabelText(/Subject/), {
       target: { value: "agent-7" },
     });
+    choose(EVERY);
     expect(
       screen.getByRole("button", { name: "Issue capability" }),
     ).toBeEnabled();
@@ -272,6 +281,7 @@ describe("IssueCapabilityDialog", () => {
     fireEvent.change(screen.getByLabelText(/Subject/), {
       target: { value: "agent-7" },
     });
+    choose(EVERY);
     expect(
       screen.getByRole("button", { name: "Issue capability" }),
     ).toBeEnabled();

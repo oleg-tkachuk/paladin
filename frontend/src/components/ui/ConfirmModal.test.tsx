@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 
 import { Code, ConnectError } from "@connectrpc/connect";
 
-import { CONFIRM_FAILED, ConfirmModal } from "./ConfirmModal";
+import { busyLabel, CONFIRM_FAILED, ConfirmModal } from "./ConfirmModal";
 
 const baseProps = {
   isOpen: true,
@@ -93,9 +93,7 @@ describe("ConfirmModal", () => {
         onConfirm={vi.fn()}
       />,
     );
-    expect(
-      screen.getByRole("button", { name: "Processing..." }),
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Working…" })).toBeDisabled();
   });
 
   it("renders a rich message and sets the warning apart as a note", () => {
@@ -156,9 +154,7 @@ describe("ConfirmModal", () => {
       />,
     );
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
-    expect(
-      screen.getByRole("button", { name: "Processing..." }),
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Deleting…" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
     expect(onClose).not.toHaveBeenCalled();
     finish();
@@ -256,8 +252,26 @@ describe("ConfirmModal", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("refused");
-    rerender(<ConfirmModal {...props} onConfirm={vi.fn()} />);
+    rerender(
+      <ConfirmModal {...props} title="Another question?" onConfirm={vi.fn()} />,
+    );
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  // A page's handler is a new function on every render, and the refused call
+  // itself may cause one: the reason has to outlive it.
+  it("keeps the reason when the page renders again", async () => {
+    const props = { ...baseProps, confirmText: "Delete", onClose: vi.fn() };
+    const { rerender } = render(
+      <ConfirmModal
+        {...props}
+        onConfirm={() => Promise.reject(new Error("refused"))}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("refused");
+    rerender(<ConfirmModal {...props} onConfirm={vi.fn()} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("refused");
   });
 });
 
@@ -472,5 +486,15 @@ describe("ConfirmModal affected list", () => {
         screen.getByRole("button", { name: "Cancel" }),
       ),
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+});
+
+describe("busyLabel", () => {
+  it.each([
+    ["Delete bucket", "Deleting bucket…"],
+    ["Revoke", "Revoking…"],
+    ["Confirm", "Working…"],
+  ])("%s runs as %s", (label, want) => {
+    expect(busyLabel(label)).toBe(want);
   });
 });

@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ConnectError, Code } from "@connectrpc/connect";
 import userEvent from "@testing-library/user-event";
 
-import { render, screen, within } from "@/test/utils";
+import { render, screen, waitFor, within } from "@/test/utils";
+import { backendClient, bucketClient } from "@/lib/connect/client";
 
 const ACME = "11111111-1111-1111-1111-111111111111";
 const POOL = "22222222-2222-2222-2222-222222222222";
@@ -66,7 +67,9 @@ vi.mock("@/lib/connect/client", () => ({
 }));
 
 // The header reads the route for its trail; the drawing is what is tested.
-vi.mock("@/components/layout/PageHeader", () => ({ PageHeader: () => null }));
+vi.mock("@/components/layout/PageHeader", () => ({
+  PageHeader: ({ actions }: { actions?: React.ReactNode }) => actions,
+}));
 
 import PlatformTopologyPage from "./page";
 
@@ -113,6 +116,11 @@ describe("PlatformTopologyPage", () => {
     render(<PlatformTopologyPage />);
     const spare = await screen.findByRole("link", { name: /^spare/ });
     expect(spare.className).toContain("border-dashed");
+    // Said by what it lacks; "used by nothing" hid a tenant with no bucket.
+    expect(spare).toHaveTextContent("No buckets on it");
+    expect(screen.getByRole("list", { name: "Legend" })).toHaveTextContent(
+      "Storage backend with no buckets on it",
+    );
   });
 
   it("says the buckets failed rather than drawing backends with none", async () => {
@@ -121,6 +129,38 @@ describe("PlatformTopologyPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       /Buckets could not be loaded/,
     );
+  });
+
+  it("says when it was read, and reads the lists again on Refresh", async () => {
+    render(<PlatformTopologyPage />);
+    await screen.findByRole("group", { name: "Platform topology" });
+    expect(screen.getByText(/^As of/)).toBeInTheDocument();
+    const before = vi.mocked(backendClient.listBackends).mock.calls.length;
+    await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    await waitFor(() =>
+      expect(vi.mocked(backendClient.listBackends).mock.calls).toHaveLength(
+        before + 1,
+      ),
+    );
+  });
+
+  it("keeps the picture when a refresh fails, and says it is old", async () => {
+    render(<PlatformTopologyPage />);
+    await screen.findByRole("group", { name: "Platform topology" });
+    h.bucketsError = new ConnectError("upstream", Code.Unavailable);
+    const before = vi.mocked(bucketClient.listBuckets).mock.calls.length;
+    await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    await waitFor(() =>
+      expect(
+        vi.mocked(bucketClient.listBuckets).mock.calls.length,
+      ).toBeGreaterThan(before),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /^Not refreshed since/,
+    );
+    expect(
+      screen.getByRole("group", { name: "Platform topology" }),
+    ).toBeInTheDocument();
   });
 
   // A tenant opens down to its collections from its menu, reading that

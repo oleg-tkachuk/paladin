@@ -9,13 +9,20 @@ import { cn } from "@/lib/utils";
 /**
  * A password field the user can reveal while typing: a long password typed
  * blind is where a mistype that locks the user out comes from. Hidden again
- * on every mount, never remembered.
+ * on every mount unless `defaultShown`, never remembered.
  */
 export function PasswordInput({
   className,
+  what = "password",
+  defaultShown = false,
   ...props
-}: Omit<React.ComponentProps<"input">, "type">) {
-  const [shown, setShown] = React.useState(false);
+}: Omit<React.ComponentProps<"input">, "type"> & {
+  /** Which password, where a form has several: "new password". */
+  what?: string;
+  /** Opens revealed: for a password just made, which has to be read. */
+  defaultShown?: boolean;
+}) {
+  const [shown, setShown] = React.useState(defaultShown);
   return (
     <div className="relative">
       <Input
@@ -26,7 +33,7 @@ export function PasswordInput({
       <button
         type="button"
         onClick={() => setShown((v) => !v)}
-        aria-label={shown ? "Hide password" : "Show password"}
+        aria-label={`${shown ? "Hide" : "Show"} ${what}`}
         aria-pressed={shown}
         className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-muted-foreground hover:text-foreground"
       >

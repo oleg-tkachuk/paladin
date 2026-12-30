@@ -13,9 +13,11 @@
 // second leg can be absent while the first is fine, so every card fed by
 // it says "unavailable" rather than rendering a misleading all-zero view.
 
+import { PAGE_NAME } from "@/lib/navigation/sections";
 import { RefreshButton } from "@/components/ui/RefreshButton";
 import { IconChip } from "@/components/ui/IconChip";
 import { useMemo } from "react";
+import Link from "next/link";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import {
   ArchiveBoxIcon,
@@ -41,6 +43,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { HelpTip } from "@/components/ui/HelpTip";
+import { ListLoadError } from "@/components/ui/ListLoadError";
+import { StaleNotice } from "@/components/ui/StaleNotice";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/Skeleton";
 import {
@@ -60,9 +65,11 @@ import type {
 } from "@/gen/paladin/admin/v1/system_service_pb";
 import { formatCount, formatTime } from "@/lib/format/locale";
 import { errorMessage } from "@/hooks/errorContract";
-import { PlatformStatsSignal } from "@/gen/paladin/admin/v1/system_service_pb";
-import { SignalTenantsSheet } from "./SignalTenantsSheet";
-import { OWNER_ONLY_BUCKETS_LABEL, SHARED_BUCKETS_LABEL } from "./bucketLabels";
+import type { HelpTopic } from "@/lib/help";
+import { tenantHref } from "@/lib/navigation/hrefs";
+import { LINK_TARGET } from "@/lib/ui/links";
+import { AttentionCard } from "./AttentionCard";
+import { OWNER_ONLY_BUCKETS_LABEL } from "./bucketLabels";
 import { Bytes } from "@/components/ui/Bytes";
 
 // Poll cadence. Slower than /health's 15s: this is inventory, which moves
@@ -111,10 +118,13 @@ function Metric({
   sub,
   icon: Icon,
   accent,
+  subHref,
 }: {
   label: string;
   value: string;
   sub?: string;
+  /** The list behind what qualifies the number. */
+  subHref?: string;
   icon?: React.ElementType;
   accent?: string;
 }) {
@@ -122,13 +132,31 @@ function Metric({
     <div className="min-w-0">
       <div className={cn(T.label, "flex items-center gap-1.5")}>
         {Icon && <Icon className="size-4 shrink-0" />}
-        <span className="truncate">{label}</span>
+        <span className="truncate" title={label}>
+          {label}
+        </span>
       </div>
       <div className="mt-0.5 flex min-w-0 items-baseline gap-2">
         <span className={cn("text-xl font-mono tabular-nums", accent)}>
           {value}
         </span>
-        {sub && <span className={cn(T.hint, "truncate")}>{sub}</span>}
+        {sub && subHref ? (
+          <Link
+            href={subHref}
+            title={sub}
+            className={cn(
+              T.hint,
+              LINK_TARGET,
+              "underline-offset-4 hover:underline",
+            )}
+          >
+            {sub}
+          </Link>
+        ) : sub ? (
+          <span className={cn(T.hint, "truncate")} title={sub}>
+            {sub}
+          </span>
+        ) : null}
       </div>
     </div>
   );
@@ -140,16 +168,25 @@ function Row({
   value,
   accent,
   mono = true,
+  help,
 }: {
   label: string;
   value: string;
   accent?: string;
   mono?: boolean;
+  /** Explains the label, where it decides whether the number is bad. */
+  help?: HelpTopic;
 }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-1">
-      <span className={cn(T.body, "truncate text-muted-foreground")}>
-        {label}
+      <span className="flex min-w-0 items-center gap-1">
+        <span
+          className={cn(T.body, "truncate text-muted-foreground")}
+          title={label}
+        >
+          {label}
+        </span>
+        {help ? <HelpTip topic={help} /> : null}
       </span>
       <span
         className={cn(
@@ -161,6 +198,35 @@ function Row({
         {value}
       </span>
     </div>
+  );
+}
+
+/**
+ * Counts that read together, folded to one line while every one is zero: a
+ * column of noughts hides the numbers beside it.
+ */
+function Rows({
+  rows,
+}: {
+  rows: readonly {
+    label: string;
+    count: bigint | undefined;
+    help?: HelpTopic;
+  }[];
+}) {
+  if (rows.every((r) => r.count === 0n)) {
+    return (
+      <p className={cn(T.hint, "py-1")}>
+        None: {rows.map((r) => r.label.toLowerCase()).join(", ")}.
+      </p>
+    );
+  }
+  return (
+    <>
+      {rows.map((r) => (
+        <Row key={r.label} label={r.label} value={num(r.count)} help={r.help} />
+      ))}
+    </>
   );
 }
 
@@ -220,15 +286,13 @@ function BreakdownCard({
 }
 
 /**
- * Shared "live / unavailable" pill. Every card fed by the worker-proxied
- * leg carries one — they all fail together (one source, one flag), and an
- * operator should be able to tell at a glance which half of the page is
- * still trustworthy.
+ * Marks a card whose census did not answer. Nothing is said while it does:
+ * every card is read at the same time, so none is more live than another.
  */
-function RLSBadge({ up }: { up: boolean }) {
+function UnavailableBadge() {
   return (
-    <Badge variant="outline" className={up ? "text-success" : "text-warning"}>
-      {up ? "live" : "unavailable"}
+    <Badge variant="outline" className="text-warning">
+      unavailable
     </Badge>
   );
 }
@@ -267,7 +331,11 @@ function RLSCard({
   children: React.ReactNode;
 }) {
   return (
-    <BreakdownCard title={title} icon={icon} badge={<RLSBadge up={up} />}>
+    <BreakdownCard
+      title={title}
+      icon={icon}
+      badge={up ? null : <UnavailableBadge />}
+    >
       {up ? children : <p className={T.hint}>{CENSUS_UNAVAILABLE_SHORT}</p>}
     </BreakdownCard>
   );
@@ -375,19 +443,37 @@ function TenantRow({
   // display name and then the raw UUID (a tenant row purged while its
   // objects lingered has neither).
   const label = tenant.slug || tenant.displayName || tenant.tenantId;
+  const href = tenantHref(tenant.slug || tenant.tenantId);
   return (
     <TableRow>
       <TableCell className="max-w-72">
-        <div className="truncate font-mono text-sm">{label}</div>
+        <Link
+          href={href}
+          title={label}
+          className={cn(
+            LINK_TARGET,
+            "block truncate font-mono text-sm text-primary hover:underline",
+          )}
+        >
+          {label}
+        </Link>
         {tenant.slug && tenant.displayName && (
-          <div className={cn(T.hint, "truncate")}>{tenant.displayName}</div>
+          <div className={cn(T.hint, "truncate")} title={tenant.displayName}>
+            {tenant.displayName}
+          </div>
         )}
       </TableCell>
       {columns.map((s) => (
         <StateCell key={s} stat={states[s]} />
       ))}
       <TableCell numeric className="font-mono font-medium">
-        {num(tenant.totalCount)}
+        <Link
+          href={`${href}/collections`}
+          aria-label={`${num(tenant.totalCount)}: collections of ${label}`}
+          className="hover:underline"
+        >
+          {num(tenant.totalCount)}
+        </Link>
       </TableCell>
       <TableCell numeric className="font-mono">
         <Bytes value={tenant.totalBytes} />
@@ -471,7 +557,7 @@ export default function StatsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Platform Statistics"
+        title={PAGE_NAME.stats}
         description="Cross-tenant census of tenants, storage, and objects."
         showDefaultActions={false}
         actions={
@@ -482,15 +568,26 @@ export default function StatsPage() {
         }
       />
 
-      {error && (
+      {error && data ? (
+        <StaleNotice
+          since={collectedDate}
+          error={error}
+          onRetry={() => void refetch()}
+        />
+      ) : null}
+
+      {error && !data ? (
         <Card>
-          <CardContent className="py-4 text-sm text-destructive">
-            {errorMessage(error, "Failed to load platform statistics")}
+          <CardContent className="py-10">
+            <ListLoadError
+              what="Statistics"
+              reason={errorMessage(error)}
+              error={error}
+              onRetry={() => void refetch()}
+            />
           </CardContent>
         </Card>
-      )}
-
-      {isLoading && !data ? (
+      ) : isLoading && !data ? (
         <>
           <Skeleton className="h-16 rounded-xl" />
           <div className={PANEL_GRID}>
@@ -508,6 +605,7 @@ export default function StatsPage() {
                 label="Tenants"
                 value={num(data.tenants?.active)}
                 sub={`${num(data.tenants?.trashed)} in trash`}
+                subHref="/trash"
                 icon={UsersIcon}
               />
               <Metric
@@ -555,70 +653,23 @@ export default function StatsPage() {
             </Card>
           )}
 
+          <AttentionCard data={data} />
+
           {/* ─── Inventory and the worker-fed censuses, three by three ──── */}
           <div className={PANEL_GRID}>
             <BreakdownCard title="Tenants" icon={UsersIcon}>
-              <Row label="Active" value={num(data.tenants?.active)} />
-              <Row
-                label="Trashed"
-                value={num(data.tenants?.trashed)}
-                accent={
-                  (data.tenants?.trashed ?? 0n) > 0n
-                    ? "text-warning"
-                    : undefined
-                }
-              />
-              <Separator className="my-2" />
               <Row
                 label="Shared layout"
                 value={num(data.tenants?.sharedLayout)}
+                help="bucketLayout"
               />
               <Row
                 label="Dedicated layout"
                 value={num(data.tenants?.dedicatedLayout)}
               />
-              <Separator className="my-2" />
-              <Row
-                label="No default binding"
-                value={num(data.tenants?.withoutDefaultBinding)}
-                accent={
-                  (data.tenants?.withoutDefaultBinding ?? 0n) > 0n
-                    ? "text-warning"
-                    : undefined
-                }
-              />
             </BreakdownCard>
 
             <BreakdownCard title="Storage backends" icon={ServerStackIcon}>
-              <Row label="Enabled" value={num(data.backends?.enabled)} />
-              <Row
-                label="Disabled"
-                value={num(data.backends?.disabled)}
-                accent={
-                  (data.backends?.disabled ?? 0n) > 0n
-                    ? "text-warning"
-                    : undefined
-                }
-              />
-              <Row
-                label="Read-only (draining)"
-                value={num(data.backends?.readOnly)}
-                accent={
-                  (data.backends?.readOnly ?? 0n) > 0n
-                    ? "text-warning"
-                    : undefined
-                }
-              />
-              <Row
-                label="Maintenance"
-                value={num(data.backends?.maintenance)}
-                accent={
-                  (data.backends?.maintenance ?? 0n) > 0n
-                    ? "text-warning"
-                    : undefined
-                }
-              />
-              <Separator className="my-2" />
               <div className={cn(T.label, "pb-1")}>By kind</div>
               <MapRows
                 map={data.backends?.byKind ?? {}}
@@ -631,22 +682,23 @@ export default function StatsPage() {
                 label={OWNER_ONLY_BUCKETS_LABEL}
                 value={num(data.buckets?.tenantOwned)}
               />
-              <Row
-                label={SHARED_BUCKETS_LABEL}
-                value={num(data.buckets?.shared)}
-              />
               <Separator className="my-2" />
-              <Row
-                label="Versioning on"
-                value={num(data.buckets?.versioningEnabled)}
-              />
-              <Row
-                label="Object lock on"
-                value={num(data.buckets?.objectLockEnabled)}
-              />
-              <Row
-                label="Replication on"
-                value={num(data.buckets?.replicationEnabled)}
+              <Rows
+                rows={[
+                  {
+                    label: "Versioning on",
+                    count: data.buckets?.versioningEnabled,
+                  },
+                  {
+                    label: "Object lock on",
+                    count: data.buckets?.objectLockEnabled,
+                    help: "objectLock",
+                  },
+                  {
+                    label: "Replication on",
+                    count: data.buckets?.replicationEnabled,
+                  },
+                ]}
               />
               <Separator className="my-2" />
               <div className={cn(T.label, "pb-1")}>By provision state</div>
@@ -663,17 +715,6 @@ export default function StatsPage() {
             </BreakdownCard>
 
             <BreakdownCard title="Collections" icon={CircleStackIcon}>
-              <Row label="Total" value={num(data.collections?.total)} />
-              <Row
-                label="Unbound (no bucket)"
-                value={num(data.collections?.unbound)}
-                accent={
-                  (data.collections?.unbound ?? 0n) > 0n
-                    ? "text-warning"
-                    : undefined
-                }
-              />
-              <Separator className="my-2" />
               <div className={cn(T.label, "pb-1")}>By backend</div>
               <MapRows
                 map={data.collections?.byBackend ?? {}}
@@ -682,51 +723,17 @@ export default function StatsPage() {
             </BreakdownCard>
 
             <RLSCard title="Quotas" icon={ChartPieIcon} up={rlsUp}>
-              <Row
-                label="Tenant-scoped"
-                value={num(rls?.quotas?.tenantScoped)}
+              <Rows
+                rows={[
+                  { label: "Tenant-scoped", count: rls?.quotas?.tenantScoped },
+                  { label: "Bucket-scoped", count: rls?.quotas?.bucketScoped },
+                  {
+                    label: "Enforcing a cap",
+                    count: rls?.quotas?.withLimits,
+                    help: "quota",
+                  },
+                ]}
               />
-              <Row
-                label="Bucket-scoped"
-                value={num(rls?.quotas?.bucketScoped)}
-              />
-              <Row
-                label="Enforcing a cap"
-                value={num(rls?.quotas?.withLimits)}
-              />
-              <Separator className="my-2" />
-              <SignalTenantsSheet
-                signal={PlatformStatsSignal.QUOTA_AT_LIMIT}
-                title="Quotas at / over limit"
-                tab="quotas"
-                count={rls?.quotas?.atLimit}
-              >
-                <Row
-                  label="At / over limit"
-                  value={num(rls?.quotas?.atLimit)}
-                  accent={
-                    (rls?.quotas?.atLimit ?? 0n) > 0n
-                      ? "text-destructive"
-                      : undefined
-                  }
-                />
-              </SignalTenantsSheet>
-              <SignalTenantsSheet
-                signal={PlatformStatsSignal.QUOTA_NEAR_LIMIT}
-                title="Quotas near limit"
-                tab="quotas"
-                count={rls?.quotas?.nearLimit}
-              >
-                <Row
-                  label="Near limit (≥90%)"
-                  value={num(rls?.quotas?.nearLimit)}
-                  accent={
-                    (rls?.quotas?.nearLimit ?? 0n) > 0n
-                      ? "text-warning"
-                      : undefined
-                  }
-                />
-              </SignalTenantsSheet>
               <Separator className="my-2" />
               <QuotaDrift
                 quotas={rls?.quotas}
@@ -735,31 +742,15 @@ export default function StatsPage() {
             </RLSCard>
 
             <RLSCard title="Capabilities" icon={ShieldCheckIcon} up={rlsUp}>
-              <Row label="Total" value={num(rls?.capabilities?.total)} />
-              <Row label="Active" value={num(rls?.capabilities?.active)} />
-              <Row label="Expired" value={num(rls?.capabilities?.expired)} />
-              <Row label="Revoked" value={num(rls?.capabilities?.revoked)} />
-              <Separator className="my-2" />
-              <Row
-                label="Delegated"
-                value={num(rls?.capabilities?.delegated)}
+              <Rows
+                rows={[
+                  { label: "Total", count: rls?.capabilities?.total },
+                  { label: "Active", count: rls?.capabilities?.active },
+                  { label: "Expired", count: rls?.capabilities?.expired },
+                  { label: "Revoked", count: rls?.capabilities?.revoked },
+                  { label: "Delegated", count: rls?.capabilities?.delegated },
+                ]}
               />
-              <SignalTenantsSheet
-                signal={PlatformStatsSignal.CAPABILITIES_EXPIRING}
-                title="Capabilities expiring < 24h"
-                tab="capabilities"
-                count={rls?.capabilities?.expiringSoon}
-              >
-                <Row
-                  label="Expiring < 24h"
-                  value={num(rls?.capabilities?.expiringSoon)}
-                  accent={
-                    (rls?.capabilities?.expiringSoon ?? 0n) > 0n
-                      ? "text-warning"
-                      : undefined
-                  }
-                />
-              </SignalTenantsSheet>
               <Separator className="my-2" />
               <div className={cn(T.label, "pb-1")}>Active by principal</div>
               <MapRows
@@ -769,53 +760,28 @@ export default function StatsPage() {
             </RLSCard>
 
             <RLSCard title="M2M tokens" icon={CpuChipIcon} up={rlsUp}>
-              <Row label="Total" value={num(rls?.apiTokens?.total)} />
-              <Row label="Active" value={num(rls?.apiTokens?.active)} />
-              <Row label="Expired" value={num(rls?.apiTokens?.expired)} />
-              <Row label="Revoked" value={num(rls?.apiTokens?.revoked)} />
-              <Separator className="my-2" />
-              <SignalTenantsSheet
-                signal={PlatformStatsSignal.API_TOKENS_EXPIRING}
-                title="M2M tokens expiring < 7d"
-                tab="m2m-tokens"
-                count={rls?.apiTokens?.expiringSoon}
-              >
-                <Row
-                  label="Expiring < 7d"
-                  value={num(rls?.apiTokens?.expiringSoon)}
-                  accent={
-                    (rls?.apiTokens?.expiringSoon ?? 0n) > 0n
-                      ? "text-warning"
-                      : undefined
-                  }
-                />
-              </SignalTenantsSheet>
-              <Row
-                label="Never used"
-                value={num(rls?.apiTokens?.neverUsed)}
-                accent={
-                  (rls?.apiTokens?.neverUsed ?? 0n) > 0n
-                    ? "text-warning"
-                    : undefined
-                }
+              <Rows
+                rows={[
+                  { label: "Total", count: rls?.apiTokens?.total },
+                  { label: "Active", count: rls?.apiTokens?.active },
+                  { label: "Expired", count: rls?.apiTokens?.expired },
+                  { label: "Revoked", count: rls?.apiTokens?.revoked },
+                  { label: "Never used", count: rls?.apiTokens?.neverUsed },
+                ]}
               />
             </RLSCard>
 
             <RLSCard title="Event subscriptions" icon={BoltIcon} up={rlsUp}>
-              <Row label="Total" value={num(rls?.subscriptions?.total)} />
-              <Row label="Enabled" value={num(rls?.subscriptions?.enabled)} />
-              <Row
-                label="Disabled"
-                value={num(rls?.subscriptions?.disabled)}
-                accent={
-                  (rls?.subscriptions?.disabled ?? 0n) > 0n
-                    ? "text-warning"
-                    : undefined
-                }
-              />
-              <Row
-                label="With CEL filter"
-                value={num(rls?.subscriptions?.withFilter)}
+              <Rows
+                rows={[
+                  { label: "Total", count: rls?.subscriptions?.total },
+                  { label: "Enabled", count: rls?.subscriptions?.enabled },
+                  { label: "Disabled", count: rls?.subscriptions?.disabled },
+                  {
+                    label: "With CEL filter",
+                    count: rls?.subscriptions?.withFilter,
+                  },
+                ]}
               />
               <Separator className="my-2" />
               <div className={cn(T.label, "pb-1")}>Enabled by sink</div>
@@ -826,12 +792,6 @@ export default function StatsPage() {
             </RLSCard>
 
             <RLSCard title="Objects" icon={CubeIcon} up={rlsUp && !!objects}>
-              <Row label="Total" value={num(objects?.totalCount)} />
-              <Row
-                label="Stored"
-                value={formatBytes(objects?.totalBytes ?? 0n)}
-              />
-              <Separator className="my-2" />
               <div className={cn(T.label, "pb-1")}>By state</div>
               {stateColumns.length === 0 ? (
                 <p className={T.hint}>No objects stored yet.</p>
@@ -869,7 +829,7 @@ export default function StatsPage() {
                   Objects by state, per tenant
                 </CardTitle>
               </div>
-              <RLSBadge up={rlsUp} />
+              {rlsUp ? null : <UnavailableBadge />}
             </CardHeader>
             <Separator />
             <CardContent className="px-0 py-0">

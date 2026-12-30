@@ -29,6 +29,8 @@ export interface UseAuditLogsResult {
   facetCounts: readonly FacetCount[];
   loading: boolean;
   error: string | null;
+  /** The failure itself, which says what to do next (nextStep). */
+  failure: unknown;
   nextCursor: string;
   refresh: () => Promise<void>;
   loadMore: () => Promise<void>;
@@ -118,6 +120,7 @@ export function useAuditLogs(
     // The old hook surfaced the server's rawMessage string; normalizeError
     // already unwraps a ConnectError to that.
     error: query.error ? (query.error as Error).message : null,
+    failure: query.error,
     // Truthy when more pages exist — callers gate the "load more" control on it.
     nextCursor: query.hasNextPage
       ? (query.data?.pages.at(-1)?.page?.nextPageToken ?? "")

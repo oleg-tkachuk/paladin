@@ -18,6 +18,8 @@ export const RETIRED_SLUG_NAME_PREFIX = "retiredTenantSlugs/";
 export function useRetiredTenantSlugs() {
   const qc = useQueryClient();
   const query = useQuery(retiredSlugsQuery());
+  const { refetch: refetchQuery } = query;
+  const refetch = useCallback(() => void refetchQuery(), [refetchQuery]);
   const releaseSlug = useCallback(
     async (slug: string): Promise<void> => {
       try {
@@ -33,10 +35,13 @@ export function useRetiredTenantSlugs() {
   return {
     slugs: query.data?.slugs ?? [],
     enforced: query.data?.enforced ?? true,
-    loading: query.isPending,
+    loading: query.isFetching,
     error: query.error
       ? errorMessage(query.error, "Failed to fetch retired slugs")
       : null,
+    /** The failure itself, which says what to do next (nextStep). */
+    failure: query.error,
+    refetch,
     releaseSlug,
   };
 }

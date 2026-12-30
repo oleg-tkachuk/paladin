@@ -244,12 +244,11 @@ describe("TenantCollectionsPage delete refused", () => {
       await screen.findByRole("button", { name: /^Delete collection$/ }),
     );
 
-    await waitFor(() => expect(h.showNotification).toHaveBeenCalled());
-    const notice = h.showNotification.mock.calls.at(-1)?.[0];
-    expect(notice.message).toMatch(/in its trash/);
-    expect(notice.action.label).toBe("Open its trash");
-    notice.action.onClick();
-    expect(h.push).toHaveBeenCalledWith("/tenants/t-1/collections/c1/trash");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/in its trash/);
+    expect(
+      screen.getByRole("link", { name: "Open its trash" }),
+    ).toHaveAttribute("href", "/tenants/t-1/collections/c1/trash");
+    expect(h.showNotification).not.toHaveBeenCalled();
   });
 });
 

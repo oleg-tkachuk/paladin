@@ -10,7 +10,7 @@
 //   - Counts: buckets it may bind to (owned or granted, ADR-0032),
 //     collections provisioned. Each tile
 //     links into the matching tab so the number doubles as a CTA.
-//   - Recent audit: top 5 entries scoped to this tenant, link out to
+//   - Recent activity: the newest changes scoped to this tenant, link out to
 //     the full Audit tab.
 //
 // Each block fetches independently and renders best-effort — a budget
@@ -22,7 +22,8 @@
 import { IconTone } from "@/components/ui/IconChip";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import {
   ArchiveBoxIcon,
@@ -31,6 +32,10 @@ import {
   ArrowRightIcon,
   ClipboardDocumentListIcon,
   BuildingOffice2Icon,
+  BanknotesIcon,
+  CommandLineIcon,
+  KeyIcon,
+  ShieldCheckIcon,
 } from "@heroicons/react/24/outline";
 
 import { IdentityField } from "@/components/IdentityField";
@@ -44,18 +49,11 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { T } from "@/lib/ui/typography";
 
-import {
-  bucketClient,
-  auditClient,
-  tenantBudgetClient,
-} from "@/lib/connect/client";
+import { bucketClient, tenantBudgetClient } from "@/lib/connect/client";
 import { listAllCollections } from "@/lib/listAllCollections";
 import { MAX_LIST_PAGES } from "@/hooks/useBuckets";
 import { notFoundIsAnswer } from "@/lib/connect/expected";
-import type {
-  TenantBudget,
-  GetTenantBudgetResponse,
-} from "@/gen/paladin/admin/v1/tenant_budget_service_pb";
+import type { TenantBudget } from "@/gen/paladin/admin/v1/tenant_budget_service_pb";
 import type { AuditLogEntry } from "@/gen/paladin/admin/v1/types_pb";
 import { API_PAGE_SIZE_MAX } from "@/constants";
 
@@ -63,7 +61,11 @@ import { useTenant } from "./tenant-context";
 
 import { ActorName } from "@/components/features/audit/ActorName";
 import { plainAction } from "@/lib/history";
-import { effectivePolicyQuery, tenantQuotaQuery } from "@/lib/queries/details";
+import {
+  effectivePolicyQuery,
+  tenantDetailQuery,
+  tenantQuotaQuery,
+} from "@/lib/queries/details";
 import {
   budgetStanding,
   policyStanding,
@@ -74,6 +76,22 @@ import { StatusTone } from "@/lib/ui/status";
 import { formatCount } from "@/lib/format/locale";
 import { errorMessage } from "@/hooks/errorContract";
 import { FOCUS_RING } from "@/lib/ui/states";
+import { LINK_TARGET } from "@/lib/ui/links";
+import {
+  auditEntryHref,
+  m2mTokensHref,
+  tenantBudgetHref,
+  tenantHref,
+} from "@/lib/navigation/hrefs";
+import { policyEditorHref } from "@/lib/policyTarget";
+import { canManageTenantBudgets } from "@/constants/roles";
+import { useAuth } from "@/context/AuthContext";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { HelpTip } from "@/components/ui/HelpTip";
+import { ListLoadError } from "@/components/ui/ListLoadError";
+import { RowMenu } from "@/components/ui/RowMenu";
+import { resourceInTenant } from "@/components/features/audit/resource";
+import { readRecentChanges, type RecentChanges } from "./recentChanges";
 
 // IdentityCard renders what identifies the tenant beside its name, which
 // heads the page: slug as the immutable handle (operator-friendly), tenant_id as the
@@ -104,6 +122,53 @@ function StorageBreadcrumb() {
   );
 }
 
+/** What is done to a tenant most, each on the page that does it. */
+function TenantActions({
+  tenant,
+}: {
+  tenant: { tenantId: string; slug: string };
+}) {
+  const { user } = useAuth();
+  const actions = [
+    {
+      label: "Issue capability",
+      href: `${tenantHref(tenant.slug)}/capabilities`,
+      icon: KeyIcon,
+    },
+    {
+      label: "New M2M token",
+      href: m2mTokensHref(tenant.slug),
+      icon: CommandLineIcon,
+    },
+    {
+      label: "Edit policy",
+      href: policyEditorHref(`tenants/${tenant.tenantId}`),
+      icon: ShieldCheckIcon,
+    },
+    ...(canManageTenantBudgets(user?.roles ?? [])
+      ? [
+          {
+            label: "Set budget",
+            href: tenantBudgetHref(tenant.slug),
+            icon: BanknotesIcon,
+          },
+        ]
+      : []),
+  ];
+  return (
+    <RowMenu label={`Actions for ${tenant.slug}`} variant="outline">
+      {actions.map(({ label, href, icon: Icon }) => (
+        <DropdownMenuItem key={label} asChild>
+          <Link href={href}>
+            <Icon className="size-4" />
+            {label}
+          </Link>
+        </DropdownMenuItem>
+      ))}
+    </RowMenu>
+  );
+}
+
 function IdentityCard({
   tenant,
 }: {
@@ -115,19 +180,24 @@ function IdentityCard({
 }) {
   return (
     <Card>
-      <CardHeader className="pb-3">
+      <CardHeader className="flex flex-row items-center justify-between pb-3">
         <CardTitle className="text-base" icon={BuildingOffice2Icon}>
           Identity
         </CardTitle>
+        <TenantActions tenant={tenant} />
       </CardHeader>
       <CardContent className="space-y-2 pt-0">
         <IdentityField label="slug" value={tenant.slug} immutable />
         <IdentityField label="id" value={tenant.tenantId} immutable truncate />
-        <IdentityField
-          label="storage"
-          value={tenant.storageLayout || "shared"}
-          immutable
-        />
+        <div className="flex items-center gap-1">
+          <IdentityField
+            label="storage"
+            value={tenant.storageLayout || "shared"}
+            immutable
+            className="min-w-0 flex-1"
+          />
+          <HelpTip topic="bucketLayout" />
+        </div>
       </CardContent>
     </Card>
   );
@@ -190,61 +260,38 @@ export default function TenantOverviewPage() {
     };
   }, [tenant.tenantId]);
 
-  // ── budget ────────────────────────────────────────────────────
-  const [budget, setBudget] = useState<TenantBudget | null>(null);
-  const [budgetLoaded, setBudgetLoaded] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
+  // A tenant with no budget is answered NotFound; any other failure leaves
+  // the budget unknown, not unset.
+  const budget = useQuery({
+    queryKey: ["tenantBudget", tenant.tenantId, "overview"],
+    // Read on every visit: the budget's own page may just have changed it.
+    staleTime: 0,
+    retry: false,
+    queryFn: async ({ signal }) => {
       try {
-        const res: GetTenantBudgetResponse =
-          await tenantBudgetClient.getTenantBudget(
-            { tenantId: tenant.tenantId },
-            notFoundIsAnswer(),
-          );
-        if (cancelled) return;
-        setBudget(res.budget ?? null);
-      } catch {
-        // No budget reads as none set; the Budget tab shows any other
-        // failure's diagnostic.
-      } finally {
-        if (!cancelled) setBudgetLoaded(true);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [tenant.tenantId]);
-
-  // ── recent audit (top 5) ──────────────────────────────────────
-  const [auditEntries, setAuditEntries] = useState<AuditLogEntry[] | null>(
-    null,
-  );
-  const [auditError, setAuditError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        // The tenant's trail, selected by the server: what its principals
-        // did and what was done to it, a platform admin's work included.
-        const res = await auditClient.listAuditLog({
-          page: { pageSize: 5, pageToken: "" },
-          tenantId: tenant.tenantId,
-        });
-        if (cancelled) return;
-        setAuditEntries(res.entries);
+        const res = await tenantBudgetClient.getTenantBudget(
+          { tenantId: tenant.tenantId },
+          notFoundIsAnswer({ signal }),
+        );
+        return res.budget ?? null;
       } catch (err) {
-        if (cancelled) return;
-        setAuditError(errorMessage(err, "Failed to load audit log"));
-        setAuditEntries([]);
+        if (err instanceof ConnectError && err.code === Code.NotFound) {
+          return null;
+        }
+        throw err;
       }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [tenant.tenantId]);
+    },
+  });
+
+  const changes = useQuery({
+    queryKey: ["tenantRecentChanges", tenant.tenantId],
+    staleTime: 0,
+    retry: false,
+    queryFn: ({ signal }) => readRecentChanges(tenant.tenantId, signal),
+  });
+
+  // The tenant as the layout read it, for the bucket a migration starts from.
+  const detail = useQuery(tenantDetailQuery(tenant.slug));
 
   return (
     <div className="space-y-4">
@@ -260,9 +307,8 @@ export default function TenantOverviewPage() {
         trashed={tenant.trashed}
         tenantId={tenant.tenantId}
         slug={tenant.slug}
-        budget={budgetLoaded ? budget : undefined}
-        lastChange={auditEntries ?? undefined}
-        lastChangeError={auditError}
+        budget={budget}
+        changes={changes}
       />
 
       {/* ─── Identity and counts ───────────────────────────────── */}
@@ -292,6 +338,7 @@ export default function TenantOverviewPage() {
       <StorageMigrationCard
         tenantId={tenant.tenantId}
         storageLayout={tenant.storageLayout || "shared"}
+        sourceBucket={detail.data?.defaultBucket}
       />
 
       {/* ─── Recent activity ───────────────────────────────────── */}
@@ -306,27 +353,38 @@ export default function TenantOverviewPage() {
           </CardTitle>
           <Link
             href={`/tenants/${tenant.slug}/audit-log`}
-            className="text-xs font-medium text-primary hover:underline"
+            className={cn(
+              LINK_TARGET,
+              "text-xs font-medium text-primary hover:underline",
+            )}
           >
             View full audit →
           </Link>
         </CardHeader>
         <CardContent className="px-4 pb-4">
-          {auditEntries === null ? (
+          {changes.isPending ? (
             <div className="space-y-2">
               {[0, 1, 2].map((i) => (
                 <Skeleton key={i} className="h-9 w-full" />
               ))}
             </div>
-          ) : auditError ? (
-            <p className={cn(T.helper, "text-destructive")}>{auditError}</p>
-          ) : auditEntries.length === 0 ? (
-            <p className={cn(T.helper, "italic")}>
-              No audit entries for this tenant yet.
+          ) : changes.isError ? (
+            <ListLoadError
+              variant="inline"
+              what="Recent activity"
+              reason={errorMessage(changes.error)}
+              error={changes.error}
+              onRetry={() => void changes.refetch()}
+            />
+          ) : changes.data.entries.length === 0 ? (
+            <p className={T.helper}>
+              {changes.data.more
+                ? NO_LATE_CHANGE
+                : "Nothing has been changed in this tenant yet."}
             </p>
           ) : (
             <ul className="divide-y divide-border/60 -mx-2">
-              {auditEntries.map((e) => (
+              {changes.data.entries.map((e) => (
                 <AuditRow key={e.entryId} entry={e} />
               ))}
             </ul>
@@ -340,9 +398,8 @@ export default function TenantOverviewPage() {
 // ─── status panel ───────────────────────────────────────────────
 
 /**
- * Where the tenant stands, at the top of its overview. The budget and the
- * last change are what the page already reads for its tile and its feed;
- * undefined is still being read. The quota and the policy are read with the
+ * Where the tenant stands, at the top of its overview. The last change is the
+ * newest of the page's own feed. The quota and the policy are read with the
  * same queries as their own tabs, so a change there moves the panel too.
  */
 function TenantStatusPanel({
@@ -350,15 +407,13 @@ function TenantStatusPanel({
   tenantId,
   slug,
   budget,
-  lastChange,
-  lastChangeError,
+  changes,
 }: {
   trashed: boolean;
   tenantId: string;
   slug: string;
-  budget: TenantBudget | null | undefined;
-  lastChange: AuditLogEntry[] | undefined;
-  lastChangeError: string | null;
+  budget: UseQueryResult<TenantBudget | null>;
+  changes: UseQueryResult<RecentChanges>;
 }) {
   const quota = useQuery(tenantQuotaQuery(tenantId));
   const policy = useQuery(effectivePolicyQuery(`tenants/${tenantId}`));
@@ -386,15 +441,19 @@ function TenantStatusPanel({
     },
     {
       title: "Budget",
-      ...budgetStanding(budget ?? null),
-      pending: budget === undefined,
+      ...(budget.isError
+        ? unread("The budget could not be read.")
+        : budgetStanding(budget.data ?? null)),
+      pending: budget.isPending,
       href: `${base}/budget`,
       linkLabel: "Open budget",
     },
     {
       title: "Last change",
-      ...lastChangeFact(lastChange, lastChangeError),
-      pending: lastChange === undefined,
+      ...(changes.isError
+        ? unread("The audit trail could not be read.")
+        : lastChangeFact(changes.data)),
+      pending: changes.isPending,
       href: `${base}/history`,
       linkLabel: "Open history",
     },
@@ -412,6 +471,10 @@ function TenantStatusPanel({
   return <StatusPanel label="Tenant status" cards={cards} />;
 }
 
+/** Said when the entries read hold only users' own saved settings. */
+const NO_LATE_CHANGE =
+  "Nothing but users' own console settings has been saved lately.";
+
 /** A fact whose read failed: nobody has said, which is not a zero. */
 function unread(detail: string) {
   return { tone: StatusTone.Unknown, value: "Unknown", detail };
@@ -419,16 +482,16 @@ function unread(detail: string) {
 
 /** The newest entry of the tenant's trail: what it was, by whom, and when. */
 function lastChangeFact(
-  entries: AuditLogEntry[] | undefined,
-  error: string | null,
+  changes: RecentChanges | undefined,
 ): Pick<StatusCardSpec, "tone" | "value" | "detail"> {
-  if (error) return unread("The audit trail could not be read.");
-  const last = entries?.[0];
+  const last = changes?.entries[0];
   if (!last) {
     return {
       tone: StatusTone.Unknown,
       value: "None yet",
-      detail: "Nothing has been changed in this tenant.",
+      detail: changes?.more
+        ? NO_LATE_CHANGE
+        : "Nothing has been changed in this tenant.",
     };
   }
   const failed = last.errorMessage !== "";
@@ -517,14 +580,6 @@ function CountTile({
 // ─── audit row ──────────────────────────────────────────────────
 
 function AuditRow({ entry }: { entry: AuditLogEntry }) {
-  // Action format is "<service>.<Method>" — e.g.
-  // "admin.BucketService.CreateBucket". Show the trailing
-  // method in bold + the prefix as muted context so it's
-  // skim-friendly.
-  const lastDot = entry.action.lastIndexOf(".");
-  const method = lastDot >= 0 ? entry.action.slice(lastDot + 1) : entry.action;
-  const prefix = lastDot >= 0 ? entry.action.slice(0, lastDot) : "";
-
   const failed = !!entry.errorMessage;
 
   return (
@@ -538,24 +593,26 @@ function AuditRow({ entry }: { entry: AuditLogEntry }) {
       />
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex items-baseline gap-2">
-          <span className="font-mono text-xs font-medium truncate">
-            {method}
-          </span>
-          {prefix && (
-            <span className="text-sm uppercase tracking-wider text-muted-foreground truncate">
-              {prefix}
-            </span>
-          )}
+          <Link
+            href={auditEntryHref(entry.entryId)}
+            title={entry.action}
+            className={cn(
+              LINK_TARGET,
+              "min-w-0 font-medium hover:text-primary hover:underline",
+            )}
+          >
+            <span className="truncate">{plainAction(entry.action)}</span>
+          </Link>
           {failed && <Badge variant="destructive">failed</Badge>}
         </div>
         <div
           className={cn(
             T.hint,
-            "flex flex-wrap items-baseline gap-x-2 truncate",
+            "flex min-w-0 flex-wrap items-baseline gap-x-2",
           )}
         >
           <span className="text-muted-foreground">by</span>
-          <span className="text-xs truncate">
+          <span className="min-w-0 truncate text-xs">
             <ActorName
               subject={entry.actorSubject}
               tenantId={entry.actorTenantId}
@@ -564,8 +621,11 @@ function AuditRow({ entry }: { entry: AuditLogEntry }) {
           {entry.resourceName && (
             <>
               <span className="text-muted-foreground">on</span>
-              <span className="font-mono text-xs truncate">
-                {entry.resourceName}
+              <span
+                className="min-w-0 truncate font-mono text-xs"
+                title={entry.resourceName}
+              >
+                {resourceInTenant(entry.resourceName)}
               </span>
             </>
           )}

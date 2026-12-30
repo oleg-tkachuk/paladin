@@ -39,6 +39,7 @@ import type { Bucket } from "@/gen/paladin/admin/v1/types_pb";
 import { PAGE_TABLE } from "@/lib/table/urlState";
 import { ListLoadError } from "@/components/ui/ListLoadError";
 import { BackendActions } from "./BackendActions";
+import { UndeclaredNotice } from "./UndeclaredNotice";
 import { PolicyHistory } from "@/components/features/policy/PolicyHistory";
 import { backendResourceName } from "@/lib/queries/backends";
 import { BackendHeader, kindLabel } from "./BackendHeader";
@@ -86,6 +87,7 @@ export default function StorageBackendDetailPage() {
     buckets,
     loading: loadingBuckets,
     error: bucketsError,
+    failure: bucketsFailure,
     refetch: refetchBuckets,
     // This backend's buckets, narrowed by the server: every bucket on every
     // backend, filtered here, read pages that held none of them.
@@ -123,6 +125,7 @@ export default function StorageBackendDetailPage() {
       <BackendHeader backendId={backendId} backend={backend} />
 
       {backend && <BackendStatusPanel backend={backend} />}
+      {backend && !backend.declared && <UndeclaredNotice backend={backend} />}
 
       {/* Identity card */}
       {loadingBackends && !backend ? (
@@ -234,6 +237,7 @@ export default function StorageBackendDetailPage() {
         tenants={tenantNames}
         loading={loadingBuckets}
         error={bucketsError}
+        failure={bucketsFailure}
         onRetry={refetchBuckets}
         empty={
           <div className="flex flex-col items-center gap-3 text-muted-foreground">

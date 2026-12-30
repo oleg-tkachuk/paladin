@@ -9,9 +9,15 @@ import {
   DASHBOARD_POLL_MS,
   useBoard,
   useCheck,
+  useHeld,
   useVerdict,
 } from "./board";
 import { checkState, useBoardQuery } from "./useBoardQuery";
+
+const h = vi.hoisted(() => ({ settings: vi.fn() }));
+vi.mock("@/lib/connect/client", () => ({
+  userSettingsClient: { getMine: h.settings, updateMine: h.settings },
+}));
 
 const read = vi.fn<() => Promise<number>>();
 
@@ -36,7 +42,7 @@ function Probe() {
         {q.pending ? "pending" : (q.error?.message ?? "ok")} {String(q.data)}
       </p>
       <button onClick={() => setLive(!live)}>live</button>
-      <button onClick={q.retry}>retry</button>
+      <button onClick={() => void q.retry()}>retry</button>
     </>
   );
 }
@@ -56,6 +62,7 @@ const settle = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms + TICK_MS));
 beforeEach(() => {
   vi.useFakeTimers();
   read.mockReset().mockResolvedValue(0);
+  h.settings.mockReset().mockRejectedValue(new Error("no settings"));
 });
 afterEach(() => vi.useRealTimers());
 
@@ -81,6 +88,62 @@ describe("Board", () => {
     expect(screen.getByTestId("verdict")).toHaveTextContent(
       "0 of 1 checks answered",
     );
+  });
+});
+
+describe("a failed poll", () => {
+  // The problem left the count while its card still showed it.
+  it("keeps a known problem in the verdict", async () => {
+    read.mockResolvedValue(3);
+    render(board());
+    await settle();
+    expect(screen.getByTestId("verdict")).toHaveTextContent("probe");
+    read.mockRejectedValue(new Error("down"));
+    await settle(DASHBOARD_POLL_MS);
+    expect(screen.getByTestId("verdict")).toHaveTextContent("probe");
+  });
+
+  it("does not keep a clean answer as one", async () => {
+    render(board());
+    await settle();
+    read.mockRejectedValue(new Error("down"));
+    await settle(DASHBOARD_POLL_MS);
+    expect(screen.getByTestId("verdict")).toHaveTextContent("0 of 1");
+  });
+});
+
+describe("a paused board", () => {
+  function Shared({ value }: { value: number }) {
+    const { live, setLive, release } = useBoard();
+    return (
+      <>
+        <p data-testid="held">{useHeld(value, true)}</p>
+        <button onClick={() => setLive(!live)}>live</button>
+        <button onClick={release}>release</button>
+      </>
+    );
+  }
+
+  it("holds what others refresh until asked by hand", async () => {
+    const ui = (n: number) => board(<Shared value={n} />);
+    const { rerender } = render(ui(1));
+    await settle();
+    fireEvent.click(screen.getByText("live"));
+    rerender(ui(2));
+    expect(screen.getByTestId("held")).toHaveTextContent("1");
+    fireEvent.click(screen.getByText("release"));
+    expect(screen.getByTestId("held")).toHaveTextContent("2");
+    rerender(ui(3));
+    expect(screen.getByTestId("held")).toHaveTextContent("2");
+    fireEvent.click(screen.getByText("live"));
+    expect(screen.getByTestId("held")).toHaveTextContent("3");
+  });
+
+  it("opens paused where the reader left it so", async () => {
+    render(board(), { preferences: { "console.pauseDashboard": true } });
+    await settle();
+    await settle(DASHBOARD_POLL_MS * 2);
+    expect(read).toHaveBeenCalledTimes(1);
   });
 });
 

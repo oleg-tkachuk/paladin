@@ -66,6 +66,7 @@ const PRIMARY = {
   kind: 0,
   features: [],
   compatibility: 0,
+  declared: true,
 };
 
 beforeEach(() => {
@@ -108,6 +109,32 @@ describe("StorageBackendDetailPage", () => {
       screen.getByText("No buckets on this backend yet."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("StorageBackendDetailPage configuration", () => {
+  it("shows the entry to add for a backend the server does not list", () => {
+    h.backends.backends = [
+      {
+        ...PRIMARY,
+        declared: false,
+        endpoint: "http://minio:9000",
+        credentialsSecretRef: "minio-keys",
+      },
+    ];
+    render(<StorageBackendDetailPage />);
+    expect(screen.getByText("Not in server config")).toBeInTheDocument();
+    expect(screen.getByText(/mode: static_keys/)).toHaveTextContent(
+      '"primary":',
+    );
+    expect(
+      screen.getByRole("button", { name: "Copy configuration entry" }),
+    ).toBeInTheDocument();
+  });
+
+  it("says nothing of it for one the server lists", () => {
+    render(<StorageBackendDetailPage />);
+    expect(screen.queryByText("Not in server config")).toBeNull();
   });
 });
 

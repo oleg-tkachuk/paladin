@@ -9,7 +9,13 @@ import { Timestamp } from "@/components/Timestamp";
 import type { APIToken } from "@/gen/paladin/admin/v1/api_token_service_pb";
 import { T } from "@/lib/ui/typography";
 
-import { isRevoked, tokenLifecycle } from "./_constants";
+import {
+  isRevoked,
+  scopesText,
+  shownPrefix,
+  tokenLifecycle,
+} from "./_constants";
+import { ActorName } from "@/components/features/audit/ActorName";
 import { LifecycleBadge } from "@/components/ui/LifecycleBadge";
 import { Duration } from "@/components/Duration";
 
@@ -94,7 +100,7 @@ export function TokenRecordPanel({
       onClose={onClose}
       rowId={token?.id}
       title={token?.displayName || "M2M token"}
-      identifier={token ? `paladin_pat_${token.prefix}…` : undefined}
+      identifier={token ? shownPrefix(token) : undefined}
       footer={
         token && !isRevoked(token) ? (
           <Button
@@ -103,7 +109,7 @@ export function TokenRecordPanel({
             onClick={() => onRevoke(token)}
           >
             <TrashIcon className="size-4" />
-            Revoke
+            Revoke…
           </Button>
         ) : null
       }
@@ -116,16 +122,14 @@ export function TokenRecordPanel({
           <RecordField label="Token ID" mono>
             {token.id}
           </RecordField>
-          <RecordField label="Scopes" mono>
-            {token.scopes.join(" ") || "tenant-wide"}
-          </RecordField>
-          <RecordField label="Audience" mono>
+          <RecordField label="Reaches">{scopesText(token)}</RecordField>
+          <RecordField label="Planes">
             {token.audience.join(" ") || "—"}
           </RecordField>
-          <RecordField label="Roles" mono>
-            {token.roles.join(" ") || "—"}
+          <RecordField label="Roles">
+            {token.roles.join(" ") || "none"}
           </RecordField>
-          <RecordField label="Rate limit" mono>
+          <RecordField label="Rate limit">
             {token.rateLimit.case === "rateLimitRpm"
               ? `${token.rateLimit.value} rpm`
               : "unlimited"}
@@ -140,7 +144,13 @@ export function TokenRecordPanel({
           <RecordField label="Created">
             {token.createdAt ? <Timestamp ts={token.createdAt} /> : "—"}
             {token.createdBy ? (
-              <span className={T.code}> by {token.createdBy}</span>
+              <>
+                {" by "}
+                <ActorName
+                  subject={token.createdBy}
+                  tenantId={token.tenantId}
+                />
+              </>
             ) : null}
           </RecordField>
           <RecordField label="Last used">

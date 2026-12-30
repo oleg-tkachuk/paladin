@@ -1,8 +1,14 @@
 "use client";
 
+import Link from "next/link";
+
 import { PageHeader } from "@/components/layout/PageHeader";
 import { UserCapabilities } from "@/components/features/oauth/UserCapabilities";
+import { HelpTip } from "@/components/ui/HelpTip";
 import { useAuth } from "@/context/AuthContext";
+import { SECTION } from "@/lib/navigation/sections";
+import { TEXT_LINK } from "@/lib/ui/links";
+import { T } from "@/lib/ui/typography";
 import { userResourceName } from "@/lib/userPath";
 
 /**
@@ -17,9 +23,17 @@ export default function MyCapabilitiesPage() {
     <div className="space-y-4">
       <PageHeader
         title="My capabilities"
-        description="What the applications you connected may do as you, and until when. Revoking an application under Connected applications revokes its capabilities."
+        titleAside={<HelpTip topic="capability" />}
+        description="What the applications you connected can do as you, and until when."
         showDefaultActions={false}
       />
+      <p className={T.helper}>
+        Revoking an application, here or under{" "}
+        <Link href={SECTION.applications} className={TEXT_LINK}>
+          Connected applications
+        </Link>
+        , stops its capabilities.
+      </p>
       {user ? (
         <UserCapabilities
           userName={userResourceName(user.tenantId, user.userId)}

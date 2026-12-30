@@ -34,10 +34,20 @@ export const ASSIGNABLE_ROLES: readonly string[] = [
 ];
 
 /**
- * What a role is for, where the backend documents it (apiutil/roles.go).
- * Roles without an entry are decided entirely by Cedar policy.
+ * What a role allows: the backend's role gates (apiutil/roles.go and the
+ * handlers that name them) under the built-in policy and the default policy
+ * a tenant starts with. A tenant's own policy may allow more or less.
  */
 export const ROLE_DESCRIPTIONS: Readonly<Record<string, string>> = {
+  [ROLES.platformAdmin]: "Does everything, for every tenant.",
+  [ROLES.tenantUser]:
+    "A member of the tenant. Adds nothing to what every member may do: read and upload the tenant's objects.",
+  [ROLES.tenantAdmin]:
+    "Manages its own tenant's users, quotas and event subscriptions, and reads its audit log and budget.",
+  [ROLES.bucketAdmin]:
+    "Sets any bucket's policy, lifecycle, versioning, replication and Object Lock. Creating or deleting a bucket also needs a policy that allows it.",
+  [ROLES.iamAdmin]:
+    "Manages nothing by itself: no handler or built-in policy checks it.",
   [ROLES.tenantProvisioner]:
     "Creates tenants, their buckets and collections, for any tenant. Cannot delete, or read objects.",
   [ROLES.capabilityIssuer]:

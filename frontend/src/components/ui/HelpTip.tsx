@@ -20,7 +20,7 @@ export function HelpTip({ topic }: { topic: HelpTopic }) {
         <button
           type="button"
           aria-label={`What is ${entry.term.toLowerCase()}?`}
-          className="inline-flex items-center text-muted-foreground hover:text-foreground"
+          className="-m-1 inline-flex size-6 items-center justify-center text-muted-foreground hover:text-foreground pointer-coarse:-m-3.5 pointer-coarse:size-11"
         >
           <QuestionMarkCircleIcon className="size-4" />
         </button>

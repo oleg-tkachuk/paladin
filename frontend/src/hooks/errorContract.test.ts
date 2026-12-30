@@ -11,7 +11,9 @@ import {
   errorMetadata,
   errorReason,
   isAbortError,
+  nextStep,
 } from "./errorContract";
+import { normalizeError } from "@/lib/connect/error";
 
 // Pins the caller-facing half of the data-hook error contract (see
 // README.md): errorMessage is what every mutation caller uses to turn a
@@ -136,5 +138,24 @@ describe("errorMetadata", () => {
       errorMetadata(withInfo("googleapis.com", "X", { live_objects: "2" })),
     ).toEqual({});
     expect(errorMetadata(new Error("boom"))).toEqual({});
+  });
+});
+
+describe("nextStep", () => {
+  // The hooks pass a normalized error on; it keeps the code, so a refusal and
+  // an outage still read apart.
+  it.each([
+    [Code.PermissionDenied, /platform admin/],
+    [Code.Unavailable, /Health/],
+    [Code.NotFound, /deleted/],
+  ])("code %d says what to do", (code, want) => {
+    const err = new ConnectError("no", code);
+    expect(nextStep(err)).toMatch(want);
+    expect(nextStep(normalizeError(err))).toMatch(want);
+  });
+
+  it("says nothing it does not know", () => {
+    expect(nextStep(new Error("no"))).toBeNull();
+    expect(nextStep(undefined)).toBeNull();
   });
 });

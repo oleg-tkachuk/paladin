@@ -65,6 +65,8 @@ export function useShareLinks(scope: ShareLinkScope | null) {
     links,
     loading: query.isPending && scope !== null,
     error,
+    /** The failure itself, which says what to do next (nextStep). */
+    failure: query.error,
     refetch: invalidate,
     revoke,
   };

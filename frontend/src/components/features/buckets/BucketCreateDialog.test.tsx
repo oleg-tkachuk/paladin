@@ -12,6 +12,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 
 import {
   BucketCreateDialog,
+  OPEN_BUCKET_LABEL,
   OWNED_BUCKET_DESCRIPTION,
   PICK_OWNER_REASON,
 } from "./BucketCreateDialog";
@@ -75,6 +76,27 @@ const submit = () => screen.getByRole("button", { name: "Create bucket" });
 describe("BucketCreateDialog", () => {
   beforeEach(() => {
     h.showNotification.mockReset();
+  });
+
+  it("leads from the message to the bucket it created", async () => {
+    const onOpenBucket = vi.fn();
+    render(
+      <BucketCreateDialog
+        open
+        onOpenChange={vi.fn()}
+        backends={[backend("primary")]}
+        fixedOwnerTenantId={OWNER}
+        createBucket={vi.fn().mockResolvedValue({})}
+        onOpenBucket={onOpenBucket}
+      />,
+    );
+    fireEvent.change(name(), { target: { value: "pool" } });
+    fireEvent.submit(submit().closest("form")!);
+    await waitFor(() => expect(h.showNotification).toHaveBeenCalled());
+    const { action } = h.showNotification.mock.calls[0][0];
+    expect(action.label).toBe(OPEN_BUCKET_LABEL);
+    action.onClick();
+    expect(onOpenBucket).toHaveBeenCalledWith("primary", "pool");
   });
 
   // ADR-0032: no bucket is open to every tenant any more, so the dialog no

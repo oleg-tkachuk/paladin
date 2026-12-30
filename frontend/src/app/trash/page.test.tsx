@@ -32,6 +32,7 @@ function trashedTenant(
     tenantId: id,
     slug,
     displayName,
+    defaultBucket: "storageBackends/primary/buckets/shared-1",
     deletedAt: timestampFromDate(deleted),
     purgeEligibleAt: timestampFromDate(
       new Date(deleted.getTime() + RETENTION_DAYS * DAY),
@@ -44,6 +45,13 @@ const h = vi.hoisted(() => ({
   purgeTenant: vi.fn(),
   restoreTenant: vi.fn(),
   notify: vi.fn(),
+  refetch: vi.fn(),
+  loading: false,
+  error: null as string | null,
+  enforced: true,
+  listTenants: vi.fn(),
+  listBuckets: vi.fn(),
+  listCollections: vi.fn(),
   // The purge preview the confirmation reads: unread by default, so the
   // confirmation lists the kinds a purge removes and lets it go ahead.
   preview: {} as {
@@ -62,15 +70,34 @@ vi.mock("@/hooks/usePurgePreview", () => ({
 vi.mock("@/hooks/useTenants", () => ({
   useTenants: () => ({
     tenants: h.tenants,
-    loading: false,
-    refetch: vi.fn(),
+    loading: h.loading,
+    refetch: h.refetch,
     fetchedAt: Date.now(),
     restoreTenant: h.restoreTenant,
     purgeTenant: h.purgeTenant,
-    error: null,
+    error: h.error,
   }),
 }));
-vi.mock("@/components/layout/PageHeader", () => ({ PageHeader: () => null }));
+vi.mock("@/hooks/useRetiredTenantSlugs", () => ({
+  useRetiredTenantSlugs: () => ({
+    slugs: [],
+    enforced: h.enforced,
+    loading: false,
+    error: null,
+    refetch: vi.fn(),
+    releaseSlug: vi.fn(),
+  }),
+}));
+vi.mock("@/lib/connect/client", () => ({
+  tenantClient: { listTenants: h.listTenants },
+  bucketClient: { listBuckets: h.listBuckets },
+  collectionClient: { listCollections: h.listCollections },
+}));
+vi.mock("@/components/layout/PageHeader", () => ({
+  PageHeader: ({ description }: { description: string }) => (
+    <p>{description}</p>
+  ),
+}));
 vi.mock("@/components/ui/Notification", () => ({
   useNotification: () => ({ showNotification: h.notify }),
 }));
@@ -82,6 +109,13 @@ describe("TrashPage", () => {
     h.purgeTenant.mockReset();
     h.restoreTenant.mockReset();
     h.notify.mockReset();
+    h.refetch.mockReset();
+    h.loading = false;
+    h.error = null;
+    h.enforced = true;
+    h.listTenants.mockReset().mockResolvedValue({ tenants: [] });
+    h.listBuckets.mockReset().mockResolvedValue({ buckets: [] });
+    h.listCollections.mockReset().mockResolvedValue({ collections: [] });
     h.preview = {
       isPending: false,
       isError: true,
@@ -94,14 +128,13 @@ describe("TrashPage", () => {
     ];
   });
 
+  // The trash's table comes first; the retired slugs' follows.
+  const tenantRows = () =>
+    within(screen.getAllByRole("table")[0]).getAllByRole("row").slice(1);
   const tenantColumn = () =>
-    screen
-      .getAllByRole("row")
-      .slice(1)
-      .map(
-        (r) =>
-          within(r).getAllByRole("cell")[0].querySelector("p")?.textContent,
-      );
+    tenantRows().map(
+      (r) => within(r).getAllByRole("cell")[0].querySelector("p")?.textContent,
+    );
 
   it("narrows to the tenants past or within retention, counting each", async () => {
     render(<TrashPage />);
@@ -155,21 +188,25 @@ describe("TrashPage", () => {
         target: { value: "absent" },
       },
     );
-    expect(screen.getByText("No trashed tenant matches.")).toBeInTheDocument();
+    expect(
+      screen.getByText("No deleted tenants match your filters."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(tenantColumn()).toHaveLength(3);
   });
 
-  it("lists the oldest first and counts those past retention", async () => {
+  it("lists the oldest first, each with until when it is kept", async () => {
     render(<TrashPage />);
     await screen.findByText("Older");
-    const rows = screen.getAllByRole("row").slice(1);
+    const rows = tenantRows();
     expect(within(rows[0]).getByText("Oldest")).toBeInTheDocument();
     expect(within(rows[1]).getByText("Older")).toBeInTheDocument();
     expect(within(rows[2]).getByText("Newer")).toBeInTheDocument();
-    expect(screen.getByText(/3 tenants/)).toBeInTheDocument();
-    expect(screen.getByText("2 past retention")).toBeInTheDocument();
-    expect(screen.getByText(/30-day retention/)).toBeInTheDocument();
+    expect(screen.getByText(/Their retention is 30 days/)).toBeInTheDocument();
     expect(within(rows[0]).getByText("Past retention")).toBeInTheDocument();
-    expect(within(rows[2]).getByText("28 days left")).toBeInTheDocument();
+    expect(
+      within(rows[2]).getByText("Retention ends in 28 days"),
+    ).toBeInTheDocument();
   });
 
   // The e2e suite finds a tenant by its slug, strictly: it must appear once.
@@ -177,9 +214,9 @@ describe("TrashPage", () => {
     render(<TrashPage />);
     await screen.findByText("Older");
     expect(screen.getAllByText("smoke-old")).toHaveLength(1);
-    expect(screen.getAllByRole("button", { name: "Copy Slug" })).toHaveLength(
-      3,
-    );
+    expect(
+      screen.getByRole("button", { name: "Copy slug smoke-old" }),
+    ).toBeInTheDocument();
   });
 
   it("names a tenant with no display name by its slug, once", async () => {
@@ -268,11 +305,117 @@ describe("TrashPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Purge smoke-old" }));
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent("still owns 2 users");
-    // Nothing to confirm, so no name is asked for.
+    expect(dialog).toHaveTextContent("This tenant cannot be purged yet");
+    // Nothing goes, so nothing is listed as going and no name is asked for.
+    expect(within(dialog).queryByRole("list")).toBeNull();
     expect(within(dialog).queryByRole("textbox")).toBeNull();
+    expect(
+      within(dialog).queryByRole("button", { name: "Purge permanently" }),
+    ).toBeNull();
+    // The way out starts with a restore, so that is what the dialog does.
+    h.restoreTenant.mockResolvedValue({ tenantId: "t-old", slug: "smoke-old" });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Restore tenant" }),
+    );
+    await waitFor(() => expect(h.restoreTenant).toHaveBeenCalledWith("t-old"));
+    expect(h.purgeTenant).not.toHaveBeenCalled();
+  });
+
+  it("names the buckets and collections that block a purge", async () => {
+    h.preview = {
+      isPending: false,
+      isError: false,
+      data: create(PreviewPurgeTenantResponseSchema, {
+        blockers: [
+          { kind: PurgeBlockerKind.COLLECTIONS, count: 1n },
+          { kind: PurgeBlockerKind.BUCKETS, count: 1n },
+        ],
+      }),
+    };
+    h.listCollections.mockResolvedValue({
+      collections: [{ collection: "docs" }],
+    });
+    h.listBuckets.mockResolvedValue({
+      buckets: [
+        { bucketId: "own-1", provisionState: "ready" },
+        { bucketId: "going-1", provisionState: "deleting" },
+      ],
+    });
+    render(<TrashPage />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Purge smoke-old" }),
+    );
+    expect(
+      await screen.findByRole("list", { name: "Collections it still owns" }),
+    ).toHaveTextContent("docs");
+    const buckets = await screen.findByRole("list", {
+      name: "Buckets it still owns",
+    });
+    expect(buckets).toHaveTextContent("own-1");
+    expect(buckets).not.toHaveTextContent("going-1");
+    expect(h.listBuckets.mock.calls[0][0]).toMatchObject({
+      ownerTenantId: "t-old",
+    });
+  });
+
+  it("says when what it checks could not be read", async () => {
+    h.enforced = false;
+    h.listTenants.mockRejectedValue(new Error("unavailable"));
+    h.listBuckets.mockRejectedValue(new Error("denied"));
+    h.preview = {
+      isPending: false,
+      isError: false,
+      data: create(PreviewPurgeTenantResponseSchema, {
+        blockers: [{ kind: PurgeBlockerKind.BUCKETS, count: 1n }],
+      }),
+    };
+    render(<TrashPage />);
+    await screen.findByText("Older");
+    fireEvent.click(screen.getAllByRole("button", { name: "Restore" })[0]);
+    expect(
+      await screen.findByText(/its slug could not be read: unavailable/),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Purge smoke-old" }));
+    expect(
+      await screen.findByText(/names could not be read: denied/),
+    ).toBeInTheDocument();
+  });
+
+  // Nothing to do but wait: a restore would not help.
+  it("holds a purge that only waits for buckets being deleted", async () => {
+    h.preview = {
+      isPending: false,
+      isError: false,
+      data: create(PreviewPurgeTenantResponseSchema, {
+        blockers: [{ kind: PurgeBlockerKind.BUCKETS_DELETING, count: 1n }],
+      }),
+    };
+    render(<TrashPage />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Purge smoke-old" }),
+    );
+    const dialog = await screen.findByRole("alertdialog");
     expect(
       within(dialog).getByRole("button", { name: "Purge permanently" }),
     ).toBeDisabled();
+    expect(
+      within(dialog).queryByRole("button", { name: "Restore tenant" }),
+    ).toBeNull();
+  });
+
+  it("says a purge ends a retention early, and where objects may be left", async () => {
+    render(<TrashPage />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Purge smoke-new" }),
+    );
+    let note = within(await screen.findByRole("alertdialog")).getByRole("note");
+    expect(note).toHaveTextContent(/retention runs until .*; purging now ends/);
+    expect(note).toHaveTextContent("shared-1/t-new/");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Purge smoke-old" }));
+    note = within(await screen.findByRole("alertdialog")).getByRole("note");
+    expect(note).not.toHaveTextContent(/retention runs until/);
   });
 
   it("waits for the preview before offering the purge", async () => {
@@ -290,9 +433,7 @@ describe("TrashPage", () => {
     ).toBeDisabled();
   });
 
-  // A refused purge is reported under the tenant's own row, not in a toast
-  // that disappears.
-  it("keeps a refused purge's reason under its row", async () => {
+  it("keeps a refused purge in the dialog, with its reason", async () => {
     h.purgeTenant.mockRejectedValue(
       new Error(
         "tenant still owns resources; remove them before purging it: held by billing charges",
@@ -303,34 +444,43 @@ describe("TrashPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Purge smoke-old" }));
     await confirmPurge("smoke-old");
 
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Purge refused.");
-    expect(alert).toHaveTextContent("charges");
+    expect(await screen.findByRole("alert")).toHaveTextContent("charges");
+    expect(screen.getByRole("textbox")).toHaveValue("smoke-old");
     expect(h.purgeTenant).toHaveBeenCalledWith("t-old");
     expect(h.notify).not.toHaveBeenCalled();
   });
 
-  it("clears the reason once the purge goes through", async () => {
-    h.purgeTenant
-      .mockRejectedValueOnce(
-        new Error(
-          "tenant still owns resources; remove them before purging it: held by billing charges",
-        ),
-      )
-      .mockResolvedValueOnce(undefined);
+  it("keeps a refused restore in the dialog, with its reason", async () => {
+    h.restoreTenant.mockRejectedValue(new Error("slug taken"));
     render(<TrashPage />);
     await screen.findByText("Older");
-    for (let i = 0; i < 2; i++) {
-      fireEvent.click(screen.getByRole("button", { name: "Purge smoke-old" }));
-      await confirmPurge("smoke-old");
-      await waitFor(() => expect(h.purgeTenant).toHaveBeenCalledTimes(i + 1));
-    }
-    await waitFor(() =>
-      expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+    fireEvent.click(screen.getAllByRole("button", { name: "Restore" })[0]);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Restore tenant" }),
     );
-    expect(h.notify).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "success", title: "Tenant purged" }),
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("slug taken");
+    expect(h.notify).not.toHaveBeenCalled();
+  });
+
+  // With reservation off another tenant may have taken the slug meanwhile.
+  it("names the tenant that holds the slug, and holds the restore", async () => {
+    h.enforced = false;
+    h.listTenants.mockResolvedValue({
+      tenants: [
+        { tenantId: "t-live", slug: "smoke-oldest", displayName: "Live" },
+      ],
+    });
+    render(<TrashPage />);
+    await screen.findByText("Older");
+    fireEvent.click(screen.getAllByRole("button", { name: "Restore" })[0]);
+    expect(
+      await screen.findByText("This tenant cannot be restored yet"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("note")).toHaveTextContent(/Live \(t-live\)/);
+    expect(screen.getByRole("note")).toHaveTextContent(/permanently deletes/);
+    expect(
+      screen.getByRole("button", { name: "Restore tenant" }),
+    ).toBeDisabled();
   });
 
   it("asks before restoring, and restores only once confirmed", async () => {
@@ -344,7 +494,8 @@ describe("TrashPage", () => {
 
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent("smoke-old");
-    expect(within(dialog).getByRole("note")).toHaveTextContent(/slug/);
+    // Slugs are reserved, so no conflict to warn of.
+    expect(within(dialog).queryByRole("note")).toBeNull();
     expect(h.restoreTenant).not.toHaveBeenCalled();
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
@@ -372,9 +523,30 @@ describe("TrashPage", () => {
     expect(h.purgeTenant).not.toHaveBeenCalled();
   });
 
-  it("says the trash is empty", async () => {
+  it("says the trash is empty, and where deleted objects are", async () => {
     h.tenants = [];
     render(<TrashPage />);
-    expect(await screen.findByText("Trash is empty.")).toBeInTheDocument();
+    expect(await screen.findByText("No deleted tenants yet.")).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "open Collections" }),
+    ).toHaveAttribute("href", "/collections");
+  });
+
+  it("offers a retry when the trash cannot be read", async () => {
+    h.tenants = [];
+    h.error = "unavailable";
+    render(<TrashPage />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /Deleted tenants could not be loaded/,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /retry|try again/i }));
+    expect(h.refetch).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the rows in place while the list is read again", async () => {
+    h.loading = true;
+    render(<TrashPage />);
+    await screen.findByText("Older");
+    expect(tenantRows()).toHaveLength(3);
   });
 });

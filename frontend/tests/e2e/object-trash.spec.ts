@@ -126,10 +126,10 @@ test.describe("Object trash — version + restore", () => {
 
 // A collection whose last object is in its trash cannot be deleted — the
 // trashed object can still be restored — and the refusal used to say "has
-// live objects", which it had none of. It now says the trash holds it, and
-// the notice opens that trash.
+// live objects", which it had none of. The dialog now says the trash holds
+// it, and opens that trash.
 test.describe("Object trash — holds its collection", () => {
-  test("a delete the trash refuses says so and opens the trash", async ({
+  test("a collection its trash holds says so and opens the trash", async ({
     page,
     makeCollection,
   }) => {
@@ -143,13 +143,12 @@ test.describe("Object trash — holds its collection", () => {
       .getByRole("button", { name: `Actions for ${collection}` })
       .click();
     await page.getByRole("menuitem", { name: /Delete collection/i }).click();
-    await page
-      .getByRole("textbox", { name: `Type ${collection} to confirm` })
-      .fill(collection);
-    await page.getByRole("button", { name: /^Delete collection$/ }).click();
-
+    // The dialog reads what holds the collection before it asks for a name.
     await expect(page.getByText(/1 object in its trash/)).toBeVisible();
-    await page.getByRole("button", { name: "Open its trash" }).click();
+    await expect(
+      page.getByRole("button", { name: /^Delete collection$/ }),
+    ).toBeDisabled();
+    await page.getByRole("link", { name: "Open its trash" }).click();
     // The tenant segment lands as its slug: the workspace canonicalises an id.
     await expect(page).toHaveURL(
       new RegExp(`/collections/${encodeURIComponent(collection)}/trash$`),

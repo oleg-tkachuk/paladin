@@ -35,6 +35,10 @@ export interface EmptyStateProps {
    * row, so the reader is not left hunting for the control that did.
    */
   onClearFilters?: () => void;
+  /** Said in place of the reason's own words, where they would mislead. */
+  message?: string;
+  /** Other ways to see rows, offered whatever the reason: "Show more". */
+  alternatives?: readonly EmptyAction[];
 }
 
 /** What the button that shows the hidden rows again says. */
@@ -47,15 +51,19 @@ export function EmptyState({
   purpose,
   action,
   onClearFilters,
+  message = emptyMessage(reason, what),
+  alternatives = [],
 }: EmptyStateProps) {
   const none = reason === "empty";
   return (
     <div
-      className="flex flex-col items-center gap-3 text-muted-foreground"
+      // Full width: on a phone the cell around it is a flex row, which would
+      // set it to one side.
+      className="flex w-full flex-col items-center gap-3 text-muted-foreground"
       data-empty-reason={reason}
     >
       <Icon className="size-10 opacity-40" />
-      <p className="text-sm">{emptyMessage(reason, what)}</p>
+      <p className="text-sm">{message}</p>
       {none && purpose ? <p className="max-w-md text-xs">{purpose}</p> : null}
       {none && action ? (
         <Button
@@ -69,6 +77,18 @@ export function EmptyState({
           {action.label}
         </Button>
       ) : null}
+      {alternatives.map((a) => (
+        <Button
+          key={a.label}
+          size="sm"
+          variant="outline"
+          onClick={a.onClick}
+          disabled={a.disabled}
+          title={a.title}
+        >
+          {a.label}
+        </Button>
+      ))}
       {reason === "filtered" && onClearFilters ? (
         <Button size="sm" variant="outline" onClick={onClearFilters}>
           <FunnelIcon className="size-4" />
@@ -90,7 +110,7 @@ export function EmptyTableRow({
           wrap within the table instead of running past its card. */}
       <TableCell
         colSpan={colSpan}
-        className="h-48 text-center whitespace-normal"
+        className="h-48 py-6 text-center whitespace-normal"
       >
         <EmptyState {...props} />
       </TableCell>

@@ -2,7 +2,6 @@
 
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { useNotification } from "@/components/ui/Notification";
-import { errorMessage } from "@/hooks/errorContract";
 import { Tenant } from "@/gen/paladin/admin/v1/types_pb";
 
 interface TenantDeleteDialogProps {
@@ -30,21 +29,13 @@ export function TenantDeleteDialog({
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    try {
-      await deleteTenant(deleteTarget.tenantId, deleteTarget.resourceVersion);
-      showNotification({
-        type: "success",
-        title: "Tenant deleted",
-        message: deleteTarget.slug || deleteTarget.tenantId,
-      });
-      onClose();
-    } catch (err) {
-      showNotification({
-        type: "error",
-        title: "Deletion failed",
-        message: errorMessage(err, "The tenant could not be removed."),
-      });
-    }
+    // A refusal is thrown on: the confirmation stays open and says why.
+    await deleteTenant(deleteTarget.tenantId, deleteTarget.resourceVersion);
+    showNotification({
+      type: "success",
+      title: "Tenant deleted",
+      message: deleteTarget.slug || deleteTarget.tenantId,
+    });
   };
 
   // DeleteTenant only ever moves a tenant to the trash (see
@@ -70,6 +61,7 @@ export function TenantDeleteDialog({
       }
       warning="While it is in the trash the tenant is frozen: every change to it is refused, its data stays readable, and its tokens and capabilities can still be revoked."
       confirmText="Delete tenant"
+      busyText="Deleting tenant…"
     />
   );
 }

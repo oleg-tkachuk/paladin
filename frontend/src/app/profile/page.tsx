@@ -5,11 +5,12 @@ import { useConfirmation } from "@/hooks/useConfirmation";
 import { NotifyOperationsField } from "@/components/features/NotifyOperationsField";
 import { FirstRunField } from "@/components/features/FirstRunField";
 import { ResourceLinksField } from "@/components/features/ResourceLinksField";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTheme } from "next-themes";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import {
-  CheckCircleIcon,
+  IdentificationIcon,
   KeyIcon,
   AdjustmentsHorizontalIcon,
 } from "@heroicons/react/24/outline";
@@ -24,9 +25,9 @@ import {
   CardTitle,
 } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { HelpTip } from "@/components/ui/HelpTip";
+import { Combobox, type ComboboxOption } from "@/components/ui/Combobox";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { IdentifierCopy } from "@/components/ui/IdentifierCopy";
 import {
@@ -39,7 +40,6 @@ import {
 import { ListLoadError } from "@/components/ui/ListLoadError";
 import { useNotification } from "@/components/ui/Notification";
 import { ChangePasswordCard } from "@/components/features/ChangePasswordCard";
-import { Timestamp } from "@/components/Timestamp";
 import { useAuth } from "@/context/AuthContext";
 import { useScope } from "@/context/ScopeContext";
 import { canUseAdminPlane, ROLE_DESCRIPTIONS } from "@/constants/roles";
@@ -65,6 +65,7 @@ import {
   localePreview,
   timeZonePreview,
 } from "@/lib/format/preferences";
+import { LINK_TARGET } from "@/lib/ui/links";
 import { T } from "@/lib/ui/typography";
 import { cn } from "@/lib/utils";
 import { LOCALE_NOT_APPLIED_NOTE } from "./_constants";
@@ -74,8 +75,28 @@ import { LOCALE_NOT_APPLIED_NOTE } from "./_constants";
 // password). Everything here is the caller's own row, so it works for a
 // tenant.user too: nothing on this page reads the admin plane.
 
-const TIMEZONE_SUGGESTIONS = "prof-tz-suggestions";
-const LOCALE_SUGGESTIONS = "prof-locale-suggestions";
+/** Where the user sees who acts as them, and what each may do. */
+const ACCESS_PAGES = [
+  {
+    href: SECTION.applications,
+    label: "Connected applications",
+    icon: KeyIcon,
+  },
+  {
+    href: SECTION.myCapabilities,
+    label: "My capabilities",
+    icon: IdentificationIcon,
+  },
+] as const;
+
+function localeOptions(): ComboboxOption[] {
+  const at = new Date();
+  return COMMON_LOCALES.map((value) => ({
+    value,
+    label: value,
+    detail: localePreview(value, at) ?? undefined,
+  }));
+}
 
 function browserZone(): string {
   try {
@@ -128,7 +149,7 @@ function AccountCard() {
 
   return (
     <Card className="py-0">
-      <CardContent className="grid items-center gap-x-8 gap-y-5 px-6 py-4 sm:grid-cols-2 lg:grid-cols-[minmax(12rem,auto)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1.6fr)_auto]">
+      <CardContent className="grid items-start gap-x-8 gap-y-5 px-6 py-4 sm:grid-cols-2 lg:grid-cols-[minmax(12rem,auto)_minmax(0,1fr)_minmax(0,2fr)_auto]">
         <div className="flex min-w-0 items-center gap-3">
           <span
             aria-hidden
@@ -144,63 +165,77 @@ function AccountCard() {
           </div>
         </div>
 
-        <AccountField label="Tenant">
-          {linkTenant ? (
-            <Link
-              href={tenantHref(tenantHandle)}
-              className="truncate hover:text-primary hover:underline"
-            >
-              {tenantName}
-            </Link>
-          ) : (
-            <span className="truncate">{tenantName ?? "—"}</span>
-          )}
-        </AccountField>
+        <div className="min-w-0 space-y-4">
+          <AccountField label="Tenant">
+            {linkTenant ? (
+              <Link
+                href={tenantHref(tenantHandle)}
+                className={cn(
+                  LINK_TARGET,
+                  "truncate hover:text-primary hover:underline",
+                )}
+              >
+                {tenantName}
+              </Link>
+            ) : (
+              <span className="truncate">{tenantName ?? "—"}</span>
+            )}
+          </AccountField>
+          {user?.userId ? (
+            <AccountField label="User ID">
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span
+                  className={cn(T.codeSmall, "truncate")}
+                  title={user.userId}
+                >
+                  {user.userId}
+                </span>
+                <IdentifierCopy
+                  value={user.userId}
+                  label="User ID"
+                  iconOnly
+                  className="shrink-0 p-1"
+                />
+              </span>
+            </AccountField>
+          ) : null}
+        </div>
 
         <AccountField label="Roles">
           {roles.length === 0 ? (
             <span className={T.hint}>none</span>
           ) : (
-            <span className="flex flex-wrap gap-1">
+            <ul className="space-y-1.5">
               {roles.map((r) => (
-                <Badge
-                  key={r}
-                  variant="outline"
-                  className="font-mono"
-                  title={ROLE_DESCRIPTIONS[r]}
-                >
-                  {r}
-                </Badge>
+                <li key={r}>
+                  <span className="font-mono text-xs">{r}</span>
+                  <span className={cn(T.hint, "block")}>
+                    {ROLE_DESCRIPTIONS[r]}
+                  </span>
+                </li>
               ))}
-            </span>
+            </ul>
           )}
         </AccountField>
 
-        {user?.userId ? (
-          <AccountField label="User ID">
-            <span className="flex min-w-0 items-center gap-1.5">
-              <span className={cn(T.codeSmall, "truncate")} title={user.userId}>
-                {user.userId}
-              </span>
-              <IdentifierCopy
-                value={user.userId}
-                label="User ID"
-                iconOnly
-                className="shrink-0 p-1"
-              />
-            </span>
-          </AccountField>
-        ) : (
-          <span />
-        )}
-
-        <Link
-          href={SECTION.applications}
-          className="flex items-center gap-1.5 text-sm text-primary hover:underline lg:justify-self-end"
-        >
-          <KeyIcon className="size-4" />
-          Connected applications
-        </Link>
+        <AccountField label="Access as you" aside={<HelpTip topic="grant" />}>
+          <ul className="space-y-1">
+            {ACCESS_PAGES.map(({ href, label, icon: Icon }) => (
+              <li key={href}>
+                <Link
+                  href={href}
+                  className={cn(
+                    LINK_TARGET,
+                    "gap-1.5 text-primary hover:underline",
+                  )}
+                >
+                  <Icon className="size-4" />
+                  {label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </AccountField>
       </CardContent>
     </Card>
   );
@@ -209,14 +244,20 @@ function AccountCard() {
 /** One fact of the account bar: a label over its value. */
 function AccountField({
   label,
+  aside,
   children,
 }: {
   label: string;
+  /** Set beside the label: a help tip. */
+  aside?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <div className="min-w-0 space-y-1">
-      <p className={T.label}>{label}</p>
+      <p className={cn(T.label, "flex items-center gap-1")}>
+        {label}
+        {aside}
+      </p>
       <div className="flex min-w-0 text-sm">{children}</div>
     </div>
   );
@@ -276,6 +317,35 @@ function PreferencesCard() {
   const canSave = dirty && tzValid && localeValid && !saving;
 
   const zones = useMemo(() => timeZoneOptions(), []);
+  const zoneOptions = useCallback(() => {
+    const at = new Date();
+    return zones.map((value) => ({
+      value,
+      label: value,
+      detail: timeZonePreview(value, at) ?? undefined,
+    }));
+  }, [zones]);
+
+  // A theme is seen by choosing it. The one before the preview comes back on
+  // Reset, and when the page is left without saving.
+  const { theme: applied, setTheme: applyTheme } = useTheme();
+  const beforePreview = useRef<string | null>(null);
+  const previewTheme = (next: string) => {
+    beforePreview.current ??= applied ?? null;
+    setTheme(next);
+    applyTheme(next);
+  };
+  // applyTheme is a new function for every theme. Through a ref, so that the
+  // cleanup below runs when the page is left, not when a theme is shown.
+  const apply = useRef(applyTheme);
+  useEffect(() => {
+    apply.current = applyTheme;
+  }, [applyTheme]);
+  const endPreview = useCallback(() => {
+    if (beforePreview.current !== null) apply.current(beforePreview.current);
+    beforePreview.current = null;
+  }, []);
+  useEffect(() => endPreview, [endPreview]);
   const detectedTz = useMemo(() => browserZone(), []);
   const detectedLocale = useMemo(() => browserLocale(), []);
   const now = new Date();
@@ -297,6 +367,7 @@ function PreferencesCard() {
         theme,
         preferences: {},
       });
+      beforePreview.current = null;
       await loadMine();
       confirmSaved();
     } catch (err) {
@@ -314,7 +385,8 @@ function PreferencesCard() {
     setTimezone(settings?.timezone || "");
     setLocale(settings?.locale || "");
     setTheme(settings?.theme || THEME_SYSTEM);
-  }, [settings]);
+    endPreview();
+  }, [settings, endPreview]);
 
   return (
     <Card className="h-full">
@@ -334,6 +406,7 @@ function PreferencesCard() {
           <ListLoadError
             what="Preferences"
             reason={errorMessage(settingsQuery.error)}
+            error={settingsQuery.error}
             onRetry={() => void settingsQuery.refetch()}
           />
         ) : settingsQuery.isFetching && !settings ? (
@@ -347,7 +420,7 @@ function PreferencesCard() {
             <div className="space-y-5">
               <div className="space-y-1.5">
                 <Label htmlFor="prof-theme">Theme</Label>
-                <SelectRoot value={theme} onValueChange={setTheme}>
+                <SelectRoot value={theme} onValueChange={previewTheme}>
                   <SelectTrigger id="prof-theme" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
@@ -359,14 +432,16 @@ function PreferencesCard() {
                     ))}
                   </SelectContent>
                 </SelectRoot>
-                <p className={T.hint}>Applies as soon as it is saved.</p>
+                <p className={T.hint}>
+                  Shown as you choose it; kept once saved.
+                </p>
               </div>
 
               <PreferenceField
                 id="prof-tz"
                 label="Timezone"
-                listId={TIMEZONE_SUGGESTIONS}
-                suggestions={zones}
+                plural="time zones"
+                options={zoneOptions}
                 value={timezone}
                 onChange={setTimezone}
                 valid={tzValid}
@@ -381,12 +456,15 @@ function PreferencesCard() {
                 sameAsDetected={isSameTimeZone(timezone, detectedTz)}
                 hint="Dates and times in the console are shown in this zone."
               />
+            </div>
 
+            <PreferenceGroup title="API clients">
               <PreferenceField
                 id="prof-locale"
                 label="Locale"
-                listId={LOCALE_SUGGESTIONS}
-                suggestions={COMMON_LOCALES}
+                plural="locales"
+                options={localeOptions}
+                accepts={isValidLocale}
                 value={locale}
                 onChange={setLocale}
                 valid={localeValid}
@@ -401,25 +479,16 @@ function PreferencesCard() {
                 sameAsDetected={isSameLocale(locale, detectedLocale)}
                 hint={LOCALE_NOT_APPLIED_NOTE}
               />
-            </div>
-
-            <div className="space-y-4 border-t pt-4">
-              <NotifyOperationsField />
-              <ResourceLinksField />
-              <FirstRunField />
-            </div>
+            </PreferenceGroup>
             <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
               <p className={T.hint}>
                 {/* GetMine serves defaults to a user who never saved; those
                     carry no updatedAt. */}
-                {settings?.updatedAt ? (
-                  <>
-                    <CheckCircleIcon className="mr-1 inline-block size-3.5 align-text-bottom text-success" />
-                    Saved <Timestamp ts={settings.updatedAt} />
-                  </>
-                ) : (
-                  "Not saved yet — these are the defaults."
-                )}
+                {dirty
+                  ? "Unsaved changes."
+                  : settings?.updatedAt
+                    ? null
+                    : "Not saved yet — these are the defaults."}
               </p>
               <div className="flex gap-2">
                 <Button
@@ -436,6 +505,11 @@ function PreferencesCard() {
                 </Button>
               </div>
             </div>
+            <PreferenceGroup title="Saved as you change them">
+              <NotifyOperationsField />
+              <ResourceLinksField />
+              <FirstRunField />
+            </PreferenceGroup>
           </>
         )}
       </CardContent>
@@ -443,11 +517,28 @@ function PreferencesCard() {
   );
 }
 
+/** Preferences that belong together, under a heading of their own. */
+function PreferenceGroup({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="space-y-4 border-t pt-4">
+      <h3 className={T.label}>{title}</h3>
+      {children}
+    </section>
+  );
+}
+
 function PreferenceField({
   id,
   label,
-  listId,
-  suggestions,
+  plural,
+  options,
+  accepts,
   value,
   onChange,
   valid,
@@ -459,8 +550,11 @@ function PreferenceField({
 }: {
   id: string;
   label: string;
-  listId: string;
-  suggestions: readonly string[];
+  /** What it chooses among: "time zones". */
+  plural: string;
+  options: () => readonly ComboboxOption[];
+  /** Whether a value outside the list may be typed. */
+  accepts?: (typed: string) => boolean;
   value: string;
   onChange: (v: string) => void;
   valid: boolean;
@@ -474,34 +568,30 @@ function PreferenceField({
   const statusId = `${id}-status`;
   return (
     <div className="space-y-1.5">
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <Label htmlFor={id}>{label}</Label>
         {detected && !sameAsDetected ? (
           <button
             type="button"
             onClick={() => onChange(detected)}
-            className="truncate text-xs text-primary hover:underline"
+            className={cn(LINK_TARGET, "text-xs text-primary hover:underline")}
             aria-label={`Use this browser's (${detected})`}
           >
             Use {detected}
           </button>
         ) : null}
       </div>
-      <Input
+      <Combobox
         id={id}
-        list={listId}
+        label={label}
+        placeholder="Choose one"
+        searchPlaceholder={`Search ${plural}`}
         value={value}
-        placeholder={detected}
-        onChange={(e) => onChange(e.target.value.trim())}
-        aria-invalid={!valid || undefined}
+        onChange={onChange}
+        options={options}
+        allowCustom={accepts}
         aria-describedby={statusId}
-        className="font-mono text-xs"
       />
-      <datalist id={listId}>
-        {suggestions.map((s) => (
-          <option key={s} value={s} />
-        ))}
-      </datalist>
       <p
         id={statusId}
         className={cn(

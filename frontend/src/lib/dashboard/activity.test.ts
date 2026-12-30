@@ -6,7 +6,12 @@ import {
   type AuditLogEntry,
 } from "@/gen/paladin/admin/v1/types_pb";
 
-import { activityRows, Outcome, resourceLabel } from "./activity";
+import {
+  ACTIVITY_FILTER,
+  activityRows,
+  Outcome,
+  resourceLabel,
+} from "./activity";
 
 const USER = "0199d3a0-0000-7000-8000-000000000001";
 let id = 0;
@@ -23,6 +28,17 @@ const restart = () =>
     action: "iam.bootstrap_admin.reset",
     actorSubject: "system:bootstrap",
   });
+
+describe("ACTIVITY_FILTER", () => {
+  // The console saves recent items as pages are opened: five visits pushed
+  // every real change off the card.
+  it("leaves out idle restarts and saved settings", () => {
+    expect(ACTIVITY_FILTER).toBe(
+      'action != "iam.bootstrap_backend.noop" && ' +
+        'action != "/paladin.iam.v1.UserSettingsService/UpdateMine"',
+    );
+  });
+});
 
 describe("activityRows", () => {
   it("says what was done and to what", () => {

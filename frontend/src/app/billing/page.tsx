@@ -53,7 +53,7 @@ function BillingView() {
   if (!crossTenant) {
     return (
       <Card className="space-y-2 p-8 text-center">
-        <h3 className={T.cardTitleProse}>No tenant to show</h3>
+        <h2 className={T.cardTitleProse}>No tenant to show</h2>
         <p className={T.helper}>
           Billing is read per tenant; choose one in the scope switcher.
         </p>
@@ -65,7 +65,7 @@ function BillingView() {
     <div className="space-y-6">
       <PageHeader
         title="Billing"
-        description="What the platform was charged over the period, how it moved, and which tenants it came from."
+        description="What tenants were charged for capability use over the period, how it moved, and which tenants it came from."
         showDefaultActions={false}
       />
       <PlatformBilling

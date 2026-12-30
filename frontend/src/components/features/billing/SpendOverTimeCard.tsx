@@ -58,8 +58,11 @@ export function SpendOverTimeCard({
   onRetry: () => void;
 }) {
   const formatAxis = useCallback(
-    (v: number) =>
-      formatMoney(moneyFromNanos(BigInt(Math.round(v * NANOS_PER_UNIT)), unit)),
+    (v: number, fractionDigits?: number) =>
+      formatMoney(
+        moneyFromNanos(BigInt(Math.round(v * NANOS_PER_UNIT)), unit),
+        { fractionDigits },
+      ),
     [unit],
   );
   const money = (m: Parameters<typeof formatMoney>[0]) =>
@@ -68,7 +71,7 @@ export function SpendOverTimeCard({
   return (
     <Card>
       <CardHeader className="flex flex-wrap items-center justify-between gap-3">
-        <CardTitle level={3} className={T.cardTitleProse} icon={ChartBarIcon}>
+        <CardTitle className={T.cardTitleProse} icon={ChartBarIcon}>
           Spend over time
         </CardTitle>
         <Segmented

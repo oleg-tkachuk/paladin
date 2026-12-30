@@ -25,6 +25,10 @@ import {
   failedRead,
   ListLoadError,
 } from "@/components/ui/ListLoadError";
+import {
+  TenantSelect,
+  type TenantOption,
+} from "@/components/features/tenants/TenantSelect";
 import { T } from "@/lib/ui/typography";
 import { errorMessage } from "@/hooks/errorContract";
 
@@ -47,14 +51,20 @@ interface CollectionCreateDialogProps {
     bucketId: string,
     cedarPolicy: string,
     publicRead: { cacheControl: string } | null,
+    tenantId?: string,
   ) => Promise<unknown>;
+  /**
+   * The tenants to choose from, on a page that spans them; the acting one is
+   * the default. Without a choice it is created in the acting tenant.
+   */
+  tenants?: TenantOption[];
   onCreated?: () => void;
 }
 
 /**
  * New collection — one dialog for the cross-tenant list and a tenant's own,
- * which each carried a copy. The Collection is created in the signed-in
- * tenant (useCollections), which is why the tenant page offers it only there.
+ * which each carried a copy. The Collection is created in the acting tenant
+ * (useCollections), or in the one picked where the page passes `tenants`.
  *
  * A Collection's access is its bucket's (ADR-0027): bound to a public bucket
  * it is public, and the dialog says so before it is created. A private
@@ -71,9 +81,13 @@ export function CollectionCreateDialog({
   bucketsHref,
   createCollection,
   onCreated,
+  tenants = [],
 }: CollectionCreateDialogProps) {
   const { showNotification } = useNotification();
   const actingTenantId = useActingTenantId();
+  const [pickedTenantId, setPickedTenantId] = useState("");
+  const choosesTenant = tenants.length > 1;
+  const tenantId = pickedTenantId || actingTenantId;
   // Read once the dialog opens: the ones the tenant may bind, or every bucket
   // when no tenant is acting.
   const {
@@ -84,11 +98,7 @@ export function CollectionCreateDialog({
     // it was the first backend whatever it held, often one with no bucket.
     fetched: bucketsRead,
   } = useBuckets(
-    open
-      ? actingTenantId
-        ? { accessibleTo: `tenants/${actingTenantId}` }
-        : {}
-      : null,
+    open ? (tenantId ? { accessibleTo: `tenants/${tenantId}` } : {}) : null,
   );
   const bucketsFailed = failedRead(bucketsError, readBuckets);
   const [backendId, setBackendId] = useState("");
@@ -130,6 +140,7 @@ export function CollectionCreateDialog({
   // An error answers the request that was sent; once the form changes it no
   // longer describes what Create would send.
   const draft = JSON.stringify([
+    tenantId,
     backendId,
     bucketId,
     path,
@@ -147,15 +158,17 @@ export function CollectionCreateDialog({
   // only one of them means there is nothing to choose.
   const blockedReason = backendsFailed
     ? "Backends could not be loaded."
-    : bucketsFailed
-      ? "Buckets could not be loaded."
-      : backends.length === 0
-        ? "No backend can take a Collection."
-        : !bucketId
-          ? "Pick a bucket to continue."
-          : !path
-            ? "Enter a path to continue."
-            : null;
+    : choosesTenant && !tenantId
+      ? "Pick a tenant to continue."
+      : bucketsFailed
+        ? "Buckets could not be loaded."
+        : backends.length === 0
+          ? "No backend can take a Collection."
+          : !bucketId
+            ? "Pick a bucket to continue."
+            : !path
+              ? "Enter a path to continue."
+              : null;
 
   const handleCreate = async () => {
     setSubmitError(null);
@@ -168,12 +181,15 @@ export function CollectionCreateDialog({
         bucketId,
         "",
         publicBucket ? { cacheControl } : null,
+        ...(choosesTenant ? [tenantId] : []),
       );
       showNotification({
         type: "success",
         title: "Collection created",
         message: `${path} → s3://${bucketId}/`,
       });
+      setPickedTenantId("");
+      setBackendId("");
       setPath("");
       setDisplayName("");
       setCacheControl("");
@@ -192,7 +208,11 @@ export function CollectionCreateDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="New collection"
-      description="A path in your tenant, stored in one S3 bucket."
+      description={
+        choosesTenant
+          ? "A path in one tenant, stored in one S3 bucket."
+          : "A path in your tenant, stored in one S3 bucket."
+      }
       width="lg"
       onSubmit={() => void handleCreate()}
       submitLabel="Create collection"
@@ -202,6 +222,28 @@ export function CollectionCreateDialog({
       error={submitError}
     >
       <FormSection title="Collection">
+        {choosesTenant && (
+          <FormField
+            label="Tenant"
+            required
+            hint="Only the buckets it owns or was granted are offered below."
+          >
+            {(control) => (
+              <TenantSelect
+                label={control}
+                value={tenantId}
+                onValueChange={(id) => {
+                  setPickedTenantId(id);
+                  // The buckets differ, so the default is chosen again.
+                  setBackendId("");
+                  setBucketId("");
+                }}
+                tenants={tenants}
+                placeholder="Pick a tenant"
+              />
+            )}
+          </FormField>
+        )}
         <FormRow>
           <FormField
             label="Path"
@@ -352,8 +394,10 @@ export function CollectionCreateDialog({
         {backendId && !bucketsFailed && bucketsForBackend.length === 0 ? (
           <div className="space-y-1 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs">
             <p className="text-warning">
-              Backend <span className={T.code}>{backendId}</span> has no bucket
-              yet.
+              Backend <span className={T.code}>{backendId}</span>{" "}
+              {tenantId
+                ? "has no bucket this tenant owns or was granted."
+                : "has no bucket yet."}
             </p>
             <Link
               href={bucketsHref}

@@ -7,9 +7,8 @@
 // "as auditor, can I read?" / "as auditor, can I delete?" / "as agent,
 // can I upload?" — with an optional `expected` outcome the suite checks
 // against the actual decision. The summary line on top shows how many
-// of the expectational cases passed, so you can iterate a Cedar policy
-// in the Editor tab and see the suite go green without leaving the
-// page.
+// of the expectational cases passed. The server answers from the saved
+// policy, so a draft is judged by Replay, not here.
 //
 // Persistence:
 //   localStorage key: paladin:policies:testSuite:<tenantId>
@@ -39,6 +38,11 @@ import {
 } from "@/lib/principalKind";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
+import { Combobox, type ComboboxOption } from "@/components/ui/Combobox";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
+import { ROLES } from "@/constants/roles";
+import { formatCount } from "@/lib/format/locale";
+import { POLICY_ACTIONS } from "@/lib/policyActions";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -112,6 +116,13 @@ const storageKeyOf = (tenantId: string | null) =>
 // name, so a seed that drifts from the schema makes every fresh case fail.
 export const DEFAULT_ACTION = "GetObject";
 
+const KNOWN_ROLES = Object.values(ROLES);
+
+const ACTION_OPTIONS: readonly ComboboxOption[] = POLICY_ACTIONS.map((a) => ({
+  value: a,
+  label: a,
+}));
+
 function newId(): string {
   return `tc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -122,7 +133,7 @@ function defaultCase(seed?: TestCase, defaultResource?: string): TestCase {
     name: seed ? `${seed.name} (copy)` : "Untitled case",
     principalSubject: seed?.principalSubject ?? "",
     principalTenantId: seed?.principalTenantId ?? "",
-    rolesText: seed?.rolesText ?? "platform.admin",
+    rolesText: seed?.rolesText ?? "",
     principalKind: seed?.principalKind ?? DEFAULT_PRINCIPAL_KIND,
     action: seed?.action ?? DEFAULT_ACTION,
     resourceName: seed?.resourceName ?? defaultResource ?? "",
@@ -157,6 +168,45 @@ export function saveTestCase(
   }
 }
 
+/** What a case still needs before it can be run, or null when nothing. */
+function missingOf(c: TestCase): string | null {
+  if (!c.principalSubject.trim()) return "Enter a principal subject to run it.";
+  if (!c.action.trim()) return "Pick an action to run it.";
+  if (!c.resourceName.trim()) return "Pick a resource to run it.";
+  return null;
+}
+
+/**
+ * Everything the decision depends on. A verdict is kept with the inputs it
+ * was given for and shown only while the case still asks the same: its name
+ * and its expected outcome change no decision.
+ */
+function decisionInputs(c: TestCase): string {
+  return JSON.stringify([
+    c.principalSubject,
+    c.principalTenantId,
+    rolesOf(c.rolesText),
+    c.principalKind,
+    c.action,
+    c.resourceName,
+  ]);
+}
+
+function rolesOf(rolesText: string): string[] {
+  return rolesText
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/** The list with the role added at its end, or taken out. */
+function toggleRole(rolesText: string, role: string): string {
+  const roles = rolesOf(rolesText);
+  return (
+    roles.includes(role) ? roles.filter((r) => r !== role) : [...roles, role]
+  ).join(", ");
+}
+
 function caseStatus(
   c: TestCase,
   r: CaseResult | undefined,
@@ -169,21 +219,51 @@ function caseStatus(
 
 // ─── component ────────────────────────────────────────────────────────────
 
+const NO_OPTIONS: readonly ComboboxOption[] = [];
+
 export function TestSuite({
   defaultResource,
+  draftDiffers = false,
+  onReplay,
+  tenants = NO_OPTIONS,
+  resources = NO_OPTIONS,
 }: {
   defaultResource: string;
+  /** The editor holds a draft that is not what the suite runs against. */
+  draftDiffers?: boolean;
+  /** Opens Replay, which answers for the draft. */
+  onReplay?: () => void;
+  /** Tenants to pick a principal's from, by id. */
+  tenants?: readonly ComboboxOption[];
+  /** Resources to pick from, by name. */
+  resources?: readonly ComboboxOption[];
 }): React.ReactElement {
   const { tenantId } = useScope();
   const { showNotification } = useNotification();
 
   const storageKey = storageKeyOf(tenantId);
   const [cases, setCases] = useState<TestCase[]>([]);
-  const [results, setResults] = useState<Map<string, CaseResult>>(new Map());
+  const [results, setResults] = useState<
+    Map<string, { inputs: string; result: CaseResult }>
+  >(new Map());
   const [running, setRunning] = useState<Set<string>>(new Set());
   const [runningAll, setRunningAll] = useState(false);
   const [openIds, setOpenIds] = useState<Set<string>>(new Set());
   const hydratedRef = useRef(false);
+  const [removed, setRemoved] = useState<{ tc: TestCase; at: number } | null>(
+    null,
+  );
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  // An answer that lands after its case was edited is an answer to the case
+  // as it was, so it shows on none.
+  const resultOf = useCallback(
+    (tc: TestCase): CaseResult | undefined => {
+      const kept = results.get(tc.id);
+      return kept?.inputs === decisionInputs(tc) ? kept.result : undefined;
+    },
+    [results],
+  );
 
   // Hydrate from localStorage once tenantId is known. Tenant-scoped
   // key — see header comment. setState is wrapped in a microtask so
@@ -237,19 +317,18 @@ export function TestSuite({
     setCases((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)));
   }, []);
 
-  const removeCase = useCallback((id: string) => {
+  const removeCase = (id: string) => {
+    const at = cases.findIndex((c) => c.id === id);
+    if (at < 0) return;
+    setRemoved({ tc: cases[at], at });
     setCases((prev) => prev.filter((c) => c.id !== id));
-    setResults((prev) => {
-      const next = new Map(prev);
-      next.delete(id);
-      return next;
-    });
-    setOpenIds((prev) => {
-      const next = new Set(prev);
-      next.delete(id);
-      return next;
-    });
-  }, []);
+  };
+
+  const undoRemove = () => {
+    if (!removed) return;
+    setCases((prev) => prev.toSpliced(removed.at, 0, removed.tc));
+    setRemoved(null);
+  };
 
   const addCase = useCallback(() => {
     setCases((prev) => {
@@ -267,10 +346,7 @@ export function TestSuite({
         const res = await policyClient.simulateAuthz({
           principalSubject: tc.principalSubject,
           principalTenantId: tc.principalTenantId,
-          principalRoles: tc.rolesText
-            .split(",")
-            .map((s) => s.trim())
-            .filter(Boolean),
+          principalRoles: rolesOf(tc.rolesText),
           action: tc.action,
           resourceName: tc.resourceName,
           principalKind: tc.principalKind,
@@ -308,7 +384,7 @@ export function TestSuite({
       if (result) {
         setResults((prev) => {
           const next = new Map(prev);
-          next.set(id, result);
+          next.set(id, { inputs: decisionInputs(tc), result });
           return next;
         });
       }
@@ -317,19 +393,20 @@ export function TestSuite({
   );
 
   const runAll = useCallback(async () => {
-    if (cases.length === 0) return;
+    const ready = cases.filter((c) => missingOf(c) === null);
+    if (ready.length === 0) return;
     setRunningAll(true);
-    setRunning(new Set(cases.map((c) => c.id)));
+    setRunning(new Set(ready.map((c) => c.id)));
     const entries = await Promise.all(
-      cases.map(async (tc) => {
+      ready.map(async (tc) => {
         const r = await runOne(tc);
-        return [tc.id, r] as const;
+        return [tc, r] as const;
       }),
     );
     setResults((prev) => {
       const next = new Map(prev);
-      for (const [id, r] of entries) {
-        if (r) next.set(id, r);
+      for (const [tc, r] of entries) {
+        if (r) next.set(tc.id, { inputs: decisionInputs(tc), result: r });
       }
       return next;
     });
@@ -341,6 +418,7 @@ export function TestSuite({
     setCases([]);
     setResults(new Map());
     setOpenIds(new Set());
+    setRemoved(null);
     try {
       window.localStorage.removeItem(storageKey);
     } catch {
@@ -356,7 +434,7 @@ export function TestSuite({
     let passed = 0;
     let unexpected = 0;
     for (const c of cases) {
-      const r = results.get(c.id);
+      const r = resultOf(c);
       if (!r || c.expected === "any") continue;
       total += 1;
       const status = caseStatus(c, r);
@@ -364,16 +442,17 @@ export function TestSuite({
       else if (status === "unexpected") unexpected += 1;
     }
     return { total, passed, unexpected };
-  }, [cases, results]);
+  }, [cases, resultOf]);
+  const ready = cases.filter((c) => missingOf(c) === null).length;
 
   return (
     <div className="space-y-3">
-      <Card className="flex flex-wrap items-center justify-between gap-3 p-3">
+      <Card className="flex-row flex-wrap items-center justify-between gap-3 p-3">
         <div className="space-y-0.5">
           <p className="text-sm font-medium">Test suite</p>
           <p className="text-xs text-muted-foreground">
             {cases.length === 0 ? (
-              "Add cases to simulate authz against the live policy stack."
+              "A case asks whether one principal may take one action."
             ) : summary.total === 0 ? (
               <>
                 {cases.length} case{cases.length === 1 ? "" : "s"} — no
@@ -390,6 +469,11 @@ export function TestSuite({
                 )}
               </>
             )}
+            {cases.length > ready &&
+              ` · ${formatCount(cases.length - ready)} incomplete`}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Runs against the saved policy.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -400,7 +484,7 @@ export function TestSuite({
           <Button
             size="sm"
             onClick={() => void runAll()}
-            disabled={cases.length === 0 || runningAll}
+            disabled={ready === 0 || runningAll}
           >
             <PlayIcon className="size-4" />
             {runningAll ? "Running…" : "Run all"}
@@ -408,7 +492,7 @@ export function TestSuite({
           <Button
             variant="ghost"
             size="sm"
-            onClick={resetSuite}
+            onClick={() => setConfirmReset(true)}
             disabled={cases.length === 0}
           >
             Reset suite
@@ -416,9 +500,38 @@ export function TestSuite({
         </div>
       </Card>
 
+      {draftDiffers && (
+        <div
+          role="note"
+          className="flex flex-wrap items-center gap-x-1.5 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm"
+        >
+          Your draft differs from the saved policy, so these answers are not
+          about it.
+          {onReplay && (
+            <Button variant="link" className="h-auto p-0" onClick={onReplay}>
+              Replay the draft
+            </Button>
+          )}
+        </div>
+      )}
+
+      {removed && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground"
+        >
+          Removed &ldquo;{removed.tc.name}&rdquo;.
+          <Button variant="link" className="h-auto p-0" onClick={undoRemove}>
+            Undo
+          </Button>
+        </div>
+      )}
+
       {cases.length === 0 ? (
         <Card className="p-6 text-center text-sm text-muted-foreground">
-          No cases yet. Click <em>Add case</em> to draft a scenario.
+          <p>
+            No cases yet. Click <em>Add case</em> to draft a scenario.
+          </p>
         </Card>
       ) : (
         <div className="space-y-2">
@@ -426,7 +539,9 @@ export function TestSuite({
             <CaseRow
               key={tc.id}
               tc={tc}
-              result={results.get(tc.id)}
+              result={resultOf(tc)}
+              tenants={tenants}
+              resources={resources}
               isOpen={openIds.has(tc.id)}
               isRunning={running.has(tc.id)}
               onToggle={() => toggleOpen(tc.id)}
@@ -437,6 +552,16 @@ export function TestSuite({
           ))}
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={confirmReset}
+        onClose={() => setConfirmReset(false)}
+        onConfirm={resetSuite}
+        title="Reset the test suite?"
+        message={`Removes ${cases.length === 1 ? "its one case" : `all ${formatCount(cases.length)} cases`} from this browser. This cannot be undone.`}
+        type="danger"
+        confirmText="Reset suite"
+      />
     </div>
   );
 }
@@ -446,6 +571,8 @@ export function TestSuite({
 function CaseRow({
   tc,
   result,
+  tenants,
+  resources,
   isOpen,
   isRunning,
   onToggle,
@@ -455,6 +582,8 @@ function CaseRow({
 }: {
   tc: TestCase;
   result: CaseResult | undefined;
+  tenants: readonly ComboboxOption[];
+  resources: readonly ComboboxOption[];
   isOpen: boolean;
   isRunning: boolean;
   onToggle: () => void;
@@ -463,11 +592,14 @@ function CaseRow({
   onRemove: () => void;
 }): React.ReactElement {
   const status = caseStatus(tc, result);
+  const missing = missingOf(tc);
+  const roles = rolesOf(tc.rolesText);
   return (
     <Card className="overflow-hidden">
       <button
         type="button"
         onClick={onToggle}
+        aria-expanded={isOpen}
         className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-muted/40"
       >
         {isOpen ? (
@@ -487,6 +619,7 @@ function CaseRow({
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <Field label="Case name">
               <Input
+                aria-label="Case name"
                 value={tc.name}
                 onChange={(e) => onUpdate({ name: e.target.value })}
                 placeholder="auditor reads object"
@@ -509,22 +642,37 @@ function CaseRow({
                 </SelectContent>
               </SelectRoot>
             </Field>
-            <Field label="Principal subject">
+            <Field label="Principal subject (required)">
               <Input
+                aria-label="Principal subject"
+                required
                 value={tc.principalSubject}
                 onChange={(e) => onUpdate({ principalSubject: e.target.value })}
                 placeholder="user-12345"
               />
             </Field>
             <Field label="Principal tenant">
-              <Input
+              <Combobox
+                label="Principal tenant"
+                options={tenants}
                 value={tc.principalTenantId}
-                onChange={(e) =>
-                  onUpdate({ principalTenantId: e.target.value })
+                onChange={(principalTenantId) =>
+                  onUpdate({ principalTenantId })
                 }
-                placeholder="019dfeaa-94c3-…"
-                className="font-mono text-xs"
+                placeholder="The resource's own tenant"
+                searchPlaceholder="Search tenants, or enter an ID"
+                allowCustom
               />
+              {tc.principalTenantId && (
+                <Button
+                  variant="link"
+                  size="xs"
+                  className="h-auto p-0"
+                  onClick={() => onUpdate({ principalTenantId: "" })}
+                >
+                  Use the resource&apos;s own tenant
+                </Button>
+              )}
             </Field>
             <Field label="Principal kind">
               <SelectRoot
@@ -547,26 +695,51 @@ function CaseRow({
             </Field>
             <Field label="Roles (comma-separated)">
               <Input
+                aria-label="Roles"
                 value={tc.rolesText}
                 onChange={(e) => onUpdate({ rolesText: e.target.value })}
-                placeholder="platform.admin, viewer"
+                placeholder="No role"
               />
+              <div
+                role="group"
+                aria-label="Known roles"
+                className="flex flex-wrap gap-1"
+              >
+                {KNOWN_ROLES.map((role) => (
+                  <Button
+                    key={role}
+                    size="xs"
+                    variant={roles.includes(role) ? "secondary" : "outline"}
+                    aria-pressed={roles.includes(role)}
+                    onClick={() =>
+                      onUpdate({ rolesText: toggleRole(tc.rolesText, role) })
+                    }
+                  >
+                    {role}
+                  </Button>
+                ))}
+              </div>
             </Field>
             <Field label="Action">
-              <Input
+              <Combobox
+                label="Action"
+                options={ACTION_OPTIONS}
                 value={tc.action}
-                onChange={(e) => onUpdate({ action: e.target.value })}
-                placeholder={DEFAULT_ACTION}
-                className="font-mono text-xs"
+                onChange={(action) => onUpdate({ action })}
+                placeholder="Pick an action…"
+                searchPlaceholder="Search actions"
               />
             </Field>
             <div className="md:col-span-2">
               <Field label="Resource name">
-                <Input
+                <Combobox
+                  label="Resource name"
+                  options={resources}
                   value={tc.resourceName}
-                  onChange={(e) => onUpdate({ resourceName: e.target.value })}
-                  placeholder="tenants/{id}/collections/{key}"
-                  className="font-mono text-xs"
+                  onChange={(resourceName) => onUpdate({ resourceName })}
+                  placeholder="Pick a tenant or a collection…"
+                  searchPlaceholder="Search, or enter a resource name"
+                  allowCustom
                 />
               </Field>
             </div>
@@ -582,14 +755,17 @@ function CaseRow({
               <TrashIcon className="size-4" />
               Remove
             </Button>
-            <Button
-              size="sm"
-              onClick={onRun}
-              disabled={isRunning || !tc.action || !tc.resourceName}
-            >
-              <PlayIcon className="size-4" />
-              {isRunning ? "Running…" : "Re-run"}
-            </Button>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {missing && <p className={T.hint}>{missing}</p>}
+              <Button
+                size="sm"
+                onClick={onRun}
+                disabled={isRunning || missing !== null}
+              >
+                <PlayIcon className="size-4" />
+                {isRunning ? "Running…" : result ? "Run again" : "Run"}
+              </Button>
+            </div>
           </div>
 
           {result && <ResultBlock result={result} />}

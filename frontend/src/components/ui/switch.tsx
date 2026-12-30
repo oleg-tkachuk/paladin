@@ -36,7 +36,7 @@ function Switch({
         "aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/30",
         // States — primary tint on, neutral off
         "data-[state=checked]:bg-primary",
-        "data-[state=unchecked]:bg-input data-[state=unchecked]:ring-1 data-[state=unchecked]:ring-border dark:data-[state=unchecked]:bg-input/80",
+        "data-[state=unchecked]:bg-field data-[state=unchecked]:ring-1 data-[state=unchecked]:ring-input dark:data-[state=unchecked]:bg-field/80",
         // Disabled
         "data-disabled:cursor-not-allowed data-disabled:opacity-50",
         className,
@@ -50,7 +50,7 @@ function Switch({
           "group-data-[size=default]/switch:size-4 group-data-[size=sm]/switch:size-3",
           "group-data-[size=default]/switch:data-[state=checked]:translate-x-4 group-data-[size=default]/switch:data-[state=unchecked]:translate-x-0.5",
           "group-data-[size=sm]/switch:data-[state=checked]:translate-x-3 group-data-[size=sm]/switch:data-[state=unchecked]:translate-x-0.5",
-          "data-[state=checked]:bg-primary-foreground dark:data-[state=checked]:bg-white dark:data-[state=unchecked]:bg-foreground",
+          "data-[state=checked]:bg-primary-foreground data-[state=unchecked]:bg-input dark:data-[state=checked]:bg-white dark:data-[state=unchecked]:bg-foreground",
         )}
       />
     </SwitchPrimitive.Root>

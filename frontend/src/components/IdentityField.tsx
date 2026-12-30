@@ -90,7 +90,7 @@ export function IdentityField({
         type="button"
         onClick={handleCopy}
         disabled={!value}
-        className="ml-auto inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent"
+        className="ml-auto inline-flex min-h-6 shrink-0 items-center gap-1 pointer-coarse:min-h-11 rounded px-1.5 py-0.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent"
         aria-label={`Copy ${label}`}
       >
         {copied ? (

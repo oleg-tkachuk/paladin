@@ -16,7 +16,8 @@ import { useScope } from "@/context/ScopeContext";
 import type { Operation } from "@/gen/paladin/admin/v1/operation_service_pb";
 import { SortOrder } from "@/gen/paladin/common/v1/pagination_pb";
 import { adminOperationClient } from "@/lib/connect/client";
-import { CheckState } from "@/lib/dashboard/checks";
+import { READ_DEADLINE_MS } from "@/lib/connect/deadline";
+import { checkAnchor, CheckState } from "@/lib/dashboard/checks";
 import { countLabel, type CountedPage } from "@/lib/dashboard/page";
 import { operationsHref } from "@/lib/navigation/hrefs";
 import {
@@ -36,7 +37,7 @@ import { cn } from "@/lib/utils";
 import { DASHBOARD_QUERY_KEY, useCheck } from "./board";
 import { BoardCard, BoardRow } from "./BoardCard";
 import { ReadError } from "./ReadError";
-import { checkState, showsCard, useBoardQuery } from "./useBoardQuery";
+import { checkState, useBoardQuery } from "./useBoardQuery";
 
 const FAILURES_SHOWN = 5;
 
@@ -63,7 +64,7 @@ export function FailedOperationsCard() {
             sortOrder: SortOrder.DESC,
             allTenants: everyTenant,
           },
-          { signal },
+          { signal, timeoutMs: READ_DEADLINE_MS },
         )
         .then((res) => ({
           rows: res.operations.filter((o) => hasFailures(operationStatus(o))),
@@ -87,9 +88,10 @@ export function FailedOperationsCard() {
       });
   const scoped = where ? ` in ${where}` : "";
   const one = page.rows.length === 1 && !page.more;
-  useCheck({
+  const shown = useCheck({
     id: "failedOperations",
     state,
+    error: read.error,
     label:
       state === CheckState.Attention
         ? `${countLabel(page)} failed ${one ? "operation" : "operations"}${scoped}`
@@ -97,9 +99,10 @@ export function FailedOperationsCard() {
     href: operationsHref(view),
     updatedAt: read.updatedAt,
   });
-  if (!showsCard(state)) return null;
+  if (!shown) return null;
   return (
     <BoardCard
+      id={checkAnchor("failedOperations")}
       title="Failed operations"
       icon={ExclamationTriangleIcon}
       tone={page.rows.length > 0 ? IconTone.Danger : undefined}
@@ -115,7 +118,6 @@ export function FailedOperationsCard() {
           what="Failed operations"
           error={read.error}
           onRetry={read.retry}
-          busy={read.busy}
           lastRead={read.updatedAt}
         />
       )}
@@ -186,7 +188,11 @@ function FailedOperationRow({
       }
       // A batch that left objects behind has no error of its own: what it
       // could not do is its outcome.
-      error={op.result.case === "error" ? operationError(op) : outcomeLine(op)}
+      error={
+        op.result.case === "error"
+          ? operationError(op)
+          : (outcomeLine(op) ?? undefined)
+      }
     />
   );
 }

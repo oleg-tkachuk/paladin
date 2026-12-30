@@ -196,9 +196,6 @@ export default function TenantQuotasPage() {
       await quotaClient.resetUsage({ name: quotaName });
       showNotification({ type: "success", title: "Usage counter reset" });
       void fetchQuota();
-    } catch (err) {
-      const msg = errorMessage(err, "Reset failed");
-      showNotification({ type: "error", title: "Reset failed", message: msg });
     } finally {
       setResetting(false);
     }

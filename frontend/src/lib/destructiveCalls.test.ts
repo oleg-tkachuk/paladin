@@ -33,7 +33,7 @@ const GUARDED: Record<string, string> = {
     "it is the confirmation",
   "components/features/buckets/BucketGrantsCard.tsx::revokeBucketGrant":
     "ConfirmModal",
-  "components/features/oauth/ConnectedApplications.tsx::revokeOAuthGrant":
+  "components/features/oauth/RevokeApplicationDialog.tsx::revokeOAuthGrant":
     "ConfirmModal",
   "components/features/mcp/MCPAuthorization.tsx::deleteOAuthClient":
     "ConfirmModal",
@@ -44,7 +44,7 @@ const GUARDED: Record<string, string> = {
     "RotateCredentialsDialog",
   "app/tenants/TenantDeleteDialog.tsx::deleteTenant":
     "the call is made from the dialog itself",
-  "app/tenants/[id]/capabilities/RevokeCapabilityDialog.tsx::revokeCapability":
+  "components/features/capabilities/RevokeCapabilityDialog.tsx::revokeCapability":
     "the call is made from the dialog itself",
   "app/tenants/[id]/capabilities/RevokeBiscuitCopyDialog.tsx::revokeBiscuit":
     "the call is made from the dialog itself",
@@ -66,7 +66,8 @@ const GUARDED: Record<string, string> = {
   "app/tenants/[id]/m2m-tokens/RevokeTokenDialog.tsx::revokeAPIToken":
     "the call is made from the dialog itself",
   "app/tenants/[id]/quotas/page.tsx::resetUsage": "ConfirmModal",
-  "app/trash/page.tsx::purgeTenant": "AlertDialog on the page",
+  "app/trash/PurgeTenantDialog.tsx::purgeTenant":
+    "the call is made from the dialog itself",
   "components/BackgroundOpsDrawer.tsx::cancelOperation":
     "CancelOperationButton's ConfirmModal on each row",
   "app/operations/page.tsx::cancelOperation":
@@ -91,7 +92,8 @@ const IRREVERSIBLE =
 const TYPED: Record<string, string> = {
   "components/features/ObjectVersionsTab.tsx::deleteObjectVersion":
     "components/features/ObjectVersionsTab.tsx",
-  "app/trash/page.tsx::purgeTenant": "app/trash/page.tsx",
+  "app/trash/PurgeTenantDialog.tsx::purgeTenant":
+    "app/trash/PurgeTenantDialog.tsx",
   "components/features/buckets/BucketDeleteDialog.tsx::deleteBucket":
     "components/features/buckets/BucketDeleteDialog.tsx",
   "app/collections/page.tsx::deleteCollection":
@@ -112,8 +114,8 @@ const TYPED: Record<string, string> = {
     "components/features/mcp/MCPAuthorization.tsx",
   "app/tenants/[id]/event-subscriptions/page.tsx::deleteSubscription":
     "app/tenants/[id]/event-subscriptions/page.tsx",
-  "app/tenants/[id]/capabilities/RevokeCapabilityDialog.tsx::revokeCapability":
-    "app/tenants/[id]/capabilities/RevokeCapabilityDialog.tsx",
+  "components/features/capabilities/RevokeCapabilityDialog.tsx::revokeCapability":
+    "components/features/capabilities/RevokeCapabilityDialog.tsx",
   "app/tenants/[id]/capabilities/RevokeRunDialog.tsx::revokeRun":
     "app/tenants/[id]/capabilities/RevokeRunDialog.tsx",
   "app/tenants/[id]/m2m-tokens/RevokeTokenDialog.tsx::revokeAPIToken":
@@ -130,7 +132,7 @@ const UNTYPED: Record<string, string> = {
     "the copy itself is pasted, which is more than a typed name asks",
   "components/features/buckets/BucketGrantsCard.tsx::revokeBucketGrant":
     "a grant can be given again, the same as before",
-  "components/features/oauth/ConnectedApplications.tsx::revokeOAuthGrant":
+  "components/features/oauth/RevokeApplicationDialog.tsx::revokeOAuthGrant":
     "the user's own consent; the application asks for it again",
   "components/features/users/UserScopesCard.tsx::revokeScopes":
     "scopes can be granted again, the same as before",

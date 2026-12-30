@@ -63,6 +63,11 @@ const VALUE_SEPARATOR = ",";
  */
 const FACET_ANY = "any";
 
+/** Several choices of one facet as its URL parameter holds them. */
+export function facetChoice(values: readonly string[]): string {
+  return values.join(VALUE_SEPARATOR);
+}
+
 const NO_CHOICE: readonly string[] = [];
 
 /** Each facet at its initial choice. */
@@ -80,23 +85,6 @@ export function chosen(selection: FacetSelection, id: string) {
 /** How many facets narrow the list. */
 export function activeFacets(selection: FacetSelection): number {
   return Object.values(selection).filter((v) => v.length > 0).length;
-}
-
-/**
- * Whether the user narrowed the list from where it opens: some facet's
- * choices differ from its initial ones, in any order. A list that opens on
- * its live rows and finds none is empty, not filtered — it says what it is
- * for rather than "nothing matches your filters".
- */
-export function narrowedFromInitial<R>(
-  facets: readonly Facet<R>[],
-  selection: FacetSelection,
-): boolean {
-  return facets.some((f) => {
-    const now = new Set(chosen(selection, f.id));
-    const initial = new Set(f.initial ?? NO_CHOICE);
-    return now.size !== initial.size || [...now].some((v) => !initial.has(v));
-  });
 }
 
 /**
@@ -332,7 +320,7 @@ export function facetUpdates<R>(
       let value: string | null;
       if (sameChoice(values, initial)) value = null;
       else if (values.length === 0) value = FACET_ANY;
-      else value = values.join(VALUE_SEPARATOR);
+      else value = facetChoice(values);
       return [facetParam(f, url), value];
     }),
   );

@@ -13,7 +13,6 @@ import {
 import type { RevokeBiscuitResponse } from "@/gen/paladin/admin/v1/capability_service_pb";
 import { formatTimestamp } from "@/lib/format/timestamp";
 import { capabilityClient } from "@/lib/connect/client";
-import { errorMessage } from "@/hooks/errorContract";
 import { isJWT } from "./_biscuit";
 
 /**
@@ -68,19 +67,15 @@ export function RevokeBiscuitCopyDialog({
     onClose();
   };
 
+  // A refusal is thrown to the dialog, which stays open and says it with the
+  // pasted copy still in its field; the dialog closes itself on success.
   const handleRevoke = async () => {
     if (!trimmed || jwt) return;
-    try {
-      const res = await capabilityClient.revokeBiscuit({
-        token: trimmed,
-        reason: reason.trim(),
-      });
-      showNotification(noticeOfBiscuitRevoke(res));
-      handleClose();
-    } catch (err) {
-      const msg = errorMessage(err, "Revoke failed");
-      showNotification({ type: "error", title: "Revoke failed", message: msg });
-    }
+    const res = await capabilityClient.revokeBiscuit({
+      token: trimmed,
+      reason: reason.trim(),
+    });
+    showNotification(noticeOfBiscuitRevoke(res));
   };
 
   return (

@@ -129,12 +129,6 @@ export default function DefaultBindingPage() {
       setSelected(-1);
       await bindingQuery.refetch();
       showNotification({ type: "success", title: "Default binding cleared" });
-    } catch (e) {
-      showNotification({
-        type: "error",
-        title: "Failed to clear default binding",
-        message: errorMessage(e, ""),
-      });
     } finally {
       setBusy(false);
     }

@@ -8,7 +8,12 @@ import type {
   Tenant,
 } from "@/gen/paladin/admin/v1/types_pb";
 import { provisionStatus } from "@/lib/bucketProvision";
-import { bucketHref, collectionHref, tenantHref } from "@/lib/navigation/hrefs";
+import {
+  bucketHref,
+  collectionHref,
+  parseBucketName,
+  tenantHref,
+} from "@/lib/navigation/hrefs";
 
 import type { TopologyEdge, TopologyGraph, TopologyNode } from "./model";
 import {
@@ -39,11 +44,13 @@ export interface PlatformTopologyInput {
 /** What a tenant's menu offers, closed and open. */
 export const SHOW_COLLECTIONS = "Show collections";
 export const HIDE_COLLECTIONS = "Hide collections";
+/** A collection bound to a backend and to no bucket on it yet. */
+const NO_BUCKET = "No bucket";
 
 /**
  * Every backend, the buckets on it, and each bucket's owner and grantees
  * (ADR-0032). A backend that holds no bucket and a tenant that may bind to
- * none are orphans: registered, and used by nothing.
+ * none are orphans.
  */
 export function platformTopology({
   backends,
@@ -107,7 +114,14 @@ export function platformTopology({
       id: tenantNodeId(t.tenantId),
       kind: "tenant",
       label: name(t),
-      detail: layoutDetail(t.storageLayout),
+      aliases: [t.slug, t.tenantId],
+      // The slug is what every address and most tables call the tenant.
+      detail: [
+        t.slug && t.slug !== name(t) ? t.slug : "",
+        layoutDetail(t.storageLayout),
+      ]
+        .filter(Boolean)
+        .join(DETAIL_SEPARATOR),
       status: t.deletedAt ? TRASHED : undefined,
       href: tenantHref(handle),
       links: [{ label: "Topology", href: `${tenantHref(handle)}/topology` }],
@@ -125,10 +139,13 @@ export function platformTopology({
         id,
         kind: "collection",
         label: c.collection,
-        detail:
-          c.displayName && c.displayName !== c.collection
-            ? c.displayName
-            : "Collection",
+        // The bucket its objects land in: a tenant may be served by several.
+        detail: [
+          c.displayName !== c.collection ? c.displayName : "",
+          parseBucketName(c.bucket)?.bucketId ?? NO_BUCKET,
+        ]
+          .filter(Boolean)
+          .join(DETAIL_SEPARATOR),
         href: collectionHref(handle, c.collection),
       });
       edges.push({ from: tenantNodeId(t.tenantId), to: id });

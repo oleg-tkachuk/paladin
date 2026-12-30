@@ -13,6 +13,7 @@ export const TABLE_IDS = {
   mcpAuthorizations: "mcpAuthorizations",
   objects: "objects",
   operations: "operations",
+  retiredSlugs: "retiredSlugs",
   storageBackends: "storageBackends",
   tenantAudit: "tenantAudit",
   tenantBuckets: "tenantBuckets",

@@ -1,3 +1,4 @@
+import { PAGE_NAME } from "@/lib/navigation/sections";
 import { PLACEHOLDER_SEGMENT } from "@/lib/navigation/staticParams";
 
 /**
@@ -23,6 +24,7 @@ const ENTITY_PARENTS = new Set([
  * turns into "Mcp" and "M2m tokens", and a page its one word misnames.
  */
 const SEGMENT_LABELS: Record<string, string> = {
+  ...PAGE_NAME,
   mcp: "MCP",
   "m2m-tokens": "M2M tokens",
   oauth: "OAuth",

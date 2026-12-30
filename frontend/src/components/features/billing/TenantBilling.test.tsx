@@ -250,13 +250,18 @@ describe("TenantBilling", () => {
     await screen.findByText("No charges in this period");
     h.summary.mockClear();
     await userEvent.click(screen.getByRole("button", { name: "Custom" }));
-    expect(urlRouter.search).toBe("period=custom");
-    expect(screen.getByText("Choose both dates.")).toBeInTheDocument();
+    // It starts from the dates just shown.
+    expect(urlRouter.search).toMatch(/^period=custom&from=[\d-]+&to=[\d-]+$/);
     fireEvent.change(screen.getByLabelText("Period start"), {
-      target: { value: "2026-10-05" },
+      target: { value: "" },
     });
+    expect(screen.getByText("Choose both dates.")).toBeInTheDocument();
+    h.summary.mockClear();
     fireEvent.change(screen.getByLabelText("Period end"), {
       target: { value: "2026-10-01" },
+    });
+    fireEvent.change(screen.getByLabelText("Period start"), {
+      target: { value: "2026-10-05" },
     });
     expect(screen.getByText("The start is after the end.")).toBeInTheDocument();
     expect(h.summary).not.toHaveBeenCalled();

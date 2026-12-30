@@ -7,7 +7,9 @@ import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Skeleton";
 import {
+  checkAnchor,
   notCheckedLabel,
+  Severity,
   spokenVerdict,
   type Check,
 } from "@/lib/dashboard/checks";
@@ -35,8 +37,8 @@ export function StatusLine() {
         </p>
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <p className="flex flex-wrap items-center gap-x-2">
-            <Icon aria-hidden className={cn("size-5 shrink-0", ink)} />
-            <span className={cn("text-base font-semibold", ink)}>
+            <Icon aria-hidden className={cn("size-6 shrink-0", ink)} />
+            <span className={cn("text-xl font-semibold", ink)}>
               {verdict.text}
             </span>
             {verdict.coverage && (
@@ -56,16 +58,27 @@ export function StatusLine() {
           <ul className="flex flex-wrap items-center gap-x-5 gap-y-1 pointer-coarse:gap-y-0">
             <CheckLinks
               checks={listed(verdict.attention)}
-              tone={StatusTone.Warning}
+              tone={(c) =>
+                c.severity === Severity.Fault
+                  ? StatusTone.Danger
+                  : StatusTone.Warning
+              }
+              label={(c) => (c.stale ? `${c.label} when last read` : c.label)}
+              href={(c) => `#${checkAnchor(c.id)}`}
             />
             <CheckLinks
               checks={listed(verdict.unreadable)}
-              tone={StatusTone.Unknown}
+              tone={() => StatusTone.Unknown}
+              href={(c) =>
+                verdict.shared?.checks.includes(c)
+                  ? `#${verdict.shared.anchor}`
+                  : `#${checkAnchor(c.id)}`
+              }
               label={(c) => notCheckedLabel(c.id)}
             />
             <CheckLinks
               checks={listed(verdict.quiet)}
-              tone={StatusTone.Success}
+              tone={() => StatusTone.Success}
             />
             {/* Nothing to check is not a check passed: no mark. */}
             <CheckLinks checks={listed(verdict.notApplicable)} />
@@ -80,20 +93,25 @@ function CheckLinks({
   checks,
   tone,
   label = (c) => c.label,
+  href = (c) => c.href,
 }: {
   checks: Check[];
-  tone?: StatusTone;
+  tone?: (check: Check) => StatusTone;
   label?: (check: Check) => string;
+  /** Its page, or its card further down when it has one. */
+  href?: (check: Check) => string;
 }) {
-  const mark = tone && STATUS_TONE[tone];
-  return checks.map((c) => (
-    <li key={c.id} className="flex items-center gap-1.5 text-sm">
-      {mark && (
-        <mark.icon aria-hidden className={cn("size-4 shrink-0", mark.ink)} />
-      )}
-      <Link href={c.href} className={cn(LINK_TARGET, TEXT_LINK)}>
-        {label(c)}
-      </Link>
-    </li>
-  ));
+  return checks.map((c) => {
+    const mark = tone && STATUS_TONE[tone(c)];
+    return (
+      <li key={c.id} className="flex items-center gap-1.5 text-sm">
+        {mark && (
+          <mark.icon aria-hidden className={cn("size-4 shrink-0", mark.ink)} />
+        )}
+        <Link href={href(c)} className={cn(LINK_TARGET, TEXT_LINK)}>
+          {label(c)}
+        </Link>
+      </li>
+    );
+  });
 }

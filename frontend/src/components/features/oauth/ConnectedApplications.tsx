@@ -5,16 +5,16 @@ import { csvExport } from "@/lib/table/csv";
 import { formatTimestampUTC } from "@/lib/format/timestamp";
 import { useState } from "react";
 import Link from "next/link";
-import { TrashIcon } from "@heroicons/react/24/outline";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { KeyIcon, TrashIcon } from "@heroicons/react/24/outline";
+import { useQuery } from "@tanstack/react-query";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 
 import { userClient } from "@/lib/connect/client";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ConfirmModal } from "@/components/ui/ConfirmModal";
-import { CLEAR_FILTERS_LABEL } from "@/components/ui/EmptyState";
+import { HelpTip } from "@/components/ui/HelpTip";
+import { EmptyTableRow } from "@/components/ui/EmptyState";
 import { ListLoadError } from "@/components/ui/ListLoadError";
 import { DetailPanel } from "@/components/ui/DetailPanel";
 import {
@@ -33,8 +33,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  SHOWN_IN_CARD,
 } from "@/components/ui/table";
-import { useNotification } from "@/components/ui/Notification";
 import { RelativeTime } from "@/components/RelativeTime";
 import { Timestamp } from "@/components/Timestamp";
 import {
@@ -44,6 +44,12 @@ import {
 import { errorMessage } from "@/hooks/errorContract";
 import { useDetailPanel } from "@/hooks/useDetailPanel";
 import { OAUTH_GRANTS_TABLE, grantCapabilitiesHref } from "@/lib/oauthGrants";
+import { audienceSubject } from "@/lib/capability/planes";
+import { oauthGrantsKey } from "@/lib/queries/oauthGrants";
+import {
+  activeCapabilitiesQuery,
+  activeCapabilitiesText,
+} from "@/lib/queries/userCapabilities";
 import { userTenant } from "@/lib/userPath";
 import { myCapabilitiesHref } from "@/lib/userCapabilities";
 import { useTableView } from "@/hooks/useTableView";
@@ -51,20 +57,20 @@ import { useTableFacets } from "@/hooks/useTableFacets";
 import {
   LIFECYCLE_BADGE,
   lifecycleFacet,
+  showsActiveOnly,
   type Lifecycle,
 } from "@/lib/table/lifecycle";
+import { activeFacets } from "@/lib/table/facets";
+import { lifecycleEmpty } from "@/lib/table/lifecycleEmpty";
 import type { SortAccessors } from "@/lib/table/view";
 import { describeOAuthScope, grantsWrite } from "@/lib/auth/oauthScopes";
+import { LINK_TARGET } from "@/lib/ui/links";
 import { T } from "@/lib/ui/typography";
 import { cn } from "@/lib/utils";
 import { Duration } from "@/components/Duration";
 import { TABLE_IDS } from "@/lib/preferences/tableIds";
 
-/**
- * The query key of a user's grants: every one whose rows remain, ended ones
- * too, since the state facet counts each state over what was read.
- */
-const oauthGrantsKey = (userName: string) => ["oauthGrants", userName] as const;
+import { RevokeApplicationDialog } from "./RevokeApplicationDialog";
 
 // The columns of the table; the empty and loading rows span them.
 const GRANT_COLUMNS = 7;
@@ -82,6 +88,8 @@ const isActive = (g: OAuthGrant) => lifecycle(g) === "active";
 const GRANT_FACETS = [lifecycleFacet(lifecycle)];
 // Kept whole while the first read is in flight, so the facets' memos hold.
 const NO_GRANTS: readonly OAuthGrant[] = [];
+/** Revoking all is offered from this many live grants. */
+const REVOKE_ALL_FROM = 2;
 
 type GrantColumn =
   "application" | "access" | "state" | "plane" | "granted" | "used";
@@ -91,16 +99,22 @@ const SORT_BY: SortAccessors<OAuthGrant, GrantColumn> = {
   application: (g) => g.clientId,
   access: (g) => access(g).label,
   state: (g) => LIFECYCLE_BADGE[lifecycle(g)].label,
-  plane: (g) => g.audience,
+  plane: (g) => audienceSubject(g.audience),
   granted: (g) => ms(g.grantedAt),
   used: (g) => ms(g.refreshedAt),
 };
 const SEARCH_IN = (g: OAuthGrant) => [
   g.clientId,
   g.audience,
+  audienceSubject(g.audience),
   g.scopes.join(" "),
+  g.scopes.map(describeOAuthScope).join(" "),
   LIFECYCLE_BADGE[lifecycle(g)].label,
 ];
+const COL_PLANE = cn("hidden @lg:table-cell", SHOWN_IN_CARD);
+const COL_GRANTED = cn("hidden @2xl:table-cell", SHOWN_IN_CARD);
+const COL_REFRESHED = cn("hidden @xl:table-cell", SHOWN_IN_CARD);
+
 // A grant's access, as its badge names it: whether it may write.
 const ACCESS = {
   write: { label: "read & write", variant: "warning" },
@@ -123,9 +137,9 @@ const GRANT_TABLE: TableColumns<OAuthGrant, GrantColumn | "actions"> = {
   application: { header: "Application", text: (g) => g.clientId },
   access: { header: "Access", text: (g) => access(g).label },
   state: { header: "State", text: (g) => LIFECYCLE_BADGE[lifecycle(g)].label },
-  plane: { header: "Plane", text: (g) => g.audience },
+  plane: { header: "Reaches", text: (g) => audienceSubject(g.audience) },
   granted: { header: "Granted", text: (g) => when(g.grantedAt) },
-  used: { header: "Last used", text: (g) => when(g.refreshedAt) },
+  used: { header: "Last refreshed", text: (g) => when(g.refreshedAt) },
   actions: { header: "Actions" },
 };
 
@@ -144,11 +158,11 @@ export function ConnectedApplications({
   /** The signed-in user's own grants, which changes the wording only. */
   own: boolean;
 }) {
-  const queryClient = useQueryClient();
-  const { showNotification } = useNotification();
   // The open grant is in the URL, so its address links to it.
   const detail = useDetailPanel(undefined, OAUTH_GRANTS_TABLE);
-  const [target, setTarget] = useState<OAuthGrant | null>(null);
+  // The grants the open confirmation revokes, as they were when it was opened:
+  // the list reads again behind it.
+  const [revoking, setRevoking] = useState<readonly OAuthGrant[]>([]);
   const query = useQuery({
     queryKey: oauthGrantsKey(userName),
     queryFn: ({ signal }) =>
@@ -159,6 +173,9 @@ export function ConnectedApplications({
     enabled: !!userName,
   });
   const grants = query.data?.grants ?? NO_GRANTS;
+  const activeCapabilities = useQuery(activeCapabilitiesQuery(userName)).data;
+  // Every live one, whatever the search and the filters leave.
+  const live = grants.filter(isActive);
   const facets = useTableFacets(
     grants,
     GRANT_FACETS,
@@ -171,6 +188,7 @@ export function ConnectedApplications({
     url: OAUTH_GRANTS_TABLE,
   });
   const sortProps = { current: view.sort, onSort: view.toggleSort };
+  const activeOnly = showsActiveOnly(facets.selection);
   // Read from every grant, not the rows the facets leave: a link may name an
   // ended grant the default filter hides.
   const opened = grants.find((g) => g.id === detail.openId) ?? null;
@@ -184,40 +202,13 @@ export function ConnectedApplications({
         ? grantCapabilitiesHref(tenant, grant)
         : null;
 
-  const revoke = async () => {
-    if (!target) return;
-    try {
-      await userClient.revokeOAuthGrant({
-        name: userName,
-        grantId: target.id,
-      });
-      showNotification({
-        type: "success",
-        title: "Access revoked",
-        message: `${target.clientId} can no longer refresh its access.`,
-      });
-    } catch (err) {
-      showNotification({
-        type: "error",
-        title: "Revoke failed",
-        message: errorMessage(err, "The grant was not revoked"),
-      });
-      throw err;
-    } finally {
-      void queryClient.invalidateQueries({
-        queryKey: oauthGrantsKey(userName),
-      });
-    }
-  };
-
-  const startRevoke = (g: OAuthGrant) => setTarget(g);
-
   return (
     <>
       {query.isError ? (
         <ListLoadError
           what="the connected applications"
           reason={errorMessage(query.error, "the request failed")}
+          error={query.error}
           onRetry={() => void query.refetch()}
         />
       ) : (
@@ -225,7 +216,7 @@ export function ConnectedApplications({
           <TableToolbar
             query={view.query}
             onQueryChange={view.setQuery}
-            placeholder="Search by application, plane or scope…"
+            placeholder="Search by application, reach or scope…"
             searchLabel="Search connected applications"
             facets={facets.controls}
             savedFacets={facets.saved}
@@ -239,6 +230,13 @@ export function ConnectedApplications({
               exportColumns(GRANT_TABLE),
               view.rows,
             )}
+            actions={
+              live.length >= REVOKE_ALL_FROM ? (
+                <Button variant="outline" onClick={() => setRevoking(live)}>
+                  Revoke all…
+                </Button>
+              ) : null
+            }
           />
           <Card className="p-0">
             <Table>
@@ -262,19 +260,20 @@ export function ConnectedApplications({
                   <SortableHead
                     label={GRANT_TABLE.plane.header}
                     column="plane"
-                    className="hidden @lg:table-cell"
+                    className={COL_PLANE}
+                    after={<HelpTip topic="plane" />}
                     {...sortProps}
                   />
                   <SortableHead
                     label={GRANT_TABLE.granted.header}
                     column="granted"
-                    className="hidden @2xl:table-cell"
+                    className={COL_GRANTED}
                     {...sortProps}
                   />
                   <SortableHead
                     label={GRANT_TABLE.used.header}
                     column="used"
-                    className="hidden @xl:table-cell"
+                    className={COL_REFRESHED}
                     {...sortProps}
                   />
                   <TableHead className="w-24 text-right">
@@ -292,31 +291,27 @@ export function ConnectedApplications({
                     </TableCell>
                   </TableRow>
                 ) : view.rows.length === 0 ? (
-                  <TableRow>
-                    <TableCell
-                      colSpan={GRANT_COLUMNS}
-                      className="whitespace-normal py-8 text-center text-muted-foreground"
-                    >
-                      {grants.length > 0 ? (
-                        <div className="flex flex-col items-center gap-3">
-                          No application matches your filters. Ended grants stay
-                          listed until their tokens are purged.
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              view.setQuery("");
-                              facets.clear();
-                            }}
-                          >
-                            {CLEAR_FILTERS_LABEL}
-                          </Button>
-                        </div>
-                      ) : (
-                        `${own ? "You have" : "This user has"} not let any application in. An agent that authorizes through OAuth — one connected to the MCP server, say — appears here.`
-                      )}
-                    </TableCell>
-                  </TableRow>
+                  <EmptyTableRow
+                    colSpan={GRANT_COLUMNS}
+                    icon={KeyIcon}
+                    what="applications"
+                    {...lifecycleEmpty({
+                      what: "applications",
+                      searched: view.query !== "",
+                      narrowed:
+                        !activeOnly && activeFacets(facets.selection) > 0,
+                      loaded: grants.length,
+                      showEnded:
+                        activeOnly && grants.length > 0
+                          ? facets.clear
+                          : undefined,
+                    })}
+                    onClearFilters={() => {
+                      view.setQuery("");
+                      facets.clear();
+                    }}
+                    purpose={`An agent ${own ? "you let" : "this user lets"} in through OAuth, such as one connected to the MCP server, appears here.`}
+                  />
                 ) : (
                   view.rows.map((g) => (
                     <TableRow
@@ -324,10 +319,20 @@ export function ConnectedApplications({
                       {...openableRow(() => detail.open(g.id))}
                       {...detail.rowProps(g.id)}
                     >
-                      <TableCell
-                        className={cn(T.code, "whitespace-normal break-all")}
-                      >
-                        {g.clientId}
+                      <TableCell className="whitespace-normal">
+                        <span className={cn(T.code, "break-all")}>
+                          {g.clientId}
+                        </span>
+                        <GrantedScopes grant={g} className={T.hint} />
+                        {isActive(g) ? (
+                          <CapabilitiesLink
+                            href={capabilitiesOf(g.id)}
+                            count={activeCapabilitiesText(
+                              activeCapabilities,
+                              g.id,
+                            )}
+                          />
+                        ) : null}
                       </TableCell>
                       <TableCell>
                         <Badge variant={access(g).variant}>
@@ -337,15 +342,13 @@ export function ConnectedApplications({
                       <TableCell>
                         <LifecycleBadge state={lifecycle(g)} />
                       </TableCell>
-                      <TableCell
-                        className={cn("hidden @lg:table-cell", T.code)}
-                      >
-                        {g.audience}
+                      <TableCell className={cn(COL_PLANE, "whitespace-normal")}>
+                        {audienceSubject(g.audience)}
                       </TableCell>
-                      <TableCell className="hidden @2xl:table-cell">
+                      <TableCell className={COL_GRANTED}>
                         <RelativeTime ts={g.grantedAt} />
                       </TableCell>
-                      <TableCell className="hidden @xl:table-cell">
+                      <TableCell className={COL_REFRESHED}>
                         <RelativeTime ts={g.refreshedAt} />
                       </TableCell>
                       <TableCell className="text-right">
@@ -354,9 +357,9 @@ export function ConnectedApplications({
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => startRevoke(g)}
+                            onClick={() => setRevoking([g])}
                           >
-                            Revoke
+                            Revoke…
                           </Button>
                         ) : null}
                       </TableCell>
@@ -376,20 +379,53 @@ export function ConnectedApplications({
         loading={query.isPending}
         failed={query.isError}
         onClose={detail.close}
-        onRevoke={startRevoke}
+        onRevoke={(g) => setRevoking([g])}
       />
 
-      <ConfirmModal
-        isOpen={target !== null}
-        onClose={() => setTarget(null)}
-        onConfirm={revoke}
-        type="danger"
-        title="Revoke access?"
-        message={`${target?.clientId ?? "The client"} will have to be authorized again to reach Paladin.`}
-        warning="It cannot refresh its access after this, and the capabilities it was granted through this access stop at once. An access token it already holds keeps working for a few minutes."
-        confirmText="Revoke"
+      <RevokeApplicationDialog
+        userName={userName}
+        grants={revoking}
+        onClose={() => setRevoking([])}
       />
     </>
+  );
+}
+
+/** What a grant's scopes let the application do, in words. */
+function GrantedScopes({
+  grant,
+  className,
+}: {
+  grant: OAuthGrant;
+  className?: string;
+}) {
+  return (
+    <ul className={cn("space-y-0.5", className)}>
+      {grant.scopes.length === 0 ? (
+        <li>No scope</li>
+      ) : (
+        grant.scopes.map((s) => <li key={s}>{describeOAuthScope(s)}</li>)
+      )}
+    </ul>
+  );
+}
+
+/** Leads to what a grant's application holds, counted where that is known. */
+function CapabilitiesLink({
+  href,
+  count,
+}: {
+  href: string | null;
+  count: string | null;
+}) {
+  if (!href) return null;
+  return (
+    <Link
+      href={href}
+      className={cn(LINK_TARGET, "text-xs text-primary hover:underline")}
+    >
+      {count ?? "Capabilities"}
+    </Link>
   );
 }
 
@@ -436,7 +472,7 @@ function ApplicationPanel({
             onClick={() => onRevoke(grant)}
           >
             <TrashIcon className="size-4" />
-            Revoke access
+            Revoke access…
           </Button>
         ) : null
       }
@@ -449,18 +485,13 @@ function ApplicationPanel({
           <RecordField label="State">
             <LifecycleBadge state={lifecycle(grant)} />
           </RecordField>
-          <RecordField label="May">
-            <ul className="space-y-0.5">
-              {grant.scopes.length === 0 ? (
-                <li>No scope</li>
-              ) : (
-                grant.scopes.map((s) => (
-                  <li key={s}>{describeOAuthScope(s)}</li>
-                ))
-              )}
-            </ul>
+          <RecordField label="Can do">
+            <GrantedScopes grant={grant} />
           </RecordField>
-          <RecordField label="Plane" mono>
+          <RecordField label="Reaches">
+            {audienceSubject(grant.audience)}
+          </RecordField>
+          <RecordField label="Audience" mono>
             {grant.audience}
           </RecordField>
           <RecordField label="Granted">
@@ -479,7 +510,7 @@ function ApplicationPanel({
             <RecordField label="Capabilities">
               <Link
                 href={capabilitiesHref}
-                className="text-primary hover:underline"
+                className={cn(LINK_TARGET, "text-primary hover:underline")}
               >
                 Exchanged under this grant
               </Link>

@@ -25,7 +25,7 @@ export function KPITile({
   return (
     <Card className="gap-1.5 px-4 py-3" aria-label={label} role="group">
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className={T.label}>{label}</h3>
+        <h2 className={T.label}>{label}</h2>
         {action}
       </div>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">

@@ -52,6 +52,41 @@ export function migrationRefusalText(refusedCollection: string): string | null {
   return `Collection "${refusedCollection}" cannot be bound to the source bucket again, so the rollback cannot start. The worker tries again from time to time; change what refuses it, then cancel again.`;
 }
 
+/** A state in words; one this console does not know is shown as it is spelled. */
+export function migrationStateLabel(state: string): string {
+  return STATE_LABEL[state] ?? state;
+}
+
+const STATE_LABEL: Readonly<Record<string, string>> = {
+  [MIGRATION_PROVISIONING]: "Creating the bucket",
+  [MIGRATION_MOVING]: "Moving objects",
+  [MIGRATION_COMPLETED]: "Completed",
+  [MIGRATION_CLEANED]: "Completed",
+  [MIGRATION_ROLLING_BACK]: "Rolling back",
+  [MIGRATION_FAILED]: "Failed",
+};
+
+/** How long the server keeps the old copies when no retention is named. */
+export const DEFAULT_RETENTION_HOURS = 24;
+
+/**
+ * The retention typed, in whole hours: null when left blank, which is the
+ * server's default, and undefined when it is no length of time. A 0 is
+ * refused, since the server reads it as the default and not as "at once".
+ */
+export function parseRetentionHours(typed: string): number | null | undefined {
+  const text = typed.trim();
+  if (!text) return null;
+  const hours = Number(text);
+  return Number.isSafeInteger(hours * SECONDS_PER_HOUR) &&
+    Number.isInteger(hours) &&
+    hours >= 1
+    ? hours
+    : undefined;
+}
+
+export const SECONDS_PER_HOUR = 3600;
+
 /** What a cancel does to a migration in state, for its confirmation. */
 export function migrationCancelWarning(state: string): string {
   return state === MIGRATION_PROVISIONING

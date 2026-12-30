@@ -80,10 +80,14 @@ test.describe("M2M tokens", () => {
     const beforeNames = new Set(before.map((t) => t.displayName));
 
     await gotoSettled(page, tokensURL(tenantId));
-    await page.getByRole("button", { name: /New token/i }).click();
+    await page
+      .getByRole("button", { name: /New token/i })
+      .first()
+      .click();
 
     const name = `ci-uploader-${Date.now().toString(36)}`;
     await tokenName(page).fill(name);
+    await page.getByRole("radio", { name: "Whole tenant" }).check();
     await page.getByRole("button", { name: /Create token/i }).click();
 
     // The reveal panel is the only time the secret exists in the UI. Its
@@ -124,9 +128,13 @@ test.describe("M2M tokens", () => {
     const tenantId = await seedAdminTenantID();
 
     await gotoSettled(page, tokensURL(tenantId));
-    await page.getByRole("button", { name: /New token/i }).click();
+    await page
+      .getByRole("button", { name: /New token/i })
+      .first()
+      .click();
     const name = `ack-${Date.now().toString(36)}`;
     await tokenName(page).fill(name);
+    await page.getByRole("radio", { name: "Whole tenant" }).check();
     await page.getByRole("button", { name: /Create token/i }).click();
 
     const done = page.getByRole("button", { name: /^Done$/ });
@@ -156,9 +164,13 @@ test.describe("M2M tokens", () => {
     const tenantId = await seedAdminTenantID();
 
     await gotoSettled(page, tokensURL(tenantId));
-    await page.getByRole("button", { name: /New token/i }).click();
+    await page
+      .getByRole("button", { name: /New token/i })
+      .first()
+      .click();
     const name = `to-revoke-${Date.now().toString(36)}`;
     await tokenName(page).fill(name);
+    await page.getByRole("radio", { name: "Whole tenant" }).check();
     await page.getByRole("button", { name: /Create token/i }).click();
     await expect(page.getByRole("button", { name: /^Done$/ })).toBeVisible({
       timeout: 15_000,
@@ -166,9 +178,8 @@ test.describe("M2M tokens", () => {
     await page.getByRole("checkbox").check();
     await page.getByRole("button", { name: /^Done$/ }).click();
 
-    await page
-      .getByRole("button", { name: new RegExp(`Revoke ${name}`) })
-      .click();
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Revoke…" }).click();
     await page
       .getByRole("textbox", { name: "Type revoke to confirm" })
       .fill("revoke");

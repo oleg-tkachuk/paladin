@@ -93,6 +93,30 @@ export function tenantLimitState(
   return undefined;
 }
 
+/** The tenants list's facet over limits: its id, and its URL parameter. */
+export const TENANT_LIMITS_FACET = "limits";
+
+/** How close to its limits a tenant is, as the limits facet's answers. */
+export const TENANT_LIMIT_LEVEL = {
+  /** At or over a quota cap or the budget. */
+  over: "over",
+  /** Near one of them, and at none. */
+  near: "near",
+} as const;
+type TenantLimitLevel =
+  (typeof TENANT_LIMIT_LEVEL)[keyof typeof TENANT_LIMIT_LEVEL];
+
+/** The facet's answer for a tenant, or undefined when no limit is close. */
+export function tenantLimitLevel(
+  signals: TenantLimitSignals | undefined,
+): TenantLimitLevel | undefined {
+  const state = tenantLimitState(signals);
+  if (!state) return undefined;
+  return state.tone === StatusTone.Danger
+    ? TENANT_LIMIT_LEVEL.over
+    : TENANT_LIMIT_LEVEL.near;
+}
+
 /**
  * The reads joined per tenant id. A tenant listed under both quota signals
  * is at its limit; Summarize may return a tenant on two pages, and the last

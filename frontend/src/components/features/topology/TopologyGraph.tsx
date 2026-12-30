@@ -10,31 +10,26 @@
 // Pointing at a node, or focusing it, lights its parents, its children and
 // the curves to them, and lets the rest of the graph recede.
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Link from "next/link";
 import {
-  ArchiveBoxIcon,
   ArrowsPointingInIcon,
-  BuildingOfficeIcon,
-  EllipsisHorizontalIcon,
-  FolderIcon,
   MagnifyingGlassMinusIcon,
   MagnifyingGlassPlusIcon,
   RectangleGroupIcon,
-  ServerStackIcon,
-  IdentificationIcon,
-  ShieldCheckIcon,
 } from "@heroicons/react/24/outline";
 
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Segmented } from "@/components/ui/Segmented";
 import { StatusIcon } from "@/components/ui/StatusIcon";
 import { TableToolbar } from "@/components/ui/TableToolbar";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { exportColumns } from "@/lib/table/columns";
 import { csvExport } from "@/lib/table/csv";
 import { topologyColumns, topologyRows } from "@/lib/topology/columns";
@@ -46,13 +41,15 @@ import {
   type PlacedNode,
 } from "@/lib/topology/layout";
 import {
-  KIND_NOUN,
+  ORPHAN_WORDS,
+  countByKind,
   edgeKey,
+  groupMatches,
   neighbourhood,
   nodeMatches,
-  type NodeKind,
   type TopologyGraph as Graph,
 } from "@/lib/topology/model";
+import { topologyTree } from "@/lib/topology/tree";
 import {
   ZOOM_MAX,
   ZOOM_MIN,
@@ -64,21 +61,25 @@ import { STATUS_ORDER, type StatusTone } from "@/lib/ui/status";
 import { FOCUS_RING, HOVER_SURFACE } from "@/lib/ui/states";
 import { cn } from "@/lib/utils";
 
+import { KIND_ICON, NodeMenu, nodeSubtitle } from "./parts";
+import { TopologyTree } from "./TopologyTree";
+
 /** Siblings past this many fold into one node while grouping is on. */
 const GROUP_ABOVE = 5;
 /** The list an export of the topology is named after. */
 const TOPOLOGY_LIST = "topology";
 /** The viewport's height (max-h-160), which "fit" fits the graph into. */
 const VIEWPORT_HEIGHT = 640;
+/** What is left showing past a column scrolled into view. */
+const COLUMN_MARGIN = 16;
 
-const KIND_ICON: Record<NodeKind, React.ElementType> = {
-  tenant: BuildingOfficeIcon,
-  collection: FolderIcon,
-  bucket: ArchiveBoxIcon,
-  backend: ServerStackIcon,
-  policy: ShieldCheckIcon,
-  principal: IdentificationIcon,
-};
+/** Below a tablet's width the drawing is one box wide, or too small to read. */
+const NARROW = "(max-width: 767px)";
+type View = "drawing" | "list";
+const VIEWS: readonly { value: View; label: string }[] = [
+  { value: "drawing", label: "Drawing" },
+  { value: "list", label: "List" },
+];
 
 /** What each tone means, in the legend, whatever kind of thing wears it. */
 const TONE_MEANING: Record<StatusTone, string> = {
@@ -87,6 +88,7 @@ const TONE_MEANING: Record<StatusTone, string> = {
   warning: "Needs a look",
   danger: "Failing",
   suspended: "Paused",
+  neutral: "Nothing to report",
   unknown: "Not known",
 };
 
@@ -118,6 +120,12 @@ export function TopologyGraph({
   // The node under the pointer or holding focus, whose neighbourhood is lit.
   const [active, setActive] = useState<string | null>(null);
   const viewport = useRef<HTMLDivElement>(null);
+  const narrow = useMediaQuery(NARROW);
+  // The width decides until the reader does.
+  const [chosen, setChosen] = useState<View | null>(null);
+  const view = chosen ?? (narrow ? "list" : "drawing");
+  // The node whose toggle was just used, and how far down the frame it stood.
+  const opened = useRef<{ id: string; top: number } | null>(null);
 
   const shown = useMemo(
     () => (grouped ? groupSiblings(graph, GROUP_ABOVE, expanded) : graph),
@@ -151,7 +159,14 @@ export function TopologyGraph({
     const present = new Set(shown.nodes.map((n) => n.status?.tone));
     return STATUS_ORDER.filter((t) => present.has(t));
   }, [shown]);
-  const orphans = shown.nodes.some((n) => n.orphan);
+  const orphans = Object.entries(ORPHAN_WORDS).flatMap(([kind, words]) =>
+    graph.nodes.some((n) => n.orphan && n.kind === kind) ? [words.legend] : [],
+  );
+  const found = useMemo(() => topologyRows(graph, query), [graph, query]);
+  const branches = useMemo(
+    () => (view === "list" ? topologyTree(graph, query) : []),
+    [view, graph, query],
+  );
   // An export lists the graph's own nodes the filter matches, never the
   // groups the drawing folds them into.
   const exportCols = useMemo(
@@ -172,7 +187,35 @@ export function TopologyGraph({
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, []);
+  }, [view]);
+
+  const toggle = (key: string) => {
+    const at = layout.nodes.find((p) => p.node.toggle?.key === key);
+    opened.current = at
+      ? {
+          id: at.node.id,
+          top: at.y * zoom - (viewport.current?.scrollTop ?? 0),
+        }
+      : null;
+    onToggle?.(key);
+  };
+  // What a node opened to is a column further right, and the redrawn columns
+  // are centred anew: keep the node where it stood and bring the column in.
+  useLayoutEffect(() => {
+    const el = viewport.current;
+    const was = opened.current;
+    if (!el || !was) return;
+    const node = layout.nodes.find((p) => p.node.id === was.id);
+    const held = new Set(
+      layout.edges.filter((e) => e.from === was.id).map((e) => e.to),
+    );
+    const right = layout.nodes.find((p) => held.has(p.node.id));
+    if (!node || !right) return;
+    opened.current = null;
+    el.scrollTop = node.y * zoom - was.top;
+    const edge = (right.x + NODE_WIDTH + COLUMN_MARGIN) * zoom;
+    el.scrollLeft = Math.max(el.scrollLeft, edge - el.clientWidth);
+  }, [layout, zoom]);
 
   const fit = () =>
     setZoom(
@@ -183,6 +226,8 @@ export function TopologyGraph({
     );
 
   const expand = (id: string) => setExpanded((prev) => new Set([...prev, id]));
+  const fold = (id: string) =>
+    setExpanded((prev) => new Set([...prev].filter((g) => g !== id)));
 
   return (
     <div className="space-y-3">
@@ -191,136 +236,157 @@ export function TopologyGraph({
         onQueryChange={setQuery}
         searchLabel="Filter the topology"
         placeholder="Filter by name, kind or state…"
-        count={{ shown: matching.size, total: shown.nodes.length }}
-        csv={csvExport(TOPOLOGY_LIST, exportCols, topologyRows(graph, query))}
+        count={{ shown: found.length, total: graph.nodes.length }}
+        csv={csvExport(TOPOLOGY_LIST, exportCols, found)}
         actions={
           <>
-            <Button
-              variant="outline"
-              aria-pressed={grouped}
-              onClick={() => {
-                setGrouped((g) => !g);
-                setExpanded(new Set());
-              }}
-              title={`Fold more than ${GROUP_ABOVE} siblings of one kind into one node`}
-            >
-              <RectangleGroupIcon className="size-4" />
-              Group siblings
-            </Button>
-            <div
-              role="group"
-              aria-label="Zoom"
-              className="flex items-center gap-1"
-            >
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Zoom out"
-                title="Zoom out (Ctrl or ⌘ and scroll)"
-                disabled={zoom <= ZOOM_MIN}
-                onClick={() => setZoom((z) => zoomBy(z, -1))}
-              >
-                <MagnifyingGlassMinusIcon className="size-4" />
-              </Button>
-              <span
-                className="w-12 text-center text-xs tabular-nums text-muted-foreground"
-                aria-live="polite"
-              >
-                {zoomPercent(zoom)}
-              </span>
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Zoom in"
-                title="Zoom in (Ctrl or ⌘ and scroll)"
-                disabled={zoom >= ZOOM_MAX}
-                onClick={() => setZoom((z) => zoomBy(z, 1))}
-              >
-                <MagnifyingGlassPlusIcon className="size-4" />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Fit to view"
-                title="Fit to view"
-                onClick={fit}
-              >
-                <ArrowsPointingInIcon className="size-4" />
-              </Button>
-            </div>
+            <Segmented
+              label="Show as"
+              options={VIEWS}
+              value={view}
+              onChange={setChosen}
+            />
+            {view === "drawing" ? (
+              <>
+                <Button
+                  variant="outline"
+                  aria-pressed={grouped}
+                  onClick={() => {
+                    setGrouped((g) => !g);
+                    setExpanded(new Set());
+                  }}
+                  title={`Fold more than ${GROUP_ABOVE} siblings of one kind into one node`}
+                >
+                  <RectangleGroupIcon className="size-4" />
+                  Group siblings
+                </Button>
+                <div
+                  role="group"
+                  aria-label="Zoom"
+                  className="flex items-center gap-1"
+                >
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    aria-label="Zoom out"
+                    title="Zoom out (Ctrl or ⌘ and scroll)"
+                    disabled={zoom <= ZOOM_MIN}
+                    onClick={() => setZoom((z) => zoomBy(z, -1))}
+                  >
+                    <MagnifyingGlassMinusIcon className="size-4" />
+                  </Button>
+                  <span
+                    className="w-12 text-center text-xs tabular-nums text-muted-foreground"
+                    aria-live="polite"
+                  >
+                    {zoomPercent(zoom)}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    aria-label="Zoom in"
+                    title="Zoom in (Ctrl or ⌘ and scroll)"
+                    disabled={zoom >= ZOOM_MAX}
+                    onClick={() => setZoom((z) => zoomBy(z, 1))}
+                  >
+                    <MagnifyingGlassPlusIcon className="size-4" />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    aria-label="Fit to view"
+                    title="Fit to view"
+                    onClick={fit}
+                  >
+                    <ArrowsPointingInIcon className="size-4" />
+                  </Button>
+                </div>
+              </>
+            ) : null}
           </>
         }
       />
 
-      <div className="relative rounded-lg border bg-background">
-        <div
-          ref={viewport}
-          role="group"
-          aria-label={label}
-          className="max-h-160 overflow-auto"
-        >
-          {/* The scrolled size is the drawing's at this zoom, so the scroll
-              bars pan exactly as far as there is drawing. */}
+      <div
+        className={cn(
+          "relative rounded-lg border bg-background",
+          view === "list" && "min-h-40 p-3",
+        )}
+      >
+        {view === "list" ? (
+          <TopologyTree branches={branches} label={label} onToggle={onToggle} />
+        ) : (
           <div
-            className="relative"
-            style={{
-              width: layout.width * zoom,
-              height: layout.height * zoom,
-            }}
+            ref={viewport}
+            role="group"
+            aria-label={label}
+            className="max-h-160 overflow-auto"
           >
+            {/* The scrolled size is the drawing's at this zoom, so the scroll
+              bars pan exactly as far as there is drawing. */}
             <div
-              className="absolute left-0 top-0 origin-top-left"
+              className="relative"
               style={{
-                width: layout.width,
-                height: layout.height,
-                transform: `scale(${zoom})`,
+                width: layout.width * zoom,
+                height: layout.height * zoom,
               }}
             >
-              <svg
-                aria-hidden
-                width={layout.width}
-                height={layout.height}
-                className="pointer-events-none absolute inset-0"
+              <div
+                className="absolute left-0 top-0 origin-top-left"
+                style={{
+                  width: layout.width,
+                  height: layout.height,
+                  transform: `scale(${zoom})`,
+                }}
               >
-                {edges.map((e) => {
-                  const key = edgeKey(e);
-                  const on = lit?.edges.has(key) ?? false;
-                  return (
-                    <path
-                      key={key}
-                      d={e.path}
-                      strokeWidth={on ? 2 : 1.5}
-                      data-lit={on || undefined}
-                      className={cn(
-                        "fill-none stroke-border",
-                        on && LIT_EDGE,
-                        ((filtering &&
-                          !(matching.has(e.from) && matching.has(e.to))) ||
-                          (lit && !on)) &&
-                          DIMMED,
-                      )}
-                    />
-                  );
-                })}
-              </svg>
-              {layout.nodes.map((p) => (
-                <TopologyNodeBox
-                  key={p.node.id}
-                  placed={p}
-                  dimmed={
-                    (filtering && !matching.has(p.node.id)) ||
-                    (lit !== null && !lit.nodes.has(p.node.id))
-                  }
-                  active={active === p.node.id}
-                  onActivate={setActive}
-                  onExpand={expand}
-                  onToggle={onToggle}
-                />
-              ))}
+                <svg
+                  aria-hidden
+                  width={layout.width}
+                  height={layout.height}
+                  className="pointer-events-none absolute inset-0"
+                >
+                  {edges.map((e) => {
+                    const key = edgeKey(e);
+                    const on = lit?.edges.has(key) ?? false;
+                    return (
+                      <path
+                        key={key}
+                        d={e.path}
+                        strokeWidth={on ? 2 : 1.5}
+                        data-lit={on || undefined}
+                        className={cn(
+                          "fill-none stroke-border",
+                          on && LIT_EDGE,
+                          ((filtering &&
+                            !(matching.has(e.from) && matching.has(e.to))) ||
+                            (lit && !on)) &&
+                            DIMMED,
+                        )}
+                      />
+                    );
+                  })}
+                </svg>
+                {layout.nodes.map((p) => (
+                  <TopologyNodeBox
+                    key={p.node.id}
+                    placed={p}
+                    dimmed={
+                      (filtering && !matching.has(p.node.id)) ||
+                      (lit !== null && !lit.nodes.has(p.node.id))
+                    }
+                    active={active === p.node.id}
+                    onActivate={setActive}
+                    onExpand={expand}
+                    onToggle={onToggle ? toggle : undefined}
+                    onFold={fold}
+                    query={query}
+                  />
+                ))}
+              </div>
             </div>
           </div>
-        </div>
-        {filtering && matching.size === 0 ? (
+        )}
+        {filtering && found.length === 0 ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/80 text-sm text-muted-foreground">
             <p>Nothing here matches “{query.trim()}”.</p>
             <Button variant="outline" size="sm" onClick={() => setQuery("")}>
@@ -329,6 +395,10 @@ export function TopologyGraph({
           </div>
         ) : null}
       </div>
+
+      <p className="text-xs text-muted-foreground">
+        {countByKind(found) || "Nothing shown"}
+      </p>
 
       <ul
         aria-label="Legend"
@@ -340,15 +410,17 @@ export function TopologyGraph({
             {TONE_MEANING[t]}
           </li>
         ))}
-        {orphans ? (
-          <li className="inline-flex items-center gap-1.5">
-            <span
-              aria-hidden
-              className="inline-block h-3 w-5 rounded-sm border border-dashed border-muted-foreground bg-muted"
-            />
-            Used by nothing
+        {orphans.map((words) => (
+          <li key={words} className="inline-flex items-center gap-1.5">
+            {view === "drawing" ? (
+              <span
+                aria-hidden
+                className="inline-block h-3 w-5 rounded-sm border border-dashed border-muted-foreground bg-muted"
+              />
+            ) : null}
+            {words}
           </li>
-        ) : null}
+        ))}
       </ul>
     </div>
   );
@@ -361,6 +433,8 @@ function TopologyNodeBox({
   onActivate,
   onExpand,
   onToggle,
+  onFold,
+  query,
 }: {
   placed: PlacedNode;
   dimmed: boolean;
@@ -369,6 +443,9 @@ function TopologyNodeBox({
   onActivate: (id: string | null) => void;
   onExpand: (id: string) => void;
   onToggle?: (key: string) => void;
+  onFold: (group: string) => void;
+  /** The filter, which a group answers with the members it matches. */
+  query: string;
 }) {
   const { node, x, y } = placed;
   const Icon = KIND_ICON[node.kind];
@@ -378,17 +455,23 @@ function TopologyNodeBox({
     width: NODE_WIDTH,
     height: NODE_HEIGHT,
   };
+  const subtitle = !isGroup(node)
+    ? nodeSubtitle(node)
+    : query.trim()
+      ? groupMatches(node, query)
+      : "Select to show each";
   const body = (
     <>
       <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">{node.label}</span>
-        <span className="block truncate text-xs text-muted-foreground">
-          {isGroup(node)
-            ? "Select to show each"
-            : [KIND_NOUN[node.kind].one, node.detail]
-                .filter(Boolean)
-                .join(" · ")}
+        <span className="block truncate text-sm font-medium" title={node.label}>
+          {node.label}
+        </span>
+        <span
+          className="block truncate text-xs text-muted-foreground"
+          title={subtitle}
+        >
+          {subtitle}
         </span>
       </span>
       {node.status ? (
@@ -432,9 +515,10 @@ function TopologyNodeBox({
     );
   }
 
-  const links = node.links ?? [];
-  const toggle = onToggle ? node.toggle : undefined;
-  const menu = links.length > 0 || toggle !== undefined;
+  const menu =
+    (node.links?.length ?? 0) > 0 ||
+    node.openedFrom !== undefined ||
+    (onToggle !== undefined && node.toggle !== undefined);
   return (
     <div
       style={box}
@@ -446,39 +530,31 @@ function TopologyNodeBox({
       {node.href ? (
         <Link
           href={node.href}
-          className={cn(boxClass, "inset-0", menu && "pr-10")}
+          className={cn(
+            boxClass,
+            "inset-0",
+            menu && "pr-10 pointer-coarse:pr-14",
+          )}
         >
           {body}
         </Link>
       ) : (
-        <div className={cn(boxClass, "inset-0")}>{body}</div>
+        <div
+          className={cn(
+            boxClass,
+            "inset-0",
+            menu && "pr-10 pointer-coarse:pr-14",
+          )}
+        >
+          {body}
+        </div>
       )}
-      {menu ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              className="absolute right-2 top-1/2 -translate-y-1/2"
-              aria-label={`More for ${node.label}`}
-            >
-              <EllipsisHorizontalIcon className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {toggle && onToggle ? (
-              <DropdownMenuItem onSelect={() => onToggle(toggle.key)}>
-                {toggle.label}
-              </DropdownMenuItem>
-            ) : null}
-            {links.map((l) => (
-              <DropdownMenuItem key={l.href} asChild>
-                <Link href={l.href}>{l.label}</Link>
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : null}
+      <NodeMenu
+        node={node}
+        onToggle={onToggle}
+        onFold={onFold}
+        className="absolute right-2 top-1/2 -translate-y-1/2"
+      />
     </div>
   );
 }

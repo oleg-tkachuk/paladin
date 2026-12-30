@@ -18,7 +18,7 @@ export function KeyChord({
       {chord.split(CHORD_KEY_SEPARATOR).map((key, i) => (
         <kbd
           key={i}
-          className="inline-flex h-5 min-w-5 items-center justify-center rounded border border-border bg-foreground/5 px-1 font-mono text-xs text-muted-foreground"
+          className="inline-flex h-5 min-w-5 items-center justify-center rounded border border-border bg-foreground/5 px-1 font-mono text-xs text-muted-foreground in-aria-[current=page]:text-foreground"
         >
           {key}
         </kbd>

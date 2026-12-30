@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@/test/utils";
 import userEvent from "@testing-library/user-event";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 
 // The budget page reads/writes tenantBudgetClient and pulls tenantId from the
 // tenant context; mock both plus notifications.
@@ -48,6 +49,12 @@ const unlimitedToggle = () =>
 const unlimitedToggleOrNull = () =>
   screen.queryByLabelText(/max budget/i) ? unlimitedToggle() : null;
 import { moneyFromDecimal } from "@/lib/format/money";
+
+/** An edit to save: Apply is held while the form says what is stored. */
+const changeCap = (amount: string) =>
+  fireEvent.change(screen.getByLabelText(/max budget/i), {
+    target: { value: amount },
+  });
 
 const usd = (amount: string) => moneyFromDecimal(amount, "USD");
 const capOf = (amount: string) => ({ case: "maxBudget", value: usd(amount) });
@@ -97,10 +104,31 @@ describe("TenantBudgetPage period close", () => {
       name: /apply changes/i,
     });
 
+    changeCap("150");
     await userEvent.click(submit);
 
     await waitFor(() => expect(h.set).toHaveBeenCalledTimes(1));
     expect(h.set.mock.calls[0][0].periodEnd).toBeUndefined();
+  });
+
+  // The field holds a day; the stored close may be at any instant of it.
+  it("sends an unchanged close date as it is stored, and none once open-ended", async () => {
+    const periodEnd = timestampFromDate(new Date("2026-08-01T15:30:00Z"));
+    h.get.mockResolvedValue({ budget: { ...budget, periodEnd } });
+    render(<BudgetPage />);
+    const submit = await screen.findByRole("button", {
+      name: /apply changes/i,
+    });
+    expect(screen.getByLabelText(/period close/i)).toHaveValue("2026-08-01");
+    changeCap("150");
+    await userEvent.click(submit);
+    await waitFor(() => expect(h.set).toHaveBeenCalledTimes(1));
+    expect(h.set.mock.calls[0][0].periodEnd).toEqual(periodEnd);
+
+    await userEvent.click(screen.getByRole("button", { name: "Open-ended" }));
+    await userEvent.click(submit);
+    await waitFor(() => expect(h.set).toHaveBeenCalledTimes(2));
+    expect(h.set.mock.calls[1][0].periodEnd).toBeUndefined();
   });
 });
 
@@ -145,10 +173,11 @@ describe("TenantBudgetPage OCC", () => {
   it("sends the version it read, so a concurrent edit is refused server-side", async () => {
     h.get.mockResolvedValue({ budget });
     render(<BudgetPage />);
-
-    await userEvent.click(
-      await screen.findByRole("button", { name: /apply changes/i }),
-    );
+    const submit = await screen.findByRole("button", {
+      name: /apply changes/i,
+    });
+    changeCap("150");
+    await userEvent.click(submit);
 
     await waitFor(() => expect(h.set).toHaveBeenCalledTimes(1));
     expect(h.set.mock.calls[0][0].resourceVersion).toBe("7");
@@ -303,6 +332,7 @@ describe("TenantBudgetPage OCC", () => {
     const submit = await screen.findByRole("button", {
       name: /apply changes/i,
     });
+    changeCap("150");
 
     // Refresh kicks off a refetch. The button must stay clickable: disabling it
     // on every in-flight read silently drops clicks an operator has already
@@ -354,10 +384,11 @@ describe("TenantBudgetPage OCC", () => {
     h.get.mockResolvedValue({ budget });
     h.set.mockRejectedValue(new ConnectError("stale", Code.Aborted));
     render(<BudgetPage />);
-
-    await userEvent.click(
-      await screen.findByRole("button", { name: /apply changes/i }),
-    );
+    const submit = await screen.findByRole("button", {
+      name: /apply changes/i,
+    });
+    changeCap("150");
+    await userEvent.click(submit);
 
     await waitFor(() =>
       expect(h.notify).toHaveBeenCalledWith(
@@ -394,11 +425,14 @@ describe("TenantBudgetPage unavailable", () => {
         "capability subsystem disabled; tenant budget unavailable",
       ),
     ).toBeInTheDocument();
-    for (const button of screen.getAllByRole("button", {
-      name: /apply changes|create budget/i,
-    })) {
-      expect(button).toBeDisabled();
-    }
+    expect(
+      screen.queryByRole("button", { name: /apply changes|create budget/i }),
+    ).toBeNull();
+    // An outage is not a refusal: it says where to look, and offers a retry.
+    expect(screen.getByText(/Health says which role/)).toBeInTheDocument();
+    h.get.mockResolvedValue({ budget });
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Spent")).toBeInTheDocument();
   });
 });
 
@@ -446,7 +480,8 @@ describe("TenantBudgetPage holds", () => {
 
     const reserved = (await screen.findByText("Reserved")).parentElement!;
     expect(reserved).toHaveTextContent("2.5");
-    expect(await screen.findByText("Open holds")).toBeInTheDocument();
+    await screen.findByText(/no holds/i);
+    expect(screen.getByText("Open holds")).toBeInTheDocument();
     await waitFor(() =>
       expect(h.listReservations.mock.calls.length).toBe(before + 1),
     );
@@ -481,10 +516,227 @@ describe("TenantBudgetPage for a tenant admin", () => {
     render(<BudgetPage />);
 
     expect(await screen.findByText("Spent")).toBeInTheDocument();
-    expect(await screen.findByText("Open holds")).toBeInTheDocument();
+    await screen.findByText(/no holds/i);
+    expect(screen.getByText("Open holds")).toBeInTheDocument();
     expect(screen.getByText(/set by a platform admin/i)).toBeInTheDocument();
     expect(screen.queryByLabelText(/max budget/i)).toBeNull();
     expect(screen.queryByRole("button", { name: /apply changes/i })).toBeNull();
     expect(h.set).not.toHaveBeenCalled();
+  });
+});
+
+// Clearing the spend is an action of its own: it says what it clears, and it
+// neither saves the form's edits nor loses them.
+describe("TenantBudgetPage closing the period", () => {
+  const spent = {
+    ...budget,
+    spent: usd("40"),
+    reserved: usd("2"),
+    periodStart: timestampFromDate(new Date("2026-03-01T00:00:00Z")),
+    periodEnd: timestampFromDate(new Date("2026-04-01T09:00:00Z")),
+  };
+  beforeEach(() => {
+    h.get.mockReset();
+    h.set.mockReset();
+    h.notify.mockReset();
+  });
+  const openDialog = async () => {
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Close period…" }),
+    );
+    return screen.getByRole("alertdialog", { name: "Close this period?" });
+  };
+  const confirm = () =>
+    userEvent.click(screen.getByRole("button", { name: "Close period" }));
+
+  it("says what it clears, and sends the stored cap and dates with the reset", async () => {
+    h.get.mockResolvedValue({ budget: spent });
+    h.set.mockResolvedValue({ budget: { ...spent, resourceVersion: "8" } });
+    render(<BudgetPage />);
+    const dialog = await openDialog();
+    expect(dialog).toHaveTextContent("$40.00");
+    expect(dialog).toHaveTextContent(/new period starts now/);
+    expect(dialog).toHaveTextContent(/cannot be undone/);
+    expect(dialog).toHaveTextContent(/Open holds of US\$2\.00 stay/);
+    expect(dialog).toHaveTextContent(/which has passed/);
+    expect(h.set).not.toHaveBeenCalled();
+    await confirm();
+    await waitFor(() => expect(h.set).toHaveBeenCalledTimes(1));
+    expect(h.set.mock.calls[0][0]).toMatchObject({
+      resetSpend: true,
+      resourceVersion: "7",
+      budgetCeiling: capOf("100"),
+      periodEnd: spent.periodEnd,
+    });
+  });
+
+  it("does not save the form's edits, says so, and lets them be applied after", async () => {
+    h.get.mockResolvedValue({ budget: spent });
+    render(<BudgetPage />);
+    await screen.findByRole("button", { name: /apply changes/i });
+    changeCap("500");
+    expect(await openDialog()).toHaveTextContent(/are not saved by this/);
+    const after = { ...spent, spent: usd("0"), resourceVersion: "8" };
+    h.set.mockResolvedValue({ budget: after });
+    h.get.mockResolvedValue({ budget: after });
+    await confirm();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(h.set.mock.calls[0][0].budgetCeiling).toEqual(capOf("100"));
+    expect(screen.getByLabelText(/max budget/i)).toHaveValue(500);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /apply changes/i }),
+    );
+    await waitFor(() => expect(h.set).toHaveBeenCalledTimes(2));
+    expect(h.set.mock.calls[1][0]).toMatchObject({
+      resetSpend: false,
+      resourceVersion: "8",
+      budgetCeiling: capOf("500"),
+    });
+  });
+
+  // The edits were made against 7; closing at 8 must not carry them past the
+  // change that made it 8.
+  it("keeps the edits' own version when the budget had moved on before the close", async () => {
+    h.get.mockResolvedValue({ budget: spent });
+    render(<BudgetPage />);
+    await screen.findByRole("button", { name: /apply changes/i });
+    changeCap("500");
+    const theirs = {
+      ...spent,
+      budgetCeiling: capOf("300"),
+      resourceVersion: "8",
+    };
+    h.get.mockResolvedValue({ budget: theirs });
+    await userEvent.click(screen.getByRole("button", { name: /refresh/i }));
+    await screen.findByText("US$300.00");
+    h.set.mockResolvedValue({ budget: { ...theirs, resourceVersion: "9" } });
+    await openDialog();
+    await confirm();
+    await waitFor(() => expect(h.set).toHaveBeenCalledTimes(1));
+    expect(h.set.mock.calls[0][0]).toMatchObject({
+      resourceVersion: "8",
+      budgetCeiling: capOf("300"),
+    });
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await userEvent.click(
+      screen.getByRole("button", { name: /apply changes/i }),
+    );
+    await waitFor(() => expect(h.set).toHaveBeenCalledTimes(2));
+    expect(h.set.mock.calls[1][0].resourceVersion).toBe("7");
+  });
+
+  it("stays open with the current figures when the budget changed meanwhile", async () => {
+    h.get.mockResolvedValue({ budget: spent });
+    render(<BudgetPage />);
+    await openDialog();
+    h.set.mockRejectedValue(new ConnectError("stale", Code.Aborted));
+    h.get.mockResolvedValue({
+      budget: { ...spent, spent: usd("55"), resourceVersion: "8" },
+    });
+    await confirm();
+    const dialog = screen.getByRole("alertdialog");
+    await waitFor(() => expect(dialog).toHaveTextContent("$55.00"));
+    expect(dialog).toHaveTextContent(/The budget changed while this was open/);
+  });
+});
+
+describe("TenantBudgetPage form", () => {
+  beforeEach(() => {
+    h.get.mockReset();
+    h.set.mockReset();
+    h.get.mockResolvedValue({ budget: { ...budget, spent: usd("40") } });
+  });
+  const apply = () => screen.getByRole("button", { name: /apply changes/i });
+
+  it("offers Apply once something changed, and Reset puts it back", async () => {
+    render(<BudgetPage />);
+    await screen.findByText("Nothing has changed.");
+    expect(apply()).toBeDisabled();
+    changeCap("150");
+    expect(apply()).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(screen.getByLabelText(/max budget/i)).toHaveValue(100);
+    expect(apply()).toBeDisabled();
+  });
+
+  it("warns of a cap below the spend, and still takes it", async () => {
+    render(<BudgetPage />);
+    await screen.findByText("Nothing has changed.");
+    changeCap("30");
+    expect(
+      screen.getByText(/Below the amount already spent/),
+    ).toBeInTheDocument();
+    expect(apply()).toBeEnabled();
+  });
+
+  it("says at the field that an amount is not one", async () => {
+    render(<BudgetPage />);
+    await screen.findByText("Nothing has changed.");
+    changeCap("-5");
+    expect(screen.getByLabelText(/max budget/i)).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(screen.getByText(/Enter an amount of 0 or more/)).toBeVisible();
+    expect(apply()).toBeDisabled();
+  });
+
+  it("confirms a save beside the button", async () => {
+    h.set.mockResolvedValue({});
+    render(<BudgetPage />);
+    await screen.findByText("Nothing has changed.");
+    changeCap("150");
+    await userEvent.click(apply());
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+  });
+
+  it("keeps what was saved when the read after it fails", async () => {
+    h.set.mockResolvedValue({
+      budget: {
+        ...budget,
+        spent: usd("40"),
+        budgetCeiling: capOf("150"),
+        resourceVersion: "8",
+      },
+    });
+    render(<BudgetPage />);
+    await screen.findByText("Nothing has changed.");
+    changeCap("150");
+    h.get.mockRejectedValue(new ConnectError("down", Code.Unavailable));
+    await userEvent.click(apply());
+    await screen.findByText("US$150.00");
+    expect(screen.getByLabelText(/max budget/i)).toHaveValue(150);
+  });
+
+  it("names the unit of metering that is not money", async () => {
+    h.get.mockResolvedValue({
+      budget: {
+        ...budget,
+        budgetCeiling: {
+          case: "unlimitedBudget",
+          value: { currencyCode: "XXX" },
+        },
+      },
+    });
+    render(<BudgetPage />);
+    expect(
+      (await screen.findAllByText("Units (no currency)")).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("links the spend to the period's billing", async () => {
+    h.get.mockResolvedValue({
+      budget: {
+        ...budget,
+        spent: usd("40"),
+        periodStart: timestampFromDate(new Date("2026-03-01T00:00:00Z")),
+      },
+    });
+    render(<BudgetPage />);
+    const link = await screen.findByRole("link", { name: "US$40.00" });
+    expect(link.getAttribute("href")).toMatch(
+      /^\/tenants\/t-1\/billing\?period=custom&from=2026-03-01&to=/,
+    );
   });
 });

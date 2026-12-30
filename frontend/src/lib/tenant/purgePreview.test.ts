@@ -9,6 +9,7 @@ import {
 import {
   MIGRATION_BLOCKS_PURGE,
   PURGE_ALSO_REMOVED,
+  restoreUnblocksPurge,
   whatBlocksPurge,
   affectedByPurge,
 } from "./purgePreview";
@@ -147,5 +148,20 @@ describe("whatBlocksPurge", () => {
       `${MIGRATION_BLOCKS_PURGE} The tenant still owns 1 bucket. The purge is refused until it is removed: restore the tenant, delete it, and trash it again.`,
     );
     expect(text).toContain("cancel the migration");
+  });
+});
+
+describe("restoreUnblocksPurge", () => {
+  const blocker = (kind: PurgeBlockerKind) =>
+    create(PurgeBlockerSchema, { kind, count: 1n });
+
+  it.each([
+    [[], false],
+    [[PurgeBlockerKind.BUCKETS_DELETING], false],
+    [[PurgeBlockerKind.COLLECTIONS], true],
+    [[PurgeBlockerKind.BUCKETS_DELETING, PurgeBlockerKind.USERS], true],
+    [[PurgeBlockerKind.STORAGE_MIGRATION], true],
+  ])("for %o is %s", (kinds, expected) => {
+    expect(restoreUnblocksPurge(kinds.map(blocker))).toBe(expected);
   });
 });

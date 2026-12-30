@@ -1,5 +1,6 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 
+import { CallError } from "@/lib/connect/error";
 import { ErrorInfoSchema } from "@/gen/google/rpc/error_details_pb";
 import {
   ErrorReason,
@@ -41,6 +42,33 @@ export function errorMessage(
     return err.message;
   }
   return fallback;
+}
+
+/** The code a failed call ended with, raw or normalized; null for any other. */
+export function failureCode(err: unknown): Code | null {
+  return err instanceof ConnectError || err instanceof CallError
+    ? err.code
+    : null;
+}
+
+const NEXT_STEP: Partial<Record<Code, string>> = {
+  [Code.PermissionDenied]:
+    "Your roles do not allow it. A platform admin can grant one that does.",
+  [Code.Unauthenticated]: "The session has ended. Sign in again.",
+  [Code.NotFound]: "It was deleted, or the address is wrong.",
+  [Code.Unavailable]:
+    "The service is not answering. Health says which role is down.",
+  [Code.DeadlineExceeded]:
+    "The answer took too long. Try again, or look at Health.",
+};
+
+/**
+ * What a reader can do about a failed read, by what kind of failure it was: a
+ * refusal is not an outage. Null when the code suggests nothing.
+ */
+export function nextStep(err: unknown): string | null {
+  const code = failureCode(err);
+  return code === null ? null : (NEXT_STEP[code] ?? null);
 }
 
 /**

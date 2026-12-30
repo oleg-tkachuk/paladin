@@ -298,12 +298,6 @@ export function RetryFailedButton({
         message: `${operationLabel(op)} of ${objects} runs again.`,
       });
       onRetried?.();
-    } catch (err) {
-      showNotification({
-        type: "error",
-        title: "Retry failed to start",
-        message: errorMessage(err, "The retry could not start"),
-      });
     } finally {
       setRetrying(false);
     }

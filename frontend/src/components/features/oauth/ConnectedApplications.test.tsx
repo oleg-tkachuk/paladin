@@ -11,6 +11,7 @@ import userEvent from "@testing-library/user-event";
 
 const h = vi.hoisted(() => ({
   list: vi.fn(),
+  capabilities: vi.fn(),
   revoke: vi.fn(),
   notify: vi.fn(),
   save: vi.fn(),
@@ -20,11 +21,16 @@ vi.mock("@/components/ui/Notification", () => ({
   useNotification: () => ({ showNotification: h.notify }),
 }));
 vi.mock("@/lib/connect/client", () => ({
-  userClient: { listOAuthGrants: h.list, revokeOAuthGrant: h.revoke },
+  userClient: {
+    listOAuthGrants: h.list,
+    listUserCapabilities: h.capabilities,
+    revokeOAuthGrant: h.revoke,
+  },
 }));
 
 import { OAuthGrant_State } from "@/gen/paladin/iam/v1/user_service_pb";
 
+import { SHOW_ENDED_LABEL } from "@/lib/table/lifecycleEmpty";
 import { ConnectedApplications } from "./ConnectedApplications";
 import { SAVED_FACETS_LABEL } from "@/components/ui/TableToolbar";
 import { EXPORT_CSV_LABEL } from "@/components/ui/ExportCsvButton";
@@ -72,7 +78,9 @@ const shownClients = () =>
   screen
     .getAllByRole("row")
     .slice(1)
-    .map((r) => within(r).getAllByRole("cell")[0].textContent);
+    .map(
+      (r) => within(r).getAllByRole("cell")[0].firstElementChild?.textContent,
+    );
 
 const row = (clientId: string) =>
   screen.findByRole("row", { name: new RegExp(clientId) });
@@ -81,6 +89,9 @@ describe("ConnectedApplications", () => {
   beforeEach(() => {
     h.list.mockReset();
     h.revoke.mockReset().mockResolvedValue({});
+    h.capabilities
+      .mockReset()
+      .mockResolvedValue({ capabilities: [], page: { nextPageToken: "" } });
   });
 
   it("lists each application with whether it may write", async () => {
@@ -121,7 +132,7 @@ describe("ConnectedApplications", () => {
     const revoked = await row(REVOKED.clientId);
     expect(within(revoked).getByText("revoked")).toBeInTheDocument();
     expect(
-      within(revoked).queryByRole("button", { name: "Revoke" }),
+      within(revoked).queryByRole("button", { name: /Revoke/ }),
     ).toBeNull();
 
     await userEvent.click(
@@ -156,7 +167,7 @@ describe("ConnectedApplications", () => {
     expect(screen.getByText("1 of 2")).toBeInTheDocument();
     fireEvent.change(search, { target: { value: "nothing-like-it" } });
     expect(
-      screen.getByText(/No application matches your filters\./),
+      screen.getByText(/No applications match your filters\./),
     ).toBeInTheDocument();
   });
 
@@ -221,8 +232,18 @@ describe("ConnectedApplications", () => {
     );
     // An ended grant has nothing left to revoke.
     expect(
-      within(panel).queryByRole("button", { name: "Revoke access" }),
+      within(panel).queryByRole("button", { name: "Revoke access…" }),
     ).toBeNull();
+  });
+
+  it("says none is active, and shows the ended ones on request", async () => {
+    h.list.mockResolvedValue({
+      grants: [{ ...GRANT, state: OAuthGrant_State.REVOKED }],
+    });
+    render(<ConnectedApplications userName={USER} own />);
+    expect(await screen.findByText("No active applications.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: SHOW_ENDED_LABEL }));
+    expect(await row(GRANT.clientId)).toBeInTheDocument();
   });
 
   it("says so when the linked grant is no longer on record", async () => {
@@ -233,8 +254,8 @@ describe("ConnectedApplications", () => {
   });
 
   it.each([
-    [true, /You have not let any application in/],
-    [false, /This user has not let any application in/],
+    [true, /An agent you let in through OAuth/],
+    [false, /An agent this user lets in through OAuth/],
   ])("says so when no application was let in (own: %s)", async (own, text) => {
     h.list.mockResolvedValue({ grants: [] });
     render(<ConnectedApplications userName={USER} own={own} />);
@@ -245,7 +266,9 @@ describe("ConnectedApplications", () => {
     h.list.mockResolvedValue({ grants: [GRANT] });
     render(<ConnectedApplications userName={USER} own />);
     fireEvent.click(
-      within(await row(GRANT.clientId)).getByRole("button", { name: "Revoke" }),
+      within(await row(GRANT.clientId)).getByRole("button", {
+        name: "Revoke…",
+      }),
     );
     // The row's button is the button's, not the row's: no record opens.
     expect(
@@ -279,6 +302,108 @@ describe("ConnectedApplications", () => {
     expect(link?.getAttribute("href") ?? null).toBe(href);
   });
 
+  it("says in the row what each may do and reach, and what it holds", async () => {
+    h.list.mockResolvedValue({ grants: [GRANT, WRITER] });
+    h.capabilities.mockResolvedValue({
+      capabilities: [{ grantId: GRANT.id }, { grantId: GRANT.id }],
+      page: { nextPageToken: "" },
+    });
+    render(<ConnectedApplications userName={USER} own />);
+    const reader = await row(GRANT.clientId);
+    expect(
+      within(reader).getByText("Read what your account can read"),
+    ).toBeInTheDocument();
+    expect(within(reader).getByText("The MCP server")).toBeInTheDocument();
+    expect(
+      await within(reader).findByRole("link", {
+        name: "2 active capabilities",
+      }),
+    ).toHaveAttribute("href", `/my-capabilities?grant=${GRANT.id}`);
+    expect(
+      within(await row(WRITER.clientId)).getByRole("link", {
+        name: "0 active capabilities",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  // A number read from the first page alone would understate what stops.
+  it("gives no exact number when not every capability was read", async () => {
+    h.list.mockResolvedValue({ grants: [GRANT, WRITER] });
+    h.capabilities.mockResolvedValue({
+      capabilities: [{ grantId: GRANT.id }],
+      page: { nextPageToken: "p2" },
+    });
+    render(<ConnectedApplications userName={USER} own />);
+    expect(
+      await screen.findByRole("link", { name: "at least 1 active capability" }),
+    ).toBeInTheDocument();
+    expect(
+      within(await row(WRITER.clientId)).getByRole("link", {
+        name: "Capabilities",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("says before a revoke what stops and when it was last refreshed", async () => {
+    h.list.mockResolvedValue({ grants: [GRANT] });
+    h.capabilities.mockResolvedValue({
+      capabilities: [{ grantId: GRANT.id }],
+      page: { nextPageToken: "" },
+    });
+    render(<ConnectedApplications userName={USER} own />);
+    await screen.findByRole("link", { name: "1 active capability" });
+    fireEvent.click(screen.getByRole("button", { name: "Revoke…" }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+      /Now: 1 active capability, last refreshed /,
+    );
+  });
+
+  it("revokes every live one, hidden by a search or not, and no ended one", async () => {
+    h.list.mockResolvedValue({ grants: [GRANT, WRITER, REVOKED] });
+    render(<ConnectedApplications userName={USER} own />);
+    await row(GRANT.clientId);
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: WRITER.clientId },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Revoke all…" }));
+    const confirm = await screen.findByRole("alertdialog", {
+      name: "Revoke 2 applications?",
+    });
+    expect(within(confirm).getByText(new RegExp(GRANT.clientId))).toBeVisible();
+    expect(
+      within(confirm).getByText(new RegExp(WRITER.clientId)),
+    ).toBeVisible();
+    fireEvent.click(within(confirm).getByRole("button", { name: "Revoke" }));
+    await waitFor(() =>
+      expect(h.revoke.mock.calls.map(([r]) => r.grantId)).toEqual([
+        GRANT.id,
+        WRITER.id,
+      ]),
+    );
+  });
+
+  it("stays open and says how far it got when a revoke fails", async () => {
+    h.list.mockResolvedValue({ grants: [GRANT, WRITER] });
+    h.revoke
+      .mockResolvedValueOnce({})
+      .mockRejectedValueOnce(new Error("unavailable"));
+    render(<ConnectedApplications userName={USER} own />);
+    await row(GRANT.clientId);
+    fireEvent.click(screen.getByRole("button", { name: "Revoke all…" }));
+    const confirm = await screen.findByRole("alertdialog");
+    fireEvent.click(within(confirm).getByRole("button", { name: "Revoke" }));
+    expect(
+      await within(confirm).findByText(/1 of 2 revoked, then: unavailable/),
+    ).toBeVisible();
+  });
+
+  it("offers no revoke of all for a single one", async () => {
+    h.list.mockResolvedValue({ grants: [GRANT, REVOKED] });
+    render(<ConnectedApplications userName={USER} own />);
+    await row(GRANT.clientId);
+    expect(screen.queryByRole("button", { name: "Revoke all…" })).toBeNull();
+  });
+
   it("revokes from the record", async () => {
     h.list.mockResolvedValue({ grants: [GRANT] });
     render(<ConnectedApplications userName={USER} own />);
@@ -287,7 +412,7 @@ describe("ConnectedApplications", () => {
       name: "Connected application",
     });
     fireEvent.click(
-      within(dialog).getByRole("button", { name: "Revoke access" }),
+      within(dialog).getByRole("button", { name: "Revoke access…" }),
     );
     const confirm = await screen.findByRole("alertdialog");
     fireEvent.click(within(confirm).getByRole("button", { name: "Revoke" }));
@@ -314,7 +439,7 @@ describe("ConnectedApplications export", () => {
     await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
     const [header, ...rows] = savedLines(h.save);
     expect(header).toBe(
-      '"Application","Access","State","Plane","Granted","Last used"',
+      '"Application","Access","State","Reaches","Granted","Last refreshed"',
     );
     expect(rows).toHaveLength(2);
     expect(rows.join("\n")).toContain('"read & write"');

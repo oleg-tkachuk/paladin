@@ -70,6 +70,16 @@ describe("TenantQuotasPage reset", () => {
       expect(h.resetUsage).toHaveBeenCalledWith({ name: "tenants/t-1/quota" }),
     );
   });
+
+  it("keeps the dialog open with the reason when the reset is refused", async () => {
+    h.resetUsage.mockRejectedValue(new Error("denied by policy"));
+    await pressReset();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Reset counters" }),
+    );
+    expect(await screen.findByText("denied by policy")).toBeInTheDocument();
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+  });
 });
 
 // A failed read left an empty card and Reset disabled, as if unconfigured.

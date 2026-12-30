@@ -31,7 +31,6 @@ import { cn } from "@/lib/utils";
 import { Tile } from "./MCPOverview";
 import { MCP_INSPECT_KEY } from "./MCPPage";
 import { oauthClientClient } from "@/lib/connect/client";
-import { errorMessage } from "@/hooks/errorContract";
 import { Card } from "@/components/ui/Card";
 import {
   Table,
@@ -231,13 +230,6 @@ export function MCPAuthorization({ inspect }: { inspect: MCPInspectResponse }) {
         title: "Client deleted",
         message: `${deleting.clientId} and its grants are gone.`,
       });
-    } catch (err) {
-      showNotification({
-        type: "error",
-        title: "Delete failed",
-        message: errorMessage(err, "The client was not deleted"),
-      });
-      throw err;
     } finally {
       void queryClient.invalidateQueries({ queryKey: MCP_INSPECT_KEY });
     }

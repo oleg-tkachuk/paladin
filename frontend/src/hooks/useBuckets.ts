@@ -164,6 +164,8 @@ export function useBuckets(read: BucketRead | null = {}) {
     buckets,
     loading: query.isFetching,
     error,
+    /** The failure itself, which says what to do next (nextStep). */
+    failure: query.error,
     refetch,
     /** The read has answered at least once, for a default chosen from it. */
     fetched: query.isFetched,

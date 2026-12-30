@@ -2,6 +2,8 @@
 // the instants the ledger is asked for, and the granularities a chart of it
 // can be drawn at.
 
+import { formatDate, formatUtcDate } from "@/lib/format/locale";
+
 import { STEP_MS, type Granularity } from "./spendSeries";
 
 export type PresetKey = "7d" | "30d" | "90d" | "custom";
@@ -63,6 +65,27 @@ export function resolvePeriod(
 /** Whether a resolved period is one, rather than the reason it is not. */
 export function isPeriod(p: Period | { error: string }): p is Period {
   return "start" in p;
+}
+
+/** The last instant a period includes: its end is the first one it does not. */
+const lastInstant = (p: Period) => new Date(p.end.getTime() - 1);
+
+/** A Date's UTC day as a date input holds it: yyyy-mm-dd. */
+const utcDay = (d: Date) => d.toISOString().slice(0, "yyyy-mm-dd".length);
+
+/** The custom range that covers a period: its first and last UTC days. */
+export function customRange(p: Period): { from: string; to: string } {
+  return { from: utcDay(p.start), to: utcDay(lastInstant(p)) };
+}
+
+/**
+ * The period in words. A custom one is whole UTC days and names the last day
+ * it includes, as its date fields do; a preset ends now.
+ */
+export function periodCaption(preset: PresetKey, p: Period): string {
+  return preset === "custom"
+    ? `${formatUtcDate(p.start)} – ${formatUtcDate(lastInstant(p))}, whole UTC days`
+    : `${formatDate(p.start)} – ${formatDate(p.end)}`;
 }
 
 /** The granularities a chart of the period can be drawn at. */

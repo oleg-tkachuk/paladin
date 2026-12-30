@@ -34,7 +34,7 @@ export function Breadcrumbs() {
         <li className="shrink-0">
           <Link
             href="/"
-            className="flex items-center text-muted-foreground transition-colors hover:text-foreground"
+            className="flex size-6 items-center justify-center text-muted-foreground transition-colors hover:text-foreground pointer-coarse:size-11"
           >
             <HomeIcon className="size-4" aria-hidden="true" />
             <span className="sr-only">Home</span>
@@ -82,7 +82,7 @@ export function Breadcrumbs() {
                   href={href}
                   title={title}
                   className={cn(
-                    "max-w-45 truncate text-muted-foreground transition-colors hover:text-foreground",
+                    "max-w-45 truncate py-0.5 pointer-coarse:py-3 text-muted-foreground transition-colors hover:text-foreground",
                     mono && "font-mono text-sm",
                   )}
                 >

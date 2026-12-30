@@ -72,6 +72,33 @@ describe("ChangePasswordCard", () => {
     ).toBeDisabled();
   });
 
+  // The server revokes every refresh token of the user with the change.
+  it("says the change ends every session, this one too", async () => {
+    render(<ChangePasswordCard />);
+    expect(
+      screen.getByText(/signs you out everywhere within a few minutes/),
+    ).toBeInTheDocument();
+    await fill(OLD, NEW, NEW);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Change password" }),
+    );
+    await waitFor(() =>
+      expect(h.notify).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.stringContaining("this one too"),
+        }),
+      ),
+    );
+  });
+
+  it("names each field's own show button", () => {
+    render(<ChangePasswordCard />);
+    const names = screen
+      .getAllByRole("button", { name: /^Show/ })
+      .map((b) => b.getAttribute("aria-label"));
+    expect(new Set(names).size).toBe(names.length);
+  });
+
   it("says why the server refused", async () => {
     h.change.mockRejectedValue(new Error("current password is wrong"));
     render(<ChangePasswordCard />);

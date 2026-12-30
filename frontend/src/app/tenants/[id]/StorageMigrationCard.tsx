@@ -4,6 +4,11 @@ import { IconTone } from "@/components/ui/IconChip";
 import { ArrowsRightLeftIcon } from "@heroicons/react/24/outline";
 import { useTenantChangesBlocked } from "./tenant-context";
 import { useCallback, useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { HelpTip } from "@/components/ui/HelpTip";
+import { errorMessage, nextStep } from "@/hooks/errorContract";
+import { formatCount } from "@/lib/format/locale";
+import { tenantQuotaQuery } from "@/lib/queries/details";
 import { parseBucketResourceName } from "@/lib/resources/bucket-name";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
@@ -19,20 +24,25 @@ import {
   MIGRATION_COMPLETED,
   MIGRATION_FAILED,
   MIGRATION_ROLLING_BACK,
+  DEFAULT_RETENTION_HOURS,
+  SECONDS_PER_HOUR,
   canCancelMigration,
   migrationCancelWarning,
   migrationInFlight,
   migrationRefusalText,
+  migrationStateLabel,
+  parseRetentionHours,
 } from "@/lib/storageMigration";
 
 /** How often a migration in flight is read again. */
 const POLL_INTERVAL_MS = 4000;
 
-const STATE_VARIANT: Record<string, "default" | "secondary" | "destructive"> = {
+/** A failure stands out; a migration that is done is a settled fact. */
+const STATE_VARIANT: Record<string, "outline" | "secondary" | "destructive"> = {
   [MIGRATION_FAILED]: "destructive",
   [MIGRATION_ROLLING_BACK]: "destructive",
-  [MIGRATION_COMPLETED]: "default",
-  [MIGRATION_CLEANED]: "default",
+  [MIGRATION_COMPLETED]: "outline",
+  [MIGRATION_CLEANED]: "outline",
 };
 
 // StorageMigrationCard surfaces a tenant's shared->dedicated storage migration
@@ -44,6 +54,8 @@ const STATE_VARIANT: Record<string, "default" | "secondary" | "destructive"> = {
 /** "storageBackends/x/buckets/y" → "x/y" for the migration summary line;
  *  anything that does not parse is shown as sent. */
 function shortBucket(name: string): string {
+  // The status names no bucket once it was deleted.
+  if (!name) return "a deleted bucket";
   const ref = parseBucketResourceName(name);
   return ref ? `${ref.backendId}/${ref.bucketId}` : name;
 }
@@ -51,9 +63,12 @@ function shortBucket(name: string): string {
 export function StorageMigrationCard({
   tenantId,
   storageLayout,
+  sourceBucket,
 }: {
   tenantId: string;
   storageLayout: string;
+  /** The resource name of the tenant's default bucket, once it is read. */
+  sourceBucket?: string;
 }) {
   const changesBlocked = useTenantChangesBlocked();
   const {
@@ -63,19 +78,21 @@ export function StorageMigrationCard({
   } = useTenants();
   const [mig, setMig] = useState<StorageMigrationStatus | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [starting, setStarting] = useState(false);
-  const [startError, setStartError] = useState<string | null>(null);
+  const [readError, setReadError] = useState<unknown>(null);
   // Retention (hours) for the old shared copies after the migration completes;
   // blank uses the server default (24h).
   const [retentionHours, setRetentionHours] = useState("");
   const [confirmCancel, setConfirmCancel] = useState(false);
-  // Bumped by a start or a cancel, which leave the migration in flight
-  // again: the polling loop stopped at the settled state read before them.
+  const [confirmStart, setConfirmStart] = useState(false);
+  // Bumped by a start or a cancel, which leave the migration in flight again
+  // after the polling loop stopped at a settled state, and by a retry, after
+  // it stopped at a read that failed.
   const [pollGeneration, setPollGeneration] = useState(0);
 
   const poll = useCallback(async () => {
     const m = await getTenantStorageMigration(tenantId);
     setMig(m);
+    setReadError(null);
     setLoaded(true);
     return m;
   }, [getTenantStorageMigration, tenantId]);
@@ -91,8 +108,10 @@ export function StorageMigrationCard({
         if (m && migrationInFlight(m.state)) {
           timer = setTimeout(loop, POLL_INTERVAL_MS);
         }
-      } catch {
-        if (!cancelled) setLoaded(true);
+      } catch (err) {
+        if (cancelled) return;
+        setReadError(err);
+        setLoaded(true);
       }
     };
 
@@ -103,24 +122,23 @@ export function StorageMigrationCard({
     };
   }, [poll, pollGeneration]);
 
-  const start = useCallback(async () => {
-    setStarting(true);
-    setStartError(null);
-    try {
-      const hours = retentionHours.trim();
-      const created = await migrateTenantStorageLayout(tenantId, {
-        cleanupRetentionSeconds: hours ? Number(hours) * 3600 : undefined,
-      });
-      setMig(created);
-      setPollGeneration((g) => g + 1);
-    } catch (err) {
-      setStartError(
-        err instanceof Error ? err.message : "Migration failed to start",
-      );
-    } finally {
-      setStarting(false);
-    }
-  }, [migrateTenantStorageLayout, retentionHours, tenantId]);
+  // The objects to move, where the tenant's quota counts them.
+  const quota = useQuery(tenantQuotaQuery(tenantId));
+  const objects = quota.data?.quota?.usage?.objectCount;
+  const retention = parseRetentionHours(retentionHours);
+  const retentionError =
+    retention === undefined ? "Enter whole hours, 1 or more." : null;
+
+  // Throws on a refusal, which the confirmation shows; it closes on success.
+  const start = async () => {
+    const created = await migrateTenantStorageLayout(tenantId, {
+      cleanupRetentionSeconds: retention
+        ? retention * SECONDS_PER_HOUR
+        : undefined,
+    });
+    setMig(created);
+    setPollGeneration((g) => g + 1);
+  };
 
   // Throws on a refusal, which the confirmation shows; it closes on success.
   const cancel = useCallback(async () => {
@@ -134,6 +152,43 @@ export function StorageMigrationCard({
   }, [cancelTenantStorageMigration, mig, tenantId]);
 
   if (!loaded) return null;
+
+  const unread =
+    readError !== null ? (
+      <div role="alert" className="space-y-1 text-sm">
+        <p className="text-destructive">
+          Migration status could not be read: {errorMessage(readError)}
+        </p>
+        {nextStep(readError) && (
+          <p className="text-muted-foreground">{nextStep(readError)}</p>
+        )}
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => setPollGeneration((g) => g + 1)}
+        >
+          Retry
+        </Button>
+      </div>
+    ) : null;
+
+  // Whether one runs is not known, so none is offered to start.
+  if (unread && !mig) {
+    return (
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle
+            className="text-sm font-medium"
+            icon={ArrowsRightLeftIcon}
+            tone={IconTone.Info}
+          >
+            Storage migration
+          </CardTitle>
+        </CardHeader>
+        <CardContent>{unread}</CardContent>
+      </Card>
+    );
+  }
 
   // No migration yet.
   if (!mig) {
@@ -149,6 +204,7 @@ export function StorageMigrationCard({
             tone={IconTone.Info}
           >
             Storage migration
+            <HelpTip topic="bucketLayout" />
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
@@ -158,33 +214,81 @@ export function StorageMigrationCard({
             one by one, then keeps the old copies for a retention window before
             cleanup. It can be cancelled until the cleanup.
           </p>
-          <div className="flex items-end gap-2">
-            <label className="space-y-1">
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="flex flex-col gap-1">
               <span className="text-xs text-muted-foreground">
-                Cleanup retention (hours, blank = 24h default)
+                Keep the old copies for (hours, blank ={" "}
+                {DEFAULT_RETENTION_HOURS})
               </span>
               <Input
                 type="number"
-                min={0}
+                min={1}
+                step={1}
                 inputMode="numeric"
-                placeholder="24"
+                placeholder={String(DEFAULT_RETENTION_HOURS)}
+                aria-invalid={retentionError ? true : undefined}
+                aria-describedby={
+                  retentionError ? "migration-retention-error" : undefined
+                }
                 value={retentionHours}
                 onChange={(e) => setRetentionHours(e.target.value)}
                 className="w-40"
               />
             </label>
             <Button
-              onClick={start}
-              disabled={Boolean(changesBlocked) || starting}
-              title={changesBlocked ?? undefined}
+              onClick={() => setConfirmStart(true)}
+              disabled={Boolean(changesBlocked) || retentionError !== null}
+              title={changesBlocked ?? retentionError ?? undefined}
             >
-              {starting ? "Starting…" : "Migrate to dedicated"}
+              Migrate to dedicated…
             </Button>
           </div>
-          {startError && (
-            <div className="text-xs text-destructive">{startError}</div>
+          {retentionError && (
+            <p
+              id="migration-retention-error"
+              className="text-xs text-destructive"
+            >
+              {retentionError}
+            </p>
           )}
         </CardContent>
+        <ConfirmModal
+          isOpen={confirmStart}
+          onClose={() => setConfirmStart(false)}
+          onConfirm={start}
+          type="warning"
+          title="Migrate this tenant to a dedicated bucket?"
+          message="Once the new bucket exists, new uploads go there and the tenant's objects are moved over one by one."
+          confirmText="Start migration"
+          busyText="Starting migration…"
+        >
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-left text-xs">
+            <dt className="text-muted-foreground">From</dt>
+            <dd className="break-all">
+              {sourceBucket ? shortBucket(sourceBucket) : "Its shared bucket"}
+            </dd>
+            <dt className="text-muted-foreground">To</dt>
+            <dd>A new bucket of its own, on the same backend</dd>
+            <dt className="text-muted-foreground">Objects</dt>
+            <dd>
+              {objects !== undefined
+                ? formatCount(objects)
+                : quota.isError
+                  ? "All it has; their number could not be read"
+                  : "All it has; nothing counts them without a quota"}
+            </dd>
+            <dt className="text-muted-foreground">Old copies</dt>
+            <dd>
+              Deleted {formatCount(retention ?? DEFAULT_RETENTION_HOURS)} hours
+              after the last object has moved, or later
+            </dd>
+            <dt className="text-muted-foreground">Cancelling</dt>
+            <dd>
+              Possible until the old copies are deleted; every object then goes
+              back
+            </dd>
+          </dl>
+        </ConfirmModal>
       </Card>
     );
   }
@@ -200,6 +304,21 @@ export function StorageMigrationCard({
         : 100;
   const variant = STATE_VARIANT[mig.state] ?? "secondary";
   const refusal = migrationRefusalText(mig.refusedCollection);
+  const label = migrationStateLabel(mig.state);
+
+  // Cleaned up, there is nothing left to watch or to undo: one line.
+  if (mig.state === MIGRATION_CLEANED) {
+    return (
+      <Card className="flex-row flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-sm">
+        <span className="font-medium">Storage migration</span>
+        <Badge variant={variant}>{label}</Badge>
+        <span className="min-w-0 break-all text-muted-foreground">
+          {shortBucket(mig.sourceBucket)} → {shortBucket(mig.targetBucket)}, old
+          copies deleted
+        </span>
+      </Card>
+    );
+  }
 
   return (
     <Card>
@@ -210,10 +329,11 @@ export function StorageMigrationCard({
           tone={IconTone.Info}
         >
           Storage migration
-          <Badge variant={variant}>{mig.state}</Badge>
+          <Badge variant={variant}>{label}</Badge>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-2 text-sm">
+        {unread}
         <div className="text-muted-foreground">
           {shortBucket(mig.sourceBucket)}
           {" → "}
@@ -260,9 +380,10 @@ export function StorageMigrationCard({
         onConfirm={cancel}
         type="warning"
         title="Cancel the storage migration?"
-        message={`The migration is ${mig.state}.`}
+        message={`Where it stands: ${label.toLowerCase()}.`}
         warning={migrationCancelWarning(mig.state)}
         confirmText="Cancel migration"
+        busyText="Cancelling migration…"
         cancelText="Keep migrating"
       />
     </Card>

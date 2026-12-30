@@ -174,10 +174,13 @@ export function tenantQuotaQuery(tenantId: string) {
   });
 }
 
+/** Every effective policy read, of any resource. */
+export const EFFECTIVE_POLICY_QUERY_KEY = ["effective-policy"] as const;
+
 /** The policy layers the authorizer evaluates for a resource, in order. */
 export function effectivePolicyQuery(resourceName: string) {
   return queryOptions({
-    queryKey: ["effective-policy", resourceName] as const,
+    queryKey: [...EFFECTIVE_POLICY_QUERY_KEY, resourceName] as const,
     queryFn: ({ signal }) =>
       policyClient.getEffectivePolicy({ resourceName }, { signal }),
   });

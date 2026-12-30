@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { bucketHref, parseBucketName } from "@/lib/navigation/hrefs";
+import { LINK_TARGET } from "@/lib/ui/links";
 import { T } from "@/lib/ui/typography";
 import { cn } from "@/lib/utils";
 import { BucketHoverCard } from "@/components/features/hover/ResourceHoverCards";
@@ -17,12 +18,9 @@ export function BucketNameLink({ bucket }: { bucket: string }) {
       <Link
         href={bucketHref(parts.backendId, parts.bucketId)}
         title={bucket}
-        className={cn(
-          T.codeSmall,
-          "block max-w-56 truncate hover:text-primary",
-        )}
+        className={cn(T.codeSmall, LINK_TARGET, "max-w-56 hover:text-primary")}
       >
-        {parts.bucketId}
+        <span className="truncate">{parts.bucketId}</span>
       </Link>
     </BucketHoverCard>
   );

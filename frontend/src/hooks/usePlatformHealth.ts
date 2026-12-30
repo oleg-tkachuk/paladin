@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 
 import { adminSystemClient } from "@/lib/connect/client";
+import { READ_DEADLINE_MS } from "@/lib/connect/deadline";
 import { normalizeError } from "@/lib/connect/error";
 import type { HealthAll } from "@/lib/health";
 import { healthAllFromResponse } from "@/lib/platformHealth";
@@ -18,10 +19,13 @@ export const PLATFORM_HEALTH_QUERY_KEY = ["admin", "platform-health"] as const;
 export function platformHealthQuery() {
   return queryOptions({
     queryKey: PLATFORM_HEALTH_QUERY_KEY,
-    queryFn: async (): Promise<HealthAll> => {
+    queryFn: async ({ signal }): Promise<HealthAll> => {
       try {
         return healthAllFromResponse(
-          await adminSystemClient.getPlatformHealth({}),
+          await adminSystemClient.getPlatformHealth(
+            {},
+            { signal, timeoutMs: READ_DEADLINE_MS },
+          ),
         );
       } catch (err) {
         throw normalizeError(err);

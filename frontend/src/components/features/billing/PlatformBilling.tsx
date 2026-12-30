@@ -24,7 +24,9 @@ import type { BillingPeriodState } from "./useBillingPeriod";
 // nothing, as the rest of billing shows it.
 const SPEND_DIGITS = 4;
 // The headline figures, a placeholder each while they load.
-const KPI_TILES = 3;
+const KPI_TILES = ["Spend", "Charges", "Tenants"] as const;
+// What a figure the server ranks and cuts covers.
+const TRUNCATED_HELPER = "of the tenants that spent most";
 
 /**
  * Every tenant's capability spend over the period, from the charges ledger:
@@ -45,14 +47,8 @@ export function PlatformBilling({
   const granularity = period ? pickGranularity(period, wanted) : wanted;
   const allowed = period ? allowedGranularities(period) : [];
 
-  const spendQuery = useQuery({
-    ...tenantSpendQuery(range!),
-    enabled: Boolean(range),
-  });
-  const seriesQuery = useQuery({
-    ...platformSeriesQuery(range!, granularity),
-    enabled: Boolean(range),
-  });
+  const spendQuery = useQuery(tenantSpendQuery(range));
+  const seriesQuery = useQuery(platformSeriesQuery(range, granularity));
   const tenants = spendQuery.data?.tenants;
   const totals = useMemo(
     () => (tenants ? platformTotals(tenants, platformCurrency) : null),
@@ -84,9 +80,18 @@ export function PlatformBilling({
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        {!totals ? (
-          Array.from({ length: KPI_TILES }, (_, i) => (
-            <Skeleton key={i} className={KPI_TILE_HEIGHT} />
+        {!totals && (spendQuery.error || !range) ? (
+          KPI_TILES.map((label) => (
+            <KPITile
+              key={label}
+              label={label}
+              value="—"
+              helper={range ? "could not be read" : "choose a period"}
+            />
+          ))
+        ) : !totals ? (
+          KPI_TILES.map((label) => (
+            <Skeleton key={label} className={KPI_TILE_HEIGHT} />
           ))
         ) : (
           <>
@@ -94,18 +99,22 @@ export function PlatformBilling({
               label="Spend"
               value={money(totals.total)}
               helper={
-                totals.otherUnit > 0
-                  ? `and ${totals.otherUnit} tenant${totals.otherUnit === 1 ? "" : "s"} in other units`
-                  : "every tenant, net of refunds"
+                spendQuery.data?.truncated
+                  ? `${TRUNCATED_HELPER}, net of refunds`
+                  : totals.otherUnit > 0
+                    ? `and ${totals.otherUnit} tenant${totals.otherUnit === 1 ? "" : "s"} in other units`
+                    : "every tenant, net of refunds"
               }
             />
             <KPITile
               label="Charges"
               value={<Count value={totals.charges} />}
               helper={
-                totals.charges > 0
-                  ? `average ${money(totals.perCharge)} per charge`
-                  : undefined
+                spendQuery.data?.truncated
+                  ? TRUNCATED_HELPER
+                  : totals.charges > 0
+                    ? `average ${money(totals.perCharge)} per charge`
+                    : undefined
               }
             />
             <KPITile
@@ -121,17 +130,19 @@ export function PlatformBilling({
         )}
       </div>
 
-      <SpendOverTimeCard
-        buckets={seriesQuery.data?.buckets}
-        stats={stats}
-        unit={unit}
-        granularity={granularity}
-        allowed={allowed}
-        onGranularity={setWanted}
-        emptyText="Nothing was charged in this period."
-        error={seriesQuery.error}
-        onRetry={() => void seriesQuery.refetch()}
-      />
+      {range ? (
+        <SpendOverTimeCard
+          buckets={seriesQuery.data?.buckets}
+          stats={stats}
+          unit={unit}
+          granularity={granularity}
+          allowed={allowed}
+          onGranularity={setWanted}
+          emptyText="Nothing was charged in this period."
+          error={seriesQuery.error}
+          onRetry={() => void seriesQuery.refetch()}
+        />
+      ) : null}
 
       {range ? (
         <TenantSpendCard period={range} hrefOf={hrefOf} totals={totals} />

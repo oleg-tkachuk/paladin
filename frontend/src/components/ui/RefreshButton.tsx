@@ -28,8 +28,14 @@ export function RefreshButton({
     <Button
       variant="outline"
       size="icon"
-      onClick={onClick}
-      disabled={busy || disabled}
+      // Not `disabled` while it reads: that drops the keyboard's focus to the
+      // top of the page, on every background poll too.
+      onClick={() => {
+        if (!busy) onClick();
+      }}
+      disabled={disabled}
+      aria-disabled={busy || undefined}
+      aria-busy={busy || undefined}
       aria-label={label}
       title={label}
     >

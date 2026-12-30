@@ -18,11 +18,15 @@ import type { TenantBudgetSummary } from "@/gen/paladin/admin/v1/tenant_budget_s
 import { ErrorReason } from "@/gen/paladin/common/v1/error_reason_pb";
 import { errorReason } from "@/hooks/errorContract";
 import { tenantBudgetClient } from "@/lib/connect/client";
-import { CheckState } from "@/lib/dashboard/checks";
+import { READ_DEADLINE_MS } from "@/lib/connect/deadline";
+import { checkAnchor, CheckState, Severity } from "@/lib/dashboard/checks";
 import { countLabel, type CountedPage } from "@/lib/dashboard/page";
 import { budgetLimit, budgetUnit } from "@/lib/format/budgetCeiling";
 import { formatMoney, unitOf } from "@/lib/format/money";
-import { tenantBudgetHref } from "@/lib/navigation/hrefs";
+import {
+  tenantBudgetHref,
+  tenantsNearLimitsHref,
+} from "@/lib/navigation/hrefs";
 import { SECTION } from "@/lib/navigation/sections";
 import { tenantSeriesQuery } from "@/lib/queries/billing";
 import {
@@ -36,7 +40,7 @@ import { cn } from "@/lib/utils";
 import { DASHBOARD_QUERY_KEY, useCheck } from "./board";
 import { BoardCard, BoardRow } from "./BoardCard";
 import { ReadError } from "./ReadError";
-import { checkState, showsCard, useBoardQuery } from "./useBoardQuery";
+import { checkState, useBoardQuery } from "./useBoardQuery";
 
 const BUDGETS_SHOWN = 5;
 const FULL_PERCENT = 100;
@@ -59,7 +63,7 @@ export function BudgetCard() {
             excludeInactive: true,
             page: { pageSize: BUDGETS_SHOWN },
           },
-          { signal },
+          { signal, timeoutMs: READ_DEADLINE_MS },
         );
         return { rows: res.summaries, more: Boolean(res.page?.nextPageToken) };
       } catch (err) {
@@ -105,23 +109,29 @@ export function BudgetCard() {
         : CheckState.Quiet,
   );
   const one = rows.length === 1 && !page.more;
-  useCheck({
+  const shown = useCheck({
     id: "budgets",
     state,
+    // A tenant over its cap is being refused; one near it is not yet.
+    severity: over > 0 ? Severity.Fault : Severity.Notice,
+    error: read.error,
     label:
       state === CheckState.NotApplicable
         ? "No budgets: capabilities are off"
         : state === CheckState.Attention
           ? `${countLabel(page)} ${one ? "tenant" : "tenants"} near or over budget`
           : "No tenant near its budget",
-    // The tenants list marks each one near or over its limits.
-    href: state === CheckState.NotApplicable ? SECTION.config : SECTION.tenants,
+    href:
+      state === CheckState.NotApplicable
+        ? SECTION.config
+        : tenantsNearLimitsHref(),
     updatedAt: read.updatedAt,
   });
-  if (!showsCard(state)) return null;
+  if (!shown) return null;
 
   return (
     <BoardCard
+      id={checkAnchor("budgets")}
       title="Budget alerts"
       icon={BanknotesIcon}
       tone={rows.length > 0 ? alertTone(over, rows.length) : undefined}
@@ -132,14 +142,13 @@ export function BudgetCard() {
           </Badge>
         )
       }
-      link={{ href: SECTION.tenants, label: "Open tenants" }}
+      link={{ href: tenantsNearLimitsHref(), label: "Open tenants" }}
     >
       {read.error && (
         <ReadError
           what="Budget alerts"
           error={read.error}
           onRetry={read.retry}
-          busy={read.busy}
           lastRead={read.updatedAt}
         />
       )}

@@ -52,6 +52,7 @@ import {
   TableHeader,
   TableRow,
   TableHead,
+  SHOWN_IN_CARD,
 } from "@/components/ui/table";
 import { RelativeTime } from "@/components/RelativeTime";
 import { exportColumns, type TableColumns } from "@/lib/table/columns";
@@ -59,7 +60,10 @@ import { csvExport } from "@/lib/table/csv";
 import { formatTimestampUTC } from "@/lib/format/timestamp";
 import { TableScope } from "@/components/ui/TableScope";
 import { TenantHoverCard } from "@/components/features/hover/ResourceHoverCards";
+import { UserStandingBadge } from "@/components/features/users/UserStandingBadge";
 import { TABLE_IDS } from "@/lib/preferences/tableIds";
+import { LINK_TARGET } from "@/lib/ui/links";
+import { cn } from "@/lib/utils";
 
 /** This list's id in the user's table preferences. */
 const TABLE_ID = TABLE_IDS.users;
@@ -72,17 +76,24 @@ type UserStanding = "active" | "disabled";
 const standing = (u: User): UserStanding =>
   u.disabled ? "disabled" : "active";
 // A disabled user is one an operator stopped on purpose, not a fault.
-const USER_FACETS: readonly Facet<User>[] = [
-  {
-    id: "state",
-    label: "State",
-    values: (u) => [standing(u)],
-    options: [
-      { value: "active", label: "Active", tone: StatusTone.Success },
-      { value: "disabled", label: "Disabled", tone: StatusTone.Suspended },
-    ],
-  },
-];
+const STATE_FACET: Facet<User> = {
+  id: "state",
+  label: "State",
+  values: (u) => [standing(u)],
+  options: [
+    { value: "active", label: "Active", tone: StatusTone.Success },
+    { value: "disabled", label: "Disabled", tone: StatusTone.Suspended },
+  ],
+};
+const ROLE_FACET: Facet<User> = {
+  id: "role",
+  label: "Role",
+  values: (u) => u.roles,
+};
+
+/** Columns a wide table shows and a phone's card has room for again. */
+const COL_TENANT = cn("hidden @lg:table-cell", SHOWN_IN_CARD);
+const COL_WIDE = cn("hidden @md:table-cell", SHOWN_IN_CARD);
 
 type UserColumn = "user" | "tenant" | "login" | "state";
 
@@ -140,7 +151,21 @@ export default function UsersPage() {
     [tenants],
   );
 
-  const facets = useTableFacets(users, USER_FACETS, PAGE_TABLE, TABLE_ID);
+  // A tenant is chosen by its id, which outlives a renamed slug in a link.
+  const userFacets = useMemo<readonly Facet<User>[]>(
+    () => [
+      STATE_FACET,
+      ROLE_FACET,
+      {
+        id: "tenant",
+        label: "Tenant",
+        values: (u) => [u.tenantId],
+        optionLabel: (id) => tenantByID.get(id)?.slug ?? id,
+      },
+    ],
+    [tenantByID],
+  );
+  const facets = useTableFacets(users, userFacets, PAGE_TABLE, TABLE_ID);
   // A user's tenant sorts and is searched by its slug, which only the tenant
   // list knows.
   const sortBy = useMemo<SortAccessors<User, UserColumn>>(
@@ -200,7 +225,7 @@ export default function UsersPage() {
         header={
           <PageHeader
             title="Users"
-            description="Cross-tenant view of IAM principals and their roles."
+            description="Everyone who can sign in, their tenant and their roles."
             showDefaultActions={false}
             actions={
               <Button onClick={() => setCreateOpen(true)}>
@@ -258,8 +283,8 @@ export default function UsersPage() {
                 className="w-20"
                 {...sortProps}
               />
-              <TableHead className="text-right @md:w-30">
-                {columns.actions.header}
+              <TableHead className="@md:w-30">
+                <span className="sr-only">{columns.actions.header}</span>
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -268,7 +293,12 @@ export default function UsersPage() {
             loading={loading && users.length === 0}
             error={
               error
-                ? { what: "Users", reason: error, onRetry: refreshUsers }
+                ? {
+                    what: "Users",
+                    reason: error,
+                    error: usersQuery.error,
+                    onRetry: refreshUsers,
+                  }
                 : null
             }
             empty={
@@ -303,13 +333,18 @@ export default function UsersPage() {
                       <div className="min-w-0">
                         <Link
                           href={userHref(u.name)}
-                          className="block truncate font-medium hover:text-primary hover:underline"
-                        >
-                          {u.displayName || (
-                            <span className="text-muted-foreground italic">
-                              (no name)
-                            </span>
+                          className={cn(
+                            LINK_TARGET,
+                            "max-w-full font-medium hover:text-primary hover:underline",
                           )}
+                        >
+                          <span className="truncate">
+                            {u.displayName || (
+                              <span className="text-muted-foreground italic">
+                                (no name)
+                              </span>
+                            )}
+                          </span>
                         </Link>
                         <p className="truncate font-mono text-sm text-muted-foreground">
                           {u.subject}
@@ -317,12 +352,15 @@ export default function UsersPage() {
                       </div>
                     </div>
                   </TableCell>
-                  <TableCell className="hidden @lg:table-cell">
+                  <TableCell className={COL_TENANT}>
                     {tenant ? (
                       <TenantHoverCard handle={tenant.slug}>
                         <Link
                           href={`/tenants/${encodeURIComponent(tenant.slug)}`}
-                          className="text-xs hover:text-primary hover:underline"
+                          className={cn(
+                            LINK_TARGET,
+                            "text-xs hover:text-primary hover:underline",
+                          )}
                         >
                           {tenant.slug}
                         </Link>
@@ -333,7 +371,7 @@ export default function UsersPage() {
                       </span>
                     )}
                   </TableCell>
-                  <TableCell className="hidden @md:table-cell">
+                  <TableCell className={COL_WIDE}>
                     <div className="flex flex-wrap gap-1">
                       {u.roles.length === 0 ? (
                         <span className="text-xs text-muted-foreground">—</span>
@@ -350,19 +388,16 @@ export default function UsersPage() {
                       )}
                     </div>
                   </TableCell>
-                  <TableCell className="hidden @md:table-cell">
+                  <TableCell className={COL_WIDE}>
                     <RelativeTime ts={u.lastLoginAt} />
                   </TableCell>
                   <TableCell>
-                    {u.disabled ? (
-                      <Badge variant="destructive">disabled</Badge>
-                    ) : (
-                      <Badge variant="outline">active</Badge>
-                    )}
+                    <UserStandingBadge disabled={u.disabled} />
                   </TableCell>
                   <TableCell className="text-right">
                     <UserRowActions
                       user={u}
+                      linked
                       onChanged={refreshUsers}
                       onResetPassword={setResetTarget}
                     />

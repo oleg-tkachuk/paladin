@@ -5,7 +5,7 @@
  * the tenant is the capability's own, the collection is one of the tenant's,
  * and the key prefix is held to the key rule as it is typed. Each row shows
  * the resource it grants, built by objectResource exactly as the server
- * checks it. No rows is no restriction.
+ * checks it. The form asks for these only when the capability is confined.
  */
 import { useQuery } from "@tanstack/react-query";
 import { PlusIcon, XMarkIcon } from "@heroicons/react/24/outline";
@@ -31,8 +31,8 @@ const NO_RESOURCE_YET = "—";
 
 export const EMPTY_GRANT: ObjectGrantDraft = { collection: "", key: "" };
 
-export const OBJECT_GRANTS_UNRESTRICTED =
-  "None: the capability reaches every object of the tenant.";
+export const NO_OBJECT_GRANTS =
+  "Add each collection, or part of one, the capability may reach.";
 
 export const KEY_PREFIX_HINT =
   'Empty grants the whole collection. "contracts/2026/" covers the keys under it; "contracts/2026" also covers that key itself. Listing a collection needs the whole collection.';
@@ -83,7 +83,7 @@ export function ObjectResourceGrants({
         </p>
       ) : null}
       {grants.length === 0 ? (
-        <p className={T.hint}>{OBJECT_GRANTS_UNRESTRICTED}</p>
+        <p className={T.hint}>{NO_OBJECT_GRANTS}</p>
       ) : (
         <ol className="space-y-3">
           {grants.map((grant, i) => {
@@ -150,7 +150,7 @@ export function ObjectResourceGrants({
         </ol>
       )}
       <div className="flex items-center justify-between gap-2">
-        <p className={T.hint}>{KEY_PREFIX_HINT}</p>
+        <p className={T.hint}>{grants.length > 0 ? KEY_PREFIX_HINT : null}</p>
         <Button
           type="button"
           variant="outline"

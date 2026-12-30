@@ -5,7 +5,13 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 
 import type { BillingPeriod } from "@/lib/queries/billing";
-import { isPeriod, resolvePeriod, type Period, type PresetKey } from "./period";
+import {
+  customRange,
+  isPeriod,
+  resolvePeriod,
+  type Period,
+  type PresetKey,
+} from "./period";
 import {
   periodFromParams,
   querySuffix,
@@ -66,7 +72,14 @@ export function useBillingPeriod(): BillingPeriodState {
     resolved,
     period,
     range,
-    setPreset: (preset) => write({ ...choice, preset }),
+    // Custom starts from the dates just shown, so switching to it keeps the
+    // page's figures instead of emptying them.
+    setPreset: (preset) =>
+      write({
+        ...choice,
+        preset,
+        ...(preset === "custom" && period ? customRange(period) : {}),
+      }),
     setFrom: (from) => write({ ...choice, from }),
     setTo: (to) => write({ ...choice, to }),
     refresh: useCallback(() => setAsOf(new Date()), []),

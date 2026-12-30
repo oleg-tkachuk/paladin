@@ -1,5 +1,6 @@
 "use client";
 
+import { labelOfRevoke } from "@/components/features/capabilities/RevokeCapabilityItem";
 import { TrashIcon } from "@heroicons/react/24/outline";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -26,7 +27,10 @@ import {
   type RunActions,
   type UsageEntry,
 } from "./_details";
-import { isCapabilityRevoked } from "./_disposition";
+import {
+  isCapabilityActive,
+  isCapabilityRevoked,
+} from "@/lib/capability/disposition";
 import {
   LeaseCapabilityDialog,
   SettleLeaseDialog,
@@ -113,7 +117,7 @@ export function CapabilityDetailsPanel({
             onClick={() => onRevoke(shown)}
           >
             <TrashIcon className="size-4" />
-            Revoke
+            {labelOfRevoke(isCapabilityActive(shown))}
           </Button>
         ) : null
       }

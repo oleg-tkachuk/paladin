@@ -16,8 +16,11 @@ export function principalKindLabel(kind: PrincipalKind | undefined): string {
   );
 }
 
+/** The kind filter's choice that narrows nothing. */
+export const ANY_PRINCIPAL_KIND = String(PrincipalKind.UNSPECIFIED);
+
 // The list's kind filter: every kind, then each one.
 export const PRINCIPAL_KIND_FILTER_OPTIONS = [
-  { value: String(PrincipalKind.UNSPECIFIED), label: "any kind" },
+  { value: ANY_PRINCIPAL_KIND, label: "Any kind" },
   ...PRINCIPAL_KIND_OPTIONS,
 ];

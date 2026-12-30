@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 
-import { Checkbox } from "@/components/ui/checkbox";
 import { type FailedRead, ListLoadError } from "@/components/ui/ListLoadError";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 import {
   SelectContent,
   SelectItem,
@@ -19,14 +20,10 @@ import {
   FormSection,
 } from "@/components/ui/form-dialog";
 import { useUserAdmin } from "@/hooks/useUserAdmin";
-import {
-  ADMIN_AUDIENCE_ROLES,
-  ASSIGNABLE_ROLES,
-  ROLE_DESCRIPTIONS,
-  ROLES,
-} from "@/constants/roles";
-import { ACTIVE_ON_POPOVER, CHECKED_OPTION } from "@/lib/ui/states";
-import { cn } from "@/lib/utils";
+import { RoleOption } from "@/components/features/users/RoleOption";
+import { ASSIGNABLE_ROLES, ROLES } from "@/constants/roles";
+import { generatePassword } from "@/lib/password";
+import { ACTIVE_ON_POPOVER } from "@/lib/ui/states";
 
 /** Server floor on initial_password (buf.validate, min_len = 12). */
 const MIN_PASSWORD_LENGTH = 12;
@@ -57,18 +54,24 @@ export function UserCreateDialog({
   const [subject, setSubject] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
-  const [tenantId, setTenantId] = useState("");
+  // How many passwords were generated: each one remounts the field revealed.
+  const [generated, setGenerated] = useState(0);
+  // A tenant's id, OWN_TENANT_VALUE, or empty while none is picked. Nothing
+  // is assumed: a user cannot be moved to another tenant afterwards.
+  const [tenant, setTenant] = useState("");
   const [roles, setRoles] = useState<string[]>([ROLES.tenantUser]);
   const [error, setError] = useState<string | null>(null);
 
   const tooShort = password.length > 0 && password.length < MIN_PASSWORD_LENGTH;
   const blockedReason = !subject.trim()
     ? "Enter a subject to continue."
-    : password.length < MIN_PASSWORD_LENGTH
-      ? `The password needs at least ${MIN_PASSWORD_LENGTH} characters.`
-      : roles.length === 0
-        ? "Pick at least one role."
-        : null;
+    : !tenant
+      ? "Pick the user's tenant."
+      : password.length < MIN_PASSWORD_LENGTH
+        ? `The password needs at least ${MIN_PASSWORD_LENGTH} characters.`
+        : roles.length === 0
+          ? "Pick at least one role."
+          : null;
 
   function toggleRole(role: string) {
     setRoles((prev) =>
@@ -80,7 +83,8 @@ export function UserCreateDialog({
     setSubject("");
     setDisplayName("");
     setPassword("");
-    setTenantId("");
+    setGenerated(0);
+    setTenant("");
     setRoles([ROLES.tenantUser]);
     setError(null);
   }
@@ -95,7 +99,7 @@ export function UserCreateDialog({
     const res = await createUser({
       // Empty parent is the caller's own tenant, as the proto documents:
       // every user belongs to exactly one tenant.
-      parent: tenantId ? `tenants/${tenantId}` : "",
+      parent: tenant === OWN_TENANT_VALUE ? "" : `tenants/${tenant}`,
       subject: subject.trim(),
       displayName: displayName.trim(),
       initialPassword: password,
@@ -166,16 +170,15 @@ export function UserCreateDialog({
           />
         ) : null}
         <FormRow>
-          <FormField label="Tenant">
+          <FormField
+            label="Tenant"
+            required
+            hint="A user belongs to one tenant and cannot be moved to another."
+          >
             {(control) => (
-              <SelectRoot
-                value={tenantId || OWN_TENANT_VALUE}
-                onValueChange={(v) =>
-                  setTenantId(v === OWN_TENANT_VALUE ? "" : v)
-                }
-              >
+              <SelectRoot value={tenant} onValueChange={setTenant}>
                 <SelectTrigger {...control}>
-                  <SelectValue />
+                  <SelectValue placeholder="Pick a tenant" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={OWN_TENANT_VALUE}>
@@ -197,11 +200,25 @@ export function UserCreateDialog({
               tooShort ? `At least ${MIN_PASSWORD_LENGTH} characters.` : null
             }
             hint="Pass it to the user; it cannot be read back."
+            aside={
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                onClick={() => {
+                  setPassword(generatePassword());
+                  setGenerated((n) => n + 1);
+                }}
+              >
+                Generate
+              </Button>
+            }
           >
             {(control) => (
-              <Input
+              <PasswordInput
                 {...control}
-                type="password"
+                key={generated}
+                defaultShown={generated > 0}
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -213,42 +230,15 @@ export function UserCreateDialog({
 
       <FormSection title="Roles">
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {ASSIGNABLE_ROLES.map((role) => {
-            const id = `user-role-${role}`;
-            return (
-              <label
-                key={role}
-                htmlFor={id}
-                className={cn(
-                  "flex cursor-pointer items-start gap-2 rounded-md border px-3 py-2",
-                  CHECKED_OPTION,
-                  ACTIVE_ON_POPOVER,
-                )}
-              >
-                <Checkbox
-                  id={id}
-                  className="mt-0.5"
-                  checked={roles.includes(role)}
-                  onCheckedChange={() => toggleRole(role)}
-                />
-                <span className="min-w-0 space-y-0.5">
-                  <span className="block font-mono text-xs">
-                    {role}
-                    {ADMIN_AUDIENCE_ROLES.includes(role) ? (
-                      <span className="ml-1.5 font-sans text-sm text-muted-foreground">
-                        console
-                      </span>
-                    ) : null}
-                  </span>
-                  {ROLE_DESCRIPTIONS[role] ? (
-                    <span className="block text-xs text-muted-foreground">
-                      {ROLE_DESCRIPTIONS[role]}
-                    </span>
-                  ) : null}
-                </span>
-              </label>
-            );
-          })}
+          {ASSIGNABLE_ROLES.map((role) => (
+            <RoleOption
+              key={role}
+              role={role}
+              checked={roles.includes(role)}
+              onToggle={() => toggleRole(role)}
+              className={ACTIVE_ON_POPOVER}
+            />
+          ))}
         </div>
       </FormSection>
     </FormDialog>

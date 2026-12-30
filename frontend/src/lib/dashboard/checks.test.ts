@@ -6,6 +6,7 @@ import {
   ALL_CLEAR,
   CHECKING,
   CheckState,
+  Severity,
   spokenVerdict,
   verdictOf,
   type Check,
@@ -49,7 +50,7 @@ describe("verdictOf", () => {
       [CheckState.Quiet, CheckState.Pending, CheckState.Quiet],
       {
         text: CHECKING,
-        coverage: "2 of 3 checks answered",
+        coverage: "waiting for Health",
         loading: true,
         tone: StatusTone.Unknown,
       },
@@ -57,13 +58,13 @@ describe("verdictOf", () => {
     [
       "one needing attention",
       [CheckState.Quiet, CheckState.Attention, CheckState.Quiet],
-      { text: "1 needs attention", coverage: "", tone: StatusTone.Warning },
+      { text: "health says", coverage: "", tone: StatusTone.Warning },
     ],
     [
       "one needing attention and one unreadable",
       [CheckState.Attention, CheckState.Attention, CheckState.Unreadable],
       {
-        text: "2 need attention",
+        text: "health says, and 1 more needs attention",
         coverage: "2 of 3 checks answered",
         tone: StatusTone.Warning,
       },
@@ -89,7 +90,7 @@ describe("verdictOf", () => {
   it("counts a check that has not reported as unanswered", () => {
     expect(verdict(check("health", CheckState.Quiet))).toMatchObject({
       text: CHECKING,
-      coverage: "1 of 3 checks answered",
+      coverage: "waiting for Quotas, Trash",
     });
   });
 
@@ -118,6 +119,54 @@ describe("verdictOf", () => {
   });
 });
 
+describe("how bad it is", () => {
+  const quiet = check("trash", CheckState.Quiet);
+
+  // An outage and a reminder about the trash read the same.
+  it("leads with a fault, in the colour of one", () => {
+    const v = verdict(
+      check("health", CheckState.Attention),
+      { ...check("quotas", CheckState.Attention), severity: Severity.Fault },
+      quiet,
+    );
+    expect(v.tone).toBe(StatusTone.Danger);
+    expect(v.text).toBe("quotas says, and 1 more needs attention");
+    expect(v.attention.map((c) => c.id)).toEqual(["quotas", "health"]);
+  });
+
+  it("counts a finding from before a failed read as not answered", () => {
+    const v = verdict(
+      { ...check("health", CheckState.Attention), stale: true },
+      check("quotas", CheckState.Quiet),
+      quiet,
+    );
+    expect(v.text).toBe("health says");
+    expect(v.coverage).toBe("2 of 3 checks answered");
+    expect(v.loading).toBe(false);
+  });
+});
+
+describe("one failure behind several checks", () => {
+  const lost = (id: CheckId, reason: string) => ({
+    ...check(id, CheckState.Unreadable),
+    error: new Error(reason),
+  });
+
+  it("is one, with the checks it took", () => {
+    const v = verdict(
+      lost("health", "down"),
+      lost("quotas", "down"),
+      lost("trash", "refused"),
+    );
+    expect(v.shared?.checks.map((c) => c.id)).toEqual(["health", "quotas"]);
+  });
+
+  it("is none where each failed for its own reason", () => {
+    const v = verdict(lost("health", "down"), lost("trash", "refused"));
+    expect(v.shared).toBeNull();
+  });
+});
+
 describe("spokenVerdict", () => {
   it("names what needs attention and what could not be read", () => {
     expect(
@@ -128,9 +177,7 @@ describe("spokenVerdict", () => {
           check("trash", CheckState.Unreadable),
         ),
       ),
-    ).toBe(
-      "1 needs attention, 2 of 3 checks answered. health says. Trash not checked",
-    );
+    ).toBe("health says, 2 of 3 checks answered. Trash not checked");
   });
 
   it("stays silent until every check has settled", () => {

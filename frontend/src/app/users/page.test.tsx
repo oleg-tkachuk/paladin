@@ -32,6 +32,7 @@ vi.mock("@/components/layout/PageHeader", () => ({
   PageHeader: () => null,
 }));
 
+import { SHOWN_IN_CARD } from "@/components/ui/table";
 import UsersPage from "./page";
 
 describe("UsersPage", () => {
@@ -129,6 +130,47 @@ describe("UsersPage", () => {
 
     await userEvent.click(screen.getByRole("menuitem", { name: "Clear" }));
     expect(window.location.search).toBe("?q=b&sort=user&dir=desc");
+  });
+
+  // "Who holds tenant.admin, and where" is what the page is opened for.
+  it("narrows to a role and to a tenant", async () => {
+    h.listUsers.mockResolvedValue({
+      users: [
+        { ...user("u-1", "Alice"), roles: ["tenant.admin"] },
+        { ...user("u-2", "Bob"), roles: ["tenant.admin"], tenantId: "t-2" },
+        { ...user("u-3", "Carol"), tenantId: "t-2" },
+      ],
+      page: {},
+    });
+    window.history.replaceState(null, "", "/users?tenant=t-2");
+    render(<UsersPage />);
+    await screen.findByRole("link", { name: "Bob" });
+    expect(screen.getByText("2 of 3")).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Filter by role" }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitemcheckbox", { name: /^tenant\.admin/ }),
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByText("1 of 3")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Bob" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Carol" })).toBeNull();
+  });
+
+  // On a phone the row is a card, which hid whose user it was and what they
+  // may do.
+  it("keeps the tenant and the roles on a phone's card", async () => {
+    h.listUsers.mockResolvedValue({
+      users: [{ ...user("u-1", "Alice"), roles: ["tenant.admin"] }],
+      page: {},
+    });
+    render(<UsersPage />);
+    await screen.findByRole("link", { name: "Alice" });
+    expect(screen.getByText("tenant.admin").closest("td")).toHaveClass(
+      SHOWN_IN_CARD,
+    );
+    expect(screen.getByText(/^t-1/).closest("td")).toHaveClass(SHOWN_IN_CARD);
   });
 
   it("opens each user on a page of their own", async () => {

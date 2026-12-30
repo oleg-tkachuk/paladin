@@ -20,13 +20,25 @@ const TOKEN = {
   name: "tenants/acme/apiTokens/t1",
   prefix: "ab12",
   displayName: "ci",
+  scopes: ["bucket:photos"],
 } as APIToken;
 
-function open() {
+const OTHER = {
+  name: "tenants/acme/apiTokens/t2",
+  prefix: "cd34",
+  displayName: "nightly",
+  scopes: [] as string[],
+} as APIToken;
+
+function open(tokens: readonly APIToken[] = [TOKEN]) {
   const onClose = vi.fn();
   const onRevoked = vi.fn();
   render(
-    <RevokeTokenDialog token={TOKEN} onClose={onClose} onRevoked={onRevoked} />,
+    <RevokeTokenDialog
+      tokens={tokens}
+      onClose={onClose}
+      onRevoked={onRevoked}
+    />,
   );
   return { onClose, onRevoked };
 }
@@ -40,9 +52,11 @@ describe("RevokeTokenDialog", () => {
 
   it("names the token and warns the revoke is final", () => {
     open();
-    expect(screen.getByRole("alertdialog")).toHaveTextContent(
-      "paladin_pat_ab12…",
-    );
+    const dialog = screen.getByRole("alertdialog", { name: "Revoke ci?" });
+    expect(dialog).toHaveTextContent("paladin_pat_ab12…");
+    // What tells an operator what will stop.
+    expect(dialog).toHaveTextContent("Last usednever");
+    expect(dialog).toHaveTextContent("Reachesbucket:photos");
     expect(screen.getByRole("note")).toHaveTextContent(/cannot be undone/);
   });
 
@@ -54,6 +68,37 @@ describe("RevokeTokenDialog", () => {
     await waitFor(() =>
       expect(h.revoke).toHaveBeenCalledWith({ name: TOKEN.name }),
     );
+    expect(onRevoked).toHaveBeenCalledOnce();
+  });
+
+  it("stays open on a refusal, with why", async () => {
+    h.revoke.mockRejectedValue(new Error("permission denied"));
+    const { onClose, onRevoked } = open();
+    await typeToConfirm("revoke");
+    await userEvent.click(screen.getByRole("button", { name: "Revoke" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "permission denied",
+    );
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onRevoked).not.toHaveBeenCalled();
+  });
+
+  it("revokes a selection, and says how far it got before a refusal", async () => {
+    h.revoke
+      .mockResolvedValueOnce({})
+      .mockRejectedValueOnce(new Error("permission denied"));
+    const { onClose, onRevoked } = open([TOKEN, OTHER]);
+    expect(
+      screen.getByRole("alertdialog", { name: "Revoke 2 tokens?" }),
+    ).toHaveTextContent(
+      "nightly (paladin_pat_cd34…): Whole tenant, never used",
+    );
+    await typeToConfirm("revoke");
+    await userEvent.click(screen.getByRole("button", { name: "Revoke" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "1 of 2 revoked, then: permission denied",
+    );
+    expect(onClose).not.toHaveBeenCalled();
     expect(onRevoked).toHaveBeenCalledOnce();
   });
 

@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 
+import { formatDate } from "@/lib/format/locale";
 import {
   TrashRetention,
   retentionDays,
-  retentionElapsed,
   trashAge,
   trashedAgo,
 } from "./TrashAge";
@@ -67,43 +67,33 @@ describe("retention window", () => {
   const at = (days: number) => new Date(deleted.getTime() + days * DAY);
   const info = (now: Date) => trashAge(deletedAt, purgeEligibleAt, now)!;
 
-  it("is the share of the window used, clamped to 0..1", () => {
-    expect(retentionElapsed(info(at(0)), at(0))).toBe(0);
-    expect(retentionElapsed(info(at(12)), at(12))).toBeCloseTo(0.4);
-    expect(retentionElapsed(info(at(30)), at(30))).toBe(1);
-    expect(retentionElapsed(info(at(45)), at(45))).toBe(1);
-  });
-
   it("is the window's length in days", () => {
     expect(retentionDays(info(at(1)))).toBe(30);
   });
 
   it("is unknown when the server reported no retention", () => {
     const none = trashAge(deletedAt, undefined, at(1))!;
-    expect(retentionElapsed(none, at(1))).toBeNull();
     expect(retentionDays(none)).toBeNull();
   });
 });
 
 describe("<TrashRetention>", () => {
-  it("shows the days left and how much of the window is used", () => {
-    render(
+  it("says until when the tenant is kept, with no countdown bar", () => {
+    const { container } = render(
       <TrashRetention
         deletedAt={deletedAt}
         purgeEligibleAt={purgeEligibleAt}
         now={new Date(deleted.getTime() + 12 * DAY)}
       />,
     );
-    expect(screen.getByText("18 days left")).toBeInTheDocument();
-    expect(screen.getByRole("progressbar")).toHaveAttribute(
-      "aria-valuenow",
-      "40",
-    );
+    expect(container).toHaveTextContent(`Keep until ${formatDate(eligible)}`);
+    expect(container).toHaveTextContent("Retention ends in 18 days");
+    expect(screen.queryByRole("progressbar")).toBeNull();
     expect(screen.queryByText("Past retention")).not.toBeInTheDocument();
   });
 
-  it("marks a tenant past retention with a full bar", () => {
-    render(
+  it("marks a tenant past retention, and since when", () => {
+    const { container } = render(
       <TrashRetention
         deletedAt={deletedAt}
         purgeEligibleAt={purgeEligibleAt}
@@ -111,11 +101,8 @@ describe("<TrashRetention>", () => {
       />,
     );
     expect(screen.getByText("Past retention")).toBeInTheDocument();
-    expect(screen.getByRole("progressbar")).toHaveAttribute(
-      "aria-valuenow",
-      "100",
-    );
-    expect(screen.queryByText(/left$/)).not.toBeInTheDocument();
+    expect(container).toHaveTextContent(`Ended ${formatDate(eligible)}`);
+    expect(container).not.toHaveTextContent(/Keep until/);
   });
 
   it("says so when the server reported no retention", () => {

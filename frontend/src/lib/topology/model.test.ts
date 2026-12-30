@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest";
 import { StatusTone } from "@/lib/ui/status";
 
 import {
+  countByKind,
+  groupMatches,
   neighbourhood,
   nodeMatches,
-  worstStatus,
   type TopologyNode,
+  worstStatus,
 } from "./model";
 
 const ok = { label: "Ready", tone: StatusTone.Success };
@@ -97,5 +99,31 @@ describe("neighbourhood", () => {
     const n = neighbourhood(graph, "bucket:lone");
     expect([...n.nodes]).toEqual(["bucket:lone"]);
     expect(n.edges.size).toBe(0);
+  });
+});
+
+describe("countByKind and groupMatches", () => {
+  const tenants = ["acme", "beta", "acorn"].map((label) => ({
+    id: `tenant:${label}`,
+    kind: "tenant" as const,
+    label,
+  }));
+  const group = {
+    id: "group:t",
+    kind: "tenant" as const,
+    label: "3 tenants",
+    members: tenants,
+  };
+
+  it("counts the things behind a group, not the group", () => {
+    expect(
+      countByKind([{ id: "b", kind: "backend", label: "be" }, group]),
+    ).toBe("1 storage backend, 3 tenants");
+    expect(countByKind([])).toBe("");
+  });
+
+  it("names the members a filter matches", () => {
+    expect(groupMatches(group, "ac")).toBe("2 of 3: acme, acorn");
+    expect(groupMatches(group, "zzz")).toBe("0 of 3");
   });
 });

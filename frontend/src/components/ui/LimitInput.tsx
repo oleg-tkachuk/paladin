@@ -1,5 +1,6 @@
 import React from "react";
 
+import { useFormEntered } from "@/components/ui/form-dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -33,6 +34,7 @@ export function LimitInput({
   step?: string;
   unlimitedLabel?: string;
 }) {
+  const entered = useFormEntered();
   return (
     // flex-1 + min-w-0 keeps a type=number input from collapsing to a
     // spinner-only stub in the flex row; the Unlimited button sits at its
@@ -53,10 +55,13 @@ export function LimitInput({
       />
       <button
         type="button"
-        onClick={() => onUnlimitedChange(!unlimited)}
+        onClick={() => {
+          entered();
+          onUnlimitedChange(!unlimited);
+        }}
         aria-pressed={unlimited}
         className={cn(
-          "h-9 shrink-0 rounded-md border px-3 text-xs font-medium transition-colors",
+          "h-9 shrink-0 rounded-md border px-3 text-xs font-medium transition-colors pointer-coarse:min-h-11",
           unlimited
             ? "border-primary bg-primary/10 text-primary"
             : "border-input bg-background hover:bg-muted",

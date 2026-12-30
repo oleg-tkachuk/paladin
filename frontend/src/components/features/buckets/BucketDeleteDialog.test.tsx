@@ -1,9 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
-import { typeToConfirm } from "@/test/utils";
+import { render, screen, typeToConfirm, waitFor, within } from "@/test/utils";
 import userEvent from "@testing-library/user-event";
 
-const h = vi.hoisted(() => ({ showNotification: vi.fn() }));
+const h = vi.hoisted(() => ({
+  showNotification: vi.fn(),
+  listCollections: vi.fn(),
+}));
+vi.mock("@/lib/connect/client", () => ({
+  collectionClient: { listCollections: h.listCollections },
+}));
 vi.mock("@/components/ui/Notification", () => ({
   useNotification: () => ({ showNotification: h.showNotification }),
 }));
@@ -35,6 +40,7 @@ function dialog(
 
 beforeEach(() => {
   h.showNotification.mockReset();
+  h.listCollections.mockReset().mockResolvedValue({ collections: [] });
 });
 
 describe("BucketDeleteDialog", () => {
@@ -80,19 +86,59 @@ describe("BucketDeleteDialog", () => {
     );
   });
 
-  it("says why a deletion failed", async () => {
-    dialog(vi.fn().mockRejectedValue(new Error("collections still bound")));
+  it("stays open on a refusal and says why, the typed name kept", async () => {
+    const { onClose } = dialog(
+      vi.fn().mockRejectedValue(new Error("collections still bound")),
+    );
     await typeToConfirm("paladin-a");
     await userEvent.click(
       screen.getByRole("button", { name: "Delete bucket" }),
     );
-    await waitFor(() =>
-      expect(h.showNotification).toHaveBeenCalledWith(
-        expect.objectContaining({
-          type: "error",
-          message: "collections still bound",
-        }),
-      ),
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "collections still bound",
+    );
+    expect(screen.getByRole("textbox")).toHaveValue("paladin-a");
+    expect(onClose).not.toHaveBeenCalled();
+    expect(h.showNotification).not.toHaveBeenCalled();
+  });
+
+  // The server refuses it, so no name is asked for first.
+  it("names the collections that hold the bucket, and holds the delete", async () => {
+    h.listCollections.mockResolvedValue({
+      collections: [{ collection: "docs" }, { collection: "media" }],
+    });
+    dialog();
+    expect(
+      await screen.findByText("This bucket cannot be deleted yet"),
+    ).toBeInTheDocument();
+    expect(h.listCollections.mock.calls[0][0]).toMatchObject({
+      bucket: "storageBackends/primary/buckets/paladin-a",
+    });
+    const list = screen.getByRole("list", {
+      name: "2 collections bound to it",
+    });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(
+      screen.getByRole("button", { name: "Delete bucket" }),
+    ).toBeDisabled();
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  // Unknown is not empty: the server decides, and the reason is on screen.
+  it("says when the collections could not be read, and still allows the delete", async () => {
+    h.listCollections.mockRejectedValue(new Error("permission denied"));
+    dialog();
+    expect(
+      await screen.findByText(/could not be read: permission denied/),
+    ).toBeInTheDocument();
+    await typeToConfirm("paladin-a");
+    expect(screen.getByRole("button", { name: "Delete bucket" })).toBeEnabled();
+  });
+
+  it("says the way back when the S3 bucket is kept", () => {
+    dialog();
+    expect(screen.getByRole("note")).toHaveTextContent(
+      "you can register it again; its grants and settings are not kept",
     );
   });
 

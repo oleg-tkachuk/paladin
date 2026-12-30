@@ -90,6 +90,7 @@ describe("TenantReservations", () => {
     });
     render(<TenantReservations tenant="acme" tenantId="t-1" now={NOW} />);
     expect(await screen.findByText(/no holds/i)).toBeInTheDocument();
+    expect(screen.queryByRole("table")).toBeNull();
   });
 
   it("says why the holds did not load, rather than that there are none", async () => {

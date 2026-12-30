@@ -1,7 +1,7 @@
-import type { Capability } from "@/gen/paladin/admin/v1/capability_service_pb";
 import { formatDuration } from "@/lib/format/duration";
 
 export {
+  ANY_PRINCIPAL_KIND,
   PRINCIPAL_KIND_FILTER_OPTIONS,
   PRINCIPAL_KIND_OPTIONS,
   principalKindLabel,
@@ -65,9 +65,3 @@ export const AUDIENCE_CHOICES = ["data", "admin", "iam", "mcp"];
 // SPEND_DIGITS is how many decimals spend is shown to, so a sub-cent charge
 // does not read as nothing.
 export const SPEND_DIGITS = 4;
-
-export function isExpired(c: Capability): boolean {
-  if (!c.expiresAt) return false;
-  const ms = Number(c.expiresAt.seconds) * 1000;
-  return ms > 0 && ms < Date.now();
-}

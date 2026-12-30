@@ -9,7 +9,6 @@ import { Label } from "@/components/ui/label";
 import { useNotification } from "@/components/ui/Notification";
 import { capabilityClient } from "@/lib/connect/client";
 import { capabilityLeaseQuery } from "@/lib/queries/details";
-import { errorMessage } from "@/hooks/errorContract";
 import {
   EMPTY_LEASE_FORM,
   type LeaseForm,
@@ -63,24 +62,16 @@ export function LeaseCapabilityDialog({
   };
   const handleLease = async () => {
     if (!id || !parsed || parsed.error !== undefined) return;
-    try {
-      await capabilityClient.leaseCapability(parsed.request);
-      showNotification({
-        type: "success",
-        title: "Budget leased",
-        message: `Capability ${id} holds the lease.`,
-      });
-      void queryClient.invalidateQueries({
-        queryKey: capabilityLeaseQuery(id).queryKey,
-      });
-      handleClose();
-    } catch (err) {
-      showNotification({
-        type: "error",
-        title: "Lease failed",
-        message: errorMessage(err, "Nothing was leased"),
-      });
-    }
+    await capabilityClient.leaseCapability(parsed.request);
+    showNotification({
+      type: "success",
+      title: "Budget leased",
+      message: `Capability ${id} holds the lease.`,
+    });
+    void queryClient.invalidateQueries({
+      queryKey: capabilityLeaseQuery(id).queryKey,
+    });
+    handleClose();
   };
 
   const dirty = Object.values(form).some((v) => v.trim() !== "");
@@ -145,24 +136,16 @@ export function SettleLeaseDialog({
 
   const handleSettle = async () => {
     if (!id) return;
-    try {
-      await capabilityClient.settleLease({ id });
-      showNotification({
-        type: "success",
-        title: "Lease settled",
-        message: `Capability ${id}'s lease is settled; what it did not spend is released.`,
-      });
-      void queryClient.invalidateQueries({
-        queryKey: capabilityLeaseQuery(id).queryKey,
-      });
-      onClose();
-    } catch (err) {
-      showNotification({
-        type: "error",
-        title: "Settle failed",
-        message: errorMessage(err, "The lease was not settled"),
-      });
-    }
+    await capabilityClient.settleLease({ id });
+    showNotification({
+      type: "success",
+      title: "Lease settled",
+      message: `Capability ${id}'s lease is settled; what it did not spend is released.`,
+    });
+    void queryClient.invalidateQueries({
+      queryKey: capabilityLeaseQuery(id).queryKey,
+    });
+    onClose();
   };
 
   return (

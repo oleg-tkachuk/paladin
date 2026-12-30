@@ -46,6 +46,28 @@ function table(onOpen = vi.fn()) {
 }
 
 describe("AuditLogTable", () => {
+  it("narrows to a row's actor in one click, without opening the row", () => {
+    const onActor = vi.fn();
+    const onOpen = vi.fn();
+    render(
+      <AuditLogTable
+        entries={[ENTRY]}
+        loading={false}
+        filtered={false}
+        sort={{ column: null, direction: null }}
+        onSort={vi.fn()}
+        onOpen={onOpen}
+        onActor={onActor}
+        rowProps={() => ({})}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Filter by this actor" }),
+    );
+    expect(onActor).toHaveBeenCalledWith(ENTRY.actorSubject);
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
   it("sorts by the client that made each call", () => {
     const onSort = vi.fn();
     render(
@@ -82,6 +104,15 @@ describe("AuditLogTable", () => {
     expect(screen.getByTitle(RESOURCE).closest("td")).toHaveClass(
       SHOWN_IN_CARD,
     );
+  });
+
+  // A cell let past its card stretched the table to its longest name, and
+  // every right-aligned value went off the phone's screen.
+  it("never lets a long resource name widen a phone's card", () => {
+    table();
+    const cell = screen.getByTitle(RESOURCE).closest("td")!;
+    expect(cell.className).not.toMatch(/max-w-none/);
+    expect(screen.getByTitle(RESOURCE)).toHaveClass("truncate");
   });
 
   // The tenant takes most of a resource's width and the actor already says

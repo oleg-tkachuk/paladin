@@ -12,6 +12,7 @@ import { IconTone } from "@/components/ui/IconChip";
 import { Skeleton } from "@/components/ui/Skeleton";
 import type { AuditLogEntry } from "@/gen/paladin/admin/v1/types_pb";
 import { auditClient } from "@/lib/connect/client";
+import { READ_DEADLINE_MS } from "@/lib/connect/deadline";
 import {
   ACTIVITY_FILTER,
   ACTIVITY_READ,
@@ -24,7 +25,7 @@ import { SECTION } from "@/lib/navigation/sections";
 import { T } from "@/lib/ui/typography";
 import { cn } from "@/lib/utils";
 
-import { DASHBOARD_QUERY_KEY } from "./board";
+import { DASHBOARD_QUERY_KEY, useVerdict } from "./board";
 import { BoardCard, BoardRow } from "./BoardCard";
 import { ReadError } from "./ReadError";
 import { useBoardQuery } from "./useBoardQuery";
@@ -51,10 +52,11 @@ export function ActivityCard() {
             page: { pageSize: ACTIVITY_READ, pageToken: "" },
             filter: ACTIVITY_FILTER,
           },
-          { signal },
+          { signal, timeoutMs: READ_DEADLINE_MS },
         )
         .then((res) => res.entries),
   });
+  const { shared } = useVerdict();
   const rows = activityRows(read.data ?? []);
   return (
     <BoardCard
@@ -63,15 +65,16 @@ export function ActivityCard() {
       tone={IconTone.Info}
       link={{ href: SECTION.audit, label: "Open audit log" }}
     >
-      {read.error && (
+      {read.error && read.error.message === shared?.error.message ? (
+        <p className={T.hint}>Unavailable for the same reason as the checks.</p>
+      ) : read.error ? (
         <ReadError
           what="Recent activity"
           error={read.error}
           onRetry={read.retry}
-          busy={read.busy}
           lastRead={read.updatedAt}
         />
-      )}
+      ) : null}
       {read.pending ? (
         <div className="space-y-2">
           {Array.from({ length: ACTIVITY_SHOWN }, (_, i) => (

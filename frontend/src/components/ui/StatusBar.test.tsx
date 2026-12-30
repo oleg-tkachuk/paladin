@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "./Tooltip";
 import {
@@ -56,6 +57,25 @@ describe("StatusBar", () => {
     ).toBeVisible();
     const danger = container.querySelector('[data-tone="danger"]');
     expect(danger).toHaveStyle({ width: "25%" });
+  });
+
+  it("offers each state to narrow by, the chosen one pressed", async () => {
+    const onSelect = vi.fn();
+    render(
+      <TooltipProvider>
+        <StatusBar
+          segments={SEGMENTS}
+          selected={["Error"]}
+          onSelect={onSelect}
+        />
+      </TooltipProvider>,
+    );
+    expect(screen.getByRole("button", { name: "2 Error" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "6 Healthy" }));
+    expect(onSelect).toHaveBeenCalledWith("Healthy");
   });
 
   it("draws nothing for a list of one", () => {

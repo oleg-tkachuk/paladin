@@ -12,7 +12,8 @@ import {
   type ObjectGrantDraft,
 } from "@/lib/capability/objectResource";
 import {
-  OBJECT_GRANTS_UNRESTRICTED,
+  KEY_PREFIX_HINT,
+  NO_OBJECT_GRANTS,
   ObjectResourceGrants,
 } from "./ObjectResourceGrants";
 
@@ -55,9 +56,14 @@ describe("ObjectResourceGrants", () => {
     });
   });
 
-  it("says no rows is no restriction", () => {
+  // "Empty grants the whole collection" is about a row's own field; beside
+  // no rows it read as what no rows grant.
+  it("explains the key prefix once there is a row to fill", () => {
     render(<Harness />);
-    expect(screen.getByText(OBJECT_GRANTS_UNRESTRICTED)).toBeInTheDocument();
+    expect(screen.getByText(NO_OBJECT_GRANTS)).toBeInTheDocument();
+    expect(screen.queryByText(KEY_PREFIX_HINT)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Add resource/ }));
+    expect(screen.getByText(KEY_PREFIX_HINT)).toBeInTheDocument();
   });
 
   it("reads the collections of the capability's tenant", async () => {

@@ -60,9 +60,8 @@ describe("one look for a page's controls", () => {
   it("draws the ⋯ of a row through RowMenu alone", () => {
     const own = new Set([
       join("components", "ui", "RowMenu.tsx"),
-      // Its own small button in the sidebar's heading, and a node of a graph.
+      // Its own small button in the sidebar's heading.
       join("components", "layout", "ResourceLinks.tsx"),
-      join("components", "features", "topology", "TopologyGraph.tsx"),
     ]);
     expect(
       sources

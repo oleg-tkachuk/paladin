@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import type React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -132,6 +132,14 @@ describe("useTenantLimitSignals", () => {
     expect(result.current.error).toBe("capabilities are off");
     expect([...result.current.signals.keys()]).toEqual(["a"]);
     expect(result.current.signals.get("a")).toEqual({ quota: "near-limit" });
+
+    // A retry runs the refused read alone.
+    const quotaReads = h.listPlatformStatsTenants.mock.calls.length;
+    h.summarize.mockResolvedValue(budgetPage(["b"]));
+    act(() => result.current.retry());
+    await waitFor(() => expect(result.current.error).toBeNull());
+    expect([...result.current.signals.keys()].sort()).toEqual(["a", "b"]);
+    expect(h.listPlatformStatsTenants).toHaveBeenCalledTimes(quotaReads);
   });
 
   it("is loading and empty until the reads land", () => {

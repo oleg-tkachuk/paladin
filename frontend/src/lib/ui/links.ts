@@ -10,3 +10,9 @@ export const TEXT_LINK =
  */
 export const LINK_TARGET =
   "inline-flex min-h-6 items-center pointer-coarse:min-h-11";
+
+/**
+ * A link that is one row of a dense list: 24px tall, the least a target may
+ * be, as 44px a row would make a list of hundreds several times as long.
+ */
+export const DENSE_LINK_TARGET = "inline-flex min-h-6 items-center";

@@ -152,6 +152,21 @@ describe("DefaultBindingPage", () => {
     ).toBeInTheDocument();
   });
 
+  it("keeps the dialog open with the reason when Clear is refused", async () => {
+    h.get.mockResolvedValue({
+      bucket: "storageBackends/primary/buckets/paladin-b",
+      setBy: "admin@local",
+    });
+    h.clear.mockRejectedValue(new Error("denied by policy"));
+    render(<DefaultBindingPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Clear" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Clear default bucket" }),
+    );
+    expect(await screen.findByText("denied by policy")).toBeInTheDocument();
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+  });
+
   // A failed read left only "Select a bucket…" and a disabled Set: a tenant
   // that seemed to own no buckets.
   it("says the bucket list failed, and retries the same bindable list", async () => {

@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ConnectError, Code } from "@connectrpc/connect";
+import userEvent from "@testing-library/user-event";
 
 import { render, screen, waitFor, within } from "@/test/utils";
 
 const h = vi.hoisted(() => ({
   listAuditLog: vi.fn(async () => ({ entries: [] as unknown[] })),
   getQuota: vi.fn(),
+  getBudget: vi.fn(async () => ({})),
   getEffectivePolicy: vi.fn(async () => ({
     layers: [{ source: "built-in", frozen: false }],
   })),
@@ -19,7 +21,8 @@ vi.mock("@/lib/connect/client", () => ({
   collectionClient: {
     listCollections: vi.fn(async () => ({ collections: [] })),
   },
-  tenantBudgetClient: { getTenantBudget: vi.fn(async () => ({})) },
+  tenantBudgetClient: { getTenantBudget: h.getBudget },
+  tenantClient: { getTenant: vi.fn(async () => ({})) },
   auditClient: { listAuditLog: h.listAuditLog },
   quotaClient: { getQuota: h.getQuota },
   policyClient: { getEffectivePolicy: h.getEffectivePolicy },
@@ -27,6 +30,9 @@ vi.mock("@/lib/connect/client", () => ({
     getMine: vi.fn(async () => ({ preferences: {} })),
     updateMine: vi.fn(),
   },
+}));
+vi.mock("@/context/AuthContext", () => ({
+  useAuth: () => ({ user: { roles: ["platform.admin"] } }),
 }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
@@ -63,6 +69,52 @@ describe("TenantOverviewPage recent activity", () => {
     ];
     expect(req.tenantId).toBe("t-1");
     expect(req.filter ?? "").toBe("");
+  });
+
+  const entry = (entryId: string, action: string, over = {}) => ({
+    entryId,
+    action,
+    actorSubject: "system:bootstrap",
+    actorTenantId: "",
+    errorMessage: "",
+    resourceName: "tenants/t-1/collections/invoices",
+    ...over,
+  });
+  const SETTINGS = "/paladin.iam.v1.UserSettingsService/UpdateMine";
+  const UPDATE = "/paladin.admin.v1.TenantService/UpdateTenant";
+
+  // The console saves settings as its user browses, which changes nothing in
+  // the tenant.
+  it("leaves saved settings out, reading on past a page of them", async () => {
+    h.listAuditLog
+      .mockResolvedValueOnce({
+        entries: [entry("s1", SETTINGS), entry("s2", SETTINGS)],
+        page: { nextPageToken: "p2" },
+      } as never)
+      .mockResolvedValueOnce({ entries: [entry("e1", UPDATE)] });
+    render(<TenantOverviewPage />);
+    const link = await screen.findByRole("link", { name: "Update tenant" });
+    expect(link).toHaveAttribute("href", "/audit?id=e1");
+    expect(link).toHaveAttribute("title", UPDATE);
+    expect(screen.getByTitle("tenants/t-1/collections/invoices")).toBeVisible();
+    expect(screen.queryByText(/Update mine/)).toBeNull();
+    const panel = screen.getByRole("region", { name: "Tenant status" });
+    expect(panel).toHaveTextContent("Update tenant");
+  });
+
+  it("says why the trail did not load, and reads it again", async () => {
+    h.listAuditLog.mockRejectedValueOnce(
+      new ConnectError("denied", Code.PermissionDenied),
+    );
+    render(<TenantOverviewPage />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /Recent activity could not be loaded.*denied/,
+    );
+    h.listAuditLog.mockResolvedValueOnce({ entries: [entry("e1", UPDATE)] });
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(
+      await screen.findByRole("link", { name: "Update tenant" }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -127,6 +179,24 @@ describe("TenantOverviewPage status panel", () => {
     expect(within(health).getByRole("link")).toHaveAttribute("href", "/trash");
   });
 
+  it("tells a budget that could not be read from one never set", async () => {
+    h.getBudget.mockRejectedValueOnce(
+      new ConnectError("down", Code.Unavailable),
+    );
+    const { unmount } = render(<TenantOverviewPage />);
+    await waitFor(async () =>
+      expect(await card("Budget")).toHaveTextContent(
+        "The budget could not be read.",
+      ),
+    );
+    unmount();
+    h.getBudget.mockRejectedValueOnce(new ConnectError("none", Code.NotFound));
+    render(<TenantOverviewPage />);
+    await waitFor(async () =>
+      expect(await card("Budget")).toHaveTextContent("No budget"),
+    );
+  });
+
   it("stands the quota by its fullest cap", async () => {
     h.getQuota.mockResolvedValueOnce({
       maxTotalBytes: 100n,
@@ -181,5 +251,24 @@ describe("TenantOverviewPage links", () => {
         document.querySelectorAll(`a[href="/tenants/acme/${tab}"]`),
       ).toHaveLength(1);
     }
+  });
+});
+
+describe("TenantOverviewPage actions", () => {
+  it("leads to what is done to a tenant most", async () => {
+    render(<TenantOverviewPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Actions for acme" }),
+    );
+    expect(
+      screen
+        .getAllByRole("menuitem")
+        .map((i) => [i.textContent, i.getAttribute("href")]),
+    ).toEqual([
+      ["Issue capability", "/tenants/acme/capabilities"],
+      ["New M2M token", "/tenants/acme/m2m-tokens"],
+      ["Edit policy", "/policies?target=tenants%2Ft-1"],
+      ["Set budget", "/tenants/acme/budget"],
+    ]);
   });
 });

@@ -15,7 +15,8 @@ import type {
 } from "@/gen/paladin/admin/v1/system_service_pb";
 import { platformHealthQuery } from "@/hooks/usePlatformHealth";
 import { adminSystemClient } from "@/lib/connect/client";
-import { CheckState } from "@/lib/dashboard/checks";
+import { READ_DEADLINE_MS } from "@/lib/connect/deadline";
+import { checkAnchor, CheckState, Severity } from "@/lib/dashboard/checks";
 import {
   DELIVERY_LABEL,
   DeliveryState,
@@ -32,7 +33,7 @@ import { cn } from "@/lib/utils";
 import { DASHBOARD_QUERY_KEY, useCheck } from "./board";
 import { BoardCard, BoardRow } from "./BoardCard";
 import { ReadError } from "./ReadError";
-import { checkState, showsCard, useBoardQuery } from "./useBoardQuery";
+import { checkState, useBoardQuery } from "./useBoardQuery";
 
 const MS_PER_SECOND = 1000;
 /** The dispatcher's name among the roles the platform's health lists. */
@@ -44,7 +45,10 @@ export function DeliveriesCard() {
   const read = useBoardQuery<GetDispatcherStatsResponse, readonly string[]>({
     queryKey: [...DASHBOARD_QUERY_KEY, "deliveries"],
     queryFn: ({ signal }) =>
-      adminSystemClient.getDispatcherStats({}, { signal }),
+      adminSystemClient.getDispatcherStats(
+        {},
+        { signal, timeoutMs: READ_DEADLINE_MS },
+      ),
     retry: false,
   });
   // A deployment may run no dispatcher; one that does lists it as a role.
@@ -56,17 +60,28 @@ export function DeliveriesCard() {
     health.data !== undefined &&
     !health.data.roles.some((r) => r.role === DISPATCHER_ROLE);
   const error = read.error ?? (silent && !absent ? DISPATCHER_SILENT : null);
-  const standing = stats && deliveryState(stats);
-  const state = checkState({ ...read, error }, () =>
-    absent
-      ? CheckState.NotApplicable
-      : standing === DeliveryState.Delivering
-        ? CheckState.Quiet
-        : CheckState.Attention,
+  const held = (stats?.subscriptions ?? []).filter(
+    (s) => s.pending > 0n || s.failed > 0n || !!s.lastError,
   );
-  useCheck({
+  // Where the failure is looked at: Health lists the dispatcher, which can
+  // be healthy while a subscription's endpoint is not.
+  const failing = held.find((s) => s.failed > 0n) ?? held[0];
+  const standing = stats && deliveryState(stats);
+  const state = checkState(
+    { ...read, data: absent ? read.data : stats, error },
+    () =>
+      absent
+        ? CheckState.NotApplicable
+        : standing === DeliveryState.Delivering
+          ? CheckState.Quiet
+          : CheckState.Attention,
+  );
+  const shown = useCheck({
     id: "deliveries",
     state,
+    severity:
+      standing === DeliveryState.Failing ? Severity.Fault : Severity.Notice,
+    error,
     label: absent
       ? "No event dispatcher runs here"
       : standing === DeliveryState.Failing
@@ -74,17 +89,15 @@ export function DeliveriesCard() {
         : standing === DeliveryState.Behind
           ? "Event deliveries behind"
           : "No event deliveries behind",
-    href: SECTION.health,
+    href: failing ? eventSubscriptionsHref(failing.tenantId) : SECTION.health,
     updatedAt: read.updatedAt,
   });
-  if (!showsCard(state)) return null;
+  if (!shown) return null;
 
-  const held = (stats?.subscriptions ?? []).filter(
-    (s) => s.pending > 0n || s.failed > 0n || !!s.lastError,
-  );
   const badge = !error && standing && DELIVERY_LABEL[standing];
   return (
     <BoardCard
+      id={checkAnchor("deliveries")}
       title="Event deliveries"
       icon={SignalIcon}
       tone={stats && alertTone(Number(stats.failed), 1)}
@@ -97,7 +110,6 @@ export function DeliveriesCard() {
           what="Event deliveries"
           error={error}
           onRetry={read.retry}
-          busy={read.busy}
           lastRead={stats ? read.updatedAt : 0}
         />
       )}

@@ -13,14 +13,22 @@ import { cn } from "@/lib/utils";
 import { T } from "@/lib/ui/typography";
 import { formatCount, formatDate, formatDateTime } from "@/lib/format/locale";
 
-import { niceMax, type Granularity, type SpendPoint } from "./spendSeries";
+import {
+  axisDigits,
+  niceMax,
+  type Granularity,
+  type SpendPoint,
+} from "./spendSeries";
 
 // Drawn in CSS pixels at the container's measured width, so axis text stays
 // its real size on a phone instead of shrinking with a scaled viewBox.
 // DEFAULT_WIDTH is the first frame's, before the container is measured.
 const DEFAULT_WIDTH = 720;
 const HEIGHT = 180;
-const AXIS_GUTTER = 56;
+const MIN_AXIS_GUTTER = 56;
+// About what a figure of the axis' text takes, and the space after a label.
+const PX_PER_AXIS_CHAR = 7;
+const AXIS_LABEL_GAP = 8;
 const BASELINE_PAD = 20;
 const TOP_PAD = 8;
 // The surface gap between adjacent bars, and the bars' rounded data-end.
@@ -36,8 +44,11 @@ const PX_PER_X_LABEL = 96;
 export interface SpendChartProps {
   points: SpendPoint[];
   granularity: Granularity;
-  /** Writes a value for the axis and the tooltip. */
-  formatValue: (value: number) => string;
+  /**
+   * Writes a value for the axis, to the decimals its ticks need, and for the
+   * tooltip.
+   */
+  formatValue: (value: number, fractionDigits?: number) => string;
   /** Writes a point's spend exactly, for the tooltip; defaults to formatValue. */
   formatPoint?: (point: SpendPoint) => string;
   className?: string;
@@ -86,6 +97,13 @@ export function SpendChart({
     return () => observer.disconnect();
   }, []);
   const top = niceMax(Math.max(0, ...points.map((p) => p.value)));
+  const digits = axisDigits(top * GRID_FRACTIONS[1]);
+  const axisLabels = GRID_FRACTIONS.map((f) => formatValue(top * f, digits));
+  const AXIS_GUTTER = Math.max(
+    MIN_AXIS_GUTTER,
+    Math.max(...axisLabels.map((l) => l.length)) * PX_PER_AXIS_CHAR +
+      AXIS_LABEL_GAP,
+  );
   const plotW = WIDTH - AXIS_GUTTER;
   const plotH = HEIGHT - BASELINE_PAD - TOP_PAD;
   const slot = points.length > 0 ? plotW / points.length : plotW;
@@ -108,7 +126,7 @@ export function SpendChart({
         aria-describedby={tableId}
         onMouseLeave={() => setActive(null)}
       >
-        {GRID_FRACTIONS.map((f) => {
+        {GRID_FRACTIONS.map((f, i) => {
           const gy = y(top * f);
           return (
             <g key={f}>
@@ -121,13 +139,13 @@ export function SpendChart({
                 strokeDasharray={f === 0 ? undefined : "2 4"}
               />
               <text
-                x={AXIS_GUTTER - 8}
+                x={AXIS_GUTTER - AXIS_LABEL_GAP}
                 y={gy}
                 textAnchor="end"
                 dominantBaseline="middle"
                 className="fill-muted-foreground text-xs tabular-nums"
               >
-                {formatValue(top * f)}
+                {axisLabels[i]}
               </text>
             </g>
           );

@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 
 import { collectionClient } from "@/lib/connect/client";
+import { policyEditorHref } from "@/lib/policyTarget";
 import { effectivePolicyQuery } from "@/lib/queries/details";
 import { API_PAGE_SIZE_MAX } from "@/constants";
 import { errorMessage } from "@/hooks/errorContract";
@@ -67,9 +68,12 @@ export default function TenantPoliciesPage() {
         <p className={cn(T.helper, "max-w-prose")}>
           The layers the authorizer evaluates for{" "}
           <span className="font-mono">{tenant.displayName}</span>, in order.
-          Edit, validate and simulate them at{" "}
-          <Link href="/policies" className="text-primary hover:underline">
-            /policies
+          Edit, validate and simulate this one in{" "}
+          <Link
+            href={policyEditorHref(resourceName)}
+            className="text-primary hover:underline"
+          >
+            Policies
           </Link>
           .
         </p>

@@ -18,6 +18,7 @@ const h = vi.hoisted(() => ({
   list: vi.fn(),
   create: vi.fn(),
   revoke: vi.fn(),
+  getUser: vi.fn(),
   showNotification: vi.fn(),
 }));
 
@@ -31,6 +32,7 @@ vi.mock("@/lib/connect/client", () => ({
     createAPIToken: h.create,
     revokeAPIToken: h.revoke,
   },
+  userClient: { getUser: h.getUser },
 }));
 vi.mock("../tenant-context", () => ({
   useTenantChangesBlocked: () => null,
@@ -40,6 +42,7 @@ vi.mock("@/components/ui/Notification", () => ({
   useNotification: () => ({ showNotification: h.showNotification }),
 }));
 
+import { SHOW_ENDED_LABEL } from "@/lib/table/lifecycleEmpty";
 import M2MTokensPage from "./page";
 
 const NAME_PLACEHOLDER = /ci-uploader/i;
@@ -105,6 +108,7 @@ describe("M2MTokensPage", () => {
       screen.getByPlaceholderText(NAME_PLACEHOLDER),
       "ci-uploader",
     );
+    await userEvent.click(screen.getByRole("radio", { name: "Whole tenant" }));
     fireEvent.submit(screen.getByRole("dialog").querySelector("form")!);
     await waitFor(() =>
       expect(h.create).toHaveBeenCalledWith(
@@ -127,6 +131,7 @@ describe("M2MTokensPage", () => {
       screen.getByPlaceholderText(NAME_PLACEHOLDER),
       "ci-uploader",
     );
+    await userEvent.click(screen.getByRole("radio", { name: "Whole tenant" }));
     fireEvent.submit(screen.getByRole("dialog").querySelector("form")!);
 
     expect(
@@ -163,8 +168,9 @@ describe("M2MTokensPage", () => {
     h.revoke.mockResolvedValue({});
     render(<M2MTokensPage />);
     await userEvent.click(
-      await screen.findByRole("button", { name: /Revoke ci-uploader/i }),
+      await screen.findByRole("button", { name: "Actions for ci-uploader" }),
     );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Revoke…" }));
     await typeToConfirm("revoke");
     await userEvent.click(screen.getByRole("button", { name: "Revoke" }));
     await waitFor(() =>
@@ -172,6 +178,39 @@ describe("M2MTokensPage", () => {
         expect.objectContaining({ name: "tenants/t-1/apiTokens/tok-1" }),
       ),
     );
+  });
+});
+
+describe("M2MTokensPage row actions", () => {
+  it("opens the form with a token's settings to replace it", async () => {
+    h.list.mockResolvedValue({
+      apiTokens: [makeToken("tok-1", "ci-uploader")],
+    });
+    render(<M2MTokensPage />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Actions for ci-uploader" }),
+    );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Replace…" }));
+    expect(
+      screen.getByRole("dialog", { name: "Replace this token" }),
+    ).toBeInTheDocument();
+    expect(screen.getByDisplayValue("ci-uploader")).toBeInTheDocument();
+    expect(h.revoke).not.toHaveBeenCalled();
+  });
+
+  it("revokes the selected tokens with one confirmation", async () => {
+    h.list.mockResolvedValue({
+      apiTokens: [makeToken("tok-1", "one"), makeToken("tok-2", "two")],
+    });
+    h.revoke.mockResolvedValue({});
+    render(<M2MTokensPage />);
+    await userEvent.click(
+      await screen.findByRole("checkbox", { name: /Select every active/ }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Revoke…" }));
+    await typeToConfirm("revoke");
+    await userEvent.click(screen.getByRole("button", { name: "Revoke" }));
+    await waitFor(() => expect(h.revoke).toHaveBeenCalledTimes(2));
   });
 });
 
@@ -202,7 +241,7 @@ describe("M2MTokensPage token record", () => {
     fireEvent.click(await screen.findByRole("row", { name: /ci-uploader/ }));
     const panel = await screen.findByRole("dialog", { name: "ci-uploader" });
     await userEvent.click(
-      within(panel).getByRole("button", { name: "Revoke" }),
+      within(panel).getByRole("button", { name: "Revoke…" }),
     );
     expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
   });
@@ -213,8 +252,9 @@ describe("M2MTokensPage token record", () => {
     });
     render(<M2MTokensPage />);
     await userEvent.click(
-      await screen.findByRole("button", { name: /Revoke ci-uploader/i }),
+      await screen.findByRole("button", { name: "Actions for ci-uploader" }),
     );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Revoke…" }));
     expect(
       screen.queryByRole("dialog", { name: "ci-uploader" }),
     ).not.toBeInTheDocument();
@@ -304,5 +344,17 @@ describe("M2MTokensPage state and search", () => {
     expect(
       screen.getByText("No M2M tokens match your filters."),
     ).toBeInTheDocument();
+  });
+
+  // The list opens on the active ones; blaming a filter nobody set hid that
+  // ended ones are on record.
+  it("says none is active, and shows the ended ones on request", async () => {
+    h.list.mockResolvedValue({
+      apiTokens: [{ ...makeToken("tok-a", "retired"), revokedAt: REVOKED_AT }],
+    });
+    render(<M2MTokensPage />);
+    expect(await screen.findByText("No active M2M tokens.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: SHOW_ENDED_LABEL }));
+    expect(await screen.findByText("retired")).toBeInTheDocument();
   });
 });

@@ -33,6 +33,17 @@ export const SECTION = {
   config: "/config",
 } as const;
 
+/**
+ * What a page is called wherever it is named: its sidebar row, its crumb and
+ * document title, its heading and the command palette.
+ */
+export const PAGE_NAME = {
+  health: "Health",
+  audit: "Audit log",
+  stats: "Statistics",
+  config: "Configuration",
+} as const;
+
 export type Section = (typeof SECTION)[keyof typeof SECTION];
 
 const TENANTS_ROOT = "tenants";
@@ -76,7 +87,7 @@ export function collectionPageOf(pathname: string): CollectionPage | null {
 
 /**
  * The sidebar section that owns a page. A bucket lives under its backend's
- * URL but is a Buckets page; a backend is a Storage Backends page; a tenant's
+ * URL but is a Buckets page; a backend is a Storage backends page; a tenant's
  * workspace belongs to Tenants. Anything else is owned by the section its
  * first segment names, or by none.
  */

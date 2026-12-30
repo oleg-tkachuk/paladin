@@ -90,6 +90,19 @@ describe("UserScopesCard", () => {
     expect(h.onChanged).toHaveBeenCalled();
   });
 
+  it("keeps the dialog open with the reason when the revoke is refused", async () => {
+    h.revokeScopes.mockResolvedValue({ ok: false, error: "denied by policy" });
+    renderCard();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Revoke bucket:media" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Revoke" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "denied by policy",
+    );
+    expect(h.onChanged).not.toHaveBeenCalled();
+  });
+
   it("grants the typed scope, trimmed", async () => {
     renderCard();
     fireEvent.change(value(), { target: { value: " archive " } });

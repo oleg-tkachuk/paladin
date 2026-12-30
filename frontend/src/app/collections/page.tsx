@@ -6,33 +6,27 @@ import { usePageAction } from "@/context/ActionsContext";
 import { CREATE_ACTION } from "@/lib/paletteActions";
 import { ListBody, ListPage } from "@/components/layout/templates/ListPage";
 import { emptyReason } from "@/lib/emptyState";
-import { useRouter } from "next/navigation";
 
 import { CollectionAccess } from "@/gen/paladin/admin/v1/types_pb";
 import { PublicReadBadge } from "@/components/features/buckets/PublicReadBadge";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import type { Collection } from "@/gen/paladin/admin/v1/types_pb";
 import { useTableSort } from "@/hooks/useTableSort";
 import { useTableQuery } from "@/hooks/useTableUrl";
 import { PAGE_TABLE } from "@/lib/table/urlState";
 import Link from "next/link";
-import {
-  PlusIcon,
-  ServerStackIcon,
-  TrashIcon,
-} from "@heroicons/react/24/outline";
+import { FolderIcon, PlusIcon, TrashIcon } from "@heroicons/react/24/outline";
 
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useCollections } from "@/hooks/useCollections";
 import { useTenants } from "@/hooks/useTenants";
 import {
-  tenantLabel,
   tenantLabelMap,
+  type TenantLabel,
 } from "@/components/features/buckets/BucketTable";
 import { collectionHref, tenantHref } from "@/lib/navigation/hrefs";
 import { BucketNameLink } from "@/components/features/buckets/BucketNameLink";
 import { useBackends } from "@/hooks/useBackends";
-import { collectionDeleteFailure } from "@/lib/collectionDeleteFailure";
 import { useNotification } from "@/components/ui/Notification";
 import { TableToolbar } from "@/components/ui/TableToolbar";
 import { useTableFacets } from "@/hooks/useTableFacets";
@@ -40,6 +34,7 @@ import { collectionFacets } from "@/lib/collectionFacets";
 
 import { Button } from "@/components/ui/button";
 import {
+  SHOWN_IN_CARD,
   Table,
   TableCell,
   TableHead,
@@ -64,6 +59,12 @@ import { exportColumns } from "@/lib/table/columns";
 import { csvExport } from "@/lib/table/csv";
 import { TenantHoverCard } from "@/components/features/hover/ResourceHoverCards";
 import { TABLE_IDS } from "@/lib/preferences/tableIds";
+import { TablePagination } from "@/components/ui/TablePagination";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useTablePage } from "@/hooks/useTablePage";
+import { LINK_TARGET } from "@/lib/ui/links";
+import { T } from "@/lib/ui/typography";
+import { cn } from "@/lib/utils";
 
 /** This list's id in the user's table preferences. */
 const TABLE_ID = TABLE_IDS.collections;
@@ -74,14 +75,51 @@ type SortColumn = (typeof SORT_COLUMNS)[number];
 /** Collection, tenant, display name, bucket, the usage columns, actions. */
 const COLUMNS = 5 + USAGE_COLUMNS;
 
+/**
+ * A row's tenant by its slug, which tells apart tenants whose display names
+ * begin alike, with the display name under it; an unknown one by its id.
+ */
+function TenantCell({
+  tenantId,
+  tenant,
+}: {
+  tenantId: string;
+  tenant?: TenantLabel;
+}) {
+  const slug = tenant?.slug || tenantId;
+  const displayName = tenant?.displayName;
+  return (
+    <div className="min-w-0">
+      <TenantHoverCard handle={tenantId}>
+        <Link
+          href={tenantHref(tenantId)}
+          title={slug}
+          className={cn(
+            LINK_TARGET,
+            "max-w-full font-mono text-xs hover:text-primary",
+          )}
+        >
+          <span className="truncate">{slug}</span>
+        </Link>
+      </TenantHoverCard>
+      {displayName && displayName !== slug && (
+        <div className={cn(T.hint, "truncate")} title={displayName}>
+          {displayName}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function CollectionsPage() {
   // The search is the server's filter; the list follows it through the cache.
   const [search, setSearch] = useTableQuery(PAGE_TABLE);
-  const [debouncedSearch, setDebouncedSearch] = useState(search);
+  const debouncedSearch = useDebouncedValue(search);
   const {
     collections,
     loading,
     error: listError,
+    failure,
     refetch: refetchCollections,
     createCollection,
     deleteCollection,
@@ -98,7 +136,6 @@ export default function CollectionsPage() {
     refetch: refetchBackends,
   } = useBackends();
   const { showNotification } = useNotification();
-  const router = useRouter();
 
   // Only backends that can take a Collection: a disabled or draining one
   // leaves a dialog that cannot be completed.
@@ -123,7 +160,7 @@ export default function CollectionsPage() {
   usePageAction({
     id: CREATE_ACTION.collection,
     label: "New collection",
-    description: "A collection in your tenant",
+    description: "A path of objects in one tenant",
     icon: PlusIcon,
     category: "create",
     perform: () => setCreateOpen(true),
@@ -142,12 +179,8 @@ export default function CollectionsPage() {
   // tenant-scoped page carries a comment describing exactly this failure; it
   // was never fixed here.
   //
-  // searchFilter() builds the expression, and the debounce stops a refetch per
-  // keystroke — this fired one list request per character before.
-  useEffect(() => {
-    const t = setTimeout(() => setDebouncedSearch(search), 300);
-    return () => clearTimeout(t);
-  }, [search]);
+  // searchFilter() builds the expression, and useDebouncedValue stops a
+  // refetch per keystroke — this fired one list request per character before.
 
   // Counted over every collection in scope, which the list loads whole.
   const facetDefs = useMemo(() => collectionFacets(tenantNames), [tenantNames]);
@@ -158,32 +191,30 @@ export default function CollectionsPage() {
     [facets.rows, sort],
   );
 
-  const handleDelete = async () => {
+  const paged = useTablePage(sorted, {
+    url: PAGE_TABLE,
+    tableId: TABLE_ID,
+    resetOn: [search, facets.selection],
+  });
+  // The debounce has not fired yet, or its read is still running.
+  const searchPending = search.trim() !== debouncedSearch.trim() || loading;
+
+  // The version last read guards the delete: a rename since is a conflict, not
+  // a silent delete. A refusal is thrown on, for the dialog to show.
+  const handleDelete = useCallback(async () => {
     if (!deleteTarget) return;
-    try {
-      // OCC guard: DeleteCollection requires the version we last read, so a
-      // concurrent rename/update turns this into a 409 instead of a silent
-      // delete of something the user never saw.
-      await deleteCollection(
-        deleteTarget.collection,
-        deleteTarget.resourceVersion,
-        false,
-        deleteTarget.tenantId,
-      );
-      showNotification({
-        type: "success",
-        title: "Collection deleted",
-        message: deleteTarget.collection,
-      });
-      setDeleteTarget(null);
-    } catch (err) {
-      // The server's reason: a collection that still holds objects is one,
-      // a stale version another. When the trash holds it, the notice opens it.
-      showNotification(
-        collectionDeleteFailure(err, deleteTarget, (href) => router.push(href)),
-      );
-    }
-  };
+    const { collection, resourceVersion, tenantId } = deleteTarget;
+    await deleteCollection(collection, resourceVersion, false, tenantId);
+    showNotification({
+      type: "success",
+      title: "Collection deleted",
+      message: collection,
+    });
+  }, [deleteCollection, deleteTarget, showNotification]);
+
+  // One name in several tenants is several collections: a control says which.
+  const inTenant = (c: Collection) =>
+    `${c.collection} in ${tenantNames.get(c.tenantId)?.slug || c.tenantId}`;
 
   return (
     <TableScope id={TABLE_ID} sort={sort}>
@@ -191,7 +222,7 @@ export default function CollectionsPage() {
         header={
           <PageHeader
             title="Collections"
-            description="Every tenant's Collections, each routed to a bucket. A new one is created in your tenant."
+            description="Every tenant's Collections, each routed to a bucket."
             showDefaultActions={false}
             actions={
               <Button onClick={() => setCreateOpen(true)}>
@@ -221,6 +252,7 @@ export default function CollectionsPage() {
             }
           />
         }
+        footer={<TablePagination {...paged.pagination} />}
       >
         <Table>
           <TableHeader>
@@ -260,6 +292,7 @@ export default function CollectionsPage() {
                 ? {
                     what: "Collections",
                     reason: listError,
+                    error: failure,
                     onRetry: () => refetchCollections(),
                   }
                 : null
@@ -267,11 +300,16 @@ export default function CollectionsPage() {
             empty={
               sorted.length === 0
                 ? {
-                    icon: ServerStackIcon,
+                    icon: FolderIcon,
                     what: "collections",
                     reason: emptyReason({
+                      pending: searchPending,
                       filtered: !!search || facets.active > 0,
                     }),
+                    onClearFilters: () => {
+                      setSearch("");
+                      facets.clear();
+                    },
                     purpose:
                       "A collection is a tenant's namespace of objects, stored in one bucket.",
                     action: {
@@ -282,7 +320,7 @@ export default function CollectionsPage() {
                 : null
             }
           >
-            {sorted.map((ok) => (
+            {paged.rows.map((ok) => (
               <TableRow
                 key={`${ok.tenantId}/${ok.collection}`}
                 className="group"
@@ -290,47 +328,52 @@ export default function CollectionsPage() {
                 <TableCell>
                   <div className="flex items-center gap-3">
                     <div className="flex size-8 items-center justify-center rounded-md bg-chart-2/15 text-chart-2 ring-1 ring-chart-2/30">
-                      <ServerStackIcon className="size-4" />
+                      <FolderIcon className="size-4" />
                     </div>
                     <Link
                       href={collectionHref(ok.tenantId, ok.collection)}
-                      className="block max-w-48 truncate font-mono text-xs hover:text-primary hover:underline"
+                      className={cn(
+                        LINK_TARGET,
+                        "max-w-48 font-mono text-xs hover:text-primary hover:underline",
+                      )}
                       title={ok.collection}
+                      aria-label={inTenant(ok)}
                     >
-                      {ok.collection}
+                      <span className="truncate">{ok.collection}</span>
                     </Link>
                     {ok.access === CollectionAccess.PUBLIC_READ && (
                       <PublicReadBadge />
                     )}
                   </div>
                 </TableCell>
-                <TableCell>
-                  <TenantHoverCard handle={ok.tenantId}>
-                    <Link
-                      href={tenantHref(ok.tenantId)}
-                      title={ok.tenantId}
-                      className="block max-w-48 truncate text-sm hover:text-primary"
-                    >
-                      {tenantLabel(tenantNames, ok.tenantId)}
-                    </Link>
-                  </TenantHoverCard>
+                {/* The tenant and the bucket share what the other columns
+                    leave and are cut there, so no width overflows the card. */}
+                <TableCell className="w-1/2 @md:max-w-0">
+                  <TenantCell
+                    tenantId={ok.tenantId}
+                    tenant={tenantNames.get(ok.tenantId)}
+                  />
                 </TableCell>
                 <TableCell className="hidden @3xl:table-cell">
                   {ok.displayName || (
                     <span className="text-muted-foreground italic">—</span>
                   )}
                 </TableCell>
-                {/* The one column that gives: it takes what the others leave and
-                    truncates there, so no width overflows the card. */}
-                <TableCell className="hidden w-full max-w-0 @md:table-cell">
+                <TableCell
+                  className={cn(
+                    "hidden w-1/2 @md:table-cell @md:max-w-0",
+                    SHOWN_IN_CARD,
+                  )}
+                >
                   <BucketNameLink bucket={ok.bucket} />
                 </TableCell>
                 <UsageCells collection={ok} />
                 <TableCell className="text-right">
-                  <RowMenu label={`Actions for ${ok.collection}`}>
+                  <RowMenu label={`Actions for ${inTenant(ok)}`}>
                     <DropdownMenuItem asChild>
                       <Link href={collectionHref(ok.tenantId, ok.collection)}>
-                        View details
+                        <FolderIcon className="size-4" />
+                        Open collection
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem
@@ -338,7 +381,7 @@ export default function CollectionsPage() {
                       onSelect={() => setDeleteTarget(ok)}
                     >
                       <TrashIcon className="size-4" />
-                      Delete collection
+                      Delete collection…
                     </DropdownMenuItem>
                   </RowMenu>
                 </TableCell>
@@ -356,6 +399,7 @@ export default function CollectionsPage() {
         backendsFailed={failedRead(backendsError, refetchBackends)}
         bucketsHref="/buckets"
         createCollection={createCollection}
+        tenants={tenants}
         onCreated={() => refetchCollections()}
       />
 

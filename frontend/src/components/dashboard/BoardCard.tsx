@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 
 /** The frame every card of the dashboard shares: a title, a way on, a body. */
 export function BoardCard({
+  id,
   title,
   icon,
   tone,
@@ -16,6 +17,8 @@ export function BoardCard({
   link,
   children,
 }: {
+  /** Where the status line's mention of it leads. */
+  id?: string;
   title: string;
   icon: ElementType;
   tone?: IconTone;
@@ -26,7 +29,7 @@ export function BoardCard({
   children: ReactNode;
 }) {
   return (
-    <Card>
+    <Card id={id} className="scroll-mt-20">
       <CardHeader className="pb-2">
         <div className="flex flex-wrap items-center justify-between gap-x-3">
           <CardTitle className="text-sm" icon={icon} tone={tone}>
@@ -73,8 +76,8 @@ export function BoardRow({
   aside?: ReactNode;
   /** Under it: to what, and by whom. */
   detail?: ReactNode;
-  /** Why it failed, in up to two lines. */
-  error?: ReactNode;
+  /** Why it failed, in up to three lines and whole on hover. */
+  error?: string;
   trailing?: ReactNode;
 }) {
   return (
@@ -95,12 +98,15 @@ export function BoardRow({
           )}
         </div>
         {detail && (
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-xs text-muted-foreground *:relative">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-xs text-muted-foreground [&_[title]]:relative [&_a]:relative [&_button]:relative">
             {detail}
           </div>
         )}
         {error && (
-          <p className="line-clamp-2 text-xs break-words text-destructive">
+          <p
+            title={error}
+            className="relative line-clamp-3 text-xs break-words text-destructive"
+          >
             {error}
           </p>
         )}

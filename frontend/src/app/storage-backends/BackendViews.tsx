@@ -26,6 +26,7 @@ import { tallyBy } from "@/lib/table/viewMode";
 import { T } from "@/lib/ui/typography";
 import { cn } from "@/lib/utils";
 
+import { UNDECLARED_HINT, UNDECLARED_LABEL } from "./configEntry";
 import { backendStatus, healthView, lifecycleState } from "./backendView";
 
 /** The backend pages a tile links straight to. */
@@ -100,6 +101,11 @@ function BackendTile({ backend: b }: { backend: StorageBackend }) {
               <StatusDot tone={state.tone} />
               {state.label}
             </dd>
+            {!b.declared && (
+              <dd className={T.hint} title={UNDECLARED_HINT}>
+                {UNDECLARED_LABEL}
+              </dd>
+            )}
           </div>
           <div>
             <dt className={T.hint}>Health</dt>

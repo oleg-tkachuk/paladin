@@ -1,25 +1,36 @@
 "use client";
 
 // How many quotas sit at or near their limits, platform-wide, from the
-// reconciled census (GetPlatformStats.rls.quotas). The stats page breaks it
-// down; this says whether to look.
+// reconciled census (GetPlatformStats.rls.quotas), and which tenants they
+// belong to.
+import { useQuery } from "@tanstack/react-query";
 import { ScaleIcon } from "@heroicons/react/24/outline";
 
+import { TenantName } from "@/components/features/TenantName";
 import { Badge } from "@/components/ui/badge";
 import { alertTone } from "@/components/ui/IconChip";
 import { StatusBar } from "@/components/ui/StatusBar";
-import { CheckState } from "@/lib/dashboard/checks";
+import { checkAnchor, CheckState, Severity } from "@/lib/dashboard/checks";
 import { SECTION } from "@/lib/navigation/sections";
+import {
+  QUOTA_LIMIT_SIGNALS,
+  quotaSignalTenantsQuery,
+} from "@/lib/queries/tenantLimits";
+import { tenantQuotasHref } from "@/lib/navigation/hrefs";
 import { StatusTone } from "@/lib/ui/status";
+import { T } from "@/lib/ui/typography";
 
 import { useCheck } from "./board";
-import { BoardCard } from "./BoardCard";
+import { BoardCard, BoardRow } from "./BoardCard";
 import { ReadError } from "./ReadError";
-import { checkState, showsCard } from "./useBoardQuery";
+import { checkState } from "./useBoardQuery";
 import { usePlatformSummary } from "./usePlatformSummary";
 
 /** The census lives with the worker; the rest of the stats do not need it. */
 const CENSUS_DOWN = new Error("the worker that counts them did not answer");
+
+/** How many tenants the card names; the statistics page has the rest. */
+const TENANTS_SHOWN = 5;
 
 export function QuotaAlertsWidget() {
   const read = usePlatformSummary();
@@ -31,16 +42,18 @@ export function QuotaAlertsWidget() {
   // with a cap are within their limits.
   const limited = Number(quotas?.withLimits ?? 0);
   const within = Math.max(0, limited - atLimit - near);
-  const state = checkState({ ...read, error }, () =>
+  const state = checkState({ ...read, data: quotas, error }, () =>
     atLimit + near > 0
       ? CheckState.Attention
       : limited === 0
         ? CheckState.NotApplicable
         : CheckState.Quiet,
   );
-  useCheck({
+  const shown = useCheck({
     id: "quotas",
     state,
+    severity: atLimit > 0 ? Severity.Fault : Severity.Notice,
+    error,
     label:
       state === CheckState.NotApplicable
         ? "No quota limits set"
@@ -50,9 +63,10 @@ export function QuotaAlertsWidget() {
     href: SECTION.stats,
     updatedAt: read.updatedAt,
   });
-  if (!showsCard(state)) return null;
+  if (!shown) return null;
   return (
     <BoardCard
+      id={checkAnchor("quotas")}
       title="Quotas"
       icon={ScaleIcon}
       tone={atLimit + near > 0 ? alertTone(atLimit, near) : undefined}
@@ -63,18 +77,11 @@ export function QuotaAlertsWidget() {
           what="Quotas"
           error={error}
           onRetry={read.retry}
-          busy={read.busy}
           lastRead={quotas ? read.updatedAt : 0}
         />
       )}
       {atLimit + near > 0 && (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            {atLimit > 0 && (
-              <Badge variant="destructive">{atLimit} at their limit</Badge>
-            )}
-            {near > 0 && <Badge variant="warning">{near} near it</Badge>}
-          </div>
           <StatusBar
             segments={[
               { tone: StatusTone.Danger, label: "at limit", count: atLimit },
@@ -82,8 +89,58 @@ export function QuotaAlertsWidget() {
               { tone: StatusTone.Success, label: "within", count: within },
             ]}
           />
+          <QuotaTenants atLimit={atLimit} near={near} />
         </>
       )}
     </BoardCard>
+  );
+}
+
+/** Whose quotas they are, the ones at a limit first. */
+function QuotaTenants({ atLimit, near }: { atLimit: number; near: number }) {
+  const full = useQuery({
+    ...quotaSignalTenantsQuery(QUOTA_LIMIT_SIGNALS.atLimit),
+    retry: false,
+    enabled: atLimit > 0,
+  });
+  const close = useQuery({
+    ...quotaSignalTenantsQuery(QUOTA_LIMIT_SIGNALS.nearLimit),
+    retry: false,
+    enabled: near > 0,
+  });
+  const fullIds = new Set(full.data ?? []);
+  const tenants = [
+    ...[...fullIds].map((id) => ({ id, full: true })),
+    ...(close.data ?? [])
+      .filter((id) => !fullIds.has(id))
+      .map((id) => ({ id, full: false })),
+  ];
+  if (full.error || close.error) {
+    return <p className={T.hint}>Which tenants could not be read.</p>;
+  }
+  if (tenants.length === 0) return null;
+  const rest = tenants.length - TENANTS_SHOWN;
+  return (
+    <>
+      <ul className="-mx-2">
+        {tenants.slice(0, TENANTS_SHOWN).map((t) => (
+          <BoardRow
+            key={t.id}
+            href={tenantQuotasHref(t.id)}
+            title={<TenantName tenantId={t.id} />}
+            trailing={
+              <Badge variant={t.full ? "destructive" : "warning"}>
+                {t.full ? "at its limit" : "near it"}
+              </Badge>
+            }
+          />
+        ))}
+      </ul>
+      {rest > 0 && (
+        <p className={T.hint}>
+          and {rest} more {rest === 1 ? "tenant" : "tenants"}
+        </p>
+      )}
+    </>
   );
 }

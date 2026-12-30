@@ -72,7 +72,27 @@ import {
 import { SortOrder } from "@/gen/paladin/common/v1/pagination_pb";
 
 import CapabilitiesPage from "./page";
-import { MIN_MAX_REQUESTS } from "./_ceilings";
+import { SAVE_FIRST } from "@/components/features/SavedSecretCheck";
+import { SHOW_ENDED_LABEL } from "@/lib/table/lifecycleEmpty";
+import { MIN_MAX_REQUESTS } from "@/lib/capability/ceilings";
+
+const SEARCH = "Find a capability";
+const chooseState = async (state: string) => {
+  await userEvent.click(
+    screen.getByRole("button", { name: "Filter by state, 1 chosen" }),
+  );
+  await userEvent.click(
+    await screen.findByRole("menuitemcheckbox", { name: new RegExp(state) }),
+  );
+};
+const chooseEveryObject = () =>
+  userEvent.click(
+    screen.getByRole("radio", { name: "Every object in the tenant" }),
+  );
+const openCopies = async (item: string) => {
+  await userEvent.click(screen.getByRole("button", { name: "Biscuit copies" }));
+  await userEvent.click(screen.getByRole("menuitem", { name: item }));
+};
 
 // The page has its own Subject box for browsing; this is the dialog's.
 const dialogSubject = () =>
@@ -104,6 +124,7 @@ const makeCap = (id: string) => ({
   issuedAt: undefined,
   notBefore: undefined,
   expiresAt: undefined,
+  disposition: CapabilityDisposition.ACTIVE,
 });
 
 beforeEach(() => {
@@ -260,7 +281,7 @@ describe("CapabilitiesPage", () => {
     expect(h.list.mock.calls[0][0]).toMatchObject({ runId: "r-1" });
     expect(screen.getByText("r-1")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Revoke this run" }));
+    fireEvent.click(screen.getByRole("button", { name: "Revoke this run…" }));
     expect(
       await screen.findByRole("alertdialog", {
         name: "Revoke this agent run?",
@@ -301,7 +322,7 @@ describe("CapabilitiesPage", () => {
     render(<CapabilitiesPage />);
     await waitFor(() => expect(h.list).toHaveBeenCalledTimes(1));
     await userEvent.type(
-      screen.getByPlaceholderText(/agent-id, user subject/),
+      screen.getByRole("searchbox", { name: SEARCH }),
       "agent-x",
     );
     await waitFor(() =>
@@ -327,7 +348,7 @@ describe("CapabilitiesPage", () => {
     // the typing settles and the filtered list is asked for.
     h.list.mockReturnValue(new Promise(() => {}));
     await userEvent.type(
-      screen.getByPlaceholderText(/agent-id, user subject/),
+      screen.getByRole("searchbox", { name: SEARCH }),
       "agent-x",
     );
     await userEvent.click(actions);
@@ -377,9 +398,9 @@ describe("CapabilitiesPage", () => {
     expect(within(row).getByTitle("agent-x")).toHaveTextContent("agent-x");
   });
 
-  it("lists the revoked ones too once their box is checked", async () => {
+  it("lists the revoked ones too once their state is chosen, in the address", async () => {
     render(<CapabilitiesPage />);
-    await userEvent.click(screen.getByRole("checkbox", { name: "revoked" }));
+    await chooseState("Revoked");
     await waitFor(() =>
       expect(h.list).toHaveBeenLastCalledWith(
         expect.objectContaining({
@@ -391,12 +412,56 @@ describe("CapabilitiesPage", () => {
         expect.anything(),
       ),
     );
+    expect(window.location.search).toContain("revoked");
+    window.history.replaceState(null, "", "/");
   });
 
-  // No status would ask the server for its default instead.
-  it("keeps the last status checked", () => {
+  it("opens narrowed to what the address says", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      `/tenants/t-1/capabilities?q=agent-x&kind=${PrincipalKind.AGENT}`,
+    );
     render(<CapabilitiesPage />);
-    expect(screen.getByRole("checkbox", { name: "active" })).toBeDisabled();
+    await waitFor(() =>
+      expect(h.list).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          subject: "agent-x",
+          principalKind: PrincipalKind.AGENT,
+        }),
+        expect.anything(),
+      ),
+    );
+    window.history.replaceState(null, "", "/");
+  });
+
+  // The listing matches a subject alone; an id opens its capability.
+  it("offers to open the capability whose id was typed", async () => {
+    const id = "01a0f4a9-7600-77a9-862e-11ea31d523ca";
+    h.get.mockResolvedValue({ capability: makeCap(id) });
+    render(<CapabilitiesPage />);
+    await userEvent.type(screen.getByRole("searchbox", { name: SEARCH }), id);
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: "Open the capability with this id",
+      }),
+    );
+    expect(await screen.findByText("Capability details")).toBeInTheDocument();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("says none is active, and shows the ended ones on request", async () => {
+    render(<CapabilitiesPage />);
+    expect(await screen.findByText("No active capabilities.")).toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", { name: SHOW_ENDED_LABEL }),
+    );
+    await waitFor(() =>
+      expect(h.list.mock.lastCall?.[0].dispositions).toContain(
+        CapabilityDisposition.EXPIRED,
+      ),
+    );
+    window.history.replaceState(null, "", "/");
   });
 
   it("shows each capability's status as the list names it", async () => {
@@ -414,9 +479,7 @@ describe("CapabilitiesPage", () => {
 
   it("opens the copy-revocation dialog from the header action", async () => {
     render(<CapabilitiesPage />);
-    await userEvent.click(
-      screen.getByRole("button", { name: /Revoke a copy/ }),
-    );
+    await openCopies("Revoke a copy…");
     expect(
       screen.getByRole("alertdialog", { name: /Revoke one copy of a Biscuit/ }),
     ).toBeInTheDocument();
@@ -424,7 +487,7 @@ describe("CapabilitiesPage", () => {
 
   it("opens the copy-usage dialog from the header action", async () => {
     render(<CapabilitiesPage />);
-    await userEvent.click(screen.getByRole("button", { name: /Copy usage/ }));
+    await openCopies("Check a copy's usage…");
     expect(
       screen.getByRole("dialog", { name: /Usage of one Biscuit copy/ }),
     ).toBeInTheDocument();
@@ -451,8 +514,36 @@ describe("CapabilitiesPage", () => {
     render(<CapabilitiesPage />);
     await userEvent.click(issueButtons()[0]);
     await userEvent.type(dialogSubject(), "agent-x");
+    await chooseEveryObject();
     fireEvent.submit(screen.getByRole("dialog").querySelector("form")!);
     await waitFor(() => expect(h.issue).toHaveBeenCalled());
+  });
+
+  // The widest grant was the one a form left alone gave.
+  it("asks which objects it reaches, and reads the grant back", async () => {
+    render(<CapabilitiesPage />);
+    await userEvent.click(issueButtons()[0]);
+    await userEvent.type(dialogSubject(), "agent-x");
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("Choose which objects it reaches.");
+    fireEvent.submit(dialog.querySelector("form")!);
+    expect(h.issue).not.toHaveBeenCalled();
+    await userEvent.click(
+      screen.getByRole("radio", { name: "Only these objects" }),
+    );
+    expect(dialog).toHaveTextContent("Add a resource, or choose every object.");
+    await chooseEveryObject();
+    expect(dialog).toHaveTextContent(
+      "agent-x may get, list on every object in the tenant (data), with no request limit and no budget.",
+    );
+  });
+
+  it("asks before Escape loses a toggled op", async () => {
+    render(<CapabilitiesPage />);
+    await userEvent.click(issueButtons()[0]);
+    await userEvent.click(screen.getByRole("button", { name: "delete" }));
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByText("Discard what you entered?")).toBeInTheDocument();
   });
 
   // Left alone, the budget's unit is the server's to apply: the platform's
@@ -462,6 +553,7 @@ describe("CapabilitiesPage", () => {
     render(<CapabilitiesPage />);
     await userEvent.click(issueButtons()[0]);
     await userEvent.type(dialogSubject(), "agent-x");
+    await chooseEveryObject();
     fireEvent.submit(screen.getByRole("dialog").querySelector("form")!);
     await waitFor(() => expect(h.issue).toHaveBeenCalled());
     const caveats = h.issue.mock.calls[0][0].caveats;
@@ -485,6 +577,7 @@ describe("CapabilitiesPage", () => {
     await userEvent.click(issueButtons()[0]);
     const dialog = within(screen.getByRole("dialog"));
     await userEvent.type(dialogSubject(), "agent-x");
+    await chooseEveryObject();
     const copies = dialog.getByLabelText(/Max Biscuit copies/);
     await userEvent.click(
       copies.parentElement!.querySelector("button[aria-pressed]")!,
@@ -505,6 +598,7 @@ describe("CapabilitiesPage", () => {
     await userEvent.click(issueButtons()[0]);
     const dialog = within(screen.getByRole("dialog"));
     await userEvent.type(dialogSubject(), "agent-x");
+    await chooseEveryObject();
     await userEvent.click(
       dialog.getAllByRole("button", { name: /Unlimited/ })[0],
     );
@@ -529,6 +623,7 @@ describe("CapabilitiesPage", () => {
     await userEvent.click(issueButtons()[0]);
     const dialog = within(screen.getByRole("dialog"));
     await userEvent.type(dialogSubject(), "agent-x");
+    await chooseEveryObject();
     // The second Unlimited toggle is the budget's; the first is requests'.
     await userEvent.click(
       dialog.getAllByRole("button", { name: /Unlimited/ })[1],
@@ -571,10 +666,15 @@ describe("CapabilitiesPage", () => {
     render(<CapabilitiesPage />);
     await userEvent.click(issueButtons()[0]);
     await userEvent.type(dialogSubject(), "agent-x");
+    await chooseEveryObject();
     fireEvent.submit(screen.getByRole("dialog").querySelector("form")!);
 
     // One-shot token reveal panel (the JWT is shown in a readOnly textarea).
     expect(await screen.findByDisplayValue("cap-jwt-xyz")).toBeInTheDocument();
+    // A close before it is saved is refused aloud, at the box it waits for.
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByText(SAVE_FIRST)).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /saved/ })).toHaveFocus();
     // Success toast.
     expect(h.showNotification).toHaveBeenCalledWith(
       expect.objectContaining({ type: "success", title: "Capability issued" }),
@@ -604,6 +704,7 @@ describe("CapabilitiesPage", () => {
       render(<CapabilitiesPage />);
       await userEvent.click(issueButtons()[0]);
       await userEvent.type(dialogSubject(), "agent-y");
+      await chooseEveryObject();
       fireEvent.submit(screen.getByRole("dialog").querySelector("form")!);
       expect(
         await screen.findByDisplayValue("cap-jwt-xyz"),
@@ -624,7 +725,7 @@ describe("CapabilitiesPage", () => {
     await userEvent.click(
       await screen.findByLabelText("Actions for capability cap-1"),
     );
-    await userEvent.click(screen.getByText("View details"));
+    await userEvent.click(screen.getByText("Open capability"));
     expect(await screen.findByText("Capability details")).toBeInTheDocument();
   });
 
@@ -638,7 +739,7 @@ describe("CapabilitiesPage", () => {
     expect(await screen.findByText("Capability details")).toBeInTheDocument();
     expect(window.location.search).toBe("?id=cap-1");
     // Revoke from the panel asks for the same confirmation as the menu's.
-    await userEvent.click(screen.getByRole("button", { name: "Revoke" }));
+    await userEvent.click(screen.getByRole("button", { name: "Revoke…" }));
     expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
     window.history.replaceState(null, "", "/");
   });
@@ -649,7 +750,7 @@ describe("CapabilitiesPage", () => {
     await userEvent.click(
       await screen.findByLabelText("Actions for capability cap-1"),
     );
-    await userEvent.click(screen.getByText("View details"));
+    await userEvent.click(screen.getByText("Open capability"));
     expect(window.location.search).toBe("?id=cap-1");
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(window.location.search).toBe(""));
@@ -699,7 +800,7 @@ describe("CapabilitiesPage", () => {
     await userEvent.click(
       await screen.findByLabelText("Actions for capability cap-1"),
     );
-    await userEvent.click(screen.getByText("Revoke"));
+    await userEvent.click(screen.getByText("Revoke…"));
     await typeToConfirm("revoke");
     await userEvent.click(screen.getByRole("button", { name: "Revoke" }));
     await waitFor(() =>
@@ -718,7 +819,7 @@ describe("CapabilitiesPage failed list", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       /Capabilities could not be loaded/,
     );
-    expect(screen.queryByText(/No capabilities match/)).toBeNull();
+    expect(screen.queryByText(/No active capabilities/)).toBeNull();
   });
 });
 
@@ -731,7 +832,7 @@ describe("CapabilitiesPage table layout", () => {
 
   it("spans every column with the placeholder row", async () => {
     render(<CapabilitiesPage />);
-    const cell = (await screen.findByText(/No capabilities match/)).closest(
+    const cell = (await screen.findByText(/No active capabilities/)).closest(
       "td",
     )!;
     expect(cell.colSpan).toBe(headers().length);

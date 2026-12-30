@@ -5,7 +5,9 @@
  */
 
 import { SECTION } from "@/lib/navigation/sections";
+import { facetChoice } from "@/lib/table/facets";
 import { FLAG_ON, PAGE_TABLE, tableParam } from "@/lib/table/urlState";
+import { TENANT_LIMIT_LEVEL, TENANT_LIMITS_FACET } from "@/lib/tenant/limits";
 
 const enc = encodeURIComponent;
 
@@ -29,6 +31,17 @@ export function tenantHref(tenant: string): string {
   return `/tenants/${enc(tenant)}`;
 }
 
+/** The tenants list, narrowed to the tenants near, at or over a limit. */
+export function tenantsNearLimitsHref(): string {
+  const params = new URLSearchParams({
+    [TENANT_LIMITS_FACET]: facetChoice([
+      TENANT_LIMIT_LEVEL.over,
+      TENANT_LIMIT_LEVEL.near,
+    ]),
+  });
+  return `${SECTION.tenants}?${params}`;
+}
+
 /**
  * A capability on its tenant's capabilities page, its row opened: the page
  * reads the row a link points at from the table's own parameter.
@@ -43,6 +56,14 @@ export function capabilityHref(tenant: string, capabilityId: string): string {
 /** A collection's page in its tenant's workspace. */
 export function collectionHref(tenant: string, collection: string): string {
   return `${tenantHref(tenant)}/collections/${enc(collection)}`;
+}
+
+/** The id of the card on a bucket's page that says who may bind to it. */
+export const BUCKET_GRANTS_ANCHOR = "bucket-grants";
+
+/** Where a bucket is shared with another tenant: the grants on its page. */
+export function bucketGrantsHref(backend: string, bucket: string): string {
+  return `${bucketHref(backend, bucket)}#${BUCKET_GRANTS_ANCHOR}`;
 }
 
 /** The parts of a bucket resource name, "storageBackends/{b}/buckets/{id}". */
@@ -118,6 +139,11 @@ export function auditEntryHref(entryId: string): string {
 /** A tenant's event subscriptions. */
 export function eventSubscriptionsHref(tenant: string): string {
   return `${tenantHref(tenant)}/event-subscriptions`;
+}
+
+/** A tenant's quotas. */
+export function tenantQuotasHref(tenant: string): string {
+  return `${tenantHref(tenant)}/quotas`;
 }
 
 /** A tenant's M2M tokens. */

@@ -35,17 +35,31 @@ export function groupSiblings(
 ): TopologyGraph {
   let current = graph;
   for (;;) {
-    const next = foldOnce(current, above, expanded);
-    if (next === current) return current;
+    const { graph: next, opened } = foldOnce(current, above, expanded);
+    if (next === current) return withOpened(current, opened);
     current = next;
   }
+}
+
+type Opened = ReadonlyMap<string, NonNullable<TopologyNode["openedFrom"]>>;
+
+/** The graph with each member of an opened group naming the group. */
+function withOpened(graph: TopologyGraph, opened: Opened): TopologyGraph {
+  if (opened.size === 0) return graph;
+  return {
+    ...graph,
+    nodes: graph.nodes.map((n) => {
+      const openedFrom = opened.get(n.id);
+      return openedFrom ? { ...n, openedFrom } : n;
+    }),
+  };
 }
 
 function foldOnce(
   graph: TopologyGraph,
   above: number,
   expanded: ReadonlySet<string>,
-): TopologyGraph {
+): { graph: TopologyGraph; opened: Opened } {
   const parents = new Map<string, string[]>();
   for (const e of graph.edges) {
     const list = parents.get(e.to) ?? [];
@@ -64,22 +78,27 @@ function foldOnce(
   }
 
   const groupOf = new Map<string, TopologyNode>();
+  const opened = new Map<string, { id: string; label: string }>();
   for (const [key, members] of sets) {
     if (members.length <= above) continue;
     const id = GROUP_PREFIX + key;
-    if (expanded.has(id)) continue;
     const { kind } = members[0];
+    const label = `${members.length} ${KIND_NOUN[kind].many}`;
+    if (expanded.has(id)) {
+      for (const m of members) opened.set(m.id, { id, label });
+      continue;
+    }
     const group: TopologyNode = {
       id,
       kind,
-      label: `${members.length} ${KIND_NOUN[kind].many}`,
+      label,
       status: worstStatus(members.map((m) => m.status)),
       orphan: members.every((m) => m.orphan),
       members,
     };
     for (const m of members) groupOf.set(m.id, group);
   }
-  if (groupOf.size === 0) return graph;
+  if (groupOf.size === 0) return { graph, opened };
 
   const nodes: TopologyNode[] = [];
   const placed = new Set<string>();
@@ -100,5 +119,5 @@ function foldOnce(
     seen.add(key);
     edges.push({ from, to });
   }
-  return { nodes, edges, columns: graph.columns };
+  return { graph: { nodes, edges, columns: graph.columns }, opened };
 }

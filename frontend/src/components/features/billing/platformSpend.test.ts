@@ -3,7 +3,7 @@ import { create } from "@bufbuild/protobuf";
 
 import { TenantSpendSchema } from "@/gen/paladin/admin/v1/billing_service_pb";
 
-import { platformTotals, spendShare } from "./platformSpend";
+import { platformTotals, spendShare, spendCsv } from "./platformSpend";
 
 const spent = (currencyCode: string, units: bigint, charges: bigint) =>
   create(TenantSpendSchema, {
@@ -36,5 +36,16 @@ describe("platformTotals", () => {
     const totals = platformTotals([], "XXX");
     expect(totals.total).toMatchObject({ currencyCode: "XXX", units: 0n });
     expect(totals).toMatchObject({ charges: 0, tenants: 0, otherUnit: 0 });
+  });
+});
+
+describe("spendCsv", () => {
+  it("writes amounts a spreadsheet can add, and marks a cut list", async () => {
+    const file = await spendCsv([spent("USD", 6n, 3n)], true).build(
+      new AbortController().signal,
+    );
+    expect(file.truncated).toBe(true);
+    expect(file.rowCount).toBe(1);
+    expect(file.text).toContain('"USD","3"');
   });
 });

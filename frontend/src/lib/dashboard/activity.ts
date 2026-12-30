@@ -2,17 +2,20 @@
 // entry with what it acted on and how it ended. Pure.
 import { parseAuditError } from "@/components/features/audit/action";
 import type { AuditLogEntry } from "@/gen/paladin/admin/v1/types_pb";
-import { actorKind, plainAction } from "@/lib/history";
+import { actorKind, plainAction, SETTINGS_WRITE_ACTION } from "@/lib/history";
 import { isUuid } from "@/lib/resources/tenant-resolve";
 import { shortTenantId } from "@/lib/tenant/sessionTenantLabel";
 
-/**
- * Entries that record nothing happening: a restart that found the declared
- * backends already as declared. Left out on the server, so a page of entries
- * is a page of events.
- */
+/** A restart that found the declared backends already as declared. */
 const NOTHING_HAPPENED_ACTION = "iam.bootstrap_backend.noop";
-export const ACTIVITY_FILTER = `action != "${NOTHING_HAPPENED_ACTION}"`;
+/**
+ * Entries that are nobody's change to the platform: a restart that changed
+ * nothing, and a user's own settings, which the console saves as they browse.
+ * Left out on the server, so a page of entries is a page of events.
+ */
+export const ACTIVITY_FILTER = [NOTHING_HAPPENED_ACTION, SETTINGS_WRITE_ACTION]
+  .map((action) => `action != "${action}"`)
+  .join(" && ");
 
 /** How many rows the card shows. */
 export const ACTIVITY_SHOWN = 5;

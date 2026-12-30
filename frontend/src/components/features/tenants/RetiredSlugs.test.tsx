@@ -2,13 +2,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 
 import { formatDate } from "@/lib/format/locale";
-import { render, screen, typeToConfirm, waitFor } from "@/test/utils";
+import { DEFAULT_PAGE_SIZE } from "@/lib/table/paging";
+import {
+  fireEvent,
+  render,
+  screen,
+  typeToConfirm,
+  waitFor,
+} from "@/test/utils";
 
 const FORMER = "01a1e6cd-2efe-7a61-a78e-5ecad091c778";
 
 const h = vi.hoisted(() => ({
   slugs: [] as unknown[],
   enforced: true,
+  error: null as string | null,
+  refetch: vi.fn(),
   releaseSlug: vi.fn(),
   notify: vi.fn(),
 }));
@@ -18,7 +27,8 @@ vi.mock("@/hooks/useRetiredTenantSlugs", () => ({
     slugs: h.slugs,
     enforced: h.enforced,
     loading: false,
-    error: null,
+    error: h.error,
+    refetch: h.refetch,
     releaseSlug: h.releaseSlug,
   }),
 }));
@@ -42,6 +52,8 @@ describe("RetiredSlugs", () => {
   beforeEach(() => {
     h.slugs = [];
     h.enforced = true;
+    h.error = null;
+    h.refetch.mockReset();
     h.releaseSlug.mockReset().mockResolvedValue(undefined);
     h.notify.mockReset();
   });
@@ -92,7 +104,7 @@ describe("RetiredSlugs", () => {
     );
   });
 
-  it("reports a refused release", async () => {
+  it("keeps a refused release in the dialog", async () => {
     h.slugs = [retired("acme")];
     h.releaseSlug.mockRejectedValue(new Error("denied"));
     render(<RetiredSlugs />);
@@ -100,10 +112,47 @@ describe("RetiredSlugs", () => {
     const confirm = await screen.findByRole("button", { name: "Release slug" });
     await typeToConfirm("acme");
     confirm.click();
-    await waitFor(() =>
-      expect(h.notify).toHaveBeenCalledWith(
-        expect.objectContaining({ type: "error", message: "denied" }),
-      ),
+    expect(await screen.findByRole("alert")).toHaveTextContent("denied");
+    expect(screen.getByRole("textbox")).toHaveValue("acme");
+    expect(h.notify).not.toHaveBeenCalled();
+  });
+
+  it("names each copy button by its slug", () => {
+    h.slugs = [retired("acme")];
+    render(<RetiredSlugs />);
+    expect(
+      screen.getByRole("button", { name: "Copy slug acme" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Copy former tenant ID of acme" }),
+    ).toBeInTheDocument();
+  });
+
+  it("pages a long list and finds a slug past the first page", () => {
+    const page = Number(DEFAULT_PAGE_SIZE);
+    const many = page + 5;
+    h.slugs = Array.from({ length: many }, (_, i) => retired(`slug-${i}`));
+    render(<RetiredSlugs />);
+    expect(screen.getAllByRole("button", { name: /^Release / })).toHaveLength(
+      page,
     );
+    const last = `slug-${many - 1}`;
+    expect(screen.queryByText(last)).toBeNull();
+    fireEvent.change(
+      screen.getByRole("searchbox", { name: "Search retired slugs" }),
+      { target: { value: last } },
+    );
+    expect(screen.getByText(last)).toBeInTheDocument();
+    expect(screen.getByText(`1 of ${many}`)).toBeInTheDocument();
+  });
+
+  it("offers a retry when the slugs cannot be read", () => {
+    h.error = "unavailable";
+    render(<RetiredSlugs />);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /Retired slugs could not be loaded/,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /retry|try again/i }));
+    expect(h.refetch).toHaveBeenCalledOnce();
   });
 });

@@ -36,6 +36,8 @@ const ALLOWED: Record<string, string> = {
   // which is the truth, not a claim that there are none.
   "app/storage-backends/[backendId]/page.tsx::useTenants":
     "tenant names label bucket rows; a failed read falls back to the id",
+  "app/storage-backends/BackendStateConfirm.tsx::useTenants":
+    "tenant names label who is affected; a failed read falls back to the id",
   "app/tenants/[id]/buckets/page.tsx::useTenants":
     "tenant names label bucket rows; a failed read falls back to the id",
   "app/storage-backends/[backendId]/history/page.tsx::useBackends":

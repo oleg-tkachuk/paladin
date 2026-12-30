@@ -1,9 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { ClipboardDocumentListIcon } from "@heroicons/react/24/outline";
+import {
+  ClipboardDocumentListIcon,
+  FunnelIcon,
+} from "@heroicons/react/24/outline";
 
-import { ListBody } from "@/components/layout/templates/ListPage";
+import {
+  ListBody,
+  type ListError,
+} from "@/components/layout/templates/ListPage";
 import { openableRow } from "@/components/ui/RecordDialog";
 import { SortableHead } from "@/components/ui/SortHeader";
 import {
@@ -23,6 +29,7 @@ import type { AuditLogEntry } from "@/hooks/useAuditLogs";
 import type { SortState } from "@/hooks/useTableSort";
 import { AUDIT_ORDER, type AuditOrderField } from "@/lib/auditOrder";
 import { emptyReason } from "@/lib/emptyState";
+import { FOCUS_RING } from "@/lib/ui/states";
 import { T } from "@/lib/ui/typography";
 import { cn } from "@/lib/utils";
 
@@ -51,20 +58,29 @@ const DASH = <span className="text-muted-foreground">—</span>;
 export function AuditLogTable({
   entries,
   loading,
+  error = null,
   filtered,
+  onClearFilters,
   sort,
   onSort,
   onOpen,
+  onActor,
   rowProps,
 }: {
   entries: AuditLogEntry[];
   /** The first page is in flight and there is nothing to show yet. */
   loading: boolean;
+  /** The read that failed before it gave a row; a page may say it itself. */
+  error?: ListError | null;
   /** A filter is applied, so an empty table says so. */
   filtered: boolean;
+  /** Drops every filter; offered when they hid every entry. */
+  onClearFilters?: () => void;
   sort: SortState<AuditOrderField>;
   onSort: (column: AuditOrderField) => void;
   onOpen: (entryId: string) => void;
+  /** Narrows the log to a row's actor; omitted, the rows do not offer it. */
+  onActor?: (subject: string) => void;
   /** What marks an entry's row as the open one. */
   rowProps: (entryId: string) => Record<string, unknown>;
 }) {
@@ -108,14 +124,14 @@ export function AuditLogTable({
       <ListBody
         colSpan={COLUMNS}
         loading={loading && entries.length === 0}
-        // A failed read is the banner above the table.
-        error={null}
+        error={entries.length === 0 ? error : null}
         empty={
           entries.length === 0
             ? {
                 icon: ClipboardDocumentListIcon,
                 what: "audit entries",
                 reason: emptyReason({ filtered }),
+                onClearFilters,
               }
             : null
         }
@@ -153,17 +169,33 @@ export function AuditLogTable({
               </TableCell>
               <TableCell>
                 <div className="min-w-0 max-w-40 space-y-0.5 @4xl:max-w-56">
-                  <div className={cn(T.body, "truncate")}>
-                    {e.actorSubject ? (
-                      <ActorName
-                        subject={e.actorSubject}
-                        tenantId={e.actorTenantId}
-                      />
-                    ) : (
-                      <span className="italic text-muted-foreground">
-                        system
-                      </span>
-                    )}
+                  <div className={cn(T.body, "flex items-center gap-1")}>
+                    <span className="min-w-0 truncate">
+                      {e.actorSubject ? (
+                        <ActorName
+                          subject={e.actorSubject}
+                          tenantId={e.actorTenantId}
+                        />
+                      ) : (
+                        <span className="italic text-muted-foreground">
+                          system
+                        </span>
+                      )}
+                    </span>
+                    {onActor && e.actorSubject ? (
+                      <button
+                        type="button"
+                        aria-label="Filter by this actor"
+                        title="Filter by this actor"
+                        onClick={() => onActor(e.actorSubject)}
+                        className={cn(
+                          FOCUS_RING,
+                          "grid size-6 shrink-0 place-items-center rounded text-muted-foreground hover:text-foreground pointer-coarse:size-11",
+                        )}
+                      >
+                        <FunnelIcon aria-hidden className="size-3.5" />
+                      </button>
+                    ) : null}
                   </div>
                   {e.actorAudience && (
                     <div className={cn(T.hint, "truncate")}>
@@ -180,13 +212,12 @@ export function AuditLogTable({
               </TableCell>
               {/* The one column that gives: it takes what the others leave and
                   truncates there, so no width overflows the card. */}
-              {/* On a phone's card the row has room again, so it shows there
-                  in full width rather than as the column that gives. */}
+              {/* On a phone's card it is cut at the card's width, as every
+                  value there is (STACKED_CLASS). */}
               <TableCell
                 className={cn(
                   "hidden w-full max-w-0 @2xl:table-cell",
                   SHOWN_IN_CARD,
-                  "@max-md:max-w-none",
                 )}
               >
                 {e.resourceName ? (

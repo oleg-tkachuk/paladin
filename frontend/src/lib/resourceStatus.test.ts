@@ -35,7 +35,10 @@ describe("quotaStanding", () => {
     create(QuotaSchema, { ...caps, usage: usage as never });
 
   it("limits nothing without a quota or a cap", () => {
-    expect(quotaStanding(null).value).toBe("Unlimited");
+    expect(quotaStanding(null)).toMatchObject({
+      value: "Unlimited",
+      tone: "neutral",
+    });
     expect(quotaStanding(quota({}, { totalBytes: 5n })).value).toBe(
       "Unlimited",
     );
@@ -87,19 +90,25 @@ describe("budgetStanding", () => {
     });
   });
 
-  it("is over its cap past it, near past 80% and within below", () => {
+  // The marks the tenants list counts by (lib/tenant/limits), at their edges.
+  it("reaches its cap at it, nears it from 80% and is within below", () => {
     expect(budgetStanding(budget(120n, 100n))).toMatchObject({
       tone: "danger",
       overCap: true,
       pct: 100,
     });
-    expect(budgetStanding(budget(90n, 100n)).value).toBe("Near cap");
-    expect(budgetStanding(budget(10n, 100n)).value).toBe("Within cap");
+    expect(budgetStanding(budget(100n, 100n))).toMatchObject({
+      value: "Cap reached",
+      overCap: true,
+    });
+    expect(budgetStanding(budget(80n, 100n)).value).toBe("Near cap");
+    expect(budgetStanding(budget(79n, 100n)).value).toBe("Within cap");
   });
 
   it("shows the spend of an uncapped budget as it is", () => {
     expect(budgetStanding(budget(10n))).toMatchObject({
       value: "Unlimited",
+      tone: "neutral",
       capped: false,
     });
   });

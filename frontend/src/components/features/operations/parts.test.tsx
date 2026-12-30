@@ -172,14 +172,8 @@ describe("RetryFailedButton", () => {
     render(<RetryFailedButton op={partial("BatchRestoreObjects")} />);
     await userEvent.click(screen.getByRole("button", { name: /Retry failed/ }));
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
-    await waitFor(() =>
-      expect(h.notify).toHaveBeenCalledWith(
-        expect.objectContaining({
-          type: "error",
-          title: "Retry failed to start",
-        }),
-      ),
-    );
+    // In the dialog that asked, which stays open.
+    expect(await screen.findByRole("alert")).toHaveTextContent("unavailable");
   });
 
   it("copies again to the destination and key prefix the copy named", async () => {

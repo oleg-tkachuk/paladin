@@ -75,6 +75,25 @@ export function fillSeries(
   );
 }
 
+// The fewest and most decimals an axis writes: cents, and Money's nanos.
+const MIN_AXIS_DIGITS = 2;
+const MAX_AXIS_DIGITS = 9;
+// How far from whole a tick may be and still be whole, in floating point.
+const WHOLE_TOLERANCE = 1e-6;
+
+/**
+ * The decimals an axis whose ticks stand `step` apart has to write for no
+ * label to be rounded away from its line: 0.025 needs three.
+ */
+export function axisDigits(step: number): number {
+  for (let d = MIN_AXIS_DIGITS; d < MAX_AXIS_DIGITS; d++) {
+    const scaled = step * 10 ** d;
+    if (scaled >= 1 && Math.abs(scaled - Math.round(scaled)) < WHOLE_TOLERANCE)
+      return d;
+  }
+  return MAX_AXIS_DIGITS;
+}
+
 /** A tick for a value axis: max rounded up to 1, 2 or 5 × a power of ten. */
 export function niceMax(max: number): number {
   if (!(max > 0)) return 1;

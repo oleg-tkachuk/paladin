@@ -3,6 +3,7 @@ import {
   ArrowPathIcon,
   CheckCircleIcon,
   ExclamationTriangleIcon,
+  MinusCircleIcon,
   PauseCircleIcon,
   QuestionMarkCircleIcon,
   XCircleIcon,
@@ -24,6 +25,8 @@ export const StatusTone = {
   Danger: "danger",
   /** Paused on purpose: maintenance, disabled, frozen. Not a fault. */
   Suspended: "suspended",
+  /** A plain fact, neither good nor bad: no limit is set. */
+  Neutral: "neutral",
   /** Nobody has said: unreachable, not yet reported. */
   Unknown: "unknown",
 } as const;
@@ -55,6 +58,11 @@ export const STATUS_TONE: Record<
     fill: "bg-suspended",
     icon: PauseCircleIcon,
   },
+  neutral: {
+    ink: "text-muted-foreground",
+    fill: "bg-muted-foreground",
+    icon: MinusCircleIcon,
+  },
   unknown: {
     ink: "text-unknown",
     fill: "bg-unknown",
@@ -70,6 +78,7 @@ export const STATUS_ORDER: readonly StatusTone[] = [
   StatusTone.Suspended,
   StatusTone.Unknown,
   StatusTone.Success,
+  StatusTone.Neutral,
 ];
 
 /**
@@ -84,12 +93,19 @@ export const TALLY_ORDER: readonly StatusTone[] = [
 /** The badge variant that carries a tone. */
 export const STATUS_BADGE: Record<
   StatusTone,
-  "success" | "progress" | "warning" | "destructive" | "suspended" | "unknown"
+  | "success"
+  | "progress"
+  | "warning"
+  | "destructive"
+  | "suspended"
+  | "secondary"
+  | "unknown"
 > = {
   success: "success",
   progress: "progress",
   warning: "warning",
   danger: "destructive",
   suspended: "suspended",
+  neutral: "secondary",
   unknown: "unknown",
 };

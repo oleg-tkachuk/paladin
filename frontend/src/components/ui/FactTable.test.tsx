@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { render, screen, within } from "@/test/utils";
 
+import { STATUS_TONE, StatusTone } from "@/lib/ui/status";
+
 import { FactTable, NO_FACT } from "./FactTable";
 
 const matrix = {
@@ -35,6 +37,23 @@ describe("FactTable", () => {
     const missing = within(row).getAllByRole("cell")[2];
     expect(missing).toHaveTextContent(NO_FACT);
     expect(missing).toHaveClass("text-muted-foreground");
+  });
+
+  it("tones the first fact of a row that wants a look", () => {
+    render(
+      <FactTable
+        matrix={{
+          columns: ["outcome", "took"],
+          rows: [
+            { label: "a", cells: ["failed", "1ms"], tone: StatusTone.Danger },
+            { label: "b", cells: ["ok", "1ms"] },
+          ],
+        }}
+      />,
+    );
+    const ink = STATUS_TONE[StatusTone.Danger].ink;
+    expect(screen.getByText("failed")).toHaveClass(ink);
+    expect(screen.getByText("ok")).not.toHaveClass(ink);
   });
 
   it("never wraps a cell, and scrolls rather than breaking a row", () => {

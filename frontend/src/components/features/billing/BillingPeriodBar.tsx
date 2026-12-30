@@ -1,11 +1,10 @@
 "use client";
 
 import { Input } from "@/components/ui/input";
-import { formatDate } from "@/lib/format/locale";
 import { T } from "@/lib/ui/typography";
 import { cn } from "@/lib/utils";
 
-import { PRESETS } from "./period";
+import { PRESETS, periodCaption } from "./period";
 import { Segmented } from "@/components/ui/Segmented";
 import type { BillingPeriodState } from "./useBillingPeriod";
 
@@ -21,7 +20,7 @@ export function BillingPeriodBar({ state }: { state: BillingPeriodState }) {
         onChange={state.setPreset}
       />
       {choice.preset === "custom" ? (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Input
             type="date"
             value={choice.from}
@@ -41,7 +40,7 @@ export function BillingPeriodBar({ state }: { state: BillingPeriodState }) {
       ) : null}
       <p className={cn(T.helper, !period && "text-destructive")}>
         {period
-          ? `${formatDate(period.start)} – ${formatDate(period.end)}`
+          ? periodCaption(choice.preset, period)
           : "error" in resolved
             ? resolved.error
             : null}

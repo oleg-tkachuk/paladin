@@ -42,7 +42,7 @@ import { useAuth } from "@/context/AuthContext";
 import { routeNeedsAdminPlane } from "@/lib/adminPlaneRoutes";
 import { ACCOUNT_ICONS } from "@/components/layout/accountIcons";
 import { ACCOUNT_PAGES } from "@/lib/navigation/account";
-import { SECTION } from "@/lib/navigation/sections";
+import { PAGE_NAME, SECTION } from "@/lib/navigation/sections";
 import { chordFor, tenantBasePath } from "@/lib/navShortcuts";
 import { ACTIVE_ON_POPOVER, ACTIVE_SURFACE } from "@/lib/ui/states";
 import { cn } from "@/lib/utils";
@@ -266,7 +266,7 @@ export function CommandPalette() {
         {
           id: "nav-stats",
           type: "nav",
-          title: "Platform Stats",
+          title: PAGE_NAME.stats,
           subtitle: "Tenant / storage / object census across the fleet",
           icon: ChartBarIcon,
           href: "/stats",
@@ -284,7 +284,7 @@ export function CommandPalette() {
         {
           id: "nav-health",
           type: "nav",
-          title: "Health Check",
+          title: PAGE_NAME.health,
           subtitle: "Monitor infrastructure status",
           icon: HeartIcon,
           href: "/health",
@@ -293,7 +293,7 @@ export function CommandPalette() {
         {
           id: "nav-config",
           type: "nav",
-          title: "Configuration",
+          title: PAGE_NAME.config,
           subtitle: "View environment and API settings",
           icon: Cog6ToothIcon,
           href: "/config",

@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 
 import { Input } from "./input";
 import { FormDialog, FormDisclosure, FormField } from "./form-dialog";
+import { LimitInput } from "./LimitInput";
 
 function dialog(props: Partial<React.ComponentProps<typeof FormDialog>> = {}) {
   const onSubmit = vi.fn();
@@ -82,5 +83,62 @@ describe("FormDisclosure", () => {
     expect(screen.queryByText("secret field")).toBeNull();
     fireEvent.click(toggle);
     expect(screen.getByText("secret field")).toBeInTheDocument();
+  });
+});
+
+describe("leaving a form with something in it", () => {
+  const type = () =>
+    fireEvent.change(screen.getByLabelText(/Name/), {
+      target: { value: "half" },
+    });
+  const escape = () =>
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+
+  it("asks before Escape loses what was entered", () => {
+    const onOpenChange = vi.fn();
+    dialog({ onOpenChange });
+    type();
+    escape();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    escape();
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("counts a toggle that raises no change event", () => {
+    const onOpenChange = vi.fn();
+    render(
+      <FormDialog
+        open
+        onOpenChange={onOpenChange}
+        title="Limits"
+        onSubmit={vi.fn()}
+        submitLabel="Save"
+      >
+        <LimitInput
+          id="limit"
+          value=""
+          onChange={vi.fn()}
+          unlimited
+          onUnlimitedChange={vi.fn()}
+        />
+      </FormDialog>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Unlimited" }));
+    escape();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(/Discard/);
+  });
+
+  it("closes an untouched form, and one that Cancel leaves, at once", () => {
+    const onOpenChange = vi.fn();
+    dialog({ onOpenChange });
+    escape();
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    type();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onOpenChange).toHaveBeenCalledTimes(2);
   });
 });

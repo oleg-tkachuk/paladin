@@ -28,7 +28,9 @@
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
+  /* The outline a field is found by, 3:1 on every surface; its fill. */
   --color-input: var(--input);
+  --color-field: var(--field);
   --color-ring: var(--ring);
   --color-success: var(--success);
   --color-warning: var(--warning);
@@ -137,7 +139,8 @@
   --suspended: oklch(0.49 0.11 295);
   --unknown: oklch(0.48 0.018 240);
   --border: oklch(0.86 0.014 220);
-  --input: oklch(0.83 0.016 220);
+  --input: oklch(0.615 0.016 220);
+  --field: oklch(0.83 0.016 220);
   --ring: oklch(0.47 0.082 200);
   /* The dark palette's ramp, a step deeper to hold on white. */
   --chart-1: oklch(0.58 0.095 200);
@@ -205,7 +208,8 @@
   --unknown: oklch(0.72 0.012 240);
 
   --border: oklch(1 0 0 / 13%);
-  --input: oklch(1 0 0 / 14%);
+  --input: oklch(0.552 0.011 231);
+  --field: oklch(1 0 0 / 14%);
   --ring: oklch(0.74 0.1 194 / 55%);
 
   /* Harmonised chart ramp: teal → green → amber → soft indigo → muted magenta. */
@@ -273,7 +277,8 @@
   --unknown: #b0a7b4;
 
   --border: #434259;
-  --input: #45455c;
+  --input: oklch(0.6 0.039 285);
+  --field: #45455c;
   --ring: #f49851;
 
   --chart-1: #f49851;
@@ -335,7 +340,8 @@
   --unknown: #a0a8b4;
 
   --border: #333c4a;
-  --input: #36404f;
+  --input: oklch(0.564 0.029 258);
+  --field: #36404f;
   --ring: #5b9dff;
 
   --chart-1: #5b9dff;
@@ -399,7 +405,8 @@
   --unknown: #a3a3aa;
 
   --border: #36363b;
-  --input: #3a3a40;
+  --input: oklch(0.546 0.01 286);
+  --field: #3a3a40;
   --ring: #c9b48a;
 
   --chart-1: #c9b48a;
@@ -462,7 +469,8 @@
   --unknown: #a99da3;
 
   --border: #3b2f35;
-  --input: #3f3339;
+  --input: oklch(0.546 0.02 347);
+  --field: #3f3339;
   --ring: #e9b949;
 
   --chart-1: #e9b949;
@@ -614,7 +622,8 @@
     transition: none !important;
   }
   .animate-in,
-  .animate-out {
+  .animate-out,
+  .animate-pulse {
     animation: none !important;
   }
 }

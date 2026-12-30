@@ -58,7 +58,12 @@ export function detailLines(details: readonly Detail[]): DetailLine[] {
  */
 export type FactMatrix = {
   columns: string[];
-  rows: { label: string; cells: (string | undefined)[] }[];
+  rows: {
+    label: string;
+    cells: (string | undefined)[];
+    /** Set on a row that wants a look; its first cell wears it. */
+    tone?: StatusTone;
+  }[];
 };
 
 /** The fewest groups worth a table rather than a line each. */
@@ -90,6 +95,49 @@ export function detailMatrix(details: readonly Detail[]): FactMatrix | null {
       label: l.label,
       cells: columns.map((c) => l.facts.find((f) => f.name === c)?.value),
     })),
+  };
+}
+
+// How the worker words a job's facts (backend/internal/worker/ticklog.go).
+const OUTCOME = "outcome";
+const FAILED_PREFIX = "failed";
+const OVERDUE_LINE = /^(.+?) has not run for over /gm;
+const OVERDUE = "overdue";
+
+/**
+ * A jobs table with the trouble first: each job's outcome beside its name,
+ * and the jobs that failed or, as the check's message names them, are
+ * overdue ahead of the ones that are not. Any other table is left as it is.
+ */
+export function troubleFirst(
+  matrix: FactMatrix,
+  message: string | undefined,
+): FactMatrix {
+  const at = matrix.columns.indexOf(OUTCOME);
+  if (at === -1) return matrix;
+  const lead = <X>(xs: readonly X[]) => [
+    xs[at],
+    ...xs.slice(0, at),
+    ...xs.slice(at + 1),
+  ];
+  const overdue = new Set(
+    [...(message ?? "").matchAll(OVERDUE_LINE)].map((m) => m[1]),
+  );
+  const rows = matrix.rows.map((r) => {
+    const [outcome, ...rest] = lead(r.cells);
+    if (overdue.has(r.label)) {
+      const last = outcome ? `${OVERDUE}, last ${outcome}` : OVERDUE;
+      return { ...r, cells: [last, ...rest], tone: StatusTone.Danger };
+    }
+    return {
+      ...r,
+      cells: [outcome, ...rest],
+      tone: outcome?.startsWith(FAILED_PREFIX) ? StatusTone.Danger : undefined,
+    };
+  });
+  return {
+    columns: lead(matrix.columns),
+    rows: [...rows.filter((r) => r.tone), ...rows.filter((r) => !r.tone)],
   };
 }
 

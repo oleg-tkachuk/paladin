@@ -45,29 +45,20 @@ export function UndoTrashProvider({ children }: { children: React.ReactNode }) {
     [showNotification],
   );
 
-  const restore = async () => {
+  // A refusal is thrown on, for the dialog to show.
+  const restore = useCallback(async () => {
     if (!pending) return;
-    const object = pending;
-    setPending(null);
-    try {
-      await objectClient.restoreObject({
-        name: object.name,
-        resourceVersion: object.resourceVersion,
-      });
-      bumpRefresh("objects");
-      showNotification({
-        type: "success",
-        title: "Restored",
-        message: `${object.key} is back.`,
-      });
-    } catch (err) {
-      showNotification({
-        type: "error",
-        title: "Restore failed",
-        message: (err as Error).message,
-      });
-    }
-  };
+    await objectClient.restoreObject({
+      name: pending.name,
+      resourceVersion: pending.resourceVersion,
+    });
+    bumpRefresh("objects");
+    showNotification({
+      type: "success",
+      title: "Restored",
+      message: `${pending.key} is back.`,
+    });
+  }, [bumpRefresh, pending, showNotification]);
 
   const undoConfirm = (
     <ConfirmModal

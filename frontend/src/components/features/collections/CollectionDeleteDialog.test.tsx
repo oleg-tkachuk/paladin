@@ -1,19 +1,45 @@
-import { describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
-import { typeToConfirm } from "@/test/utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { create } from "@bufbuild/protobuf";
+import { render, screen, typeToConfirm, waitFor } from "@/test/utils";
 import userEvent from "@testing-library/user-event";
 
 import type { Collection } from "@/gen/paladin/admin/v1/types_pb";
+import { ErrorInfoSchema } from "@/gen/google/rpc/error_details_pb";
+import { PALADIN_ERROR_DOMAIN } from "@/hooks/errorContract";
+
+const h = vi.hoisted(() => ({ listObjects: vi.fn() }));
+vi.mock("@/lib/connect/client", () => ({
+  objectClient: { listObjects: h.listObjects },
+}));
+
 import { CollectionDeleteDialog } from "./CollectionDeleteDialog";
 
+/** A first page's counts by state, as ListObjects gives them. */
+const counts = (states: Record<string, bigint>) => ({
+  objects: [],
+  facetCounts: Object.entries(states).map(([value, count]) => ({
+    facet: "state",
+    value,
+    count,
+  })),
+});
+
+beforeEach(() => {
+  h.listObjects.mockReset().mockResolvedValue(counts({}));
+});
+
 const COLLECTION = {
+  tenantId: "t-1",
   collection: "invoices",
   resourceVersion: "4",
 } as Collection;
 
-function dialog(target: Collection | null = COLLECTION) {
+function dialog(
+  target: Collection | null = COLLECTION,
+  onConfirm = vi.fn().mockResolvedValue(undefined),
+) {
   const onClose = vi.fn();
-  const onConfirm = vi.fn().mockResolvedValue(undefined);
   render(
     <CollectionDeleteDialog
       target={target}
@@ -59,5 +85,74 @@ describe("CollectionDeleteDialog", () => {
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onClose).toHaveBeenCalledOnce();
     expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("says what holds the collection and leads to its trash, asking no name", async () => {
+    h.listObjects.mockResolvedValue(
+      counts({ OBJECT_STATE_AVAILABLE: 2n, OBJECT_STATE_DELETED: 1n }),
+    );
+    dialog();
+    expect(
+      await screen.findByText("This collection cannot be deleted yet"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(
+      "It holds 2 objects and 1 object in its trash.",
+    );
+    expect(h.listObjects.mock.calls[0][0]).toMatchObject({
+      parent: "tenants/t-1/collections/invoices",
+      countFacets: true,
+    });
+    expect(
+      screen.getByRole("button", { name: "Delete collection" }),
+    ).toBeDisabled();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Open its trash" }),
+    ).toHaveAttribute("href", "/tenants/t-1/collections/invoices/trash");
+  });
+
+  // Objects without counts are a policy hiding them, not an empty collection.
+  it.each([
+    ["a failed read", () => h.listObjects.mockRejectedValue(new Error("no"))],
+    [
+      "a read without counts",
+      () => h.listObjects.mockResolvedValue({ objects: [{}], facetCounts: [] }),
+    ],
+  ])("says the count is unknown after %s", async (_, answer) => {
+    answer();
+    dialog();
+    expect(await screen.findByText(/could not be counted/)).toBeInTheDocument();
+    await typeToConfirm("invoices");
+    expect(
+      screen.getByRole("button", { name: "Delete collection" }),
+    ).toBeEnabled();
+  });
+
+  it("keeps a refusal in the dialog and offers the trash that holds it", async () => {
+    const refused = new ConnectError(
+      "collection still holds 1 object in its trash",
+      Code.FailedPrecondition,
+      undefined,
+      [
+        {
+          desc: ErrorInfoSchema,
+          value: create(ErrorInfoSchema, {
+            domain: PALADIN_ERROR_DOMAIN,
+            reason: "ERROR_REASON_COLLECTION_NOT_EMPTY",
+            metadata: { live_objects: "0", trashed_objects: "1" },
+          }),
+        },
+      ],
+    );
+    const { onClose } = dialog(COLLECTION, vi.fn().mockRejectedValue(refused));
+    await typeToConfirm("invoices");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Delete collection" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /1 object in its trash/,
+    );
+    expect(screen.getByRole("link", { name: "Open its trash" })).toBeVisible();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

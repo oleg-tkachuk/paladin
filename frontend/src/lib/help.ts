@@ -48,6 +48,36 @@ export const HELP = {
     doc: "adr/0010-capability-as-establishing-credential.md",
     docLabel: "ADR-0010",
   },
+  principal: {
+    term: "Principal",
+    text: "Who a request acts as: a person, an agent or a service. A capability names its principal, and that name is what the audit log and the policies see. It can also act for a user, whose OAuth grant it was exchanged under.",
+    doc: "adr/0012-machine-principals-may-delete-their-own-objects.md",
+    docLabel: "ADR-0012",
+  },
+  caveat: {
+    term: "Caveat",
+    text: "A limit written into a capability: the operations, objects and addresses it is good for, how many requests it may make and what it may spend. Every call is checked against all of them, and whoever holds it can add more but never remove one.",
+    doc: "adr/0010-capability-as-establishing-credential.md",
+    docLabel: "ADR-0010",
+  },
+  plane: {
+    term: "Plane",
+    text: "One of the parts Paladin's API is split into: data for objects, admin for tenants, buckets and capabilities, iam for users and sign-in, and mcp for agents' tools. A token names the planes it works on; the others refuse it.",
+    doc: "adr/0036-the-mcp-server-is-its-own-audience.md",
+    docLabel: "ADR-0036",
+  },
+  grant: {
+    term: "Grant",
+    text: "The access a user gave an application when they let it in through OAuth, with the scopes they agreed to. The application exchanges it for short-lived capabilities; revoking the grant stops those too.",
+    doc: "adr/0035-an-oauth-grant-is-bound-and-its-scopes-enforced.md",
+    docLabel: "ADR-0035",
+  },
+  charge: {
+    term: "Charge",
+    text: "What one use of a capability cost, at the price set for its operation. It counts against the capability's budget and its tenant's. A platform with no currency of its own counts in units, a number with no money behind it.",
+    doc: "runbooks/capability-charges-refused.md",
+    docLabel: "how a charge is refused",
+  },
   tenantTrash: {
     term: "Tenant trash",
     text: "A deleted tenant waits here and can be restored until it is purged. Its retention only marks it past retention; nothing purges a tenant on its own.",
@@ -72,11 +102,29 @@ export const HELP = {
     doc: "adr/0003-transactional-outbox.md",
     docLabel: "ADR-0003",
   },
+  backendState: {
+    term: "Backend state",
+    text: "Enabled serves reads and writes. Draining serves reads and refuses uploads, copies and permanent deletes. Disabled refuses both. Maintenance is a mark for operators beside the state, and blocks nothing.",
+    doc: "adr/0015-per-tenant-bucket-layout.md",
+    docLabel: "ADR-0015",
+  },
   storageFeatures: {
     term: "S3 features",
     text: "Test connectivity probes the backend for each S3 feature Paladin uses. A required feature it lacks makes the backend incompatible; an optional one turns off what it enables.",
     doc: "adr/0026-storage-backend-features-are-probed.md",
     docLabel: "ADR-0026",
+  },
+  defaultBinding: {
+    term: "Default binding",
+    text: "The bucket a tenant's new collections are stored in when none is named. A tenant without one has a collection refused unless it names a backend and a bucket. Set it on the tenant's page.",
+    doc: "adr/0015-per-tenant-bucket-layout.md",
+    docLabel: "ADR-0015",
+  },
+  unboundCollection: {
+    term: "Unbound collection",
+    text: "A collection that names a storage backend and no bucket on it, so there is nowhere to store its objects. Bind it to a bucket its tenant owns or was granted.",
+    doc: "adr/0032-every-bucket-has-a-tenant-owner.md",
+    docLabel: "ADR-0032",
   },
 } as const satisfies Record<string, HelpEntry>;
 

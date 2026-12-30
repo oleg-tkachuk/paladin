@@ -8,15 +8,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { useTenantOptional } from "@/app/tenants/[id]/tenant-context";
+
 import { scopeFor } from "@/lib/navigation/sections";
 import {
   TENANT_TAB_GROUPS,
   tenantPageHref,
   tenantTabState,
 } from "@/lib/navigation/tenantTabs";
+import { useCurrentInView } from "@/hooks/useCurrentInView";
 import { cn } from "@/lib/utils";
 
-const TAB_CLASS = "shrink-0 px-3 py-2 text-sm font-medium transition-colors";
+const TAB_CLASS =
+  "inline-flex shrink-0 items-center px-3 py-2 text-sm pointer-coarse:min-h-11 font-medium transition-colors";
 
 export function TenantTabs({ tenantId }: { tenantId: string }) {
   const pathname = usePathname();
@@ -26,10 +30,18 @@ export function TenantTabs({ tenantId }: { tenantId: string }) {
     scope.kind === "tenant" ? scope.tab : "",
   );
 
+  const groups = useCurrentInView<HTMLDivElement>(group.label);
+  const pages = useCurrentInView<HTMLDivElement>(page.slug);
+  // The sidebar has links of the same names that lead to every tenant's.
+  const tenant = useTenantOptional();
+  const name = tenant?.displayName || tenant?.slug || tenantId;
+  const whose = <span className="sr-only">of {name}</span>;
+
   return (
     <div className="space-y-1">
       <div
-        className="flex w-full items-center gap-0.5 overflow-x-auto border-b border-border/60"
+        ref={groups}
+        className="relative flex w-full items-center gap-0.5 overflow-x-auto border-b border-border/60"
         role="tablist"
         aria-label="Workspace"
       >
@@ -49,14 +61,15 @@ export function TenantTabs({ tenantId }: { tenantId: string }) {
                   : "border-transparent text-muted-foreground hover:text-foreground hover:border-border",
               )}
             >
-              {g.label}
+              {g.label} {whose}
             </Link>
           );
         })}
       </div>
       {group.pages.length > 1 && (
         <div
-          className="flex w-full items-center gap-1 overflow-x-auto"
+          ref={pages}
+          className="relative flex w-full items-center gap-1 overflow-x-auto"
           role="tablist"
           aria-label={group.label}
         >
@@ -69,13 +82,13 @@ export function TenantTabs({ tenantId }: { tenantId: string }) {
                 role="tab"
                 aria-selected={active}
                 className={cn(
-                  "shrink-0 rounded-md px-2.5 py-1 text-sm transition-colors",
+                  "inline-flex shrink-0 items-center rounded-md px-2.5 py-1 text-sm pointer-coarse:min-h-11 transition-colors",
                   active
                     ? "bg-muted text-foreground"
                     : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
                 )}
               >
-                {p.label}
+                {p.label} {whose}
               </Link>
             );
           })}

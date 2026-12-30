@@ -8,7 +8,6 @@ import { IntentTableRow } from "@/components/ui/IntentTableRow";
 import { collectionDetailQuery } from "@/lib/queries/details";
 import { ListBody, ListPage } from "@/components/layout/templates/ListPage";
 import { emptyReason } from "@/lib/emptyState";
-import { useRouter } from "next/navigation";
 
 // /tenants/<id>/collections — tenant-scoped Collection list.
 //
@@ -34,7 +33,6 @@ import {
 
 import { useCollections } from "@/hooks/useCollections";
 import { useBackends } from "@/hooks/useBackends";
-import { collectionDeleteFailure } from "@/lib/collectionDeleteFailure";
 import { useNotification } from "@/components/ui/Notification";
 import { TableToolbar } from "@/components/ui/TableToolbar";
 import { useTableFacets } from "@/hooks/useTableFacets";
@@ -101,7 +99,6 @@ export default function TenantCollectionsPage() {
     refetch: refetchBackends,
   } = useBackends();
   const { showNotification } = useNotification();
-  const router = useRouter();
 
   // Only backends that can actually receive a Collection. A disabled one
   // cannot, and a drained (read-only) one cannot either — offering them puts
@@ -157,9 +154,9 @@ export default function TenantCollectionsPage() {
     collections: list,
     loading,
     error: listError,
+    failure,
     refetch: refetchList,
   } = useCollections({ filter: celFilter });
-  const fetchList = (_filter?: string) => refetchList();
 
   // ── create dialog
   const [createOpen, setCreateOpen] = useState(false);
@@ -195,30 +192,18 @@ export default function TenantCollectionsPage() {
     [facets.rows, sort],
   );
 
+  // The version last read guards the delete: a rename since is a conflict, not
+  // a silent delete. A refusal is thrown on, for the dialog to show.
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    try {
-      // OCC guard: DeleteCollection requires the version we last read, so a
-      // concurrent rename/update turns this into a 409 instead of a silent
-      // delete of something the user never saw.
-      await deleteCollection(
-        deleteTarget.collection,
-        deleteTarget.resourceVersion,
-      );
-      showNotification({
-        type: "success",
-        title: "Collection deleted",
-        message: deleteTarget.collection,
-      });
-      setDeleteTarget(null);
-      void fetchList(search);
-    } catch (err) {
-      // The server's reason: a collection that still holds objects is one,
-      // a stale version another. When the trash holds it, the notice opens it.
-      showNotification(
-        collectionDeleteFailure(err, deleteTarget, (href) => router.push(href)),
-      );
-    }
+    const { collection, resourceVersion } = deleteTarget;
+    await deleteCollection(collection, resourceVersion);
+    showNotification({
+      type: "success",
+      title: "Collection deleted",
+      message: collection,
+    });
+    void refetchList();
   };
 
   const detailHref = (collection: string) =>
@@ -262,7 +247,7 @@ export default function TenantCollectionsPage() {
             actions={
               <>
                 <RefreshButton
-                  onClick={() => void fetchList(search)}
+                  onClick={() => void refetchList()}
                   busy={loading}
                 />
               </>
@@ -308,6 +293,7 @@ export default function TenantCollectionsPage() {
                 ? {
                     what: "Collections",
                     reason: listError,
+                    error: failure,
                     onRetry: refetchList,
                   }
                 : null
@@ -394,7 +380,7 @@ export default function TenantCollectionsPage() {
         backendsFailed={failedRead(backendsError, refetchBackends)}
         bucketsHref={`/tenants/${tenant.slug}/buckets`}
         createCollection={createCollection}
-        onCreated={() => void fetchList(search)}
+        onCreated={() => void refetchList()}
       />
 
       <CollectionDeleteDialog

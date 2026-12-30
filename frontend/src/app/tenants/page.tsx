@@ -14,7 +14,7 @@ import { useTableQuery } from "@/hooks/useTableUrl";
 import { useTableFacets } from "@/hooks/useTableFacets";
 import { useTablePage } from "@/hooks/useTablePage";
 import { TablePagination } from "@/components/ui/TablePagination";
-import type { Facet } from "@/lib/table/facets";
+import { chosen, filterByFacets } from "@/lib/table/facets";
 import { PAGE_TABLE } from "@/lib/table/urlState";
 import Link from "next/link";
 import {
@@ -51,6 +51,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { LINK_TARGET } from "@/lib/ui/links";
 import { T } from "@/lib/ui/typography";
 import { SortableHead } from "@/components/ui/SortHeader";
 import { TableScope } from "@/components/ui/TableScope";
@@ -61,8 +62,16 @@ import { ViewModeSwitcher } from "@/components/ui/ViewModeSwitcher";
 import { useTableViewMode } from "@/hooks/useTableViewMode";
 import { exportColumns, type TableColumns } from "@/lib/table/columns";
 import { csvExport } from "@/lib/table/csv";
+import { ListLoadError } from "@/components/ui/ListLoadError";
+import {
+  narrowsByLimits,
+  TENANT_FACETS,
+  TENANT_STATE_FACET,
+  tenantRows,
+  withLimitCounting,
+} from "./tenantFacets";
 import { plainLabels, tenantStatus } from "./tenantView";
-import { TenantSummary, TenantTiles } from "./TenantViews";
+import { BucketNotSet, TenantSummary, TenantTiles } from "./TenantViews";
 import { TABLE_IDS } from "@/lib/preferences/tableIds";
 
 /** This list's id in the user's table preferences. */
@@ -90,28 +99,13 @@ const COLUMNS: TableColumns<
   actions: { header: "Actions" },
 };
 
-/**
- * Whether a tenant has a default bucket — one without cannot provision a
- * collection until it is given one — and the labels it carries, each as the
- * "key=value" its badge shows. Labels are free-form, so the menu offers the
- * ones the loaded tenants carry.
- */
-const TENANT_FACETS: readonly Facet<Tenant>[] = [
-  {
-    id: "bucket",
-    label: "Default bucket",
-    values: (t) => [t.defaultBucket ? "set" : "none"],
-    options: [
-      { value: "set", label: "Set" },
-      { value: "none", label: "None" },
-    ],
-  },
-  {
-    id: "label",
-    label: "Label",
-    values: (t) => Object.entries(t.labels).map(([k, v]) => `${k}=${v}`),
-  },
-];
+/** Whether a search finds the tenant, by its slug, its name or its id. */
+function matchesSearch(t: Tenant, search: string): boolean {
+  const q = search.trim().toLowerCase();
+  return [t.slug, t.displayName, t.tenantId].some((s) =>
+    (s || "").toLowerCase().includes(q),
+  );
+}
 
 // Tenant.default_bucket is the resource name of the single (backend, bucket)
 // the tenant is bound to: "storageBackends/{backend}/buckets/{bucket}". Empty
@@ -123,6 +117,7 @@ export default function TenantsPage() {
     tenants,
     loading,
     error: listError,
+    failure,
     refetch: refetchTenants,
     createTenant,
     updateTenantMetadata,
@@ -130,7 +125,8 @@ export default function TenantsPage() {
   } = useTenants();
   // Which tenants are near or at their limits. A read that fails or has not
   // landed adds nothing: the tenants show, without the states it would tell.
-  const { signals: limits } = useTenantLimitSignals();
+  const limitReads = useTenantLimitSignals();
+  const { signals: limits } = limitReads;
 
   // ─── search + sort ────────────────────────────────────────────────────────
   const [search, setSearch] = useTableQuery(PAGE_TABLE);
@@ -156,20 +152,40 @@ export default function TenantsPage() {
   const [editing, setEditing] = useState<Tenant | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Tenant | null>(null);
 
-  const facets = useTableFacets(tenants, TENANT_FACETS, PAGE_TABLE, TABLE_ID);
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    let list = facets.rows;
-    if (q) {
-      // Search across all three identity fields. Slug is the most
-      // common keystroke target, ID is the audit/debug fallback.
-      list = list.filter(
-        (t) =>
-          (t.slug || "").toLowerCase().includes(q) ||
-          (t.displayName || "").toLowerCase().includes(q) ||
-          t.tenantId.toLowerCase().includes(q),
+  const rows = useMemo(() => tenantRows(tenants, limits), [tenants, limits]);
+  const facets = useTableFacets(rows, TENANT_FACETS, PAGE_TABLE, TABLE_ID);
+  // Narrowed by limits that are not all read, the list may miss tenants: it
+  // says so rather than that none match.
+  const limitsKnown = !limitReads.loading && !limitReads.error;
+  const byLimits = narrowsByLimits(facets.selection);
+  const limitsPending = byLimits && limitReads.loading;
+  const limitsFailed = byLimits && !limitReads.loading && limitReads.error;
+  // The status bar counts what the list would hold with no state chosen, so
+  // choosing one leaves the others there to choose.
+  const states = useMemo(
+    () =>
+      tallyStatus(
+        filterByFacets(rows, TENANT_FACETS, {
+          ...facets.selection,
+          [TENANT_STATE_FACET]: [],
+        }).filter((r) => matchesSearch(r.tenant, search)),
+        (r) => tenantStatus(r.tenant, r.limits),
+      ),
+    [rows, facets.selection, search],
+  );
+  const chosenStates = chosen(facets.selection, TENANT_STATE_FACET);
+  const toggleState = (label: string) =>
+    facets.controls
+      .find((c) => c.id === TENANT_STATE_FACET)
+      ?.onChange(
+        chosenStates.includes(label)
+          ? chosenStates.filter((s) => s !== label)
+          : [...chosenStates, label],
       );
-    }
+  const filtered = useMemo(() => {
+    let list = facets.rows
+      .map((r) => r.tenant)
+      .filter((t) => matchesSearch(t, search));
     if (sort.column && sort.direction) {
       const dir = sort.direction === "asc" ? 1 : -1;
       list = [...list].sort((a, b) => {
@@ -217,7 +233,7 @@ export default function TenantsPage() {
           <>
             <PageHeader
               title="Tenants"
-              description="Multi-tenant workspaces and inherited Cedar policy."
+              description="Every tenant: its default bucket, labels and state."
               showDefaultActions={false}
               actions={
                 <>
@@ -230,38 +246,48 @@ export default function TenantsPage() {
               }
             />
             <StatusBar
-              segments={tallyStatus(filtered, (t) =>
-                tenantStatus(t, limits.get(t.tenantId)),
-              )}
+              segments={states}
+              selected={chosenStates}
+              onSelect={toggleState}
             />
           </>
         }
         view={otherView}
         toolbar={
-          <TableToolbar
-            query={search}
-            onQueryChange={setSearch}
-            searchLabel="Search tenants"
-            placeholder="Search tenants by ID or name…"
-            facets={facets.controls}
-            savedFacets={facets.saved}
-            csv={csvExport(TABLE_ID, exportColumns(COLUMNS), filtered)}
-            count={
-              tenants.length > 0
-                ? { shown: filtered.length, total: tenants.length }
-                : undefined
-            }
-            actions={
-              <>
-                <RefreshButton
-                  onClick={() => {
-                    void refetchTenants();
-                  }}
-                  busy={loading}
-                />
-              </>
-            }
-          />
+          <>
+            <TableToolbar
+              query={search}
+              onQueryChange={setSearch}
+              searchLabel="Search tenants"
+              placeholder="Search tenants by ID or name…"
+              facets={withLimitCounting(facets.controls, limitsKnown)}
+              savedFacets={facets.saved}
+              csv={csvExport(TABLE_ID, exportColumns(COLUMNS), filtered)}
+              count={
+                tenants.length > 0 && (limitsKnown || !byLimits)
+                  ? { shown: filtered.length, total: tenants.length }
+                  : undefined
+              }
+              actions={
+                <>
+                  <RefreshButton
+                    onClick={() => {
+                      void refetchTenants();
+                    }}
+                    busy={loading}
+                  />
+                </>
+              }
+            />
+            {limitsFailed && filtered.length > 0 && (
+              <ListLoadError
+                variant="inline"
+                what="Some tenant limits"
+                reason={limitsFailed}
+                onRetry={limitReads.retry}
+              />
+            )}
+          </>
         }
       >
         <Table>
@@ -303,9 +329,16 @@ export default function TenantsPage() {
                 ? {
                     what: "Tenants",
                     reason: listError,
+                    error: failure,
                     onRetry: () => void refetchTenants(),
                   }
-                : null
+                : limitsFailed && filtered.length === 0
+                  ? {
+                      what: "Tenant limits",
+                      reason: limitsFailed,
+                      onRetry: limitReads.retry,
+                    }
+                  : null
             }
             empty={
               filtered.length === 0
@@ -313,6 +346,7 @@ export default function TenantsPage() {
                     icon: BuildingOfficeIcon,
                     what: "tenants",
                     reason: emptyReason({
+                      pending: limitsPending,
                       filtered: !!search || facets.active > 0,
                     }),
                     onClearFilters: () => {
@@ -347,18 +381,22 @@ export default function TenantsPage() {
                   className="group"
                   query={tenantDetailQuery(handle)}
                 >
-                  <TableCell>
+                  {/* It shares the table's spare width with the name beside it. */}
+                  <TableCell className="@5xl:max-w-0">
                     <div className="flex items-center gap-2">
                       <Link
                         href={detailHref}
-                        className="flex items-center gap-3 hover:text-primary"
+                        className={cn(
+                          LINK_TARGET,
+                          "min-w-0 gap-3 hover:text-primary",
+                        )}
                       >
-                        <div className="flex size-8 items-center justify-center rounded-md bg-primary/15 text-primary ring-1 ring-primary/30">
+                        <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/15 text-primary ring-1 ring-primary/30">
                           <BuildingOfficeIcon className="size-4" />
                         </div>
                         <span
                           title={tenant.slug}
-                          className="max-w-48 truncate whitespace-nowrap font-medium group-hover:underline"
+                          className="max-w-48 truncate whitespace-nowrap font-medium group-hover:underline @5xl:max-w-none"
                         >
                           {tenant.slug || (
                             <span className="text-muted-foreground italic">
@@ -387,13 +425,18 @@ export default function TenantsPage() {
                     <Link
                       href={detailHref}
                       title={tenant.displayName || undefined}
-                      className="block min-w-0 truncate hover:text-primary hover:underline"
-                    >
-                      {tenant.displayName || (
-                        <span className="text-muted-foreground italic">
-                          (unnamed)
-                        </span>
+                      className={cn(
+                        LINK_TARGET,
+                        "max-w-full hover:text-primary hover:underline",
                       )}
+                    >
+                      <span className="truncate">
+                        {tenant.displayName || (
+                          <span className="text-muted-foreground italic">
+                            (unnamed)
+                          </span>
+                        )}
+                      </span>
                     </Link>
                   </TableCell>
                   <TableCell className="hidden @4xl:table-cell">
@@ -402,14 +445,15 @@ export default function TenantsPage() {
                         href={bucketHref(db.backendId, db.bucketId)}
                         title={tenant.defaultBucket}
                         className={cn(
+                          LINK_TARGET,
                           T.codeSmall,
-                          "block max-w-40 truncate hover:text-primary",
+                          "max-w-40 hover:text-primary",
                         )}
                       >
-                        {db.bucketId}
+                        <span className="truncate">{db.bucketId}</span>
                       </Link>
                     ) : (
-                      <span className="text-xs text-muted-foreground">—</span>
+                      <BucketNotSet tenant={handle} />
                     )}
                   </TableCell>
                   <TableCell className="hidden @md:table-cell">
@@ -423,9 +467,14 @@ export default function TenantsPage() {
                             key={k}
                             variant="outline"
                             title={`${k}=${String(v)}`}
-                            className={cn(T.codeSmall, "max-w-40 truncate")}
+                            className={cn(
+                              T.codeSmall,
+                              "max-w-40 justify-start",
+                            )}
                           >
-                            {k}={String(v)}
+                            <span className="truncate">
+                              {k}={String(v)}
+                            </span>
                           </Badge>
                         ))}
                         {labelEntries.length > 3 && (
@@ -462,7 +511,7 @@ export default function TenantsPage() {
                         onSelect={() => setDeleteTarget(tenant)}
                       >
                         <TrashIcon className="size-4" />
-                        Delete tenant
+                        Delete tenant…
                       </DropdownMenuItem>
                     </RowMenu>
                   </TableCell>
@@ -478,6 +527,7 @@ export default function TenantsPage() {
         open={createOpen}
         onOpenChange={setCreateOpen}
         createTenant={createTenant}
+        tenants={tenants}
       />
 
       {/* ─── Edit dialog ─────────────────────────────────────────────────── */}

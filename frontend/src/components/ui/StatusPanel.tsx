@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LINK_TARGET } from "@/lib/ui/links";
 import {
   ArrowRightIcon,
   ChevronDownIcon,
@@ -75,7 +76,8 @@ export function StatusCard({
           <Link
             href={href}
             className={cn(
-              "mt-auto inline-flex items-center gap-1 self-start rounded-sm pt-1 text-xs text-primary hover:underline",
+              LINK_TARGET,
+              "mt-auto gap-1 self-start rounded-sm pt-1 text-xs text-primary hover:underline",
               FOCUS_RING,
             )}
           >

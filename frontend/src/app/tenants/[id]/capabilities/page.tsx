@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  DropdownMenu,
+  DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
+  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { RowMenu } from "@/components/ui/RowMenu";
 import { RefreshButton } from "@/components/ui/RefreshButton";
@@ -13,6 +15,7 @@ import { useTenantChangesBlocked } from "../tenant-context";
 import { Fragment, useMemo, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import {
+  ChevronDownIcon,
   EyeIcon,
   KeyIcon,
   PlusIcon,
@@ -21,13 +24,10 @@ import {
 
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { TableToolbar } from "@/components/ui/TableToolbar";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/Skeleton";
 import {
   Table,
-  TableBody,
   TableCell,
   TableHead,
   TableHeader,
@@ -40,7 +40,8 @@ import { IssueCapabilityDialog } from "./IssueCapabilityDialog";
 import { CapabilityDetailsPanel } from "./CapabilityDetailsPanel";
 import { useDetailPanel } from "@/hooks/useDetailPanel";
 import { openableRow } from "@/components/ui/RecordDialog";
-import { RevokeCapabilityDialog } from "./RevokeCapabilityDialog";
+import { RevokeCapabilityDialog } from "@/components/features/capabilities/RevokeCapabilityDialog";
+import { RevokeCapabilityItem } from "@/components/features/capabilities/RevokeCapabilityItem";
 import {
   labelBreakPieces,
   objectGrantLabel,
@@ -49,17 +50,28 @@ import { RevokeRunDialog } from "./RevokeRunDialog";
 import { RevokeBiscuitCopyDialog } from "./RevokeBiscuitCopyDialog";
 import { BiscuitCopyUsageDialog } from "./BiscuitCopyUsageDialog";
 import {
+  ANY_PRINCIPAL_KIND,
   PRINCIPAL_KIND_FILTER_OPTIONS,
   SPEND_DIGITS,
   principalKindLabel,
 } from "./_constants";
+import { capabilityStatus } from "@/lib/capability/disposition";
+import { requestLimit } from "@/lib/capability/ceilings";
+import { CAPABILITY_FACETS, dispositionsFor } from "@/lib/capabilityLifecycle";
+import { isUuid } from "@/lib/resources/tenant-resolve";
+import { FACET_COUNTING, activeFacets } from "@/lib/table/facets";
 import {
-  DEFAULT_STATUSES,
-  STATUS_FILTERS,
-  capabilityStatus,
-  toggleStatus,
-} from "./_disposition";
-import { requestLimit } from "./_ceilings";
+  LIFECYCLE_FACET_ID,
+  showsActiveOnly,
+  type Lifecycle,
+} from "@/lib/table/lifecycle";
+import {
+  lifecycleEmpty,
+  type LifecycleEmpty,
+} from "@/lib/table/lifecycleEmpty";
+import { PAGE_TABLE } from "@/lib/table/urlState";
+import { useServerFacets } from "@/hooks/useTableFacets";
+import { useTableQuery } from "@/hooks/useTableUrl";
 import { budgetLimit, budgetUnit } from "@/lib/format/budgetCeiling";
 import { capabilityClient } from "@/lib/connect/client";
 import { type CapabilityUsage } from "@/lib/queries/details";
@@ -68,22 +80,18 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { CAPABILITY_SESSION_PARAM, capabilityGrant } from "@/lib/oauthGrants";
 import { CAPABILITY_RUN_PARAM } from "@/lib/capabilityRun";
-import { textParam, useUrlState } from "@/hooks/useUrlState";
+import { textParam, useUrlState, type UrlCodec } from "@/hooks/useUrlState";
 import { T } from "@/lib/ui/typography";
 import type {
   Capability,
   CapabilityLease,
-} from "@/gen/paladin/admin/v1/capability_service_pb";
-import {
-  CapabilityDisposition,
-  PrincipalKind,
 } from "@/gen/paladin/admin/v1/capability_service_pb";
 import { SortOrder } from "@/gen/paladin/common/v1/pagination_pb";
 import { ABSTRACT_UNIT_CODE, formatMoney } from "@/lib/format/money";
 import { isAbortError, errorMessage } from "@/hooks/errorContract";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { Timestamp } from "@/components/Timestamp";
-import { ListLoadError } from "@/components/ui/ListLoadError";
+import { ListBody } from "@/components/layout/templates/ListPage";
 
 // Where the list's query key holds its tenant.
 const CAPABILITIES_TENANT_INDEX = 1;
@@ -92,6 +100,23 @@ const CAPABILITIES_TENANT_INDEX = 1;
 const SESSION_FILTER = textParam(CAPABILITY_SESSION_PARAM);
 /** The agent run the list is narrowed to, from a capability's run. */
 const RUN_FILTER = textParam(CAPABILITY_RUN_PARAM);
+/** The kind of principal the list is narrowed to; every kind is left out. */
+const KIND_PARAM = "kind";
+const KIND_FILTER: UrlCodec<string> = {
+  read: (params) =>
+    PRINCIPAL_KIND_FILTER_OPTIONS.find(
+      (o) => o.value === params.get(KIND_PARAM),
+    )?.value ?? ANY_PRINCIPAL_KIND,
+  write: (kind) => ({
+    [KIND_PARAM]: kind === ANY_PRINCIPAL_KIND ? null : kind,
+  }),
+};
+const ACTIVE_STATE: Lifecycle = "active";
+// The facet is not counted: the listing pages, and a count would take a read
+// of every page.
+const NO_COUNTS = new Map();
+/** Keeps the revoke dialog closed. */
+const NO_CAPABILITIES: readonly Capability[] = [];
 
 // Per-capability usage keyed by capability id.
 type UsageMap = Map<string, CapabilityUsage>;
@@ -134,10 +159,10 @@ const CAPABILITIES_PAGE_SIZE = 100;
 //     returned exactly once and shown in a "save now" reveal panel.
 //   • Revoke — single-row action; cascade-children flag is exposed
 //     under "Advanced" for revoking a delegation tree.
-//   • Revoke a copy — a header action: the operator pastes one copy of
-//     a capability's Biscuit, which no list holds, and only that copy
-//     and the copies narrowed from it stop working.
-//   • Copy usage — a header action beside it: the limits narrowed onto
+//   • Revoke a copy — under Biscuit copies in the header: the operator
+//     pastes one copy of a capability's Biscuit, which no list holds, and
+//     only that copy and the copies narrowed from it stop working.
+//   • Check a copy's usage — beside it: the limits narrowed onto
 //     a pasted copy, and what has been used against each.
 //
 // Delegate is intentionally NOT exposed in the operator UI. Delegation
@@ -160,14 +185,26 @@ export default function CapabilitiesPage() {
   // ── filters ─────────────────────────────────────────────────────────
   // List takes the tenant alone; the kind, the subject and the statuses
   // narrow it. Each is part of the query key, so changing one lists again.
-  const [principalKind, setPrincipalKind] = useState<string>(
-    String(PrincipalKind.UNSPECIFIED),
+  // All of them are in the URL, so a narrowed list is a link and the browser's
+  // Back button keeps it.
+  const [principalKind, setPrincipalKind] = useUrlState(
+    KIND_FILTER,
+    ANY_PRINCIPAL_KIND,
   );
-  const [subject, setSubject] = useState("");
+  const [subject, setSubject] = useTableQuery(PAGE_TABLE);
   // The subject lists once typing settles, not on each keystroke.
   const subjectFilter = useDebouncedValue(subject.trim());
-  const [statuses, setStatuses] =
-    useState<readonly CapabilityDisposition[]>(DEFAULT_STATUSES);
+  const facets = useServerFacets(CAPABILITY_FACETS, PAGE_TABLE);
+  const chosenStates = facets.selection[LIFECYCLE_FACET_ID];
+  const statuses = useMemo(
+    () => dispositionsFor(chosenStates ?? []),
+    [chosenStates],
+  );
+  const { controls } = facets;
+  const facetControls = useMemo(
+    () => controls(NO_COUNTS, FACET_COUNTING.withheld),
+    [controls],
+  );
   // A grant links here with its session: what revoking it stops.
   const [session, setSession] = useUrlState(SESSION_FILTER, "");
   // A capability links here with its run: what revoking the run stops.
@@ -196,7 +233,7 @@ export default function CapabilitiesPage() {
             subject: subjectFilter,
             session,
             runId: run,
-            dispositions: [...statuses],
+            dispositions: statuses,
             sortOrder: SortOrder.DESC,
             page: { pageSize: CAPABILITIES_PAGE_SIZE, pageToken: pageParam },
             includeUsage: true,
@@ -298,7 +335,9 @@ export default function CapabilitiesPage() {
     setPrincipalKind(kind);
     setSubject(subj);
     setSession("");
-    setStatuses((s) => toggleStatus(s, CapabilityDisposition.ACTIVE, true));
+    if (chosenStates?.length && !chosenStates.includes(ACTIVE_STATE)) {
+      facets.choose(LIFECYCLE_FACET_ID, [...chosenStates, ACTIVE_STATE]);
+    }
   };
 
   // onClose — close the dialog and refetch so the list reflects the server
@@ -324,10 +363,44 @@ export default function CapabilitiesPage() {
   const [revokeCopyOpen, setRevokeCopyOpen] = useState(false);
   const [copyUsageOpen, setCopyUsageOpen] = useState(false);
 
-  const visibleItems = useMemo(() => items, [items]);
   // The audit log links by id alone; the dialog reads a capability the
   // browsed list does not hold from its record.
   const listedTarget = items.find((c) => c.id === linked.openId) ?? null;
+
+  // ── none to show ────────────────────────────────────────────────────
+  const clearFilters = () => {
+    setPrincipalKind(ANY_PRINCIPAL_KIND);
+    setSubject("");
+    setSession("");
+    setRun("");
+    facets.clear();
+  };
+  const activeOnly = showsActiveOnly(facets.selection);
+  // The listing matches a subject, not an id, so an id typed here is offered
+  // as what it is: the address of one capability.
+  const typedId = isUuid(subjectFilter) ? subjectFilter : null;
+  const empty: LifecycleEmpty = typedId
+    ? {
+        reason: "filtered",
+        message: "No capability has this subject.",
+        alternatives: [
+          {
+            label: "Open the capability with this id",
+            onClick: () => linked.open(typedId),
+          },
+        ],
+      }
+    : lifecycleEmpty({
+        what: "capabilities",
+        searched: subjectFilter !== "",
+        narrowed:
+          principalKind !== ANY_PRINCIPAL_KIND ||
+          session !== "" ||
+          run !== "" ||
+          (!activeOnly && activeFacets(facets.selection) > 0),
+        loaded: items.length,
+        showEnded: activeOnly ? facets.clear : undefined,
+      });
 
   return (
     <div className="space-y-4">
@@ -337,21 +410,32 @@ export default function CapabilitiesPage() {
             Capabilities <HelpTip topic="capability" />
           </h2>
           <p className={cn(T.helper, "max-w-prose")}>
-            Short-lived, signed authorisation tokens for agent / service
-            runtimes acting on behalf of{" "}
-            <span className="font-mono">{tenant.displayName}</span>.
+            Short-lived tokens that let agents and services act for{" "}
+            {tenant.displayName || "this tenant"}, each only for what it names.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <RefreshButton onClick={() => void fetchList()} busy={loading} />
-          <Button variant="outline" onClick={() => setCopyUsageOpen(true)}>
-            <EyeIcon className="size-4" />
-            Copy usage
-          </Button>
-          <Button variant="outline" onClick={() => setRevokeCopyOpen(true)}>
-            <TrashIcon className="size-4" />
-            Revoke a copy
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline">
+                Biscuit copies
+                <ChevronDownIcon className="size-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setCopyUsageOpen(true)}>
+                <EyeIcon className="size-4" />
+                Check a copy&apos;s usage…
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                variant="destructive"
+                onSelect={() => setRevokeCopyOpen(true)}
+              >
+                <TrashIcon className="size-4" />
+                Revoke a copy…
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <Button
             onClick={() => setCreateOpen(true)}
             disabled={Boolean(changesBlocked)}
@@ -364,82 +448,53 @@ export default function CapabilitiesPage() {
       </div>
 
       {/* ─── Filters ───────────────────────────────────────────────── */}
-      <Card className="p-4">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-[180px_1fr_auto]">
-          <div className="space-y-1.5">
-            <Label className="text-xs">Principal kind</Label>
-            <Select
-              aria-label="Principal kind"
-              options={PRINCIPAL_KIND_FILTER_OPTIONS}
-              value={principalKind}
-              onChange={setPrincipalKind}
-              className="w-full"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs" htmlFor="cap-subj">
-              Subject
-            </Label>
-            <Input
-              id="cap-subj"
-              placeholder="agent-id, user subject, service-account name…"
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-            />
-          </div>
-          <fieldset className="flex items-end gap-3 text-sm">
-            <legend className="sr-only">Status</legend>
-            {STATUS_FILTERS.map((f) => {
-              const checked = statuses.includes(f.disposition);
-              return (
-                <label
-                  key={f.disposition}
-                  className="flex cursor-pointer items-center gap-2"
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    // The last status stays on: none would list the default.
-                    disabled={checked && statuses.length === 1}
-                    onChange={(e) =>
-                      setStatuses((s) =>
-                        toggleStatus(s, f.disposition, e.target.checked),
-                      )
-                    }
-                    className="size-4 accent-primary"
-                  />
-                  <span className="text-muted-foreground">{f.label}</span>
-                </label>
-              );
-            })}
-          </fieldset>
+      <TableToolbar
+        query={subject}
+        onQueryChange={setSubject}
+        placeholder="Find by exact subject, or by capability id…"
+        searchLabel="Find a capability"
+        facets={facetControls}
+        count={
+          browseQuery.data
+            ? { shown: items.length, total: items.length }
+            : undefined
+        }
+        actions={
+          <RefreshButton onClick={() => void fetchList()} busy={loading} />
+        }
+      >
+        <Select
+          aria-label="Kind"
+          options={PRINCIPAL_KIND_FILTER_OPTIONS}
+          value={principalKind}
+          onChange={setPrincipalKind}
+        />
+      </TableToolbar>
+      {session ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted-foreground">OAuth session</span>
+          <code className="font-mono text-xs break-all">{session}</code>
+          <Button variant="ghost" size="sm" onClick={() => setSession("")}>
+            Every session
+          </Button>
         </div>
-        {session ? (
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-muted-foreground">OAuth session</span>
-            <code className="font-mono text-xs break-all">{session}</code>
-            <Button variant="ghost" size="sm" onClick={() => setSession("")}>
-              Every session
-            </Button>
-          </div>
-        ) : null}
-        {run ? (
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-muted-foreground">Agent run</span>
-            <code className="font-mono text-xs break-all">{run}</code>
-            <Button variant="ghost" size="sm" onClick={() => setRun("")}>
-              Every run
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setRevokeRunTarget(run)}
-            >
-              Revoke this run
-            </Button>
-          </div>
-        ) : null}
-      </Card>
+      ) : null}
+      {run ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted-foreground">Agent run</span>
+          <code className="font-mono text-xs break-all">{run}</code>
+          <Button variant="ghost" size="sm" onClick={() => setRun("")}>
+            Every run
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setRevokeRunTarget(run)}
+          >
+            Revoke this run…
+          </Button>
+        </div>
+      ) : null}
 
       {/* ─── Result table ────────────────────────────────────────────── */}
       <Card className="@container p-0">
@@ -447,9 +502,17 @@ export default function CapabilitiesPage() {
           <TableHeader>
             <TableRow>
               <TableHead className="@xl:w-70">ID</TableHead>
-              <TableHead>Principal</TableHead>
-              <TableHead>Caveats</TableHead>
-              <TableHead className={COL_AUDIENCE}>Audience</TableHead>
+              <TableHead>
+                <span className="inline-flex items-center gap-1">
+                  Acts as <HelpTip topic="principal" />
+                </span>
+              </TableHead>
+              <TableHead>Can do</TableHead>
+              <TableHead className={COL_AUDIENCE}>
+                <span className="inline-flex items-center gap-1">
+                  Planes <HelpTip topic="plane" />
+                </span>
+              </TableHead>
               <TableHead className={COL_ISSUED}>Issued</TableHead>
               <TableHead className={COL_EXPIRES}>Expires</TableHead>
               <TableHead numeric className={COL_USAGE}>
@@ -461,253 +524,227 @@ export default function CapabilitiesPage() {
               </TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
-            {loading && visibleItems.length === 0 ? (
-              [0, 1, 2].map((i) => (
-                <TableRow key={`s-${i}`}>
-                  <TableCell colSpan={COLUMN_COUNT} className="py-3">
-                    <Skeleton className="h-7 w-full" />
-                  </TableCell>
-                </TableRow>
-              ))
-            ) : browseQuery.isError && !browseQuery.data ? (
-              // "No capabilities for this principal" for a failed list hides live grants.
-              <TableRow>
-                <TableCell colSpan={COLUMN_COUNT} className="h-40 text-center">
-                  <ListLoadError
-                    what="Capabilities"
-                    reason={errorMessage(browseQuery.error)}
-                    onRetry={() => void browseQuery.refetch()}
-                  />
-                </TableCell>
-              </TableRow>
-            ) : visibleItems.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={COLUMN_COUNT} className="h-40 text-center">
-                  <div className="flex flex-col items-center gap-2 text-muted-foreground">
-                    <KeyIcon className="size-8 opacity-40" />
-                    <p className="text-sm">
-                      No capabilities match these filters.
-                    </p>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setCreateOpen(true)}
-                      disabled={Boolean(changesBlocked)}
-                      title={changesBlocked ?? undefined}
+          <ListBody
+            colSpan={COLUMN_COUNT}
+            loading={loading && items.length === 0}
+            // "No capabilities for this principal" for a failed list hides live grants.
+            error={
+              browseQuery.isError && !browseQuery.data
+                ? {
+                    what: "Capabilities",
+                    reason: errorMessage(browseQuery.error),
+                    error: browseQuery.error,
+                    onRetry: () => void browseQuery.refetch(),
+                  }
+                : null
+            }
+            empty={
+              items.length === 0
+                ? {
+                    icon: KeyIcon,
+                    what: "capabilities",
+                    ...empty,
+                    onClearFilters: clearFilters,
+                    purpose:
+                      "A capability lets an agent or a service act for this tenant, for a short time and only for what it names.",
+                    action: {
+                      label: "Issue capability",
+                      onClick: () => setCreateOpen(true),
+                      disabled: Boolean(changesBlocked),
+                      title: changesBlocked ?? undefined,
+                    },
+                  }
+                : null
+            }
+          >
+            {items.map((c) => {
+              const status = capabilityStatus(c);
+              const row = openableRow(() => linked.open(c.id));
+              return (
+                <TableRow
+                  key={c.id}
+                  {...row}
+                  {...linked.rowProps(c.id)}
+                  className={cn("group", row.className)}
+                >
+                  <TableCell>
+                    <span
+                      className="block max-w-24 truncate @xl:max-w-65 font-mono text-xs"
+                      title={c.id}
                     >
-                      <PlusIcon className="size-4" />
-                      Issue one
-                    </Button>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : (
-              visibleItems.map((c) => {
-                const status = capabilityStatus(c);
-                const row = openableRow(() => linked.open(c.id));
-                return (
-                  <TableRow
-                    key={c.id}
-                    {...row}
-                    {...linked.rowProps(c.id)}
-                    className={cn("group", row.className)}
-                  >
-                    <TableCell>
+                      {c.id}
+                    </span>
+                    {c.parentId && (
                       <span
-                        className="block max-w-24 truncate @xl:max-w-65 font-mono text-xs"
-                        title={c.id}
+                        className={cn(
+                          T.codeSmall,
+                          "block max-w-24 truncate @xl:max-w-65 text-muted-foreground",
+                        )}
+                        title={`parent: ${c.parentId}`}
                       >
-                        {c.id}
+                        ↪ {c.parentId.slice(0, 8)}…
                       </span>
-                      {c.parentId && (
-                        <span
-                          className={cn(
-                            T.codeSmall,
-                            "block max-w-24 truncate @xl:max-w-65 text-muted-foreground",
-                          )}
-                          title={`parent: ${c.parentId}`}
-                        >
-                          ↪ {c.parentId.slice(0, 8)}…
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <span className="block text-xs text-muted-foreground">
-                        {principalKindLabel(c.subject?.kind)}
-                      </span>
-                      <span
-                        className="block max-w-32 truncate @xl:max-w-48 font-mono text-xs"
-                        title={c.subject?.subject}
-                      >
-                        {c.subject?.subject || "—"}
-                      </span>
-                      <GrantLink cap={c} />
-                    </TableCell>
-                    {/* Caveats wrap: resource prefixes are free text, and a
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <span className="block text-xs text-muted-foreground">
+                      {principalKindLabel(c.subject?.kind)}
+                    </span>
+                    <span
+                      className="block max-w-32 truncate @xl:max-w-48 font-mono text-xs"
+                      title={c.subject?.subject}
+                    >
+                      {c.subject?.subject || "—"}
+                    </span>
+                    <GrantLink cap={c} />
+                  </TableCell>
+                  {/* Caveats wrap: resource prefixes are free text, and a
                         long one on a single line would widen the whole table. */}
-                    <TableCell className="whitespace-normal">
-                      <div className="flex flex-wrap gap-1">
-                        {(c.caveats?.ops ?? []).map((op) => (
-                          <Badge
-                            key={op}
-                            variant="outline"
-                            className="font-mono"
-                          >
-                            {op}
-                          </Badge>
-                        ))}
-                      </div>
-                      {/* One label per prefix, the full URI on hover and in
+                  <TableCell className="whitespace-normal">
+                    <div className="flex flex-wrap gap-1">
+                      {(c.caveats?.ops ?? []).map((op) => (
+                        <Badge key={op} variant="outline" className="font-mono">
+                          {op}
+                        </Badge>
+                      ))}
+                    </div>
+                    {/* One label per prefix, the full URI on hover and in
                           the details panel. The column is narrow, so a label
                           wraps only between path segments and id groups,
                           never a character per line. */}
-                      {(c.caveats?.resourcePrefixes ?? []).map((p) => (
-                        <div
-                          key={p}
-                          className={cn(
-                            T.codeSmall,
-                            "mt-1 text-muted-foreground",
-                          )}
-                          title={p}
-                        >
-                          {labelBreakPieces(
-                            objectGrantLabel(p, c.subject?.tenantId ?? ""),
-                          ).map((piece, i) => (
-                            <Fragment key={i}>
-                              {piece}
-                              <wbr />
-                            </Fragment>
-                          ))}
-                        </div>
-                      ))}
-                    </TableCell>
-                    <TableCell className={COL_AUDIENCE}>
-                      <div className="flex flex-wrap gap-1">
-                        {c.audience.map((a) => (
-                          <Badge key={a} variant="secondary">
-                            {a}
-                          </Badge>
+                    {(c.caveats?.resourcePrefixes ?? []).map((p) => (
+                      <div
+                        key={p}
+                        className={cn(
+                          T.codeSmall,
+                          "mt-1 text-muted-foreground",
+                        )}
+                        title={p}
+                      >
+                        {labelBreakPieces(
+                          objectGrantLabel(p, c.subject?.tenantId ?? ""),
+                        ).map((piece, i) => (
+                          <Fragment key={i}>
+                            {piece}
+                            <wbr />
+                          </Fragment>
                         ))}
                       </div>
-                    </TableCell>
-                    <TableCell
-                      className={cn(
-                        COL_ISSUED,
-                        T.code,
-                        // Date, time and offset may stack: on one line the
-                        // timestamp alone pushed the table past its card.
-                        "whitespace-normal text-muted-foreground",
-                      )}
-                    >
-                      <Timestamp ts={c.issuedAt} wrap />
-                    </TableCell>
-                    <TableCell
-                      className={cn(
-                        COL_EXPIRES,
-                        T.code,
-                        // Date, time and offset may stack: on one line the
-                        // timestamp alone pushed the table past its card.
-                        "whitespace-normal text-muted-foreground",
-                      )}
-                    >
-                      <Timestamp ts={c.expiresAt} wrap />
-                    </TableCell>
-                    <TableCell numeric className={cn(COL_USAGE, T.code)}>
-                      {(() => {
-                        const u = usage.get(c.id);
-                        if (u === undefined)
-                          return (
-                            <span className="text-muted-foreground">…</span>
-                          );
-                        const lease = leases.get(c.id);
-                        const leaseLine = lease && (
-                          <div className="text-muted-foreground">
-                            {leaseSummary(lease, new Date(), SPEND_DIGITS)}
-                          </div>
-                        );
-                        if (u === "never")
-                          return (
-                            <div className="space-y-0.5">
-                              <span className="text-muted-foreground">
-                                never used
-                              </span>
-                              {leaseLine}
-                            </div>
-                          );
-                        const reqCap = requestLimit(c.caveats);
-                        const budgetCap = budgetLimit(c.caveats?.budgetCeiling);
-                        // Usage row → caveats → XXX fallback. A "USD"
-                        // default would lie about the actual unit when
-                        // both are absent (metering-only capabilities).
-                        const cellUnit =
-                          u.spent?.currencyCode ||
-                          budgetUnit(c.caveats?.budgetCeiling) ||
-                          ABSTRACT_UNIT_CODE;
+                    ))}
+                  </TableCell>
+                  <TableCell className={COL_AUDIENCE}>
+                    <div className="flex flex-wrap gap-1">
+                      {c.audience.map((a) => (
+                        <Badge key={a} variant="secondary">
+                          {a}
+                        </Badge>
+                      ))}
+                    </div>
+                  </TableCell>
+                  <TableCell
+                    className={cn(
+                      COL_ISSUED,
+                      T.code,
+                      // Date, time and offset may stack: on one line the
+                      // timestamp alone pushed the table past its card.
+                      "whitespace-normal text-muted-foreground",
+                    )}
+                  >
+                    <Timestamp ts={c.issuedAt} wrap />
+                  </TableCell>
+                  <TableCell
+                    className={cn(
+                      COL_EXPIRES,
+                      T.code,
+                      // Date, time and offset may stack: on one line the
+                      // timestamp alone pushed the table past its card.
+                      "whitespace-normal text-muted-foreground",
+                    )}
+                  >
+                    <Timestamp ts={c.expiresAt} wrap />
+                  </TableCell>
+                  <TableCell numeric className={cn(COL_USAGE, T.code)}>
+                    {(() => {
+                      const u = usage.get(c.id);
+                      if (u === undefined)
+                        return <span className="text-muted-foreground">…</span>;
+                      const lease = leases.get(c.id);
+                      const leaseLine = lease && (
+                        <div className="text-muted-foreground">
+                          {leaseSummary(lease, new Date(), SPEND_DIGITS)}
+                        </div>
+                      );
+                      if (u === "never")
                         return (
                           <div className="space-y-0.5">
-                            <div>
-                              <span className="text-muted-foreground">
-                                req{" "}
-                              </span>
-                              {u.requestCount.toString()}
-                              {reqCap !== null && (
-                                <span className="text-muted-foreground">
-                                  {" "}
-                                  / {reqCap}
-                                </span>
-                              )}
-                            </div>
-                            <div>
-                              {formatMoney(u.spent, {
-                                fallbackUnit: cellUnit,
-                                fractionDigits: SPEND_DIGITS,
-                              })}
-                              {budgetCap !== undefined && (
-                                <span className="text-muted-foreground">
-                                  {" "}
-                                  /{" "}
-                                  {formatMoney(budgetCap, {
-                                    fallbackUnit: cellUnit,
-                                  })}
-                                </span>
-                              )}
-                            </div>
+                            <span className="text-muted-foreground">
+                              never used
+                            </span>
                             {leaseLine}
                           </div>
                         );
-                      })()}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={status.variant} className={T.code}>
-                        {status.label}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {/* Kebab menu — View details + Revoke. The row
-                          opens the details too: they open beside the
-                          list rather than over it, so an accidental open
-                          costs nothing. */}
-                      <RowMenu label={`Actions for capability ${c.id}`}>
-                        <DropdownMenuItem onSelect={() => linked.open(c.id)}>
-                          <EyeIcon className="size-4" />
-                          View details
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          variant="destructive"
-                          onSelect={() => setRevokeTarget(c)}
-                        >
-                          <TrashIcon className="size-4" />
-                          Revoke
-                        </DropdownMenuItem>
-                      </RowMenu>
-                    </TableCell>
-                  </TableRow>
-                );
-              })
-            )}
-          </TableBody>
+                      const reqCap = requestLimit(c.caveats);
+                      const budgetCap = budgetLimit(c.caveats?.budgetCeiling);
+                      // Usage row → caveats → XXX fallback. A "USD"
+                      // default would lie about the actual unit when
+                      // both are absent (metering-only capabilities).
+                      const cellUnit =
+                        u.spent?.currencyCode ||
+                        budgetUnit(c.caveats?.budgetCeiling) ||
+                        ABSTRACT_UNIT_CODE;
+                      return (
+                        <div className="space-y-0.5">
+                          <div>
+                            <span className="text-muted-foreground">req </span>
+                            {u.requestCount.toString()}
+                            {reqCap !== null && (
+                              <span className="text-muted-foreground">
+                                {" "}
+                                / {reqCap}
+                              </span>
+                            )}
+                          </div>
+                          <div>
+                            {formatMoney(u.spent, {
+                              fallbackUnit: cellUnit,
+                              fractionDigits: SPEND_DIGITS,
+                            })}
+                            {budgetCap !== undefined && (
+                              <span className="text-muted-foreground">
+                                {" "}
+                                /{" "}
+                                {formatMoney(budgetCap, {
+                                  fallbackUnit: cellUnit,
+                                })}
+                              </span>
+                            )}
+                          </div>
+                          {leaseLine}
+                        </div>
+                      );
+                    })()}
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={status.variant} className={T.code}>
+                      {status.label}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <RowMenu label={`Actions for capability ${c.id}`}>
+                      <DropdownMenuItem onSelect={() => linked.open(c.id)}>
+                        <EyeIcon className="size-4" />
+                        Open capability
+                      </DropdownMenuItem>
+                      <RevokeCapabilityItem
+                        cap={c}
+                        onSelect={() => setRevokeTarget(c)}
+                      />
+                    </RowMenu>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </ListBody>
         </Table>
         {browseQuery.hasNextPage && (
           <div className="flex justify-center border-t p-3">
@@ -752,7 +789,7 @@ export default function CapabilitiesPage() {
 
       {/* ─── Revoke confirm ────────────────────────────────────────── */}
       <RevokeCapabilityDialog
-        cap={revokeTarget}
+        caps={revokeTarget ? [revokeTarget] : NO_CAPABILITIES}
         onClose={() => setRevokeTarget(null)}
         onRevoked={() => void fetchList()}
       />

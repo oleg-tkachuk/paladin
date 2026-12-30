@@ -2,17 +2,39 @@
 
 // /capabilities — every tenant's capabilities in one list, newest first: the
 // platform's index beside Buckets and Collections, for a caller spanning
-// tenants. Each row names its tenant and opens in that tenant's workspace,
-// where it is revoked or inspected; the states narrow the listing on the
-// server, the search the rows read.
-import { useMemo } from "react";
+// tenants. Each row opens the capability in its tenant's workspace; one or
+// several are revoked from here. The states narrow the listing on the server,
+// the search the rows read.
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import { ShieldCheckIcon } from "@heroicons/react/24/outline";
+import {
+  ArrowRightIcon,
+  ShieldCheckIcon,
+  TrashIcon,
+} from "@heroicons/react/24/outline";
 
 import { PageHeader } from "@/components/layout/PageHeader";
+import {
+  CapabilityReach,
+  reachText,
+} from "@/components/features/capabilities/CapabilityReach";
+import { RevokeCapabilityItem } from "@/components/features/capabilities/RevokeCapabilityItem";
+import { RevokeCapabilityDialog } from "@/components/features/capabilities/RevokeCapabilityDialog";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { HelpTip } from "@/components/ui/HelpTip";
+import { openableRow } from "@/components/ui/RecordDialog";
+import { RefreshButton } from "@/components/ui/RefreshButton";
+import { RowMenu } from "@/components/ui/RowMenu";
+import { SelectionBar } from "@/components/ui/SelectionBar";
 import { Card } from "@/components/ui/Card";
 import { EmptyTableRow } from "@/components/ui/EmptyState";
 import { LifecycleBadge } from "@/components/ui/LifecycleBadge";
@@ -27,6 +49,7 @@ import {
   TableHeader,
   TableRow,
   TableHead,
+  SHOWN_IN_CARD,
 } from "@/components/ui/table";
 import { RelativeTime } from "@/components/RelativeTime";
 import type { Capability } from "@/gen/paladin/admin/v1/capability_service_pb";
@@ -39,33 +62,37 @@ import {
   capabilityLifecycle,
   dispositionsFor,
 } from "@/lib/capabilityLifecycle";
-import { emptyReason } from "@/lib/emptyState";
 import { capabilityHref, tenantHref } from "@/lib/navigation/hrefs";
+import { isCapabilityActive } from "@/lib/capability/disposition";
 import {
+  PLATFORM_CAPABILITIES_QUERY_KEY,
   platformCapabilitiesExportPages,
   platformCapabilitiesQuery,
 } from "@/lib/queries/platformCapabilities";
 import { tenantsQuery } from "@/lib/queries/tenants";
-import { FACET_COUNTING, narrowedFromInitial } from "@/lib/table/facets";
-import { LIFECYCLE_BADGE } from "@/lib/table/lifecycle";
+import { FACET_COUNTING, activeFacets } from "@/lib/table/facets";
+import { LIFECYCLE_BADGE, showsActiveOnly } from "@/lib/table/lifecycle";
+import { SHOW_MORE_LABEL, lifecycleEmpty } from "@/lib/table/lifecycleEmpty";
 import { exportColumns, type TableColumns } from "@/lib/table/columns";
 import { pagedCsvExport } from "@/lib/table/csv";
 import { formatTimestampUTC } from "@/lib/format/timestamp";
 import { PAGE_TABLE } from "@/lib/table/urlState";
 import type { SortAccessors } from "@/lib/table/view";
+import { LINK_TARGET } from "@/lib/ui/links";
 import { T } from "@/lib/ui/typography";
 import { cn } from "@/lib/utils";
 import { TABLE_IDS } from "@/lib/preferences/tableIds";
 
 // The columns of the table; the empty and loading rows span them.
-const COLUMNS = 6;
+const COLUMNS = 9;
 const STATE_FACET = CAPABILITY_FACETS[0].id;
 // The facets are not counted: the listing pages, and a count would take a
 // read of every page.
 const NO_COUNTS = new Map();
 // Optional columns appear by the width of the table's card.
-const COL_CLIENT = "hidden @2xl:table-cell";
-const COL_ISSUED = "hidden @3xl:table-cell";
+const COL_REACH = cn("hidden @2xl:table-cell", SHOWN_IN_CARD);
+const COL_CLIENT = cn("hidden @4xl:table-cell", SHOWN_IN_CARD);
+const COL_ISSUED = cn("hidden @5xl:table-cell", SHOWN_IN_CARD);
 
 type Column = "tenant" | "principal" | "state" | "issued" | "expires";
 /** Stands for a value a capability does not have. */
@@ -118,21 +145,25 @@ export default function PlatformCapabilitiesPage() {
   }, [tenantOf]);
   // The header's labels and the export's text: the full principal and its
   // kind, absolute times where the cells say "in 3 days".
-  const columns = useMemo<TableColumns<Capability, Column | "client">>(
+  const columns = useMemo<
+    TableColumns<Capability, Column | "client" | "reach" | "actions">
+  >(
     () => ({
       tenant: { header: "Tenant", text: tenantName },
       principal: {
-        header: "Principal",
+        header: "Acts as",
         text: (c) =>
           `${c.subject?.subject || c.id} (${principalKindLabel(c.subject?.kind)})`,
       },
-      client: { header: "Client", text: (c) => c.clientId || NONE },
+      reach: { header: "Can do", text: reachText },
+      client: { header: "Through", text: (c) => c.clientId || NONE },
       state: {
         header: "State",
         text: (c) => LIFECYCLE_BADGE[capabilityLifecycle(c)].label,
       },
       issued: { header: "Issued", text: (c) => when(c.issuedAt) },
       expires: { header: "Expires", text: (c) => when(c.expiresAt) },
+      actions: { header: "Actions" },
     }),
     [tenantName],
   );
@@ -142,6 +173,24 @@ export default function PlatformCapabilitiesPage() {
     url: PAGE_TABLE,
   });
   const sortProps = { current: view.sort, onSort: view.toggleSort };
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  // The capabilities the open confirmation revokes, as they were when it was
+  // opened: the list reads again behind it.
+  const [revoking, setRevoking] = useState<readonly Capability[]>([]);
+  const revocable = view.rows.filter(isCapabilityActive);
+  // Only what is on screen: a search or a reload that hides a row lets it go.
+  const chosen = revocable.filter((c) => selected.has(c.id));
+  const allChosen = revocable.length > 0 && chosen.length === revocable.length;
+  const select = (id: string, on: boolean) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  const activeOnly = showsActiveOnly(facets.selection);
   const { controls } = facets;
   const facetControls = useMemo(
     () => controls(NO_COUNTS, FACET_COUNTING.withheld),
@@ -152,13 +201,15 @@ export default function PlatformCapabilitiesPage() {
     <div className="space-y-4">
       <PageHeader
         title="Capabilities"
-        description="Every tenant's capabilities, newest first. Open one in its tenant's workspace to inspect or revoke it."
+        titleAside={<HelpTip topic="capability" />}
+        description="Every tenant's capabilities, newest first."
         showDefaultActions={false}
       />
       {query.isError ? (
         <ListLoadError
           what="the capabilities"
           reason={errorMessage(query.error, "the request failed")}
+          error={query.error}
           onRetry={() => void query.refetch()}
         />
       ) : (
@@ -166,7 +217,7 @@ export default function PlatformCapabilitiesPage() {
           <TableToolbar
             query={view.query}
             onQueryChange={view.setQuery}
-            placeholder="Search by tenant, principal, client or id…"
+            placeholder="Search by tenant, subject, application or id…"
             searchLabel="Search capabilities"
             facets={facetControls}
             savedFacets={facets.saved}
@@ -183,21 +234,45 @@ export default function PlatformCapabilitiesPage() {
               fetchPage: platformCapabilitiesExportPages(dispositions),
               view: view.apply,
             })}
+            actions={
+              <RefreshButton
+                onClick={() => void query.refetch()}
+                busy={query.isFetching}
+              />
+            }
           />
           <Card className="@container p-0">
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-10">
+                    <Checkbox
+                      aria-label="Select every active capability shown"
+                      checked={allChosen}
+                      disabled={revocable.length === 0}
+                      onCheckedChange={(on) =>
+                        setSelected(
+                          new Set(
+                            on === true ? revocable.map((c) => c.id) : [],
+                          ),
+                        )
+                      }
+                    />
+                  </TableHead>
+                  <SortableHead
+                    label={columns.principal.header}
+                    column="principal"
+                    after={<HelpTip topic="principal" />}
+                    {...sortProps}
+                  />
                   <SortableHead
                     label={columns.tenant.header}
                     column="tenant"
                     {...sortProps}
                   />
-                  <SortableHead
-                    label={columns.principal.header}
-                    column="principal"
-                    {...sortProps}
-                  />
+                  <TableHead className={COL_REACH}>
+                    {columns.reach.header}
+                  </TableHead>
                   <TableHead className={COL_CLIENT}>
                     {columns.client.header}
                   </TableHead>
@@ -217,6 +292,9 @@ export default function PlatformCapabilitiesPage() {
                     column="expires"
                     {...sortProps}
                   />
+                  <TableHead className="w-12">
+                    <span className="sr-only">{columns.actions.header}</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -231,13 +309,19 @@ export default function PlatformCapabilitiesPage() {
                     colSpan={COLUMNS}
                     icon={ShieldCheckIcon}
                     what="capabilities"
-                    reason={emptyReason({
-                      filtered:
-                        view.query !== "" ||
-                        narrowedFromInitial(
-                          CAPABILITY_FACETS,
-                          facets.selection,
-                        ),
+                    {...lifecycleEmpty({
+                      what: "capabilities",
+                      searched: view.query !== "",
+                      narrowed:
+                        !activeOnly && activeFacets(facets.selection) > 0,
+                      loaded: rows.length,
+                      more: query.hasNextPage
+                        ? {
+                            load: () => void query.fetchNextPage(),
+                            loading: query.isFetchingNextPage,
+                          }
+                        : null,
+                      showEnded: activeOnly ? facets.clear : undefined,
                     })}
                     onClearFilters={() => {
                       view.setQuery("");
@@ -249,26 +333,59 @@ export default function PlatformCapabilitiesPage() {
                   view.rows.map((c) => {
                     const tenant = c.subject?.tenantId ?? "";
                     const handle = tenantOf.get(tenant)?.slug || tenant;
+                    const href = capabilityHref(handle, c.id);
+                    const active = isCapabilityActive(c);
                     return (
-                      <TableRow key={c.id}>
-                        <TableCell className="whitespace-normal">
-                          <Link
-                            href={tenantHref(handle)}
-                            className="hover:underline"
-                          >
-                            {tenantName(c)}
-                          </Link>
+                      <TableRow
+                        key={c.id}
+                        {...openableRow(() => router.push(href))}
+                        // It opens a page, not a panel over this one.
+                        aria-haspopup={undefined}
+                        data-state={
+                          active && selected.has(c.id) ? "selected" : undefined
+                        }
+                      >
+                        <TableCell className="w-10">
+                          {active ? (
+                            <Checkbox
+                              aria-label={`Select capability ${c.id}`}
+                              checked={selected.has(c.id)}
+                              onCheckedChange={(on) =>
+                                select(c.id, on === true)
+                              }
+                            />
+                          ) : null}
                         </TableCell>
                         <TableCell className="whitespace-normal">
                           <Link
-                            href={capabilityHref(handle, c.id)}
-                            className={cn(T.code, "break-all hover:underline")}
+                            href={href}
+                            className={cn(
+                              LINK_TARGET,
+                              T.code,
+                              "break-all hover:underline",
+                            )}
                           >
                             {c.subject?.subject || c.id}
                           </Link>
                           <span className="block text-xs text-muted-foreground">
                             {principalKindLabel(c.subject?.kind)}
                           </span>
+                        </TableCell>
+                        <TableCell className="whitespace-normal">
+                          <Link
+                            href={tenantHref(handle)}
+                            className={cn(
+                              LINK_TARGET,
+                              "text-xs text-muted-foreground hover:text-foreground hover:underline",
+                            )}
+                          >
+                            {tenantName(c)}
+                          </Link>
+                        </TableCell>
+                        <TableCell
+                          className={cn(COL_REACH, "whitespace-normal")}
+                        >
+                          <CapabilityReach cap={c} />
                         </TableCell>
                         <TableCell
                           className={cn(
@@ -288,6 +405,20 @@ export default function PlatformCapabilitiesPage() {
                         <TableCell>
                           <RelativeTime ts={c.expiresAt} />
                         </TableCell>
+                        <TableCell className="text-right">
+                          <RowMenu label={`Actions for capability ${c.id}`}>
+                            <DropdownMenuItem asChild>
+                              <Link href={href}>
+                                <ArrowRightIcon className="size-4" />
+                                Open capability
+                              </Link>
+                            </DropdownMenuItem>
+                            <RevokeCapabilityItem
+                              cap={c}
+                              onSelect={() => setRevoking([c])}
+                            />
+                          </RowMenu>
+                        </TableCell>
                       </TableRow>
                     );
                   })
@@ -302,11 +433,34 @@ export default function PlatformCapabilitiesPage() {
               onClick={() => void query.fetchNextPage()}
               disabled={query.isFetchingNextPage}
             >
-              {query.isFetchingNextPage ? "Loading…" : "Show more"}
+              {query.isFetchingNextPage ? "Loading…" : SHOW_MORE_LABEL}
             </Button>
           ) : null}
+          <SelectionBar
+            count={chosen.length}
+            onClear={() => setSelected(new Set())}
+          >
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-destructive"
+              onClick={() => setRevoking(chosen)}
+            >
+              <TrashIcon className="size-4" />
+              Revoke…
+            </Button>
+          </SelectionBar>
         </div>
       )}
+      <RevokeCapabilityDialog
+        caps={revoking}
+        onClose={() => setRevoking([])}
+        onRevoked={() =>
+          void queryClient.invalidateQueries({
+            queryKey: PLATFORM_CAPABILITIES_QUERY_KEY,
+          })
+        }
+      />
     </div>
   );
 }

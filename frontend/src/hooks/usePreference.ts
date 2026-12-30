@@ -47,11 +47,17 @@ export function updatePreference(
       const shown: UserSettings = { ...current, preferences };
       qc.setQueryData(USER_SETTINGS_QUERY_KEY, shown);
     }
-    const saved = await userSettingsClient.updateMine({
-      updateMask: fieldMask(UpdateMineRequestSchema, "preferences"),
-      preferences,
-    });
-    qc.setQueryData(USER_SETTINGS_QUERY_KEY, saved);
+    try {
+      const saved = await userSettingsClient.updateMine({
+        updateMask: fieldMask(UpdateMineRequestSchema, "preferences"),
+        preferences,
+      });
+      qc.setQueryData(USER_SETTINGS_QUERY_KEY, saved);
+    } catch (err) {
+      // What was not stored is not shown as if it were.
+      qc.setQueryData(USER_SETTINGS_QUERY_KEY, current);
+      throw err;
+    }
   });
   // A failed write leaves the chain usable for the next one.
   writes = write.catch(() => undefined);

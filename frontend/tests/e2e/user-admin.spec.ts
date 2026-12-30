@@ -15,6 +15,13 @@ import { loginAsAdmin } from "./fixtures/auth";
 import { gotoSettled } from "./fixtures/navigate";
 import { uniqueSlug } from "./fixtures/unique";
 
+/** The dialog assumes no tenant: a user cannot be moved to another later. */
+async function pickOwnTenant(page: import("@playwright/test").Page) {
+  // By role: the label's text carries an asterisk hidden from readers.
+  await page.getByRole("combobox", { name: "Tenant", exact: true }).click();
+  await page.getByRole("option", { name: "Your own tenant" }).click();
+}
+
 test.describe("US7 — User administration", () => {
   test("an operator can create a user and see it in the list", async ({
     page,
@@ -33,6 +40,7 @@ test.describe("US7 — User administration", () => {
     await page.getByLabel("Display name").fill("E2E Created User");
     // The server's floor is 12 characters; anything shorter is refused
     // before it reaches the handler.
+    await pickOwnTenant(page);
     await page.getByLabel("Initial password").fill("e2e-not-a-secret-2026");
     await page.getByRole("button", { name: "Create user" }).click();
 
@@ -49,6 +57,7 @@ test.describe("US7 — User administration", () => {
     await page.getByRole("button", { name: "New user" }).click();
 
     await page.getByLabel("Subject").fill("too-short@example.test");
+    await pickOwnTenant(page);
     await page.getByLabel("Initial password").fill("short");
 
     // Refused client-side so the operator sees why inline rather than
@@ -72,6 +81,7 @@ test.describe("US7 — User administration", () => {
     trackUser(subject);
     await page.getByRole("button", { name: "New user" }).click();
     await page.getByLabel("Subject").fill(subject);
+    await pickOwnTenant(page);
     await page.getByLabel("Initial password").fill("e2e-not-a-secret-2026");
     await page.getByRole("button", { name: "Create user" }).click();
 
@@ -80,7 +90,7 @@ test.describe("US7 — User administration", () => {
     await expect(row.getByText("active")).toBeVisible();
 
     await row.getByRole("button", { name: `Actions for ${subject}` }).click();
-    await page.getByText("Disable", { exact: true }).click();
+    await page.getByText("Disable…", { exact: true }).click();
     // Disabling cuts the user off, so it asks first.
     const confirm = page.getByRole("alertdialog");
     await expect(confirm).toContainText("can no longer sign in");
@@ -106,7 +116,9 @@ test.describe("US7 — Password change", () => {
     // BACKLOG carries that; asserting on the role here would pin the bug
     // rather than the feature.
     await expect(page.getByText("Password", { exact: true })).toBeVisible();
-    await page.getByLabel("Current password").fill("e2e-not-a-secret-2026");
+    await page
+      .getByLabel("Current password", { exact: true })
+      .fill("e2e-not-a-secret-2026");
     await page
       .getByLabel("New password", { exact: true })
       .fill("a-longer-replacement-2026");

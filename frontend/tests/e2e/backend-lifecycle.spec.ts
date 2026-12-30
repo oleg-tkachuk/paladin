@@ -22,6 +22,15 @@ async function rowAction(page: Page, backendId: string, item: RegExp) {
   await page.getByRole("menuitem", { name: item }).click();
 }
 
+// Draining asks first: it refuses uploads for every tenant on the backend.
+async function drain(page: Page, backendId: string) {
+  await rowAction(page, backendId, /^Drain…$/);
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: /^Drain$/ })
+    .click();
+}
+
 test.describe("Storage backend — drain and maintenance", () => {
   test("draining a backend makes it read-only and advances the version", async ({
     page,
@@ -36,7 +45,7 @@ test.describe("Storage backend — drain and maintenance", () => {
     const row = page.getByRole("row", { name: new RegExp(be.backendId) });
     await expect(row).toBeVisible({ timeout: 15_000 });
 
-    await rowAction(page, be.backendId, /^Drain$/);
+    await drain(page, be.backendId);
 
     await expect
       .poll(async () => (await backendState(be.backendId)).readOnly, {
@@ -59,7 +68,7 @@ test.describe("Storage backend — drain and maintenance", () => {
     const row = page.getByRole("row", { name: new RegExp(be.backendId) });
     await expect(row).toBeVisible({ timeout: 15_000 });
 
-    await rowAction(page, be.backendId, /^Drain$/);
+    await drain(page, be.backendId);
     await expect
       .poll(async () => (await backendState(be.backendId)).readOnly, {
         timeout: 15_000,

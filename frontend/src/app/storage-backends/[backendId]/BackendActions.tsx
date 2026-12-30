@@ -44,6 +44,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { errorMessage } from "@/hooks/errorContract";
+import { connectivityNotice } from "../connectivity";
+import { CREDENTIALS_REF_EXAMPLE } from "../BackendRegisterDialog";
 
 export function BackendActions({
   backend,
@@ -78,13 +80,7 @@ export function BackendActions({
       const res = await testBackend(bid);
       setTestResult(res);
       onTested?.();
-      showNotification({
-        type: res.reachable ? "success" : "error",
-        title: res.reachable ? "Backend reachable" : "Backend unreachable",
-        message: res.reachable
-          ? `${bid} · ${res.latencyMs}ms`
-          : res.errorMessage || bid,
-      });
+      showNotification(connectivityNotice(bid, res));
     } catch (err) {
       showNotification({
         type: "error",
@@ -583,7 +579,7 @@ function RotateCredentialsForm({
             <Input
               {...control}
               autoFocus
-              placeholder="vault://kv/paladin/primary"
+              placeholder={CREDENTIALS_REF_EXAMPLE}
               className="font-mono text-xs"
               value={newSecretRef}
               onChange={(e) => setNewSecretRef(e.target.value)}

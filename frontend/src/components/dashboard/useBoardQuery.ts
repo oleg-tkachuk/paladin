@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   useQuery,
   type QueryKey,
@@ -21,8 +21,7 @@ export interface BoardRead<T> {
   error: Error | null;
   /** When the answer on screen arrived, in epoch ms; 0 before the first. */
   updatedAt: number;
-  busy: boolean;
-  retry: () => void;
+  retry: () => Promise<unknown>;
 }
 
 /**
@@ -47,27 +46,35 @@ export function useBoardQuery<T, K extends QueryKey>(
   const latest = query.isSuccess ? null : (query.error ?? failure);
   if (latest !== failure) setFailure(latest);
 
-  return {
-    data: query.data,
-    pending: query.isPending && latest === null,
-    error: latest,
-    updatedAt: query.dataUpdatedAt,
-    busy: query.isFetching,
-    retry: () => void query.refetch(),
-  };
+  const { data, dataUpdatedAt: updatedAt, refetch } = query;
+  const pending = query.isPending && latest === null;
+  // One object per answer, so a holder of it can tell a new one.
+  return useMemo(
+    () => ({
+      data,
+      pending,
+      error: latest,
+      updatedAt,
+      retry: () => refetch(),
+    }),
+    [data, pending, latest, updatedAt, refetch],
+  );
 }
 
-/** A read's place among the checks; `judge` places an answer. */
+/**
+ * A read's place among the checks; `judge` places an answer. After a failed
+ * poll a finding stands, as the last thing known; an answer of "nothing
+ * wrong" does not, since it is no longer known.
+ */
 export function checkState<T>(
-  read: BoardRead<T>,
+  read: Pick<BoardRead<T>, "data" | "error" | "pending">,
   judge: (data: T) => CheckState,
 ): CheckState {
-  if (read.error) return CheckState.Unreadable;
+  if (read.error) {
+    return read.data !== undefined && judge(read.data) === CheckState.Attention
+      ? CheckState.Attention
+      : CheckState.Unreadable;
+  }
   if (read.pending || read.data === undefined) return CheckState.Pending;
   return judge(read.data);
-}
-
-/** Whether a card has something to show: a finding, or why it has none. */
-export function showsCard(state: CheckState): boolean {
-  return state === CheckState.Attention || state === CheckState.Unreadable;
 }
