@@ -7,20 +7,14 @@ import Link from "next/link";
 import {
   ArchiveBoxIcon,
   BuildingOfficeIcon,
-  EllipsisHorizontalIcon,
   FolderIcon,
   IdentificationIcon,
   ServerStackIcon,
   ShieldCheckIcon,
 } from "@heroicons/react/24/outline";
 
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { RowMenu } from "@/components/ui/RowMenu";
 import {
   KIND_NOUN,
   ORPHAN_WORDS,
@@ -66,18 +60,8 @@ export function NodeMenu({
   const from = onFold ? node.openedFrom : undefined;
   if (links.length === 0 && !toggle && !from) return null;
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          className={className}
-          aria-label={`More for ${node.label}`}
-        >
-          <EllipsisHorizontalIcon className="size-4" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+    <div className={className}>
+      <RowMenu label={`More for ${node.label}`}>
         {toggle && onToggle ? (
           <DropdownMenuItem onSelect={() => onToggle(toggle.key)}>
             {toggle.label}
@@ -93,7 +77,7 @@ export function NodeMenu({
             Fold the {from.label}
           </DropdownMenuItem>
         ) : null}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </RowMenu>
+    </div>
   );
 }
