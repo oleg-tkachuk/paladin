@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { holdLeaving, isAnotherPage } from "@/lib/navigation/leaveHold";
+import { interceptTraversals } from "@/lib/navigation/traversals";
+
 const PRIMARY_BUTTON = 0;
 
 /**
@@ -22,24 +25,87 @@ function leavingTo(event: MouseEvent): string | null {
   const to = new URL(link.href, window.location.href);
   // Another site's page unloads this one, which beforeunload asks about.
   if (to.origin !== window.location.origin) return null;
-  const here = window.location;
-  if (to.pathname === here.pathname && to.search === here.search) return null;
+  if (!isAnotherPage(to, new URL(window.location.href))) return null;
   return `${to.pathname}${to.search}${to.hash}`;
 }
 
 /**
- * Holds the page while it has something unsaved. A link clicked is kept in
- * `pending` for the page to ask about, then followed (`leave`) or dropped
- * (`stay`); closing or reloading the tab gets the browser's own question.
- * The back button and a navigation made in code are not links, and pass.
+ * Holds a move through the history, the back button's included. By the time
+ * the browser reports one the address has changed, so it is taken back at
+ * once, before the router hears of it, and made again when told to leave.
+ * Where the entry stands comes from the Navigation API; a browser without it
+ * goes back unasked.
+ */
+function holdTraversals(hold: (go: () => void) => void): () => void {
+  const navigation = window.navigation;
+  if (!navigation) return () => {};
+  const position = () => ({
+    index: navigation.currentEntry?.index ?? 0,
+    url: new URL(window.location.href),
+  });
+  let home = position();
+  // The page's own moves of the history: one that takes a traversal back is
+  // kept from the router, one the user agreed to is let through.
+  let returning = false;
+  let leaving = false;
+
+  const onEntryChange = (event: NavigationCurrentEntryChangeEvent) => {
+    if (event.navigationType !== "traverse") home = position();
+  };
+  const onPopState = (event: PopStateEvent) => {
+    const now = position();
+    const away = now.index - home.index;
+    if (away === 0) {
+      if (returning) event.stopImmediatePropagation();
+      returning = false;
+      return;
+    }
+    if (leaving || !isAnotherPage(now.url, home.url)) {
+      leaving = false;
+      home = now;
+      return;
+    }
+    event.stopImmediatePropagation();
+    returning = true;
+    window.history.go(-away);
+    hold(() => {
+      leaving = true;
+      window.history.go(away);
+    });
+  };
+  navigation.addEventListener("currententrychange", onEntryChange);
+  const release = interceptTraversals(onPopState);
+  return () => {
+    navigation.removeEventListener("currententrychange", onEntryChange);
+    release();
+  };
+}
+
+/**
+ * Holds the page while it has something unsaved. A link clicked, a move
+ * through the history and a navigation made through useGuardedRouter or
+ * leaveThen are kept while `pending` for the page to ask about, then made
+ * (`leave`) or dropped (`stay`); closing or reloading the tab gets the
+ * browser's own question.
  */
 export function useLeaveGuard(dirty: boolean): {
-  pending: string | null;
+  pending: boolean;
   leave: () => void;
   stay: () => void;
 } {
   const router = useRouter();
-  const [pending, setPending] = useState<string | null>(null);
+  const [held, setHeld] = useState<{ go: () => void } | null>(null);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const hold = (go: () => void) => setHeld({ go });
+    const release = holdLeaving(hold);
+    const releaseTraversals = holdTraversals(hold);
+    return () => {
+      release();
+      releaseTraversals();
+    };
+  }, [dirty]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -48,7 +114,7 @@ export function useLeaveGuard(dirty: boolean): {
       if (to === null) return;
       event.preventDefault();
       event.stopPropagation();
-      setPending(to);
+      setHeld({ go: () => router.push(to) });
     };
     const onUnload = (event: BeforeUnloadEvent) => event.preventDefault();
     // Captured, ahead of the link's own handler, which navigates.
@@ -58,12 +124,12 @@ export function useLeaveGuard(dirty: boolean): {
       document.removeEventListener("click", onClick, true);
       window.removeEventListener("beforeunload", onUnload);
     };
-  }, [dirty]);
+  }, [dirty, router]);
 
-  const stay = useCallback(() => setPending(null), []);
+  const stay = useCallback(() => setHeld(null), []);
   const leave = useCallback(() => {
-    if (pending) router.push(pending);
-    setPending(null);
-  }, [pending, router]);
-  return { pending, leave, stay };
+    held?.go();
+    setHeld(null);
+  }, [held]);
+  return { pending: held !== null, leave, stay };
 }

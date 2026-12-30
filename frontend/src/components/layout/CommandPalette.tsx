@@ -1,5 +1,6 @@
 "use client";
 
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { KeyChord } from "@/components/ui/KeyChord";
 import { useResourceLinks } from "@/hooks/useResourceLinks";
 import { groupedLinks, linkQualifier } from "@/lib/preferences/resourceLinks";
@@ -10,7 +11,6 @@ import React, {
   useMemo,
   useRef,
 } from "react";
-import { useRouter } from "next/navigation";
 import { searchFilter } from "@/lib/cel";
 import {
   MagnifyingGlassIcon,
@@ -84,7 +84,7 @@ export function CommandPalette() {
   const [failedSources, setFailedSources] = useState<string[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
 
-  const router = useRouter();
+  const router = useGuardedRouter();
   const { actions } = useActions();
   // A principal without the admin audience: its jumps would land on the
   // no-admin-role card, and every resource search source is admin-plane.
