@@ -215,7 +215,7 @@ export function StorageMigrationCard({
             cleanup. It can be cancelled until the cleanup.
           </p>
           <div className="flex flex-wrap items-end gap-2">
-            <label className="space-y-1">
+            <label className="flex flex-col gap-1">
               <span className="text-xs text-muted-foreground">
                 Keep the old copies for (hours, blank ={" "}
                 {DEFAULT_RETENTION_HOURS})

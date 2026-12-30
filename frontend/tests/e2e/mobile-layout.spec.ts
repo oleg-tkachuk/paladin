@@ -14,6 +14,9 @@ import { gotoSettled } from "./fixtures/navigate";
 /** The narrowest phone the console supports (iPhone SE / mini class). */
 const PHONE = { width: 375, height: 812 } as const;
 
+/** A 1280px window zoomed to 400%, the width WCAG 1.4.10 asks a page to fit. */
+const ZOOMED = { width: 320, height: 640 } as const;
+
 /** How far the document extends past the viewport, in CSS pixels. */
 async function horizontalOverflow(page: Page): Promise<number> {
   return page.evaluate(
@@ -91,5 +94,53 @@ test.describe("Phone-width layout", () => {
     expect(
       await box.evaluate((el) => el.scrollWidth - el.clientWidth),
     ).toBeLessThanOrEqual(0);
+  });
+
+  // Bringing the open role into its row moved the page with it, past the
+  // title and the platform's status.
+  test("the health page opens at its top", async ({ page }) => {
+    await loginAsAdmin(page);
+    await gotoSettled(page, "/health");
+    await expect(page.getByRole("navigation", { name: "Roles" })).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+});
+
+test.describe("Touch layout", () => {
+  test.use({ viewport: PHONE, hasTouch: true });
+
+  // The cell of an empty list had a set height, which cut its icon and its
+  // last button on a card: with buttons sized for a finger, two do not fit.
+  test("an empty list's card shows all of its message", async ({
+    page,
+    makeTenant,
+  }) => {
+    await loginAsAdmin(page);
+    const tenant = await makeTenant();
+    await gotoSettled(
+      page,
+      `/tenants/${encodeURIComponent(tenant.slug)}/capabilities`,
+    );
+    const cell = page.locator("td:has([data-empty-reason])");
+    await expect(cell).toBeVisible();
+    expect(
+      await cell.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const text = el.firstElementChild!.getBoundingClientRect();
+        return text.top >= box.top && text.bottom <= box.bottom;
+      }),
+    ).toBe(true);
+  });
+});
+
+test.describe("Zoomed to 400%", () => {
+  test.use({ viewport: ZOOMED });
+
+  test("a period's dates and the profile fit the screen", async ({ page }) => {
+    await loginAsAdmin(page);
+    for (const path of ["/billing?period=custom", "/profile"]) {
+      await gotoSettled(page, path);
+      expect.soft(await horizontalOverflow(page), path).toBeLessThanOrEqual(0);
+    }
   });
 });

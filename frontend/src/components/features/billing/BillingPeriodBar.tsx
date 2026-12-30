@@ -20,7 +20,7 @@ export function BillingPeriodBar({ state }: { state: BillingPeriodState }) {
         onChange={state.setPreset}
       />
       {choice.preset === "custom" ? (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Input
             type="date"
             value={choice.from}

@@ -110,7 +110,7 @@ export function EmptyTableRow({
           wrap within the table instead of running past its card. */}
       <TableCell
         colSpan={colSpan}
-        className="h-48 text-center whitespace-normal"
+        className="h-48 py-6 text-center whitespace-normal"
       >
         <EmptyState {...props} />
       </TableCell>

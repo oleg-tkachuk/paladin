@@ -635,32 +635,35 @@ function BackendRow({
       </TableCell>
 
       <TableCell className={cn("hidden @2xl:table-cell", SHOWN_IN_CARD)}>
-        <div className="text-sm">
-          {provider.label === "—" ? (
-            <span className="text-muted-foreground">{kind}</span>
-          ) : (
-            <span>
-              {provider.label}
-              {/* A bare "?" used to say this, and said it to nobody. */}
-              {provider.derived && (
-                <span
-                  className="text-muted-foreground"
-                  title={GUESSED_PROVIDER_HINT}
-                >
-                  {" "}
-                  {GUESSED_PROVIDER_LABEL}
-                </span>
-              )}
-              <span className="text-muted-foreground"> · {kind}</span>
-            </span>
-          )}
-        </div>
-        <div
-          // Wraps in the width the column has; an address cut short hides the
-          // part that tells two of them apart.
-          className="font-mono text-xs break-all text-muted-foreground"
-        >
-          {b.endpoint || "—"}
+        {/* One block, so a card sets the two lines under each other. */}
+        <div>
+          <div className="text-sm">
+            {provider.label === "—" ? (
+              <span className="text-muted-foreground">{kind}</span>
+            ) : (
+              <span>
+                {provider.label}
+                {/* A bare "?" used to say this, and said it to nobody. */}
+                {provider.derived && (
+                  <span
+                    className="text-muted-foreground"
+                    title={GUESSED_PROVIDER_HINT}
+                  >
+                    {" "}
+                    {GUESSED_PROVIDER_LABEL}
+                  </span>
+                )}
+                <span className="text-muted-foreground"> · {kind}</span>
+              </span>
+            )}
+          </div>
+          <div
+            // Wraps in the width the column has; an address cut short hides the
+            // part that tells two of them apart.
+            className="font-mono text-xs break-all text-muted-foreground"
+          >
+            {b.endpoint || "—"}
+          </div>
         </div>
       </TableCell>
 
