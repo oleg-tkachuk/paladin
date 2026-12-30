@@ -149,8 +149,10 @@ export function BackgroundOpsDrawer() {
   }, [shell]);
   useVisiblePolling(refreshWhileOpen, POLL_OPEN_MS);
 
-  const triggerLabel =
-    counts.active > 0
+  // Unread is not idle: until the list answers, the button says so.
+  const triggerLabel = error
+    ? "Operations unavailable"
+    : counts.active > 0
       ? `${counts.active} running`
       : counts.failed > 0
         ? `${counts.failed} failed`
@@ -158,17 +160,20 @@ export function BackgroundOpsDrawer() {
   // Work under way is not a failure: only with nothing running does an old
   // failure colour the whole button.
   const onlyFailed = counts.failed > 0 && counts.active === 0;
-  const standing =
-    counts.active + counts.failed === 0
-      ? "nothing running"
-      : [
-          counts.active > 0 && `${counts.active} active`,
-          counts.failed > 0 && `${counts.failed} failed`,
-        ]
-          .filter(Boolean)
-          .join(" · ");
+  const standing = error
+    ? `unavailable, ${error}`
+    : loading
+      ? "checking"
+      : counts.active + counts.failed === 0
+        ? "nothing running"
+        : [
+            counts.active > 0 && `${counts.active} active`,
+            counts.failed > 0 && `${counts.failed} failed`,
+          ]
+            .filter(Boolean)
+            .join(" · ");
   // The list is the signed-in user's own (the shell asks with mine).
-  const summary = `Yours only · ${standing}`;
+  const summary = `Yours only · ${error ? "unavailable" : standing}`;
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -177,7 +182,7 @@ export function BackgroundOpsDrawer() {
           variant={onlyFailed ? "outline" : "ghost"}
           size="sm"
           className={cn(
-            "gap-1.5 text-xs",
+            "gap-1.5 text-xs pointer-coarse:h-11 pointer-coarse:min-w-11",
             onlyFailed && "border-destructive/40 text-destructive",
             error && "text-muted-foreground",
           )}
