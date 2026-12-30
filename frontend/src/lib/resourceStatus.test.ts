@@ -37,7 +37,7 @@ describe("quotaStanding", () => {
   it("limits nothing without a quota or a cap", () => {
     expect(quotaStanding(null)).toMatchObject({
       value: "Unlimited",
-      tone: "suspended",
+      tone: "neutral",
     });
     expect(quotaStanding(quota({}, { totalBytes: 5n })).value).toBe(
       "Unlimited",
@@ -108,7 +108,7 @@ describe("budgetStanding", () => {
   it("shows the spend of an uncapped budget as it is", () => {
     expect(budgetStanding(budget(10n))).toMatchObject({
       value: "Unlimited",
-      tone: "suspended",
+      tone: "neutral",
       capped: false,
     });
   });

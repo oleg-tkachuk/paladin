@@ -87,6 +87,7 @@ const TONE_MEANING: Record<StatusTone, string> = {
   warning: "Needs a look",
   danger: "Failing",
   suspended: "Paused",
+  neutral: "Nothing to report",
   unknown: "Not known",
 };
 

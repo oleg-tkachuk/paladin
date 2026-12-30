@@ -10,6 +10,7 @@ export const STATUS_BADGE_VARIANT = {
   warning: "warning",
   danger: "destructive",
   suspended: "suspended",
+  neutral: "secondary",
   unknown: "unknown",
 } as const satisfies Record<StatusTone, string>;
 

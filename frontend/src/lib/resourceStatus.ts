@@ -68,7 +68,7 @@ export function quotaStanding(quota: Quota | null): StatusFact {
   if (shares.length === 0) {
     return {
       // No limit is a choice, not a check that passed.
-      tone: StatusTone.Suspended,
+      tone: StatusTone.Neutral,
       value: "Unlimited",
       detail: "No caps are set.",
     };
@@ -121,7 +121,7 @@ export function budgetStanding(budget: TenantBudget | null): BudgetReading {
   if (cap === undefined) {
     return {
       // No limit is a choice, not a check that passed.
-      tone: StatusTone.Suspended,
+      tone: StatusTone.Neutral,
       value: "Unlimited",
       detail: `${shown} spent, with no cap.`,
       pct: null,

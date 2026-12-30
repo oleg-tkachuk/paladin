@@ -264,6 +264,8 @@ export default function TenantOverviewPage() {
   // the budget unknown, not unset.
   const budget = useQuery({
     queryKey: ["tenantBudget", tenant.tenantId, "overview"],
+    // Read on every visit: the budget's own page may just have changed it.
+    staleTime: 0,
     retry: false,
     queryFn: async ({ signal }) => {
       try {
@@ -283,6 +285,7 @@ export default function TenantOverviewPage() {
 
   const changes = useQuery({
     queryKey: ["tenantRecentChanges", tenant.tenantId],
+    staleTime: 0,
     retry: false,
     queryFn: ({ signal }) => readRecentChanges(tenant.tenantId, signal),
   });
