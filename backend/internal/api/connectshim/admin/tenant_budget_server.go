@@ -4,9 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	"math"
 	"uuid"
+
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/rpcerr"
 
@@ -14,6 +15,7 @@ import (
 	"go.uber.org/zap"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/oleg-tkachuk/limes"
 	"github.com/oleg-tkachuk/limes/meter"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/tenanth"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/apiutil"
@@ -288,9 +290,8 @@ func setBudgetRequest(tenantID uuid.UUID, m *pb.SetTenantBudgetRequest) (meter.S
 // a tenant admin reads its own tenant's budget with Get. unlimited_only and
 // threshold_pct are mutually exclusive (server-enforced).
 //
-// exclude_inactive drops the rows of tenants in the trash from each page
-// after it is read, so such a page can come back shorter than limit with
-// more to follow; next_page_token says whether there are.
+// exclude_inactive drops the rows of tenants in the trash after they are
+// read, and reads on until the page is full (activeSummaries).
 func (s *TenantBudgetServer) SummarizeTenantBudgets(
 	ctx context.Context,
 	req *pb.SummarizeTenantBudgetsRequest,
@@ -307,10 +308,60 @@ func (s *TenantBudgetServer) SummarizeTenantBudgets(
 	if m.GetUnlimitedOnly() && m.GetThresholdPct() > 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "unlimited_only is mutually exclusive with a non-zero threshold_pct")
 	}
-	page, err := s.Usage.ListTenantBudgets(every, budgetListRequest(m))
+	list := budgetListRequest(m)
+	var out []*pb.TenantBudgetSummary
+	var next string
+	if m.GetExcludeInactive() {
+		out, next, err = s.activeSummaries(ctx, every, list)
+	} else {
+		out, next, err = s.summaryPage(ctx, every, list, false)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &pb.SummarizeTenantBudgetsResponse{
+		Summaries: out,
+		Page:      &commonv1.PageResponse{NextPageToken: next},
+	}, nil
+}
+
+// maxSummaryReads bounds the store pages one summary request reads to fill
+// its own: past it the page is returned short, with the token to go on from.
+const maxSummaryReads = 10
+
+// activeSummaries is a page of list without the tenants in the trash. Their
+// rows are dropped after a read, so it reads on for the rows still missing —
+// no more than those, which keeps the store's cursor the page's own.
+func (s *TenantBudgetServer) activeSummaries(
+	ctx, every context.Context, list meter.ListTenantBudgetsRequest,
+) ([]*pb.TenantBudgetSummary, string, error) {
+	size := limes.PageLimit(list.Limit)
+	out := make([]*pb.TenantBudgetSummary, 0, size)
+	for range maxSummaryReads {
+		rows, next, err := s.summaryPage(ctx, every, list, true)
+		if err != nil {
+			return nil, "", err
+		}
+		out = append(out, rows...)
+		if next == "" || len(out) >= size {
+			return out, next, nil
+		}
+		list.Cursor, list.Limit = next, size-len(out)
+	}
+	logger.FromContext(ctx).Info("tenant budget summary returned short: too many tenants in the trash",
+		zap.String("op", opBudgetSummarize), zap.Int("reads", maxSummaryReads),
+		zap.Int("rows", len(out)), zap.Int("page_size", size))
+	return out, list.Cursor, nil
+}
+
+// summaryPage is one store page of list, each row named by its tenant.
+func (s *TenantBudgetServer) summaryPage(
+	ctx, every context.Context, list meter.ListTenantBudgetsRequest, excludeInactive bool,
+) ([]*pb.TenantBudgetSummary, string, error) {
+	page, err := s.Usage.ListTenantBudgets(every, list)
 	if err != nil {
 		// A page token the store cannot read is InvalidArgument, by the table.
-		return nil, auth.AnswerCapabilityError(err, nil)
+		return nil, "", auth.AnswerCapabilityError(err, nil)
 	}
 	ids := make([]uuid.UUID, 0, len(page.Items))
 	for _, b := range page.Items {
@@ -318,12 +369,9 @@ func (s *TenantBudgetServer) SummarizeTenantBudgets(
 	}
 	names, err := s.Tenants.TenantNames(ctx, ids)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+		return nil, "", connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
-	return &pb.SummarizeTenantBudgetsResponse{
-		Summaries: budgetSummaries(page.Items, names, m.GetExcludeInactive()),
-		Page:      &commonv1.PageResponse{NextPageToken: page.Next},
-	}, nil
+	return budgetSummaries(page.Items, names, excludeInactive), page.Next, nil
 }
 
 // budgetSummaries is one row per budget, named by names; excludeInactive
