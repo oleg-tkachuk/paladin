@@ -5,10 +5,10 @@
 
 import { DISPLAY_LOCALE } from "./locale";
 
-/**
- * Whether tz is a zone the server would store: required (apiutil.
- * ValidateTimezone refuses an empty one), and one the runtime knows.
- */
+/** The saved time zone of a user who has not chosen one: the browser's. */
+export const BROWSER_TIME_ZONE = "";
+
+/** Whether tz names a zone, and one the runtime knows. */
 export function isValidTimeZone(tz: string): boolean {
   if (!tz) return false;
   try {
@@ -58,18 +58,6 @@ export function localePreview(tag: string, now: Date): string | null {
     timeZone: "UTC",
   }).format(now);
   return `${number} · ${date}`;
-}
-
-/**
- * Whether two zone names are one zone: an alias and its canonical name
- * (Europe/Kyiv and Europe/Kiev) are, as the runtime resolves them.
- */
-export function isSameTimeZone(a: string, b: string): boolean {
-  if (!isValidTimeZone(a) || !isValidTimeZone(b)) return a === b;
-  const canonical = (tz: string) =>
-    new Intl.DateTimeFormat(DISPLAY_LOCALE, { timeZone: tz }).resolvedOptions()
-      .timeZone;
-  return canonical(a) === canonical(b);
 }
 
 /** Whether two locale tags are one locale once canonicalised (en-us, en-US). */

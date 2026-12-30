@@ -99,7 +99,7 @@ func TestSettingsChangesAreLogged(t *testing.T) {
 // stored preferences when it carries none.
 func TestApplyMaskWithoutAMask(t *testing.T) {
 	stored := []byte(`{"layout":"wide"}`)
-	s := Settings{Timezone: DefaultTimezone, Locale: DefaultLocale, Theme: DefaultTheme, Preferences: stored}
+	s := Settings{Timezone: TimezoneUnset, Locale: DefaultLocale, Theme: DefaultTheme, Preferences: stored}
 	if err := applyMask(&s, UpdateMineInput{Timezone: "Europe/Kyiv", Locale: "uk-UA", Theme: "dark"}); err != nil {
 		t.Fatal(err)
 	}

@@ -11,8 +11,8 @@
  * A locale saved in the user's settings does not override it: comparable
  * output across operators is the point.
  *
- * Times are in the time zone the user saved, or the browser's until they save
- * one (setDisplayTimeZone).
+ * Times are in the time zone the user saved, or the browser's until they
+ * choose one (setDisplayTimeZone).
  */
 export const DISPLAY_LOCALE = "en-GB";
 

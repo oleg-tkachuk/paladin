@@ -18,11 +18,11 @@ var localeRE = regexp.MustCompile(`^[A-Za-z]{2,3}([-_][A-Za-z0-9]{2,8})*$`)
 // name. Resolution is delegated to time.LoadLocation so the universe of
 // accepted names tracks the Go stdlib's tzdata bundle (or the OS zoneinfo).
 //
-// "" is rejected — callers must explicitly opt into "UTC" rather than relying
-// on a zero-value default that would render every timestamp ambiguously.
+// "" is not a name and is rejected: a caller for which it means "none chosen"
+// asks before validating.
 func ValidateTimezone(s string) error {
 	if s == "" {
-		return errors.New("timezone must not be empty (use \"UTC\" if unset)")
+		return errors.New("timezone must not be empty")
 	}
 	if len(s) > 64 {
 		return fmt.Errorf("timezone too long (%d chars, max 64)", len(s))

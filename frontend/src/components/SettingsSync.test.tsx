@@ -3,7 +3,11 @@ import { act, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { render } from "@/test/utils";
-import { formatTime, setDisplayTimeZone } from "@/lib/format/locale";
+import {
+  DISPLAY_LOCALE,
+  formatTime,
+  setDisplayTimeZone,
+} from "@/lib/format/locale";
 
 const h = vi.hoisted(() => {
   const listeners = new Set<() => void>();
@@ -86,19 +90,23 @@ describe("SettingsSync", () => {
     expect(await screen.findByText("at 21:00:00")).toBeInTheDocument();
   });
 
-  // GetMine serves UTC to a user who never saved; that is not their choice.
-  it("keeps the browser's zone for settings never saved", async () => {
-    h.getMine.mockResolvedValue({ theme: "system", timezone: "Asia/Tokyo" });
+  // A recent item or a theme saves the row too; that chooses no zone.
+  it("keeps the browser's zone while none is chosen, whatever was saved", async () => {
+    setDisplayTimeZone("Asia/Tokyo");
+    h.getMine.mockResolvedValue({
+      theme: "system",
+      timezone: "",
+      updatedAt: SAVED,
+    });
     render(
       <SettingsSync>
         <Clock />
       </SettingsSync>,
     );
-    expect(
-      await screen.findByText(`at ${formatTime(NOON_UTC)}`),
-    ).toBeInTheDocument();
-    setDisplayTimeZone("Asia/Tokyo");
-    expect(screen.queryByText("at 21:00:00")).toBeNull();
+    const browser = new Intl.DateTimeFormat(DISPLAY_LOCALE, {
+      timeStyle: "medium",
+    }).format(NOON_UTC);
+    expect(await screen.findByText(`at ${browser}`)).toBeInTheDocument();
   });
 
   it("renders nothing until the read settles", () => {

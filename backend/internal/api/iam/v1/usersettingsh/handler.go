@@ -52,14 +52,14 @@ type Settings struct {
 	UpdatedAt       time.Time
 }
 
-// Defaults applied when a user has no row yet. Mirrors the column defaults
-// in migrations/001_initial_schema.sql so server-side fallback matches what
-// the database would have produced on first write.
+// DefaultsFor is the settings of a user who has no row yet. They mirror the
+// column defaults, so the server-side fallback matches what the database would
+// have produced on first write.
 func DefaultsFor(userID, tenantID uuid.UUID) Settings {
 	return Settings{
 		UserID:      userID,
 		TenantID:    tenantID,
-		Timezone:    DefaultTimezone,
+		Timezone:    TimezoneUnset,
 		Locale:      DefaultLocale,
 		Theme:       DefaultTheme,
 		Preferences: []byte("{}"),
@@ -85,9 +85,12 @@ const preferencesCap = 16 * 1024
 
 // The settings a user has until they change them.
 const (
-	DefaultTimezone = "UTC"
-	DefaultLocale   = "en-US"
-	DefaultTheme    = "system"
+	// TimezoneUnset is the timezone of a user who has not chosen one: a client
+	// writes times in its own. Stored as it is, so a user who chose UTC and one
+	// whose row was created by saving something else stay told apart.
+	TimezoneUnset = ""
+	DefaultLocale = "en-US"
+	DefaultTheme  = "system"
 )
 
 // The update_mask paths UpdateMine accepts.
@@ -376,8 +379,10 @@ func applyMask(s *Settings, in UpdateMineInput) error {
 }
 
 func validate(s Settings) error {
-	if err := apiutil.ValidateTimezone(s.Timezone); err != nil {
-		return err
+	if s.Timezone != TimezoneUnset {
+		if err := apiutil.ValidateTimezone(s.Timezone); err != nil {
+			return err
+		}
 	}
 	if err := apiutil.ValidateLocale(s.Locale); err != nil {
 		return err

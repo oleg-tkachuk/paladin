@@ -114,8 +114,8 @@ func TestGetMine_DefaultsWhenNoRow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetMine should never NotFound for a fresh user, got %v", err)
 	}
-	if got.Timezone != "UTC" {
-		t.Errorf("default timezone = %q, want UTC", got.Timezone)
+	if got.Timezone != TimezoneUnset {
+		t.Errorf("default timezone = %q, want none chosen", got.Timezone)
 	}
 }
 
@@ -150,8 +150,34 @@ func TestUpdateMine_AppliesMaskAndUpserts(t *testing.T) {
 		t.Errorf("upserted theme = %q, want dark", repo.upserted.Theme)
 	}
 	// Untouched fields keep their default.
-	if repo.upserted.Timezone != "UTC" {
-		t.Errorf("timezone should keep its default UTC, got %q", repo.upserted.Timezone)
+	if repo.upserted.Timezone != TimezoneUnset {
+		t.Errorf("saving a theme chose the timezone %q for the user", repo.upserted.Timezone)
+	}
+}
+
+// A chosen UTC is kept, whatever else is saved, and a user can go back to
+// having chosen none.
+func TestUpdateMine_TimezoneChosenAndUnset(t *testing.T) {
+	uid, tid := uuid.New(), uuid.New()
+	users := &fakeUsers{user: authstore.User{UserID: uid, TenantID: tid}}
+	stored := DefaultsFor(uid, tid)
+	stored.Timezone = "UTC"
+	for name, tc := range map[string]struct {
+		in   UpdateMineInput
+		want string
+	}{
+		"preferences alone":  {UpdateMineInput{UpdateMask: []string{FieldPreferences}, Preferences: []byte(`{"a":1}`)}, "UTC"},
+		"the timezone unset": {UpdateMineInput{UpdateMask: []string{FieldTimezone}, Timezone: TimezoneUnset}, TimezoneUnset},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := &fakeRepo{get: stored}
+			if _, err := NewHandler(repo, users, allowAuthorizer{}).UpdateMine(ctxAsUser(uid, tid), tc.in); err != nil {
+				t.Fatalf("UpdateMine: %v", err)
+			}
+			if repo.upserted.Timezone != tc.want {
+				t.Errorf("timezone = %q, want %q", repo.upserted.Timezone, tc.want)
+			}
+		})
 	}
 }
 
@@ -225,7 +251,7 @@ func TestGetForUser_SettingsDefaultWhenMissing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if got.Timezone != "UTC" {
+	if got.Timezone != TimezoneUnset {
 		t.Errorf("missing settings should serve defaults, got tz %q", got.Timezone)
 	}
 }
