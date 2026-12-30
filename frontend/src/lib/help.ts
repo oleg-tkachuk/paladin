@@ -114,6 +114,18 @@ export const HELP = {
     doc: "adr/0026-storage-backend-features-are-probed.md",
     docLabel: "ADR-0026",
   },
+  defaultBinding: {
+    term: "Default binding",
+    text: "The bucket a tenant's new collections are stored in when none is named. A tenant without one has a collection refused unless it names a backend and a bucket. Set it on the tenant's page.",
+    doc: "adr/0015-per-tenant-bucket-layout.md",
+    docLabel: "ADR-0015",
+  },
+  unboundCollection: {
+    term: "Unbound collection",
+    text: "A collection that names a storage backend and no bucket on it, so there is nowhere to store its objects. Bind it to a bucket its tenant owns or was granted.",
+    doc: "adr/0032-every-bucket-has-a-tenant-owner.md",
+    docLabel: "ADR-0032",
+  },
 } as const satisfies Record<string, HelpEntry>;
 
 export type HelpTopic = keyof typeof HELP;

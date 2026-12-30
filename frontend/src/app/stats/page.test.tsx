@@ -27,7 +27,7 @@ vi.mock("next/navigation", () => ({
 
 import StatsPage from "./page";
 import { UNATTRIBUTED_SUFFIX } from "./SignalTenantsSheet";
-import { OWNER_ONLY_BUCKETS_LABEL, SHARED_BUCKETS_LABEL } from "./bucketLabels";
+import { OWNER_ONLY_BUCKETS_LABEL } from "./bucketLabels";
 import { PlatformStatsSignal } from "@/gen/paladin/admin/v1/system_service_pb";
 
 const state = (s: string, count: bigint, bytes: bigint) => ({
@@ -169,12 +169,10 @@ describe("StatsPage", () => {
   it("labels buckets by whether their owner shared them", async () => {
     h.getPlatformStats.mockResolvedValue(response());
     render(<StatsPage />);
-    const shared = await screen.findByText(SHARED_BUCKETS_LABEL);
-    expect(shared.parentElement).toHaveTextContent("3");
+    expect(await screen.findByText("3 shared")).toBeInTheDocument();
     expect(
-      screen.getByText(OWNER_ONLY_BUCKETS_LABEL).parentElement,
+      screen.getByText(OWNER_ONLY_BUCKETS_LABEL).closest("div"),
     ).toHaveTextContent("2");
-    expect(screen.getByText("3 shared")).toBeInTheDocument();
     expect(screen.queryByText(/tenant-owned/i)).not.toBeInTheDocument();
   });
 
@@ -214,11 +212,11 @@ describe("StatsPage", () => {
     await screen.findByText("1 in trash");
 
     // Quota cap proximity — the two numbers an operator acts on.
-    expect(screen.getByText("At / over limit")).toBeInTheDocument();
-    expect(screen.getByText("Near limit (≥90%)")).toBeInTheDocument();
+    expect(screen.getByText("Quotas at / over limit")).toBeInTheDocument();
+    expect(screen.getByText("Quotas near limit (≥90%)")).toBeInTheDocument();
     // Capability + token expiry windows differ on purpose (24h vs 7d).
-    expect(screen.getByText("Expiring < 24h")).toBeInTheDocument();
-    expect(screen.getByText("Expiring < 7d")).toBeInTheDocument();
+    expect(screen.getByText("Capabilities expiring < 24h")).toBeInTheDocument();
+    expect(screen.getByText("M2M tokens expiring < 7d")).toBeInTheDocument();
     expect(screen.getByText("Never used")).toBeInTheDocument();
     // Subscription sink mix.
     expect(screen.getByText("With CEL filter")).toBeInTheDocument();
@@ -232,7 +230,7 @@ describe("StatsPage", () => {
     // enforced number covers — without that, comparing it to the live
     // census means nothing.
     const covered = await screen.findByText("Tenants covered");
-    expect(covered.parentElement).toHaveTextContent("2 / 3");
+    expect(covered.closest("div")).toHaveTextContent("2 / 3");
     // Which of the two numbers wins when they disagree is a click away,
     // not a paragraph stretching the card.
     expect(screen.queryByText(/authoritative count/)).not.toBeInTheDocument();
@@ -271,7 +269,7 @@ describe("StatsPage", () => {
       const card = screen
         .getByRole("heading", { name: title })
         .closest("[data-slot=card]") as HTMLElement;
-      expect(within(card).getByText("Total").parentElement).toHaveTextContent(
+      expect(within(card).getByText("Total").closest("div")).toHaveTextContent(
         total,
       );
     }
@@ -283,6 +281,90 @@ describe("StatsPage", () => {
     expect(
       within(objects).getByText("Tenants storing objects"),
     ).toBeInTheDocument();
+  });
+
+  it("links each flagged count to the list behind it", async () => {
+    h.getPlatformStats.mockResolvedValue(response());
+    render(<StatsPage />);
+    for (const [name, href] of [
+      [/Tenants with no default binding\s*1/, "/tenants?bucket=none"],
+      [/Collections with no bucket\s*2/, "/collections?sort=bucket&dir=asc"],
+      [/Backends disabled\s*1/, "/storage-backends?state=disabled"],
+      ["1 in trash", "/trash"],
+    ] as const) {
+      expect(await screen.findByRole("link", { name })).toHaveAttribute(
+        "href",
+        href,
+      );
+    }
+    // Said once there, and as clear when there is none.
+    expect(screen.getByText(/^None: backends read-only/)).toBeInTheDocument();
+    // Nothing lists these, so they raise no flag.
+    expect(screen.getByText("Never used")).not.toHaveClass("text-warning");
+  });
+
+  it("opens a tenant and its collections from the table", async () => {
+    h.getPlatformStats.mockResolvedValue(response());
+    render(<StatsPage />);
+    expect(
+      await screen.findByRole("link", { name: "acme-prod" }),
+    ).toHaveAttribute("href", "/tenants/acme-prod");
+    expect(
+      screen.getByRole("link", { name: "12: collections of acme-prod" }),
+    ).toHaveAttribute("href", "/tenants/acme-prod/collections");
+    expect(screen.getByText("Acme Production")).toHaveAttribute(
+      "title",
+      "Acme Production",
+    );
+  });
+
+  it("folds a group of zeros to one line", async () => {
+    const base = response();
+    h.getPlatformStats.mockResolvedValue({
+      ...base,
+      buckets: { ...base.buckets, versioningEnabled: 0n },
+    });
+    render(<StatsPage />);
+    expect(
+      await screen.findByText(
+        "None: versioning on, object lock on, replication on.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("says nothing of a census that answers", async () => {
+    h.getPlatformStats.mockResolvedValue(response());
+    render(<StatsPage />);
+    await screen.findByText("1 in trash");
+    expect(screen.queryByText("live")).toBeNull();
+    expect(screen.queryByText("unavailable")).toBeNull();
+  });
+
+  it("says why a read failed and reads again on Retry", async () => {
+    h.getPlatformStats.mockRejectedValue(new Error("admin is down"));
+    render(<StatsPage />);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("admin is down");
+    h.getPlatformStats.mockResolvedValue(response());
+    await userEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("1 in trash")).toBeInTheDocument();
+  });
+
+  it("explains the terms that decide whether a count is bad", async () => {
+    h.getPlatformStats.mockResolvedValue(response());
+    render(<StatsPage />);
+    for (const term of [
+      "default binding",
+      "unbound collection",
+      "storage layout",
+    ]) {
+      expect(
+        await screen.findByRole("button", { name: `What is ${term}?` }),
+      ).toBeInTheDocument();
+    }
+    expect(
+      screen.getAllByRole("button", { name: "What is quota?" }).length,
+    ).toBeGreaterThan(0);
   });
 
   it("adds a column for an object state the frontend does not know yet", async () => {
@@ -477,7 +559,7 @@ describe("StatsPage", () => {
       );
       const { unmount } = render(<StatsPage />);
       await screen.findByRole("button", {
-        name: "Quotas near limit: show tenants",
+        name: "Quotas near limit (≥90%): show tenants",
       });
       expect(
         screen.queryByRole("button", {

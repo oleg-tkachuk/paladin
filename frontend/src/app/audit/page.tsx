@@ -6,12 +6,10 @@ import { ListPage } from "@/components/layout/templates/ListPage";
 import { useDetailPanel } from "@/hooks/useDetailPanel";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import {
-  ArrowDownTrayIcon,
-  ExclamationTriangleIcon,
-} from "@heroicons/react/24/outline";
+import { ArrowDownTrayIcon } from "@heroicons/react/24/outline";
 
 import { LiveToggle } from "@/components/ui/LiveToggle";
+import { StaleNotice } from "@/components/ui/StaleNotice";
 import { liveState } from "@/lib/live";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useAuditLogs } from "@/hooks/useAuditLogs";
@@ -214,19 +212,13 @@ export default function AuditPage() {
               }}
             />
 
-            {error && entries.length > 0 && (
-              <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-                <ExclamationTriangleIcon className="mt-0.5 size-4 shrink-0" />
-                <span>Not refreshed: {error}</span>
-                <Button
-                  size="xs"
-                  variant="outline"
-                  onClick={() => void refresh()}
-                >
-                  Retry
-                </Button>
-              </div>
-            )}
+            {failure && entries.length > 0 ? (
+              <StaleNotice
+                since={null}
+                error={failure}
+                onRetry={() => void refresh()}
+              />
+            ) : null}
           </>
         }
         footer={

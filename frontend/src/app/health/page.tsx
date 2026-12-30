@@ -30,12 +30,13 @@ import { StatusBar } from "@/components/ui/StatusBar";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { ListLoadError } from "@/components/ui/ListLoadError";
+import { StaleNotice } from "@/components/ui/StaleNotice";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { FactTable } from "@/components/ui/FactTable";
 import { formatTime } from "@/lib/format/locale";
-import { errorMessage, nextStep } from "@/hooks/errorContract";
+import { errorMessage } from "@/hooks/errorContract";
 import {
   componentSegments,
   countByStatus,
@@ -568,32 +569,6 @@ function AttentionCard({
         </ul>
       </CardContent>
     </Card>
-  );
-}
-
-/**
- * What is on screen is the last answer, not the current one: since when, why,
- * and what to do. Said above the states, which would otherwise read as now.
- */
-function StaleNotice({ since, error }: { since: Date | null; error: Error }) {
-  const step = nextStep(error);
-  return (
-    <div
-      role="alert"
-      className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-4 py-2.5 text-sm"
-    >
-      <ExclamationTriangleIcon
-        aria-hidden
-        className="mt-0.5 size-4 shrink-0 text-warning"
-      />
-      <p className="min-w-0 break-words">
-        <span className="font-medium">
-          Not refreshed{since ? ` since ${formatTime(since)}` : ""}:
-        </span>{" "}
-        {errorMessage(error)}
-        {step ? ` ${step}` : null}
-      </p>
-    </div>
   );
 }
 
