@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { loginFailure } from "@/lib/auth/loginFailure";
 import { authClient } from "@/lib/connect/client";
@@ -106,6 +107,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // otherwise sign the user straight back out to /login.
   const generation = useRef(0);
 
+  // What was read belongs to the session that read it, and the queries' keys
+  // do not name it: every change of session drops the lot, answers still on
+  // their way included.
+  const queries = useQueryClient();
+
   useEffect(() => {
     let cancelled = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
@@ -146,35 +152,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () =>
       onSessionEnded(() => {
         generation.current++;
+        queries.clear();
         setUser(null);
         setStatus("unauthenticated");
       }),
-    [],
+    [queries],
   );
 
-  const login = useCallback(async (subject: string, password: string) => {
-    generation.current++;
-    setError(null);
-    setStatus("loading");
-    try {
-      await signIn(subject, password);
-      setUser(await currentUser());
-      setStatus("authenticated");
-    } catch (e) {
-      setError(loginFailure(e));
-      setStatus("unauthenticated");
-      throw e;
-    }
-  }, []);
+  const login = useCallback(
+    async (subject: string, password: string) => {
+      generation.current++;
+      setError(null);
+      setStatus("loading");
+      try {
+        await signIn(subject, password);
+        const signedIn = await currentUser();
+        queries.clear();
+        setUser(signedIn);
+        setStatus("authenticated");
+      } catch (e) {
+        setError(loginFailure(e));
+        setStatus("unauthenticated");
+        throw e;
+      }
+    },
+    [queries],
+  );
 
   const switchTenant = useCallback(
     async (tenantId: string, password: string) => {
       generation.current++;
       await switchSessionTenant(tenantId, password);
+      // The page stays open here, so what it shows is emptied and read again.
+      queries.removeQueries({ type: "inactive" });
+      void queries.resetQueries();
       setUser(await currentUser());
       setStatus("authenticated");
     },
-    [],
+    [queries],
   );
 
   const logout = useCallback(async () => {
@@ -182,10 +197,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await signOut();
     } finally {
+      queries.clear();
       setUser(null);
       setStatus("unauthenticated");
     }
-  }, []);
+  }, [queries]);
 
   const value = useMemo<AuthContextValue>(
     () => ({ user, status, error, login, switchTenant, logout }),
