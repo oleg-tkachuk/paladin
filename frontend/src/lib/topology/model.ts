@@ -44,6 +44,8 @@ export interface TopologyNode {
   id: string;
   kind: NodeKind;
   label: string;
+  /** Other names it goes by elsewhere, found by a filter: a slug, an id. */
+  aliases?: readonly string[];
   /** A second line saying what the node is to its neighbours. */
   detail?: string;
   /** Absent for a thing that has no state of its own, such as a collection. */
@@ -106,8 +108,8 @@ export function worstStatus(
 }
 
 /**
- * Whether a node answers a filter: its name, its second line, its kind or
- * its state holds the text, ignoring case. A group answers when any of its
+ * Whether a node answers a filter: its name, another name it goes by, its
+ * second line, its kind or its state holds the text, ignoring case. A group answers when any of its
  * members does, so filtering never hides a match inside a collapsed group.
  */
 export function nodeMatches(node: TopologyNode, query: string): boolean {
@@ -116,6 +118,7 @@ export function nodeMatches(node: TopologyNode, query: string): boolean {
   if (node.members) return node.members.some((m) => nodeMatches(m, q));
   return [
     node.label,
+    ...(node.aliases ?? []),
     node.detail ?? "",
     KIND_NOUN[node.kind].one,
     node.status?.label ?? "",

@@ -9,7 +9,7 @@ import {
 } from "@/gen/paladin/admin/v1/types_pb";
 import { StatusTone } from "@/lib/ui/status";
 
-import type { TopologyGraph } from "./model";
+import { nodeMatches, type TopologyGraph } from "./model";
 import {
   HIDE_COLLECTIONS,
   SHOW_COLLECTIONS,
@@ -101,6 +101,29 @@ describe("platformTopology", () => {
       backendStatus,
     });
     expect(node(g2, "backend:hidden").status).toBeUndefined();
+  });
+
+  // Every address and most tables name a tenant by its slug or its id.
+  it("finds a tenant by its slug and id, and shows a slug its name hides", () => {
+    const g2 = platformTopology({
+      backends: [],
+      buckets: [],
+      tenants: [
+        create(TenantSchema, {
+          tenantId: ACME,
+          slug: "acme-prod",
+          displayName: "Acme",
+        }),
+        tenant(POOL, "pool"),
+      ],
+      backendStatus,
+    });
+    const acme = node(g2, `tenant:${ACME}`);
+    expect(nodeMatches(acme, "acme-prod")).toBe(true);
+    expect(nodeMatches(acme, ACME)).toBe(true);
+    expect(nodeMatches(acme, "pool")).toBe(false);
+    expect(acme.detail).toBe("acme-prod · Shared layout");
+    expect(node(g2, `tenant:${POOL}`).detail).toBe("Shared layout");
   });
 
   it("links a tenant to its own topology", () => {

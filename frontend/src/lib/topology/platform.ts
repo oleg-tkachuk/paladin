@@ -107,7 +107,14 @@ export function platformTopology({
       id: tenantNodeId(t.tenantId),
       kind: "tenant",
       label: name(t),
-      detail: layoutDetail(t.storageLayout),
+      aliases: [t.slug, t.tenantId],
+      // The slug is what every address and most tables call the tenant.
+      detail: [
+        t.slug && t.slug !== name(t) ? t.slug : "",
+        layoutDetail(t.storageLayout),
+      ]
+        .filter(Boolean)
+        .join(DETAIL_SEPARATOR),
       status: t.deletedAt ? TRASHED : undefined,
       href: tenantHref(handle),
       links: [{ label: "Topology", href: `${tenantHref(handle)}/topology` }],
