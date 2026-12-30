@@ -7,6 +7,14 @@ const PURGE = "/paladin.admin.v1.TenantService/PurgeTenant";
 const DELETE = "/paladin.admin.v1.TenantService/DeleteTenant";
 
 describe("AuditActionCell", () => {
+  it("leads with what was done, and with what was asked when it failed", () => {
+    const { rerender } = render(<AuditActionCell action={DELETE} />);
+    expect(screen.getByText("Deleted tenant")).toBeInTheDocument();
+    rerender(<AuditActionCell action={DELETE} errorMessage="boom" />);
+    expect(screen.getByText("Delete tenant")).toBeInTheDocument();
+    expect(screen.queryByText("Deleted tenant")).toBeNull();
+  });
+
   it("shows the method, where it ran, and the full action on hover", () => {
     const { container } = render(<AuditActionCell action={DELETE} />);
     expect(screen.getByText("DeleteTenant")).toBeInTheDocument();

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { UNKNOWN_ACTION, parseAuditAction, parseAuditError } from "./action";
+import {
+  UNKNOWN_ACTION,
+  actionSentence,
+  parseAuditAction,
+  parseAuditError,
+} from "./action";
 
 describe("parseAuditAction", () => {
   it.each([
@@ -58,6 +63,43 @@ describe("parseAuditAction", () => {
   ])("%s", (action, want) => {
     expect(parseAuditAction(action)).toEqual(want);
   });
+});
+
+describe("actionSentence", () => {
+  it.each([
+    ["/paladin.admin.v1.BucketService/CreateBucket", "Created bucket"],
+    ["/paladin.admin.v1.APITokenService/RevokeAPIToken", "Revoked API token"],
+    [
+      "/paladin.admin.v1.OAuthClientService/DeleteOAuthClient",
+      "Deleted OAuth client",
+    ],
+    [
+      "/paladin.data.v1.ObjectService/BatchDeleteObjects",
+      "Deleted objects in a batch",
+    ],
+    ["/paladin.iam.v1.UserSettingsService/UpdateMine", "Updated own settings"],
+    ["/paladin.iam.v1.AuthService/Login", "Signed in"],
+    ["iam.bootstrap_admin.reset", "Reset the bootstrap admin"],
+    [
+      "iam.bootstrap_backend.noop",
+      "Checked a configured backend, nothing to change",
+    ],
+  ])("%s reads %s", (action, want) => {
+    expect(actionSentence(action)).toBe(want);
+  });
+
+  it("does not say a failed action was done", () => {
+    expect(
+      actionSentence("/paladin.admin.v1.BucketService/CreateBucket", true),
+    ).toBe("Create bucket");
+  });
+
+  it.each(["", "login", "/paladin.admin.v1.OddService/FrobnicateThing"])(
+    "leaves %j to its name",
+    (action) => {
+      expect(actionSentence(action)).toBeNull();
+    },
+  );
 });
 
 describe("parseAuditError", () => {
