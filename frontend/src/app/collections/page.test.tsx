@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
-import { typeToConfirm } from "@/test/utils";
+import { act, fireEvent, render, screen, typeToConfirm } from "@/test/utils";
 import userEvent from "@testing-library/user-event";
 
 // Characterization net for the cross-tenant collections page. Mock the three
@@ -17,16 +16,15 @@ const h = vi.hoisted(() => ({
   fetchBuckets: vi.fn(() => Promise.resolve()),
   fetchBackends: vi.fn(),
   showNotification: vi.fn(),
-  push: vi.fn(),
   // The page renders ListLoadError; without `error` here that branch never
   // runs and the guard is untested. Same omission as /tenants had.
   error: null as string | null,
 }));
 
-// The delete notice opens a collection's trash through the router.
-vi.mock("next/navigation", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("next/navigation")>()),
-  useRouter: () => ({ push: h.push }),
+vi.mock("@/lib/connect/client", () => ({
+  objectClient: {
+    listObjects: () => Promise.resolve({ objects: [], facetCounts: [] }),
+  },
 }));
 vi.mock("@/hooks/useCollections", () => ({
   useCollections: (options: { filter?: string }) => {
@@ -269,7 +267,7 @@ describe("CollectionsPage bucket column", () => {
   });
 });
 
-// Refused because the trash holds it: the notice says so and opens that trash,
+// Refused because the trash holds it: the dialog says so and links that trash,
 // in the tenant the row belongs to.
 describe("CollectionsPage delete refused", () => {
   it("offers the trash that holds the collection", async () => {
@@ -303,11 +301,11 @@ describe("CollectionsPage delete refused", () => {
     await user.click(
       await screen.findByRole("button", { name: /^Delete collection$/ }),
     );
-    await vi.waitFor(() => expect(h.showNotification).toHaveBeenCalled());
-    const notice = h.showNotification.mock.calls.at(-1)?.[0];
-    expect(notice.action.label).toBe("Open its trash");
-    notice.action.onClick();
-    expect(h.push).toHaveBeenCalledWith("/tenants/t-a/collections/c1/trash");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/in its trash/);
+    expect(
+      screen.getByRole("link", { name: "Open its trash" }),
+    ).toHaveAttribute("href", "/tenants/t-a/collections/c1/trash");
+    expect(h.showNotification).not.toHaveBeenCalled();
   });
 });
 

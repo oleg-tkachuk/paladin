@@ -6,11 +6,10 @@ import { usePageAction } from "@/context/ActionsContext";
 import { CREATE_ACTION } from "@/lib/paletteActions";
 import { ListBody, ListPage } from "@/components/layout/templates/ListPage";
 import { emptyReason } from "@/lib/emptyState";
-import { useRouter } from "next/navigation";
 
 import { CollectionAccess } from "@/gen/paladin/admin/v1/types_pb";
 import { PublicReadBadge } from "@/components/features/buckets/PublicReadBadge";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import type { Collection } from "@/gen/paladin/admin/v1/types_pb";
 import { useTableSort } from "@/hooks/useTableSort";
 import { useTableQuery } from "@/hooks/useTableUrl";
@@ -32,7 +31,6 @@ import {
 import { collectionHref, tenantHref } from "@/lib/navigation/hrefs";
 import { BucketNameLink } from "@/components/features/buckets/BucketNameLink";
 import { useBackends } from "@/hooks/useBackends";
-import { collectionDeleteFailure } from "@/lib/collectionDeleteFailure";
 import { useNotification } from "@/components/ui/Notification";
 import { TableToolbar } from "@/components/ui/TableToolbar";
 import { useTableFacets } from "@/hooks/useTableFacets";
@@ -98,7 +96,6 @@ export default function CollectionsPage() {
     refetch: refetchBackends,
   } = useBackends();
   const { showNotification } = useNotification();
-  const router = useRouter();
 
   // Only backends that can take a Collection: a disabled or draining one
   // leaves a dialog that cannot be completed.
@@ -158,32 +155,18 @@ export default function CollectionsPage() {
     [facets.rows, sort],
   );
 
-  const handleDelete = async () => {
+  // The version last read guards the delete: a rename since is a conflict, not
+  // a silent delete. A refusal is thrown on, for the dialog to show.
+  const handleDelete = useCallback(async () => {
     if (!deleteTarget) return;
-    try {
-      // OCC guard: DeleteCollection requires the version we last read, so a
-      // concurrent rename/update turns this into a 409 instead of a silent
-      // delete of something the user never saw.
-      await deleteCollection(
-        deleteTarget.collection,
-        deleteTarget.resourceVersion,
-        false,
-        deleteTarget.tenantId,
-      );
-      showNotification({
-        type: "success",
-        title: "Collection deleted",
-        message: deleteTarget.collection,
-      });
-      setDeleteTarget(null);
-    } catch (err) {
-      // The server's reason: a collection that still holds objects is one,
-      // a stale version another. When the trash holds it, the notice opens it.
-      showNotification(
-        collectionDeleteFailure(err, deleteTarget, (href) => router.push(href)),
-      );
-    }
-  };
+    const { collection, resourceVersion, tenantId } = deleteTarget;
+    await deleteCollection(collection, resourceVersion, false, tenantId);
+    showNotification({
+      type: "success",
+      title: "Collection deleted",
+      message: collection,
+    });
+  }, [deleteCollection, deleteTarget, showNotification]);
 
   return (
     <TableScope id={TABLE_ID} sort={sort}>
