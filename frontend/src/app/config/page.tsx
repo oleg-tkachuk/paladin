@@ -1,16 +1,27 @@
 "use client";
 
 import { PAGE_NAME } from "@/lib/navigation/sections";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
-  ClipboardDocumentIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
   ExclamationTriangleIcon,
   LockClosedIcon,
 } from "@heroicons/react/24/outline";
 
 import { RefreshButton } from "@/components/ui/RefreshButton";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { useNotification } from "@/components/ui/Notification";
+import { CopyTextButton } from "@/components/ui/CopyTextButton";
+import { ListLoadError } from "@/components/ui/ListLoadError";
+import { StaleNotice } from "@/components/ui/StaleNotice";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/Segmented";
 import { Card } from "@/components/ui/Card";
@@ -23,31 +34,48 @@ import { Label } from "@/components/ui/label";
 import { DiffView } from "@/components/ui/DiffView";
 import { TableToolbar } from "@/components/ui/TableToolbar";
 import { useConfig } from "@/hooks/useConfig";
+import { useTableQuery } from "@/hooks/useTableUrl";
+import {
+  flagParam,
+  textParam,
+  useUrlState,
+  type UrlCodec,
+} from "@/hooks/useUrlState";
+import { errorMessage } from "@/hooks/errorContract";
+import { CONFIG_REFERENCE, CONFIG_SECTION_ABOUT } from "@/lib/configSections";
+import { PAGE_TABLE } from "@/lib/table/urlState";
 import {
   CONFIG_COLUMNS,
   configRows,
   NOT_SET_LABEL,
   REDACTED_LABEL,
+  changeText,
   comparableConfigs,
+  configChanges,
+  filterChanges,
   filterConfigSections,
+  onlyPaths,
   parseConfigSections,
   redactedCount,
+  searchPieces,
+  settingPath,
   withoutUnset,
+  type ConfigChange,
   type ConfigSection,
   type ConfigValue,
 } from "@/lib/configView";
 import { exportColumns } from "@/lib/table/columns";
 import { csvExport } from "@/lib/table/csv";
 import { T } from "@/lib/ui/typography";
-import { copyToClipboard, cn } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { FROSTED_MUTED, STICKY_BELOW_TOPBAR } from "@/lib/ui/states";
 
 // /config — the running control plane's configuration, as
 // admin/v1.SystemService.GetConfig returns it: the loaded config.yaml with
 // every secret redacted by the server. Read as sections — one per top-level
 // key, each setting a dotted path and its value — with a search over names
-// and values; the YAML stays one toggle away for copying, and Compare diffs
-// it against the defaults — what this deployment changed — or a config.yaml
+// and values; the YAML stays one toggle away for copying, and Compare sets
+// it beside the defaults — what this deployment changed — or a config.yaml
 // pasted in, such as the one checked in.
 
 type View = "sections" | "yaml" | "compare";
@@ -63,6 +91,16 @@ const VIEWS: { value: View; label: string }[] = [
  */
 const ALL_SECTIONS = "__all__";
 
+// The view lives in the address, so it can be sent to somebody else.
+const VIEW_PARAM: UrlCodec<View> = {
+  read: (params) =>
+    VIEWS.find((v) => v.value === params.get("view"))?.value ?? "sections",
+  write: (view) => ({ view: view === "sections" ? null : view }),
+};
+const SECTION_PARAM = textParam("section");
+const UNSET_PARAM = flagParam("unset");
+const CHANGED_PARAM = flagParam("changed");
+
 /** The list an export of the settings is named after. */
 const CONFIG_LIST = "config";
 
@@ -71,11 +109,12 @@ const plural = (n: number, one: string, many: string) =>
 
 export default function ConfigPage() {
   const { config, defaults, path, loading, error, refresh } = useConfig();
-  const { showNotification } = useNotification();
-  const [query, setQuery] = useState("");
-  const [view, setView] = useState<View>("sections");
-  const [section, setSection] = useState(ALL_SECTIONS);
-  const [hideUnset, setHideUnset] = useState(false);
+  const [query, setQuery] = useTableQuery(PAGE_TABLE);
+  const [view, setView] = useUrlState<View>(VIEW_PARAM, "sections");
+  const [named, setNamed] = useUrlState(SECTION_PARAM, "");
+  const [showUnset, setShowUnset] = useUrlState(UNSET_PARAM, false);
+  const [changedOnly, setChangedOnly] = useUrlState(CHANGED_PARAM, false);
+  const target = useHash();
 
   // A document that is not YAML is shown as text, not as nothing.
   const parsed = useMemo(() => {
@@ -85,14 +124,34 @@ export default function ConfigPage() {
       return { sections: [] as ConfigSection[], invalid: true };
     }
   }, [config]);
-  const shown = useMemo(() => {
+  // What this deployment set, by path. Null when the server sent no defaults
+  // to tell it by.
+  const changes = useMemo(() => {
+    if (!defaults || parsed.invalid) return null;
+    try {
+      return new Map(
+        configChanges(config ?? "", defaults).map((c) => [c.path, c]),
+      );
+    } catch {
+      return null;
+    }
+  }, [config, defaults, parsed.invalid]);
+  // A link may name a section this deployment does not have.
+  const section = parsed.sections.some((s) => s.key === named)
+    ? named
+    : ALL_SECTIONS;
+  const matched = useMemo(() => {
     const picked =
       section === ALL_SECTIONS
         ? parsed.sections
         : parsed.sections.filter((s) => s.key === section);
-    const matched = filterConfigSections(picked, query);
-    return hideUnset ? withoutUnset(matched) : matched;
-  }, [parsed.sections, section, query, hideUnset]);
+    const found = filterConfigSections(picked, query);
+    return changedOnly && changes ? onlyPaths(found, changes) : found;
+  }, [parsed.sections, section, query, changedOnly, changes]);
+  const shown = useMemo(
+    () => (showUnset ? matched : withoutUnset(matched)),
+    [matched, showUnset],
+  );
   const sectionOptions = useMemo(
     () => [
       { value: ALL_SECTIONS, label: "All sections" },
@@ -108,16 +167,12 @@ export default function ConfigPage() {
   const secrets = redactedCount(parsed.sections);
   const effectiveView: View = parsed.invalid ? "yaml" : view;
 
-  const copy = async (text: string, what: string) => {
-    const ok = await copyToClipboard(text);
-    showNotification({
-      type: ok ? "success" : "error",
-      title: ok ? "Copied" : "Copy failed",
-      message: ok
-        ? `${what} copied to the clipboard.`
-        : "Clipboard unavailable.",
-    });
-  };
+  // The setting a link names is there only once the configuration is.
+  const loaded = config !== null;
+  useEffect(() => {
+    if (!loaded || !target) return;
+    document.getElementById(target)?.scrollIntoView({ block: "center" });
+  }, [loaded, target]);
 
   return (
     <div className="space-y-6">
@@ -128,27 +183,34 @@ export default function ConfigPage() {
         actions={
           <>
             <RefreshButton onClick={() => void refresh()} busy={loading} />
-            <Button
+            <CopyTextButton
               variant="outline"
-              onClick={() => void copy(config ?? "", "The configuration")}
+              text={config ?? ""}
+              label="Copy all"
               disabled={!config}
-            >
-              <ClipboardDocumentIcon className="size-4" />
-              Copy all
-            </Button>
+            />
           </>
         }
       />
 
-      {error ? (
-        <Card className="space-y-1 p-6 text-sm">
-          <p className="flex items-center gap-2 font-medium text-destructive">
-            <ExclamationTriangleIcon className="size-4" />
-            The configuration could not be read
-          </p>
-          <p className={T.hint}>{error.message}</p>
+      {error && config !== null ? (
+        <StaleNotice
+          since={null}
+          error={error}
+          onRetry={() => void refresh()}
+        />
+      ) : null}
+
+      {error && config === null ? (
+        <Card className="p-8">
+          <ListLoadError
+            what="The configuration"
+            reason={errorMessage(error)}
+            error={error}
+            onRetry={() => void refresh()}
+          />
           {/^permission/i.test(error.message) ? (
-            <p className={T.hint}>
+            <p className={cn(T.hint, "text-center")}>
               It is shown to the{" "}
               <code className="font-mono">platform.admin</code> role only.
             </p>
@@ -182,6 +244,15 @@ export default function ConfigPage() {
                 </span>
               </>
             ) : null}
+            <span aria-hidden>·</span>
+            <a
+              href={CONFIG_REFERENCE}
+              target="_blank"
+              rel="noreferrer"
+              className="text-primary hover:underline"
+            >
+              Configuration reference
+            </a>
           </p>
 
           <TableToolbar
@@ -219,18 +290,22 @@ export default function ConfigPage() {
                 <Select
                   aria-label="Section"
                   value={section}
-                  onChange={setSection}
+                  onChange={(key) => setNamed(key === ALL_SECTIONS ? "" : key)}
                   options={sectionOptions}
                   className="w-48"
                 />
-                <label className={cn(T.hint, "flex items-center gap-2")}>
-                  <Switch
-                    checked={hideUnset}
-                    onCheckedChange={setHideUnset}
-                    aria-label="Hide unset"
+                {changes ? (
+                  <ToolbarSwitch
+                    label="Changed only"
+                    checked={changedOnly}
+                    onChange={setChangedOnly}
                   />
-                  Hide unset
-                </label>
+                ) : null}
+                <ToolbarSwitch
+                  label="Show unset"
+                  checked={showUnset}
+                  onChange={setShowUnset}
+                />
               </>
             ) : null}
           </TableToolbar>
@@ -244,26 +319,38 @@ export default function ConfigPage() {
           ) : null}
 
           {effectiveView === "compare" ? (
-            <CompareView running={config ?? ""} defaults={defaults} />
+            <CompareView
+              running={config ?? ""}
+              defaults={defaults}
+              query={query}
+            />
           ) : effectiveView === "yaml" ? (
-            <Card className="p-0">
-              <pre className="paladin-scroll max-h-[70vh] overflow-auto px-6 py-5 font-mono text-xs leading-relaxed">
-                {config}
-              </pre>
-            </Card>
+            <YamlView key={query} text={config ?? ""} query={query} />
           ) : shown.length === 0 ? (
-            <Card className="p-8 text-center text-sm text-muted-foreground">
-              {query
-                ? "No setting matches this search."
-                : "The configuration is empty."}
-            </Card>
+            <NothingShown
+              reason={
+                parsed.sections.length === 0
+                  ? "empty"
+                  : matched.length > 0
+                    ? "unset"
+                    : query
+                      ? "search"
+                      : "unchanged"
+              }
+              onShowUnset={() => setShowUnset(true)}
+              onShowAll={() => {
+                setQuery("");
+                setChangedOnly(false);
+              }}
+            />
           ) : (
             <Card className="gap-0 p-0">
               {shown.map((s) => (
                 <SectionRows
                   key={s.key}
                   section={s}
-                  onCopy={() => void copy(s.yaml, `Section ${s.key}`)}
+                  changes={changes}
+                  target={target}
                 />
               ))}
             </Card>
@@ -274,22 +361,172 @@ export default function ConfigPage() {
   );
 }
 
-/** What the running configuration is compared with. */
-type CompareSource = "defaults" | "pasted";
+/** What a hash names; one that is not well encoded names nothing. */
+function hashTarget(hash: string): string {
+  try {
+    return decodeURIComponent(hash.slice(1));
+  } catch {
+    return "";
+  }
+}
+
+/** The setting the address points at, "auth.jwt.issuer"; "" for none. */
+function useHash(): string {
+  return useSyncExternalStore(
+    (changed) => {
+      window.addEventListener("hashchange", changed);
+      return () => window.removeEventListener("hashchange", changed);
+    },
+    () => hashTarget(window.location.hash),
+    () => "",
+  );
+}
+
+function ToolbarSwitch({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <label className={cn(T.hint, "flex items-center gap-2")}>
+      <Switch checked={checked} onCheckedChange={onChange} aria-label={label} />
+      {label}
+    </label>
+  );
+}
+
+const NOTHING_SHOWN = {
+  empty: "The configuration is empty.",
+  unset: "Every setting that would show here is unset.",
+  search: "No setting matches this search.",
+  unchanged: "Every setting here has its default.",
+} as const;
+
+/** Why no setting is listed, and the way to the ones left out. */
+function NothingShown({
+  reason,
+  onShowUnset,
+  onShowAll,
+}: {
+  reason: keyof typeof NOTHING_SHOWN;
+  onShowUnset: () => void;
+  onShowAll: () => void;
+}) {
+  return (
+    <Card className="items-center gap-3 p-8 text-center text-sm text-muted-foreground">
+      <p>{NOTHING_SHOWN[reason]}</p>
+      {reason === "unset" ? (
+        <Button size="sm" variant="outline" onClick={onShowUnset}>
+          Show unset
+        </Button>
+      ) : reason !== "empty" ? (
+        <Button size="sm" variant="outline" onClick={onShowAll}>
+          Clear filters
+        </Button>
+      ) : null}
+    </Card>
+  );
+}
+
+/** Scrolls to one match of the search in the YAML. */
+function show(match: number, block: ScrollLogicalPosition) {
+  document.querySelector(`[data-match="${match}"]`)?.scrollIntoView({ block });
+}
 
 /**
- * The running configuration diffed against the defaults — what this
- * deployment changed — or against one pasted in. Both sides are written out
- * alike first (comparableConfigs), so the diff holds settings that differ,
- * not comments or key order. Nothing pasted is sent anywhere.
+ * The document as the server sent it, each match of the search marked, and
+ * the way from one to the next.
+ */
+function YamlView({ text, query }: { text: string; query: string }) {
+  const pieces = useMemo(() => searchPieces(text, query), [text, query]);
+  const matches = pieces.filter((p) => p.match !== null).length;
+  const [at, setAt] = useState(0);
+  // The first match, as far as it takes to see it and no further.
+  useEffect(() => show(0, "nearest"), [pieces]);
+  const step = (by: number) => {
+    const next = (at + by + matches) % matches;
+    setAt(next);
+    show(next, "center");
+  };
+  return (
+    <Card className="gap-0 p-0">
+      {query.trim() ? (
+        <div className="flex items-center gap-2 border-b px-4 py-2">
+          <span className={T.hint} role="status">
+            {matches === 0
+              ? "No match in the YAML. Sections also searches full paths."
+              : `Match ${at + 1} of ${matches}`}
+          </span>
+          {matches > 0 ? (
+            <>
+              <Button
+                variant="outline"
+                size="icon-xs"
+                aria-label="Previous match"
+                onClick={() => step(-1)}
+              >
+                <ChevronUpIcon className="size-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="icon-xs"
+                aria-label="Next match"
+                onClick={() => step(1)}
+              >
+                <ChevronDownIcon className="size-4" />
+              </Button>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+      <pre className="paladin-scroll max-h-[70vh] overflow-auto px-6 py-5 font-mono text-xs leading-relaxed">
+        {pieces.map((p, i) =>
+          p.match === null ? (
+            p.text
+          ) : (
+            <mark
+              key={i}
+              data-match={p.match}
+              aria-current={p.match === at || undefined}
+              className={cn(
+                "rounded-sm bg-warning/30 text-foreground",
+                p.match === at && "outline-2 outline-warning",
+              )}
+            >
+              {p.text}
+            </mark>
+          ),
+        )}
+      </pre>
+    </Card>
+  );
+}
+
+/** What the running configuration is compared with. */
+type CompareSource = "defaults" | "pasted";
+type CompareForm = "table" | "yaml";
+
+/**
+ * The running configuration beside the defaults — what this deployment
+ * changed — or beside one pasted in: a setting to a row, under its full path,
+ * or the YAML line by line. Both sides are written out alike first
+ * (comparableConfigs), so neither holds comments or key order as changes.
+ * Nothing pasted is sent anywhere.
  */
 function CompareView({
   running,
   defaults,
+  query,
 }: {
   running: string;
   defaults: string | null;
+  query: string;
 }) {
+  const [form, setForm] = useState<CompareForm>("table");
   const [source, setSource] = useState<CompareSource>(
     defaults ? "defaults" : "pasted",
   );
@@ -298,11 +535,15 @@ function CompareView({
   const compared = useMemo(() => {
     if (!other.trim()) return null;
     try {
-      return comparableConfigs(running, other);
+      return {
+        ...comparableConfigs(running, other),
+        changes: configChanges(running, other),
+      };
     } catch {
       return "invalid" as const;
     }
   }, [running, other]);
+  const otherLabel = source === "defaults" ? "Defaults" : "Pasted";
   return (
     <Card className="space-y-3 p-4">
       <Segmented
@@ -342,23 +583,109 @@ function CompareView({
           The pasted text is not YAML.
         </p>
       ) : compared ? (
-        <DiffView
-          before={compared.other}
-          after={compared.running}
-          beforeLabel={source === "defaults" ? "Defaults" : "Pasted"}
-          afterLabel="Running"
-        />
+        <>
+          <Segmented
+            label="Show changes as"
+            options={[
+              { value: "table", label: "Settings" },
+              { value: "yaml", label: "YAML diff" },
+            ]}
+            value={form}
+            onChange={setForm}
+          />
+          {form === "table" ? (
+            <ChangesTable
+              changes={compared.changes}
+              query={query}
+              otherLabel={otherLabel}
+            />
+          ) : (
+            <>
+              {query.trim() ? (
+                <p className={T.hint}>
+                  The search narrows Settings; the YAML diff shows every change.
+                </p>
+              ) : null}
+              <DiffView
+                before={compared.other}
+                after={compared.running}
+                beforeLabel={otherLabel}
+                afterLabel="Running"
+              />
+            </>
+          )}
+        </>
       ) : null}
     </Card>
   );
 }
 
+function ChangesTable({
+  changes,
+  query,
+  otherLabel,
+}: {
+  changes: readonly ConfigChange[];
+  query: string;
+  otherLabel: string;
+}) {
+  const shown = filterChanges(changes, query);
+  if (changes.length === 0) {
+    return <p className={T.hint}>No setting differs.</p>;
+  }
+  return (
+    <>
+      <p className={T.hint} role="status">
+        {shown.length === changes.length
+          ? `${plural(changes.length, "setting differs", "settings differ")}`
+          : `${shown.length} of ${plural(changes.length, "setting that differs", "settings that differ")}`}
+      </p>
+      {shown.length > 0 ? (
+        <Table aria-label={`Settings that differ, ${otherLabel} and Running`}>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Setting</TableHead>
+              <TableHead>{otherLabel}</TableHead>
+              <TableHead>Running</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {shown.map((c) => (
+              <TableRow key={c.path} className="align-top">
+                <TableCell className={cn(T.codeSmall, WRAPPED)}>
+                  {c.path}
+                </TableCell>
+                <TableCell className={WRAPPED}>
+                  <ValueView value={c.other ?? UNSET} />
+                </TableCell>
+                <TableCell className={WRAPPED}>
+                  <ValueView value={c.running ?? UNSET} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      ) : (
+        <p className={T.hint}>No setting that differs matches this search.</p>
+      )}
+    </>
+  );
+}
+
+const UNSET: ConfigValue = { kind: "empty" };
+/** Long paths and values wrap: cut short, two of them read alike. */
+const WRAPPED = "whitespace-normal break-all";
+
 function SectionRows({
   section,
-  onCopy,
+  changes,
+  target,
 }: {
   section: ConfigSection;
-  onCopy: () => void;
+  /** What differs from the defaults, by path; null when it is not known. */
+  changes: ReadonlyMap<string, ConfigChange> | null;
+  /** The setting the address points at. */
+  target: string;
 }) {
   const titleId = `config-${section.key}-title`;
   return (
@@ -370,36 +697,62 @@ function SectionRows({
           "flex items-center justify-between gap-3 border-b px-4 py-2",
         )}
       >
-        <h2 id={titleId} className="font-mono text-sm font-semibold">
-          {section.key}
-          <span className="ml-2 font-sans text-xs font-normal text-muted-foreground">
-            {section.entries.length}
-          </span>
-        </h2>
-        <Button
+        <div className="min-w-0">
+          <h2 id={titleId} className="font-mono text-sm font-semibold">
+            {section.key}
+            <span className="ml-2 font-sans text-xs font-normal text-muted-foreground">
+              {section.entries.length}
+            </span>
+          </h2>
+          {CONFIG_SECTION_ABOUT[section.key] ? (
+            <p className={T.hint}>{CONFIG_SECTION_ABOUT[section.key]}</p>
+          ) : null}
+        </div>
+        <CopyTextButton
           variant="ghost"
           size="xs"
-          onClick={onCopy}
-          aria-label={`Copy section ${section.key}`}
-        >
-          <ClipboardDocumentIcon className="size-3.5" />
-          Copy
-        </Button>
+          text={section.yaml}
+          label="Copy"
+          name={`Copy section ${section.key}`}
+        />
       </div>
       <dl>
-        {section.entries.map((e) => (
-          <div
-            key={e.path || section.key}
-            className="grid gap-1 px-4 py-1.5 hover:bg-muted/30 sm:grid-cols-[minmax(12rem,20rem)_1fr] sm:gap-6"
-          >
-            <dt className={cn(T.codeSmall, "break-all text-muted-foreground")}>
-              {e.path || section.key}
-            </dt>
-            <dd className="min-w-0">
-              <ValueView value={e.value} />
-            </dd>
-          </div>
-        ))}
+        {section.entries.map((e) => {
+          const path = settingPath({ section: section.key, entry: e });
+          const change = changes?.get(path);
+          return (
+            <div
+              key={path}
+              id={path}
+              className={cn(
+                "grid gap-1 px-4 py-1.5 hover:bg-muted/30 sm:grid-cols-[minmax(12rem,20rem)_1fr] sm:gap-6",
+                path === target && "bg-primary/10",
+              )}
+            >
+              <dt className={cn(T.codeSmall, "break-all")}>
+                {/* Its own address, to send to somebody else. */}
+                <a
+                  href={`#${encodeURIComponent(path)}`}
+                  title={`Link to ${path}`}
+                  className="text-muted-foreground hover:text-foreground hover:underline"
+                >
+                  {e.path || section.key}
+                </a>
+              </dt>
+              <dd className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                <ValueView value={e.value} />
+                {change ? (
+                  <span className={cn(T.hint, "break-all")}>
+                    <Badge variant="outline" className="mr-1.5 font-normal">
+                      changed
+                    </Badge>
+                    default: {changeText(change.other)}
+                  </span>
+                ) : null}
+              </dd>
+            </div>
+          );
+        })}
       </dl>
     </section>
   );

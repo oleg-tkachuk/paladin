@@ -13,7 +13,6 @@ const h = vi.hoisted(() => ({
     refresh: vi.fn(),
   },
   copy: vi.fn(),
-  notify: vi.fn(),
   save: vi.fn(),
 }));
 vi.mock("@/lib/saveText", () => ({ saveText: h.save }));
@@ -24,14 +23,12 @@ vi.mock("@/components/layout/PageHeader", () => ({
     <div>{actions}</div>
   ),
 }));
-vi.mock("@/components/ui/Notification", () => ({
-  useNotification: () => ({ showNotification: h.notify }),
-}));
 vi.mock("@/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/utils")>()),
   copyToClipboard: h.copy,
 }));
 
+import { COPIED_NOTICE } from "@/components/ui/IdentifierCopy";
 import { EXPORT_CSV_LABEL } from "@/components/ui/ExportCsvButton";
 import { CSV_BYTE_ORDER_MARK } from "@/lib/table/csv";
 import { REDACTED_LABEL } from "@/lib/configView";
@@ -55,7 +52,6 @@ beforeEach(() => {
   h.config.error = null;
   h.config.loading = false;
   h.copy.mockReset().mockResolvedValue(true);
-  h.notify.mockReset();
   h.save.mockReset();
 });
 
@@ -88,12 +84,98 @@ describe("ConfigPage", () => {
     expect(section("logger")).toBeInTheDocument();
   });
 
-  it("hides settings left unset, on request", async () => {
-    h.config.config = YAML + "auth:\n  signing_key_secret: null\n";
+  const WITH_UNSET = YAML + "auth:\n  signing_key_secret: null\n";
+
+  it("leaves unset settings out until asked", async () => {
+    h.config.config = WITH_UNSET;
     render(<ConfigPage />);
-    expect(screen.getByRole("region", { name: /auth/ })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("switch", { name: "Hide unset" }));
-    expect(screen.queryByRole("region", { name: /auth/ })).toBeNull();
+    expect(screen.queryByRole("region", { name: /^auth/ })).toBeNull();
+    await userEvent.click(screen.getByRole("switch", { name: "Show unset" }));
+    expect(screen.getByRole("region", { name: /^auth/ })).toBeInTheDocument();
+  });
+
+  // Not "empty": the section is there, and holds settings.
+  it("says a section holds only unset settings, and shows them", async () => {
+    h.config.config = WITH_UNSET;
+    window.history.replaceState(null, "", "/config?section=auth");
+    render(<ConfigPage />);
+    expect(screen.queryByText("The configuration is empty.")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Show unset" }));
+    expect(
+      within(section("auth")).getByText("signing_key_secret"),
+    ).toBeInTheDocument();
+  });
+
+  it("opens the view a link names, and writes its own", async () => {
+    window.history.replaceState(null, "", "/config?q=level&section=logger");
+    render(<ConfigPage />);
+    expect(screen.getAllByRole("region")).toHaveLength(1);
+    expect(within(section("logger")).getByText("level")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "YAML" }));
+    await waitFor(() =>
+      expect(window.location.search).toBe("?q=level&section=logger&view=yaml"),
+    );
+  });
+
+  it("gives each setting an address, and marks the one it opens on", () => {
+    window.history.replaceState(null, "", "/config#logger.level");
+    render(<ConfigPage />);
+    expect(screen.getByRole("link", { name: "level" })).toHaveAttribute(
+      "href",
+      "#logger.level",
+    );
+    expect(document.getElementById("logger.level")).toHaveClass(
+      "bg-primary/10",
+    );
+  });
+
+  it("marks what differs from the defaults, and shows only that", async () => {
+    h.config.defaults = YAML.replace("info", "warn");
+    render(<ConfigPage />);
+    expect(document.getElementById("logger.level")).toHaveTextContent(
+      "changeddefault: warn",
+    );
+    expect(document.getElementById("app.name")).not.toHaveTextContent(
+      "changed",
+    );
+    await userEvent.click(screen.getByRole("switch", { name: "Changed only" }));
+    expect(screen.getAllByRole("region")).toHaveLength(1);
+    expect(document.getElementById("app.name")).toBeNull();
+  });
+
+  it("marks a search in the YAML and steps through its matches", async () => {
+    window.history.replaceState(null, "", "/config?q=paladin&view=yaml");
+    render(<ConfigPage />);
+    const current = () => document.querySelector("mark[aria-current]");
+    const marks = document.querySelectorAll("mark");
+    expect(marks).toHaveLength(3);
+    expect(screen.getByText("Match 1 of 3")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Next match" }));
+    expect(current()).toBe(marks[1]);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Previous match" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Previous match" }),
+    );
+    expect(current()).toBe(marks[2]);
+  });
+
+  it("narrows Compare to the settings a search matches", () => {
+    h.config.defaults = YAML.replace("info", "warn").replace("-core", "");
+    window.history.replaceState(null, "", "/config?q=level&view=compare");
+    render(<ConfigPage />);
+    const table = screen.getByRole("table");
+    expect(table).toHaveTextContent("logger.level");
+    expect(table).not.toHaveTextContent("app.name");
+    expect(screen.getByText("1 of 2 settings that differ")).toBeInTheDocument();
+  });
+
+  it("links the configuration reference", () => {
+    render(<ConfigPage />);
+    expect(
+      screen.getByRole("link", { name: "Configuration reference" }),
+    ).toHaveAttribute("href", expect.stringMatching(/configuration\.md$/));
   });
 
   it("says a secret was redacted, and counts it", () => {
@@ -152,6 +234,8 @@ describe("ConfigPage", () => {
       screen.getByRole("button", { name: "Copy section app" }),
     );
     expect(h.copy).toHaveBeenCalledWith("app:\n  name: paladin-core\n");
+    // Confirmed on the button itself.
+    expect(await screen.findByText(COPIED_NOTICE)).toBeInTheDocument();
   });
 
   it("shows the YAML as it came, one toggle away", async () => {
@@ -171,6 +255,10 @@ describe("ConfigPage", () => {
       "# checked in\n" +
         YAML.replace("'***'", "s3cret").replace("info", "debug"),
     );
+    expect(
+      screen.getByRole("row", { name: "logger.level debug info" }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "YAML diff" }));
     const diff = screen.getByRole("table", {
       name: "Changes from pasted to running",
     });
@@ -193,10 +281,10 @@ describe("ConfigPage", () => {
       screen.getByRole("button", { name: "Defaults", pressed: true }),
     ).toBeInTheDocument();
     const diff = screen.getByRole("table", {
-      name: "Changes from defaults to running",
+      name: "Settings that differ, Defaults and Running",
     });
-    expect(diff).toHaveTextContent("name: paladin-core");
-    expect(diff).not.toHaveTextContent("level: info");
+    expect(diff).toHaveTextContent("app.namenot setpaladin-core");
+    expect(diff).not.toHaveTextContent("logger.level");
     await userEvent.click(
       screen.getByRole("button", { name: "A pasted config.yaml" }),
     );
@@ -226,11 +314,14 @@ describe("ConfigPage", () => {
     expect(screen.getByText("app: [unclosed")).toBeInTheDocument();
   });
 
-  it("says why it could not read the configuration", () => {
+  it("says why it could not read the configuration", async () => {
     h.config.config = null;
     h.config.error = new Error("permission denied");
     render(<ConfigPage />);
-    expect(screen.getByText(/could not be read/)).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("permission denied");
     expect(screen.getByText(/platform.admin/)).toBeInTheDocument();
+    h.config.refresh.mockClear();
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(h.config.refresh).toHaveBeenCalledTimes(1);
   });
 });

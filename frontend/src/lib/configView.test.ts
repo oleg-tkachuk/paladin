@@ -2,15 +2,18 @@ import { describe, expect, it } from "vitest";
 
 import {
   CONFIG_COLUMNS,
+  NOT_SET_LABEL,
+  REDACTED,
+  REDACTED_LABEL,
+  comparableConfigs,
+  configChanges,
   configRows,
   configValueText,
-  NOT_SET_LABEL,
-  REDACTED_LABEL,
-  REDACTED,
-  comparableConfigs,
+  filterChanges,
   filterConfigSections,
   parseConfigSections,
   redactedCount,
+  searchPieces,
   withoutUnset,
 } from "./configView";
 
@@ -226,5 +229,44 @@ describe("configRows", () => {
       ["log", "log.format", "json"],
       ["mode", "mode", "dev"],
     ]);
+  });
+});
+
+describe("configChanges", () => {
+  const running = "a:\n  b: 1\n  same: x\n  off: null\nc: '***'\n";
+  const other = "a:\n  b: 2\n  same: x\nc: clear\nd:\n  e: true\n";
+  const changes = configChanges(running, other);
+
+  it("names each differing setting by its full path, either side", () => {
+    expect(changes).toEqual([
+      {
+        path: "a.b",
+        running: { kind: "number", text: "1" },
+        other: { kind: "number", text: "2" },
+      },
+      { path: "d.e", running: null, other: { kind: "bool", value: true } },
+    ]);
+  });
+
+  it("narrows by path or by value", () => {
+    expect(filterChanges(changes, "D.E").map((c) => c.path)).toEqual(["d.e"]);
+    expect(filterChanges(changes, "not set").map((c) => c.path)).toEqual([
+      "d.e",
+    ]);
+    expect(filterChanges(changes, "")).toHaveLength(changes.length);
+  });
+});
+
+describe("searchPieces", () => {
+  it("cuts a text at each match and loses none of it", () => {
+    expect(searchPieces("Time: timeout", "TIME")).toEqual([
+      { text: "Time", match: 0 },
+      { text: ": ", match: null },
+      { text: "time", match: 1 },
+      { text: "out", match: null },
+    ]);
+  });
+  it.each(["", "  ", "absent"])("leaves the text whole for %j", (q) => {
+    expect(searchPieces("abc", q)).toEqual([{ text: "abc", match: null }]);
   });
 });

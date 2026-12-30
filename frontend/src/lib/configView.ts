@@ -239,3 +239,99 @@ export const CONFIG_COLUMNS: TableColumns<
   setting: { header: "Setting", text: settingPath },
   value: { header: "Value", text: (r) => configValueText(r.entry.value) },
 };
+
+/** A setting that differs between two configurations; null where it is unset. */
+export interface ConfigChange {
+  /** The full dotted path. */
+  path: string;
+  other: ConfigValue | null;
+  running: ConfigValue | null;
+}
+
+/** Every set value by its full path; an unset one is the same as an absent one. */
+function setValues(yaml: string): Map<string, ConfigValue> {
+  return new Map(
+    configRows(withoutUnset(parseConfigSections(yaml))).map((r) => [
+      settingPath(r),
+      r.entry.value,
+    ]),
+  );
+}
+
+/**
+ * The settings that differ between the running configuration and another, in
+ * path order, compared as comparableConfigs writes them. A document that is
+ * not YAML throws.
+ */
+export function configChanges(running: string, other: string): ConfigChange[] {
+  const alike = comparableConfigs(running, other);
+  const now = setValues(alike.running);
+  const then = setValues(alike.other);
+  return [...new Set([...now.keys(), ...then.keys()])]
+    .sort()
+    .map((path) => ({
+      path,
+      running: now.get(path) ?? null,
+      other: then.get(path) ?? null,
+    }))
+    .filter((c) => JSON.stringify(c.running) !== JSON.stringify(c.other));
+}
+
+/** The changes a search matches, by path or by either value. */
+export function filterChanges(
+  changes: readonly ConfigChange[],
+  query: string,
+): ConfigChange[] {
+  const q = query.trim().toLowerCase();
+  return changes.filter((c) =>
+    [c.path, changeText(c.other), changeText(c.running)].some((s) =>
+      s.toLowerCase().includes(q),
+    ),
+  );
+}
+
+/** One side of a change as text. */
+export function changeText(value: ConfigValue | null): string {
+  return value ? configValueText(value) : NOT_SET_LABEL;
+}
+
+/** The sections with only the settings at `paths`, and no section emptied. */
+export function onlyPaths(
+  sections: readonly ConfigSection[],
+  paths: ReadonlyMap<string, unknown>,
+): ConfigSection[] {
+  return sections.flatMap((s) => {
+    const entries = s.entries.filter((entry) =>
+      paths.has(settingPath({ section: s.key, entry })),
+    );
+    return entries.length > 0 ? [{ ...s, entries }] : [];
+  });
+}
+
+/** A piece of text, and which match of the search it is; null for none. */
+export interface TextPiece {
+  text: string;
+  match: number | null;
+}
+
+/** A text cut at each match of a search, case-insensitively, in order. */
+export function searchPieces(text: string, query: string): TextPiece[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [{ text, match: null }];
+  const lower = text.toLowerCase();
+  const pieces: TextPiece[] = [];
+  let from = 0;
+  let match = 0;
+  for (
+    let at = lower.indexOf(q);
+    at !== -1;
+    at = lower.indexOf(q, at + q.length)
+  ) {
+    if (at > from) pieces.push({ text: text.slice(from, at), match: null });
+    pieces.push({ text: text.slice(at, at + q.length), match });
+    match += 1;
+    from = at + q.length;
+  }
+  if (from < text.length) pieces.push({ text: text.slice(from), match: null });
+  return pieces;
+}
