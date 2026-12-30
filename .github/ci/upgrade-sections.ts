@@ -41,7 +41,7 @@ import { join } from "node:path";
 import { belongs, deciding, filesOf } from "../release/paths-analyzer.mjs";
 import { info, setOutput, warning } from "./lib/actions.ts";
 import { optionalEnv, requireEnv } from "./lib/env.ts";
-import { git, lines } from "./lib/git.ts";
+import { BOT, NO_CHECKOUT_CREDENTIAL, git, lines, pushURL } from "./lib/git.ts";
 import { gitHubFor, type GitHub } from "./lib/github.ts";
 import { runMain } from "./lib/main.ts";
 import { streamOf, streams, withGoModuleTags, type Stream } from "./lib/release-config.ts";
@@ -68,11 +68,7 @@ export const OUTPUT_TAGS = "tags";
 // The pull request propose opens.
 export const BASE = "main";
 export const BRANCH_PREFIX = "docs/upgrading-";
-const BOT = ["-c", "user.name=github-actions[bot]", "-c", "user.email=41898341+github-actions[bot]@users.noreply.github.com"];
 const PR_BODY = "The release named the upgrade guide's Unreleased sections it shipped.";
-// The checkout's own credential is GITHUB_TOKEN, sent as a header to every
-// github.com URL; it would win over the token in the URL, so it is cleared.
-const NO_CHECKOUT_CREDENTIAL = ["-c", "http.https://github.com/.extraheader="];
 
 // Command is what the step asks for.
 export const Command = { Name: "name", Propose: "propose" } as const;
@@ -342,7 +338,7 @@ async function main(): Promise<void> {
         warning(`AUTOMERGE_TOKEN is not set; name the sections for ${tags.join(" ")} by hand`);
         return;
       }
-      await propose(gitHubFor(token, repository), root, tags, `https://x-access-token:${token}@github.com/${repository}.git`);
+      await propose(gitHubFor(token, repository), root, tags, pushURL(repository, token));
       return;
     }
     default:

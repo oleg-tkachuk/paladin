@@ -142,12 +142,14 @@ one keeps the modules it includes under `.task/remote/`. One command moves the
 pins and replaces the caches:
 
 ```bash
-task -t Taskfile.dev.yaml tasklib:bump VERSION=v14.6.2
+task -t Taskfile.dev.yaml tasklib:bump TASKLIB_VERSION=v16.0.1
 ```
 
-Renovate proposes the same bump, but moves only the pins. On its branch
-`task -t Taskfile.dev.yaml tasklib:check`, part of `verify-all`, fails until
-the caches are refreshed and committed:
+Renovate proposes the same bump, but moves only the pins; on its branch the
+[Task library workflow](../.github/workflows/task-library.yaml) refreshes the
+caches and commits them. Until that commit lands, every check that runs a task
+fails there. Where the pins were moved by hand, or that workflow could not
+push, the same step is:
 
 ```bash
 task -t Taskfile.dev.yaml --yes --offline=false --download tasklib:lock

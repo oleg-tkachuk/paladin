@@ -12,6 +12,7 @@
     "ignorePaths is config:recommended's list without `**/tests/**`: the end-to-end compose stack lives under frontend/tests/e2e and must move with the backend's stack, which `task verify:compose-images` enforces."
   ],
   "ignorePaths": ["**/node_modules/**", "**/bower_components/**", "**/vendor/**", "**/examples/**", "**/__tests__/**", "**/test/**", "**/__fixtures__/**"],
+  "gitIgnoredAuthors": ["41898282+github-actions[bot]@users.noreply.github.com"],
   "enabledManagers": ["dockerfile", "docker-compose", "github-actions", "gomod", "nodenv", "npm", "pep621", "custom.regex"],
   "customManagers": [
     {
@@ -61,7 +62,7 @@
       "matchManagers": ["custom.regex"],
       "matchPackageNames": ["oleg-tkachuk/taskfiles"],
       "groupName": "task library",
-      "description": "Every Taskfile pins the library, and the committed .task/remote cache the offline hooks read is named after the pinned URL. Renovate moves the pins but cannot refresh the cache, so the PR is its own, `tasklib:check` is red on it, and it is finished by `task -t Taskfile.dev.yaml --yes --offline=false --download tasklib:lock` with the cache committed."
+      "description": "Every Taskfile pins the library, and the committed .task/remote cache the offline hooks read is named after the pinned URL. Hosted Renovate moves the pins but runs no command, so .github/workflows/task-library.yaml refreshes the cache on the branch this group names, and gitIgnoredAuthors keeps that commit from reading as a person's, after which Renovate would leave the branch alone."
     },
     {
       "matchDatasources": ["docker"],
