@@ -66,7 +66,8 @@ const GUARDED: Record<string, string> = {
   "app/tenants/[id]/m2m-tokens/RevokeTokenDialog.tsx::revokeAPIToken":
     "the call is made from the dialog itself",
   "app/tenants/[id]/quotas/page.tsx::resetUsage": "ConfirmModal",
-  "app/trash/page.tsx::purgeTenant": "AlertDialog on the page",
+  "app/trash/PurgeTenantDialog.tsx::purgeTenant":
+    "the call is made from the dialog itself",
   "components/BackgroundOpsDrawer.tsx::cancelOperation":
     "CancelOperationButton's ConfirmModal on each row",
   "app/operations/page.tsx::cancelOperation":
@@ -91,7 +92,8 @@ const IRREVERSIBLE =
 const TYPED: Record<string, string> = {
   "components/features/ObjectVersionsTab.tsx::deleteObjectVersion":
     "components/features/ObjectVersionsTab.tsx",
-  "app/trash/page.tsx::purgeTenant": "app/trash/page.tsx",
+  "app/trash/PurgeTenantDialog.tsx::purgeTenant":
+    "app/trash/PurgeTenantDialog.tsx",
   "components/features/buckets/BucketDeleteDialog.tsx::deleteBucket":
     "components/features/buckets/BucketDeleteDialog.tsx",
   "app/collections/page.tsx::deleteCollection":

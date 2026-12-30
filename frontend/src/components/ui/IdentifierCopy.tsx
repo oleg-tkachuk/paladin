@@ -42,7 +42,7 @@ export function IdentifierCopy({
         type="button"
         onClick={handleCopy}
         className={cn(
-          "p-2 rounded-xl transition-all group/copy",
+          "inline-flex shrink-0 items-center justify-center p-2 rounded-xl transition-all group/copy pointer-coarse:size-11",
           PRESSED,
           copied
             ? "bg-success/10 text-success"

@@ -142,3 +142,13 @@ export function whatBlocksPurge(
   ];
   return reasons.length > 0 ? reasons.join(" ") : null;
 }
+
+/**
+ * Whether what refuses the purge is settled by restoring the tenant first:
+ * all but the buckets still being deleted, which only take time.
+ */
+export function restoreUnblocksPurge(
+  blockers: readonly PurgeBlocker[],
+): boolean {
+  return blockers.some((b) => b.kind !== PurgeBlockerKind.BUCKETS_DELETING);
+}

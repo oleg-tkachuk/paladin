@@ -1,7 +1,7 @@
 "use client";
 
-// TrashAge — how long a tenant has sat in the trash, and how much of its
-// retention window that has used. The server owns the retention (admin.tenants.trash_retention)
+// TrashAge — how long a tenant has sat in the trash, and until when it is
+// kept there. The server owns the retention (admin.tenants.trash_retention)
 // and reports its result as Tenant.purge_eligible_at = deleted_at +
 // retention, so nothing here knows the period: a tenant is past retention
 // from that instant on (inclusive). Past retention means surfaced for purge,
@@ -10,7 +10,7 @@
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 
 import { Badge } from "@/components/ui/badge";
-import { formatDateTime } from "@/lib/format/locale";
+import { formatDate, formatDateTime } from "@/lib/format/locale";
 import { T } from "@/lib/ui/typography";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -68,18 +68,6 @@ export interface TrashAgeProps {
   now?: Date;
 }
 
-/**
- * How much of the retention window has passed, from 0 to 1; null when the
- * server reported no purge-eligible time. Past retention is 1.
- */
-export function retentionElapsed(info: TrashAgeInfo, now: Date): number | null {
-  if (!info.eligibleAt) return null;
-  const window = info.eligibleAt.getTime() - info.deleted.getTime();
-  if (window <= 0) return 1;
-  const elapsed = (now.getTime() - info.deleted.getTime()) / window;
-  return Math.min(1, Math.max(0, elapsed));
-}
-
 /** Whole days in the retention window; null when the server reported none. */
 export function retentionDays(info: TrashAgeInfo): number | null {
   if (!info.eligibleAt) return null;
@@ -93,49 +81,32 @@ function daysWord(n: number): string {
 }
 
 /**
- * The retention window as a bar: how much of it the tenant has used, and what
- * is left. Past retention reads as a warning badge — the tenant is due for a
- * decision, never purged unattended.
+ * How long the tenant is kept, and until when. Nothing purges it then, so no
+ * countdown: past retention reads as a warning badge, a decision that is due.
  */
 export function TrashRetention({
   deletedAt,
   purgeEligibleAt,
   now,
 }: TrashAgeProps) {
-  const at = now ?? new Date();
-  const info = trashAge(deletedAt, purgeEligibleAt, at);
-  const elapsed = info ? retentionElapsed(info, at) : null;
-  if (!info || elapsed === null || !info.eligibleAt) {
+  const info = trashAge(deletedAt, purgeEligibleAt, now ?? new Date());
+  if (!info?.eligibleAt) {
     return <span className={T.hint}>No retention reported</span>;
   }
-  const eligible = formatDateTime(info.eligibleAt);
-  return (
-    <div
-      className="w-full max-w-48 space-y-1.5"
-      title={`Purge-eligible ${eligible}`}
-    >
-      {info.pastRetention ? (
-        <Badge variant="warning">Past retention</Badge>
-      ) : (
-        <p className="text-sm tabular-nums">
-          {daysWord(info.daysLeft ?? 0)} left
-        </p>
-      )}
-      <div
-        role="progressbar"
-        aria-label="Retention used"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(elapsed * 100)}
-        className="h-1 w-full overflow-hidden rounded-full bg-muted"
-      >
-        <div
-          className={
-            info.pastRetention ? "h-full bg-warning" : "h-full bg-primary/70"
-          }
-          style={{ width: `${elapsed * 100}%` }}
-        />
-      </div>
+  const until = (
+    <span title={formatDateTime(info.eligibleAt)}>
+      {formatDate(info.eligibleAt)}
+    </span>
+  );
+  return info.pastRetention ? (
+    <div className="space-y-0.5">
+      <Badge variant="warning">Past retention</Badge>
+      <p className={T.hint}>Ended {until}</p>
+    </div>
+  ) : (
+    <div>
+      <p className="text-sm tabular-nums">Keep until {until}</p>
+      <p className={T.hint}>Retention ends in {daysWord(info.daysLeft ?? 0)}</p>
     </div>
   );
 }
