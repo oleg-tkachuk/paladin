@@ -1,4 +1,4 @@
-## Unreleased — `CreateBackend` refuses an id that is not a name segment
+## sdk/python/v0.176.0, sdk/go/v0.176.0 — `CreateBackend` refuses an id that is not a name segment
 
 - `CreateBackendRequest.backend_id` is 3 to 63 lowercase letters, digits and
   hyphens, starting and ending with a letter or digit. Anything else is
