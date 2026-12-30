@@ -80,7 +80,10 @@ test.describe("M2M tokens", () => {
     const beforeNames = new Set(before.map((t) => t.displayName));
 
     await gotoSettled(page, tokensURL(tenantId));
-    await page.getByRole("button", { name: /New token/i }).click();
+    await page
+      .getByRole("button", { name: /New token/i })
+      .first()
+      .click();
 
     const name = `ci-uploader-${Date.now().toString(36)}`;
     await tokenName(page).fill(name);
@@ -125,7 +128,10 @@ test.describe("M2M tokens", () => {
     const tenantId = await seedAdminTenantID();
 
     await gotoSettled(page, tokensURL(tenantId));
-    await page.getByRole("button", { name: /New token/i }).click();
+    await page
+      .getByRole("button", { name: /New token/i })
+      .first()
+      .click();
     const name = `ack-${Date.now().toString(36)}`;
     await tokenName(page).fill(name);
     await page.getByRole("radio", { name: "Whole tenant" }).check();
@@ -158,7 +164,10 @@ test.describe("M2M tokens", () => {
     const tenantId = await seedAdminTenantID();
 
     await gotoSettled(page, tokensURL(tenantId));
-    await page.getByRole("button", { name: /New token/i }).click();
+    await page
+      .getByRole("button", { name: /New token/i })
+      .first()
+      .click();
     const name = `to-revoke-${Date.now().toString(36)}`;
     await tokenName(page).fill(name);
     await page.getByRole("radio", { name: "Whole tenant" }).check();

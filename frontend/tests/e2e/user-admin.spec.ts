@@ -17,7 +17,8 @@ import { uniqueSlug } from "./fixtures/unique";
 
 /** The dialog assumes no tenant: a user cannot be moved to another later. */
 async function pickOwnTenant(page: import("@playwright/test").Page) {
-  await page.getByLabel("Tenant").click();
+  // By role: the label's text carries an asterisk hidden from readers.
+  await page.getByRole("combobox", { name: "Tenant", exact: true }).click();
   await page.getByRole("option", { name: "Your own tenant" }).click();
 }
 
