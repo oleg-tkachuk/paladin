@@ -78,6 +78,12 @@ export const HELP = {
     doc: "adr/0003-transactional-outbox.md",
     docLabel: "ADR-0003",
   },
+  backendState: {
+    term: "Backend state",
+    text: "Enabled serves reads and writes. Draining serves reads and refuses uploads, copies and permanent deletes. Disabled refuses both. Maintenance is a mark for operators beside the state, and blocks nothing.",
+    doc: "adr/0015-per-tenant-bucket-layout.md",
+    docLabel: "ADR-0015",
+  },
   storageFeatures: {
     term: "S3 features",
     text: "Test connectivity probes the backend for each S3 feature Paladin uses. A required feature it lacks makes the backend incompatible; an optional one turns off what it enables.",

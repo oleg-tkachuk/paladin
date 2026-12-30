@@ -9,7 +9,7 @@
 //
 // One row per backend, one line per row: who it is, where it lives, the
 // state it is in, what the last probe found. Every state change sits behind
-// the row's menu or the bulk bar, and disabling asks first.
+// the row's menu or the bulk bar; draining and disabling ask first.
 
 import { RowMenu } from "@/components/ui/RowMenu";
 import { RefreshButton } from "@/components/ui/RefreshButton";
@@ -17,7 +17,14 @@ import { usePageAction } from "@/context/ActionsContext";
 import { CREATE_ACTION } from "@/lib/paletteActions";
 import { ListBody, ListPage } from "@/components/layout/templates/ListPage";
 import { emptyReason } from "@/lib/emptyState";
-import React, { Fragment, useEffect, useMemo, useState } from "react";
+import React, {
+  Fragment,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+} from "react";
 import Link from "next/link";
 import {
   ArrowTopRightOnSquareIcon,
@@ -36,12 +43,12 @@ import { BackendRegisterDialog } from "./BackendRegisterDialog";
 import { STORAGE_KIND_LABELS } from "@/lib/storageKind";
 import { useNotification } from "@/components/ui/Notification";
 import { TableToolbar } from "@/components/ui/TableToolbar";
+import { HelpTip } from "@/components/ui/HelpTip";
 import { SortableHead } from "@/components/ui/SortHeader";
 import { useTableSort } from "@/hooks/useTableSort";
 import { useTableQuery } from "@/hooks/useTableUrl";
 import { PAGE_TABLE } from "@/lib/table/urlState";
 import { sortRows, type SortAccessors } from "@/lib/table/view";
-import { ConfirmModal, type Affected } from "@/components/ui/ConfirmModal";
 import { SelectionBar } from "@/components/ui/SelectionBar";
 import { Separator } from "@/components/ui/separator";
 
@@ -86,6 +93,19 @@ import { ViewModeSwitcher } from "@/components/ui/ViewModeSwitcher";
 import { useTableViewMode } from "@/hooks/useTableViewMode";
 import { backendStatus } from "./backendView";
 import { BackendSummary, BackendTiles } from "./BackendViews";
+import {
+  ACTION_TEXT,
+  applies,
+  BULK_GROUPS,
+  bulkOutcome,
+  type Action,
+} from "./backendActions";
+import {
+  BackendStateConfirm,
+  isAsked,
+  type AskedAction,
+} from "./BackendStateConfirm";
+import { T } from "@/lib/ui/typography";
 import { TABLE_IDS } from "@/lib/preferences/tableIds";
 
 /** This list's id in the user's table preferences. */
@@ -95,85 +115,6 @@ const TABLE_ID = TABLE_IDS.storageBackends;
 const COLUMN_COUNT = 7;
 // Trails the search box so a refetch does not fire per keystroke.
 const SEARCH_DEBOUNCE_MS = 300;
-
-type Action =
-  "enable" | "disable" | "drain" | "undrain" | "maintenance" | "unmaintenance";
-
-// What each action is called, and the toast that reports it.
-const ACTION_TEXT: Record<
-  Action,
-  { bulkLabel: string; button: string; done: string; failed: string }
-> = {
-  enable: {
-    bulkLabel: "Bulk enable",
-    button: "Enable",
-    done: "Backend enabled",
-    failed: "Could not change backend state",
-  },
-  disable: {
-    bulkLabel: "Bulk disable",
-    button: "Disable",
-    done: "Backend disabled",
-    failed: "Could not change backend state",
-  },
-  drain: {
-    bulkLabel: "Bulk drain",
-    button: "Drain",
-    done: "Backend draining (read-only)",
-    failed: "Could not change drain state",
-  },
-  undrain: {
-    bulkLabel: "Bulk undrain",
-    button: "Undrain",
-    done: "Backend writable",
-    failed: "Could not change drain state",
-  },
-  maintenance: {
-    bulkLabel: "Bulk maintenance",
-    button: "Maintenance",
-    done: "Backend flagged for maintenance",
-    failed: "Could not change maintenance flag",
-  },
-  unmaintenance: {
-    bulkLabel: "Bulk clear maintenance",
-    button: "Clear maintenance",
-    done: "Maintenance flag cleared",
-    failed: "Could not change maintenance flag",
-  },
-};
-
-// The bulk bar's pairs: each pair sets one flag on and off.
-const BULK_GROUPS: readonly (readonly [Action, Action])[] = [
-  ["enable", "disable"],
-  ["drain", "undrain"],
-  ["maintenance", "unmaintenance"],
-];
-
-// applies reports whether an action changes a given backend's state, so a
-// no-op is skipped rather than firing a pointless RPC. Drain and undrain only
-// apply to an ENABLED backend: a disabled one already rejects everything.
-// Maintenance is advisory and orthogonal, settable in any state.
-function applies(b: StorageBackend, action: Action): boolean {
-  switch (action) {
-    case "enable":
-      return !b.enabled;
-    case "disable":
-      return b.enabled;
-    case "drain":
-      return b.enabled && !b.readOnly;
-    case "undrain":
-      return b.enabled && b.readOnly;
-    case "maintenance":
-      return !b.maintenance;
-    case "unmaintenance":
-      return b.maintenance;
-  }
-}
-
-// The disable confirmation: what stops, so the click is not a surprise.
-const DISABLE_CONSEQUENCE =
-  "Buckets on it stop serving reads and writes until it is enabled again. " +
-  "The configured default backend cannot be disabled.";
 
 // The list is searched on the server and loaded whole, so it sorts here.
 const SORT_COLUMNS = [
@@ -248,10 +189,14 @@ export default function StorageBackendsPage() {
   // OCC-guarded RPCs — each backend carries its own resource_version).
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
-  // Disabling asks first: one backend from a row menu, or the selection.
-  const [confirmDisable, setConfirmDisable] = useState<
-    StorageBackend | "selection" | null
-  >(null);
+  // The change being asked about, with the backends as they were when it was
+  // chosen: their resourceVersion guards against one changed since.
+  const [asked, setAsked] = useState<{
+    action: AskedAction;
+    targets: readonly StorageBackend[];
+    /** Selected backends the action would not change; null from a row. */
+    skipped: number | null;
+  } | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   // The palette offers the create while this page is on screen.
   usePageAction({
@@ -268,47 +213,58 @@ export default function StorageBackendsPage() {
     return () => clearTimeout(t);
   }, [search]);
 
-  const call = (b: StorageBackend, action: Action) => {
-    switch (action) {
-      case "enable":
-        return setBackendEnabled(b.backendId, true, b.resourceVersion);
-      case "disable":
-        return setBackendEnabled(b.backendId, false, b.resourceVersion);
-      case "drain":
-        return setBackendReadOnly(b.backendId, true, b.resourceVersion);
-      case "undrain":
-        return setBackendReadOnly(b.backendId, false, b.resourceVersion);
-      case "maintenance":
-        return setBackendMaintenance(b.backendId, true, b.resourceVersion);
-      case "unmaintenance":
-        return setBackendMaintenance(b.backendId, false, b.resourceVersion);
-    }
-  };
+  const call = useCallback(
+    (b: StorageBackend, action: Action) => {
+      const { backendId: id, resourceVersion: version } = b;
+      switch (action) {
+        case "enable":
+          return setBackendEnabled(id, true, version);
+        case "disable":
+          return setBackendEnabled(id, false, version);
+        case "drain":
+          return setBackendReadOnly(id, true, version);
+        case "undrain":
+          return setBackendReadOnly(id, false, version);
+        case "maintenance":
+          return setBackendMaintenance(id, true, version);
+        case "unmaintenance":
+          return setBackendMaintenance(id, false, version);
+      }
+    },
+    [setBackendEnabled, setBackendReadOnly, setBackendMaintenance],
+  );
 
-  // The server refuses to disable the configured default backend
-  // (FailedPrecondition) and a stale resource_version (Aborted); both reach
-  // the operator as a toast rather than a raw error.
+  const changeOne = useCallback(
+    async (b: StorageBackend, action: Action) => {
+      setBusyId(b.backendId);
+      try {
+        await call(b, action);
+        showNotification({
+          type: "success",
+          title: ACTION_TEXT[action].done,
+          message: b.backendId,
+        });
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [call, showNotification],
+  );
+
+  // A change made without a question has no dialog to keep the refusal in.
   const runRow = async (b: StorageBackend, action: Action) => {
-    setBusyId(b.backendId);
     try {
-      await call(b, action);
-      showNotification({
-        type: "success",
-        title: ACTION_TEXT[action].done,
-        message: b.backendId,
-      });
+      await changeOne(b, action);
     } catch (err) {
       showNotification({
         type: "error",
-        title: ACTION_TEXT[action].failed,
+        title: `${ACTION_TEXT[action].item} failed: ${b.backendId}`,
         message: errorMessage(err),
       });
-    } finally {
-      setBusyId(null);
     }
   };
 
-  const clearSelection = () => setSelected(new Set());
+  const clearSelection = useCallback(() => setSelected(new Set()), []);
 
   const toggleSelect = (id: string, on: boolean) =>
     setSelected((prev) => {
@@ -318,63 +274,62 @@ export default function StorageBackendsPage() {
       return next;
     });
 
-  const runBulk = async (action: Action) => {
-    const targets = backends.filter((b) => selected.has(b.backendId));
-    const applicable = targets.filter((b) => applies(b, action));
-    if (applicable.length === 0) {
+  const changeMany = useCallback(
+    async (
+      action: Action,
+      targets: readonly StorageBackend[],
+      skipped: number,
+    ) => {
+      setBulkBusy(true);
+      // allSettled so one refusal (disabling the default backend, say) does
+      // not abort the rest; each refused backend is reported with its reason.
+      const results = await Promise.allSettled(
+        targets.map((b) => call(b, action)),
+      );
+      const refused = results.flatMap((r, i) =>
+        r.status === "rejected"
+          ? [`${targets[i].backendId}: ${errorMessage(r.reason)}`]
+          : [],
+      );
+      setBulkBusy(false);
       showNotification({
-        type: "success",
-        title: "Nothing to do",
-        message: "No selected backend is in a state this action changes.",
+        type: refused.length > 0 ? "error" : "success",
+        title: bulkOutcome(
+          action,
+          targets.length - refused.length,
+          refused.length,
+          skipped,
+        ),
+        message: refused.length > 0 ? refused.join("; ") : undefined,
       });
-      return;
-    }
-    setBulkBusy(true);
-    // allSettled so one rejection (disabling the default backend, say) does
-    // not abort the rest; failures are reported per backend.
-    const results = await Promise.allSettled(
-      applicable.map((b) => call(b, action)),
-    );
-    const failedIds = applicable
-      .filter((_, i) => results[i].status === "rejected")
-      .map((b) => b.backendId);
-    const ok = results.length - failedIds.length;
-    const skipped = targets.length - applicable.length;
-    showNotification({
-      type: failedIds.length > 0 ? "error" : "success",
-      title:
-        `${ACTION_TEXT[action].button}: ${ok} ok` +
-        (failedIds.length ? `, ${failedIds.length} failed` : "") +
-        (skipped ? `, ${skipped} skipped` : ""),
-      message: failedIds.length ? failedIds.join(", ") : undefined,
-    });
-    setBulkBusy(false);
-    clearSelection();
-    void refetch();
-  };
+      clearSelection();
+      void refetch();
+    },
+    [call, clearSelection, refetch, showNotification],
+  );
 
   const startBulk = (action: Action) => {
-    if (action === "disable") setConfirmDisable("selection");
-    else void runBulk(action);
+    const chosen = backends.filter((b) => selected.has(b.backendId));
+    const targets = chosen.filter((b) => applies(b, action));
+    const skipped = chosen.length - targets.length;
+    if (targets.length === 0) {
+      showNotification({
+        type: "info",
+        title: "Nothing changed",
+        message: "No selected backend is in a state this action changes.",
+      });
+    } else if (isAsked(action)) setAsked({ action, targets, skipped });
+    else void changeMany(action, targets, skipped);
   };
 
-  // The backends a bulk disable reaches, by id: those of the selection that
-  // are enabled now, which runBulk disables and the rest it skips. Listed,
-  // not typed: enabling them again undoes it.
-  const disableIds = backends
-    .filter((b) => selected.has(b.backendId) && applies(b, "disable"))
-    .map((b) => b.backendId);
-  const disableAffected: Affected = {
-    heading: `${disableIds.length} ${disableIds.length === 1 ? "backend" : "backends"} to disable`,
-    items: disableIds,
-  };
-
-  const confirmDisableNow = async () => {
-    const target = confirmDisable;
-    setConfirmDisable(null);
-    if (target === "selection") await runBulk("disable");
-    else if (target) await runRow(target, "disable");
-  };
+  // The same function while its question is open, whatever else renders:
+  // ConfirmModal keeps a refusal against the handler that met it.
+  const confirmAsked = useCallback(async () => {
+    if (!asked) return;
+    const { action, targets, skipped } = asked;
+    if (skipped === null) await changeOne(targets[0], action);
+    else await changeMany(action, targets, skipped);
+  }, [asked, changeMany, changeOne]);
 
   const hasFilters = search.trim() !== "" || facets.active > 0;
   // The empty state's way back when the search and the facets hid every row.
@@ -485,6 +440,7 @@ export default function StorageBackendsPage() {
               <SortableHead
                 label={COLUMNS.state.header}
                 column="state"
+                after={<HelpTip topic="backendState" />}
                 {...sortProps}
               />
               <SortableHead
@@ -544,8 +500,8 @@ export default function StorageBackendsPage() {
                 busy={busyId === b.backendId}
                 onSelect={(on) => toggleSelect(b.backendId, on)}
                 onAction={(action) =>
-                  action === "disable"
-                    ? setConfirmDisable(b)
+                  isAsked(action)
+                    ? setAsked({ action, targets: [b], skipped: null })
                     : void runRow(b, action)
                 }
               />
@@ -574,20 +530,14 @@ export default function StorageBackendsPage() {
         ))}
       </SelectionBar>
 
-      <ConfirmModal
-        isOpen={confirmDisable !== null}
-        onClose={() => setConfirmDisable(null)}
-        onConfirm={confirmDisableNow}
-        type="warning"
-        title={
-          confirmDisable === "selection"
-            ? `Disable ${selected.size} selected backends?`
-            : `Disable ${confirmDisable?.backendId ?? ""}?`
-        }
-        message={DISABLE_CONSEQUENCE}
-        confirmText="Disable"
-        affected={confirmDisable === "selection" ? disableAffected : undefined}
-      />
+      {asked && (
+        <BackendStateConfirm
+          action={asked.action}
+          targets={asked.targets}
+          onClose={() => setAsked(null)}
+          onConfirm={confirmAsked}
+        />
+      )}
 
       <BackendRegisterDialog
         open={createOpen}
@@ -724,42 +674,59 @@ function BackendRow({
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           {b.enabled && (
-            <DropdownMenuItem
-              onSelect={() => onAction(b.readOnly ? "undrain" : "drain")}
-            >
-              {b.readOnly ? (
-                <PlayCircleIcon className="size-4" />
-              ) : (
-                <PauseCircleIcon className="size-4" />
-              )}
-              {b.readOnly ? "Undrain" : "Drain"}
-            </DropdownMenuItem>
+            <StateItem
+              action={b.readOnly ? "undrain" : "drain"}
+              icon={b.readOnly ? PlayCircleIcon : PauseCircleIcon}
+              onAction={onAction}
+            />
           )}
-          <DropdownMenuItem
-            onSelect={() =>
-              onAction(b.maintenance ? "unmaintenance" : "maintenance")
-            }
-          >
-            <WrenchScrewdriverIcon className="size-4" />
-            {b.maintenance ? "Clear maintenance" : "Flag for maintenance"}
-          </DropdownMenuItem>
+          <StateItem
+            action={b.maintenance ? "unmaintenance" : "maintenance"}
+            icon={WrenchScrewdriverIcon}
+            onAction={onAction}
+          />
           <DropdownMenuSeparator />
-          {b.enabled ? (
-            <DropdownMenuItem
-              variant="destructive"
-              onSelect={() => onAction("disable")}
-            >
-              <NoSymbolIcon className="size-4" />
-              Disable…
-            </DropdownMenuItem>
-          ) : (
-            <DropdownMenuItem onSelect={() => onAction("enable")}>
-              <PlayCircleIcon className="size-4" />
-              Enable
-            </DropdownMenuItem>
-          )}
+          <StateItem
+            action={b.enabled ? "disable" : "enable"}
+            icon={b.enabled ? NoSymbolIcon : PlayCircleIcon}
+            variant={b.enabled ? "destructive" : "default"}
+            onAction={onAction}
+          />
         </RowMenu>
       </TableCell>
     </TableRow>
+  );
+}
+
+/** A state change in the row's menu, with what it does under its name. */
+function StateItem({
+  action,
+  icon: Icon,
+  variant,
+  onAction,
+}: {
+  action: Action;
+  icon: typeof PlayCircleIcon;
+  variant?: "default" | "destructive";
+  onAction: (action: Action) => void;
+}) {
+  const effectId = useId();
+  const { item, effect } = ACTION_TEXT[action];
+  return (
+    <DropdownMenuItem
+      variant={variant}
+      className="items-start"
+      aria-label={item}
+      aria-describedby={effectId}
+      onSelect={() => onAction(action)}
+    >
+      <Icon className="mt-0.5 size-4" />
+      <span>
+        <span className="block">{item}</span>
+        <span id={effectId} className={T.hint}>
+          {effect}
+        </span>
+      </span>
+    </DropdownMenuItem>
   );
 }
