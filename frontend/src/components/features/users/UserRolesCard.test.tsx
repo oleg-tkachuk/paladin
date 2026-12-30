@@ -53,6 +53,17 @@ describe("UserRolesCard", () => {
     expect(h.onChanged).toHaveBeenCalled();
   });
 
+  // "console" beside a role read as a kind of role, not as what it opens.
+  it("says which roles open the admin console, and what each allows", () => {
+    render(<UserRolesCard user={USER} onChanged={h.onChanged} />);
+    const option = (role: string) =>
+      screen.getByLabelText(new RegExp(`^${role}`)).closest("label");
+    expect(option(ROLES.tenantAdmin)).toHaveTextContent(
+      /own tenant's users.*Can open the admin console\./,
+    );
+    expect(option(ROLES.tenantUser)).not.toHaveTextContent(/console/);
+  });
+
   it("takes an offered role away", async () => {
     render(<UserRolesCard user={USER} onChanged={h.onChanged} />);
     fireEvent.click(screen.getByLabelText(new RegExp(ROLES.tenantUser)));

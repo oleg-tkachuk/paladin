@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 
-import { Checkbox } from "@/components/ui/checkbox";
 import { type FailedRead, ListLoadError } from "@/components/ui/ListLoadError";
 import { Input } from "@/components/ui/input";
 import {
@@ -19,14 +18,9 @@ import {
   FormSection,
 } from "@/components/ui/form-dialog";
 import { useUserAdmin } from "@/hooks/useUserAdmin";
-import {
-  ADMIN_AUDIENCE_ROLES,
-  ASSIGNABLE_ROLES,
-  ROLE_DESCRIPTIONS,
-  ROLES,
-} from "@/constants/roles";
-import { ACTIVE_ON_POPOVER, CHECKED_OPTION } from "@/lib/ui/states";
-import { cn } from "@/lib/utils";
+import { RoleOption } from "@/components/features/users/RoleOption";
+import { ASSIGNABLE_ROLES, ROLES } from "@/constants/roles";
+import { ACTIVE_ON_POPOVER } from "@/lib/ui/states";
 
 /** Server floor on initial_password (buf.validate, min_len = 12). */
 const MIN_PASSWORD_LENGTH = 12;
@@ -213,42 +207,15 @@ export function UserCreateDialog({
 
       <FormSection title="Roles">
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {ASSIGNABLE_ROLES.map((role) => {
-            const id = `user-role-${role}`;
-            return (
-              <label
-                key={role}
-                htmlFor={id}
-                className={cn(
-                  "flex cursor-pointer items-start gap-2 rounded-md border px-3 py-2",
-                  CHECKED_OPTION,
-                  ACTIVE_ON_POPOVER,
-                )}
-              >
-                <Checkbox
-                  id={id}
-                  className="mt-0.5"
-                  checked={roles.includes(role)}
-                  onCheckedChange={() => toggleRole(role)}
-                />
-                <span className="min-w-0 space-y-0.5">
-                  <span className="block font-mono text-xs">
-                    {role}
-                    {ADMIN_AUDIENCE_ROLES.includes(role) ? (
-                      <span className="ml-1.5 font-sans text-sm text-muted-foreground">
-                        console
-                      </span>
-                    ) : null}
-                  </span>
-                  {ROLE_DESCRIPTIONS[role] ? (
-                    <span className="block text-xs text-muted-foreground">
-                      {ROLE_DESCRIPTIONS[role]}
-                    </span>
-                  ) : null}
-                </span>
-              </label>
-            );
-          })}
+          {ASSIGNABLE_ROLES.map((role) => (
+            <RoleOption
+              key={role}
+              role={role}
+              checked={roles.includes(role)}
+              onToggle={() => toggleRole(role)}
+              className={ACTIVE_ON_POPOVER}
+            />
+          ))}
         </div>
       </FormSection>
     </FormDialog>
