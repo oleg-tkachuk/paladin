@@ -89,20 +89,29 @@ here.
 
 <!-- sections: written by the release from docs/upgrading/, newest first; add a file there instead -->
 
-## sdk/python/v0.176.0, sdk/go/v0.176.0 — capabilities are listed by the start of their subject
+## release/v0.14.0 — a lifecycle expiration leaves locked objects
+
+- A bucket's `expiration` rule no longer moves an object to the trash while
+  its current version is under an active retention or a legal hold. The
+  object expires on the first tick after the lock ends. The worker logs how
+  many objects of a collection it left (`locked_objects`).
+- Objects an earlier release expired under a lock stay in the trash, where
+  the lock keeps their bytes; `RestoreObject` brings one back.
+
+## release/v0.14.0, sdk/python/v0.176.0, sdk/go/v0.176.0 — capabilities are listed by the start of their subject
 
 - `ListCapabilitiesRequest` takes `subject_prefix`: the capabilities issued to
   a subject that starts with it. Naming both it and `subject` is
   `InvalidArgument`.
 
-## sdk/python/v0.176.0, sdk/go/v0.176.0 — the platform statistics name the tenants behind two more counts
+## release/v0.14.0, sdk/python/v0.176.0, sdk/go/v0.176.0 — the platform statistics name the tenants behind two more counts
 
 - `ListPlatformStatsTenants` takes two more signals:
   `PLATFORM_STATS_SIGNAL_API_TOKENS_NEVER_USED` and
   `PLATFORM_STATS_SIGNAL_SUBSCRIPTIONS_DISABLED`. The worker answers them, so
   it is upgraded no later than the admin role.
 
-## sdk/python/v0.176.0, sdk/go/v0.176.0 — `CreateBackend` refuses an id that is not a name segment
+## release/v0.14.0, sdk/python/v0.176.0, sdk/go/v0.176.0 — `CreateBackend` refuses an id that is not a name segment
 
 - `CreateBackendRequest.backend_id` is 3 to 63 lowercase letters, digits and
   hyphens, starting and ending with a letter or digit. Anything else is
@@ -113,12 +122,12 @@ here.
 - `backend.backend_id` in the same request is empty or equal to `backend_id`.
   A different one is `InvalidArgument`; it used to win.
 
-## sdk/python/v0.176.0, sdk/go/v0.176.0 — a storage migration says when it completed
+## release/v0.14.0, sdk/python/v0.176.0, sdk/go/v0.176.0 — a storage migration says when it completed
 
 - `StorageMigrationStatus` answers `completed_at`, when the last object had
   moved. It is unset before that, and again once the migration rolls back.
 
-## sdk/python/v0.176.0, sdk/go/v0.176.0 — connected applications are named, and capabilities say what limits them
+## release/v0.14.0, sdk/python/v0.176.0, sdk/go/v0.176.0 — connected applications are named, and capabilities say what limits them
 
 - `OAuthGrant` and `UserCapability` answer `client_name`, what the client calls
   itself. A client that registered itself chose the name, so show `client_id`
@@ -127,7 +136,7 @@ here.
   `request_ceiling` and `budget_ceiling`. A server older than this leaves both
   ceilings unset, which says nothing of what limits the capability.
 
-## Unreleased — a bucket without a quota is answered, not `NotFound`
+## release/v0.14.0 — a bucket without a quota is answered, not `NotFound`
 
 - `GetQuota` for a bucket that never had a quota set answers a quota with no
   caps, no `usage` and `resource_version` `"0"`, as it does for a tenant.
