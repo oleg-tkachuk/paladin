@@ -115,7 +115,9 @@ test.describe("US7 — Password change", () => {
     // BACKLOG carries that; asserting on the role here would pin the bug
     // rather than the feature.
     await expect(page.getByText("Password", { exact: true })).toBeVisible();
-    await page.getByLabel("Current password").fill("e2e-not-a-secret-2026");
+    await page
+      .getByLabel("Current password", { exact: true })
+      .fill("e2e-not-a-secret-2026");
     await page
       .getByLabel("New password", { exact: true })
       .fill("a-longer-replacement-2026");

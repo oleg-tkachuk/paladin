@@ -1,15 +1,40 @@
 import { ConnectError, Code } from "@connectrpc/connect";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { render } from "@/test/utils";
 import { formatTime, setDisplayTimeZone } from "@/lib/format/locale";
 
-const h = vi.hoisted(() => ({ getMine: vi.fn(), setTheme: vi.fn() }));
+const h = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  return {
+    getMine: vi.fn(),
+    setTheme: vi.fn(),
+    theme: "dark",
+    subscribe: (l: () => void) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    /** Another part of the console applies a theme. */
+    change: (next: string) => {
+      h.theme = next;
+      listeners.forEach((l) => l());
+    },
+  };
+});
 vi.mock("@/lib/connect/client", () => ({
   userSettingsClient: { getMine: h.getMine },
 }));
-vi.mock("next-themes", () => ({ useTheme: () => ({ setTheme: h.setTheme }) }));
+// As next-themes does, setTheme is a new function for every theme.
+vi.mock("next-themes", async () => {
+  const { useSyncExternalStore } = await import("react");
+  return {
+    useTheme: () => {
+      const theme = useSyncExternalStore(h.subscribe, () => h.theme);
+      return { theme, setTheme: (next: string) => h.setTheme(next) };
+    },
+  };
+});
 
 import { SettingsSync } from "./SettingsSync";
 
@@ -35,6 +60,15 @@ describe("SettingsSync", () => {
     h.getMine.mockResolvedValue({ theme: "light", updatedAt: SAVED });
     render(<SettingsSync>page</SettingsSync>);
     await waitFor(() => expect(h.setTheme).toHaveBeenCalledWith("light"));
+  });
+
+  it("leaves a theme previewed since alone", async () => {
+    h.getMine.mockResolvedValue({ theme: "light", updatedAt: SAVED });
+    render(<SettingsSync>page</SettingsSync>);
+    await waitFor(() => expect(h.setTheme).toHaveBeenCalledWith("light"));
+    h.setTheme.mockClear();
+    act(() => h.change("navy"));
+    expect(h.setTheme).not.toHaveBeenCalled();
   });
 
   // The page's first render is already in the saved zone, not the browser's.

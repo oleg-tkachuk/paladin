@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ChevronUpDownIcon } from "@heroicons/react/24/outline";
 
 import { Button } from "@/components/ui/button";
@@ -51,7 +51,7 @@ export function SearchSelect({
 }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
-  const listed = open ? options() : [];
+  const listed = useMemo(() => (open ? options() : []), [open, options]);
   const query = typed.trim();
   const offerTyped =
     accepts?.(query) && !listed.some((o) => o.value === query) ? query : null;

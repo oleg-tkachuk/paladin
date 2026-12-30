@@ -333,10 +333,16 @@ function PreferencesCard() {
     setTheme(next);
     applyTheme(next);
   };
-  const endPreview = useCallback(() => {
-    if (beforePreview.current !== null) applyTheme(beforePreview.current);
-    beforePreview.current = null;
+  // applyTheme is a new function for every theme. Through a ref, so that the
+  // cleanup below runs when the page is left, not when a theme is shown.
+  const apply = useRef(applyTheme);
+  useEffect(() => {
+    apply.current = applyTheme;
   }, [applyTheme]);
+  const endPreview = useCallback(() => {
+    if (beforePreview.current !== null) apply.current(beforePreview.current);
+    beforePreview.current = null;
+  }, []);
   useEffect(() => endPreview, [endPreview]);
   const detectedTz = useMemo(() => browserZone(), []);
   const detectedLocale = useMemo(() => browserLocale(), []);

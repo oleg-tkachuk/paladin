@@ -31,9 +31,24 @@ vi.mock("@/lib/format/preferences", async (importOriginal) => {
 vi.mock("@/lib/connect/client", () => ({
   userSettingsClient: { getMine: h.getMine, updateMine: h.updateMine },
 }));
-vi.mock("next-themes", () => ({
-  useTheme: () => ({ theme: "dark", setTheme: h.applyTheme }),
-}));
+// As next-themes does, setTheme is a new function for every theme.
+vi.mock("next-themes", async () => {
+  const { useCallback, useState } = await import("react");
+  return {
+    useTheme: () => {
+      const [theme, setTheme] = useState("dark");
+      const apply = useCallback(
+        (next: string) => {
+          h.applyTheme(next);
+          setTheme(next);
+        },
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [theme],
+      );
+      return { theme, setTheme: apply };
+    },
+  };
+});
 vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: h.user }) }));
 vi.mock("@/context/ScopeContext", () => ({
   useScope: () => ({ tenant: { displayName: "Acme Corp" } }),

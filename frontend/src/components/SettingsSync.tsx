@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useEffectEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTheme } from "next-themes";
 
@@ -29,9 +29,14 @@ export function SettingsSync({ children }: { children: ReactNode }) {
   const theme = data?.theme;
   const timeZone = data?.updatedAt ? data.timezone : undefined;
 
+  // Once per saved theme, not whenever setTheme changes, which it does with
+  // the theme: a preview on /profile would be undone as it is shown.
+  const applySaved = useEffectEvent((saved: string | undefined) => {
+    if (saved && isTheme(saved)) setTheme(saved);
+  });
   useEffect(() => {
-    if (theme && isTheme(theme)) setTheme(theme);
-  }, [theme, setTheme]);
+    applySaved(theme);
+  }, [theme]);
 
   // During render, not in an effect: the children below format with it in
   // this same pass.
