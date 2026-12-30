@@ -37,7 +37,9 @@ import { useTableView } from "@/hooks/useTableView";
 import { textParam, useUrlState } from "@/hooks/useUrlState";
 import { doesMoreThanRead } from "@/lib/capability/operations";
 import { audienceSubject } from "@/lib/capability/planes";
+import { limitsText, objectReach } from "@/lib/capability/userCapabilityReach";
 import { formatCount } from "@/lib/format/locale";
+import { applicationText } from "@/lib/oauthClient";
 import { grantHref, ownGrantHref } from "@/lib/oauthGrants";
 import {
   userCapabilitiesExportPages,
@@ -63,6 +65,7 @@ import { T } from "@/lib/ui/typography";
 import { cn } from "@/lib/utils";
 import { TABLE_IDS } from "@/lib/preferences/tableIds";
 
+import { ApplicationName } from "./ApplicationName";
 import {
   RevokeApplicationDialog,
   type RevocableGrant,
@@ -101,6 +104,7 @@ const subjects = (c: UserCapability) =>
 interface Group {
   key: string;
   clientId: string;
+  clientName: string;
   grantId: string;
   rows: UserCapability[];
 }
@@ -113,8 +117,8 @@ function groupsOf(rows: readonly UserCapability[]): Group[] {
     const group = groups.get(key);
     if (group) group.rows.push(c);
     else {
-      const { clientId, grantId } = c;
-      groups.set(key, { key, clientId, grantId, rows: [c] });
+      const { clientId, clientName, grantId } = c;
+      groups.set(key, { key, clientId, clientName, grantId, rows: [c] });
     }
   }
   return [...groups.values()];
@@ -143,13 +147,21 @@ function stateText(c: UserCapability): string {
  */
 const TABLE: TableColumns<
   UserCapability,
-  Column | "application" | "may" | "grant"
+  Column | "application" | "may" | "reach" | "limits" | "grant"
 > = {
-  application: { header: "Application", text: (c) => c.clientId || NONE },
+  application: {
+    header: "Application",
+    text: (c) => (c.clientId ? applicationText(c) : NONE),
+  },
   may: {
     header: "Can do",
     text: (c) => `${c.operations.join(", ") || NONE} on ${subjects(c)}`,
   },
+  reach: {
+    header: "Resources",
+    text: (c) => [...c.resourcePrefixes, ...c.resourceUris].join(" ") || NONE,
+  },
+  limits: { header: "Limits", text: (c) => limitsText(c) ?? NONE },
   state: { header: "State", text: stateText },
   issued: { header: "Issued", text: (c) => when(c.issuedAt) },
   expires: { header: "Expires", text: (c) => when(c.expiresAt) },
@@ -157,10 +169,13 @@ const TABLE: TableColumns<
 };
 
 const SEARCH_IN = (c: UserCapability) => [
+  c.clientName,
   c.clientId,
   c.operations.join(" "),
   c.audience.join(" "),
   subjects(c),
+  c.resourcePrefixes.join(" "),
+  c.resourceUris.join(" "),
   c.revocationReason,
 ];
 
@@ -321,10 +336,17 @@ export function UserCapabilities({
               <CapabilityGroup
                 key={g.key}
                 group={g}
+                tenant={tenant ?? ""}
                 partial={query.hasNextPage}
                 grantHref={g.grantId ? grantLink(g.grantId) : null}
                 onRevoke={() =>
-                  setRevoking([{ id: g.grantId, clientId: g.clientId }])
+                  setRevoking([
+                    {
+                      id: g.grantId,
+                      clientId: g.clientId,
+                      clientName: g.clientName,
+                    },
+                  ])
                 }
               />
             ))
@@ -356,11 +378,14 @@ export function UserCapabilities({
  */
 function CapabilityGroup({
   group,
+  tenant,
   partial,
   grantHref: href,
   onRevoke,
 }: {
   group: Group;
+  /** The user's tenant, whose objects are named by collection. */
+  tenant: string;
   /** More pages remain, so the count is of what was read. */
   partial: boolean;
   /** The grant they came from; null where it is not known. */
@@ -368,9 +393,9 @@ function CapabilityGroup({
   onRevoke: () => void;
 }) {
   const [all, setAll] = useState(false);
-  const { rows, clientId, grantId } = group;
+  const { rows, grantId } = group;
   const shown = all ? rows : rows.slice(0, GROUP_SHOWN);
-  const name = clientId || "Unnamed application";
+  const name = applicationText(group);
   const count = `${formatCount(rows.length)} ${rows.length === 1 ? "capability" : "capabilities"}${partial ? " loaded" : ""}`;
   const toggle = all
     ? `Show the first ${formatCount(GROUP_SHOWN)}`
@@ -388,9 +413,7 @@ function CapabilityGroup({
         >
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <div className="min-w-0 flex-1">
-              <span className={cn(T.code, "break-all text-foreground")}>
-                {name}
-              </span>
+              <ApplicationName client={group} />
               <span className={cn(T.hint, "block")}>
                 {count}, the last expiring{" "}
                 <RelativeTime ts={latestExpiry(rows)} />
@@ -418,7 +441,7 @@ function CapabilityGroup({
         </TableHead>
       </TableRow>
       {shown.map((c) => (
-        <CapabilityRow key={c.id} cap={c} />
+        <CapabilityRow key={c.id} cap={c} tenant={tenant} />
       ))}
       {rows.length > GROUP_SHOWN ? (
         <TableRow>
@@ -438,8 +461,16 @@ function CapabilityGroup({
   );
 }
 
-function CapabilityRow({ cap: c }: { cap: UserCapability }) {
+function CapabilityRow({
+  cap: c,
+  tenant,
+}: {
+  cap: UserCapability;
+  tenant: string;
+}) {
   const state = userCapabilityLifecycle(c);
+  const reach = objectReach(c, tenant);
+  const limits = limitsText(c);
   return (
     <TableRow>
       <TableCell className="whitespace-normal">
@@ -458,6 +489,16 @@ function CapabilityRow({ cap: c }: { cap: UserCapability }) {
         <span className="block text-xs text-muted-foreground">
           on {subjects(c)}
         </span>
+        {reach ? (
+          <span className="block text-xs wrap-anywhere text-muted-foreground">
+            Reaches {reach}
+          </span>
+        ) : null}
+        {limits ? (
+          <span className="block text-xs text-muted-foreground">
+            With {limits}
+          </span>
+        ) : null}
       </TableCell>
       <TableCell className="whitespace-normal">
         <LifecycleBadge state={state} />

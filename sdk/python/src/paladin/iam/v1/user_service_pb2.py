@@ -26,12 +26,13 @@ from buf.validate import validate_pb2 as buf_dot_validate_dot_validate__pb2
 from google.api import field_behavior_pb2 as google_dot_api_dot_field__behavior__pb2
 from google.protobuf import timestamp_pb2 as google_dot_protobuf_dot_timestamp__pb2
 from google.protobuf import field_mask_pb2 as google_dot_protobuf_dot_field__mask__pb2
+from google.type import money_pb2 as google_dot_type_dot_money__pb2
 from paladin.common.v1 import pagination_pb2 as paladin_dot_common_dot_v1_dot_pagination__pb2
 from paladin.common.v1 import scope_pb2 as paladin_dot_common_dot_v1_dot_scope__pb2
 from paladin.iam.v1 import types_pb2 as paladin_dot_iam_dot_v1_dot_types__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n!paladin/iam/v1/user_service.proto\x12\x0epaladin.iam.v1\x1a\x1b\x62uf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a google/protobuf/field_mask.proto\x1a\"paladin/common/v1/pagination.proto\x1a\x1dpaladin/common/v1/scope.proto\x1a\x1apaladin/iam/v1/types.proto\"\xe7\x01\n\x11\x43reateUserRequest\x12\x18\n\x06parent\x18\x01 \x01(\tB\x08\xbaH\x05r\x03\x18\x80\x08\x12\x1b\n\x07subject\x18\x02 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12\x1e\n\x0c\x64isplay_name\x18\x03 \x01(\tB\x08\xbaH\x05r\x03\x18\xff\x01\x12\'\n\x10initial_password\x18\x04 \x01(\tB\r\x80\x01\x01\xbaH\x07r\x05\x10\x0c\x18\x80\x08\x12\x1e\n\x05roles\x18\x05 \x03(\tB\x0f\xbaH\x0c\x92\x01\t\x10\x64\"\x05r\x03\x18\xff\x01\x12\x32\n\x06scopes\x18\x06 \x03(\x0b\x32\x18.paladin.common.v1.ScopeB\x08\xbaH\x05\x92\x01\x02\x10\x64\"*\n\x0eGetUserRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\"\xde\x01\n\x11UpdateUserRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12$\n\x10resource_version\x18\x02 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\xff\x01\x12\x37\n\x0bupdate_mask\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.FieldMaskB\x06\xbaH\x03\xc8\x01\x01\x12\x1e\n\x0c\x64isplay_name\x18\x04 \x01(\tB\x08\xbaH\x05r\x03\x18\xff\x01\x12\x10\n\x08\x64isabled\x18\x05 \x01(\x08\x12\x1e\n\x05roles\x18\x06 \x03(\tB\x0f\xbaH\x0c\x92\x01\t\x10\x64\"\x05r\x03\x18\xff\x01\"S\n\x11\x44\x65leteUserRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12$\n\x10resource_version\x18\x02 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\xff\x01\"\x14\n\x12\x44\x65leteUserResponse\"u\n\x10ListUsersRequest\x12\x18\n\x06parent\x18\x01 \x01(\tB\x08\xbaH\x05r\x03\x18\x80\x08\x12,\n\x04page\x18\x02 \x01(\x0b\x32\x1e.paladin.common.v1.PageRequest\x12\x19\n\x06\x66ilter\x18\x03 \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x01\"g\n\x11ListUsersResponse\x12#\n\x05users\x18\x01 \x03(\x0b\x32\x14.paladin.iam.v1.User\x12-\n\x04page\x18\x02 \x01(\x0b\x32\x1f.paladin.common.v1.PageResponse\"d\n\x12GrantScopesRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12\x34\n\x06scopes\x18\x02 \x03(\x0b\x32\x18.paladin.common.v1.ScopeB\n\xbaH\x07\x92\x01\x04\x08\x01\x10\x64\"e\n\x13RevokeScopesRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12\x34\n\x06scopes\x18\x02 \x03(\x0b\x32\x18.paladin.common.v1.ScopeB\n\xbaH\x07\x92\x01\x04\x08\x01\x10\x64\"S\n\x14ResetPasswordRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12!\n\x0cnew_password\x18\x02 \x01(\tB\x0b\x80\x01\x01\xbaH\x05r\x03\x18\x80\x08\"8\n\x15ResetPasswordResponse\x12\x1f\n\x12generated_password\x18\x01 \x01(\tB\x03\x80\x01\x01\"L\n\x16ListOAuthGrantsRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12\x18\n\x10include_inactive\x18\x02 \x01(\x08\"E\n\x17ListOAuthGrantsResponse\x12*\n\x06grants\x18\x01 \x03(\x0b\x32\x1a.paladin.iam.v1.OAuthGrant\"\x90\x03\n\nOAuthGrant\x12\x0f\n\x02id\x18\x01 \x01(\tB\x03\xe0\x41\x03\x12\x16\n\tclient_id\x18\x02 \x01(\tB\x03\xe0\x41\x03\x12\x15\n\x08\x61udience\x18\x03 \x01(\tB\x03\xe0\x41\x03\x12\x13\n\x06scopes\x18\x04 \x03(\tB\x03\xe0\x41\x03\x12\x33\n\ngranted_at\x18\x05 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x35\n\x0crefreshed_at\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x33\n\nexpires_at\x18\x07 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x34\n\x05state\x18\x08 \x01(\x0e\x32 .paladin.iam.v1.OAuthGrant.StateB\x03\xe0\x41\x03\"V\n\x05State\x12\x15\n\x11STATE_UNSPECIFIED\x10\x00\x12\x10\n\x0cSTATE_ACTIVE\x10\x01\x12\x11\n\rSTATE_REVOKED\x10\x02\x12\x11\n\rSTATE_EXPIRED\x10\x03\"O\n\x17RevokeOAuthGrantRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12\x1a\n\x08grant_id\x18\x02 \x01(\tB\x08\xbaH\x05r\x03\xb0\x01\x01\"\x1a\n\x18RevokeOAuthGrantResponse\"\xf0\x01\n\x1bListUserCapabilitiesRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12G\n\x06states\x18\x02 \x03(\x0e\x32$.paladin.iam.v1.UserCapability.StateB\x11\xbaH\x0e\x92\x01\x0b\x10\x64\"\x07\x82\x01\x04\x10\x01 \x00\x12\x1d\n\x08grant_id\x18\x05 \x01(\tB\x0b\xbaH\x08r\x03\xb0\x01\x01\xd8\x01\x01\x12,\n\x04page\x18\x06 \x01(\x0b\x32\x1e.paladin.common.v1.PageRequestJ\x04\x08\x03\x10\x04J\x04\x08\x04\x10\x05R\tpage_sizeR\npage_token\"\x9a\x01\n\x1cListUserCapabilitiesResponse\x12\x34\n\x0c\x63\x61pabilities\x18\x01 \x03(\x0b\x32\x1e.paladin.iam.v1.UserCapability\x12-\n\x04page\x18\x03 \x01(\x0b\x32\x1f.paladin.common.v1.PageResponseJ\x04\x08\x02\x10\x03R\x0fnext_page_token\"\xe8\x03\n\x0eUserCapability\x12\x0f\n\x02id\x18\x01 \x01(\tB\x03\xe0\x41\x03\x12\x16\n\tclient_id\x18\x02 \x01(\tB\x03\xe0\x41\x03\x12\x15\n\x08grant_id\x18\x03 \x01(\tB\x03\xe0\x41\x03\x12\x16\n\tparent_id\x18\x04 \x01(\tB\x03\xe0\x41\x03\x12\x15\n\x08\x61udience\x18\x05 \x03(\tB\x03\xe0\x41\x03\x12\x17\n\noperations\x18\x06 \x03(\tB\x03\xe0\x41\x03\x12\x32\n\tissued_at\x18\x07 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x33\n\nexpires_at\x18\x08 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x38\n\x05state\x18\t \x01(\x0e\x32$.paladin.iam.v1.UserCapability.StateB\x03\xe0\x41\x03\x12\x33\n\nrevoked_at\x18\n \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x1e\n\x11revocation_reason\x18\x0b \x01(\tB\x03\xe0\x41\x03\"V\n\x05State\x12\x15\n\x11STATE_UNSPECIFIED\x10\x00\x12\x10\n\x0cSTATE_ACTIVE\x10\x01\x12\x11\n\rSTATE_EXPIRED\x10\x02\x12\x11\n\rSTATE_REVOKED\x10\x03\x32\xe5\x07\n\x0bUserService\x12\x45\n\nCreateUser\x12!.paladin.iam.v1.CreateUserRequest\x1a\x14.paladin.iam.v1.User\x12\x44\n\x07GetUser\x12\x1e.paladin.iam.v1.GetUserRequest\x1a\x14.paladin.iam.v1.User\"\x03\x90\x02\x01\x12J\n\nUpdateUser\x12!.paladin.iam.v1.UpdateUserRequest\x1a\x14.paladin.iam.v1.User\"\x03\x90\x02\x02\x12X\n\nDeleteUser\x12!.paladin.iam.v1.DeleteUserRequest\x1a\".paladin.iam.v1.DeleteUserResponse\"\x03\x90\x02\x02\x12U\n\tListUsers\x12 .paladin.iam.v1.ListUsersRequest\x1a!.paladin.iam.v1.ListUsersResponse\"\x03\x90\x02\x01\x12L\n\x0bGrantScopes\x12\".paladin.iam.v1.GrantScopesRequest\x1a\x14.paladin.iam.v1.User\"\x03\x90\x02\x02\x12N\n\x0cRevokeScopes\x12#.paladin.iam.v1.RevokeScopesRequest\x1a\x14.paladin.iam.v1.User\"\x03\x90\x02\x02\x12\x61\n\rResetPassword\x12$.paladin.iam.v1.ResetPasswordRequest\x1a%.paladin.iam.v1.ResetPasswordResponse\"\x03\x90\x02\x02\x12g\n\x0fListOAuthGrants\x12&.paladin.iam.v1.ListOAuthGrantsRequest\x1a\'.paladin.iam.v1.ListOAuthGrantsResponse\"\x03\x90\x02\x01\x12j\n\x10RevokeOAuthGrant\x12\'.paladin.iam.v1.RevokeOAuthGrantRequest\x1a(.paladin.iam.v1.RevokeOAuthGrantResponse\"\x03\x90\x02\x02\x12v\n\x14ListUserCapabilities\x12+.paladin.iam.v1.ListUserCapabilitiesRequest\x1a,.paladin.iam.v1.ListUserCapabilitiesResponse\"\x03\x90\x02\x01\x42HZFgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/iam/v1;paladiniamv1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n!paladin/iam/v1/user_service.proto\x12\x0epaladin.iam.v1\x1a\x1b\x62uf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a google/protobuf/field_mask.proto\x1a\x17google/type/money.proto\x1a\"paladin/common/v1/pagination.proto\x1a\x1dpaladin/common/v1/scope.proto\x1a\x1apaladin/iam/v1/types.proto\"\xe7\x01\n\x11\x43reateUserRequest\x12\x18\n\x06parent\x18\x01 \x01(\tB\x08\xbaH\x05r\x03\x18\x80\x08\x12\x1b\n\x07subject\x18\x02 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12\x1e\n\x0c\x64isplay_name\x18\x03 \x01(\tB\x08\xbaH\x05r\x03\x18\xff\x01\x12\'\n\x10initial_password\x18\x04 \x01(\tB\r\x80\x01\x01\xbaH\x07r\x05\x10\x0c\x18\x80\x08\x12\x1e\n\x05roles\x18\x05 \x03(\tB\x0f\xbaH\x0c\x92\x01\t\x10\x64\"\x05r\x03\x18\xff\x01\x12\x32\n\x06scopes\x18\x06 \x03(\x0b\x32\x18.paladin.common.v1.ScopeB\x08\xbaH\x05\x92\x01\x02\x10\x64\"*\n\x0eGetUserRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\"\xde\x01\n\x11UpdateUserRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12$\n\x10resource_version\x18\x02 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\xff\x01\x12\x37\n\x0bupdate_mask\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.FieldMaskB\x06\xbaH\x03\xc8\x01\x01\x12\x1e\n\x0c\x64isplay_name\x18\x04 \x01(\tB\x08\xbaH\x05r\x03\x18\xff\x01\x12\x10\n\x08\x64isabled\x18\x05 \x01(\x08\x12\x1e\n\x05roles\x18\x06 \x03(\tB\x0f\xbaH\x0c\x92\x01\t\x10\x64\"\x05r\x03\x18\xff\x01\"S\n\x11\x44\x65leteUserRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12$\n\x10resource_version\x18\x02 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\xff\x01\"\x14\n\x12\x44\x65leteUserResponse\"u\n\x10ListUsersRequest\x12\x18\n\x06parent\x18\x01 \x01(\tB\x08\xbaH\x05r\x03\x18\x80\x08\x12,\n\x04page\x18\x02 \x01(\x0b\x32\x1e.paladin.common.v1.PageRequest\x12\x19\n\x06\x66ilter\x18\x03 \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x01\"g\n\x11ListUsersResponse\x12#\n\x05users\x18\x01 \x03(\x0b\x32\x14.paladin.iam.v1.User\x12-\n\x04page\x18\x02 \x01(\x0b\x32\x1f.paladin.common.v1.PageResponse\"d\n\x12GrantScopesRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12\x34\n\x06scopes\x18\x02 \x03(\x0b\x32\x18.paladin.common.v1.ScopeB\n\xbaH\x07\x92\x01\x04\x08\x01\x10\x64\"e\n\x13RevokeScopesRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12\x34\n\x06scopes\x18\x02 \x03(\x0b\x32\x18.paladin.common.v1.ScopeB\n\xbaH\x07\x92\x01\x04\x08\x01\x10\x64\"S\n\x14ResetPasswordRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12!\n\x0cnew_password\x18\x02 \x01(\tB\x0b\x80\x01\x01\xbaH\x05r\x03\x18\x80\x08\"8\n\x15ResetPasswordResponse\x12\x1f\n\x12generated_password\x18\x01 \x01(\tB\x03\x80\x01\x01\"L\n\x16ListOAuthGrantsRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12\x18\n\x10include_inactive\x18\x02 \x01(\x08\"E\n\x17ListOAuthGrantsResponse\x12*\n\x06grants\x18\x01 \x03(\x0b\x32\x1a.paladin.iam.v1.OAuthGrant\"\xaa\x03\n\nOAuthGrant\x12\x0f\n\x02id\x18\x01 \x01(\tB\x03\xe0\x41\x03\x12\x16\n\tclient_id\x18\x02 \x01(\tB\x03\xe0\x41\x03\x12\x15\n\x08\x61udience\x18\x03 \x01(\tB\x03\xe0\x41\x03\x12\x13\n\x06scopes\x18\x04 \x03(\tB\x03\xe0\x41\x03\x12\x33\n\ngranted_at\x18\x05 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x35\n\x0crefreshed_at\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x33\n\nexpires_at\x18\x07 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x34\n\x05state\x18\x08 \x01(\x0e\x32 .paladin.iam.v1.OAuthGrant.StateB\x03\xe0\x41\x03\x12\x18\n\x0b\x63lient_name\x18\t \x01(\tB\x03\xe0\x41\x03\"V\n\x05State\x12\x15\n\x11STATE_UNSPECIFIED\x10\x00\x12\x10\n\x0cSTATE_ACTIVE\x10\x01\x12\x11\n\rSTATE_REVOKED\x10\x02\x12\x11\n\rSTATE_EXPIRED\x10\x03\"O\n\x17RevokeOAuthGrantRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12\x1a\n\x08grant_id\x18\x02 \x01(\tB\x08\xbaH\x05r\x03\xb0\x01\x01\"\x1a\n\x18RevokeOAuthGrantResponse\"\xf0\x01\n\x1bListUserCapabilitiesRequest\x12\x18\n\x04name\x18\x01 \x01(\tB\n\xbaH\x07r\x05\x10\x01\x18\x80\x08\x12G\n\x06states\x18\x02 \x03(\x0e\x32$.paladin.iam.v1.UserCapability.StateB\x11\xbaH\x0e\x92\x01\x0b\x10\x64\"\x07\x82\x01\x04\x10\x01 \x00\x12\x1d\n\x08grant_id\x18\x05 \x01(\tB\x0b\xbaH\x08r\x03\xb0\x01\x01\xd8\x01\x01\x12,\n\x04page\x18\x06 \x01(\x0b\x32\x1e.paladin.common.v1.PageRequestJ\x04\x08\x03\x10\x04J\x04\x08\x04\x10\x05R\tpage_sizeR\npage_token\"\x9a\x01\n\x1cListUserCapabilitiesResponse\x12\x34\n\x0c\x63\x61pabilities\x18\x01 \x03(\x0b\x32\x1e.paladin.iam.v1.UserCapability\x12-\n\x04page\x18\x03 \x01(\x0b\x32\x1f.paladin.common.v1.PageResponseJ\x04\x08\x02\x10\x03R\x0fnext_page_token\"\xf3\x05\n\x0eUserCapability\x12\x0f\n\x02id\x18\x01 \x01(\tB\x03\xe0\x41\x03\x12\x16\n\tclient_id\x18\x02 \x01(\tB\x03\xe0\x41\x03\x12\x15\n\x08grant_id\x18\x03 \x01(\tB\x03\xe0\x41\x03\x12\x16\n\tparent_id\x18\x04 \x01(\tB\x03\xe0\x41\x03\x12\x15\n\x08\x61udience\x18\x05 \x03(\tB\x03\xe0\x41\x03\x12\x17\n\noperations\x18\x06 \x03(\tB\x03\xe0\x41\x03\x12\x32\n\tissued_at\x18\x07 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x33\n\nexpires_at\x18\x08 \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x38\n\x05state\x18\t \x01(\x0e\x32$.paladin.iam.v1.UserCapability.StateB\x03\xe0\x41\x03\x12\x33\n\nrevoked_at\x18\n \x01(\x0b\x32\x1a.google.protobuf.TimestampB\x03\xe0\x41\x03\x12\x1e\n\x11revocation_reason\x18\x0b \x01(\tB\x03\xe0\x41\x03\x12\x18\n\x0b\x63lient_name\x18\x0c \x01(\tB\x03\xe0\x41\x03\x12\x1e\n\x11resource_prefixes\x18\r \x03(\tB\x03\xe0\x41\x03\x12\x1a\n\rresource_uris\x18\x0e \x03(\tB\x03\xe0\x41\x03\x12\x1b\n\x0cmax_requests\x18\x0f \x01(\x03\x42\x03\xe0\x41\x03H\x00\x12!\n\x12unlimited_requests\x18\x10 \x01(\x08\x42\x03\xe0\x41\x03H\x00\x12-\n\nmax_budget\x18\x11 \x01(\x0b\x32\x12.google.type.MoneyB\x03\xe0\x41\x03H\x01\x12\x1f\n\x10unlimited_budget\x18\x12 \x01(\x08\x42\x03\xe0\x41\x03H\x01\"V\n\x05State\x12\x15\n\x11STATE_UNSPECIFIED\x10\x00\x12\x10\n\x0cSTATE_ACTIVE\x10\x01\x12\x11\n\rSTATE_EXPIRED\x10\x02\x12\x11\n\rSTATE_REVOKED\x10\x03\x42\x11\n\x0frequest_ceilingB\x10\n\x0e\x62udget_ceiling2\xe5\x07\n\x0bUserService\x12\x45\n\nCreateUser\x12!.paladin.iam.v1.CreateUserRequest\x1a\x14.paladin.iam.v1.User\x12\x44\n\x07GetUser\x12\x1e.paladin.iam.v1.GetUserRequest\x1a\x14.paladin.iam.v1.User\"\x03\x90\x02\x01\x12J\n\nUpdateUser\x12!.paladin.iam.v1.UpdateUserRequest\x1a\x14.paladin.iam.v1.User\"\x03\x90\x02\x02\x12X\n\nDeleteUser\x12!.paladin.iam.v1.DeleteUserRequest\x1a\".paladin.iam.v1.DeleteUserResponse\"\x03\x90\x02\x02\x12U\n\tListUsers\x12 .paladin.iam.v1.ListUsersRequest\x1a!.paladin.iam.v1.ListUsersResponse\"\x03\x90\x02\x01\x12L\n\x0bGrantScopes\x12\".paladin.iam.v1.GrantScopesRequest\x1a\x14.paladin.iam.v1.User\"\x03\x90\x02\x02\x12N\n\x0cRevokeScopes\x12#.paladin.iam.v1.RevokeScopesRequest\x1a\x14.paladin.iam.v1.User\"\x03\x90\x02\x02\x12\x61\n\rResetPassword\x12$.paladin.iam.v1.ResetPasswordRequest\x1a%.paladin.iam.v1.ResetPasswordResponse\"\x03\x90\x02\x02\x12g\n\x0fListOAuthGrants\x12&.paladin.iam.v1.ListOAuthGrantsRequest\x1a\'.paladin.iam.v1.ListOAuthGrantsResponse\"\x03\x90\x02\x01\x12j\n\x10RevokeOAuthGrant\x12\'.paladin.iam.v1.RevokeOAuthGrantRequest\x1a(.paladin.iam.v1.RevokeOAuthGrantResponse\"\x03\x90\x02\x02\x12v\n\x14ListUserCapabilities\x12+.paladin.iam.v1.ListUserCapabilitiesRequest\x1a,.paladin.iam.v1.ListUserCapabilitiesResponse\"\x03\x90\x02\x01\x42HZFgithub.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/iam/v1;paladiniamv1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -103,6 +104,8 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_OAUTHGRANT'].fields_by_name['expires_at']._serialized_options = b'\340A\003'
   _globals['_OAUTHGRANT'].fields_by_name['state']._loaded_options = None
   _globals['_OAUTHGRANT'].fields_by_name['state']._serialized_options = b'\340A\003'
+  _globals['_OAUTHGRANT'].fields_by_name['client_name']._loaded_options = None
+  _globals['_OAUTHGRANT'].fields_by_name['client_name']._serialized_options = b'\340A\003'
   _globals['_REVOKEOAUTHGRANTREQUEST'].fields_by_name['name']._loaded_options = None
   _globals['_REVOKEOAUTHGRANTREQUEST'].fields_by_name['name']._serialized_options = b'\272H\007r\005\020\001\030\200\010'
   _globals['_REVOKEOAUTHGRANTREQUEST'].fields_by_name['grant_id']._loaded_options = None
@@ -135,6 +138,20 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_USERCAPABILITY'].fields_by_name['revoked_at']._serialized_options = b'\340A\003'
   _globals['_USERCAPABILITY'].fields_by_name['revocation_reason']._loaded_options = None
   _globals['_USERCAPABILITY'].fields_by_name['revocation_reason']._serialized_options = b'\340A\003'
+  _globals['_USERCAPABILITY'].fields_by_name['client_name']._loaded_options = None
+  _globals['_USERCAPABILITY'].fields_by_name['client_name']._serialized_options = b'\340A\003'
+  _globals['_USERCAPABILITY'].fields_by_name['resource_prefixes']._loaded_options = None
+  _globals['_USERCAPABILITY'].fields_by_name['resource_prefixes']._serialized_options = b'\340A\003'
+  _globals['_USERCAPABILITY'].fields_by_name['resource_uris']._loaded_options = None
+  _globals['_USERCAPABILITY'].fields_by_name['resource_uris']._serialized_options = b'\340A\003'
+  _globals['_USERCAPABILITY'].fields_by_name['max_requests']._loaded_options = None
+  _globals['_USERCAPABILITY'].fields_by_name['max_requests']._serialized_options = b'\340A\003'
+  _globals['_USERCAPABILITY'].fields_by_name['unlimited_requests']._loaded_options = None
+  _globals['_USERCAPABILITY'].fields_by_name['unlimited_requests']._serialized_options = b'\340A\003'
+  _globals['_USERCAPABILITY'].fields_by_name['max_budget']._loaded_options = None
+  _globals['_USERCAPABILITY'].fields_by_name['max_budget']._serialized_options = b'\340A\003'
+  _globals['_USERCAPABILITY'].fields_by_name['unlimited_budget']._loaded_options = None
+  _globals['_USERCAPABILITY'].fields_by_name['unlimited_budget']._serialized_options = b'\340A\003'
   _globals['_USERSERVICE'].methods_by_name['GetUser']._loaded_options = None
   _globals['_USERSERVICE'].methods_by_name['GetUser']._serialized_options = b'\220\002\001'
   _globals['_USERSERVICE'].methods_by_name['UpdateUser']._loaded_options = None
@@ -155,48 +172,48 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_USERSERVICE'].methods_by_name['RevokeOAuthGrant']._serialized_options = b'\220\002\002'
   _globals['_USERSERVICE'].methods_by_name['ListUserCapabilities']._loaded_options = None
   _globals['_USERSERVICE'].methods_by_name['ListUserCapabilities']._serialized_options = b'\220\002\001'
-  _globals['_CREATEUSERREQUEST']._serialized_start=278
-  _globals['_CREATEUSERREQUEST']._serialized_end=509
-  _globals['_GETUSERREQUEST']._serialized_start=511
-  _globals['_GETUSERREQUEST']._serialized_end=553
-  _globals['_UPDATEUSERREQUEST']._serialized_start=556
-  _globals['_UPDATEUSERREQUEST']._serialized_end=778
-  _globals['_DELETEUSERREQUEST']._serialized_start=780
-  _globals['_DELETEUSERREQUEST']._serialized_end=863
-  _globals['_DELETEUSERRESPONSE']._serialized_start=865
-  _globals['_DELETEUSERRESPONSE']._serialized_end=885
-  _globals['_LISTUSERSREQUEST']._serialized_start=887
-  _globals['_LISTUSERSREQUEST']._serialized_end=1004
-  _globals['_LISTUSERSRESPONSE']._serialized_start=1006
-  _globals['_LISTUSERSRESPONSE']._serialized_end=1109
-  _globals['_GRANTSCOPESREQUEST']._serialized_start=1111
-  _globals['_GRANTSCOPESREQUEST']._serialized_end=1211
-  _globals['_REVOKESCOPESREQUEST']._serialized_start=1213
-  _globals['_REVOKESCOPESREQUEST']._serialized_end=1314
-  _globals['_RESETPASSWORDREQUEST']._serialized_start=1316
-  _globals['_RESETPASSWORDREQUEST']._serialized_end=1399
-  _globals['_RESETPASSWORDRESPONSE']._serialized_start=1401
-  _globals['_RESETPASSWORDRESPONSE']._serialized_end=1457
-  _globals['_LISTOAUTHGRANTSREQUEST']._serialized_start=1459
-  _globals['_LISTOAUTHGRANTSREQUEST']._serialized_end=1535
-  _globals['_LISTOAUTHGRANTSRESPONSE']._serialized_start=1537
-  _globals['_LISTOAUTHGRANTSRESPONSE']._serialized_end=1606
-  _globals['_OAUTHGRANT']._serialized_start=1609
-  _globals['_OAUTHGRANT']._serialized_end=2009
-  _globals['_OAUTHGRANT_STATE']._serialized_start=1923
-  _globals['_OAUTHGRANT_STATE']._serialized_end=2009
-  _globals['_REVOKEOAUTHGRANTREQUEST']._serialized_start=2011
-  _globals['_REVOKEOAUTHGRANTREQUEST']._serialized_end=2090
-  _globals['_REVOKEOAUTHGRANTRESPONSE']._serialized_start=2092
-  _globals['_REVOKEOAUTHGRANTRESPONSE']._serialized_end=2118
-  _globals['_LISTUSERCAPABILITIESREQUEST']._serialized_start=2121
-  _globals['_LISTUSERCAPABILITIESREQUEST']._serialized_end=2361
-  _globals['_LISTUSERCAPABILITIESRESPONSE']._serialized_start=2364
-  _globals['_LISTUSERCAPABILITIESRESPONSE']._serialized_end=2518
-  _globals['_USERCAPABILITY']._serialized_start=2521
-  _globals['_USERCAPABILITY']._serialized_end=3009
-  _globals['_USERCAPABILITY_STATE']._serialized_start=2923
-  _globals['_USERCAPABILITY_STATE']._serialized_end=3009
-  _globals['_USERSERVICE']._serialized_start=3012
-  _globals['_USERSERVICE']._serialized_end=4009
+  _globals['_CREATEUSERREQUEST']._serialized_start=303
+  _globals['_CREATEUSERREQUEST']._serialized_end=534
+  _globals['_GETUSERREQUEST']._serialized_start=536
+  _globals['_GETUSERREQUEST']._serialized_end=578
+  _globals['_UPDATEUSERREQUEST']._serialized_start=581
+  _globals['_UPDATEUSERREQUEST']._serialized_end=803
+  _globals['_DELETEUSERREQUEST']._serialized_start=805
+  _globals['_DELETEUSERREQUEST']._serialized_end=888
+  _globals['_DELETEUSERRESPONSE']._serialized_start=890
+  _globals['_DELETEUSERRESPONSE']._serialized_end=910
+  _globals['_LISTUSERSREQUEST']._serialized_start=912
+  _globals['_LISTUSERSREQUEST']._serialized_end=1029
+  _globals['_LISTUSERSRESPONSE']._serialized_start=1031
+  _globals['_LISTUSERSRESPONSE']._serialized_end=1134
+  _globals['_GRANTSCOPESREQUEST']._serialized_start=1136
+  _globals['_GRANTSCOPESREQUEST']._serialized_end=1236
+  _globals['_REVOKESCOPESREQUEST']._serialized_start=1238
+  _globals['_REVOKESCOPESREQUEST']._serialized_end=1339
+  _globals['_RESETPASSWORDREQUEST']._serialized_start=1341
+  _globals['_RESETPASSWORDREQUEST']._serialized_end=1424
+  _globals['_RESETPASSWORDRESPONSE']._serialized_start=1426
+  _globals['_RESETPASSWORDRESPONSE']._serialized_end=1482
+  _globals['_LISTOAUTHGRANTSREQUEST']._serialized_start=1484
+  _globals['_LISTOAUTHGRANTSREQUEST']._serialized_end=1560
+  _globals['_LISTOAUTHGRANTSRESPONSE']._serialized_start=1562
+  _globals['_LISTOAUTHGRANTSRESPONSE']._serialized_end=1631
+  _globals['_OAUTHGRANT']._serialized_start=1634
+  _globals['_OAUTHGRANT']._serialized_end=2060
+  _globals['_OAUTHGRANT_STATE']._serialized_start=1974
+  _globals['_OAUTHGRANT_STATE']._serialized_end=2060
+  _globals['_REVOKEOAUTHGRANTREQUEST']._serialized_start=2062
+  _globals['_REVOKEOAUTHGRANTREQUEST']._serialized_end=2141
+  _globals['_REVOKEOAUTHGRANTRESPONSE']._serialized_start=2143
+  _globals['_REVOKEOAUTHGRANTRESPONSE']._serialized_end=2169
+  _globals['_LISTUSERCAPABILITIESREQUEST']._serialized_start=2172
+  _globals['_LISTUSERCAPABILITIESREQUEST']._serialized_end=2412
+  _globals['_LISTUSERCAPABILITIESRESPONSE']._serialized_start=2415
+  _globals['_LISTUSERCAPABILITIESRESPONSE']._serialized_end=2569
+  _globals['_USERCAPABILITY']._serialized_start=2572
+  _globals['_USERCAPABILITY']._serialized_end=3327
+  _globals['_USERCAPABILITY_STATE']._serialized_start=3204
+  _globals['_USERCAPABILITY_STATE']._serialized_end=3290
+  _globals['_USERSERVICE']._serialized_start=3330
+  _globals['_USERSERVICE']._serialized_end=4327
 # @@protoc_insertion_point(module_scope)

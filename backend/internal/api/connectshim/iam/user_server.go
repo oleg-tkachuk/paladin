@@ -4,9 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	"strings"
 	"uuid"
+
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/connectshim/convx"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -281,6 +282,7 @@ func oauthGrantToProto(g authstore.UserOAuthGrant) *pb.OAuthGrant {
 	return &pb.OAuthGrant{
 		Id:          g.ID.String(),
 		ClientId:    g.Grant.ClientID,
+		ClientName:  g.ClientName,
 		Audience:    g.Grant.Audience,
 		Scopes:      g.Grant.Scopes,
 		GrantedAt:   timestamppb.New(g.GrantedAt),
@@ -316,27 +318,41 @@ func (s *UserServer) ListUserCapabilities(ctx context.Context, req *pb.ListUserC
 		Page:         &commonv1.PageResponse{NextPageToken: got.Next},
 	}
 	for i := range got.Items {
-		out.Capabilities = append(out.Capabilities, userCapabilityToProto(&got.Items[i]))
+		out.Capabilities = append(out.Capabilities, userCapabilityToProto(&got.Items[i], got.ClientNames))
 	}
 	return out, nil
 }
 
-func userCapabilityToProto(l *limes.RecordListing) *pb.UserCapability {
+// userCapabilityToProto is a listed capability, its client named from names.
+func userCapabilityToProto(l *limes.RecordListing, names map[string]string) *pb.UserCapability {
 	c := &l.Record.Capability
 	out := &pb.UserCapability{
-		Id:        c.ID.String(),
-		ClientId:  c.ClientID,
-		GrantId:   l.Record.Session,
-		Audience:  c.Audience,
-		IssuedAt:  timestamppb.New(c.IssuedAt),
-		ExpiresAt: timestamppb.New(c.ExpiresAt),
-		State:     userCapabilityStateToProto[l.Disposition],
+		Id:               c.ID.String(),
+		ClientId:         c.ClientID,
+		ClientName:       names[c.ClientID],
+		GrantId:          l.Record.Session,
+		Audience:         c.Audience,
+		ResourcePrefixes: c.Caveats.ResourcePrefixes,
+		ResourceUris:     c.Caveats.ResourceURIs,
+		IssuedAt:         timestamppb.New(c.IssuedAt),
+		ExpiresAt:        timestamppb.New(c.ExpiresAt),
+		State:            userCapabilityStateToProto[l.Disposition],
 	}
 	if c.ParentID != uuid.Nil() {
 		out.ParentId = c.ParentID.String()
 	}
 	for _, op := range c.Caveats.Ops {
 		out.Operations = append(out.Operations, string(op))
+	}
+	if r := c.Caveats.Requests; r.Unlimited {
+		out.RequestCeiling = &pb.UserCapability_UnlimitedRequests{UnlimitedRequests: true}
+	} else {
+		out.RequestCeiling = &pb.UserCapability_MaxRequests{MaxRequests: r.Max}
+	}
+	if b := c.Caveats.Budget; b.Unlimited {
+		out.BudgetCeiling = &pb.UserCapability_UnlimitedBudget{UnlimitedBudget: true}
+	} else {
+		out.BudgetCeiling = &pb.UserCapability_MaxBudget{MaxBudget: apiutil.MoneyOf(b.UnitCode, b.Max)}
 	}
 	if l.StoppedBy != nil {
 		out.RevokedAt = timestamppb.New(l.StoppedBy.Revocation.RevokedAt)

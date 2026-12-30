@@ -19,11 +19,19 @@ type fakeGrants struct {
 	listedInactive bool
 	revoked        struct{ user, grant uuid.UUID }
 	found          bool
+	names          map[string]string
+	namesErr       error
+	namesAsked     []string
 }
 
 func (f *fakeGrants) ListOAuthGrants(_ context.Context, userID uuid.UUID, _ time.Time, includeInactive bool) ([]authstore.UserOAuthGrant, error) {
 	f.listedFor, f.listedInactive = userID, includeInactive
 	return f.grants, nil
+}
+
+func (f *fakeGrants) OAuthClientNames(_ context.Context, clientIDs []string) (map[string]string, error) {
+	f.namesAsked = clientIDs
+	return f.names, f.namesErr
 }
 
 func (f *fakeGrants) RevokeOAuthGrant(_ context.Context, userID, grantID uuid.UUID) (bool, error) {

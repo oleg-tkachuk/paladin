@@ -4,6 +4,7 @@ from buf.validate import validate_pb2 as _validate_pb2
 from google.api import field_behavior_pb2 as _field_behavior_pb2
 from google.protobuf import timestamp_pb2 as _timestamp_pb2
 from google.protobuf import field_mask_pb2 as _field_mask_pb2
+from google.type import money_pb2 as _money_pb2
 from paladin.common.v1 import pagination_pb2 as _pagination_pb2
 from paladin.common.v1 import scope_pb2 as _scope_pb2
 from paladin.iam.v1 import types_pb2 as _types_pb2
@@ -129,7 +130,7 @@ class ListOAuthGrantsResponse(_message.Message):
     def __init__(self, grants: _Optional[_Iterable[_Union[OAuthGrant, _Mapping]]] = ...) -> None: ...
 
 class OAuthGrant(_message.Message):
-    __slots__ = ("id", "client_id", "audience", "scopes", "granted_at", "refreshed_at", "expires_at", "state")
+    __slots__ = ("id", "client_id", "audience", "scopes", "granted_at", "refreshed_at", "expires_at", "state", "client_name")
     class State(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
         __slots__ = ()
         STATE_UNSPECIFIED: _ClassVar[OAuthGrant.State]
@@ -148,6 +149,7 @@ class OAuthGrant(_message.Message):
     REFRESHED_AT_FIELD_NUMBER: _ClassVar[int]
     EXPIRES_AT_FIELD_NUMBER: _ClassVar[int]
     STATE_FIELD_NUMBER: _ClassVar[int]
+    CLIENT_NAME_FIELD_NUMBER: _ClassVar[int]
     id: str
     client_id: str
     audience: str
@@ -156,7 +158,8 @@ class OAuthGrant(_message.Message):
     refreshed_at: _timestamp_pb2.Timestamp
     expires_at: _timestamp_pb2.Timestamp
     state: OAuthGrant.State
-    def __init__(self, id: _Optional[str] = ..., client_id: _Optional[str] = ..., audience: _Optional[str] = ..., scopes: _Optional[_Iterable[str]] = ..., granted_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., refreshed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., state: _Optional[_Union[OAuthGrant.State, str]] = ...) -> None: ...
+    client_name: str
+    def __init__(self, id: _Optional[str] = ..., client_id: _Optional[str] = ..., audience: _Optional[str] = ..., scopes: _Optional[_Iterable[str]] = ..., granted_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., refreshed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., state: _Optional[_Union[OAuthGrant.State, str]] = ..., client_name: _Optional[str] = ...) -> None: ...
 
 class RevokeOAuthGrantRequest(_message.Message):
     __slots__ = ("name", "grant_id")
@@ -191,7 +194,7 @@ class ListUserCapabilitiesResponse(_message.Message):
     def __init__(self, capabilities: _Optional[_Iterable[_Union[UserCapability, _Mapping]]] = ..., page: _Optional[_Union[_pagination_pb2.PageResponse, _Mapping]] = ...) -> None: ...
 
 class UserCapability(_message.Message):
-    __slots__ = ("id", "client_id", "grant_id", "parent_id", "audience", "operations", "issued_at", "expires_at", "state", "revoked_at", "revocation_reason")
+    __slots__ = ("id", "client_id", "grant_id", "parent_id", "audience", "operations", "issued_at", "expires_at", "state", "revoked_at", "revocation_reason", "client_name", "resource_prefixes", "resource_uris", "max_requests", "unlimited_requests", "max_budget", "unlimited_budget")
     class State(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
         __slots__ = ()
         STATE_UNSPECIFIED: _ClassVar[UserCapability.State]
@@ -213,6 +216,13 @@ class UserCapability(_message.Message):
     STATE_FIELD_NUMBER: _ClassVar[int]
     REVOKED_AT_FIELD_NUMBER: _ClassVar[int]
     REVOCATION_REASON_FIELD_NUMBER: _ClassVar[int]
+    CLIENT_NAME_FIELD_NUMBER: _ClassVar[int]
+    RESOURCE_PREFIXES_FIELD_NUMBER: _ClassVar[int]
+    RESOURCE_URIS_FIELD_NUMBER: _ClassVar[int]
+    MAX_REQUESTS_FIELD_NUMBER: _ClassVar[int]
+    UNLIMITED_REQUESTS_FIELD_NUMBER: _ClassVar[int]
+    MAX_BUDGET_FIELD_NUMBER: _ClassVar[int]
+    UNLIMITED_BUDGET_FIELD_NUMBER: _ClassVar[int]
     id: str
     client_id: str
     grant_id: str
@@ -224,4 +234,11 @@ class UserCapability(_message.Message):
     state: UserCapability.State
     revoked_at: _timestamp_pb2.Timestamp
     revocation_reason: str
-    def __init__(self, id: _Optional[str] = ..., client_id: _Optional[str] = ..., grant_id: _Optional[str] = ..., parent_id: _Optional[str] = ..., audience: _Optional[_Iterable[str]] = ..., operations: _Optional[_Iterable[str]] = ..., issued_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., state: _Optional[_Union[UserCapability.State, str]] = ..., revoked_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., revocation_reason: _Optional[str] = ...) -> None: ...
+    client_name: str
+    resource_prefixes: _containers.RepeatedScalarFieldContainer[str]
+    resource_uris: _containers.RepeatedScalarFieldContainer[str]
+    max_requests: int
+    unlimited_requests: bool
+    max_budget: _money_pb2.Money
+    unlimited_budget: bool
+    def __init__(self, id: _Optional[str] = ..., client_id: _Optional[str] = ..., grant_id: _Optional[str] = ..., parent_id: _Optional[str] = ..., audience: _Optional[_Iterable[str]] = ..., operations: _Optional[_Iterable[str]] = ..., issued_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., state: _Optional[_Union[UserCapability.State, str]] = ..., revoked_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., revocation_reason: _Optional[str] = ..., client_name: _Optional[str] = ..., resource_prefixes: _Optional[_Iterable[str]] = ..., resource_uris: _Optional[_Iterable[str]] = ..., max_requests: _Optional[int] = ..., unlimited_requests: _Optional[bool] = ..., max_budget: _Optional[_Union[_money_pb2.Money, _Mapping]] = ..., unlimited_budget: _Optional[bool] = ...) -> None: ...

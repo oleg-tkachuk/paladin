@@ -8,6 +8,7 @@ import "buf/validate/validate.proto";
 import "google/api/field_behavior.proto";
 import "google/protobuf/timestamp.proto";
 import "google/protobuf/field_mask.proto";
+import "google/type/money.proto";
 import "paladin/common/v1/pagination.proto";
 import "paladin/common/v1/scope.proto";
 import "paladin/iam/v1/types.proto";
@@ -200,6 +201,10 @@ message OAuthGrant {
   google.protobuf.Timestamp expires_at = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
   // state is whether the grant still lets its client in.
   State state = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // client_name is what the client calls itself. A client that registered
+  // itself chose the name, so show client_id beside it; empty for a client
+  // registered without one.
+  string client_name = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
 
   // State is a grant's standing: decided by its newest refresh token, as a
   // rotation revokes the token it replaces.
@@ -275,6 +280,27 @@ message UserCapability {
   // it: its own, or an ancestor's. Unset unless state is REVOKED.
   google.protobuf.Timestamp revoked_at = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
   string revocation_reason = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // client_name is what the client calls itself. A client that registered
+  // itself chose the name, so show client_id beside it. Empty for a client
+  // registered without one, or registered no more.
+  string client_name = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // resource_prefixes and resource_uris are the objects it may reach; with
+  // neither set, every object of its tenant.
+  repeated string resource_prefixes = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated string resource_uris = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // request_ceiling is how many requests it may make.
+  oneof request_ceiling {
+    int64 max_requests = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // unlimited_requests is true when nothing limits them.
+    bool unlimited_requests = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+  }
+  // budget_ceiling is what it may spend.
+  oneof budget_ceiling {
+    // max_budget is the limit; a zero amount allows no spend.
+    google.type.Money max_budget = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // unlimited_budget is true when nothing limits it.
+    bool unlimited_budget = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
+  }
 
   // State is what the capability is now: revoked — itself or an ancestor —
   // over expired over active.

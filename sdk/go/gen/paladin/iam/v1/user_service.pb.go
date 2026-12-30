@@ -14,6 +14,7 @@ import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	v1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
+	money "google.golang.org/genproto/googleapis/type/money"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	fieldmaskpb "google.golang.org/protobuf/types/known/fieldmaskpb"
@@ -884,7 +885,11 @@ type OAuthGrant struct {
 	// expires_at is when the grant lapses unless the client rotates again.
 	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	// state is whether the grant still lets its client in.
-	State         OAuthGrant_State `protobuf:"varint,8,opt,name=state,proto3,enum=paladin.iam.v1.OAuthGrant_State" json:"state,omitempty"`
+	State OAuthGrant_State `protobuf:"varint,8,opt,name=state,proto3,enum=paladin.iam.v1.OAuthGrant_State" json:"state,omitempty"`
+	// client_name is what the client calls itself. A client that registered
+	// itself chose the name, so show client_id beside it; empty for a client
+	// registered without one.
+	ClientName    string `protobuf:"bytes,9,opt,name=client_name,json=clientName,proto3" json:"client_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -973,6 +978,13 @@ func (x *OAuthGrant) GetState() OAuthGrant_State {
 		return x.State
 	}
 	return OAuthGrant_STATE_UNSPECIFIED
+}
+
+func (x *OAuthGrant) GetClientName() string {
+	if x != nil {
+		return x.ClientName
+	}
+	return ""
 }
 
 type RevokeOAuthGrantRequest struct {
@@ -1213,8 +1225,30 @@ type UserCapability struct {
 	// it: its own, or an ancestor's. Unset unless state is REVOKED.
 	RevokedAt        *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=revoked_at,json=revokedAt,proto3" json:"revoked_at,omitempty"`
 	RevocationReason string                 `protobuf:"bytes,11,opt,name=revocation_reason,json=revocationReason,proto3" json:"revocation_reason,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// client_name is what the client calls itself. A client that registered
+	// itself chose the name, so show client_id beside it. Empty for a client
+	// registered without one, or registered no more.
+	ClientName string `protobuf:"bytes,12,opt,name=client_name,json=clientName,proto3" json:"client_name,omitempty"`
+	// resource_prefixes and resource_uris are the objects it may reach; with
+	// neither set, every object of its tenant.
+	ResourcePrefixes []string `protobuf:"bytes,13,rep,name=resource_prefixes,json=resourcePrefixes,proto3" json:"resource_prefixes,omitempty"`
+	ResourceUris     []string `protobuf:"bytes,14,rep,name=resource_uris,json=resourceUris,proto3" json:"resource_uris,omitempty"`
+	// request_ceiling is how many requests it may make.
+	//
+	// Types that are valid to be assigned to RequestCeiling:
+	//
+	//	*UserCapability_MaxRequests
+	//	*UserCapability_UnlimitedRequests
+	RequestCeiling isUserCapability_RequestCeiling `protobuf_oneof:"request_ceiling"`
+	// budget_ceiling is what it may spend.
+	//
+	// Types that are valid to be assigned to BudgetCeiling:
+	//
+	//	*UserCapability_MaxBudget
+	//	*UserCapability_UnlimitedBudget
+	BudgetCeiling isUserCapability_BudgetCeiling `protobuf_oneof:"budget_ceiling"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UserCapability) Reset() {
@@ -1324,11 +1358,117 @@ func (x *UserCapability) GetRevocationReason() string {
 	return ""
 }
 
+func (x *UserCapability) GetClientName() string {
+	if x != nil {
+		return x.ClientName
+	}
+	return ""
+}
+
+func (x *UserCapability) GetResourcePrefixes() []string {
+	if x != nil {
+		return x.ResourcePrefixes
+	}
+	return nil
+}
+
+func (x *UserCapability) GetResourceUris() []string {
+	if x != nil {
+		return x.ResourceUris
+	}
+	return nil
+}
+
+func (x *UserCapability) GetRequestCeiling() isUserCapability_RequestCeiling {
+	if x != nil {
+		return x.RequestCeiling
+	}
+	return nil
+}
+
+func (x *UserCapability) GetMaxRequests() int64 {
+	if x != nil {
+		if x, ok := x.RequestCeiling.(*UserCapability_MaxRequests); ok {
+			return x.MaxRequests
+		}
+	}
+	return 0
+}
+
+func (x *UserCapability) GetUnlimitedRequests() bool {
+	if x != nil {
+		if x, ok := x.RequestCeiling.(*UserCapability_UnlimitedRequests); ok {
+			return x.UnlimitedRequests
+		}
+	}
+	return false
+}
+
+func (x *UserCapability) GetBudgetCeiling() isUserCapability_BudgetCeiling {
+	if x != nil {
+		return x.BudgetCeiling
+	}
+	return nil
+}
+
+func (x *UserCapability) GetMaxBudget() *money.Money {
+	if x != nil {
+		if x, ok := x.BudgetCeiling.(*UserCapability_MaxBudget); ok {
+			return x.MaxBudget
+		}
+	}
+	return nil
+}
+
+func (x *UserCapability) GetUnlimitedBudget() bool {
+	if x != nil {
+		if x, ok := x.BudgetCeiling.(*UserCapability_UnlimitedBudget); ok {
+			return x.UnlimitedBudget
+		}
+	}
+	return false
+}
+
+type isUserCapability_RequestCeiling interface {
+	isUserCapability_RequestCeiling()
+}
+
+type UserCapability_MaxRequests struct {
+	MaxRequests int64 `protobuf:"varint,15,opt,name=max_requests,json=maxRequests,proto3,oneof"`
+}
+
+type UserCapability_UnlimitedRequests struct {
+	// unlimited_requests is true when nothing limits them.
+	UnlimitedRequests bool `protobuf:"varint,16,opt,name=unlimited_requests,json=unlimitedRequests,proto3,oneof"`
+}
+
+func (*UserCapability_MaxRequests) isUserCapability_RequestCeiling() {}
+
+func (*UserCapability_UnlimitedRequests) isUserCapability_RequestCeiling() {}
+
+type isUserCapability_BudgetCeiling interface {
+	isUserCapability_BudgetCeiling()
+}
+
+type UserCapability_MaxBudget struct {
+	// max_budget is the limit; a zero amount allows no spend.
+	MaxBudget *money.Money `protobuf:"bytes,17,opt,name=max_budget,json=maxBudget,proto3,oneof"`
+}
+
+type UserCapability_UnlimitedBudget struct {
+	// unlimited_budget is true when nothing limits it.
+	UnlimitedBudget bool `protobuf:"varint,18,opt,name=unlimited_budget,json=unlimitedBudget,proto3,oneof"`
+}
+
+func (*UserCapability_MaxBudget) isUserCapability_BudgetCeiling() {}
+
+func (*UserCapability_UnlimitedBudget) isUserCapability_BudgetCeiling() {}
+
 var File_paladin_iam_v1_user_service_proto protoreflect.FileDescriptor
 
 const file_paladin_iam_v1_user_service_proto_rawDesc = "" +
 	"\n" +
-	"!paladin/iam/v1/user_service.proto\x12\x0epaladin.iam.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a google/protobuf/field_mask.proto\x1a\"paladin/common/v1/pagination.proto\x1a\x1dpaladin/common/v1/scope.proto\x1a\x1apaladin/iam/v1/types.proto\"\xa5\x02\n" +
+	"!paladin/iam/v1/user_service.proto\x12\x0epaladin.iam.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a google/protobuf/field_mask.proto\x1a\x17google/type/money.proto\x1a\"paladin/common/v1/pagination.proto\x1a\x1dpaladin/common/v1/scope.proto\x1a\x1apaladin/iam/v1/types.proto\"\xa5\x02\n" +
 	"\x11CreateUserRequest\x12 \n" +
 	"\x06parent\x18\x01 \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\x06parent\x12$\n" +
 	"\asubject\x18\x02 \x01(\tB\n" +
@@ -1384,7 +1524,7 @@ const file_paladin_iam_v1_user_service_proto_rawDesc = "" +
 	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x12)\n" +
 	"\x10include_inactive\x18\x02 \x01(\bR\x0fincludeInactive\"M\n" +
 	"\x17ListOAuthGrantsResponse\x122\n" +
-	"\x06grants\x18\x01 \x03(\v2\x1a.paladin.iam.v1.OAuthGrantR\x06grants\"\xda\x03\n" +
+	"\x06grants\x18\x01 \x03(\v2\x1a.paladin.iam.v1.OAuthGrantR\x06grants\"\x80\x04\n" +
 	"\n" +
 	"OAuthGrant\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x03R\x02id\x12 \n" +
@@ -1396,7 +1536,9 @@ const file_paladin_iam_v1_user_service_proto_rawDesc = "" +
 	"\frefreshed_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\vrefreshedAt\x12>\n" +
 	"\n" +
 	"expires_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\texpiresAt\x12;\n" +
-	"\x05state\x18\b \x01(\x0e2 .paladin.iam.v1.OAuthGrant.StateB\x03\xe0A\x03R\x05state\"V\n" +
+	"\x05state\x18\b \x01(\x0e2 .paladin.iam.v1.OAuthGrant.StateB\x03\xe0A\x03R\x05state\x12$\n" +
+	"\vclient_name\x18\t \x01(\tB\x03\xe0A\x03R\n" +
+	"clientName\"V\n" +
 	"\x05State\x12\x15\n" +
 	"\x11STATE_UNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fSTATE_ACTIVE\x10\x01\x12\x11\n" +
@@ -1416,7 +1558,7 @@ const file_paladin_iam_v1_user_service_proto_rawDesc = "" +
 	"page_token\"\xae\x01\n" +
 	"\x1cListUserCapabilitiesResponse\x12B\n" +
 	"\fcapabilities\x18\x01 \x03(\v2\x1e.paladin.iam.v1.UserCapabilityR\fcapabilities\x123\n" +
-	"\x04page\x18\x03 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04pageJ\x04\b\x02\x10\x03R\x0fnext_page_token\"\xd8\x04\n" +
+	"\x04page\x18\x03 \x01(\v2\x1f.paladin.common.v1.PageResponseR\x04pageJ\x04\b\x02\x10\x03R\x0fnext_page_token\"\xcb\a\n" +
 	"\x0eUserCapability\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x03R\x02id\x12 \n" +
 	"\tclient_id\x18\x02 \x01(\tB\x03\xe0A\x03R\bclientId\x12\x1e\n" +
@@ -1433,12 +1575,23 @@ const file_paladin_iam_v1_user_service_proto_rawDesc = "" +
 	"\n" +
 	"revoked_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\trevokedAt\x120\n" +
-	"\x11revocation_reason\x18\v \x01(\tB\x03\xe0A\x03R\x10revocationReason\"V\n" +
+	"\x11revocation_reason\x18\v \x01(\tB\x03\xe0A\x03R\x10revocationReason\x12$\n" +
+	"\vclient_name\x18\f \x01(\tB\x03\xe0A\x03R\n" +
+	"clientName\x120\n" +
+	"\x11resource_prefixes\x18\r \x03(\tB\x03\xe0A\x03R\x10resourcePrefixes\x12(\n" +
+	"\rresource_uris\x18\x0e \x03(\tB\x03\xe0A\x03R\fresourceUris\x12(\n" +
+	"\fmax_requests\x18\x0f \x01(\x03B\x03\xe0A\x03H\x00R\vmaxRequests\x124\n" +
+	"\x12unlimited_requests\x18\x10 \x01(\bB\x03\xe0A\x03H\x00R\x11unlimitedRequests\x128\n" +
+	"\n" +
+	"max_budget\x18\x11 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03H\x01R\tmaxBudget\x120\n" +
+	"\x10unlimited_budget\x18\x12 \x01(\bB\x03\xe0A\x03H\x01R\x0funlimitedBudget\"V\n" +
 	"\x05State\x12\x15\n" +
 	"\x11STATE_UNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fSTATE_ACTIVE\x10\x01\x12\x11\n" +
 	"\rSTATE_EXPIRED\x10\x02\x12\x11\n" +
-	"\rSTATE_REVOKED\x10\x032\xe5\a\n" +
+	"\rSTATE_REVOKED\x10\x03B\x11\n" +
+	"\x0frequest_ceilingB\x10\n" +
+	"\x0ebudget_ceiling2\xe5\a\n" +
 	"\vUserService\x12E\n" +
 	"\n" +
 	"CreateUser\x12!.paladin.iam.v1.CreateUserRequest\x1a\x14.paladin.iam.v1.User\x12D\n" +
@@ -1497,6 +1650,7 @@ var file_paladin_iam_v1_user_service_proto_goTypes = []any{
 	(*User)(nil),                         // 24: paladin.iam.v1.User
 	(*v1.PageResponse)(nil),              // 25: paladin.common.v1.PageResponse
 	(*timestamppb.Timestamp)(nil),        // 26: google.protobuf.Timestamp
+	(*money.Money)(nil),                  // 27: google.type.Money
 }
 var file_paladin_iam_v1_user_service_proto_depIdxs = []int32{
 	21, // 0: paladin.iam.v1.CreateUserRequest.scopes:type_name -> paladin.common.v1.Scope
@@ -1519,33 +1673,34 @@ var file_paladin_iam_v1_user_service_proto_depIdxs = []int32{
 	26, // 17: paladin.iam.v1.UserCapability.expires_at:type_name -> google.protobuf.Timestamp
 	1,  // 18: paladin.iam.v1.UserCapability.state:type_name -> paladin.iam.v1.UserCapability.State
 	26, // 19: paladin.iam.v1.UserCapability.revoked_at:type_name -> google.protobuf.Timestamp
-	2,  // 20: paladin.iam.v1.UserService.CreateUser:input_type -> paladin.iam.v1.CreateUserRequest
-	3,  // 21: paladin.iam.v1.UserService.GetUser:input_type -> paladin.iam.v1.GetUserRequest
-	4,  // 22: paladin.iam.v1.UserService.UpdateUser:input_type -> paladin.iam.v1.UpdateUserRequest
-	5,  // 23: paladin.iam.v1.UserService.DeleteUser:input_type -> paladin.iam.v1.DeleteUserRequest
-	7,  // 24: paladin.iam.v1.UserService.ListUsers:input_type -> paladin.iam.v1.ListUsersRequest
-	9,  // 25: paladin.iam.v1.UserService.GrantScopes:input_type -> paladin.iam.v1.GrantScopesRequest
-	10, // 26: paladin.iam.v1.UserService.RevokeScopes:input_type -> paladin.iam.v1.RevokeScopesRequest
-	11, // 27: paladin.iam.v1.UserService.ResetPassword:input_type -> paladin.iam.v1.ResetPasswordRequest
-	13, // 28: paladin.iam.v1.UserService.ListOAuthGrants:input_type -> paladin.iam.v1.ListOAuthGrantsRequest
-	16, // 29: paladin.iam.v1.UserService.RevokeOAuthGrant:input_type -> paladin.iam.v1.RevokeOAuthGrantRequest
-	18, // 30: paladin.iam.v1.UserService.ListUserCapabilities:input_type -> paladin.iam.v1.ListUserCapabilitiesRequest
-	24, // 31: paladin.iam.v1.UserService.CreateUser:output_type -> paladin.iam.v1.User
-	24, // 32: paladin.iam.v1.UserService.GetUser:output_type -> paladin.iam.v1.User
-	24, // 33: paladin.iam.v1.UserService.UpdateUser:output_type -> paladin.iam.v1.User
-	6,  // 34: paladin.iam.v1.UserService.DeleteUser:output_type -> paladin.iam.v1.DeleteUserResponse
-	8,  // 35: paladin.iam.v1.UserService.ListUsers:output_type -> paladin.iam.v1.ListUsersResponse
-	24, // 36: paladin.iam.v1.UserService.GrantScopes:output_type -> paladin.iam.v1.User
-	24, // 37: paladin.iam.v1.UserService.RevokeScopes:output_type -> paladin.iam.v1.User
-	12, // 38: paladin.iam.v1.UserService.ResetPassword:output_type -> paladin.iam.v1.ResetPasswordResponse
-	14, // 39: paladin.iam.v1.UserService.ListOAuthGrants:output_type -> paladin.iam.v1.ListOAuthGrantsResponse
-	17, // 40: paladin.iam.v1.UserService.RevokeOAuthGrant:output_type -> paladin.iam.v1.RevokeOAuthGrantResponse
-	19, // 41: paladin.iam.v1.UserService.ListUserCapabilities:output_type -> paladin.iam.v1.ListUserCapabilitiesResponse
-	31, // [31:42] is the sub-list for method output_type
-	20, // [20:31] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	27, // 20: paladin.iam.v1.UserCapability.max_budget:type_name -> google.type.Money
+	2,  // 21: paladin.iam.v1.UserService.CreateUser:input_type -> paladin.iam.v1.CreateUserRequest
+	3,  // 22: paladin.iam.v1.UserService.GetUser:input_type -> paladin.iam.v1.GetUserRequest
+	4,  // 23: paladin.iam.v1.UserService.UpdateUser:input_type -> paladin.iam.v1.UpdateUserRequest
+	5,  // 24: paladin.iam.v1.UserService.DeleteUser:input_type -> paladin.iam.v1.DeleteUserRequest
+	7,  // 25: paladin.iam.v1.UserService.ListUsers:input_type -> paladin.iam.v1.ListUsersRequest
+	9,  // 26: paladin.iam.v1.UserService.GrantScopes:input_type -> paladin.iam.v1.GrantScopesRequest
+	10, // 27: paladin.iam.v1.UserService.RevokeScopes:input_type -> paladin.iam.v1.RevokeScopesRequest
+	11, // 28: paladin.iam.v1.UserService.ResetPassword:input_type -> paladin.iam.v1.ResetPasswordRequest
+	13, // 29: paladin.iam.v1.UserService.ListOAuthGrants:input_type -> paladin.iam.v1.ListOAuthGrantsRequest
+	16, // 30: paladin.iam.v1.UserService.RevokeOAuthGrant:input_type -> paladin.iam.v1.RevokeOAuthGrantRequest
+	18, // 31: paladin.iam.v1.UserService.ListUserCapabilities:input_type -> paladin.iam.v1.ListUserCapabilitiesRequest
+	24, // 32: paladin.iam.v1.UserService.CreateUser:output_type -> paladin.iam.v1.User
+	24, // 33: paladin.iam.v1.UserService.GetUser:output_type -> paladin.iam.v1.User
+	24, // 34: paladin.iam.v1.UserService.UpdateUser:output_type -> paladin.iam.v1.User
+	6,  // 35: paladin.iam.v1.UserService.DeleteUser:output_type -> paladin.iam.v1.DeleteUserResponse
+	8,  // 36: paladin.iam.v1.UserService.ListUsers:output_type -> paladin.iam.v1.ListUsersResponse
+	24, // 37: paladin.iam.v1.UserService.GrantScopes:output_type -> paladin.iam.v1.User
+	24, // 38: paladin.iam.v1.UserService.RevokeScopes:output_type -> paladin.iam.v1.User
+	12, // 39: paladin.iam.v1.UserService.ResetPassword:output_type -> paladin.iam.v1.ResetPasswordResponse
+	14, // 40: paladin.iam.v1.UserService.ListOAuthGrants:output_type -> paladin.iam.v1.ListOAuthGrantsResponse
+	17, // 41: paladin.iam.v1.UserService.RevokeOAuthGrant:output_type -> paladin.iam.v1.RevokeOAuthGrantResponse
+	19, // 42: paladin.iam.v1.UserService.ListUserCapabilities:output_type -> paladin.iam.v1.ListUserCapabilitiesResponse
+	32, // [32:43] is the sub-list for method output_type
+	21, // [21:32] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_paladin_iam_v1_user_service_proto_init() }
@@ -1554,6 +1709,12 @@ func file_paladin_iam_v1_user_service_proto_init() {
 		return
 	}
 	file_paladin_iam_v1_types_proto_init()
+	file_paladin_iam_v1_user_service_proto_msgTypes[18].OneofWrappers = []any{
+		(*UserCapability_MaxRequests)(nil),
+		(*UserCapability_UnlimitedRequests)(nil),
+		(*UserCapability_MaxBudget)(nil),
+		(*UserCapability_UnlimitedBudget)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

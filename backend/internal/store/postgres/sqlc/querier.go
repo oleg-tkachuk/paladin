@@ -664,6 +664,8 @@ type Querier interface {
 	// account, not a display trim. Pass after_created_at='-infinity' for the
 	// first page.
 	ListMembershipsBySubject(ctx context.Context, subject string, afterCreatedAt pgtype.Timestamptz, afterID pgtype.UUID, pageSize int32) ([]User, error)
+	// What the named clients call themselves; one no longer registered is absent.
+	ListOAuthClientNames(ctx context.Context, clientIds []string) ([]ListOAuthClientNamesRow, error)
 	// The OAuth grants a user holds: one row per family of OAuth refresh tokens,
 	// carrying its newest member — whose state is the grant's, as a rotation
 	// revokes the token it replaces — and when the family began, the consent.

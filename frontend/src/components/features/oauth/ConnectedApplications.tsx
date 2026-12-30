@@ -64,12 +64,14 @@ import { activeFacets } from "@/lib/table/facets";
 import { lifecycleEmpty } from "@/lib/table/lifecycleEmpty";
 import type { SortAccessors } from "@/lib/table/view";
 import { describeOAuthScope, grantsWrite } from "@/lib/auth/oauthScopes";
+import { applicationText, applicationTitle } from "@/lib/oauthClient";
 import { LINK_TARGET } from "@/lib/ui/links";
 import { T } from "@/lib/ui/typography";
 import { cn } from "@/lib/utils";
 import { Duration } from "@/components/Duration";
 import { TABLE_IDS } from "@/lib/preferences/tableIds";
 
+import { ApplicationName } from "./ApplicationName";
 import { RevokeApplicationDialog } from "./RevokeApplicationDialog";
 
 // The columns of the table; the empty and loading rows span them.
@@ -96,7 +98,7 @@ type GrantColumn =
 const ms = (t: OAuthGrant["grantedAt"]) =>
   t ? timestampDate(t).getTime() : undefined;
 const SORT_BY: SortAccessors<OAuthGrant, GrantColumn> = {
-  application: (g) => g.clientId,
+  application: applicationTitle,
   access: (g) => access(g).label,
   state: (g) => LIFECYCLE_BADGE[lifecycle(g)].label,
   plane: (g) => audienceSubject(g.audience),
@@ -104,6 +106,7 @@ const SORT_BY: SortAccessors<OAuthGrant, GrantColumn> = {
   used: (g) => ms(g.refreshedAt),
 };
 const SEARCH_IN = (g: OAuthGrant) => [
+  g.clientName,
   g.clientId,
   g.audience,
   audienceSubject(g.audience),
@@ -134,7 +137,7 @@ const when = (t: OAuthGrant["grantedAt"]) => (t ? formatTimestampUTC(t) : NONE);
  * writes, absolute times where the cells say "3 hours ago".
  */
 const GRANT_TABLE: TableColumns<OAuthGrant, GrantColumn | "actions"> = {
-  application: { header: "Application", text: (g) => g.clientId },
+  application: { header: "Application", text: applicationText },
   access: { header: "Access", text: (g) => access(g).label },
   state: { header: "State", text: (g) => LIFECYCLE_BADGE[lifecycle(g)].label },
   plane: { header: "Reaches", text: (g) => audienceSubject(g.audience) },
@@ -320,9 +323,7 @@ export function ConnectedApplications({
                       {...detail.rowProps(g.id)}
                     >
                       <TableCell className="whitespace-normal">
-                        <span className={cn(T.code, "break-all")}>
-                          {g.clientId}
-                        </span>
+                        <ApplicationName client={g} />
                         <GrantedScopes grant={g} className={T.hint} />
                         {isActive(g) ? (
                           <CapabilitiesLink
@@ -479,6 +480,9 @@ function ApplicationPanel({
     >
       {grant ? (
         <RecordFields>
+          {grant.clientName ? (
+            <RecordField label="Calls itself">{grant.clientName}</RecordField>
+          ) : null}
           <RecordField label="Access">
             <Badge variant={access(grant).variant}>{access(grant).label}</Badge>
           </RecordField>
