@@ -124,6 +124,10 @@ describe("the wiring", () => {
     assert.equal(branch, BRANCH);
     assert.ok(workflow.jobs["refresh"]?.if?.includes(`github.head_ref == '${branch}'`));
   });
+  test("no bump of the library merges without a person", () => {
+    const autoMerge = parse(readFileSync(join(ROOT, ".github/workflows/auto-merge.yaml"), "utf8")) as { jobs: Record<string, { if?: string }> };
+    assert.ok(autoMerge.jobs["enable"]?.if?.includes(`github.head_ref != '${BRANCH}' &&`));
+  });
   test("Renovate does not take the lock's commit for a person's", () => assert.ok(renovate.gitIgnoredAuthors?.includes(BOT_EMAIL)));
   test("the command is the one the task guide gives", () =>
     assert.ok(readFileSync(join(ROOT, "docs/task.md"), "utf8").includes(LOCK_COMMAND.join(" "))));
