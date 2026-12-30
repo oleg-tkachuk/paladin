@@ -124,11 +124,11 @@ export function BudgetCard() {
     <BoardCard
       title="Budget alerts"
       icon={BanknotesIcon}
-      tone={alertTone(over, rows.length - over)}
+      tone={rows.length > 0 ? alertTone(over, rows.length) : undefined}
       badge={
         rows.length > 0 && (
           <Badge variant={over > 0 ? "destructive" : "warning"}>
-            {countLabel(page)} at {BUDGET_ALERT_THRESHOLD}% or more
+            {countLabel(page)}
           </Badge>
         )
       }

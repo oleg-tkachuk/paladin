@@ -47,6 +47,7 @@ export function HealthStrip() {
           onRetry={read.retry}
           busy={read.busy}
           lastRead={read.updatedAt}
+          nextStep="The admin role reads it for every other: check that role first."
         />
       )}
       {summary ? (

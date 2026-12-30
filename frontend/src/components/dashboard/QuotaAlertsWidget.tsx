@@ -55,7 +55,7 @@ export function QuotaAlertsWidget() {
     <BoardCard
       title="Quotas"
       icon={ScaleIcon}
-      tone={alertTone(atLimit, near)}
+      tone={atLimit + near > 0 ? alertTone(atLimit, near) : undefined}
       link={{ href: SECTION.stats, label: "Open platform stats" }}
     >
       {error && (

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { ExclamationTriangleIcon } from "@heroicons/react/24/outline";
@@ -36,6 +37,7 @@ export function ReadError({
   onRetry,
   busy = false,
   lastRead = 0,
+  nextStep = <NextStep error={error} />,
 }: {
   /** What could not be read, plural or not: "Quotas", "Recent activity". */
   what: string;
@@ -44,6 +46,8 @@ export function ReadError({
   busy?: boolean;
   /** When the answer still shown arrived, in epoch ms; 0 when none is. */
   lastRead?: number;
+  /** What to do about it, where it is not to look at Health. */
+  nextStep?: ReactNode;
 }) {
   return (
     <div className="flex items-start gap-2 py-1">
@@ -60,7 +64,7 @@ export function ReadError({
           {lastRead > 0
             ? `Showing the answer from ${formatTime(new Date(lastRead))}. `
             : null}
-          <NextStep error={error} />
+          {nextStep}
         </p>
       </div>
       <Button size="sm" variant="outline" onClick={onRetry} disabled={busy}>

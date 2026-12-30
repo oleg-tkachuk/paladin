@@ -352,7 +352,7 @@ describe("budget alerts", () => {
     const c = await cardOf("Budget alerts");
     expect(c.getByText(/^over by .*20/)).toBeInTheDocument();
     expect(c.getByText("99%")).toBeInTheDocument();
-    expect(c.getByText(/^2\+ at/)).toBeInTheDocument();
+    expect(c.getByText("2+")).toBeInTheDocument();
     expect(c.getByRole("link", { name: "over" })).toHaveAttribute(
       "href",
       "/tenants/over/budget",

@@ -87,7 +87,7 @@ export function DeliveriesCard() {
     <BoardCard
       title="Event deliveries"
       icon={SignalIcon}
-      tone={alertTone(Number(stats?.failed ?? 0n), 1)}
+      tone={stats && alertTone(Number(stats.failed), 1)}
       badge={
         badge && <Badge variant={STATUS_BADGE[badge.tone]}>{badge.label}</Badge>
       }

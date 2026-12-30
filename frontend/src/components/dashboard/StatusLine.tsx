@@ -33,7 +33,7 @@ export function StatusLine() {
         <p role="status" className="sr-only">
           {spokenVerdict(verdict)}
         </p>
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <p className="flex flex-wrap items-center gap-x-2">
             <Icon aria-hidden className={cn("size-5 shrink-0", ink)} />
             <span className={cn("text-base font-semibold", ink)}>
@@ -53,7 +53,7 @@ export function StatusLine() {
         {verdict.loading ? (
           <Skeleton className="h-6 w-full max-w-xl" />
         ) : (
-          <ul className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <ul className="flex flex-wrap items-center gap-x-5 gap-y-1 pointer-coarse:gap-y-0">
             <CheckLinks
               checks={listed(verdict.attention)}
               tone={StatusTone.Warning}

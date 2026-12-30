@@ -9,7 +9,7 @@ import { ActorName } from "@/components/features/audit/ActorName";
 import { TenantName } from "@/components/features/TenantName";
 import { RelativeTime } from "@/components/RelativeTime";
 import { Badge } from "@/components/ui/badge";
-import { alertTone } from "@/components/ui/IconChip";
+import { IconTone } from "@/components/ui/IconChip";
 import { isPlatformAdmin } from "@/constants/roles";
 import { useAuth } from "@/context/AuthContext";
 import { useScope } from "@/context/ScopeContext";
@@ -102,7 +102,7 @@ export function FailedOperationsCard() {
     <BoardCard
       title="Failed operations"
       icon={ExclamationTriangleIcon}
-      tone={alertTone(page.rows.length)}
+      tone={page.rows.length > 0 ? IconTone.Danger : undefined}
       badge={
         page.rows.length > 0 && (
           <Badge variant="destructive">{countLabel(page)}</Badge>
