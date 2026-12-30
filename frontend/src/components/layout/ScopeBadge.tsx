@@ -11,7 +11,7 @@ import { useTenantOptional } from "@/app/tenants/[id]/tenant-context";
 import { scopeFor } from "@/lib/navigation/sections";
 
 /** What the badge says on a platform page. */
-export const PLATFORM_SCOPE_LABEL = "Platform";
+export const PLATFORM_SCOPE_LABEL = "All tenants";
 /** What the badge says before a tenant's name on its workspace pages. */
 export const TENANT_SCOPE_PREFIX = "Tenant";
 

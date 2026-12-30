@@ -21,10 +21,10 @@ describe("ScopeBadge", () => {
     h.tenant = null;
   });
 
-  it("says Platform on a platform page", () => {
+  it("says All tenants on a platform page", () => {
     h.pathname = "/storage-backends/primary/buckets/b1";
     render(<ScopeBadge />);
-    expect(screen.getByText("Platform")).toBeTruthy();
+    expect(screen.getByText("All tenants")).toBeTruthy();
   });
 
   it("names the tenant a workspace page acts on", () => {
@@ -32,7 +32,7 @@ describe("ScopeBadge", () => {
     h.tenant = { tenantId: "t-1", slug: "acme", displayName: "Acme Corp" };
     render(<ScopeBadge />);
     expect(screen.getByText("Acme Corp")).toBeTruthy();
-    expect(screen.queryByText("Platform")).toBeNull();
+    expect(screen.queryByText("All tenants")).toBeNull();
   });
 
   // Before the workspace resolves its tenant, the route still says which.
