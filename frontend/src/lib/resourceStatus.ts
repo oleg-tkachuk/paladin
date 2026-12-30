@@ -13,12 +13,8 @@ import type {
 import { capPercent } from "@/app/tenants/[id]/quotas/_caps";
 import { provisionView } from "@/lib/bucketProvision";
 import { budgetLimit, budgetUnit } from "@/lib/format/budgetCeiling";
-import {
-  formatMoney,
-  moneyPercent,
-  moneyToNanos,
-  unitOf,
-} from "@/lib/format/money";
+import { formatMoney, moneyPercent, unitOf } from "@/lib/format/money";
+import { BUDGET_ALERT_THRESHOLD, budgetOver } from "@/lib/tenant/limits";
 import { lifecycleState } from "@/app/storage-backends/backendView";
 import { StatusTone } from "@/lib/ui/status";
 
@@ -71,7 +67,8 @@ export function quotaStanding(quota: Quota | null): StatusFact {
   });
   if (shares.length === 0) {
     return {
-      tone: StatusTone.Success,
+      // No limit is a choice, not a check that passed.
+      tone: StatusTone.Suspended,
       value: "Unlimited",
       detail: "No caps are set.",
     };
@@ -91,13 +88,11 @@ export function quotaStanding(quota: Quota | null): StatusFact {
   return { tone: StatusTone.Success, value: "Within limits", detail: share };
 }
 
-/** Past this share of its cap, a budget is near it (as the budget tile colours it). */
-export const BUDGET_NEAR_PCT = 80;
-
 /** A tenant's budget read once for every view of it: the tile and the panel. */
 export interface BudgetReading extends StatusFact {
   /** The share of the cap spent, 0–100; null without a cap. */
   pct: number | null;
+  /** The spend is at the cap or past it: new charges are refused. */
   overCap: boolean;
   capped: boolean;
 }
@@ -125,7 +120,8 @@ export function budgetStanding(budget: TenantBudget | null): BudgetReading {
   const shown = formatMoney(spent, { fallbackUnit: unit });
   if (cap === undefined) {
     return {
-      tone: StatusTone.Success,
+      // No limit is a choice, not a check that passed.
+      tone: StatusTone.Suspended,
       value: "Unlimited",
       detail: `${shown} spent, with no cap.`,
       pct: null,
@@ -135,11 +131,13 @@ export function budgetStanding(budget: TenantBudget | null): BudgetReading {
   }
   // A cap of zero is full from the start.
   const pct = Math.min(FULL_PCT, moneyPercent(spent, cap) ?? FULL_PCT);
-  const overCap = moneyToNanos(spent) > moneyToNanos(cap);
+  const overCap = budgetOver(budget);
   const detail = `${shown} of ${formatMoney(cap, { fallbackUnit: unit })} spent.`;
   const base = { detail, pct, overCap, capped: true };
-  if (overCap) return { ...base, tone: StatusTone.Danger, value: "Over cap" };
-  if (pct > BUDGET_NEAR_PCT) {
+  if (overCap) {
+    return { ...base, tone: StatusTone.Danger, value: "Cap reached" };
+  }
+  if (pct >= BUDGET_ALERT_THRESHOLD) {
     return { ...base, tone: StatusTone.Warning, value: "Near cap" };
   }
   return { ...base, tone: StatusTone.Success, value: "Within cap" };
