@@ -25,6 +25,7 @@ vi.mock("@/lib/connect/client", () => ({
 
 import { OAuthGrant_State } from "@/gen/paladin/iam/v1/user_service_pb";
 
+import { SHOW_ENDED_LABEL } from "@/lib/table/lifecycleEmpty";
 import { ConnectedApplications } from "./ConnectedApplications";
 import { SAVED_FACETS_LABEL } from "@/components/ui/TableToolbar";
 import { EXPORT_CSV_LABEL } from "@/components/ui/ExportCsvButton";
@@ -156,7 +157,7 @@ describe("ConnectedApplications", () => {
     expect(screen.getByText("1 of 2")).toBeInTheDocument();
     fireEvent.change(search, { target: { value: "nothing-like-it" } });
     expect(
-      screen.getByText(/No application matches your filters\./),
+      screen.getByText(/No applications match your filters\./),
     ).toBeInTheDocument();
   });
 
@@ -225,6 +226,16 @@ describe("ConnectedApplications", () => {
     ).toBeNull();
   });
 
+  it("says none is active, and shows the ended ones on request", async () => {
+    h.list.mockResolvedValue({
+      grants: [{ ...GRANT, state: OAuthGrant_State.REVOKED }],
+    });
+    render(<ConnectedApplications userName={USER} own />);
+    expect(await screen.findByText("No active applications.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: SHOW_ENDED_LABEL }));
+    expect(await row(GRANT.clientId)).toBeInTheDocument();
+  });
+
   it("says so when the linked grant is no longer on record", async () => {
     h.list.mockResolvedValue({ grants: [GRANT] });
     window.history.replaceState(null, "", "/?apps.id=0199-purged");
@@ -233,8 +244,8 @@ describe("ConnectedApplications", () => {
   });
 
   it.each([
-    [true, /You have not let any application in/],
-    [false, /This user has not let any application in/],
+    [true, /An agent you let in through OAuth/],
+    [false, /An agent this user lets in through OAuth/],
   ])("says so when no application was let in (own: %s)", async (own, text) => {
     h.list.mockResolvedValue({ grants: [] });
     render(<ConnectedApplications userName={USER} own={own} />);

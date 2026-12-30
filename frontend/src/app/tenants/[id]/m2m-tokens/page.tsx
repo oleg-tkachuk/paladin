@@ -11,7 +11,8 @@ import { useQuery } from "@tanstack/react-query";
 import { KeyIcon, PlusIcon, TrashIcon } from "@heroicons/react/24/outline";
 
 import { ListBody, ListPage } from "@/components/layout/templates/ListPage";
-import { emptyReason } from "@/lib/emptyState";
+import { lifecycleEmpty } from "@/lib/table/lifecycleEmpty";
+import { activeFacets } from "@/lib/table/facets";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -29,7 +30,11 @@ import { PAGE_TABLE } from "@/lib/table/urlState";
 import { useTableFacets } from "@/hooks/useTableFacets";
 import { useTablePage } from "@/hooks/useTablePage";
 import { TablePagination } from "@/components/ui/TablePagination";
-import { LIFECYCLE_BADGE, lifecycleFacet } from "@/lib/table/lifecycle";
+import {
+  LIFECYCLE_BADGE,
+  lifecycleFacet,
+  showsActiveOnly,
+} from "@/lib/table/lifecycle";
 import type { SortAccessors } from "@/lib/table/view";
 import { useNotification } from "@/components/ui/Notification";
 import { useTenant } from "../tenant-context";
@@ -260,6 +265,7 @@ export default function M2MTokensPage() {
     tableId: TABLE_ID,
     resetOn: [view.query, facets.selection],
   });
+  const activeOnly = showsActiveOnly(facets.selection);
   const sortProps = { current: view.sort, onSort: view.toggleSort };
 
   return (
@@ -384,7 +390,17 @@ export default function M2MTokensPage() {
                     icon: KeyIcon,
                     what: "M2M tokens",
                     // A search or a state filter can hide every token.
-                    reason: emptyReason({ filtered: tokens.length > 0 }),
+                    ...lifecycleEmpty({
+                      what: "M2M tokens",
+                      searched: view.query !== "",
+                      narrowed:
+                        !activeOnly && activeFacets(facets.selection) > 0,
+                      loaded: tokens.length,
+                      showEnded:
+                        activeOnly && tokens.length > 0
+                          ? facets.clear
+                          : undefined,
+                    }),
                     onClearFilters: () => {
                       view.setQuery("");
                       facets.clear();
@@ -392,7 +408,10 @@ export default function M2MTokensPage() {
                     purpose:
                       "An M2M token lets a service call Paladin's APIs as this tenant, with the roles and scopes it was issued.",
                     action: {
-                      label: "Create the first token",
+                      label:
+                        tokens.length > 0
+                          ? "New token"
+                          : "Create the first token",
                       onClick: () => setCreateOpen(true),
                       disabled: Boolean(changesBlocked),
                       title: changesBlocked ?? undefined,

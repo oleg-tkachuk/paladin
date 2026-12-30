@@ -30,6 +30,7 @@ import {
   PrincipalKind,
 } from "@/gen/paladin/admin/v1/capability_service_pb";
 
+import { SHOW_ENDED_LABEL, SHOW_MORE_LABEL } from "@/lib/table/lifecycleEmpty";
 import PlatformCapabilitiesPage from "./page";
 import { SAVED_FACETS_LABEL } from "@/components/ui/TableToolbar";
 import { EXPORT_CSV_LABEL } from "@/components/ui/ExportCsvButton";
@@ -124,7 +125,35 @@ describe("/capabilities", () => {
   it("says what the list is for when there is none", async () => {
     h.list.mockResolvedValue({ capabilities: [], page: { nextPageToken: "" } });
     render(<PlatformCapabilitiesPage />);
-    expect(await screen.findByText("No capabilities yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No active capabilities.")).toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", { name: SHOW_ENDED_LABEL }),
+    );
+    expect(await screen.findByText("No capabilities yet.")).toBeVisible();
+  });
+
+  // The search reads the loaded rows alone; "none match" would be a false
+  // all-clear about a live credential on the next page.
+  it("says which rows a search without a match looked at", async () => {
+    h.list.mockResolvedValue({
+      capabilities: [CAP],
+      page: { nextPageToken: "p2" },
+    });
+    render(<PlatformCapabilitiesPage />);
+    await screen.findByRole("row", { name: /mcp-relay/ });
+    await userEvent.type(screen.getByRole("searchbox"), "absent");
+    expect(
+      screen.getByText("No match in the first 1 capabilities."),
+    ).toBeVisible();
+    await userEvent.click(
+      screen.getAllByRole("button", { name: SHOW_MORE_LABEL })[0],
+    );
+    expect(h.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        page: expect.objectContaining({ pageToken: "p2" }),
+      }),
+      expect.anything(),
+    );
   });
 
   // A tenant admin is refused every tenant's; the page says why rather than

@@ -5,7 +5,7 @@ import { csvExport } from "@/lib/table/csv";
 import { formatTimestampUTC } from "@/lib/format/timestamp";
 import { useState } from "react";
 import Link from "next/link";
-import { TrashIcon } from "@heroicons/react/24/outline";
+import { KeyIcon, TrashIcon } from "@heroicons/react/24/outline";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 
@@ -14,7 +14,7 @@ import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
-import { CLEAR_FILTERS_LABEL } from "@/components/ui/EmptyState";
+import { EmptyTableRow } from "@/components/ui/EmptyState";
 import { ListLoadError } from "@/components/ui/ListLoadError";
 import { DetailPanel } from "@/components/ui/DetailPanel";
 import {
@@ -51,8 +51,11 @@ import { useTableFacets } from "@/hooks/useTableFacets";
 import {
   LIFECYCLE_BADGE,
   lifecycleFacet,
+  showsActiveOnly,
   type Lifecycle,
 } from "@/lib/table/lifecycle";
+import { activeFacets } from "@/lib/table/facets";
+import { lifecycleEmpty } from "@/lib/table/lifecycleEmpty";
 import type { SortAccessors } from "@/lib/table/view";
 import { describeOAuthScope, grantsWrite } from "@/lib/auth/oauthScopes";
 import { T } from "@/lib/ui/typography";
@@ -171,6 +174,7 @@ export function ConnectedApplications({
     url: OAUTH_GRANTS_TABLE,
   });
   const sortProps = { current: view.sort, onSort: view.toggleSort };
+  const activeOnly = showsActiveOnly(facets.selection);
   // Read from every grant, not the rows the facets leave: a link may name an
   // ended grant the default filter hides.
   const opened = grants.find((g) => g.id === detail.openId) ?? null;
@@ -218,6 +222,7 @@ export function ConnectedApplications({
         <ListLoadError
           what="the connected applications"
           reason={errorMessage(query.error, "the request failed")}
+          error={query.error}
           onRetry={() => void query.refetch()}
         />
       ) : (
@@ -292,31 +297,27 @@ export function ConnectedApplications({
                     </TableCell>
                   </TableRow>
                 ) : view.rows.length === 0 ? (
-                  <TableRow>
-                    <TableCell
-                      colSpan={GRANT_COLUMNS}
-                      className="whitespace-normal py-8 text-center text-muted-foreground"
-                    >
-                      {grants.length > 0 ? (
-                        <div className="flex flex-col items-center gap-3">
-                          No application matches your filters. Ended grants stay
-                          listed until their tokens are purged.
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              view.setQuery("");
-                              facets.clear();
-                            }}
-                          >
-                            {CLEAR_FILTERS_LABEL}
-                          </Button>
-                        </div>
-                      ) : (
-                        `${own ? "You have" : "This user has"} not let any application in. An agent that authorizes through OAuth — one connected to the MCP server, say — appears here.`
-                      )}
-                    </TableCell>
-                  </TableRow>
+                  <EmptyTableRow
+                    colSpan={GRANT_COLUMNS}
+                    icon={KeyIcon}
+                    what="applications"
+                    {...lifecycleEmpty({
+                      what: "applications",
+                      searched: view.query !== "",
+                      narrowed:
+                        !activeOnly && activeFacets(facets.selection) > 0,
+                      loaded: grants.length,
+                      showEnded:
+                        activeOnly && grants.length > 0
+                          ? facets.clear
+                          : undefined,
+                    })}
+                    onClearFilters={() => {
+                      view.setQuery("");
+                      facets.clear();
+                    }}
+                    purpose={`An agent ${own ? "you let" : "this user lets"} in through OAuth, such as one connected to the MCP server, appears here.`}
+                  />
                 ) : (
                   view.rows.map((g) => (
                     <TableRow

@@ -16,6 +16,7 @@ vi.mock("@/lib/connect/client", () => ({
 
 import { UserCapability_State } from "@/gen/paladin/iam/v1/user_service_pb";
 
+import { SHOW_ENDED_LABEL } from "@/lib/table/lifecycleEmpty";
 import { UserCapabilities } from "./UserCapabilities";
 import { SAVED_FACETS_LABEL } from "@/components/ui/TableToolbar";
 import { EXPORT_CSV_LABEL } from "@/components/ui/ExportCsvButton";
@@ -80,8 +81,29 @@ describe("UserCapabilities", () => {
   it("says what the list is for when nothing acts for the user", async () => {
     h.list.mockResolvedValue({ capabilities: [], page: { nextPageToken: "" } });
     render(<UserCapabilities userName={USER} own />);
-    expect(await screen.findByText("No capabilities yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No active capabilities.")).toBeVisible();
     expect(screen.getByText(/exchanges its token/)).toBeInTheDocument();
+    // Ended ones were not asked for, so "none yet" would be a guess.
+    fireEvent.click(screen.getByRole("button", { name: SHOW_ENDED_LABEL }));
+    expect(await screen.findByText("No capabilities yet.")).toBeVisible();
+  });
+
+  // The search reads the loaded rows alone; "none match" would be a false
+  // all-clear about a live credential on the next page.
+  it("says which rows a search without a match looked at", async () => {
+    h.list.mockResolvedValue({
+      capabilities: [ACTIVE],
+      page: { nextPageToken: "p2" },
+    });
+    render(<UserCapabilities userName={USER} own />);
+    await row(ACTIVE.clientId);
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "absent" },
+    });
+    expect(
+      screen.getByText("No match in the first 1 capabilities."),
+    ).toBeVisible();
+    expect(screen.queryByText(/match your filters/)).toBeNull();
   });
 
   it("asks for every state once the filters are cleared", async () => {

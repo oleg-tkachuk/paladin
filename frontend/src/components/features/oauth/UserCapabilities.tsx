@@ -32,7 +32,6 @@ import { errorMessage } from "@/hooks/errorContract";
 import { useServerFacets } from "@/hooks/useTableFacets";
 import { useTableView } from "@/hooks/useTableView";
 import { textParam, useUrlState } from "@/hooks/useUrlState";
-import { emptyReason } from "@/lib/emptyState";
 import { grantHref, ownGrantHref } from "@/lib/oauthGrants";
 import {
   userCapabilitiesExportPages,
@@ -41,8 +40,9 @@ import {
 import { exportColumns, type TableColumns } from "@/lib/table/columns";
 import { pagedCsvExport } from "@/lib/table/csv";
 import { formatTimestampUTC } from "@/lib/format/timestamp";
-import { FACET_COUNTING, narrowedFromInitial } from "@/lib/table/facets";
-import { LIFECYCLE_BADGE } from "@/lib/table/lifecycle";
+import { FACET_COUNTING, activeFacets } from "@/lib/table/facets";
+import { LIFECYCLE_BADGE, showsActiveOnly } from "@/lib/table/lifecycle";
+import { lifecycleEmpty } from "@/lib/table/lifecycleEmpty";
 import type { SortAccessors } from "@/lib/table/view";
 import {
   USER_CAPABILITIES_GRANT_PARAM,
@@ -148,6 +148,7 @@ export function UserCapabilities({
   const user = userName.split("/").at(-1) ?? "";
   const grantLink = (id: string) =>
     own ? ownGrantHref(id) : tenant ? grantHref(tenant, user, id) : null;
+  const activeOnly = showsActiveOnly(facets.selection);
   const { controls } = facets;
   const facetControls = useMemo(
     () => controls(NO_COUNTS, FACET_COUNTING.withheld),
@@ -159,6 +160,7 @@ export function UserCapabilities({
       <ListLoadError
         what="the capabilities"
         reason={errorMessage(query.error, "the request failed")}
+        error={query.error}
         onRetry={() => void query.refetch()}
       />
     );
@@ -239,14 +241,20 @@ export function UserCapabilities({
                 colSpan={COLUMNS}
                 icon={IdentificationIcon}
                 what="capabilities"
-                reason={emptyReason({
-                  filtered:
-                    view.query !== "" ||
+                {...lifecycleEmpty({
+                  what: "capabilities",
+                  searched: view.query !== "",
+                  narrowed:
                     grant !== "" ||
-                    narrowedFromInitial(
-                      USER_CAPABILITY_FACETS,
-                      facets.selection,
-                    ),
+                    (!activeOnly && activeFacets(facets.selection) > 0),
+                  loaded: rows.length,
+                  more: query.hasNextPage
+                    ? {
+                        load: () => void query.fetchNextPage(),
+                        loading: query.isFetchingNextPage,
+                      }
+                    : null,
+                  showEnded: activeOnly ? facets.clear : undefined,
                 })}
                 onClearFilters={() => {
                   view.setQuery("");

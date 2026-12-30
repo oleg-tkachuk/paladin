@@ -39,15 +39,15 @@ import {
   capabilityLifecycle,
   dispositionsFor,
 } from "@/lib/capabilityLifecycle";
-import { emptyReason } from "@/lib/emptyState";
 import { capabilityHref, tenantHref } from "@/lib/navigation/hrefs";
 import {
   platformCapabilitiesExportPages,
   platformCapabilitiesQuery,
 } from "@/lib/queries/platformCapabilities";
 import { tenantsQuery } from "@/lib/queries/tenants";
-import { FACET_COUNTING, narrowedFromInitial } from "@/lib/table/facets";
-import { LIFECYCLE_BADGE } from "@/lib/table/lifecycle";
+import { FACET_COUNTING, activeFacets } from "@/lib/table/facets";
+import { LIFECYCLE_BADGE, showsActiveOnly } from "@/lib/table/lifecycle";
+import { lifecycleEmpty } from "@/lib/table/lifecycleEmpty";
 import { exportColumns, type TableColumns } from "@/lib/table/columns";
 import { pagedCsvExport } from "@/lib/table/csv";
 import { formatTimestampUTC } from "@/lib/format/timestamp";
@@ -142,6 +142,7 @@ export default function PlatformCapabilitiesPage() {
     url: PAGE_TABLE,
   });
   const sortProps = { current: view.sort, onSort: view.toggleSort };
+  const activeOnly = showsActiveOnly(facets.selection);
   const { controls } = facets;
   const facetControls = useMemo(
     () => controls(NO_COUNTS, FACET_COUNTING.withheld),
@@ -159,6 +160,7 @@ export default function PlatformCapabilitiesPage() {
         <ListLoadError
           what="the capabilities"
           reason={errorMessage(query.error, "the request failed")}
+          error={query.error}
           onRetry={() => void query.refetch()}
         />
       ) : (
@@ -231,13 +233,19 @@ export default function PlatformCapabilitiesPage() {
                     colSpan={COLUMNS}
                     icon={ShieldCheckIcon}
                     what="capabilities"
-                    reason={emptyReason({
-                      filtered:
-                        view.query !== "" ||
-                        narrowedFromInitial(
-                          CAPABILITY_FACETS,
-                          facets.selection,
-                        ),
+                    {...lifecycleEmpty({
+                      what: "capabilities",
+                      searched: view.query !== "",
+                      narrowed:
+                        !activeOnly && activeFacets(facets.selection) > 0,
+                      loaded: rows.length,
+                      more: query.hasNextPage
+                        ? {
+                            load: () => void query.fetchNextPage(),
+                            loading: query.isFetchingNextPage,
+                          }
+                        : null,
+                      showEnded: activeOnly ? facets.clear : undefined,
                     })}
                     onClearFilters={() => {
                       view.setQuery("");

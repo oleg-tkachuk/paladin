@@ -40,6 +40,7 @@ vi.mock("@/components/ui/Notification", () => ({
   useNotification: () => ({ showNotification: h.showNotification }),
 }));
 
+import { SHOW_ENDED_LABEL } from "@/lib/table/lifecycleEmpty";
 import M2MTokensPage from "./page";
 
 const NAME_PLACEHOLDER = /ci-uploader/i;
@@ -304,5 +305,17 @@ describe("M2MTokensPage state and search", () => {
     expect(
       screen.getByText("No M2M tokens match your filters."),
     ).toBeInTheDocument();
+  });
+
+  // The list opens on the active ones; blaming a filter nobody set hid that
+  // ended ones are on record.
+  it("says none is active, and shows the ended ones on request", async () => {
+    h.list.mockResolvedValue({
+      apiTokens: [{ ...makeToken("tok-a", "retired"), revokedAt: REVOKED_AT }],
+    });
+    render(<M2MTokensPage />);
+    expect(await screen.findByText("No active M2M tokens.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: SHOW_ENDED_LABEL }));
+    expect(await screen.findByText("retired")).toBeInTheDocument();
   });
 });
