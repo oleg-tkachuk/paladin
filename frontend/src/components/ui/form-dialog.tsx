@@ -80,12 +80,27 @@ export function FormDialog({
   children,
 }: FormDialogProps) {
   const held = submitting || blockedReason !== null;
+  // Something was entered since the dialog opened. Escape, a click outside or
+  // the corner's cross then asks before it is lost; Cancel says it already.
+  const [entered, setEntered] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    setEntered(false);
+    setAsking(false);
+  }
+  const leave = (next: boolean) => {
+    if (next || !entered || submitting) onOpenChange(next);
+    else setAsking(true);
+  };
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={leave}>
       <DialogContent className={cn("gap-0 p-0", FORM_DIALOG_WIDTH[width])}>
         <form
           noValidate
           className="flex max-h-[85vh] flex-col"
+          onChange={() => setEntered(true)}
           onSubmit={(e) => {
             e.preventDefault();
             if (!held) onSubmit();
@@ -109,6 +124,34 @@ export function FormDialog({
               </p>
             ) : null}
           </div>
+
+          {asking ? (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-2 border-t bg-warning/10 px-5 py-3 text-sm"
+            >
+              <span>Discard what you entered?</span>
+              <span className="flex gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  autoFocus
+                  onClick={() => setAsking(false)}
+                >
+                  Keep editing
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => onOpenChange(false)}
+                >
+                  Discard
+                </Button>
+              </span>
+            </div>
+          ) : null}
 
           <DialogFooter className="m-0 items-center rounded-b-xl px-5 py-3 sm:justify-between">
             <p

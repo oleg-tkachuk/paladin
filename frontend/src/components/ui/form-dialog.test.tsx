@@ -84,3 +84,35 @@ describe("FormDisclosure", () => {
     expect(screen.getByText("secret field")).toBeInTheDocument();
   });
 });
+
+describe("leaving a form with something in it", () => {
+  const type = () =>
+    fireEvent.change(screen.getByLabelText(/Name/), {
+      target: { value: "half" },
+    });
+  const escape = () =>
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+
+  it("asks before Escape loses what was entered", () => {
+    const onOpenChange = vi.fn();
+    dialog({ onOpenChange });
+    type();
+    escape();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    escape();
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("closes an untouched form, and one that Cancel leaves, at once", () => {
+    const onOpenChange = vi.fn();
+    dialog({ onOpenChange });
+    escape();
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    type();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onOpenChange).toHaveBeenCalledTimes(2);
+  });
+});
