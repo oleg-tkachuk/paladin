@@ -89,7 +89,24 @@ here.
 
 <!-- sections: written by the release from docs/upgrading/, newest first; add a file there instead -->
 
-## Unreleased — the console's dashboard says what it could not check
+## release/v0.13.0 — a tenant without a quota is answered, not `NotFound`
+
+- `GetQuota` for a tenant that never had a quota set answers a quota with no
+  caps, no `usage` and `resource_version` `"0"`, the version `SetQuota` takes
+  to create it. `NotFound` now means the tenant itself is not there. A client
+  that read `NotFound` as "no quota" checks for version `"0"` instead.
+- A bucket without a quota is still `NotFound`.
+
+## release/v0.13.0 — a user's timezone is empty until they choose one
+
+- `UserSettings.timezone` is empty for a user who has not chosen a timezone,
+  where it was `UTC`; the console then shows times in the browser's.
+  `UpdateMine` takes an empty timezone, which returns the user to that.
+- Migration `171` empties every stored `UTC`, which was also written for users
+  who had only saved something else and cannot be told from a choice. A user
+  who wants `UTC` chooses it again on the profile page.
+
+## release/v0.13.0 — the console's dashboard says what it could not check
 
 - **"All clear" takes every check to have answered.** One that could not be
   read is named, with its reason and a retry; health is every role's, not the
@@ -102,7 +119,7 @@ here.
   the same release: an older one refuses `all_tenants` as an unknown field, and
   the dashboard says it could not check the operations.
 
-## sdk/python/v0.175.0, sdk/go/v0.175.0 — a platform admin lists every tenant's operations
+## release/v0.13.0, sdk/python/v0.175.0, sdk/go/v0.175.0 — a platform admin lists every tenant's operations
 
 - **`paladin.admin.v1.ListOperationsRequest` gains `all_tenants`**: every
   tenant's operations in one order, for a platform admin alone; refused beside
@@ -111,7 +128,7 @@ here.
 - **Migration `170`** lets a cross-tenant read see `operations` through
   row-level security; nothing to do.
 
-## Unreleased — event sinks reach public addresses and assigned Secrets only
+## release/v0.13.0 — event sinks reach public addresses and assigned Secrets only
 
 - **HTTP, NATS, RabbitMQ and Kafka sinks no longer reach internal addresses**:
   private, loopback, link-local, shared and reserved ranges are refused when
@@ -141,7 +158,7 @@ here.
   Without the annotation its deliveries fail and are retried. Deliveries that
   ran out of attempts are queued again by `RedriveFailedDeliveries`.
 
-## Unreleased — more published credentials stop a deployment from starting
+## release/v0.13.0 — more published credentials stop a deployment from starting
 
 - Outside the disposable environments, the server also refuses to start when a
   Postgres DSN, `ingest.rabbitmq.url`, `ingest.nats.token`,
@@ -149,7 +166,7 @@ here.
   carries a password this repository publishes, or a placeholder. Set a real
   secret in each field the error names.
 
-## Unreleased — the OAuth sign-in page is rate limited
+## release/v0.13.0 — the OAuth sign-in page is rate limited
 
 - Signing in at `/oauth/authorize` counts against the same limits as
   `AuthService.Login`, per subject and per address, and a failed attempt is
@@ -161,7 +178,7 @@ here.
   the IAM listener's `trusted_proxies` and `real_ip_header` must cover it;
   otherwise everyone behind the console counts as one address.
 
-## sdk/python/v0.174.0, sdk/go/v0.174.0 — switching tenant takes the password of the user there
+## release/v0.13.0, sdk/python/v0.174.0, sdk/go/v0.174.0 — switching tenant takes the password of the user there
 
 - **`AuthService.SwitchTenant` requires `password`**, the password of the
   caller's user in the target tenant. A request without it is refused with
@@ -175,7 +192,7 @@ here.
 - `Login` answers a disabled or federated user, and one that does not exist,
   as a wrong password unless the password was right.
 
-## Unreleased — a tenant admin grants only the roles of its own tenant
+## release/v0.13.0 — a tenant admin grants only the roles of its own tenant
 
 - **`UserService` refuses a grant above the caller's own authority**, with
   `PermissionDenied`. A `platform.admin` still grants anything. Anyone else
@@ -193,7 +210,7 @@ here.
 - Before the upgrade, review who holds `platform.*` and `iam.admin` and
   unscoped users you did not create: existing grants are kept.
 
-## Unreleased — batch trash, restore and tag updates are announced
+## release/v0.13.0 — batch trash, restore and tag updates are announced
 
 - Each object a batch moves to the trash, restores or retags now reaches event
   subscribers as `paladin.object.deleted` (with `mode` set to `soft`),
@@ -205,7 +222,7 @@ here.
 - An object an earlier run of the batch already trashed or restored is not
   announced again; a tag update writes the tags again, and announces that.
 
-## Unreleased — multipart uploads and batch copies are announced
+## release/v0.13.0 — multipart uploads and batch copies are announced
 
 - An upload completed by `CompleteMultipartUpload`, of a new object or of a
   new version of one, and each object a batch copy creates now reach event

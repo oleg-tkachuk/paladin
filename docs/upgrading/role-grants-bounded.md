@@ -1,4 +1,4 @@
-## Unreleased — a tenant admin grants only the roles of its own tenant
+## release/v0.13.0 — a tenant admin grants only the roles of its own tenant
 
 - **`UserService` refuses a grant above the caller's own authority**, with
   `PermissionDenied`. A `platform.admin` still grants anything. Anyone else

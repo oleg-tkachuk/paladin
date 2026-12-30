@@ -1,4 +1,4 @@
-## Unreleased — more published credentials stop a deployment from starting
+## release/v0.13.0 — more published credentials stop a deployment from starting
 
 - Outside the disposable environments, the server also refuses to start when a
   Postgres DSN, `ingest.rabbitmq.url`, `ingest.nats.token`,
