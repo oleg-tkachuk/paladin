@@ -88,6 +88,10 @@ enum PlatformStatsSignal {
   PLATFORM_STATS_SIGNAL_CAPABILITIES_EXPIRING = 3;
   // Active API tokens inside the expiry window (APITokenStats.expiring_soon).
   PLATFORM_STATS_SIGNAL_API_TOKENS_EXPIRING = 4;
+  // Active API tokens no request has used (APITokenStats.never_used).
+  PLATFORM_STATS_SIGNAL_API_TOKENS_NEVER_USED = 5;
+  // Event subscriptions that deliver nothing (SubscriptionStats.disabled).
+  PLATFORM_STATS_SIGNAL_SUBSCRIPTIONS_DISABLED = 6;
 }
 
 message ListPlatformStatsTenantsRequest {

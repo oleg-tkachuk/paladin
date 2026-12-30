@@ -19,10 +19,12 @@ import (
 type Signal string
 
 const (
-	SignalQuotaAtLimit         Signal = "quota_at_limit"
-	SignalQuotaNearLimit       Signal = "quota_near_limit"
-	SignalCapabilitiesExpiring Signal = "capabilities_expiring"
-	SignalAPITokensExpiring    Signal = "api_tokens_expiring" // #nosec G101 -- a signal name, not a credential
+	SignalQuotaAtLimit          Signal = "quota_at_limit"
+	SignalQuotaNearLimit        Signal = "quota_near_limit"
+	SignalCapabilitiesExpiring  Signal = "capabilities_expiring"
+	SignalAPITokensExpiring     Signal = "api_tokens_expiring"   // #nosec G101 -- a signal name, not a credential
+	SignalAPITokensNeverUsed    Signal = "api_tokens_never_used" // #nosec G101 -- a signal name, not a credential
+	SignalSubscriptionsDisabled Signal = "subscriptions_disabled"
 )
 
 // signalQueries is each signal's per-tenant GROUP BY, built from the same
@@ -47,6 +49,16 @@ var signalQueries = map[Signal]string{
 		SELECT tenant_id::text, count(*)
 		FROM api_tokens
 		WHERE ` + apiTokenExpiringSQL + `
+		GROUP BY 1`,
+	SignalAPITokensNeverUsed: `
+		SELECT tenant_id::text, count(*)
+		FROM api_tokens
+		WHERE ` + neverUsedSQL + `
+		GROUP BY 1`,
+	SignalSubscriptionsDisabled: `
+		SELECT tenant_id::text, count(*)
+		FROM event_subscriptions
+		WHERE ` + subscriptionDisabledSQL + `
 		GROUP BY 1`,
 }
 

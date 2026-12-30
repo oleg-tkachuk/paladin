@@ -39,6 +39,10 @@ const (
 	PlatformStatsSignal_PLATFORM_STATS_SIGNAL_CAPABILITIES_EXPIRING PlatformStatsSignal = 3
 	// Active API tokens inside the expiry window (APITokenStats.expiring_soon).
 	PlatformStatsSignal_PLATFORM_STATS_SIGNAL_API_TOKENS_EXPIRING PlatformStatsSignal = 4
+	// Active API tokens no request has used (APITokenStats.never_used).
+	PlatformStatsSignal_PLATFORM_STATS_SIGNAL_API_TOKENS_NEVER_USED PlatformStatsSignal = 5
+	// Event subscriptions that deliver nothing (SubscriptionStats.disabled).
+	PlatformStatsSignal_PLATFORM_STATS_SIGNAL_SUBSCRIPTIONS_DISABLED PlatformStatsSignal = 6
 )
 
 // Enum value maps for PlatformStatsSignal.
@@ -49,13 +53,17 @@ var (
 		2: "PLATFORM_STATS_SIGNAL_QUOTA_NEAR_LIMIT",
 		3: "PLATFORM_STATS_SIGNAL_CAPABILITIES_EXPIRING",
 		4: "PLATFORM_STATS_SIGNAL_API_TOKENS_EXPIRING",
+		5: "PLATFORM_STATS_SIGNAL_API_TOKENS_NEVER_USED",
+		6: "PLATFORM_STATS_SIGNAL_SUBSCRIPTIONS_DISABLED",
 	}
 	PlatformStatsSignal_value = map[string]int32{
-		"PLATFORM_STATS_SIGNAL_UNSPECIFIED":           0,
-		"PLATFORM_STATS_SIGNAL_QUOTA_AT_LIMIT":        1,
-		"PLATFORM_STATS_SIGNAL_QUOTA_NEAR_LIMIT":      2,
-		"PLATFORM_STATS_SIGNAL_CAPABILITIES_EXPIRING": 3,
-		"PLATFORM_STATS_SIGNAL_API_TOKENS_EXPIRING":   4,
+		"PLATFORM_STATS_SIGNAL_UNSPECIFIED":            0,
+		"PLATFORM_STATS_SIGNAL_QUOTA_AT_LIMIT":         1,
+		"PLATFORM_STATS_SIGNAL_QUOTA_NEAR_LIMIT":       2,
+		"PLATFORM_STATS_SIGNAL_CAPABILITIES_EXPIRING":  3,
+		"PLATFORM_STATS_SIGNAL_API_TOKENS_EXPIRING":    4,
+		"PLATFORM_STATS_SIGNAL_API_TOKENS_NEVER_USED":  5,
+		"PLATFORM_STATS_SIGNAL_SUBSCRIPTIONS_DISABLED": 6,
 	}
 )
 
@@ -2191,13 +2199,15 @@ const file_paladin_admin_v1_system_service_proto_rawDesc = "" +
 	"totalBytes\x12=\n" +
 	"\atenants\x18\x05 \x03(\v2#.paladin.admin.v1.TenantObjectStatsR\atenants\x12+\n" +
 	"\x11tenants_truncated\x18\x06 \x01(\x03R\x10tenantsTruncated\x125\n" +
-	"\x17tenants_next_page_token\x18\a \x01(\tR\x14tenantsNextPageTokenJ\x04\b\x01\x10\x02R\tavailable*\xf2\x01\n" +
+	"\x17tenants_next_page_token\x18\a \x01(\tR\x14tenantsNextPageTokenJ\x04\b\x01\x10\x02R\tavailable*\xd5\x02\n" +
 	"\x13PlatformStatsSignal\x12%\n" +
 	"!PLATFORM_STATS_SIGNAL_UNSPECIFIED\x10\x00\x12(\n" +
 	"$PLATFORM_STATS_SIGNAL_QUOTA_AT_LIMIT\x10\x01\x12*\n" +
 	"&PLATFORM_STATS_SIGNAL_QUOTA_NEAR_LIMIT\x10\x02\x12/\n" +
 	"+PLATFORM_STATS_SIGNAL_CAPABILITIES_EXPIRING\x10\x03\x12-\n" +
-	")PLATFORM_STATS_SIGNAL_API_TOKENS_EXPIRING\x10\x042\xcc\x04\n" +
+	")PLATFORM_STATS_SIGNAL_API_TOKENS_EXPIRING\x10\x04\x12/\n" +
+	"+PLATFORM_STATS_SIGNAL_API_TOKENS_NEVER_USED\x10\x05\x120\n" +
+	",PLATFORM_STATS_SIGNAL_SUBSCRIPTIONS_DISABLED\x10\x062\xcc\x04\n" +
 	"\rSystemService\x12Y\n" +
 	"\tGetConfig\x12\".paladin.admin.v1.GetConfigRequest\x1a#.paladin.admin.v1.GetConfigResponse\"\x03\x90\x02\x01\x12t\n" +
 	"\x12GetDispatcherStats\x12+.paladin.admin.v1.GetDispatcherStatsRequest\x1a,.paladin.admin.v1.GetDispatcherStatsResponse\"\x03\x90\x02\x01\x12n\n" +

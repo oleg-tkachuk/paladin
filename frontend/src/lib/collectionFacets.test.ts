@@ -8,6 +8,7 @@ import { countOptions } from "@/lib/table/facets";
 import {
   COLLECTION_FACET_TENANT,
   TENANT_COLLECTION_FACETS,
+  COLLECTION_NO_BUCKET,
   bucketLabel,
   collectionFacets,
 } from "./collectionFacets";
@@ -18,6 +19,7 @@ describe("collection facets", () => {
       "primary / docs",
     );
     expect(bucketLabel("")).toBe("No bucket");
+    expect(bucketLabel(COLLECTION_NO_BUCKET)).toBe("No bucket");
     expect(bucketLabel("odd")).toBe("odd");
   });
 

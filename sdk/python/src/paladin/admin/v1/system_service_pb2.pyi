@@ -20,11 +20,15 @@ class PlatformStatsSignal(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     PLATFORM_STATS_SIGNAL_QUOTA_NEAR_LIMIT: _ClassVar[PlatformStatsSignal]
     PLATFORM_STATS_SIGNAL_CAPABILITIES_EXPIRING: _ClassVar[PlatformStatsSignal]
     PLATFORM_STATS_SIGNAL_API_TOKENS_EXPIRING: _ClassVar[PlatformStatsSignal]
+    PLATFORM_STATS_SIGNAL_API_TOKENS_NEVER_USED: _ClassVar[PlatformStatsSignal]
+    PLATFORM_STATS_SIGNAL_SUBSCRIPTIONS_DISABLED: _ClassVar[PlatformStatsSignal]
 PLATFORM_STATS_SIGNAL_UNSPECIFIED: PlatformStatsSignal
 PLATFORM_STATS_SIGNAL_QUOTA_AT_LIMIT: PlatformStatsSignal
 PLATFORM_STATS_SIGNAL_QUOTA_NEAR_LIMIT: PlatformStatsSignal
 PLATFORM_STATS_SIGNAL_CAPABILITIES_EXPIRING: PlatformStatsSignal
 PLATFORM_STATS_SIGNAL_API_TOKENS_EXPIRING: PlatformStatsSignal
+PLATFORM_STATS_SIGNAL_API_TOKENS_NEVER_USED: PlatformStatsSignal
+PLATFORM_STATS_SIGNAL_SUBSCRIPTIONS_DISABLED: PlatformStatsSignal
 
 class ListPlatformStatsTenantsRequest(_message.Message):
     __slots__ = ("signal", "page")
