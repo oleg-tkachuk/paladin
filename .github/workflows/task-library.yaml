@@ -1,0 +1,123 @@
+name: Task library
+
+# Finishes Renovate's bump of the shared task library.
+#
+# Every Taskfile pins the library, and Task reads it offline from the files
+# committed under .task/remote, named after the pinned URL. Hosted Renovate
+# moves the pins but runs no command, so its pull request arrives without
+# those files and every check that runs a task fails. This refreshes them and
+# pushes the result to the same branch.
+#
+# Two jobs, because refreshing runs the library at a version nobody has looked
+# at yet: that job holds no token, and hands over a patch. The one with the
+# token runs nothing from it and accepts lock files alone.
+#
+# The push goes through AUTOMERGE_TOKEN (see auto-merge.yaml): GitHub starts no
+# workflow for one GITHUB_TOKEN makes, so CI would never see the lock. It also
+# starts this workflow again, which then finds nothing to change.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+# Nothing at the top level; each job asks for what it needs.
+permissions: {}
+
+concurrency:
+  group: task-library-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  # renovate: datasource=github-releases depName=go-task/task
+  TASK_VERSION: "3.55.0"
+
+jobs:
+  refresh:
+    name: Refresh the lock
+    # The branch Renovate names after the "task library" group in renovate.json;
+    # tasklib-lock.test.ts holds the two together.
+    if: >-
+      github.head_ref == 'renovate/task-library' &&
+      github.event.pull_request.user.login == 'renovate[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.refresh.outputs.changed }}
+    steps:
+      - name: Check out the scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/ci
+            .github/actions
+
+      - name: Check out the pull request's branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: branch
+
+      - name: Set up the CI scripts
+        uses: ./.github/actions/setup-ci
+
+      - name: Install Task
+        uses: ./.github/actions/setup-tools
+        with:
+          tools: task
+
+      - name: Refresh the lock
+        id: refresh
+        run: node .github/ci/tasklib-lock.ts refresh branch "${RUNNER_TEMP}/lock.patch"
+
+      - name: Hand the patch over
+        if: steps.refresh.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: task-library-lock
+          path: ${{ runner.temp }}/lock.patch
+          if-no-files-found: error
+          retention-days: 1
+
+  push:
+    name: Push the lock
+    needs: [refresh]
+    if: needs.refresh.outputs.changed == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/ci
+            .github/actions
+
+      - name: Check out the pull request's branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: branch
+
+      - name: Set up the CI scripts
+        uses: ./.github/actions/setup-ci
+
+      - name: Fetch the patch
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: task-library-lock
+          path: ${{ runner.temp }}/task-library-lock
+
+      - name: Push the lock to the branch
+        env:
+          GH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: node .github/ci/tasklib-lock.ts push branch "${RUNNER_TEMP}/task-library-lock/lock.patch"
