@@ -237,33 +237,51 @@ func (h *Handler) CancelOperation(ctx context.Context, opID uuid.UUID) error {
 	return nil
 }
 
-// listScope is what a listing of in may read: the tenant, and the initiator
-// when it lists only the caller's own — refused when the caller may not
-// list them.
-func (h *Handler) listScope(ctx context.Context, in ListInput) (uuid.UUID, string, error) {
+// listScope is what a listing of in may read: the store's arguments less the
+// page, and the context they are read in — acting on the one tenant, or, for
+// AllTenants, across every tenant. Refused when the caller may not list them.
+func (h *Handler) listScope(ctx context.Context, in ListInput) (context.Context, ListArgs, error) {
 	tenantID, err := auth.TenantFromContext(ctx)
 	if err != nil {
-		return uuid.Nil(), "", connect.NewError(connect.CodeUnauthenticated, err.Error()).WithCause(err)
+		return ctx, ListArgs{}, connect.NewError(connect.CodeUnauthenticated, err.Error()).WithCause(err)
 	}
-	if in.TenantID != uuid.Nil() && in.TenantID != tenantID {
+	if in.AllTenants && in.TenantID != uuid.Nil() {
+		return ctx, ListArgs{}, connect.NewError(connect.CodeInvalidArgument, msgTenantAndAllTenants)
+	}
+	if in.AllTenants || (in.TenantID != uuid.Nil() && in.TenantID != tenantID) {
 		if !apiutil.HasRole(ctx, apiutil.RolePlatformAdmin) {
-			return uuid.Nil(), "", connect.NewError(connect.CodePermissionDenied, msgCrossTenant)
+			h.log.Warn("operation listing refused: needs the platform admin role",
+				zap.String("tenant_id", tenantID.String()), zap.String("asked_tenant_id", in.TenantID.String()),
+				zap.Bool("all_tenants", in.AllTenants))
+			return ctx, ListArgs{}, connect.NewError(connect.CodePermissionDenied, msgCrossTenant)
 		}
+	}
+	if in.TenantID != uuid.Nil() {
 		tenantID = in.TenantID
 	}
-	var initiator string
+	args := ListArgs{
+		TenantID: tenantID, AllTenants: in.AllTenants,
+		State: in.State, Filter: in.Filter, Facets: in.Facets, NewestFirst: in.NewestFirst,
+		HideDismissed: in.Mine && !in.IncludeDismissed,
+	}
 	if in.Mine {
-		if initiator, err = callerSubject(ctx); err != nil {
-			return uuid.Nil(), "", err
+		if args.Initiator, err = callerSubject(ctx); err != nil {
+			return ctx, ListArgs{}, err
 		}
 	}
 	if err := auth.AssertCapabilityOp(ctx, limes.OpList, ""); err != nil {
-		return uuid.Nil(), "", err
+		return ctx, ListArgs{}, err
 	}
+	// A listing across tenants is authorized on the caller's own: the policy
+	// decides on a principal and one tenant, and the role above is what
+	// admits the rest.
 	if err := h.authorize(ctx, cedar.ActionReadOperation, tenantID); err != nil {
-		return uuid.Nil(), "", err
+		return ctx, ListArgs{}, err
 	}
-	return tenantID, initiator, nil
+	if in.AllTenants {
+		return auth.WithCrossTenantRead(ctx), args, nil
+	}
+	return auth.WithActingTenant(ctx, tenantID), args, nil
 }
 
 // CountOperationFacets counts the operations ListOperations would list for
@@ -272,32 +290,23 @@ func (h *Handler) listScope(ctx context.Context, in ListInput) (uuid.UUID, strin
 // cannot are applied to each page after, so a count can exceed the rows the
 // pages then hold.
 func (h *Handler) CountOperationFacets(ctx context.Context, in ListInput) ([]FacetCount, error) {
-	tenantID, initiator, err := h.listScope(ctx, in)
+	readCtx, args, err := h.listScope(ctx, in)
 	if err != nil {
 		return nil, err
 	}
-	return h.repo.CountFacets(auth.WithActingTenant(ctx, tenantID), ListArgs{
-		TenantID: tenantID, State: in.State, Filter: in.Filter, Facets: in.Facets,
-		Initiator: initiator, HideDismissed: in.Mine && !in.IncludeDismissed,
-	})
+	return h.repo.CountFacets(readCtx, args)
 }
 
-// ListOperations returns one page of the caller tenant's operations, or with
-// mine only those the caller started. filter is an optional CEL expression
+// ListOperations returns one page of the caller tenant's operations, of the
+// tenant in names, or of every tenant's (AllTenants); with mine only those the
+// caller started. filter is an optional CEL expression
 // over OperationSchema.
 func (h *Handler) ListOperations(ctx context.Context, in ListInput) ([]Operation, string, error) {
-	state, pageSize, pageToken, filter, newestFirst := in.State, in.PageSize, in.PageToken, in.Filter, in.NewestFirst
-	tenantID, initiator, err := h.listScope(ctx, in)
+	readCtx, args, err := h.listScope(ctx, in)
 	if err != nil {
 		return nil, "", err
 	}
-	mine := in.Mine
-	args := ListArgs{
-		TenantID: tenantID, State: state,
-		Filter: filter, NewestFirst: newestFirst, Facets: in.Facets,
-		Initiator: initiator, HideDismissed: mine && !in.IncludeDismissed,
-	}
-	page, next, err := celpkg.FillPage(h.cel, celpkg.OperationSchema, filter, pageSize, pageToken,
+	page, next, err := celpkg.FillPage(h.cel, celpkg.OperationSchema, in.Filter, in.PageSize, in.PageToken,
 		func(size int32, after string) ([]Operation, string, error) {
 			args.PageSize, args.AfterID = size, uuid.Nil()
 			if after != "" {
@@ -307,7 +316,7 @@ func (h *Handler) ListOperations(ctx context.Context, in ListInput) ([]Operation
 				}
 				args.AfterID = id
 			}
-			return h.repo.List(auth.WithActingTenant(ctx, tenantID), args)
+			return h.repo.List(readCtx, args)
 		}, operationRow)
 	if err != nil {
 		return nil, "", err
@@ -374,9 +383,13 @@ func (h *Handler) Submit(ctx context.Context, opType string, metadata []byte) (u
 // ListArgs is one page of a tenant's operations, as the store reads it.
 type ListArgs struct {
 	TenantID uuid.UUID
-	State    *State
-	AfterID  uuid.UUID
-	PageSize int32
+	// AllTenants lists every tenant's operations, whatever TenantID says. The
+	// context must be a cross-tenant read, or row-level security leaves out
+	// the other tenants' rows without an error.
+	AllTenants bool
+	State      *State
+	AfterID    uuid.UUID
+	PageSize   int32
 	// Filter is the caller's CEL expression, pushed down where it can be.
 	Filter      string
 	NewestFirst bool
@@ -421,6 +434,9 @@ type ListInput struct {
 	// TenantID lists another tenant's operations, which only a platform
 	// admin may; uuid.Nil is the caller's own tenant.
 	TenantID uuid.UUID
+	// AllTenants lists every tenant's operations, which only a platform admin
+	// may; refused beside TenantID.
+	AllTenants bool
 	// Facets narrows the listing apart from Filter.
 	Facets Facets
 }
@@ -428,6 +444,10 @@ type ListInput struct {
 // msgCrossTenant is the refusal of a caller who names another tenant's
 // operations without the platform admin role.
 const msgCrossTenant = "cross-tenant operations denied"
+
+// msgTenantAndAllTenants is the refusal of a listing that names one tenant and
+// asks for all of them.
+const msgTenantAndAllTenants = "all_tenants is mutually exclusive with tenant_id"
 
 // ErrNotCancellable is surfaced by repositories when the operation is in a
 // terminal state and cannot be cancelled.

@@ -708,6 +708,8 @@ type Querier interface {
 	// ADR-0051), by primary key; NULL on a PENDING row, and only there (132).
 	ListObjects(ctx context.Context, arg ListObjectsParams) ([]ListObjectsRow, error)
 	// Oldest first. The cursor compares `>`, so paging walks forward in time.
+	// A NULL tenant_id lists every tenant's, which row-level security admits only
+	// to a cross-tenant read (auth.WithCrossTenantRead).
 	ListOperations(ctx context.Context, arg ListOperationsParams) ([]ListOperationsRow, error)
 	// Newest first, for a caller showing current activity. A separate query
 	// rather than a CASE in the ORDER BY: the cursor comparison has to flip with
