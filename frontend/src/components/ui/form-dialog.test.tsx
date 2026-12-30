@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 
 import { Input } from "./input";
 import { FormDialog, FormDisclosure, FormField } from "./form-dialog";
+import { LimitInput } from "./LimitInput";
 
 function dialog(props: Partial<React.ComponentProps<typeof FormDialog>> = {}) {
   const onSubmit = vi.fn();
@@ -104,6 +105,31 @@ describe("leaving a form with something in it", () => {
     escape();
     fireEvent.click(screen.getByRole("button", { name: "Discard" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("counts a toggle that raises no change event", () => {
+    const onOpenChange = vi.fn();
+    render(
+      <FormDialog
+        open
+        onOpenChange={onOpenChange}
+        title="Limits"
+        onSubmit={vi.fn()}
+        submitLabel="Save"
+      >
+        <LimitInput
+          id="limit"
+          value=""
+          onChange={vi.fn()}
+          unlimited
+          onUnlimitedChange={vi.fn()}
+        />
+      </FormDialog>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Unlimited" }));
+    escape();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(/Discard/);
   });
 
   it("closes an untouched form, and one that Cancel leaves, at once", () => {

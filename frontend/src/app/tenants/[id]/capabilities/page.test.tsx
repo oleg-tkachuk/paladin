@@ -72,6 +72,7 @@ import {
 import { SortOrder } from "@/gen/paladin/common/v1/pagination_pb";
 
 import CapabilitiesPage from "./page";
+import { SAVE_FIRST } from "@/components/features/SavedSecretCheck";
 import { SHOW_ENDED_LABEL } from "@/lib/table/lifecycleEmpty";
 import { MIN_MAX_REQUESTS } from "@/lib/capability/ceilings";
 
@@ -84,6 +85,10 @@ const chooseState = async (state: string) => {
     await screen.findByRole("menuitemcheckbox", { name: new RegExp(state) }),
   );
 };
+const chooseEveryObject = () =>
+  userEvent.click(
+    screen.getByRole("radio", { name: "Every object in the tenant" }),
+  );
 const openCopies = async (item: string) => {
   await userEvent.click(screen.getByRole("button", { name: "Biscuit copies" }));
   await userEvent.click(screen.getByRole("menuitem", { name: item }));
@@ -509,8 +514,36 @@ describe("CapabilitiesPage", () => {
     render(<CapabilitiesPage />);
     await userEvent.click(issueButtons()[0]);
     await userEvent.type(dialogSubject(), "agent-x");
+    await chooseEveryObject();
     fireEvent.submit(screen.getByRole("dialog").querySelector("form")!);
     await waitFor(() => expect(h.issue).toHaveBeenCalled());
+  });
+
+  // The widest grant was the one a form left alone gave.
+  it("asks which objects it reaches, and reads the grant back", async () => {
+    render(<CapabilitiesPage />);
+    await userEvent.click(issueButtons()[0]);
+    await userEvent.type(dialogSubject(), "agent-x");
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("Choose which objects it reaches.");
+    fireEvent.submit(dialog.querySelector("form")!);
+    expect(h.issue).not.toHaveBeenCalled();
+    await userEvent.click(
+      screen.getByRole("radio", { name: "Only these objects" }),
+    );
+    expect(dialog).toHaveTextContent("Add a resource, or choose every object.");
+    await chooseEveryObject();
+    expect(dialog).toHaveTextContent(
+      "agent-x may get, list on every object in the tenant (data), with no request limit and no budget.",
+    );
+  });
+
+  it("asks before Escape loses a toggled op", async () => {
+    render(<CapabilitiesPage />);
+    await userEvent.click(issueButtons()[0]);
+    await userEvent.click(screen.getByRole("button", { name: "delete" }));
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByText("Discard what you entered?")).toBeInTheDocument();
   });
 
   // Left alone, the budget's unit is the server's to apply: the platform's
@@ -520,6 +553,7 @@ describe("CapabilitiesPage", () => {
     render(<CapabilitiesPage />);
     await userEvent.click(issueButtons()[0]);
     await userEvent.type(dialogSubject(), "agent-x");
+    await chooseEveryObject();
     fireEvent.submit(screen.getByRole("dialog").querySelector("form")!);
     await waitFor(() => expect(h.issue).toHaveBeenCalled());
     const caveats = h.issue.mock.calls[0][0].caveats;
@@ -543,6 +577,7 @@ describe("CapabilitiesPage", () => {
     await userEvent.click(issueButtons()[0]);
     const dialog = within(screen.getByRole("dialog"));
     await userEvent.type(dialogSubject(), "agent-x");
+    await chooseEveryObject();
     const copies = dialog.getByLabelText(/Max Biscuit copies/);
     await userEvent.click(
       copies.parentElement!.querySelector("button[aria-pressed]")!,
@@ -563,6 +598,7 @@ describe("CapabilitiesPage", () => {
     await userEvent.click(issueButtons()[0]);
     const dialog = within(screen.getByRole("dialog"));
     await userEvent.type(dialogSubject(), "agent-x");
+    await chooseEveryObject();
     await userEvent.click(
       dialog.getAllByRole("button", { name: /Unlimited/ })[0],
     );
@@ -587,6 +623,7 @@ describe("CapabilitiesPage", () => {
     await userEvent.click(issueButtons()[0]);
     const dialog = within(screen.getByRole("dialog"));
     await userEvent.type(dialogSubject(), "agent-x");
+    await chooseEveryObject();
     // The second Unlimited toggle is the budget's; the first is requests'.
     await userEvent.click(
       dialog.getAllByRole("button", { name: /Unlimited/ })[1],
@@ -629,10 +666,15 @@ describe("CapabilitiesPage", () => {
     render(<CapabilitiesPage />);
     await userEvent.click(issueButtons()[0]);
     await userEvent.type(dialogSubject(), "agent-x");
+    await chooseEveryObject();
     fireEvent.submit(screen.getByRole("dialog").querySelector("form")!);
 
     // One-shot token reveal panel (the JWT is shown in a readOnly textarea).
     expect(await screen.findByDisplayValue("cap-jwt-xyz")).toBeInTheDocument();
+    // A close before it is saved is refused aloud, at the box it waits for.
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByText(SAVE_FIRST)).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /saved/ })).toHaveFocus();
     // Success toast.
     expect(h.showNotification).toHaveBeenCalledWith(
       expect.objectContaining({ type: "success", title: "Capability issued" }),
@@ -662,6 +704,7 @@ describe("CapabilitiesPage", () => {
       render(<CapabilitiesPage />);
       await userEvent.click(issueButtons()[0]);
       await userEvent.type(dialogSubject(), "agent-y");
+      await chooseEveryObject();
       fireEvent.submit(screen.getByRole("dialog").querySelector("form")!);
       expect(
         await screen.findByDisplayValue("cap-jwt-xyz"),

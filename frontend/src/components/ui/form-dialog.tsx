@@ -18,7 +18,14 @@
  *   FormDisclosure  the collapsed "Advanced" group.
  */
 
-import { useId, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useId,
+  useState,
+  type ReactNode,
+} from "react";
 import { ChevronRightIcon } from "@heroicons/react/24/outline";
 
 import { Button } from "@/components/ui/button";
@@ -60,9 +67,24 @@ interface FormDialogProps {
    * button, so a disabled submit always says what it is waiting for.
    */
   blockedReason?: string | null;
+  /**
+   * What submitting would do, beside the button once nothing holds it; for a
+   * form whose choices add up to something worth reading back.
+   */
+  summary?: ReactNode;
   /** A failure from the last submit, shown above the footer. */
   error?: string | null;
   children: ReactNode;
+}
+
+const FormEnteredContext = createContext<() => void>(() => {});
+
+/**
+ * Tells the form something was entered, for a button that holds a value, such
+ * as a toggle: pressing it raises no change event the form would hear.
+ */
+export function useFormEntered(): () => void {
+  return useContext(FormEnteredContext);
 }
 
 export function FormDialog({
@@ -76,6 +98,7 @@ export function FormDialog({
   submittingLabel,
   submitting = false,
   blockedReason = null,
+  summary,
   error = null,
   children,
 }: FormDialogProps) {
@@ -90,6 +113,7 @@ export function FormDialog({
     setEntered(false);
     setAsking(false);
   }
+  const markEntered = useCallback(() => setEntered(true), []);
   const leave = (next: boolean) => {
     if (next || !entered || submitting) onOpenChange(next);
     else setAsking(true);
@@ -114,7 +138,9 @@ export function FormDialog({
           </DialogHeader>
 
           <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5">
-            {children}
+            <FormEnteredContext.Provider value={markEntered}>
+              {children}
+            </FormEnteredContext.Provider>
             {error ? (
               <p
                 role="alert"
@@ -158,7 +184,7 @@ export function FormDialog({
               className="text-xs text-muted-foreground"
               data-slot="form-blocked-reason"
             >
-              {submitting ? "" : (blockedReason ?? "")}
+              {submitting ? "" : (blockedReason ?? summary ?? "")}
             </p>
             <div className="flex flex-col-reverse gap-2 sm:flex-row">
               <Button
@@ -181,17 +207,23 @@ export function FormDialog({
 
 export function FormSection({
   title,
+  aside,
   children,
 }: {
   title?: string;
+  /** Set beside the title, outside the heading: a help tip. */
+  aside?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section className="space-y-4">
       {title ? (
-        <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-          {title}
-        </h3>
+        <div className="flex items-center gap-1">
+          <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+            {title}
+          </h3>
+          {aside}
+        </div>
       ) : null}
       {children}
     </section>

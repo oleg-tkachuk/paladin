@@ -54,6 +54,12 @@ export const HELP = {
     doc: "adr/0012-machine-principals-may-delete-their-own-objects.md",
     docLabel: "ADR-0012",
   },
+  caveat: {
+    term: "Caveat",
+    text: "A limit written into a capability: the operations, objects and addresses it is good for, how many requests it may make and what it may spend. Every call is checked against all of them, and whoever holds it can add more but never remove one.",
+    doc: "adr/0010-capability-as-establishing-credential.md",
+    docLabel: "ADR-0010",
+  },
   plane: {
     term: "Plane",
     text: "One of the parts Paladin's API is split into: data for objects, admin for tenants, buckets and capabilities, iam for users and sign-in, and mcp for agents' tools. A token names the planes it works on; the others refuse it.",
