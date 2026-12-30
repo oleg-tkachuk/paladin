@@ -52,7 +52,7 @@ import { CedarIndicator } from "@/components/ui/CedarIndicator";
 import { DiffView } from "@/components/ui/DiffView";
 import { PolicyHistory } from "@/components/features/policy/PolicyHistory";
 import { tenantOptionLabel } from "@/components/features/tenants/TenantSelect";
-import { Combobox } from "@/components/ui/Combobox";
+import { Combobox, type ComboboxOption } from "@/components/ui/Combobox";
 import { useUrlState } from "@/hooks/useUrlState";
 import { EFFECTIVE_POLICY_QUERY_KEY } from "@/lib/queries/details";
 import {
@@ -184,6 +184,7 @@ export default function PoliciesPage() {
     POLICY_SELECTION,
     NOTHING_PICKED,
   );
+  const [tab, setTab] = useUrlState<PolicyTab>(POLICY_TAB, "editor");
 
   const {
     tenants,
@@ -204,31 +205,56 @@ export default function PoliciesPage() {
     loading: collectionsLoading,
     error: collectionsError,
     // The system-wide editor targets any tenant's Collection; read only
-    // while the scope picks one.
-  } = useCollections({ catalogue: true, enabled: scope === "collection" });
+    // while the scope or a simulated case picks one.
+  } = useCollections({
+    catalogue: true,
+    enabled: scope === "collection" || tab === "simulate",
+  });
 
-  const targetOptions = useMemo(() => {
-    if (scope === "tenant") {
-      return tenants.map((t) => ({
+  const tenantTargets = useMemo(
+    () =>
+      tenants.map((t) => ({
         value: tenantResourceName(t.tenantId),
         label: tenantOptionLabel(t),
         detail: t.tenantId,
-      }));
-    }
-    if (scope === "bucket") {
-      return buckets.map((b) => ({
-        value: bucketResourceName(b.backendId, b.bucketId),
-        label: `${b.backendId}/${b.bucketId}`,
-      }));
-    }
+      })),
+    [tenants],
+  );
+  const collectionTargets = useMemo(() => {
     const names = tenantLabelMap(tenants);
     return collections.map((k) => ({
       value: collectionResourceName(k.tenantId, k.collection),
       label: `${tenantLabel(names, k.tenantId)} / ${k.collection}`,
     }));
-  }, [scope, tenants, buckets, collections]);
-
-  const [tab, setTab] = useUrlState<PolicyTab>(POLICY_TAB, "editor");
+  }, [tenants, collections]);
+  const bucketTargets = useMemo(
+    () =>
+      buckets.map((b) => ({
+        value: bucketResourceName(b.backendId, b.bucketId),
+        label: `${b.backendId}/${b.bucketId}`,
+      })),
+    [buckets],
+  );
+  const targetOptions: readonly ComboboxOption[] = {
+    tenant: tenantTargets,
+    bucket: bucketTargets,
+    collection: collectionTargets,
+  }[scope];
+  // What a simulated case picks from: a principal's tenant by id, and the
+  // resources a simulation tells apart.
+  const tenantIds = useMemo(
+    () =>
+      tenants.map((t) => ({
+        value: t.tenantId,
+        label: tenantOptionLabel(t),
+        detail: t.tenantId,
+      })),
+    [tenants],
+  );
+  const simulated = useMemo(
+    () => [...tenantTargets, ...collectionTargets],
+    [tenantTargets, collectionTargets],
+  );
 
   // ─── policy state ────────────────────────────────────────────────────────
   const [policyText, setPolicyText] = useState("");
@@ -382,26 +408,18 @@ export default function PoliciesPage() {
   const goOrAsk = (action: Discard) =>
     dirty ? setDiscard(action) : go(action);
 
-  const applyTemplate = useCallback((id: string) => {
+  const applyTemplate = (id: string) => {
     const tpl = POLICY_TEMPLATES.find((t) => t.id === id);
     if (!tpl) return;
     setPolicyText(tpl.cedar);
     setTemplateId(tpl.id);
     setDiagnostics(null);
-  }, []);
+  };
 
-  const handleLoadTemplate = useCallback(
-    (id: string) => {
-      const tpl = POLICY_TEMPLATES.find((t) => t.id === id);
-      if (!tpl) return;
-      if (dirty && policyText.trim().length > 0) {
-        setPendingTemplateId(id);
-        return;
-      }
-      applyTemplate(id);
-    },
-    [dirty, policyText, applyTemplate],
-  );
+  const handleLoadTemplate = (id: string) => {
+    if (dirty && policyText.trim().length > 0) setPendingTemplateId(id);
+    else applyTemplate(id);
+  };
 
   const pendingTemplate = useMemo(
     () =>
@@ -726,7 +744,13 @@ export default function PoliciesPage() {
         </TabsContent>
 
         <TabsContent value="simulate" className="space-y-4">
-          <TestSuite defaultResource={target} />
+          <TestSuite
+            defaultResource={target}
+            draftDiffers={dirty}
+            onReplay={() => setTab("replay")}
+            tenants={tenantIds}
+            resources={simulated}
+          />
         </TabsContent>
 
         <TabsContent value="replay" className="space-y-4">
