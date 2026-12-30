@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 // client. getTenantStorageMigration → null models "no migration yet".
 const h = vi.hoisted(() => ({
   getMig: vi.fn(),
+  getQuota: vi.fn(),
   migrate: vi.fn(),
   cancel: vi.fn(),
 }));
@@ -15,13 +16,20 @@ vi.mock("@/lib/connect/client", () => ({
     migrateTenantStorageLayout: h.migrate,
     cancelTenantStorageMigration: h.cancel,
   },
+  quotaClient: { getQuota: h.getQuota },
 }));
 
 import { StorageMigrationCard } from "./StorageMigrationCard";
 
+const confirmStart = async () =>
+  userEvent.click(
+    await screen.findByRole("button", { name: "Start migration" }),
+  );
+
 describe("StorageMigrationCard", () => {
   beforeEach(() => {
     h.getMig.mockReset();
+    h.getQuota.mockReset().mockRejectedValue(new Error("no quota"));
     h.migrate.mockReset();
     h.cancel.mockReset();
   });
@@ -35,12 +43,28 @@ describe("StorageMigrationCard", () => {
       objectsCopied: 0n,
     });
 
-    render(<StorageMigrationCard tenantId="t-1" storageLayout="shared" />);
+    h.getQuota.mockResolvedValue({ usage: { objectCount: 1234n } });
+    render(
+      <StorageMigrationCard
+        tenantId="t-1"
+        storageLayout="shared"
+        sourceBucket="storageBackends/primary/buckets/pool"
+      />,
+    );
 
     const btn = await screen.findByRole("button", {
       name: /migrate to dedicated/i,
     });
     await userEvent.click(btn);
+    // It says what moves, for how long the old copies stay, and until when it
+    // can be undone, before anything starts.
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("primary/pool");
+    expect(dialog).toHaveTextContent(/1,234/);
+    expect(dialog).toHaveTextContent(/Deleted 24 hours after/);
+    expect(dialog).toHaveTextContent(/until the old copies are deleted/);
+    expect(h.migrate).not.toHaveBeenCalled();
+    await confirmStart();
 
     await waitFor(() => expect(h.migrate).toHaveBeenCalledTimes(1));
     expect(h.migrate).toHaveBeenCalledWith(
@@ -64,6 +88,7 @@ describe("StorageMigrationCard", () => {
     await userEvent.click(
       screen.getByRole("button", { name: /migrate to dedicated/i }),
     );
+    await confirmStart();
 
     await waitFor(() => expect(h.migrate).toHaveBeenCalledTimes(1));
     // 48h → 172800s
@@ -85,13 +110,74 @@ describe("StorageMigrationCard", () => {
 
     render(<StorageMigrationCard tenantId="t-1" storageLayout="dedicated" />);
 
-    expect(await screen.findByText("rolling_back")).toBeInTheDocument();
+    expect(await screen.findByText("Rolling back")).toBeInTheDocument();
     expect(
       screen.getByText(/being moved back to its source bucket/i),
     ).toBeInTheDocument();
     expect(
       screen.getByText("physical verify: docs/a size mismatch"),
     ).toBeInTheDocument();
+  });
+
+  it("keeps a refused start in the confirmation, with the reason", async () => {
+    h.getMig.mockResolvedValue(null);
+    h.migrate.mockRejectedValue(new Error("already dedicated"));
+    render(<StorageMigrationCard tenantId="t-1" storageLayout="shared" />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: /migrate to dedicated/i }),
+    );
+    await confirmStart();
+    expect(
+      await within(screen.getByRole("alertdialog")).findByText(
+        /already dedicated/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("takes no retention that is not a length of time", async () => {
+    h.getMig.mockResolvedValue(null);
+    render(<StorageMigrationCard tenantId="t-1" storageLayout="shared" />);
+    const migrate = await screen.findByRole("button", {
+      name: /migrate to dedicated/i,
+    });
+    await userEvent.type(screen.getByPlaceholderText("24"), "0");
+    expect(migrate).toBeDisabled();
+    expect(
+      screen.getByText("Enter whole hours, 1 or more."),
+    ).toBeInTheDocument();
+  });
+
+  // One may be running: a start form would offer a second, and an empty page
+  // would say there is none.
+  it.each(["shared", "dedicated"])(
+    "says the status of a %s tenant could not be read, and reads it again",
+    async (layout) => {
+      h.getMig.mockRejectedValueOnce(new Error("upstream is down"));
+      render(<StorageMigrationCard tenantId="t-1" storageLayout={layout} />);
+      expect(
+        await screen.findByText(
+          /Migration status could not be read: upstream is down/,
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /migrate to dedicated/i }),
+      ).toBeNull();
+      h.getMig.mockResolvedValue(status("moving"));
+      await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+      expect(await screen.findByText("Moving objects")).toBeInTheDocument();
+      expect(screen.queryByText(/could not be read/)).toBeNull();
+    },
+  );
+
+  it("collapses a cleaned migration to a line with a quiet badge", async () => {
+    h.getMig.mockResolvedValue({ ...status("cleaned"), sourceBucket: "" });
+    render(<StorageMigrationCard tenantId="t-1" storageLayout="dedicated" />);
+    expect(await screen.findByText("Completed")).toHaveAttribute(
+      "data-variant",
+      "outline",
+    );
+    expect(screen.getByText(/a deleted bucket → /)).toBeInTheDocument();
+    expect(screen.queryByText(/objects copied/)).toBeNull();
   });
 
   it("renders no migrate trigger for a dedicated tenant with no migration", async () => {
@@ -155,7 +241,7 @@ describe("StorageMigrationCard", () => {
       name: "tenants/t-1",
       resourceVersion: "7",
     });
-    expect(await screen.findByText("rolling_back")).toBeInTheDocument();
+    expect(await screen.findByText("Rolling back")).toBeInTheDocument();
     expect(screen.getByText("cancelled by u1")).toBeInTheDocument();
   });
 
@@ -176,17 +262,18 @@ describe("StorageMigrationCard", () => {
     ).toBeInTheDocument();
   });
 
-  it.each(["rolling_back", "failed", "cleaned"])(
-    "offers no cancel for a %s migration",
-    async (state) => {
-      h.getMig.mockResolvedValue(status(state));
-      render(<StorageMigrationCard tenantId="t-1" storageLayout="dedicated" />);
-      expect(await screen.findByText(state)).toBeInTheDocument();
-      expect(
-        screen.queryByRole("button", { name: /cancel migration/i }),
-      ).toBeNull();
-    },
-  );
+  it.each([
+    ["rolling_back", "Rolling back"],
+    ["failed", "Failed"],
+    ["cleaned", "Completed"],
+  ])("offers no cancel for a %s migration", async (state, label) => {
+    h.getMig.mockResolvedValue(status(state));
+    render(<StorageMigrationCard tenantId="t-1" storageLayout="dedicated" />);
+    expect(await screen.findByText(label)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /cancel migration/i }),
+    ).toBeNull();
+  });
 
   it("polls again after cancelling a completed migration", async () => {
     h.getMig
@@ -204,7 +291,7 @@ describe("StorageMigrationCard", () => {
     );
     // The completed status stopped the loop; the cancel starts it again,
     // and the next read is the rollback's end.
-    expect(await screen.findByText("failed")).toBeInTheDocument();
+    expect(await screen.findByText("Failed")).toBeInTheDocument();
     expect(h.getMig.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 });

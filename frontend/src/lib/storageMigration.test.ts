@@ -10,6 +10,8 @@ import {
   migrationCancelWarning,
   migrationInFlight,
   migrationRefusalText,
+  migrationStateLabel,
+  parseRetentionHours,
 } from "./storageMigration";
 
 describe("storageMigration", () => {
@@ -49,5 +51,29 @@ describe("storageMigration", () => {
     expect(migrationCancelWarning(MIGRATION_MOVING)).toMatch(
       /goes back to the shared bucket/,
     );
+  });
+});
+
+describe("parseRetentionHours", () => {
+  it.each([
+    ["", null],
+    ["  ", null],
+    ["1", 1],
+    ["48", 48],
+    ["0", undefined],
+    ["-1", undefined],
+    ["1.5", undefined],
+    ["1e300", undefined],
+    ["soon", undefined],
+  ])("%j → %s", (typed, want) => {
+    expect(parseRetentionHours(typed)).toBe(want);
+  });
+});
+
+describe("migrationStateLabel", () => {
+  it("puts a state in words, and shows an unknown one as sent", () => {
+    expect(migrationStateLabel("rolling_back")).toBe("Rolling back");
+    expect(migrationStateLabel("cleaned")).toBe("Completed");
+    expect(migrationStateLabel("mystery")).toBe("mystery");
   });
 });
