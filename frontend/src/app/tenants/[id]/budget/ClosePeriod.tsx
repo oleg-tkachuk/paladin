@@ -38,7 +38,6 @@ export function ClosePeriod({
   onConflict: () => Promise<unknown>;
 }) {
   const [open, setOpen] = useState(false);
-  const [changed, setChanged] = useState(false);
   const unit = budgetUnit(budget.budgetCeiling) || unitOf(budget.spent);
   const held = moneyToNanos(budget.reserved) > 0n;
   const end = budget.periodEnd;
@@ -64,7 +63,6 @@ export function ClosePeriod({
         throw err;
       }
       await onConflict();
-      setChanged(true);
       throw new Error(CHANGED);
     }
   };
@@ -77,7 +75,6 @@ export function ClosePeriod({
         title={disabledReason ?? undefined}
         disabled={disabledReason !== null}
         onClick={() => {
-          setChanged(false);
           setOpenedAt(Date.now());
           setOpen(true);
         }}
@@ -100,7 +97,6 @@ export function ClosePeriod({
             period starts now, with nothing spent. This cannot be undone.
           </>
         }
-        warning={changed ? CHANGED : undefined}
         confirmText="Close period"
         busyText="Closing period…"
       >
