@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@/test/utils";
+import { cleanup, fireEvent, render, screen, within } from "@/test/utils";
+import { SHOWN_IN_CARD } from "@/components/ui/table";
 import { create } from "@bufbuild/protobuf";
 
 import { BucketSchema } from "@/gen/paladin/admin/v1/types_pb";
@@ -158,10 +159,42 @@ describe("BucketTable long names", () => {
       />,
     );
     const owner = screen.getByRole("link", { name: long });
-    expect(owner.className).toMatch(/\btruncate\b/);
-    const shared = screen.getAllByText(long).find((el) => el !== owner)!;
+    const ownerText = within(owner).getByText(long);
+    expect(ownerText.className).toMatch(/\btruncate\b/);
+    const shared = screen.getAllByText(long).find((el) => el !== ownerText)!;
     expect(shared.className).toMatch(/\btruncate\b/);
     expect(shared).toHaveAttribute("title", long);
+  });
+});
+
+describe("BucketTable headings", () => {
+  it("explains who may bind to a bucket", () => {
+    table([bucket()]);
+    expect(
+      within(
+        screen.getByRole("columnheader", { name: /Shared with/ }),
+      ).getByRole("button", { name: "What is bucket grants?" }),
+    ).toBeInTheDocument();
+  });
+
+  it("sorts by owner only on a list that says it can", () => {
+    const onSort = vi.fn();
+    const sort = { column: null, direction: null };
+    table([bucket()], { sort, onSort });
+    expect(screen.queryByRole("button", { name: /^Owner/ })).toBeNull();
+    cleanup();
+    table([bucket()], { sort, onSort, sortsByOwner: true });
+    fireEvent.click(screen.getByRole("button", { name: /^Owner/ }));
+    expect(onSort).toHaveBeenCalledWith("owner");
+  });
+
+  it("keeps in a phone's card what a narrow table hides", () => {
+    table([bucket(), bucket({ backendId: "x" })]);
+    const hidden = screen
+      .getAllByRole("cell")
+      .filter((c) => /(^| )hidden( |$)/.test(c.className));
+    expect(hidden).toHaveLength(4);
+    for (const cell of hidden) expect(cell.className).toContain(SHOWN_IN_CARD);
   });
 });
 

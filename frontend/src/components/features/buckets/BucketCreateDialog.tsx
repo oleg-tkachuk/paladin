@@ -71,6 +71,8 @@ interface BucketCreateDialogProps {
     publicRead: PublicReadSettings | null,
     ownerTenantId: string,
   ) => Promise<unknown>;
+  /** Opens the created bucket's page, offered from the message that says so. */
+  onOpenBucket?: (backendId: string, bucketId: string) => void;
 }
 
 /**
@@ -104,6 +106,9 @@ const REASON_HINTS: Partial<Record<ErrorReason, string>> = {
 export const OWNED_BUCKET_DESCRIPTION =
   "Created on the backend and owned by the tenant you pick. Other tenants bind to it only once granted on the bucket's page.";
 
+/** The way from "Bucket created" to the bucket. */
+export const OPEN_BUCKET_LABEL = "Open bucket";
+
 /** Why Create is held while no owner is picked. */
 export const PICK_OWNER_REASON = "Pick the tenant that owns the bucket.";
 
@@ -112,7 +117,7 @@ const backendHref = (backendId: string) =>
   `/storage-backends/${encodeURIComponent(backendId)}`;
 
 /**
- * New S3 bucket — one dialog for the cross-tenant list and a tenant's own,
+ * New bucket — one dialog for the cross-tenant list and a tenant's own,
  * which each carried a copy. Every bucket has an owner tenant (ADR-0032): the
  * cross-tenant list lets the operator pick it — the platform tenant for a pool
  * it runs for many tenants — and a tenant's own list fixes it to that tenant.
@@ -132,6 +137,7 @@ export function BucketCreateDialog({
   tenantsFailed = null,
   fixedOwnerTenantId,
   createBucket,
+  onOpenBucket,
 }: BucketCreateDialogProps) {
   const { showNotification } = useNotification();
   const [backendId, setBackendId] = useState("");
@@ -224,6 +230,10 @@ export function BucketCreateDialog({
         type: "success",
         title: "Bucket created",
         message: `${name} (backend ${backendId})`,
+        action: onOpenBucket && {
+          label: OPEN_BUCKET_LABEL,
+          onClick: () => onOpenBucket(backendId, name),
+        },
       });
       setName("");
       setPickedOwner("");
@@ -247,7 +257,7 @@ export function BucketCreateDialog({
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="New S3 bucket"
+      title="New bucket"
       description={description}
       width="lg"
       onSubmit={() => void handleCreate()}

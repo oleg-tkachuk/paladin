@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
@@ -32,6 +38,7 @@ import {
   GRANT_IN_USE_MESSAGE,
   GRANT_PICKER_LABEL,
 } from "./BucketGrantsCard";
+import { BUCKET_GRANTS_ANCHOR } from "@/lib/navigation/hrefs";
 import { ErrorInfoSchema } from "@/gen/google/rpc/error_details_pb";
 import { EXPORT_CSV_LABEL } from "@/components/ui/ExportCsvButton";
 import { tenantOptionLabel } from "@/components/features/tenants/TenantSelect";
@@ -72,6 +79,21 @@ beforeEach(() => {
 });
 
 describe("BucketGrantsCard", () => {
+  it("comes into view when the link names it, and only then", () => {
+    h.listBucketGrants.mockResolvedValue({ grants: [] });
+    const scroll = vi
+      .spyOn(Element.prototype, "scrollIntoView")
+      .mockImplementation(() => {});
+    renderCard();
+    expect(scroll).not.toHaveBeenCalled();
+    cleanup();
+    window.location.hash = BUCKET_GRANTS_ANCHOR;
+    renderCard();
+    expect(scroll).toHaveBeenCalledOnce();
+    window.location.hash = "";
+    scroll.mockRestore();
+  });
+
   it("sorts the grantees by the name they show under, and searches the slug", async () => {
     h.listBucketGrants.mockResolvedValue({
       grants: [grant("t-globex"), grant("t-acme"), grant("t-gone")],

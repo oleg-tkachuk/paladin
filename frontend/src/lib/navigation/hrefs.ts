@@ -45,6 +45,14 @@ export function collectionHref(tenant: string, collection: string): string {
   return `${tenantHref(tenant)}/collections/${enc(collection)}`;
 }
 
+/** The id of the card on a bucket's page that says who may bind to it. */
+export const BUCKET_GRANTS_ANCHOR = "bucket-grants";
+
+/** Where a bucket is shared with another tenant: the grants on its page. */
+export function bucketGrantsHref(backend: string, bucket: string): string {
+  return `${bucketHref(backend, bucket)}#${BUCKET_GRANTS_ANCHOR}`;
+}
+
 /** The parts of a bucket resource name, "storageBackends/{b}/buckets/{id}". */
 export function parseBucketName(
   name: string,

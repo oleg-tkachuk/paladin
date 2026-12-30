@@ -2,7 +2,7 @@
 
 import { IconTone } from "@/components/ui/IconChip";
 import { HelpTip } from "@/components/ui/HelpTip";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ShareIcon, XMarkIcon } from "@heroicons/react/24/outline";
 
@@ -32,7 +32,7 @@ import { ErrorReason } from "@/gen/paladin/common/v1/error_reason_pb";
 import { errorMessage, errorReason } from "@/hooks/errorContract";
 import { useBucketGrants } from "@/hooks/useBucketGrants";
 import { useTableView } from "@/hooks/useTableView";
-import { parseBucketName } from "@/lib/navigation/hrefs";
+import { BUCKET_GRANTS_ANCHOR, parseBucketName } from "@/lib/navigation/hrefs";
 import { exportColumns, type TableColumns } from "@/lib/table/columns";
 import { csvExport, scopedListName } from "@/lib/table/csv";
 import { formatTimestampUTC } from "@/lib/format/timestamp";
@@ -233,8 +233,17 @@ export function BucketGrantsCard({
     }
   };
 
+  // The card mounts once the bucket is read, after the browser has looked for
+  // the link's anchor.
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (window.location.hash === `#${BUCKET_GRANTS_ANCHOR}`) {
+      card.current?.scrollIntoView();
+    }
+  }, []);
+
   return (
-    <Card>
+    <Card ref={card} id={BUCKET_GRANTS_ANCHOR} className="scroll-mt-20">
       <CardHeader className="pb-3">
         <CardTitle className="text-base" icon={ShareIcon} tone={IconTone.Info}>
           Shared with

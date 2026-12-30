@@ -244,7 +244,7 @@ describe("BucketsPage create dialog", () => {
     fireEvent.click(
       screen.getByRole("button", { name: /create the first bucket/i }),
     );
-    expect(screen.getByRole("dialog")).toHaveTextContent("New S3 bucket");
+    expect(screen.getByRole("dialog")).toHaveTextContent("New bucket");
     // ADR-0032: every bucket has an owner; this page lets the operator pick.
     expect(
       screen.getByRole("combobox", { name: /Owner tenant/ }),
@@ -351,5 +351,43 @@ describe("BucketsPage sharing", () => {
     );
     expect(screen.queryByText("pool")).not.toBeInTheDocument();
     expect(screen.getByText("solo")).toBeInTheDocument();
+  });
+
+  it("answers which buckets a tenant owns, by filter and by sort", async () => {
+    h.tenants.tenants = [
+      { tenantId: "t-platform", slug: "zeta", displayName: "Zeta" },
+      { tenantId: "t-a", slug: "alpha", displayName: "Alpha" },
+    ];
+    h.buckets.buckets = [shared, { ...alone, ownerTenantId: "t-a" }];
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    render(<BucketsPage />);
+    const names = () =>
+      screen.getAllByText(/^(pool|solo)$/).map((el) => el.textContent);
+    expect(names()).toEqual(["pool", "solo"]);
+    await user.click(screen.getByRole("button", { name: /^Owner/ }));
+    expect(names()).toEqual(["solo", "pool"]);
+    await user.click(screen.getByRole("button", { name: "Filter by owner" }));
+    await user.click(
+      await screen.findByRole("menuitemcheckbox", { name: "Zeta, 1 row" }),
+    );
+    expect(names()).toEqual(["pool"]);
+    h.tenants.tenants = [];
+  });
+
+  it("leads each row's menu to the bucket and to its sharing", async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    render(<BucketsPage />);
+    await user.click(screen.getByRole("button", { name: "Actions for solo" }));
+    const items = await screen.findAllByRole("menuitem");
+    expect(items.map((i) => i.textContent)).toEqual([
+      "Open bucket",
+      "Share with a tenant",
+      "Lifecycle rules",
+      "Delete bucket…",
+    ]);
+    expect(items[1]).toHaveAttribute(
+      "href",
+      "/storage-backends/primary/buckets/solo#bucket-grants",
+    );
   });
 });

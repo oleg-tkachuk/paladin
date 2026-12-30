@@ -8,10 +8,12 @@ import { ArchiveBoxIcon } from "@heroicons/react/24/outline";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/Card";
 import { NoticeIcon } from "@/components/ui/Notice";
+import { HelpTip } from "@/components/ui/HelpTip";
 import { ListLoadError } from "@/components/ui/ListLoadError";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SortableHead } from "@/components/ui/SortHeader";
 import {
+  SHOWN_IN_CARD,
   Table,
   TableBody,
   TableCell,
@@ -29,6 +31,7 @@ import {
   provisionStatus,
 } from "@/lib/bucketProvision";
 import { noticeFromLabels } from "@/lib/notice";
+import { LINK_TARGET } from "@/lib/ui/links";
 import { T } from "@/lib/ui/typography";
 import { cn } from "@/lib/utils";
 
@@ -43,7 +46,12 @@ export const BUCKETS_LIST = "buckets";
 
 /** The columns a bucket list sorts by. */
 export const BUCKET_SORT_COLUMNS = ["backend", "name"] as const;
-export type BucketSortColumn = (typeof BUCKET_SORT_COLUMNS)[number];
+/** The ones the platform's list sorts by, where owners differ. */
+export const PLATFORM_BUCKET_SORT_COLUMNS = [
+  ...BUCKET_SORT_COLUMNS,
+  "owner",
+] as const;
+export type BucketSortColumn = (typeof PLATFORM_BUCKET_SORT_COLUMNS)[number];
 
 /** How many grantees a row names before it counts the rest. */
 export const GRANTEES_NAMED = 2;
@@ -56,7 +64,13 @@ const SKELETON_ROWS = 3;
  * hover. A tenant's display name is free text, and a long one widened the
  * table until its state and actions left the screen.
  */
-const NAME_CELL_CLASS = "block max-w-56 truncate";
+const NAME_CELL_CLASS = "block max-w-40 truncate";
+/**
+ * The columns a narrow table gives up first, by its own width: who a bucket
+ * is shared with, then its backend. Both come back in a phone's card.
+ */
+const BACKEND_CELL_CLASS = "hidden @3xl:table-cell";
+const SHARED_CELL_CLASS = "hidden @4xl:table-cell";
 /** The columns every row has: bucket, owner, shared with, state. */
 const FIXED_COLUMNS = 4;
 
@@ -79,6 +93,8 @@ export interface BucketTableProps {
   perspective?: string;
   sort?: SortState<BucketSortColumn>;
   onSort?: (column: BucketSortColumn) => void;
+  /** The owner heading sorts too, on a list that knows how. */
+  sortsByOwner?: boolean;
   /** The trailing cell of a row: its actions. */
   rowActions?: (bucket: Bucket) => React.ReactNode;
 }
@@ -123,6 +139,21 @@ export const BUCKET_FACETS: readonly Facet<Bucket>[] = [
   },
 ];
 
+/** The facets of a list across owners: whose a bucket is, then the rest. */
+export function platformBucketFacets(
+  tenants: ReadonlyMap<string, TenantLabel>,
+): readonly Facet<Bucket>[] {
+  return [
+    {
+      id: "owner",
+      label: "Owner",
+      values: (b) => [b.ownerTenantId],
+      optionLabel: (id) => tenantLabel(tenants, id),
+    },
+    ...BUCKET_FACETS,
+  ];
+}
+
 /** The name a row gives a tenant: its display name, its slug, its id. */
 export function tenantLabel(
   tenants: ReadonlyMap<string, TenantLabel>,
@@ -144,10 +175,7 @@ function bucketStateText(b: Bucket): string {
  */
 export function bucketColumns(
   tenants: ReadonlyMap<string, TenantLabel>,
-): TableColumns<
-  Bucket,
-  BucketSortColumn | "owner" | "shared" | "state" | "actions"
-> {
+): TableColumns<Bucket, BucketSortColumn | "shared" | "state" | "actions"> {
   return {
     name: { header: "Bucket", text: (b) => b.bucketId },
     backend: { header: "Backend", text: (b) => b.backendId },
@@ -189,6 +217,7 @@ export function BucketTable({
   perspective,
   sort,
   onSort,
+  sortsByOwner = false,
   rowActions,
 }: BucketTableProps) {
   const showBackend = spansBackends(buckets);
@@ -215,10 +244,17 @@ export function BucketTable({
           <TableRow>
             {head(cols.name.header, "name")}
             {showBackend &&
-              head(cols.backend.header, "backend", "hidden @md:table-cell")}
-            <TableHead>{cols.owner.header}</TableHead>
-            <TableHead className="hidden @lg:table-cell">
-              {cols.shared.header}
+              head(cols.backend.header, "backend", BACKEND_CELL_CLASS)}
+            {sortsByOwner ? (
+              head(cols.owner.header, "owner")
+            ) : (
+              <TableHead>{cols.owner.header}</TableHead>
+            )}
+            <TableHead className={SHARED_CELL_CLASS}>
+              <span className="inline-flex items-center gap-2">
+                {cols.shared.header}
+                <HelpTip topic="bucketGrants" />
+              </span>
             </TableHead>
             <TableHead className="@md:w-40">{cols.state.header}</TableHead>
             {rowActions && (
@@ -294,7 +330,9 @@ function BucketRow({
       className="group"
       query={bucketDetailQuery(b.backendId, b.bucketId)}
     >
-      <TableCell>
+      {/* The bucket takes what the other columns leave, and its name wraps
+          there: an id cut short could be another bucket's. */}
+      <TableCell className="w-full max-w-0">
         <div className="flex items-center gap-2">
           <Link
             href={bucketHref(b.backendId, b.bucketId)}
@@ -304,7 +342,7 @@ function BucketRow({
               <ArchiveBoxIcon className="size-4" />
             </div>
             <div className="min-w-0">
-              <div className={cn(T.code, "truncate group-hover:underline")}>
+              <div className={cn(T.code, "break-all group-hover:underline")}>
                 {b.bucketId}
               </div>
               {b.displayName && (
@@ -317,8 +355,11 @@ function BucketRow({
         </div>
       </TableCell>
       {showBackend && (
-        <TableCell className="hidden @md:table-cell">
-          <Link href={backendHref(b.backendId)} className="hover:text-primary">
+        <TableCell className={cn(BACKEND_CELL_CLASS, SHOWN_IN_CARD)}>
+          <Link
+            href={backendHref(b.backendId)}
+            className={cn(LINK_TARGET, "hover:text-primary")}
+          >
             <Badge variant="info" className={T.code}>
               {b.backendId}
             </Badge>
@@ -334,14 +375,16 @@ function BucketRow({
             <Link
               href={tenantHref(b.ownerTenantId)}
               title={b.ownerTenantId}
-              className={cn(NAME_CELL_CLASS, "text-sm hover:text-primary")}
+              className={cn(LINK_TARGET, "text-sm hover:text-primary")}
             >
-              {tenantLabel(tenants, b.ownerTenantId)}
+              <span className={NAME_CELL_CLASS}>
+                {tenantLabel(tenants, b.ownerTenantId)}
+              </span>
             </Link>
           </TenantHoverCard>
         </div>
       </TableCell>
-      <TableCell className="hidden @lg:table-cell text-sm">
+      <TableCell className={cn(SHARED_CELL_CLASS, SHOWN_IN_CARD, "text-sm")}>
         {grantees.length === 0 ? (
           <span className="text-muted-foreground">{NOT_SHARED_LABEL}</span>
         ) : (
