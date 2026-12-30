@@ -13,6 +13,7 @@ import {
   operationsFilter,
   type OpView,
 } from "@/lib/operations";
+import type { OperationScope } from "@/lib/navigation/hrefs";
 import type { FacetSelection } from "@/lib/table/facets";
 import { EXPORT_PAGE_SIZE, type FetchListPage } from "@/lib/table/pages";
 
@@ -29,8 +30,11 @@ const OPERATIONS_PAGE_SIZE = 50;
 /** How often a live list asks again. */
 export const OPERATIONS_POLL_MS = 2_000;
 
-/** Whose operations: the signed-in user's, or everyone's in their tenant. */
-export type OpScope = "mine" | "tenant";
+/**
+ * Whose operations: the signed-in user's, everyone's in their tenant, or
+ * every tenant's, which only a platform admin may list.
+ */
+export type OpScope = OperationScope;
 
 /** The view that keeps only work that left something undone. */
 const FAILURES_VIEW: OpView = "failed";
@@ -81,6 +85,7 @@ export function operationsListing({
     filter: operationsFilter(failuresOnly ? FAILURES_VIEW : ALL_VIEW),
     sortOrder: SortOrder.DESC,
     mine,
+    allTenants: scope === "all",
     // Cleared is a mark on the user's own list; the tenant's list shows them all.
     includeDismissed: mine && includeDismissed,
     facets: operationFacetsRequest(facets),
@@ -106,6 +111,7 @@ export function useOperations({
       listing.filter,
       listing.facets,
       listing.mine,
+      listing.allTenants,
       listing.includeDismissed,
     ],
     initialPageParam: "",
