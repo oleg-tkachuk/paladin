@@ -14,7 +14,13 @@ describe("RefreshButton", () => {
     await userEvent.click(screen.getByRole("button", { name: REFRESH_LABEL }));
     expect(onClick).toHaveBeenCalledTimes(1);
     rerender(<RefreshButton onClick={onClick} busy />);
-    expect(screen.getByRole("button", { name: REFRESH_LABEL })).toBeDisabled();
+    const button = screen.getByRole("button", { name: REFRESH_LABEL });
+    await userEvent.click(button);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    // Still there for the keyboard: a disabled button loses the focus.
+    expect(button).toBeEnabled();
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute("aria-busy", "true");
   });
 });
 

@@ -30,7 +30,8 @@ export function LiveToggle({
       title={liveTitle(state, intervalMs)}
     >
       <span className={cn("size-2 rounded-full", LIVE_DOT_CLASS[state])} />
-      {on ? "Live" : "Paused"}
+      Live
+      {on ? null : <span className="text-muted-foreground">off</span>}
     </Button>
   );
 }

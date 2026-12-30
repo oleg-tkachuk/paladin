@@ -19,6 +19,6 @@ describe("LiveToggle", () => {
     rerender(<LiveToggle state="paused" onToggle={onToggle} />);
     const paused = screen.getByRole("button", { name: "Live" });
     expect(paused).toHaveAttribute("aria-pressed", "false");
-    expect(paused).toHaveTextContent("Paused");
+    expect(paused).toHaveTextContent("Live");
   });
 });

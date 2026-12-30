@@ -13,8 +13,12 @@ import { cn } from "@/lib/utils";
  */
 export function PasswordInput({
   className,
+  what = "password",
   ...props
-}: Omit<React.ComponentProps<"input">, "type">) {
+}: Omit<React.ComponentProps<"input">, "type"> & {
+  /** Which password, where a form has several: "new password". */
+  what?: string;
+}) {
   const [shown, setShown] = React.useState(false);
   return (
     <div className="relative">
@@ -26,7 +30,7 @@ export function PasswordInput({
       <button
         type="button"
         onClick={() => setShown((v) => !v)}
-        aria-label={shown ? "Hide password" : "Show password"}
+        aria-label={`${shown ? "Hide" : "Show"} ${what}`}
         aria-pressed={shown}
         className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-muted-foreground hover:text-foreground"
       >
