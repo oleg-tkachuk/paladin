@@ -1,4 +1,4 @@
-## Unreleased — event sinks reach public addresses and assigned Secrets only
+## release/v0.13.0 — event sinks reach public addresses and assigned Secrets only
 
 - **HTTP, NATS, RabbitMQ and Kafka sinks no longer reach internal addresses**:
   private, loopback, link-local, shared and reserved ranges are refused when

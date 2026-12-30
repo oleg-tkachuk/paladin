@@ -1,4 +1,4 @@
-## Unreleased — the console's dashboard says what it could not check
+## release/v0.13.0 — the console's dashboard says what it could not check
 
 - **"All clear" takes every check to have answered.** One that could not be
   read is named, with its reason and a retry; health is every role's, not the

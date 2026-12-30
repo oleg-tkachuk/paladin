@@ -1,4 +1,4 @@
-## Unreleased — batch trash, restore and tag updates are announced
+## release/v0.13.0 — batch trash, restore and tag updates are announced
 
 - Each object a batch moves to the trash, restores or retags now reaches event
   subscribers as `paladin.object.deleted` (with `mode` set to `soft`),

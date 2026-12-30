@@ -1,4 +1,4 @@
-## Unreleased — a user's timezone is empty until they choose one
+## release/v0.13.0 — a user's timezone is empty until they choose one
 
 - `UserSettings.timezone` is empty for a user who has not chosen a timezone,
   where it was `UTC`; the console then shows times in the browser's.

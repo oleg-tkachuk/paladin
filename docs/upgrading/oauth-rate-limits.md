@@ -1,4 +1,4 @@
-## Unreleased — the OAuth sign-in page is rate limited
+## release/v0.13.0 — the OAuth sign-in page is rate limited
 
 - Signing in at `/oauth/authorize` counts against the same limits as
   `AuthService.Login`, per subject and per address, and a failed attempt is

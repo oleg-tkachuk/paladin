@@ -1,4 +1,4 @@
-## Unreleased — multipart uploads and batch copies are announced
+## release/v0.13.0 — multipart uploads and batch copies are announced
 
 - An upload completed by `CompleteMultipartUpload`, of a new object or of a
   new version of one, and each object a batch copy creates now reach event

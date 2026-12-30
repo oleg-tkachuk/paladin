@@ -1,4 +1,4 @@
-## sdk/python/v0.175.0, sdk/go/v0.175.0 — a platform admin lists every tenant's operations
+## release/v0.13.0, sdk/python/v0.175.0, sdk/go/v0.175.0 — a platform admin lists every tenant's operations
 
 - **`paladin.admin.v1.ListOperationsRequest` gains `all_tenants`**: every
   tenant's operations in one order, for a platform admin alone; refused beside
