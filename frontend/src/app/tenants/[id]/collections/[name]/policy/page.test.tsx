@@ -44,6 +44,8 @@ vi.mock("@/lib/queries/policyVersions", () => ({
   invalidatePolicyVersions: h.invalidatePolicyVersions,
 }));
 
+import { policyEditorHref } from "@/lib/policyTarget";
+
 import CollectionPolicyPage from "./page";
 
 // The collection's earlier texts sit under its editor, the draft among them,
@@ -69,5 +71,14 @@ describe("CollectionPolicyPage policy history", () => {
         NAME,
       ),
     );
+  });
+});
+
+describe("CollectionPolicyPage editor link", () => {
+  it("opens the policy editor on this policy", () => {
+    render(<CollectionPolicyPage />);
+    expect(
+      screen.getByRole("link", { name: /open in editor/ }),
+    ).toHaveAttribute("href", policyEditorHref(NAME));
   });
 });

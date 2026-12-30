@@ -1,6 +1,7 @@
 import { create, fromJson } from "@bufbuild/protobuf";
 import { anyPack, StructSchema } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { tenantsNearLimitsHref } from "@/lib/navigation/hrefs";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -388,6 +389,10 @@ describe("budget alerts", () => {
     expect(c.getByText(/^over by .*20/)).toBeInTheDocument();
     expect(c.getByText("99%")).toBeInTheDocument();
     expect(c.getByText("2+")).toBeInTheDocument();
+    expect(c.getByRole("link", { name: /^Open tenants/ })).toHaveAttribute(
+      "href",
+      tenantsNearLimitsHref(),
+    );
     expect(c.getByRole("link", { name: "over" })).toHaveAttribute(
       "href",
       "/tenants/over/budget",

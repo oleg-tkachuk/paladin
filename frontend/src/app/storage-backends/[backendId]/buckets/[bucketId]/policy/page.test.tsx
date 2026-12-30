@@ -42,6 +42,8 @@ vi.mock("@/lib/queries/policyVersions", () => ({
   invalidatePolicyVersions: h.invalidatePolicyVersions,
 }));
 
+import { policyEditorHref } from "@/lib/policyTarget";
+
 import BucketPolicyPage from "./page";
 
 // The bucket's earlier texts sit under its editor, the draft among them, and
@@ -64,5 +66,14 @@ describe("BucketPolicyPage policy history", () => {
         NAME,
       ),
     );
+  });
+});
+
+describe("BucketPolicyPage editor link", () => {
+  it("opens the policy editor on this policy", () => {
+    render(<BucketPolicyPage />);
+    expect(
+      screen.getByRole("link", { name: /open in editor/ }),
+    ).toHaveAttribute("href", policyEditorHref(NAME));
   });
 });

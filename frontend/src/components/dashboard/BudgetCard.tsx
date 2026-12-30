@@ -23,7 +23,10 @@ import { checkAnchor, CheckState, Severity } from "@/lib/dashboard/checks";
 import { countLabel, type CountedPage } from "@/lib/dashboard/page";
 import { budgetLimit, budgetUnit } from "@/lib/format/budgetCeiling";
 import { formatMoney, unitOf } from "@/lib/format/money";
-import { tenantBudgetHref } from "@/lib/navigation/hrefs";
+import {
+  tenantBudgetHref,
+  tenantsNearLimitsHref,
+} from "@/lib/navigation/hrefs";
 import { SECTION } from "@/lib/navigation/sections";
 import { tenantSeriesQuery } from "@/lib/queries/billing";
 import {
@@ -118,8 +121,10 @@ export function BudgetCard() {
         : state === CheckState.Attention
           ? `${countLabel(page)} ${one ? "tenant" : "tenants"} near or over budget`
           : "No tenant near its budget",
-    // The tenants list marks each one near or over its limits.
-    href: state === CheckState.NotApplicable ? SECTION.config : SECTION.tenants,
+    href:
+      state === CheckState.NotApplicable
+        ? SECTION.config
+        : tenantsNearLimitsHref(),
     updatedAt: read.updatedAt,
   });
   if (!shown) return null;
@@ -137,7 +142,7 @@ export function BudgetCard() {
           </Badge>
         )
       }
-      link={{ href: SECTION.tenants, label: "Open tenants" }}
+      link={{ href: tenantsNearLimitsHref(), label: "Open tenants" }}
     >
       {read.error && (
         <ReadError
