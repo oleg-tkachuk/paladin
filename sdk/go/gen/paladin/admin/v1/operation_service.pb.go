@@ -319,7 +319,11 @@ type ListOperationsRequest struct {
 	// count_facets asks for facet_counts with the first page. Counted in the
 	// query over what filter pushes down; the conjuncts it cannot push down run
 	// over each page after, so a count can exceed what the pages then hold.
-	CountFacets   bool `protobuf:"varint,8,opt,name=count_facets,json=countFacets,proto3" json:"count_facets,omitempty"`
+	CountFacets bool `protobuf:"varint,8,opt,name=count_facets,json=countFacets,proto3" json:"count_facets,omitempty"`
+	// all_tenants lists every tenant's operations, newest or oldest first across
+	// them all, for a platform admin alone. Refused beside tenant_id, which
+	// names one. With mine, the operations the caller started in any tenant.
+	AllTenants    bool `protobuf:"varint,9,opt,name=all_tenants,json=allTenants,proto3" json:"all_tenants,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -406,6 +410,13 @@ func (x *ListOperationsRequest) GetFacets() *v1.OperationFacets {
 func (x *ListOperationsRequest) GetCountFacets() bool {
 	if x != nil {
 		return x.CountFacets
+	}
+	return false
+}
+
+func (x *ListOperationsRequest) GetAllTenants() bool {
+	if x != nil {
+		return x.AllTenants
 	}
 	return false
 }
@@ -636,7 +647,7 @@ const file_paladin_admin_v1_operation_service_proto_rawDesc = "" +
 	"\x06result\"5\n" +
 	"\x13GetOperationRequest\x12\x1e\n" +
 	"\x04name\x18\x01 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"\xf5\x02\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\"\x96\x03\n" +
 	"\x15ListOperationsRequest\x122\n" +
 	"\x04page\x18\x01 \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04page\x12!\n" +
 	"\x06filter\x18\x02 \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x01R\x06filter\x12;\n" +
@@ -646,7 +657,9 @@ const file_paladin_admin_v1_operation_service_proto_rawDesc = "" +
 	"\x11include_dismissed\x18\x05 \x01(\bR\x10includeDismissed\x12(\n" +
 	"\ttenant_id\x18\x06 \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\xb0\x01\x01R\btenantId\x12:\n" +
 	"\x06facets\x18\a \x01(\v2\".paladin.common.v1.OperationFacetsR\x06facets\x12!\n" +
-	"\fcount_facets\x18\b \x01(\bR\vcountFacets\"\xcc\x01\n" +
+	"\fcount_facets\x18\b \x01(\bR\vcountFacets\x12\x1f\n" +
+	"\vall_tenants\x18\t \x01(\bR\n" +
+	"allTenants\"\xcc\x01\n" +
 	"\x16ListOperationsResponse\x12;\n" +
 	"\n" +
 	"operations\x18\x01 \x03(\v2\x1b.paladin.admin.v1.OperationR\n" +

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   PINNED_MAX,
   groupedLinks,
+  linkQualifier,
   RECENT_MAX,
   readLinks,
   resourceOf,
@@ -105,5 +106,28 @@ describe("groupedLinks", () => {
       "recent:/tenants/t1",
       "recent:/tenants/t3",
     ]);
+  });
+});
+
+describe("linkQualifier", () => {
+  const docs = (tenant: string) => ({
+    href: `/tenants/${tenant}/collections/docs`,
+    label: "docs",
+    kind: "Collection",
+  });
+
+  it("tells two of a name apart by what they are under", () => {
+    const listed = [docs("acme"), docs("globex")];
+    expect(listed.map((l) => linkQualifier(l, listed))).toEqual([
+      "acme",
+      "globex",
+    ]);
+  });
+
+  it("cuts a tenant's id, and says nothing where the name is enough", () => {
+    const id = "0199d3a0-0000-7000-8000-000000000001";
+    const listed = [docs("acme"), docs(id)];
+    expect(linkQualifier(docs(id), listed).length).toBeLessThan(id.length);
+    expect(linkQualifier(docs("acme"), [docs("acme")])).toBe("");
   });
 });

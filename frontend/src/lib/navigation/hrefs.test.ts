@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  auditEntryHref,
   backendHref,
   bucketHref,
   collectionHref,
@@ -9,6 +10,8 @@ import {
   tenantBudgetHref,
   tenantHref,
   capabilityHref,
+  eventSubscriptionsHref,
+  operationsHref,
 } from "./hrefs";
 
 describe("hrefs", () => {
@@ -59,6 +62,33 @@ describe("capabilityHref", () => {
   it("opens the capability's row on its tenant's capabilities page", () => {
     expect(capabilityHref("acme", "cap 1")).toBe(
       "/tenants/acme/capabilities?id=cap+1",
+    );
+  });
+});
+
+describe("operationsHref", () => {
+  it("leaves the default view out of the address", () => {
+    expect(operationsHref({ scope: "mine" })).toBe("/operations");
+  });
+
+  it("names the scope, the failures and the record to open", () => {
+    expect(
+      operationsHref({
+        scope: "all",
+        failuresOnly: true,
+        name: "tenants/t-1/operations/op-1",
+      }),
+    ).toBe(
+      "/operations?scope=all&failures=true&id=tenants%2Ft-1%2Foperations%2Fop-1",
+    );
+  });
+});
+
+describe("a record's page", () => {
+  it("opens the audit entry and a tenant's event subscriptions", () => {
+    expect(auditEntryHref("e-1")).toBe("/audit?id=e-1");
+    expect(eventSubscriptionsHref("acme")).toBe(
+      "/tenants/acme/event-subscriptions",
     );
   });
 });

@@ -4,7 +4,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/Tooltip";
 import { formatCount } from "@/lib/format/locale";
-import { STATUS_ORDER, STATUS_TONE, type StatusTone } from "@/lib/ui/status";
+import { STATUS_TONE, TALLY_ORDER, type StatusTone } from "@/lib/ui/status";
 import { cn } from "@/lib/utils";
 
 /** One part of a tally: how many are in a state, and what it is called. */
@@ -14,9 +14,7 @@ export type StatusSegment = { tone: StatusTone; label: string; count: number };
 export function statusSegments(segments: StatusSegment[]): StatusSegment[] {
   return segments
     .filter((s) => s.count > 0)
-    .sort(
-      (a, b) => STATUS_ORDER.indexOf(a.tone) - STATUS_ORDER.indexOf(b.tone),
-    );
+    .sort((a, b) => TALLY_ORDER.indexOf(a.tone) - TALLY_ORDER.indexOf(b.tone));
 }
 
 /**
@@ -64,12 +62,17 @@ export function StatusBar({
   return (
     <div
       data-slot="status-bar"
-      className={cn("flex min-w-0 items-center gap-3", className)}
+      className={cn(
+        // The words take their own line where both do not fit.
+        "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1",
+        className,
+      )}
     >
       <div
         role="img"
         aria-label={summary}
-        className="flex h-1.5 min-w-24 flex-1 overflow-hidden rounded-full bg-muted"
+        // The gap tells neighbours apart where their fills are near in value.
+        className="flex h-1.5 min-w-24 flex-1 gap-0.5 overflow-hidden rounded-full"
       >
         {shown.map((s) => (
           <TooltipRoot key={s.label}>
@@ -84,10 +87,7 @@ export function StatusBar({
           </TooltipRoot>
         ))}
       </div>
-      <span
-        aria-hidden
-        className="shrink-0 text-xs text-muted-foreground tabular-nums"
-      >
+      <span aria-hidden className="text-xs text-muted-foreground tabular-nums">
         {summary}
       </span>
     </div>

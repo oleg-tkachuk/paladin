@@ -126,6 +126,10 @@ message ListOperationsRequest {
   // query over what filter pushes down; the conjuncts it cannot push down run
   // over each page after, so a count can exceed what the pages then hold.
   bool count_facets = 8;
+  // all_tenants lists every tenant's operations, newest or oldest first across
+  // them all, for a platform admin alone. Refused beside tenant_id, which
+  // names one. With mine, the operations the caller started in any tenant.
+  bool all_tenants = 9;
 }
 
 message ListOperationsResponse {

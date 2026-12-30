@@ -7,7 +7,16 @@ import { useCallback, useMemo, useState } from "react";
 
 import { useTableQuery } from "@/hooks/useTableUrl";
 import { useServerFacets } from "@/hooks/useTableFacets";
-import { PAGE_TABLE } from "@/lib/table/urlState";
+import { choiceUpdate, PAGE_TABLE, parseChoice } from "@/lib/table/urlState";
+import { flagParam, useUrlState, type UrlCodec } from "@/hooks/useUrlState";
+import { useAuth } from "@/context/AuthContext";
+import { isPlatformAdmin } from "@/constants/roles";
+import { TenantName } from "@/components/features/TenantName";
+import {
+  DEFAULT_OPERATION_SCOPE,
+  OPERATION_SCOPES,
+  OPERATIONS_PARAM,
+} from "@/lib/navigation/hrefs";
 import {
   ExclamationTriangleIcon,
   QueueListIcon,
@@ -67,6 +76,7 @@ import {
   operationColumns,
   operationProgress,
   operationStatus,
+  operationTenant,
   outcomeLine,
   operationId,
 } from "@/lib/operations";
@@ -85,6 +95,26 @@ const SCOPES: { value: OpScope; label: string }[] = [
   { value: "mine", label: "Mine" },
   { value: "tenant", label: "Tenant" },
 ];
+/** A platform admin's one more scope. */
+const EVERY_TENANT: (typeof SCOPES)[number] = {
+  value: "all",
+  label: "All tenants",
+};
+const PLATFORM_SCOPES = [...SCOPES, EVERY_TENANT];
+
+// The view is in the URL, so another page links to a list of failures.
+const SCOPE_CODEC: UrlCodec<OpScope> = {
+  read: (params) =>
+    parseChoice(
+      params.get(OPERATIONS_PARAM.scope),
+      OPERATION_SCOPES,
+      DEFAULT_OPERATION_SCOPE,
+    ),
+  write: (scope) =>
+    choiceUpdate(scope, DEFAULT_OPERATION_SCOPE, OPERATIONS_PARAM.scope),
+};
+const FAILURES_CODEC = flagParam(OPERATIONS_PARAM.failures);
+
 const COLUMNS = 7;
 // Optional columns appear by the width of the table's card, most useful
 // first; a phone's card shows the target and the start again.
@@ -95,9 +125,13 @@ const COL_STARTED_BY = "hidden @5xl:table-cell";
 const SKELETON_ROWS = [0, 1, 2, 3];
 
 export default function OperationsPage() {
-  const [scope, setScope] = useState<OpScope>("mine");
+  const { user } = useAuth();
+  const platform = isPlatformAdmin(user?.roles ?? []);
+  const [asked, setScope] = useUrlState(SCOPE_CODEC, DEFAULT_OPERATION_SCOPE);
+  // A platform admin's link opened by anyone else lists what they may see.
+  const scope = asked === "all" && !platform ? "tenant" : asked;
   const [includeDismissed, setIncludeDismissed] = useState(false);
-  const [failuresOnly, setFailuresOnly] = useState(false);
+  const [failuresOnly, setFailuresOnly] = useUrlState(FAILURES_CODEC, false);
   const [live, setLive] = useState(true);
   const [search, setSearch] = useTableQuery(PAGE_TABLE);
   // The open record is in the URL, so an open record's address links to it.
@@ -219,7 +253,7 @@ export default function OperationsPage() {
             >
               <Segmented
                 label="Whose"
-                options={SCOPES}
+                options={platform ? PLATFORM_SCOPES : SCOPES}
                 value={scope}
                 onChange={setScope}
               />
@@ -377,6 +411,8 @@ function OperationRow({
   const progress = operationProgress(op);
   const elapsed = operationElapsedMs(op, new Date());
   const outcome = outcomeLine(op);
+  // Named only on another tenant's, in the list that mixes them.
+  const tenantId = operationTenant(op);
   const failure = operationError(op);
   const active = isActive(status);
   const [cancelErr, setCancelErr] = useState<string | null>(null);
@@ -414,6 +450,14 @@ function OperationRow({
               >
                 {operationId(op)}
               </span>
+              {tenantId ? (
+                <>
+                  <span aria-hidden>·</span>
+                  <span>
+                    in <TenantName tenantId={tenantId} />
+                  </span>
+                </>
+              ) : null}
               {op.dismissedAt ? (
                 <>
                   <span aria-hidden>·</span>

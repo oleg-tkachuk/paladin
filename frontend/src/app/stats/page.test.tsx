@@ -8,6 +8,9 @@ const h = vi.hoisted(() => ({
   getPlatformStats: vi.fn(),
   listPlatformStatsTenants: vi.fn(),
 }));
+vi.mock("@/context/AuthContext", () => ({
+  useAuth: () => ({ user: null }),
+}));
 vi.mock("@/lib/connect/client", () => ({
   adminSystemClient: {
     getPlatformStats: h.getPlatformStats,
@@ -154,7 +157,9 @@ describe("StatsPage", () => {
     expect(screen.getByText("Acme Production")).toBeInTheDocument();
 
     // Rollup row totals the fleet.
-    expect(screen.getByText("All tenants")).toBeInTheDocument();
+    expect(
+      screen.getByRole("cell", { name: "All tenants" }),
+    ).toBeInTheDocument();
   });
 
   // ADR-0032: every bucket has an owner, so "tenant-owned" no longer tells
@@ -197,7 +202,7 @@ describe("StatsPage", () => {
     );
     // The inventory half still renders — a dead worker must not blank the page.
     expect(screen.getByText("1 in trash")).toBeInTheDocument();
-    expect(screen.queryByText("All tenants")).not.toBeInTheDocument();
+    expect(screen.queryByRole("cell", { name: "All tenants" })).toBeNull();
   });
 
   it("renders the RLS'd censuses: quotas, capabilities, tokens, events", async () => {

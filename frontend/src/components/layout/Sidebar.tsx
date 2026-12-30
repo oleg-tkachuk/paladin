@@ -163,6 +163,21 @@ const navigationGroups: Array<{
     ],
   },
   {
+    // Where an operator goes when something is wrong: right under the
+    // dashboard, which links into all three, rather than below the fold.
+    title: "Monitoring",
+    items: [
+      { name: "Health Status", path: SECTION.health, icon: CheckCircleIcon },
+      // Batch work as it runs — the drawer's list, with room for detail.
+      { name: "Operations", path: SECTION.operations, icon: QueueListIcon },
+      {
+        name: "Audit Logs",
+        path: SECTION.audit,
+        icon: ClipboardDocumentListIcon,
+      },
+    ],
+  },
+  {
     // Management — collapsed to a single "Resources" entry per Phase 4
     // of the URL refactor. /tenants is the gateway; drilldown into
     // Buckets / Collections / Quotas / Capabilities / Budget / Audit /
@@ -265,20 +280,10 @@ const navigationGroups: Array<{
     title: "System",
     items: [
       // Platform Statistics — cross-tenant census (tenants / backends /
-      // buckets / collections / users + objects by state). Sits above
-      // Health because "what do we hold" is the question operators open
-      // the System group for; Health answers "is it up".
+      // buckets / collections / users + objects by state).
       { name: "Platform Stats", path: "/stats", icon: ChartBarSquareIcon },
       // Billing spans every tenant: a platform page, not the session tenant's.
       { name: "Billing", path: "/billing", icon: CurrencyDollarIcon },
-      { name: "Audit Logs", path: "/audit", icon: ClipboardDocumentListIcon },
-      // Batch work as it runs — the drawer's list, with room for detail.
-      { name: "Operations", path: SECTION.operations, icon: QueueListIcon },
-      {
-        name: "Health Status",
-        path: "/health",
-        icon: CheckCircleIcon,
-      },
       // The platform's configuration, not the user's: a page of the admin
       // plane like the rest of System.
       { name: "Configuration", path: SECTION.config, icon: Cog6ToothIcon },
@@ -327,6 +332,8 @@ export function visibleNavigationGroups(roles: readonly string[] | null) {
 interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
+  /** The button that opens the phone's drawer, which takes focus back. */
+  menuButton?: React.RefObject<HTMLButtonElement | null>;
 }
 
 // Read once, as the sidebar mounts: AuthGate holds the shell back until the
@@ -376,7 +383,7 @@ function writeGroupChoices(choices: GroupChoices) {
  * The same `<SidebarBody>` renders in both modes; the Sheet wrapper just
  * gives us the mobile slide-in & overlay for free.
  */
-export function Sidebar({ isOpen, onClose }: SidebarProps) {
+export function Sidebar({ isOpen, onClose, menuButton }: SidebarProps) {
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const toggleCollapsed = () => {
     setCollapsed(!collapsed);
@@ -406,6 +413,12 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
       <Sheet open={isOpen} onOpenChange={(o) => !o && onClose()}>
         <SheetContent
           side="left"
+          // The drawer has no trigger of its own to return to: its button is
+          // in the top bar, and focus went to the top of the page.
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            menuButton?.current?.focus();
+          }}
           className="w-72 p-0 border-r border-sidebar-border bg-sidebar text-sidebar-foreground"
         >
           <SheetTitle className="sr-only">Navigation</SheetTitle>
@@ -536,7 +549,7 @@ function SidebarBody({
         is left and overflow scrolling kicks in.
       */}
       <ScrollArea className="min-h-0 flex-1 paladin-scroll">
-        <nav className="px-3 py-4">
+        <nav aria-label="Main" className="px-3 py-4">
           {!collapsed && (
             <SidebarResourceLinks
               onNavigate={onNavigate}

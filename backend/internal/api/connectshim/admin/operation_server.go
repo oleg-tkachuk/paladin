@@ -51,6 +51,7 @@ func (s *OperationServer) ListOperations(ctx context.Context, req *pb.ListOperat
 		Mine:             m.GetMine(),
 		IncludeDismissed: m.GetIncludeDismissed(),
 		Facets:           convx.OperationFacetsFromProto(m.GetFacets()),
+		AllTenants:       m.GetAllTenants(),
 	}
 	if id := m.GetTenantId(); id != "" {
 		tenant, err := uuid.Parse(id)

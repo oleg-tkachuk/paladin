@@ -31,7 +31,7 @@ func (q *Queries) CancelOperation(ctx context.Context, iD pgtype.UUID, tenantID 
 const countOperationsByState = `-- name: CountOperationsByState :many
 SELECT state::text AS value, count(*)::bigint AS count
 FROM operations
-WHERE tenant_id = $1
+WHERE ($1::uuid IS NULL OR tenant_id = $1::uuid)
   AND ($2::text IS NULL OR initiator_subject = $2::text)
   AND (NOT $3::boolean OR dismissed_at IS NULL)
   AND ($4::text[] IS NULL OR type = ANY($4::text[]))
@@ -116,7 +116,7 @@ func (q *Queries) CountOperationsByState(ctx context.Context, tenantID pgtype.UU
 const countOperationsByType = `-- name: CountOperationsByType :many
 SELECT type AS value, count(*)::bigint AS count
 FROM operations
-WHERE tenant_id = $1
+WHERE ($1::uuid IS NULL OR tenant_id = $1::uuid)
   AND ($2::text IS NULL OR initiator_subject = $2::text)
   AND (NOT $3::boolean OR dismissed_at IS NULL)
   AND ($4::text[] IS NULL OR type = ANY($4::text[]))
@@ -272,7 +272,7 @@ func (q *Queries) GetOperation(ctx context.Context, iD pgtype.UUID, tenantID pgt
 const listOperations = `-- name: ListOperations :many
 SELECT operations.id, operations.tenant_id, operations.type, operations.state, operations.metadata, operations.response, operations.error_code, operations.error_message, operations.created_at, operations.updated_at, operations.done_at, operations.progress, operations.initiator_subject, operations.dismissed_at, operations.failed_count
 FROM operations
-WHERE tenant_id = $1
+WHERE ($1::uuid IS NULL OR tenant_id = $1::uuid)
   AND ($2::operation_state IS NULL OR state = $2::operation_state)
   AND ($3::uuid IS NULL OR id > $3::uuid)
   -- Pushdown hints from the caller's CEL filter (cel.ExtractPushdown).
@@ -353,6 +353,8 @@ type ListOperationsRow struct {
 }
 
 // Oldest first. The cursor compares `>`, so paging walks forward in time.
+// A NULL tenant_id lists every tenant's, which row-level security admits only
+// to a cross-tenant read (auth.WithCrossTenantRead).
 func (q *Queries) ListOperations(ctx context.Context, arg ListOperationsParams) ([]ListOperationsRow, error) {
 	rows, err := q.db.Query(ctx, listOperations,
 		arg.TenantID,
@@ -415,7 +417,7 @@ func (q *Queries) ListOperations(ctx context.Context, arg ListOperationsParams) 
 const listOperationsDesc = `-- name: ListOperationsDesc :many
 SELECT operations.id, operations.tenant_id, operations.type, operations.state, operations.metadata, operations.response, operations.error_code, operations.error_message, operations.created_at, operations.updated_at, operations.done_at, operations.progress, operations.initiator_subject, operations.dismissed_at, operations.failed_count
 FROM operations
-WHERE tenant_id = $1
+WHERE ($1::uuid IS NULL OR tenant_id = $1::uuid)
   AND ($2::operation_state IS NULL OR state = $2::operation_state)
   AND ($3::uuid IS NULL OR id < $3::uuid)
   -- One user's own operations (087); NULL lists everyone's in the tenant.

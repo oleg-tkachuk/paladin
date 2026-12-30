@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 	"math"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 	"uuid"
+
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 
 	"connectrpc.com/connect/v2"
 	"google.golang.org/genproto/googleapis/type/money"
@@ -48,6 +50,10 @@ type fakeUsageStore struct {
 	listOut  []meter.TenantBudget
 	listNext string
 	listErr  error
+	// pageBudgets answers ListTenantBudgets with listOut a page at a time, by
+	// the request's limit and cursor, and listReads counts the reads.
+	pageBudgets bool
+	listReads   int
 	// setErr, when set, is what SetTenantBudget answers.
 	setErr error
 }
@@ -113,6 +119,16 @@ func (f *fakeUsageStore) ListTenantBudgets(_ context.Context, req meter.ListTena
 	f.lastList = req
 	if f.listErr != nil {
 		return limes.Page[meter.TenantBudget]{}, f.listErr
+	}
+	f.listReads++
+	if f.pageBudgets {
+		from, _ := strconv.Atoi(req.Cursor)
+		to := min(from+limes.PageLimit(req.Limit), len(f.listOut))
+		page := limes.Page[meter.TenantBudget]{Items: f.listOut[from:to]}
+		if to < len(f.listOut) {
+			page.Next = strconv.Itoa(to)
+		}
+		return page, nil
 	}
 	return limes.Page[meter.TenantBudget]{Items: f.listOut, Next: f.listNext}, nil
 }
@@ -541,10 +557,9 @@ func TestTenantBudgetServer_Summarize_JoinsTenantNames(t *testing.T) {
 }
 
 // exclude_inactive drops the rows of tenants in the trash and of tenants
-// that no longer exist, and keeps the store's cursor.
+// that no longer exist.
 func TestTenantBudgetServer_Summarize_ExcludesInactiveTenants(t *testing.T) {
 	f := newSummaryFixture()
-	f.store.listNext = "next-page"
 	resp, err := NewTenantBudgetServer(f.store, f.names, budgetPolicy()).SummarizeTenantBudgets(asPlatformAdmin(context.Background()), &pb.SummarizeTenantBudgetsRequest{
 		ExcludeInactive: true,
 	})
@@ -558,8 +573,77 @@ func TestTenantBudgetServer_Summarize_ExcludesInactiveTenants(t *testing.T) {
 	if len(kept) != 2 || !kept[f.bounded.String()] || !kept[f.unlimited.String()] {
 		t.Errorf("kept %v; want only the bounded and unlimited tenants", kept)
 	}
-	if resp.GetPage().GetNextPageToken() != f.store.listNext {
-		t.Errorf("next_page_token = %q, want the store's cursor", resp.GetPage().GetNextPageToken())
+	if next := resp.GetPage().GetNextPageToken(); next != "" {
+		t.Errorf("next_page_token = %q on the last page", next)
+	}
+}
+
+// trashedThenBounded is a store holding trashed budgets of tenants in the
+// trash, then bounded ones of tenants that are not.
+func trashedThenBounded(trashed, bounded int) (*fakeUsageStore, *fakeNames) {
+	store := &fakeUsageStore{pageBudgets: true}
+	names := &fakeNames{names: map[uuid.UUID]tenanth.Name{}}
+	for i := range trashed + bounded {
+		id := uuid.New()
+		store.listOut = append(store.listOut, meter.TenantBudget{
+			TenantID: id, Ceiling: limes.BudgetCeiling{Max: boundedCeilingUnits, UnitCode: fakePlatformUnit},
+		})
+		names.names[id] = tenanth.Name{Slug: strconv.Itoa(i), Deleted: i < trashed}
+	}
+	return store, names
+}
+
+// Tenants in the trash took the places of the ones over budget: a page of
+// five holding five of them came back empty, and read as "nobody is near a
+// budget". The page reads on until it is full, and its token goes on from
+// the row after its last.
+func TestTenantBudgetServer_Summarize_FillsThePagePastTheTrash(t *testing.T) {
+	const pageSize, trashed, bounded = 5, 7, 6
+	store, names := trashedThenBounded(trashed, bounded)
+	srv := NewTenantBudgetServer(store, names, budgetPolicy())
+	var token string
+	var slugs []string
+	for _, wantRows := range []int{pageSize, bounded - pageSize} {
+		resp, err := srv.SummarizeTenantBudgets(asPlatformAdmin(context.Background()), &pb.SummarizeTenantBudgetsRequest{
+			ExcludeInactive: true, Page: &commonv1.PageRequest{PageSize: pageSize, PageToken: token},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(resp.GetSummaries()) != wantRows {
+			t.Errorf("page holds %d rows, want %d", len(resp.GetSummaries()), wantRows)
+		}
+		for _, s := range resp.GetSummaries() {
+			slugs = append(slugs, s.GetSlug())
+		}
+		token = resp.GetPage().GetNextPageToken()
+	}
+	if token != "" {
+		t.Errorf("next_page_token = %q after the last row", token)
+	}
+	for i, slug := range slugs {
+		if want := strconv.Itoa(trashed + i); slug != want {
+			t.Errorf("row %d is %s, want %s: none skipped, none twice", i, slug, want)
+		}
+	}
+}
+
+// A trash that outlasts the reads one request makes answers what it has and
+// the token to go on from, never an end that is not one.
+func TestTenantBudgetServer_Summarize_StopsReadingPastTheTrash(t *testing.T) {
+	store, names := trashedThenBounded(maxSummaryReads+1, 1)
+	resp, err := NewTenantBudgetServer(store, names, budgetPolicy()).SummarizeTenantBudgets(
+		asPlatformAdmin(context.Background()), &pb.SummarizeTenantBudgetsRequest{
+			ExcludeInactive: true, Page: &commonv1.PageRequest{PageSize: 1},
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if store.listReads != maxSummaryReads || len(resp.GetSummaries()) != 0 {
+		t.Errorf("read %d times for %d rows, want %d and none", store.listReads, len(resp.GetSummaries()), maxSummaryReads)
+	}
+	if got, want := resp.GetPage().GetNextPageToken(), strconv.Itoa(maxSummaryReads); got != want {
+		t.Errorf("next_page_token = %q, want %q", got, want)
 	}
 }
 

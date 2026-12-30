@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { render, screen, within } from "@/test/utils";
 
+vi.mock("@/context/AuthContext", () => ({
+  useAuth: () => ({ user: null }),
+}));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/health",
   useSearchParams: () => new URLSearchParams(),
@@ -514,7 +517,7 @@ describe("HealthPage status bar", () => {
     render(<HealthPage />);
     expect(
       await screen.findByRole("img", {
-        name: "1 unhealthy · 1 disabled · 1 healthy",
+        name: "1 unhealthy · 1 healthy · 1 disabled",
       }),
     ).toBeInTheDocument();
   });

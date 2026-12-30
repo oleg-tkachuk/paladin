@@ -521,6 +521,21 @@ describe("BackgroundOpsDrawer trigger", () => {
     expect(button).not.toHaveClass("text-destructive");
   });
 
+  // An unread list was announced as "nothing running".
+  it.each([
+    ["loading", undefined, "Background operations: checking"],
+    ["unavailable", "no route", "Background operations: unavailable, no route"],
+  ] as const)(
+    "says it is %s rather than idle",
+    async (status, reason, name) => {
+      h.shell.status = status;
+      h.shell.reason = reason;
+      h.shell.data = null;
+      render(<BackgroundOpsDrawer />);
+      expect(await trigger()).toHaveAccessibleName(name);
+    },
+  );
+
   it("turns red once a failure is all there is", async () => {
     shellOps([failedOp]);
     render(<BackgroundOpsDrawer />);

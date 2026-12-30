@@ -2,6 +2,9 @@
 // and which pages count. Pure, so the shell and its tests agree.
 import { crumbs, type SegmentNames } from "@/components/layout/crumbs";
 
+import { isUuid } from "@/lib/resources/tenant-resolve";
+import { shortTenantId } from "@/lib/tenant/sessionTenantLabel";
+
 import { ResourceLinksSchema, type ResourceLink } from "./keys";
 
 /** How many recently opened resources are kept. */
@@ -65,6 +68,26 @@ export function sameLinks(
     a.length === b.length &&
     a.every((l, i) => l.href === b[i].href && l.label === b[i].label)
   );
+}
+
+/**
+ * What tells a link from another with the same name and kind: the tenant or
+ * the backend it is under. "" when the name is enough on its own.
+ */
+export function linkQualifier(
+  link: ResourceLink,
+  listed: readonly ResourceLink[],
+): string {
+  const twin = listed.some(
+    (l) =>
+      l.href !== link.href && l.label === link.label && l.kind === link.kind,
+  );
+  if (!twin) return "";
+  const parent = crumbs(link.href, {})
+    .filter((c) => c.mono)
+    .at(-2)?.label;
+  if (!parent) return "";
+  return isUuid(parent) ? shortTenantId(parent) : parent;
 }
 
 /** Where a link to a resource is listed. */

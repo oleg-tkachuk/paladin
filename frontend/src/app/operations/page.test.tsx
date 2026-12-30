@@ -12,6 +12,7 @@ import {
 } from "@/test/utils";
 import { SAVED_FACETS_LABEL } from "@/components/ui/TableToolbar";
 import { EXPORT_CSV_LABEL } from "@/components/ui/ExportCsvButton";
+import { ROLES } from "@/constants/roles";
 import { TABLE_IDS } from "@/lib/preferences/tableIds";
 import { OperationSchema } from "@/gen/paladin/admin/v1/operation_service_pb";
 import { OperationState } from "@/gen/paladin/common/v1/operation_pb";
@@ -19,6 +20,7 @@ import type { UseOperationsArgs } from "@/hooks/useOperations";
 import { OP_BATCH_COPY, OP_FACET_STATE, OP_FACET_TYPE } from "@/lib/operations";
 
 const h = vi.hoisted(() => ({
+  roles: [] as string[],
   args: [] as unknown[],
   operations: [] as unknown[],
   facetCounts: [] as unknown[],
@@ -38,6 +40,12 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/operations",
   useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn() }),
+}));
+vi.mock("@/context/AuthContext", () => ({
+  useAuth: () => ({ user: { roles: h.roles } }),
+}));
+vi.mock("@/components/features/TenantName", () => ({
+  TenantName: ({ tenantId }: { tenantId: string }) => tenantId,
 }));
 vi.mock("@/hooks/useOperations", () => ({
   OPERATIONS_POLL_MS: 2_000,
@@ -88,6 +96,8 @@ const finished = create(OperationSchema, {
 const lastArgs = () => h.args.at(-1) as UseOperationsArgs;
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/operations");
+  h.roles = [];
   h.args = [];
   h.operations = [running, finished];
   h.facetCounts = [
@@ -159,6 +169,40 @@ describe("OperationsPage", () => {
     expect(lastArgs().scope).toBe("tenant");
     await userEvent.click(screen.getByRole("button", { name: "Live" }));
     expect(lastArgs().live).toBe(false);
+  });
+
+  // A failure on the dashboard links here: the page has to open on that
+  // view, not on the reader's own operations.
+  it("opens on the view its address names, and keeps it there", async () => {
+    h.roles = [ROLES.platformAdmin];
+    window.history.replaceState(
+      null,
+      "",
+      "/operations?scope=all&failures=true",
+    );
+    render(<OperationsPage />);
+    expect(lastArgs()).toMatchObject({ scope: "all", failuresOnly: true });
+    await userEvent.click(screen.getByRole("button", { name: "Tenant" }));
+    expect(window.location.search).toBe("?scope=tenant&failures=true");
+  });
+
+  it("lists every tenant's for a platform admin alone", () => {
+    window.history.replaceState(null, "", "/operations?scope=all");
+    render(<OperationsPage />);
+    expect(lastArgs().scope).toBe("tenant");
+    expect(screen.queryByRole("button", { name: "All tenants" })).toBeNull();
+  });
+
+  it("names the tenant on another tenant's operation", () => {
+    h.operations = [
+      create(OperationSchema, {
+        name: "tenants/t-9/operations/x-1",
+        type: "BatchCopy",
+        state: OperationState.FAILED,
+      }),
+    ];
+    render(<OperationsPage />);
+    expect(screen.getByText(/^in t-9$/)).toBeInTheDocument();
   });
 
   it("clears finished work from the user's own list", async () => {

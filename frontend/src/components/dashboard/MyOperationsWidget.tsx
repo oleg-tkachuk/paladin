@@ -1,80 +1,83 @@
 "use client";
 
-// The signed-in user's own latest operations, as the shell already polls
-// them (ShellContext) — no request of its own.
-import Link from "next/link";
+// The signed-in user's own operations that run or failed, as the shell
+// already polls them (ShellContext) — no request of its own. A finished one
+// needs nobody, so it does not keep the card open.
 import { QueueListIcon } from "@heroicons/react/24/outline";
 
+import { RelativeTime } from "@/components/RelativeTime";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
-import { Skeleton } from "@/components/ui/Skeleton";
 import { useShell } from "@/context/ShellContext";
-import { useQuiet, type QuietCard } from "@/components/dashboard/quiet";
-import { SECTION } from "@/lib/navigation/sections";
+import { CheckState } from "@/lib/dashboard/checks";
+import { operationsHref } from "@/lib/navigation/hrefs";
 import {
+  hasFailures,
+  isActive,
   OP_STATUS_BADGE,
   operationLabel,
   operationStatus,
 } from "@/lib/operations";
 
+import { useCheck } from "./board";
+import { BoardCard, BoardRow } from "./BoardCard";
+import { ReadError } from "./ReadError";
+
 /** How many of the user's operations the card lists. */
 export const MY_OPERATIONS_SHOWN = 5;
 
-const MY_OPERATIONS_CARD: QuietCard = {
-  id: "myOperations",
-  label: "Nothing of yours running",
-  href: SECTION.operations,
-};
+const MINE = operationsHref({ scope: "mine" });
 
 export function MyOperationsWidget() {
-  const { operations } = useShell();
-  const ops = (operations.data ?? []).slice(0, MY_OPERATIONS_SHOWN);
-  const quiet =
-    operations.status !== "loading" &&
-    operations.status !== "unavailable" &&
-    ops.length === 0;
-  if (useQuiet(MY_OPERATIONS_CARD, quiet)) return null;
+  const { operations, lastUpdated, refresh } = useShell();
+  const ops = (operations.data ?? []).filter((op) => {
+    const status = operationStatus(op);
+    return isActive(status) || hasFailures(status);
+  });
+  const running = ops.filter((op) => isActive(operationStatus(op))).length;
+  const unreadable = operations.status === "unavailable";
+  useCheck({
+    id: "myOperations",
+    // Never "needs attention": a failure of the user's own is already among
+    // the failed operations, and would count twice.
+    state: unreadable
+      ? CheckState.Unreadable
+      : operations.status === "loading"
+        ? CheckState.Pending
+        : CheckState.Quiet,
+    label:
+      running > 0 ? `${running} of yours running` : "Nothing of yours running",
+    href: MINE,
+    updatedAt: lastUpdated?.getTime() ?? 0,
+  });
+  if (!unreadable && ops.length === 0) return null;
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm" icon={QueueListIcon}>
-          My operations
-          <Link
-            href={SECTION.operations}
-            className="ml-auto text-xs font-normal text-muted-foreground hover:text-foreground"
-          >
-            All operations
-          </Link>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="pt-0">
-        {operations.status === "loading" ? (
-          <Skeleton className="h-12 w-full" />
-        ) : operations.status === "unavailable" ? (
-          <p className="py-4 text-center text-sm text-muted-foreground">
-            Operations unavailable
-            {operations.reason ? `: ${operations.reason}` : "."}
-          </p>
-        ) : ops.length === 0 ? (
-          <p className="py-4 text-center text-sm text-muted-foreground">
-            Nothing you started is running or recent.
-          </p>
-        ) : (
-          <ul className="space-y-1.5">
-            {ops.map((op) => {
-              const badge = OP_STATUS_BADGE[operationStatus(op)];
-              return (
-                <li key={op.name} className="flex items-center gap-2 text-xs">
-                  <span className="min-w-0 flex-1 truncate">
-                    {operationLabel(op)}
-                  </span>
-                  <Badge variant={badge.variant}>{badge.label}</Badge>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </CardContent>
-    </Card>
+    <BoardCard
+      title="My operations"
+      icon={QueueListIcon}
+      link={{ href: MINE, label: "Open my operations" }}
+    >
+      {unreadable ? (
+        <ReadError
+          what="Your operations"
+          error={new Error(operations.reason ?? "no reason given")}
+          onRetry={() => void refresh()}
+        />
+      ) : (
+        <ul className="-mx-2">
+          {ops.slice(0, MY_OPERATIONS_SHOWN).map((op) => {
+            const badge = OP_STATUS_BADGE[operationStatus(op)];
+            return (
+              <BoardRow
+                key={op.name}
+                href={operationsHref({ scope: "mine", name: op.name })}
+                title={operationLabel(op)}
+                aside={<RelativeTime ts={op.createdAt} />}
+                trailing={<Badge variant={badge.variant}>{badge.label}</Badge>}
+              />
+            );
+          })}
+        </ul>
+      )}
+    </BoardCard>
   );
 }

@@ -4,9 +4,10 @@
 // utilisation crossed the alert threshold (TenantBudgetService.SummarizeTenantBudgets).
 // Pure, so every page that tells a tenant's limits reads them one way.
 
+import type { Money } from "@/gen/google/type/money_pb";
 import type { TenantBudget } from "@/gen/paladin/admin/v1/tenant_budget_service_pb";
 import { budgetLimit } from "@/lib/format/budgetCeiling";
-import { moneyToNanos } from "@/lib/format/money";
+import { moneyFromNanos, moneyToNanos, unitOf } from "@/lib/format/money";
 import { StatusTone } from "@/lib/ui/status";
 
 /**
@@ -52,10 +53,26 @@ const LIMIT_STATE = {
  * past the cap from one at it, and a float is not compared. A cap of zero
  * allows no spend, so it is reached at once; an unlimited budget never is.
  */
-function budgetOver(budget: TenantBudget | undefined): boolean {
+export function budgetOver(budget: TenantBudget | undefined): boolean {
   const cap = budgetLimit(budget?.budgetCeiling);
   if (!cap) return false;
   return moneyToNanos(budget?.spent) >= moneyToNanos(cap);
+}
+
+/** How far the spend is past its cap, or null at the cap or under it. */
+export function budgetExcess(budget: TenantBudget | undefined): Money | null {
+  const cap = budgetLimit(budget?.budgetCeiling);
+  if (!cap) return null;
+  const over = moneyToNanos(budget?.spent) - moneyToNanos(cap);
+  return over > 0n ? moneyFromNanos(over, unitOf(cap)) : null;
+}
+
+/**
+ * A budget's use as its percentage is shown: rounded down, so 99.6 % spent
+ * never reads "100%" while there is budget left.
+ */
+export function budgetPercent(utilisationPct: number): string {
+  return `${Math.floor(utilisationPct)}%`;
 }
 
 /**

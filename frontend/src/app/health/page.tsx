@@ -25,7 +25,7 @@ import { FOCUS_RING, STICKY_BELOW_TOPBAR_FROM_LG } from "@/lib/ui/states";
 import { textParam, useUrlState } from "@/hooks/useUrlState";
 import { STATUS_TONE, StatusTone } from "@/lib/ui/status";
 import { StatusDot, StatusLabel } from "@/components/ui/StatusIcon";
-import { StatusBar, type StatusSegment } from "@/components/ui/StatusBar";
+import { StatusBar } from "@/components/ui/StatusBar";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/badge";
@@ -34,7 +34,10 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { FactTable } from "@/components/ui/FactTable";
 import { formatTime } from "@/lib/format/locale";
 import {
+  componentSegments,
   countByStatus,
+  HEALTH_LABEL,
+  HEALTH_TONE,
   needsAttention,
   splitDatabase,
   type Component,
@@ -46,7 +49,7 @@ import {
   detailMatrix,
   roleMatrix,
   selectedCard,
-  type RoleStatus,
+  rollupOf,
   type Snapshot,
 } from "@/lib/health";
 
@@ -87,61 +90,36 @@ const META: Record<
   }
 > = {
   healthy: {
-    label: "Healthy",
+    label: HEALTH_LABEL.healthy,
     icon: CheckCircleIcon,
-    status: StatusTone.Success,
+    status: HEALTH_TONE.healthy,
     tone: IconTone.Success,
   },
   degraded: {
-    label: "Degraded",
+    label: HEALTH_LABEL.degraded,
     icon: ExclamationTriangleIcon,
-    status: StatusTone.Warning,
+    status: HEALTH_TONE.degraded,
     tone: IconTone.Warning,
   },
   unhealthy: {
-    label: "Unhealthy",
+    label: HEALTH_LABEL.unhealthy,
     icon: XCircleIcon,
-    status: StatusTone.Danger,
+    status: HEALTH_TONE.unhealthy,
     tone: IconTone.Danger,
   },
   disabled: {
-    label: "Disabled",
+    label: HEALTH_LABEL.disabled,
     icon: MinusCircleIcon,
-    status: StatusTone.Suspended,
+    status: HEALTH_TONE.disabled,
     tone: IconTone.Neutral,
   },
   unknown: {
-    label: "Unknown",
+    label: HEALTH_LABEL.unknown,
     icon: ShieldCheckIcon,
-    status: StatusTone.Unknown,
+    status: HEALTH_TONE.unknown,
     tone: IconTone.Neutral,
   },
 };
-
-// rollupOf collapses a list of statuses with the same asymmetric rule
-// the backend applies on /readyz: any *critical* unhealthy → unhealthy;
-// any non-critical unhealthy or any degraded → degraded; else healthy.
-function rollupOf(snaps: Snapshot[]): StateKey {
-  if (snaps.length === 0) return "unknown";
-  let worst: RoleStatus = "healthy";
-  for (const s of snaps) {
-    if (s.status === "unhealthy") return "unhealthy";
-    if (s.status === "degraded") worst = "degraded";
-  }
-  return worst;
-}
-
-/**
- * How a set of components or roles splits by state, for a StatusBar: the
- * states in META's order, each in its tone.
- */
-function segmentsOf(states: readonly StateKey[]): StatusSegment[] {
-  return (Object.keys(META) as StateKey[]).map((k) => ({
-    tone: META[k].status,
-    label: META[k].label.toLowerCase(),
-    count: states.filter((s) => s === k).length,
-  }));
-}
 
 function StatusPill({ status }: { status: StateKey }) {
   const m = META[status];
@@ -593,7 +571,7 @@ function AttentionCard({
 // ─── Page ───────────────────────────────────────────────────────────────────
 
 export default function HealthPage() {
-  const { stats } = useStats(); // version info from api role's GetVersion
+  const { version } = useStats(); // version info from api role's GetVersion
   const { data, loading, syncedAt: lastSync, refresh } = usePlatformHealth();
 
   // Auto-refresh every HEALTH_POLL_MS — short enough that a degrading dep
@@ -640,10 +618,8 @@ export default function HealthPage() {
   const selected = selectedCard(cards, requested, findings);
   const panel = cards.find((s) => s.role === selected);
 
-  const backendVersion = stats?.version?.version || "—";
-  const backendCommit = stats?.version?.commit
-    ? stats.version.commit.slice(0, 10)
-    : "—";
+  const backendVersion = version?.version || "—";
+  const backendCommit = version?.commit ? version.commit.slice(0, 10) : "—";
   // UI bundle's own version + commit, baked at build time via the
   // NEXT_PUBLIC_UI_* env vars next.config.ts plumbs in. Operators
   // care about both halves on /health: a stale browser tab against
@@ -706,9 +682,7 @@ export default function HealthPage() {
           {/* How the components split by state, after Argo CD's status
               bar: a fault among many shows before the rollup turns. */}
           <StatusBar
-            segments={segmentsOf(
-              cards.flatMap((s) => s.components.map((c) => c.status)),
-            )}
+            segments={componentSegments(cards.flatMap((s) => s.components))}
             className="w-64 max-w-full"
           />
           <Separator orientation="vertical" className="h-8" />

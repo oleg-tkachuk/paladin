@@ -37,9 +37,11 @@ WHERE id = $1
 
 -- name: ListOperations :many
 -- Oldest first. The cursor compares `>`, so paging walks forward in time.
+-- A NULL tenant_id lists every tenant's, which row-level security admits only
+-- to a cross-tenant read (auth.WithCrossTenantRead).
 SELECT sqlc.embed(operations)
 FROM operations
-WHERE tenant_id = $1
+WHERE (sqlc.narg('tenant_id')::uuid IS NULL OR tenant_id = sqlc.narg('tenant_id')::uuid)
   AND (sqlc.narg('state')::operation_state IS NULL OR state = sqlc.narg('state')::operation_state)
   AND (sqlc.narg('after_id')::uuid IS NULL OR id > sqlc.narg('after_id')::uuid)
   -- Pushdown hints from the caller's CEL filter (cel.ExtractPushdown).
@@ -96,7 +98,7 @@ LIMIT sqlc.arg('page_size');
 -- the caller asked for, and sqlc cannot parameterise either.
 SELECT sqlc.embed(operations)
 FROM operations
-WHERE tenant_id = $1
+WHERE (sqlc.narg('tenant_id')::uuid IS NULL OR tenant_id = sqlc.narg('tenant_id')::uuid)
   AND (sqlc.narg('state')::operation_state IS NULL OR state = sqlc.narg('state')::operation_state)
   AND (sqlc.narg('after_id')::uuid IS NULL OR id < sqlc.narg('after_id')::uuid)
   -- One user's own operations (087); NULL lists everyone's in the tenant.
@@ -260,7 +262,7 @@ SELECT EXISTS (
 -- facet's own choices, so each count says what choosing that state gives.
 SELECT state::text AS value, count(*)::bigint AS count
 FROM operations
-WHERE tenant_id = $1
+WHERE (sqlc.narg('tenant_id')::uuid IS NULL OR tenant_id = sqlc.narg('tenant_id')::uuid)
   AND (sqlc.narg('initiator_subject')::text IS NULL OR initiator_subject = sqlc.narg('initiator_subject')::text)
   AND (NOT sqlc.arg('hide_dismissed')::boolean OR dismissed_at IS NULL)
   AND (sqlc.narg('type_in')::text[] IS NULL OR type = ANY(sqlc.narg('type_in')::text[]))
@@ -297,7 +299,7 @@ GROUP BY state;
 -- As CountOperationsByState, by type.
 SELECT type AS value, count(*)::bigint AS count
 FROM operations
-WHERE tenant_id = $1
+WHERE (sqlc.narg('tenant_id')::uuid IS NULL OR tenant_id = sqlc.narg('tenant_id')::uuid)
   AND (sqlc.narg('initiator_subject')::text IS NULL OR initiator_subject = sqlc.narg('initiator_subject')::text)
   AND (NOT sqlc.arg('hide_dismissed')::boolean OR dismissed_at IS NULL)
   AND (sqlc.narg('type_in')::text[] IS NULL OR type = ANY(sqlc.narg('type_in')::text[]))

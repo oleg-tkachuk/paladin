@@ -1,178 +1,113 @@
 "use client";
 
+import { useMemo } from "react";
 import Link from "next/link";
-import {
-  CheckCircleIcon,
-  ExclamationTriangleIcon,
-  ShieldCheckIcon,
-  UserCircleIcon,
-  XCircleIcon,
-} from "@heroicons/react/24/outline";
+import { ExclamationTriangleIcon } from "@heroicons/react/24/outline";
 
-import { PageHeader } from "@/components/layout/PageHeader";
-import { DashboardWidgets } from "@/components/DashboardWidgets";
-import { DispatcherStatsCard } from "@/components/DispatcherStatsCard";
+import { ActivityCard } from "@/components/dashboard/ActivityCard";
+import { Board } from "@/components/dashboard/board";
+import { BoardActions } from "@/components/dashboard/BoardActions";
+import { BudgetCard } from "@/components/dashboard/BudgetCard";
+import { DeliveriesCard } from "@/components/dashboard/DeliveriesCard";
+import { FailedOperationsCard } from "@/components/dashboard/FailedOperationsCard";
 import { FirstRunChecklist } from "@/components/dashboard/FirstRunChecklist";
 import { MyOperationsWidget } from "@/components/dashboard/MyOperationsWidget";
 import { QuotaAlertsWidget } from "@/components/dashboard/QuotaAlertsWidget";
-import { QuietCards } from "@/components/dashboard/quiet";
-import { Card, CardContent } from "@/components/ui/Card";
-import { StatusBar } from "@/components/ui/StatusBar";
-import { useStats } from "@/context/StatsContext";
-import { useAuth } from "@/context/AuthContext";
-import { canUseAdminPlane } from "@/constants/roles";
+import { StatusLine } from "@/components/dashboard/StatusLine";
+import { TrashNotice } from "@/components/dashboard/TrashNotice";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { NoAdminRole } from "@/components/NoAdminRole";
 import {
-  type ComponentHealth,
-  componentSegments,
-  componentStatusLabel,
-} from "@/lib/connect/system";
-import { cn } from "@/lib/utils";
-import { formatCount } from "@/lib/format/locale";
-import { T } from "@/lib/ui/typography";
+  canManageTenantBudgets,
+  canUseAdminPlane,
+  isPlatformAdmin,
+} from "@/constants/roles";
+import { useAuth } from "@/context/AuthContext";
+import { useStats } from "@/context/StatsContext";
+import type { CheckId } from "@/lib/dashboard/checks";
+import { SECTION } from "@/lib/navigation/sections";
 import { isBuildSkew, uiBuildInfo } from "@/lib/ui/build-info";
 
 // /  — Dashboard.
 //
-// A status board, not a launcher. Navigation is the sidebar's job and
-// Cmd+K's; this page answers one question — "is anything wrong, and what
-// happened recently?" — with three attention widgets (recent activity,
-// failed operations, budget alerts), the event-dispatcher backlog, and a
-// slim footer strip, one line high, carrying the health rollup and the
-// signed-in identity. The release lives under the product name in the
-// sidebar (BuildVersion); the strip names the builds only when the console
-// and the backend were built from different commits.
+// A status board, not a launcher: is anything wrong, and what happened
+// lately? The status line answers the first from every check together; a
+// check with something to show, or that could not be read, has a card under
+// it, and the recent activity closes the page. Only the checks the user's
+// role may read are asked for, so a refusal is never shown as a fault.
 
 export default function DashboardPage() {
   const { user } = useAuth();
-  const { stats } = useStats();
-  // Until the user is known, render as an operator would see it: the widgets
-  // hold skeletons, which is right for both.
-  const adminPlane = !user || canUseAdminPlane(user.roles);
-  // UI build-info is bundle-time static — three baked-in env lookups.
-  const skew = isBuildSkew(stats?.version?.commit ?? "", uiBuildInfo().commit);
-
-  // ── Health rollup ──────────────────────────────────────────────────
-  const components: ComponentHealth[] = stats?.health?.components ?? [];
-  const rollupKey =
-    stats?.health?.status !== undefined
-      ? componentStatusLabel(stats.health.status).toUpperCase()
-      : "UNKNOWN";
-  const rollupMeta =
-    rollupKey === "OK" || rollupKey === "HEALTHY"
-      ? {
-          label: "Healthy",
-          color: "text-success",
-          Icon: CheckCircleIcon,
-        }
-      : rollupKey === "DEGRADED"
-        ? {
-            label: "Degraded",
-            color: "text-warning",
-            Icon: ExclamationTriangleIcon,
-          }
-        : rollupKey === "UNHEALTHY" ||
-            rollupKey === "ERROR" ||
-            rollupKey === "DOWN"
-          ? {
-              label: "Unhealthy",
-              color: "text-destructive",
-              Icon: XCircleIcon,
-            }
-          : {
-              label: "Unknown",
-              color: "text-muted-foreground",
-              Icon: ShieldCheckIcon,
-            };
-  const RollupIcon = rollupMeta.Icon;
-
-  return (
-    <div className="space-y-8">
+  // AuthGate holds the page back until the user is known.
+  const roles = useMemo(() => user?.roles ?? [], [user]);
+  return canUseAdminPlane(roles) ? (
+    <AdminDashboard roles={roles} />
+  ) : (
+    <div className="space-y-6">
       <PageHeader
         title="Dashboard"
-        description="System health, recent activity, and anything that needs attention."
+        description="Your account and what it can reach."
       />
-
-      {adminPlane ? (
-        <>
-          <FirstRunChecklist />
-
-          {/* ─── Attention widgets: recent activity, failed ops, budgets, my
-              operations, quotas. One with nothing to report is named on
-              the All clear line instead of taking a card. ─────────── */}
-          <QuietCards>
-            <DashboardWidgets />
-
-            <div className="grid gap-4 empty:hidden md:auto-cols-fr md:grid-flow-col">
-              <MyOperationsWidget />
-              <QuotaAlertsWidget />
-            </div>
-          </QuietCards>
-
-          {/* ─── Event-dispatcher backlog (SystemService.GetDispatcherStats) */}
-          <DispatcherStatsCard />
-        </>
-      ) : (
-        <NoAdminRole />
-      )}
-
-      {/* ─── Footer strip: health rollup · identity · build pair ────── */}
-      <Card className="py-0">
-        <CardContent className="flex flex-wrap items-center gap-x-5 gap-y-2 py-2.5">
-          <div className={cn(T.pill, "shrink-0", rollupMeta.color)}>
-            <RollupIcon className="size-4" />
-            <span>{rollupMeta.label}</span>
-            {components.length > 0 && (
-              <span className="font-normal text-muted-foreground">
-                · {formatCount(components.length)}{" "}
-                {components.length === 1 ? "component" : "components"}
-              </span>
-            )}
-          </div>
-          {/* How the components split by state: one failing among many
-              shows here before the rollup turns. It takes the room the
-              line has left. */}
-          <StatusBar
-            segments={componentSegments(components)}
-            className="min-w-48 flex-1"
-          />
-          <div className={cn(T.hint, "flex min-w-0 items-center gap-2")}>
-            <UserCircleIcon className="size-4 shrink-0" />
-            <span>
-              Signed in as{" "}
-              <span className="font-medium text-foreground">
-                {user?.displayName || user?.subject || "—"}
-              </span>
-              {user?.tenantId && (
-                <>
-                  {" · "}
-                  <Link
-                    href="/tenants"
-                    className={cn(
-                      T.code,
-                      "text-foreground hover:text-primary hover:underline",
-                    )}
-                  >
-                    {user.tenantId.slice(0, 8)}…{user.tenantId.slice(-4)}
-                  </Link>
-                </>
-              )}
-            </span>
-          </div>
-          {skew && (
-            <Link
-              href="/health"
-              className={cn(
-                T.hint,
-                "flex items-center gap-1.5 text-warning hover:underline",
-              )}
-            >
-              <ExclamationTriangleIcon className="size-4 shrink-0" />
-              The console and the backend were built from different commits
-            </Link>
-          )}
-        </CardContent>
-      </Card>
+      <NoAdminRole />
     </div>
+  );
+}
+
+function AdminDashboard({ roles }: { roles: readonly string[] }) {
+  const platform = isPlatformAdmin(roles);
+  // Every tenant's budget is the platform admin's to read; a tenant admin
+  // reads its own on the tenant's budget page.
+  const budgets = canManageTenantBudgets(roles);
+  const expected = useMemo<CheckId[]>(
+    () => [
+      "health",
+      "failedOperations",
+      "myOperations",
+      ...(budgets ? (["budgets"] as const) : []),
+      ...(platform ? (["quotas", "deliveries", "trash"] as const) : []),
+    ],
+    [platform, budgets],
+  );
+  return (
+    <Board expected={expected}>
+      <div className="space-y-6">
+        <PageHeader
+          title="Dashboard"
+          description="What needs attention, and what changed lately."
+          actions={<BoardActions />}
+        />
+        {platform && <FirstRunChecklist />}
+        <div className="space-y-4">
+          <StatusLine />
+          <BuildSkew />
+          {/* As many columns as fit at a readable width; a card alone takes
+              the row. */}
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))] items-start gap-4">
+            {platform && <TrashNotice />}
+            <FailedOperationsCard />
+            {platform && <DeliveriesCard />}
+            {budgets && <BudgetCard />}
+            {platform && <QuotaAlertsWidget />}
+            <MyOperationsWidget />
+            <ActivityCard />
+          </div>
+        </div>
+      </div>
+    </Board>
+  );
+}
+
+/** Said only when the console and the backend are different builds. */
+function BuildSkew() {
+  const { version } = useStats();
+  if (!isBuildSkew(version?.commit ?? "", uiBuildInfo().commit)) return null;
+  return (
+    <Link
+      href={SECTION.health}
+      className="flex min-h-6 items-center gap-1.5 text-sm text-warning hover:underline"
+    >
+      <ExclamationTriangleIcon aria-hidden className="size-4 shrink-0" />
+      The console and the backend were built from different commits
+    </Link>
   );
 }

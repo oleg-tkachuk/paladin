@@ -106,6 +106,14 @@ export function operationId(op: Pick<Operation, "name">): string {
     : op.name;
 }
 
+/**
+ * The tenant an operation belongs to, when its name says: another tenant's is
+ * named tenants/{t}/operations/{id}. Null for one of the caller's own tenant.
+ */
+export function operationTenant(op: Pick<Operation, "name">): string | null {
+  return /^tenants\/([^/]+)\/operations\//.exec(op.name)?.[1] ?? null;
+}
+
 export function operationLabel(op: Operation): string {
   const t = op.target;
   switch (op.type) {

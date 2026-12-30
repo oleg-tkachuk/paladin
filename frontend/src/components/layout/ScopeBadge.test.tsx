@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 
 const h = vi.hoisted(() => ({
   pathname: "/",
+  roles: [] as string[],
   tenant: null as null | {
     tenantId: string;
     slug: string;
@@ -10,21 +11,34 @@ const h = vi.hoisted(() => ({
   },
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => h.pathname }));
+vi.mock("@/context/AuthContext", () => ({
+  useAuth: () => ({ user: { roles: h.roles } }),
+}));
 vi.mock("@/app/tenants/[id]/tenant-context", () => ({
   useTenantOptional: () => h.tenant,
 }));
+
+import { ROLES } from "@/constants/roles";
 
 import { ScopeBadge } from "./ScopeBadge";
 
 describe("ScopeBadge", () => {
   beforeEach(() => {
     h.tenant = null;
+    h.roles = [ROLES.platformAdmin];
   });
 
-  it("says Platform on a platform page", () => {
+  it("says All tenants on a platform page", () => {
     h.pathname = "/storage-backends/primary/buckets/b1";
     render(<ScopeBadge />);
-    expect(screen.getByText("Platform")).toBeTruthy();
+    expect(screen.getByText("All tenants")).toBeTruthy();
+  });
+
+  it("does not claim every tenant to a tenant admin", () => {
+    h.pathname = "/";
+    h.roles = [ROLES.tenantAdmin];
+    const { container } = render(<ScopeBadge />);
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("names the tenant a workspace page acts on", () => {
@@ -32,7 +46,7 @@ describe("ScopeBadge", () => {
     h.tenant = { tenantId: "t-1", slug: "acme", displayName: "Acme Corp" };
     render(<ScopeBadge />);
     expect(screen.getByText("Acme Corp")).toBeTruthy();
-    expect(screen.queryByText("Platform")).toBeNull();
+    expect(screen.queryByText("All tenants")).toBeNull();
   });
 
   // Before the workspace resolves its tenant, the route still says which.

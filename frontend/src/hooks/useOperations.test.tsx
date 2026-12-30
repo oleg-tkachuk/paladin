@@ -48,6 +48,21 @@ function page(names: string[], next = "") {
 }
 
 describe("useOperations", () => {
+  it.each([
+    ["mine", { mine: true, allTenants: false }],
+    ["tenant", { mine: false, allTenants: false }],
+    ["all", { mine: false, allTenants: true }],
+  ] as const)("asks for the %s scope", async (scope, want) => {
+    h.listOperations.mockReset().mockResolvedValue(page([]));
+    renderHook(() => useOperations({ ...base, scope }), { wrapper });
+    await waitFor(() =>
+      expect(h.listOperations).toHaveBeenCalledWith(
+        expect.objectContaining(want),
+        expect.anything(),
+      ),
+    );
+  });
+
   it("asks for the user's own, newest first, without the cleared", async () => {
     h.listOperations.mockReset().mockResolvedValue(page([]));
     renderHook(() => useOperations(base), { wrapper });

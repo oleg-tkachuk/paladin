@@ -62,7 +62,7 @@ export const STATUS_TONE: Record<
   },
 };
 
-/** The order a tally reads in: what needs attention first. */
+/** Which of several states leads: what needs attention first. */
 export const STATUS_ORDER: readonly StatusTone[] = [
   StatusTone.Danger,
   StatusTone.Warning,
@@ -70,6 +70,15 @@ export const STATUS_ORDER: readonly StatusTone[] = [
   StatusTone.Suspended,
   StatusTone.Unknown,
   StatusTone.Success,
+];
+
+/**
+ * The order a tally reads in: the same, but what someone paused on purpose
+ * comes last, since it is no part of how the rest are doing.
+ */
+export const TALLY_ORDER: readonly StatusTone[] = [
+  ...STATUS_ORDER.filter((t) => t !== StatusTone.Suspended),
+  StatusTone.Suspended,
 ];
 
 /** The badge variant that carries a tone. */

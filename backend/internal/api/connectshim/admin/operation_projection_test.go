@@ -31,6 +31,7 @@ type recordingOperation struct {
 	newestFirst *bool
 	mine        bool
 	tenant      uuid.UUID
+	allTenants  bool
 	counted     *operationh.ListInput
 }
 
@@ -73,6 +74,7 @@ func (r *recordingOperation) ListOperations(_ context.Context, in operationh.Lis
 	r.newestFirst = &in.NewestFirst
 	r.mine = in.Mine
 	r.tenant = in.TenantID
+	r.allTenants = in.AllTenants
 	return nil, "", nil
 }
 
@@ -93,6 +95,20 @@ func TestListPlatformOperationsOfANamedTenant(t *testing.T) {
 	_, err := (&OperationServer{H: h}).ListOperations(context.Background(), &pb.ListOperationsRequest{TenantId: "not-an-id"})
 	if connect.CodeOf(err) != connect.CodeInvalidArgument || h.newestFirst != nil {
 		t.Errorf("err = %v, handler reached = %t; want InvalidArgument before it", err, h.newestFirst != nil)
+	}
+}
+
+// all_tenants reaches the handler as asked, and is never implied by a request
+// that names no tenant.
+func TestListPlatformOperationsOfEveryTenant(t *testing.T) {
+	for _, asked := range []bool{true, false} {
+		h := &recordingOperation{}
+		if _, err := (&OperationServer{H: h}).ListOperations(context.Background(), &pb.ListOperationsRequest{AllTenants: asked}); err != nil {
+			t.Fatal(err)
+		}
+		if h.allTenants != asked {
+			t.Errorf("all_tenants %t reached the handler as %t", asked, h.allTenants)
+		}
 	}
 }
 

@@ -59,7 +59,7 @@ class GetOperationRequest(_message.Message):
     def __init__(self, name: _Optional[str] = ...) -> None: ...
 
 class ListOperationsRequest(_message.Message):
-    __slots__ = ("page", "filter", "sort_order", "mine", "include_dismissed", "tenant_id", "facets", "count_facets")
+    __slots__ = ("page", "filter", "sort_order", "mine", "include_dismissed", "tenant_id", "facets", "count_facets", "all_tenants")
     PAGE_FIELD_NUMBER: _ClassVar[int]
     FILTER_FIELD_NUMBER: _ClassVar[int]
     SORT_ORDER_FIELD_NUMBER: _ClassVar[int]
@@ -68,6 +68,7 @@ class ListOperationsRequest(_message.Message):
     TENANT_ID_FIELD_NUMBER: _ClassVar[int]
     FACETS_FIELD_NUMBER: _ClassVar[int]
     COUNT_FACETS_FIELD_NUMBER: _ClassVar[int]
+    ALL_TENANTS_FIELD_NUMBER: _ClassVar[int]
     page: _pagination_pb2.PageRequest
     filter: str
     sort_order: _pagination_pb2.SortOrder
@@ -76,7 +77,8 @@ class ListOperationsRequest(_message.Message):
     tenant_id: str
     facets: _operation_pb2.OperationFacets
     count_facets: bool
-    def __init__(self, page: _Optional[_Union[_pagination_pb2.PageRequest, _Mapping]] = ..., filter: _Optional[str] = ..., sort_order: _Optional[_Union[_pagination_pb2.SortOrder, str]] = ..., mine: _Optional[bool] = ..., include_dismissed: _Optional[bool] = ..., tenant_id: _Optional[str] = ..., facets: _Optional[_Union[_operation_pb2.OperationFacets, _Mapping]] = ..., count_facets: _Optional[bool] = ...) -> None: ...
+    all_tenants: bool
+    def __init__(self, page: _Optional[_Union[_pagination_pb2.PageRequest, _Mapping]] = ..., filter: _Optional[str] = ..., sort_order: _Optional[_Union[_pagination_pb2.SortOrder, str]] = ..., mine: _Optional[bool] = ..., include_dismissed: _Optional[bool] = ..., tenant_id: _Optional[str] = ..., facets: _Optional[_Union[_operation_pb2.OperationFacets, _Mapping]] = ..., count_facets: _Optional[bool] = ..., all_tenants: _Optional[bool] = ...) -> None: ...
 
 class ListOperationsResponse(_message.Message):
     __slots__ = ("operations", "page", "facet_counts")

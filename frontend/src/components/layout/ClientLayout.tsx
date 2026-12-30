@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 
 import { Sidebar } from "@/components/layout/Sidebar";
@@ -74,6 +74,7 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
 
 function Shell({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setSidebarOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
 
   // Rendered here rather than as static metadata: every page is a client
@@ -118,10 +119,12 @@ function Shell({ children }: { children: React.ReactNode }) {
                       <Sidebar
                         isOpen={isSidebarOpen}
                         onClose={() => setSidebarOpen(false)}
+                        menuButton={menuButton}
                       />
                       <div className="flex min-w-0 flex-1 flex-col">
                         <TopBar
                           onMenuToggle={() => setSidebarOpen((v) => !v)}
+                          menuButton={menuButton}
                         />
                         <PlatformBanner edge="top" />
                         <main

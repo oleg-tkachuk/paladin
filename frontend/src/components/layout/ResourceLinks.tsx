@@ -24,11 +24,15 @@ import { StarIcon as StarSolidIcon } from "@heroicons/react/24/solid";
 import { Button } from "@/components/ui/button";
 import { useCrumbNames } from "@/context/CrumbNamesContext";
 import { useResourceLinks } from "@/hooks/useResourceLinks";
-import { groupedLinks, resourceOf } from "@/lib/preferences/resourceLinks";
+import {
+  groupedLinks,
+  linkQualifier,
+  resourceOf,
+} from "@/lib/preferences/resourceLinks";
 import { cn } from "@/lib/utils";
 
 /** How many links the sidebar lists; the palette lists them all. */
-export const SIDEBAR_LINKS_SHOWN = 6;
+export const SIDEBAR_LINKS_SHOWN = 4;
 
 /** The resource on screen, by the names the page gave its ids. */
 function useCurrentResource() {
@@ -83,6 +87,7 @@ export function SidebarResourceLinks({
   const { pinned, recent } = links;
   const entries = groupedLinks(pinned, recent).slice(0, SIDEBAR_LINKS_SHOWN);
   if (!links.shown || entries.length === 0) return null;
+  const listed = entries.map((e) => e.link);
   return (
     <div className="mb-4 space-y-0.5" data-testid="resource-links">
       <div className="flex items-center justify-between gap-2 pr-1">
@@ -139,8 +144,8 @@ export function SidebarResourceLinks({
             />
             {/* min-w-0: a flex item will not shrink below its text without it. */}
             <span className="min-w-0 flex-1 truncate">{link.label}</span>
-            <span className="ml-auto shrink-0 text-xs opacity-60">
-              {link.kind}
+            <span className="ml-auto max-w-1/2 shrink-0 truncate text-xs">
+              {linkQualifier(link, listed) || link.kind}
             </span>
           </Link>
         );

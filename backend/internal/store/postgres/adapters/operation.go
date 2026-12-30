@@ -259,10 +259,10 @@ const (
 // listParams is ListOperations' parameters: p for the filter and the facets,
 // the rest for the page.
 func (p operationPredicates) listParams(
-	tenantID uuid.UUID, state *sqlc.OperationState, afterID uuid.UUID, initiator string, hideDismissed bool, pageSize int32,
+	tenantID pgtype.UUID, state *sqlc.OperationState, afterID uuid.UUID, initiator string, hideDismissed bool, pageSize int32,
 ) sqlc.ListOperationsParams {
 	return sqlc.ListOperationsParams{
-		TenantID: pgUUID(tenantID), State: state, AfterID: pgUUID(afterID),
+		TenantID: tenantID, State: state, AfterID: pgUUID(afterID),
 		InitiatorSubject: strPtrNonEmpty(initiator), HideDismissed: hideDismissed,
 		TypeIn: p.typeIn, TypeLike: p.typeLike, TypeExclude: p.typeExclude,
 		ErrorCodeIn: p.errorCodeIn, ErrorCodeExclude: p.errorCodeExclude,
@@ -273,6 +273,14 @@ func (p operationPredicates) listParams(
 		FailedCountGte: p.failedCountGTE, FailedCountLte: p.failedCountLTE,
 		PageSize: pageSize,
 	}
+}
+
+// listedTenant is the tenant args' queries keep to, NULL for every tenant.
+func listedTenant(args operationh.ListArgs) pgtype.UUID {
+	if args.AllTenants {
+		return pgtype.UUID{}
+	}
+	return pgUUID(args.TenantID)
 }
 
 // stateNames is states as the query compares them, nil for none.
@@ -307,7 +315,7 @@ func within(a, b []string) []string {
 }
 
 func (r *OperationRepo) List(ctx context.Context, args operationh.ListArgs) ([]operationh.Operation, string, error) {
-	tenantID, state, afterID, newestFirst, initiator := args.TenantID, args.State, args.AfterID, args.NewestFirst, args.Initiator
+	tenantID, state, afterID, newestFirst, initiator := listedTenant(args), args.State, args.AfterID, args.NewestFirst, args.Initiator
 	pageSize := pageSizeOrDefault(args.PageSize)
 	var ns *sqlc.OperationState
 	if state != nil {
@@ -361,7 +369,7 @@ func (r *OperationRepo) CountFacets(ctx context.Context, args operationh.ListArg
 	byState := args
 	byState.Facets.States = nil
 	s := predicatesOf(byState)
-	stateRows, err := r.q.CountOperationsByState(ctx, pgUUID(args.TenantID), strPtrNonEmpty(args.Initiator), args.HideDismissed,
+	stateRows, err := r.q.CountOperationsByState(ctx, listedTenant(args), strPtrNonEmpty(args.Initiator), args.HideDismissed,
 		s.typeIn, s.typeLike, s.typeExclude, s.errorCodeIn, s.errorCodeExclude, s.stateIn, s.stateExclude, s.done, s.hasFailures, s.errorMessageExclude, s.createdGTE, s.createdLTE,
 		s.updatedGTE, s.updatedLTE, s.failedCountGTE, s.failedCountLTE)
 	if err != nil {
@@ -370,7 +378,7 @@ func (r *OperationRepo) CountFacets(ctx context.Context, args operationh.ListArg
 	byType := args
 	byType.Facets.Types = nil
 	t := predicatesOf(byType)
-	typeRows, err := r.q.CountOperationsByType(ctx, pgUUID(args.TenantID), strPtrNonEmpty(args.Initiator), args.HideDismissed,
+	typeRows, err := r.q.CountOperationsByType(ctx, listedTenant(args), strPtrNonEmpty(args.Initiator), args.HideDismissed,
 		t.typeIn, t.typeLike, t.typeExclude, t.errorCodeIn, t.errorCodeExclude, t.stateIn, t.stateExclude, t.done, t.hasFailures, t.errorMessageExclude, t.createdGTE, t.createdLTE,
 		t.updatedGTE, t.updatedLTE, t.failedCountGTE, t.failedCountLTE)
 	if err != nil {
