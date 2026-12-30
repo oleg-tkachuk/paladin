@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/data/v1/objecth"
+	"github.com/oleg-tkachuk/paladin/backend/internal/sharelink"
 	"github.com/oleg-tkachuk/paladin/backend/internal/statemachine"
 	"github.com/oleg-tkachuk/paladin/backend/internal/storage/storagepath"
 	"github.com/oleg-tkachuk/paladin/backend/internal/store/postgres/adapters"
@@ -112,6 +113,47 @@ func TestStorageMigrationMovesEveryVersion(t *testing.T) {
 	}
 	if !f.store.has(target) {
 		t.Error("the cleanup deleted the older version's target copy")
+	}
+}
+
+// A migration to another bucket keeps the object's share links serving: the
+// one on the object and the one pinning an older version.
+func TestStorageMigrationKeepsShareLinksActive(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f, objectID, older := seedVersionedMigration(t, ctx)
+	var collection uuid.UUID
+	var writtenAt *time.Time
+	if err := f.pool.QueryRow(ctx, `SELECT collection_id, bytes_written_at FROM objects WHERE id = $1`, objectID).
+		Scan(&collection, &writtenAt); err != nil {
+		t.Fatal(err)
+	}
+	links := map[string]uuid.UUID{
+		"on the object":        insertShareLink(t, ctx, f.pool, f.tenant, collection, objectID, uuid.Nil(), writtenAt),
+		"on the older version": insertShareLink(t, ctx, f.pool, f.tenant, collection, objectID, older.id, writtenAt),
+	}
+
+	f.enterMoving(t, ctx)
+	f.tickUntil(t, ctx, f.moveWorker(time.Now), worker.MigStateCompleted)
+	if r := f.row(t, ctx, objectID); r.placed != f.dedicated {
+		t.Fatalf("object placed in %s, want the target", r.placed)
+	}
+	repo := adapters.NewShareLinkRepo(sqlc.New(f.pool), f.pool)
+	for name, id := range links {
+		l, err := repo.GetLink(ctx, id)
+		if err != nil {
+			t.Fatalf("read the link %s: %v", name, err)
+		}
+		if got := l.StateAt(time.Now()); got != sharelink.StateActive {
+			t.Errorf("the link %s is %s after the move, want active", name, got)
+		}
+		obj, found, err := repo.PinnedObject(ctx, l.ObjectID, l.VersionID)
+		if err != nil || !found {
+			t.Fatalf("read what the link %s serves: found %v, %v", name, found, err)
+		}
+		if !l.Serves(obj) {
+			t.Errorf("the link %s serves nothing after the move", name)
+		}
 	}
 }
 

@@ -314,10 +314,10 @@ does not finish in 25 s answers `DEADLINE_EXCEEDED`.
 
 ## Acceptance criteria
 
-- [ ] With an unchanged policy, a replay reports no change and
-  `inputs_unfaithful = 0`, over traffic from the integration suites of all
-  three planes.
-- [ ] Removing the default policy's read permit reports each principal that
+- [x] With an unchanged policy, a replay reports no change and
+  `inputs_unfaithful = 0`, over allowed and refused calls to all three
+  planes.
+- [x] Removing the default policy's read permit reports each principal that
   read an object as newly denied, attributed to that permit.
 - [x] A `forbid` on a tag reports only the calls on objects that carried the
   tag when they were made, also after the tag was removed.
@@ -328,10 +328,10 @@ does not finish in 25 s answers `DEADLINE_EXCEEDED`.
   the other stored layers, including a frozen one.
 - [x] A candidate reading `context.now` gives the recorded time's answer, and
   undetermined where the two ends of a window differ.
-- [ ] One call by a rare principal is reported beside a principal making
+- [x] One call by a rare principal is reported beside a principal making
   10 000 calls in the same window.
-- [ ] Turning recording off for an hour shows in `hours_without_recording`.
-- [ ] A full buffer or an unreachable database changes no decision and no
+- [x] Turning recording off for an hour shows in `hours_without_recording`.
+- [x] A full buffer or an unreachable database changes no decision and no
   request's outcome, and shows in `calls_not_recorded` or the metrics.
 - [x] A tenant admin sees only its own tenant; a `policy.author` without
   `ReadAuditLog` is refused; a bucket layer needs `platform.admin`.

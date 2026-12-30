@@ -3,10 +3,13 @@
 package components
 
 import (
+	"context"
 	"crypto/rand"
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // shareLinkTTL is how long the links the orphaning tests insert live.
@@ -34,6 +37,13 @@ func (v versionedFixture) writtenAt(t *testing.T, objectID uuid.UUID) *time.Time
 // from a read taken before a change.
 func (v versionedFixture) linkAt(t *testing.T, objectID, version uuid.UUID, writtenAt *time.Time) uuid.UUID {
 	t.Helper()
+	return insertShareLink(t, v.ctx, v.pool, v.f.tenantID, v.f.collectionID, objectID, version, writtenAt)
+}
+
+// insertShareLink inserts a link of tenant on the object, pinning version
+// (none when uuid.Nil()) and writtenAt, and returns its id.
+func insertShareLink(t *testing.T, ctx context.Context, pool *pgxpool.Pool, tenant, collection, objectID, version uuid.UUID, writtenAt *time.Time) uuid.UUID {
+	t.Helper()
 	id := uuid.NewV7()
 	hash := make([]byte, 32)
 	if _, err := rand.Read(hash); err != nil {
@@ -43,10 +53,10 @@ func (v versionedFixture) linkAt(t *testing.T, objectID, version uuid.UUID, writ
 	if version != uuid.Nil() {
 		pinned = &version
 	}
-	mustExec(t, v.ctx, v.pool, `INSERT INTO share_links (id, tenant_id, collection_id, object_id, version_id,
+	mustExec(t, ctx, pool, `INSERT INTO share_links (id, tenant_id, collection_id, object_id, version_id,
 		    bytes_written_at, capability_id, root_capability_id, secret_hash, created_by, expires_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'tester', $10)`,
-		id, v.f.tenantID, v.f.collectionID, objectID, pinned, writtenAt, uuid.NewV7(), uuid.NewV7(), hash, time.Now().Add(shareLinkTTL))
+		id, tenant, collection, objectID, pinned, writtenAt, uuid.NewV7(), uuid.NewV7(), hash, time.Now().Add(shareLinkTTL))
 	return id
 }
 

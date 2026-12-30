@@ -609,6 +609,59 @@ func (t *Transitioner) SoftDeleteInTx(ctx context.Context, objectID uuid.UUID, r
 	}, onDeleted)
 }
 
+// SoftDeleteUnlockedInTx is SoftDeleteInTx for a delete nobody asked for by
+// name, a lifecycle expiry: it refuses, with ErrVersionLocked, an object
+// whose current version is under an active retention or a legal hold.
+func (t *Transitioner) SoftDeleteUnlockedInTx(ctx context.Context, objectID uuid.UUID, resourceVersion int64, onDeleted func(ctx context.Context, tx pgx.Tx) error) error {
+	return t.transitionInTx(ctx, func(exec dbExec) error {
+		if err := refuseLockedObject(ctx, exec, objectID); err != nil {
+			return err
+		}
+		return t.softDelete(ctx, exec, objectID, resourceVersion)
+	}, onDeleted)
+}
+
+// refuseLockedObject answers ErrVersionLocked when a lock in force holds the
+// version objectID reads as: its own, or a later delete marker's (migration
+// 165). It locks the object, then the version, then the lock rows. A first
+// lock's insert references the version and a later change updates its row, so
+// one being written when this runs is waited for and seen.
+func refuseLockedObject(ctx context.Context, exec dbExec, objectID uuid.UUID) error {
+	const lockObject = `SELECT 1 FROM objects WHERE id = $1 FOR UPDATE`
+	const lockVersion = `
+        SELECT v.id
+          FROM object_versions v
+          JOIN objects o ON o.id = v.object_id
+         WHERE o.id = $1 AND v.id = o.current_version_id
+           FOR UPDATE OF v
+    `
+	const held = `
+        SELECT COALESCE(bool_or(s.held), false)
+          FROM (SELECT (l.legal_hold OR COALESCE(l.retain_until > now(), false)) AS held
+                  FROM objects o
+                  JOIN object_versions v ON v.id = o.current_version_id
+                  JOIN object_versions h ON h.object_id = v.object_id
+                       AND (h.id = v.id OR (h.is_delete_marker AND h.created_at > v.created_at))
+                  JOIN object_locks l ON l.version_id = h.id
+                 WHERE o.id = $1
+                   FOR SHARE OF l) s
+    `
+	if _, err := exec.Exec(ctx, lockObject, objectID); err != nil {
+		return fmt.Errorf("sm: lock object: %w", err)
+	}
+	if _, err := exec.Exec(ctx, lockVersion, objectID); err != nil {
+		return fmt.Errorf("sm: lock the current version: %w", err)
+	}
+	var locked bool
+	if err := exec.QueryRow(ctx, held, objectID).Scan(&locked); err != nil {
+		return fmt.Errorf("sm: read the current version's locks: %w", err)
+	}
+	if locked {
+		return ErrVersionLocked
+	}
+	return nil
+}
+
 func (t *Transitioner) softDelete(ctx context.Context, exec dbExec, objectID uuid.UUID, resourceVersion int64) error {
 	const q = `
         UPDATE objects

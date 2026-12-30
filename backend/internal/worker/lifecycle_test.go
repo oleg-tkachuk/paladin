@@ -53,9 +53,9 @@ type fakeSoftDeleter struct {
 	err      error // returned by every SoftDelete when set
 }
 
-// SoftDeleteInTx records the delete and runs onDeleted on a nil
+// SoftDeleteUnlockedInTx records the delete and runs onDeleted on a nil
 // transaction, which a test's event producer records against.
-func (f *fakeSoftDeleter) SoftDeleteInTx(ctx context.Context, id uuid.UUID, _ int64, onDeleted func(context.Context, pgx.Tx) error) error {
+func (f *fakeSoftDeleter) SoftDeleteUnlockedInTx(ctx context.Context, id uuid.UUID, _ int64, onDeleted func(context.Context, pgx.Tx) error) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.attempts++
@@ -389,5 +389,56 @@ func TestBuildExpirersReportsARuleItSkips(t *testing.T) {
 	}
 	if _, err := buildExpirers(rules[:1], time.Now(), nil, zap.NewNop()); err != nil {
 		t.Errorf("a runnable rule reported %v", err)
+	}
+}
+
+// An expired object under a lock stays, whether the listing or the delete
+// found the lock: the skip is logged, nothing is announced, and neither the
+// next object nor the tick fails for it.
+func TestLifecycleWorkerLeavesLockedObjects(t *testing.T) {
+	const bucketName = "paladin-locked"
+	old := time.Now().Add(-48 * time.Hour)
+	for name, tc := range map[string]struct {
+		listedLocked bool
+		deleteErr    error
+		wantAttempts int
+	}{
+		"listed as locked":         {listedLocked: true, wantAttempts: 0},
+		"locked since the listing": {deleteErr: statemachine.ErrVersionLocked, wantAttempts: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			src := &fakeBucketSource{
+				buckets: []LifecycleBucket{{State: openBucketState, Bucket: admindomain.Bucket{
+					BackendID: "primary", BucketName: bucketName,
+					// Two rules match: the second does not try the object again.
+					LifecycleRules: []admindomain.LifecycleRule{
+						{ID: "expire-old", Enabled: true, Expiration: &admindomain.LifecycleExpiration{After: time.Hour}},
+						{ID: "expire-older", Enabled: true, Expiration: &admindomain.LifecycleExpiration{After: 2 * time.Hour}},
+					},
+				}}},
+				bindings: map[string][]CollectionBinding{"primary/" + bucketName: {{TenantID: uuid.NewV7(), Collection: "k"}}},
+			}
+			objs := &fakeObjIter{rows: []LifecycleObjectRow{{
+				ObjectID: uuid.NewV7(), State: string(statemachine.StateAvailable), CreatedAt: old, Locked: tc.listedLocked,
+			}}}
+			sd := &fakeSoftDeleter{err: tc.deleteErr}
+			events := &fakeVersionEvents{}
+			core, logs := observer.New(zapcore.DebugLevel)
+			w := &LifecycleWorker{Buckets: src, Objects: objs, SoftDeleter: sd, Events: events, Now: time.Now, Logger: zap.New(core)}
+
+			if err := w.tick(context.Background()); err != nil {
+				t.Fatalf("tick = %v, want a locked object to fail nothing", err)
+			}
+			if sd.attempts != tc.wantAttempts || len(sd.deleted) != 0 || len(events.events) != 0 {
+				t.Errorf("attempts=%d deleted=%v events=%v, want %d attempts, no delete and no event",
+					sd.attempts, sd.deleted, events.events, tc.wantAttempts)
+			}
+			if n := logs.FilterLevelExact(zapcore.DebugLevel).FilterField(zap.String(logKeyRule, "expire-old")).Len(); n != 1 {
+				t.Errorf("%d lines for the locked object, want one", n)
+			}
+			if n := logs.FilterLevelExact(zapcore.InfoLevel).FilterField(zap.Int(logKeyLockedObjects, 1)).Len(); n != 1 {
+				t.Errorf("%d summary lines, want one counting the locked object", n)
+			}
+		})
 	}
 }

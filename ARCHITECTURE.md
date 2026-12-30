@@ -179,7 +179,10 @@ quotas — is tracked in Postgres.
 
 **Paladin does not proxy object traffic.** Uploads and downloads go
 directly between the client and the backend over presigned URLs, which the
-api plane signs locally. What Paladin itself sends to S3:
+api plane signs locally. A share link is no exception: the share host
+(`share.public_url`, served by the api plane) answers a redemption with a
+redirect to a presigned `GetObject` URL and sends nothing to S3 itself. What
+Paladin itself sends to S3:
 
 | Role | Calls | Why |
 | --- | --- | --- |

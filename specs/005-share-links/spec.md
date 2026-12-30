@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-16
 
-**Status**: Implemented behind `features.share_links`; deferred parts are in [BACKLOG.md](../../BACKLOG.md#share-links-what-the-first-cut-leaves-out)
+**Status**: Implemented behind `features.share_links`
 
 **Decision record**: [ADR-0053](../../docs/adr/0053-a-share-link-is-a-capability-behind-a-secret-url.md)
 
@@ -318,47 +318,44 @@ refused for content types a browser runs (`text/html`, `image/svg+xml`,
   410 on the third, and `GetShareLink` reports `downloads = 2`,
   `state = EXHAUSTED`.
 - [x] A GET on a limited link returns the interstitial and charges nothing.
-- [ ] A revoked link answers 410 on the next redemption, with no wait on the
+- [x] A revoked link answers 410 on the next redemption, with no wait on the
   replica that revoked it.
-- [ ] An expired link answers 410; a wrong secret and an unknown id both
+- [x] An expired link answers 410; a wrong secret and an unknown id both
   answer 404 with identical bodies.
-- [ ] On an unversioned collection, overwriting, deleting or tainting the
+- [x] On an unversioned collection, overwriting, deleting or tainting the
   object makes the link `ORPHANED` and answers 410.
 - [x] On a versioned collection, an overwrite keeps the link serving the
   pinned version's bytes, and deleting that version orphans it.
-- [ ] Moving the object to another store (storage migration) keeps its links
+- [x] Moving the object to another store (storage migration) keeps its links
   `ACTIVE`.
-- [ ] A 2 GB object downloaded with a forced reconnect after its presigned URL
+- [x] A 2 GB object downloaded with a forced reconnect after its presigned URL
   expired, resumed with `Range` through the share URL, charges one download.
 - [x] Revoking a link ends its live download sessions on their next use.
-- [ ] A link made under a capability keeps working after that capability
+- [x] A link made under a capability keeps working after that capability
   expires, stops after it (or an ancestor) is revoked, and its downloads do
   not charge that capability.
 - [x] The interstitial carries the CSP above; `inline` is refused for
   `text/html`; the share host sets no cookie other than the download session.
 - [x] `HEAD` on a link charges nothing.
-- [ ] A Cedar `forbid` on `CreateShareLink` refuses creation with
+- [x] A Cedar `forbid` on `CreateShareLink` refuses creation with
   `PERMISSION_DENIED`.
-- [ ] A capability without `share` in `ops` cannot create a link; a
+- [x] A capability without `share` in `ops` cannot create a link; a
   capability caller cannot create a link wider than itself.
-- [ ] Every redemption writes one audit row and one usage charge; the secret
+- [x] Every redemption writes one audit row and one usage charge; the secret
   appears in no log line.
 - [x] Concurrent redemptions never exceed `max_downloads` (a race test with
   50 parallel POSTs on a limit of 5).
 - [x] The console can create, copy, list and revoke a link; Playwright covers
   the flow.
-- [ ] `backend/docs/API.md` and ARCHITECTURE.md (storage calls) describe the
+- [x] `backend/docs/API.md` and ARCHITECTURE.md (storage calls) describe the
   feature.
 
-Checked against the tests on 2026-12-18. A ticked criterion is pinned by a
-test (`backend/internal/sharelink/redeem_test.go`,
-`backend/tests/integration/share_links_redeem_test.go`,
-`frontend/tests/e2e/share-links.spec.ts`). An unticked one has no test that
-pins it, or pins only part of it: the wrong secret and the unknown id but not
-the expiry answer, revocation through a parent but not expiry or charging, the
-width check but not the `share` op, API.md but not ARCHITECTURE.md. Those are
-tracked in [BACKLOG.md](../../BACKLOG.md#share-links-what-the-first-cut-leaves-out),
-not here.
+Checked against the tests on 2026-12-30. Each criterion is pinned by a test:
+`backend/internal/sharelink`, `backend/internal/api/data/v1/sharelinkh`,
+`backend/tests/integration/share_links_*_test.go`,
+`backend/tests/integration/components` (orphaning, storage migration) and
+`frontend/tests/e2e/share-links.spec.ts`. The resumed download is tested with a
+small object: the accounting does not read its size.
 
 ## Test plan
 

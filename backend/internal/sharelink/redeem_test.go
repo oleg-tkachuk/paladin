@@ -210,6 +210,24 @@ func TestUnknownAndWrongSecretLookAlike(t *testing.T) {
 	}
 }
 
+// An expired link says so with 410, unlike a wrong secret, and charges
+// nothing.
+func TestAnExpiredLinkIsGone(t *testing.T) {
+	r := newRig(t)
+	l, u := r.create(Request{}, Creator{Subject: "alice"})
+	stored := r.store.links[l.ID]
+	stored.ExpiresAt = time.Now().Add(-time.Second)
+	r.store.links[l.ID] = stored
+	for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodHead} {
+		if w := r.do(method, u); w.Code != http.StatusGone {
+			t.Errorf("%s on an expired link: %d, want 410", method, w.Code)
+		}
+	}
+	if n, _ := r.caps.Downloads(context.Background(), l.CapabilityID); n != 0 {
+		t.Errorf("an expired link charged %d downloads", n)
+	}
+}
+
 func TestPageHeaders(t *testing.T) {
 	r := newRig(t)
 	_, u := r.create(Request{MaxDownloads: 1}, Creator{Subject: "alice"})
