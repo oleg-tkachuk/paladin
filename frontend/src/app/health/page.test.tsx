@@ -514,7 +514,7 @@ describe("HealthPage status bar", () => {
     render(<HealthPage />);
     expect(
       await screen.findByRole("img", {
-        name: "1 unhealthy · 1 disabled · 1 healthy",
+        name: "1 unhealthy · 1 healthy · 1 disabled",
       }),
     ).toBeInTheDocument();
   });

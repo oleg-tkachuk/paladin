@@ -752,7 +752,7 @@ describe("StorageBackendsPage views", () => {
     render(<StorageBackendsPage />);
     expect(
       screen.getByRole("img", {
-        name: "1 Probe failed · 1 Disabled · 1 Healthy",
+        name: "1 Probe failed · 1 Healthy · 1 Disabled",
       }),
     ).toBeInTheDocument();
   });
