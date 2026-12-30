@@ -32,7 +32,9 @@ async function browseCapabilities(
   page: import("@playwright/test").Page,
   subject: string,
 ) {
-  await page.getByPlaceholder(/agent-id/).fill(subject);
+  await page
+    .getByRole("searchbox", { name: "Find a capability" })
+    .fill(subject);
 }
 
 test.describe("US4 — Capability lifecycle + FR-008 idempotency", () => {
@@ -153,10 +155,11 @@ test.describe("US4 — Capability lifecycle + FR-008 idempotency", () => {
     await page.getByRole("button", { name: /^Revoke$/ }).click();
 
     // The list shows the active capabilities alone, so the row would
-    // DISAPPEAR after revoke without an explicit toggle. Check the revoked
-    // ones too so we can assert the row remains AND its status is "revoked"
-    // (US4 scenario 3). The checkbox's accessible name is its label text.
-    await page.getByRole("checkbox", { name: /^revoked$/i }).check();
+    // DISAPPEAR after revoke. Choose the revoked ones too so we can assert
+    // the row remains AND its status is "revoked" (US4 scenario 3).
+    await page.getByRole("button", { name: /^Filter by state/ }).click();
+    await page.getByRole("menuitemcheckbox", { name: /Revoked/ }).click();
+    await page.keyboard.press("Escape");
 
     // The row is still present, now in revoked state — match on the ID
     // (still rendered) plus the "Revoked" status badge.

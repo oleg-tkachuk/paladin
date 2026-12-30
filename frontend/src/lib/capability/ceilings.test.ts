@@ -11,7 +11,7 @@ import {
   requestCeiling,
   requestLimit,
   wholeNumber,
-} from "./_ceilings";
+} from "./ceilings";
 
 const ZERO = BigInt(0);
 const SEVEN = BigInt(7);

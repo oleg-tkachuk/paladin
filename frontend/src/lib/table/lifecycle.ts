@@ -17,7 +17,7 @@ export const LIFECYCLE_BADGE = {
 >;
 
 /** The state facet's id, the same in every such table. */
-const LIFECYCLE_FACET_ID = "state";
+export const LIFECYCLE_FACET_ID = "state";
 
 /** Whether the list shows the live rows alone, as it opens. */
 export function showsActiveOnly(selection: FacetSelection): boolean {

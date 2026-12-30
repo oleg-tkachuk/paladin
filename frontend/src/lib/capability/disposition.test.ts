@@ -7,12 +7,10 @@ import {
   CapabilitySchema,
 } from "@/gen/paladin/admin/v1/capability_service_pb";
 import {
-  DEFAULT_STATUSES,
-  STATUS_FILTERS,
   capabilityStatus,
+  isCapabilityActive,
   isCapabilityRevoked,
-  toggleStatus,
-} from "./_disposition";
+} from "./disposition";
 
 const { ACTIVE, EXPIRED, REVOKED, UNSPECIFIED } = CapabilityDisposition;
 const HOUR_MS = 60 * 60 * 1000;
@@ -45,24 +43,15 @@ describe("capabilityStatus", () => {
   });
 });
 
-describe("toggleStatus", () => {
-  it("adds and removes a status in the filter's order", () => {
-    expect(toggleStatus([REVOKED], ACTIVE, true)).toEqual([ACTIVE, REVOKED]);
-    expect(toggleStatus([ACTIVE, EXPIRED], ACTIVE, false)).toEqual([EXPIRED]);
-  });
-
-  // No status would ask the server for its default, the active ones alone.
-  it("keeps the last status on", () => {
-    expect(toggleStatus([EXPIRED], EXPIRED, false)).toEqual([EXPIRED]);
-  });
-
-  it("starts on the active capabilities, and filters by all three", () => {
-    expect(DEFAULT_STATUSES).toEqual([ACTIVE]);
-    expect(STATUS_FILTERS.map((f) => f.disposition)).toEqual([
-      ACTIVE,
-      EXPIRED,
-      REVOKED,
-    ]);
+describe("isCapabilityActive", () => {
+  it.each([
+    [ACTIVE, true],
+    [EXPIRED, false],
+    [REVOKED, false],
+  ])("reads disposition %s as %s", (disposition, active) => {
+    expect(isCapabilityActive(create(CapabilitySchema, { disposition }))).toBe(
+      active,
+    );
   });
 });
 

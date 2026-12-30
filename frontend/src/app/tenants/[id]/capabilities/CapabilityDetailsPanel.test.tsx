@@ -548,7 +548,7 @@ describe("CapabilityDetailsPanel", () => {
     h.revoke.mockReset();
     h.get.mockResolvedValue({ capability: CAP });
     open();
-    await user.click(await screen.findByRole("button", { name: "Revoke" }));
+    await user.click(await screen.findByRole("button", { name: "Revoke…" }));
     expect(h.revoke).toHaveBeenCalledWith(CAP);
   });
 

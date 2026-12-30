@@ -25,12 +25,14 @@ import { RevokeCapabilityDialog } from "./RevokeCapabilityDialog";
 
 const CAP = { id: "0f6c1d2e-0000-4000-8000-000000000001" } as Capability;
 
-function open() {
+const OTHER = { id: "0f6c1d2e-0000-4000-8000-000000000002" } as Capability;
+
+function open(caps: readonly Capability[] = [CAP]) {
   const onClose = vi.fn();
   const onRevoked = vi.fn();
   render(
     <RevokeCapabilityDialog
-      cap={CAP}
+      caps={caps}
       onClose={onClose}
       onRevoked={onRevoked}
     />,
@@ -90,6 +92,43 @@ describe("RevokeCapabilityDialog", () => {
     expect(screen.getByLabelText(/Reason/)).toHaveValue("leaked");
     expect(onClose).not.toHaveBeenCalled();
     expect(onRevoked).not.toHaveBeenCalled();
+  });
+
+  it("revokes a selection with one confirmation that counts and names it", async () => {
+    const { onRevoked } = open([CAP, OTHER]);
+    const dialog = screen.getByRole("alertdialog", {
+      name: "Revoke 2 capabilities?",
+    });
+    expect(dialog).toHaveTextContent(OTHER.id);
+    await typeToConfirm("revoke");
+    await userEvent.click(screen.getByRole("button", { name: "Revoke" }));
+    await waitFor(() => expect(h.revoke).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(onRevoked).toHaveBeenCalledOnce());
+    expect(h.showNotification).toHaveBeenCalledOnce();
+  });
+
+  it("says how many of a selection were revoked before a refusal", async () => {
+    h.revoke
+      .mockResolvedValueOnce({})
+      .mockRejectedValueOnce(new Error("permission denied"));
+    const { onClose, onRevoked } = open([CAP, OTHER]);
+    await typeToConfirm("revoke");
+    await userEvent.click(screen.getByRole("button", { name: "Revoke" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "1 of 2 revoked, then: permission denied",
+    );
+    expect(onClose).not.toHaveBeenCalled();
+    // The list still reads again: one of them did stop.
+    expect(onRevoked).toHaveBeenCalledOnce();
+  });
+
+  it("says a revoke of an ended one only records it", () => {
+    open([{ ...CAP, disposition: CapabilityDisposition.EXPIRED }]);
+    expect(
+      screen.getByRole("alertdialog", {
+        name: "Record this capability as revoked?",
+      }),
+    ).toHaveTextContent(/nothing stops/);
   });
 
   it("revokes nothing on cancel", async () => {
@@ -173,7 +212,7 @@ describe("RevokeCapabilityDialog", () => {
       <>
         <Record />
         <RevokeCapabilityDialog
-          cap={CAP}
+          caps={[CAP]}
           onClose={vi.fn()}
           onRevoked={vi.fn()}
         />

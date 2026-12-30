@@ -42,7 +42,7 @@ import { pagedCsvExport } from "@/lib/table/csv";
 import { formatTimestampUTC } from "@/lib/format/timestamp";
 import { FACET_COUNTING, activeFacets } from "@/lib/table/facets";
 import { LIFECYCLE_BADGE, showsActiveOnly } from "@/lib/table/lifecycle";
-import { lifecycleEmpty } from "@/lib/table/lifecycleEmpty";
+import { SHOW_MORE_LABEL, lifecycleEmpty } from "@/lib/table/lifecycleEmpty";
 import type { SortAccessors } from "@/lib/table/view";
 import {
   USER_CAPABILITIES_GRANT_PARAM,
@@ -322,7 +322,7 @@ export function UserCapabilities({
           onClick={() => void query.fetchNextPage()}
           disabled={query.isFetchingNextPage}
         >
-          {query.isFetchingNextPage ? "Loading…" : "Show more"}
+          {query.isFetchingNextPage ? "Loading…" : SHOW_MORE_LABEL}
         </Button>
       ) : null}
     </div>

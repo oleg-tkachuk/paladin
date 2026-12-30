@@ -6,6 +6,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { errorMessage } from "@/hooks/errorContract";
+import { isCapabilityActive } from "@/lib/capability/disposition";
+import { formatCount } from "@/lib/format/locale";
 import { formatTimestamp } from "@/lib/format/timestamp";
 import {
   useNotification,
@@ -57,22 +60,38 @@ export function noticeOfRevoke(
   return { type: "success", title: "Revoked", message: id };
 }
 
+/** What revoking several did: how many, and that repeats changed nothing. */
+function noticeOfRevokes(count: number): Omit<Notification, "id"> {
+  return {
+    type: "success",
+    title: "Capabilities revoked",
+    message: `${formatCount(count)} capabilities stopped on every plane.`,
+  };
+}
+
+/** Names a capability where its id alone says little. */
+const nameOf = (c: Capability) => `${c.subject?.subject || "—"} (${c.id})`;
+
 /**
- * Revoke-capability confirmation, extracted from the capabilities page. Owns
- * the reason + cascade inputs and the revoke RPC; the page refreshes the list
+ * Confirms revoking one capability, or every one selected in a list. Owns the
+ * reason and cascade inputs and the revoke RPC; the page refreshes the list
  * via onRevoked and clears its target via onClose. The records it changed —
  * the capability's and its descendants' — are read again wherever shown.
  */
 export function RevokeCapabilityDialog({
-  cap,
+  caps,
   onClose,
   onRevoked,
 }: {
-  cap: Capability | null;
+  /** What to revoke; empty keeps the dialog closed. */
+  caps: readonly Capability[];
   onClose: () => void;
   onRevoked: () => void;
 }) {
   const { showNotification } = useNotification();
+  const one = caps.length === 1 ? caps[0] : null;
+  // An expired one has stopped already: the revoke only enters the audit.
+  const recordOnly = one !== null && !isCapabilityActive(one);
   const queryClient = useQueryClient();
   const [revokeCascade, setRevokeCascade] = useState(false);
   const [revokeReason, setRevokeReason] = useState("");
@@ -85,16 +104,34 @@ export function RevokeCapabilityDialog({
 
   // A refusal is thrown to the dialog, which stays open and says it with the
   // reason still in its field; the dialog closes itself on success.
+  // One after another, so a refusal says how many were revoked before it.
+  // Trying again is safe: a second revoke keeps the first entry.
   const handleRevoke = async () => {
-    if (!cap) return;
-    const res = await capabilityClient.revokeCapability({
-      id: cap.id,
-      reason: revokeReason.trim(),
-      cascadeChildren: revokeCascade,
-    });
-    showNotification(noticeOfRevoke(cap.id, res));
-    void queryClient.invalidateQueries({ queryKey: CAPABILITY_RECORDS_KEY });
-    onRevoked();
+    let done = 0;
+    try {
+      for (const { id } of caps) {
+        const res = await capabilityClient.revokeCapability({
+          id,
+          reason: revokeReason.trim(),
+          cascadeChildren: revokeCascade,
+        });
+        done += 1;
+        if (one) showNotification(noticeOfRevoke(id, res));
+      }
+    } catch (err) {
+      if (one) throw err;
+      throw new Error(
+        `${formatCount(done)} of ${formatCount(caps.length)} revoked, then: ${errorMessage(err, "the request failed")}`,
+      );
+    } finally {
+      if (done > 0) {
+        void queryClient.invalidateQueries({
+          queryKey: CAPABILITY_RECORDS_KEY,
+        });
+        onRevoked();
+      }
+    }
+    if (!one) showNotification(noticeOfRevokes(done));
   };
 
   // Every delegation under a revoked capability stops verifying whatever the
@@ -104,18 +141,42 @@ export function RevokeCapabilityDialog({
   // read as though leaving it off kept the delegations working.
   return (
     <ConfirmModal
-      isOpen={!!cap}
+      isOpen={caps.length > 0}
       onClose={handleClose}
       onConfirm={handleRevoke}
       type="danger"
-      title="Revoke this capability?"
-      message={
-        <p>
-          <span className="font-mono text-foreground">{cap?.id}</span> stops
-          verifying immediately on every plane.
-        </p>
+      title={
+        one
+          ? recordOnly
+            ? "Record this capability as revoked?"
+            : "Revoke this capability?"
+          : `Revoke ${formatCount(caps.length)} capabilities?`
       }
-      warning="Every delegation issued under it stops too. A revoke cannot be undone: holders need a new capability."
+      message={
+        one ? (
+          <p>
+            <span className="font-mono text-foreground">{one.id}</span>{" "}
+            {recordOnly
+              ? "has already ended, so nothing stops. The audit trail names it as revoked."
+              : "stops verifying immediately on every plane."}
+          </p>
+        ) : (
+          "They stop verifying immediately on every plane."
+        )
+      }
+      affected={
+        one
+          ? undefined
+          : {
+              heading: `${formatCount(caps.length)} capabilities`,
+              items: caps.map(nameOf),
+            }
+      }
+      warning={
+        one
+          ? "Every delegation issued under it stops too. A revoke cannot be undone: holders need a new capability."
+          : "Every delegation issued under them stops too. A revoke cannot be undone: holders need new capabilities."
+      }
       confirmText="Revoke"
       // A revoke cannot be undone and reaches every delegation under the
       // capability, so it is typed out; as the verb, since its id is opaque.
@@ -141,8 +202,8 @@ export function RevokeCapabilityDialog({
             className="mt-0.5 size-4 accent-primary"
           />
           <span>
-            Record each delegation under it as revoked too, so the audit trail
-            names them all.
+            Record each delegation under {one ? "it" : "them"} as revoked too,
+            so the audit trail names them all.
           </span>
         </label>
       </div>

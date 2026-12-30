@@ -48,6 +48,24 @@ export const HELP = {
     doc: "adr/0010-capability-as-establishing-credential.md",
     docLabel: "ADR-0010",
   },
+  principal: {
+    term: "Principal",
+    text: "Who a request acts as: a person, an agent or a service. A capability names its principal, and that name is what the audit log and the policies see. It can also act for a user, whose OAuth grant it was exchanged under.",
+    doc: "adr/0012-machine-principals-may-delete-their-own-objects.md",
+    docLabel: "ADR-0012",
+  },
+  plane: {
+    term: "Plane",
+    text: "One of the parts Paladin's API is split into: data for objects, admin for tenants, buckets and capabilities, iam for users and sign-in, and mcp for agents' tools. A token names the planes it works on; the others refuse it.",
+    doc: "adr/0036-the-mcp-server-is-its-own-audience.md",
+    docLabel: "ADR-0036",
+  },
+  grant: {
+    term: "Grant",
+    text: "The access a user gave an application when they let it in through OAuth, with the scopes they agreed to. The application exchanges it for short-lived capabilities; revoking the grant stops those too.",
+    doc: "adr/0035-an-oauth-grant-is-bound-and-its-scopes-enforced.md",
+    docLabel: "ADR-0035",
+  },
   charge: {
     term: "Charge",
     text: "What one use of a capability cost, at the price set for its operation. It counts against the capability's budget and its tenant's. A platform with no currency of its own counts in units, a number with no money behind it.",

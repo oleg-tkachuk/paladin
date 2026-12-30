@@ -61,7 +61,7 @@ import {
   issuableRequestLimit,
   requestCeiling,
   wholeNumber,
-} from "./_ceilings";
+} from "@/lib/capability/ceilings";
 import { budgetCeiling } from "@/lib/format/budgetCeiling";
 import {
   TTL_OPTIONS,

@@ -44,7 +44,7 @@ const GUARDED: Record<string, string> = {
     "RotateCredentialsDialog",
   "app/tenants/TenantDeleteDialog.tsx::deleteTenant":
     "the call is made from the dialog itself",
-  "app/tenants/[id]/capabilities/RevokeCapabilityDialog.tsx::revokeCapability":
+  "components/features/capabilities/RevokeCapabilityDialog.tsx::revokeCapability":
     "the call is made from the dialog itself",
   "app/tenants/[id]/capabilities/RevokeBiscuitCopyDialog.tsx::revokeBiscuit":
     "the call is made from the dialog itself",
@@ -114,8 +114,8 @@ const TYPED: Record<string, string> = {
     "components/features/mcp/MCPAuthorization.tsx",
   "app/tenants/[id]/event-subscriptions/page.tsx::deleteSubscription":
     "app/tenants/[id]/event-subscriptions/page.tsx",
-  "app/tenants/[id]/capabilities/RevokeCapabilityDialog.tsx::revokeCapability":
-    "app/tenants/[id]/capabilities/RevokeCapabilityDialog.tsx",
+  "components/features/capabilities/RevokeCapabilityDialog.tsx::revokeCapability":
+    "components/features/capabilities/RevokeCapabilityDialog.tsx",
   "app/tenants/[id]/capabilities/RevokeRunDialog.tsx::revokeRun":
     "app/tenants/[id]/capabilities/RevokeRunDialog.tsx",
   "app/tenants/[id]/m2m-tokens/RevokeTokenDialog.tsx::revokeAPIToken":
