@@ -1,4 +1,4 @@
-## Unreleased — a lifecycle expiration leaves locked objects
+## release/v0.14.0 — a lifecycle expiration leaves locked objects
 
 - A bucket's `expiration` rule no longer moves an object to the trash while
   its current version is under an active retention or a legal hold. The
