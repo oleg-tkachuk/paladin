@@ -19,6 +19,11 @@ type TenantFields = Pick<
 type TenantState = { label: string; tone: StatusTone };
 
 const FROZEN: TenantState = { label: "Frozen", tone: StatusTone.Suspended };
+// It cannot provision a collection until it is given one.
+const NO_BUCKET: TenantState = {
+  label: "No default bucket",
+  tone: StatusTone.Warning,
+};
 const ACTIVE: TenantState = { label: "Active", tone: StatusTone.Success };
 
 /** The state a warning or critical notice gives a tenant; info is news. */
@@ -36,18 +41,20 @@ function noticeState(labels: Readonly<Record<string, string>>) {
 /**
  * The one state a tenant leads with. A tenant in the trash is frozen, a
  * pause and not a fault, whatever else holds. Otherwise the most urgent of
- * its notice and its limit state (lib/tenant/limits) by tone, danger before
- * warning; at the same tone the notice its operator pinned leads, and its
- * limit state still shows on its row. A tenant with neither is active.
+ * its notice, its limit state (lib/tenant/limits) and a missing default bucket
+ * by tone, danger before warning; at the same tone they lead in that order,
+ * and its limit state still shows on its row. A tenant with none is active.
  */
 export function tenantStatus(
-  t: Pick<TenantFields, "deletedAt" | "labels">,
+  t: Pick<TenantFields, "deletedAt" | "labels" | "defaultBucket">,
   limits?: TenantLimitSignals,
 ): TenantState {
   if (t.deletedAt) return FROZEN;
-  const candidates = [noticeState(t.labels), tenantLimitState(limits)].filter(
-    (s): s is TenantState => s !== undefined,
-  );
+  const candidates = [
+    noticeState(t.labels),
+    tenantLimitState(limits),
+    t.defaultBucket ? undefined : NO_BUCKET,
+  ].filter((s): s is TenantState => s !== undefined);
   if (candidates.length === 0) return ACTIVE;
   const rank = (s: TenantState) => STATUS_ORDER.indexOf(s.tone);
   // A stable sort keeps the notice first at the same tone.

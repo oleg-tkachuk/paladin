@@ -159,10 +159,11 @@ describe("TenantsPage", () => {
     ];
     render(<TenantsPage />);
     expect(screen.getByText(long).closest("a")).toHaveAttribute("title", long);
-    expect(screen.getByText("managed_by=paladin-bootstrap")).toHaveAttribute(
-      "title",
-      "managed_by=paladin-bootstrap",
-    );
+    expect(
+      screen
+        .getByText("managed_by=paladin-bootstrap")
+        .closest("[data-slot=badge]"),
+    ).toHaveAttribute("title", "managed_by=paladin-bootstrap");
   });
 
   it("opens the create dialog from the New tenant button", async () => {
@@ -268,7 +269,7 @@ describe("TenantsPage", () => {
     await userEvent.click(
       screen.getByRole("button", { name: /Actions for t-1/i }),
     );
-    await userEvent.click(screen.getByText("Delete tenant"));
+    await userEvent.click(screen.getByText("Delete tenant…"));
     // The confirmation says what DeleteTenant does — a move to the trash —
     // and warns what that means; it used to describe a cascade only purge
     // performs and call the delete unrecoverable.
@@ -285,6 +286,78 @@ describe("TenantsPage", () => {
     await waitFor(() =>
       expect(h.deleteTenant).toHaveBeenCalledWith("t-1", "7"),
     );
+  });
+});
+
+describe("TenantsPage states", () => {
+  const POOL = "storageBackends/primary/buckets/pool";
+  const tenant = (slug: string, over = {}) => ({
+    tenantId: `id-${slug}`,
+    slug,
+    displayName: "",
+    labels: {},
+    defaultBucket: POOL,
+    resourceVersion: "7",
+    ...over,
+  });
+  const renderPage = () =>
+    render(
+      <TooltipProvider>
+        <TenantsPage />
+      </TooltipProvider>,
+    );
+  beforeEach(() => {
+    window.history.replaceState(null, "", "/tenants");
+    h.state.tenants = [
+      tenant("acme"),
+      tenant("globex"),
+      tenant("initech", { defaultBucket: "" }),
+    ];
+  });
+  afterEach(() => window.history.replaceState(null, "", "/tenants"));
+
+  it("counts a tenant with no default bucket apart, and leads to where it is set", () => {
+    renderPage();
+    expect(
+      screen.getByRole("img", { name: "1 No default bucket · 2 Active" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Not set" })).toHaveAttribute(
+      "href",
+      "/tenants/initech/default-binding",
+    );
+  });
+
+  it("narrows the list to a state picked beside the bar, and lifts it again", async () => {
+    renderPage();
+    const state = () =>
+      screen.getByRole("button", { name: "1 No default bucket" });
+    await userEvent.click(state());
+    expect(screen.getByText("initech")).toBeInTheDocument();
+    expect(screen.queryByText("acme")).not.toBeInTheDocument();
+    expect(window.location.search).toContain("state=No");
+    // The other states stay on offer.
+    expect(screen.getByRole("button", { name: "2 Active" })).toBeVisible();
+    expect(state()).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(state());
+    expect(screen.getByText("acme")).toBeInTheDocument();
+  });
+
+  it("keeps a refused delete in the confirmation, with the reason", async () => {
+    h.deleteTenant.mockRejectedValue(new Error("tenant is busy"));
+    renderPage();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Actions for id-acme" }),
+    );
+    await userEvent.click(screen.getByText("Delete tenant…"));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Delete tenant" }),
+    );
+    expect(
+      await within(screen.getByRole("alertdialog")).findByText(
+        /tenant is busy/,
+      ),
+    ).toBeInTheDocument();
+    expect(h.showNotification).not.toHaveBeenCalled();
   });
 });
 
@@ -406,6 +479,7 @@ describe("TenantsPage limit states", () => {
       tenantId: `t-${i + 1}`,
       slug,
       displayName: `${slug} Inc`,
+      defaultBucket: "storageBackends/primary/buckets/pool",
       labels: {},
       resourceVersion: "1",
     }));
@@ -523,6 +597,7 @@ describe("TenantsPage limits facet", () => {
       tenantId: `t-${i + 1}`,
       slug,
       displayName: `${slug} Inc`,
+      defaultBucket: "storageBackends/primary/buckets/pool",
       labels: {},
       resourceVersion: "1",
     }));

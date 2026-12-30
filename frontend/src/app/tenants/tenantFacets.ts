@@ -3,7 +3,12 @@
 // a module-level constant.
 import type { FacetControl } from "@/hooks/useTableFacets";
 import type { Tenant } from "@/gen/paladin/admin/v1/types_pb";
-import { FACET_COUNTING, type Facet } from "@/lib/table/facets";
+import {
+  chosen,
+  FACET_COUNTING,
+  type Facet,
+  type FacetSelection,
+} from "@/lib/table/facets";
 import {
   TENANT_LIMIT_LEVEL,
   TENANT_LIMITS_FACET,
@@ -11,6 +16,8 @@ import {
   type TenantLimitSignals,
 } from "@/lib/tenant/limits";
 import { StatusTone } from "@/lib/ui/status";
+
+import { tenantStatus } from "./tenantView";
 
 /** A tenant with its limit signals; none when the reads list it nowhere. */
 export interface TenantRow {
@@ -29,13 +36,32 @@ export function tenantRows(
   }));
 }
 
+/** The facet over the state a tenant leads with, as the status bar counts it. */
+export const TENANT_STATE_FACET = "state";
+
+/** The facets answered by the limit reads as well as by the tenant. */
+const NEEDS_LIMITS: ReadonlySet<string> = new Set([
+  TENANT_STATE_FACET,
+  TENANT_LIMITS_FACET,
+]);
+
+/** Whether a choice made depends on the limit reads. */
+export function narrowsByLimits(selection: FacetSelection): boolean {
+  return [...NEEDS_LIMITS].some((id) => chosen(selection, id).length > 0);
+}
+
 /**
- * Where a tenant stands against its limits; whether it has a default bucket —
+ * The one state a tenant leads with, in the status bar's own words; where a tenant stands against its limits; whether it has a default bucket —
  * one without cannot provision a collection until it is given one — and the
  * labels it carries, each as the "key=value" its badge shows. Labels are
  * free-form, so the menu offers the ones the loaded tenants carry.
  */
 export const TENANT_FACETS: readonly Facet<TenantRow>[] = [
+  {
+    id: TENANT_STATE_FACET,
+    label: "State",
+    values: ({ tenant, limits }) => [tenantStatus(tenant, limits).label],
+  },
   {
     id: TENANT_LIMITS_FACET,
     label: "Limits",
@@ -74,7 +100,7 @@ export const TENANT_FACETS: readonly Facet<TenantRow>[] = [
 ];
 
 /**
- * The controls, the limits' counts withheld while the reads behind them are
+ * The controls, the counts that need the limits withheld while the reads behind them are
  * loading or failed: a count of nought would say no tenant is near a limit.
  */
 export function withLimitCounting(
@@ -83,8 +109,6 @@ export function withLimitCounting(
 ): readonly FacetControl[] {
   if (limitsKnown) return controls;
   return controls.map((c) =>
-    c.id === TENANT_LIMITS_FACET
-      ? { ...c, counting: FACET_COUNTING.withheld }
-      : c,
+    NEEDS_LIMITS.has(c.id) ? { ...c, counting: FACET_COUNTING.withheld } : c,
   );
 }

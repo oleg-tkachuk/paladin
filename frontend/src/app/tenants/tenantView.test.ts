@@ -10,7 +10,12 @@ import type { TenantLimitSignals } from "@/lib/tenant/limits";
 import { plainLabels, tenantBreakdowns, tenantStatus } from "./tenantView";
 
 const tenant = (over: MessageInitShape<typeof TenantSchema> = {}) =>
-  create(TenantSchema, { tenantId: "t", slug: "t", ...over });
+  create(TenantSchema, {
+    tenantId: "t",
+    slug: "t",
+    defaultBucket: "storageBackends/primary/buckets/pool",
+    ...over,
+  });
 
 describe("tenantStatus", () => {
   it("is active by default", () => {
@@ -18,6 +23,25 @@ describe("tenantStatus", () => {
       label: "Active",
       tone: "success",
     });
+  });
+
+  // It cannot provision a collection, which is no healthy tenant.
+  it("says a tenant has no default bucket, after a louder notice", () => {
+    expect(tenantStatus(tenant({ defaultBucket: "" }))).toEqual({
+      label: "No default bucket",
+      tone: "warning",
+    });
+    expect(
+      tenantStatus(
+        tenant({
+          defaultBucket: "",
+          labels: {
+            "notice.paladin.io/content": "x",
+            "notice.paladin.io/severity": "warning",
+          },
+        }),
+      ).label,
+    ).toBe("Warning notice");
   });
 
   it("says a tenant whose notice is loud needs a look", () => {
@@ -158,7 +182,7 @@ describe("tenantBreakdowns", () => {
         defaultBucket: "storageBackends/primary/buckets/pool",
         labels: { team: "b", "notice.paladin.io/content": "x" },
       }),
-      tenant({ storageLayout: "" }),
+      tenant({ storageLayout: "", defaultBucket: "" }),
     ];
     expect(tenantBreakdowns(tenants)).toEqual({
       layout: [
