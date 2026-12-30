@@ -62,7 +62,11 @@ export function StatusBar({
   return (
     <div
       data-slot="status-bar"
-      className={cn("flex min-w-0 items-center gap-3", className)}
+      className={cn(
+        // The words take their own line where both do not fit.
+        "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1",
+        className,
+      )}
     >
       <div
         role="img"
@@ -83,10 +87,7 @@ export function StatusBar({
           </TooltipRoot>
         ))}
       </div>
-      <span
-        aria-hidden
-        className="shrink-0 text-xs text-muted-foreground tabular-nums"
-      >
+      <span aria-hidden className="text-xs text-muted-foreground tabular-nums">
         {summary}
       </span>
     </div>
