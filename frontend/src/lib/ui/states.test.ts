@@ -76,6 +76,15 @@ describe("interaction states", () => {
     expect(src).toContain("FOCUS_RING");
   });
 
+  // A link styled by nothing but its text drew the browser's hairline at
+  // half the ring's strength.
+  it("gives an unstyled control the same ring, at full strength", () => {
+    expect(CSS).toMatch(
+      /:focus-visible \{\s*outline: 2px solid var\(--ring\);\s*outline-offset: 2px;/,
+    );
+    expect(CSS).not.toMatch(/outline-ring\//);
+  });
+
   it("shows the ring even where a control turns its outline off", () => {
     expect(FOCUS_RING).toContain("focus-visible:outline-solid");
   });
