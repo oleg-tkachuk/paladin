@@ -16,18 +16,7 @@ const h = vi.hoisted(() => ({
     tenantSlug: "acme",
     roles: ["platform.admin"] as string[],
   },
-  // Set to make two different zone names one zone, as an alias is.
-  sameZone: undefined as boolean | undefined,
 }));
-vi.mock("@/lib/format/preferences", async (importOriginal) => {
-  const real =
-    await importOriginal<typeof import("@/lib/format/preferences")>();
-  return {
-    ...real,
-    isSameTimeZone: (a: string, b: string) =>
-      h.sameZone ?? real.isSameTimeZone(a, b),
-  };
-});
 vi.mock("@/lib/connect/client", () => ({
   userSettingsClient: { getMine: h.getMine, updateMine: h.updateMine },
 }));
@@ -75,7 +64,6 @@ const SAVED = {
 };
 
 beforeEach(() => {
-  h.sameZone = undefined;
   h.getMine.mockReset().mockResolvedValue(SAVED);
   h.updateMine.mockReset().mockResolvedValue({});
   h.applyTheme.mockReset();
@@ -161,7 +149,7 @@ describe("ProfilePage preferences", () => {
     expect(screen.getByText("Unsaved changes.")).toBeInTheDocument();
   });
 
-  it("requires a time zone and a locale, as the server does", async () => {
+  it("requires a locale, as the server does", async () => {
     h.getMine.mockResolvedValue({ ...SAVED, locale: "" });
     render(<ProfilePage />);
     expect(await screen.findByText("Required.")).toBeInTheDocument();
@@ -183,29 +171,41 @@ describe("ProfilePage preferences", () => {
     expect(screen.getByText(/^Writes /)).toBeInTheDocument();
   });
 
-  it("fills a field from this browser", async () => {
+  // Chosen as "this browser's", not as its name, so it follows the user to a
+  // browser in another zone.
+  it("goes back to the browser's time zone", async () => {
     const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    h.getMine.mockResolvedValue({ ...SAVED, timezone: "Pacific/Chatham" });
-    render(<ProfilePage />);
-    await userEvent.click(
-      await screen.findByRole("button", {
-        name: `Use this browser's (${detected})`,
-      }),
-    );
-    expect(screen.getByLabelText("Timezone")).toHaveTextContent(detected);
-  });
-
-  // Europe/Kyiv saved, Europe/Kiev detected: one zone under two names.
-  it("offers no browser value that is already the one set", async () => {
-    const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    h.sameZone = true;
-    render(<ProfilePage />);
-    await screen.findByLabelText("Timezone");
-    expect(
+    const offer = () =>
       screen.queryByRole("button", {
         name: `Use this browser's (${detected})`,
-      }),
-    ).toBeNull();
+      });
+    render(<ProfilePage />);
+    const field = await screen.findByLabelText("Timezone");
+    await userEvent.click(offer()!);
+    expect(field).toHaveTextContent(`This browser's (${detected})`);
+    expect(offer()).toBeNull();
+    await userEvent.click(save());
+    await waitFor(() =>
+      expect(h.updateMine).toHaveBeenCalledWith(
+        expect.objectContaining({ timezone: "" }),
+      ),
+    );
+  });
+
+  // Saving the theme sent the served default, and so chose UTC.
+  it("chooses no time zone by saving a theme", async () => {
+    h.getMine.mockResolvedValue({ ...SAVED, timezone: "" });
+    render(<ProfilePage />);
+    await userEvent.click(
+      await screen.findByRole("combobox", { name: "Theme" }),
+    );
+    await userEvent.click(await screen.findByRole("option", { name: "Dusk" }));
+    await userEvent.click(save());
+    await waitFor(() =>
+      expect(h.updateMine).toHaveBeenCalledWith(
+        expect.objectContaining({ theme: "dusk", timezone: "" }),
+      ),
+    );
   });
 
   it("saves a theme picked from the menu", async () => {

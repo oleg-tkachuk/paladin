@@ -66,6 +66,21 @@ describe("useResourceLinks", () => {
     expect(h.updateMine).not.toHaveBeenCalled();
   });
 
+  // Kept before visits by a tenant's id were left out.
+  it("shows a tenant once, and drops the entry kept by its id", async () => {
+    const byId = {
+      ...link(1),
+      href: "/tenants/0199d3a0-0000-7000-8000-000000000001",
+    };
+    h.stored = { [PREFERENCE_KEYS.recent]: [link(1), byId] };
+    const { result } = renderHook(() => useResourceLinks(), { wrapper });
+    await waitFor(() => expect(result.current.recent).toEqual([link(1)]));
+    act(() => result.current.visit(link(1)));
+    await waitFor(() =>
+      expect(h.stored[PREFERENCE_KEYS.recent]).toEqual([link(1)]),
+    );
+  });
+
   it("pins and unpins against what is stored", async () => {
     const { result } = renderHook(() => useResourceLinks(), { wrapper });
     await act(() => result.current.togglePin(link(5)));

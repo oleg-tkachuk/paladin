@@ -16,8 +16,8 @@ import { fetchMySettings, isTheme, USER_SETTINGS_QUERY_KEY } from "@/lib/theme";
  * is already in the user's zone rather than the browser's. A failed read keeps
  * the browser's zone and the current theme; /profile reports the error.
  *
- * The time zone applies only once the user has saved one: GetMine serves
- * defaults (UTC) to a user who never saved, and those carry no updatedAt.
+ * A user who has not chosen a time zone has an empty one, and reads times in
+ * the browser's.
  */
 export function SettingsSync({ children }: { children: ReactNode }) {
   const { setTheme } = useTheme();
@@ -27,7 +27,7 @@ export function SettingsSync({ children }: { children: ReactNode }) {
     retry: false,
   });
   const theme = data?.theme;
-  const timeZone = data?.updatedAt ? data.timezone : undefined;
+  const timeZone = data?.timezone || undefined;
 
   // Once per saved theme, not whenever setTheme changes, which it does with
   // the theme: a preview on /profile would be undone as it is shown.

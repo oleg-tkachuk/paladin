@@ -34,9 +34,11 @@ type UserSettings struct {
 	Name     string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	UserId   string `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	TenantId string `protobuf:"bytes,3,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
-	Timezone string `protobuf:"bytes,4,opt,name=timezone,proto3" json:"timezone,omitempty"` // IANA tz database name, e.g. "Europe/Kyiv".
-	Locale   string `protobuf:"bytes,5,opt,name=locale,proto3" json:"locale,omitempty"`     // BCP-47, e.g. "uk-UA".
-	Theme    string `protobuf:"bytes,6,opt,name=theme,proto3" json:"theme,omitempty"`       // "light" | "dark" | "dusk" | "navy" | "graphite" | "bordeaux" | "system".
+	// IANA tz database name, e.g. "Europe/Kyiv". Empty until the user chooses
+	// one: a client then shows times in its own zone.
+	Timezone string `protobuf:"bytes,4,opt,name=timezone,proto3" json:"timezone,omitempty"`
+	Locale   string `protobuf:"bytes,5,opt,name=locale,proto3" json:"locale,omitempty"` // BCP-47, e.g. "uk-UA".
+	Theme    string `protobuf:"bytes,6,opt,name=theme,proto3" json:"theme,omitempty"`   // "light" | "dark" | "dusk" | "navy" | "graphite" | "bordeaux" | "system".
 	// Free-form UI state. Server treats as opaque; bounded at 16 KiB on write.
 	Preferences     *structpb.Struct       `protobuf:"bytes,7,opt,name=preferences,proto3" json:"preferences,omitempty"`
 	ResourceVersion string                 `protobuf:"bytes,8,opt,name=resource_version,json=resourceVersion,proto3" json:"resource_version,omitempty"`
@@ -187,11 +189,12 @@ type UpdateMineRequest struct {
 	// Caller-controlled patch. update_mask names the fields to apply; if empty,
 	// every explicit field below is treated as authoritative (preferences left
 	// unchanged when nil).
-	UpdateMask    *fieldmaskpb.FieldMask `protobuf:"bytes,1,opt,name=update_mask,json=updateMask,proto3" json:"update_mask,omitempty"`
-	Timezone      string                 `protobuf:"bytes,2,opt,name=timezone,proto3" json:"timezone,omitempty"`
-	Locale        string                 `protobuf:"bytes,3,opt,name=locale,proto3" json:"locale,omitempty"`
-	Theme         string                 `protobuf:"bytes,4,opt,name=theme,proto3" json:"theme,omitempty"`
-	Preferences   *structpb.Struct       `protobuf:"bytes,5,opt,name=preferences,proto3" json:"preferences,omitempty"`
+	UpdateMask *fieldmaskpb.FieldMask `protobuf:"bytes,1,opt,name=update_mask,json=updateMask,proto3" json:"update_mask,omitempty"`
+	// Empty returns the user to having chosen none.
+	Timezone      string           `protobuf:"bytes,2,opt,name=timezone,proto3" json:"timezone,omitempty"`
+	Locale        string           `protobuf:"bytes,3,opt,name=locale,proto3" json:"locale,omitempty"`
+	Theme         string           `protobuf:"bytes,4,opt,name=theme,proto3" json:"theme,omitempty"`
+	Preferences   *structpb.Struct `protobuf:"bytes,5,opt,name=preferences,proto3" json:"preferences,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }

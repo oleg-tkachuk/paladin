@@ -59,8 +59,8 @@ import {
 import { COMMON_LOCALES, timeZoneOptions } from "@/lib/userPrefs";
 import {
   isSameLocale,
-  isSameTimeZone,
   isValidLocale,
+  BROWSER_TIME_ZONE,
   isValidTimeZone,
   localePreview,
   timeZonePreview,
@@ -312,7 +312,7 @@ function PreferencesCard() {
       theme !== (settings?.theme || THEME_SYSTEM),
     [settings, timezone, locale, theme],
   );
-  const tzValid = isValidTimeZone(timezone);
+  const tzValid = timezone === BROWSER_TIME_ZONE || isValidTimeZone(timezone);
   const localeValid = isValidLocale(locale);
   const canSave = dirty && tzValid && localeValid && !saving;
 
@@ -349,6 +349,7 @@ function PreferencesCard() {
   const detectedTz = useMemo(() => browserZone(), []);
   const detectedLocale = useMemo(() => browserLocale(), []);
   const now = new Date();
+  const zoneNow = timeZonePreview(timezone || detectedTz, now);
 
   // Confirmed beside the Save button, where it was pressed.
   const { shown: saved, confirm: confirmSaved } = useConfirmation();
@@ -445,15 +446,19 @@ function PreferencesCard() {
                 value={timezone}
                 onChange={setTimezone}
                 valid={tzValid}
-                invalidText={
-                  timezone ? "Not a time zone this browser knows." : "Required."
+                invalidText="Not a time zone this browser knows."
+                preview={zoneNow && `Now there: ${zoneNow}`}
+                detected={{
+                  value: BROWSER_TIME_ZONE,
+                  name: detectedTz,
+                  action: "Use this browser's",
+                  current: timezone === BROWSER_TIME_ZONE,
+                }}
+                placeholder={
+                  detectedTz
+                    ? `This browser's (${detectedTz})`
+                    : "This browser's"
                 }
-                preview={
-                  timeZonePreview(timezone, now) &&
-                  `Now there: ${timeZonePreview(timezone, now)}`
-                }
-                detected={detectedTz}
-                sameAsDetected={isSameTimeZone(timezone, detectedTz)}
                 hint="Dates and times in the console are shown in this zone."
               />
             </div>
@@ -475,8 +480,12 @@ function PreferencesCard() {
                   localePreview(locale, now) &&
                   `Writes ${localePreview(locale, now)}`
                 }
-                detected={detectedLocale}
-                sameAsDetected={isSameLocale(locale, detectedLocale)}
+                detected={{
+                  value: detectedLocale,
+                  name: detectedLocale,
+                  action: `Use ${detectedLocale}`,
+                  current: isSameLocale(locale, detectedLocale),
+                }}
                 hint={LOCALE_NOT_APPLIED_NOTE}
               />
             </PreferenceGroup>
@@ -545,7 +554,7 @@ function PreferenceField({
   invalidText,
   preview,
   detected,
-  sameAsDetected,
+  placeholder = "Choose one",
   hint,
 }: {
   id: string;
@@ -560,9 +569,17 @@ function PreferenceField({
   valid: boolean;
   invalidText: string;
   preview: string | null;
-  detected: string;
-  /** Whether the value is already this browser's, if under another name. */
-  sameAsDetected: boolean;
+  /** What this browser uses, offered while it is not the current value. */
+  detected: {
+    /** What choosing it sets. */
+    value: string;
+    name: string;
+    action: string;
+    /** Whether it is the value already, if under another name. */
+    current: boolean;
+  };
+  /** Shown for an empty value. */
+  placeholder?: string;
   hint: string;
 }) {
   const statusId = `${id}-status`;
@@ -570,21 +587,21 @@ function PreferenceField({
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-2">
         <Label htmlFor={id}>{label}</Label>
-        {detected && !sameAsDetected ? (
+        {detected.name && !detected.current ? (
           <button
             type="button"
-            onClick={() => onChange(detected)}
+            onClick={() => onChange(detected.value)}
             className={cn(LINK_TARGET, "text-xs text-primary hover:underline")}
-            aria-label={`Use this browser's (${detected})`}
+            aria-label={`Use this browser's (${detected.name})`}
           >
-            Use {detected}
+            {detected.action}
           </button>
         ) : null}
       </div>
       <Combobox
         id={id}
         label={label}
-        placeholder="Choose one"
+        placeholder={placeholder}
         searchPlaceholder={`Search ${plural}`}
         value={value}
         onChange={onChange}

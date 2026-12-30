@@ -24,6 +24,8 @@ const SHELL_CALLS = [
   "/api/banner",
 ];
 const HTTP_OK = 200;
+// A zone the stack's containers and the runner are not in.
+const BROWSER_ZONE = "Asia/Tokyo";
 const HTTP_UNAUTHORIZED = 401;
 
 test.describe("Console shell", () => {
@@ -78,5 +80,32 @@ test.describe("Console shell", () => {
     const main = page.getByRole("main");
     await expect(main.getByText("Create tenant").first()).toBeVisible();
     await expect(main.getByText("Update mine")).toHaveCount(0);
+  });
+});
+
+test.describe("Console shell, in a browser with a zone of its own", () => {
+  test.use({ timezoneId: BROWSER_ZONE });
+
+  // Opening a tenant by its id swaps the address for the slug's, and saves a
+  // recent item: one, and no choice of time zone with it.
+  test("a tenant opened by its id is one recent item and sets no time zone", async ({
+    page,
+    makeTenant,
+  }) => {
+    await loginAsAdmin(page);
+    const tenant = await makeTenant();
+    const saved = page.waitForResponse(/UserSettingsService\/UpdateMine/);
+    await gotoSettled(page, `/tenants/${tenant.tenantId}`);
+    await expect(page).toHaveURL(new RegExp(`/tenants/${tenant.slug}$`));
+    expect((await saved).ok()).toBe(true);
+
+    await gotoSettled(page, "/profile");
+    const recentLink = (id: string) =>
+      page.locator(`a[title="Tenant · /tenants/${id}"]`);
+    await expect(recentLink(tenant.slug)).toHaveCount(1);
+    await expect(recentLink(tenant.tenantId)).toHaveCount(0);
+    await expect(page.getByLabel("Timezone")).toContainText(
+      `This browser's (${BROWSER_ZONE})`,
+    );
   });
 });

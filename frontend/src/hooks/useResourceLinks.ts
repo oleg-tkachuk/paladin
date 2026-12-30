@@ -9,6 +9,7 @@ import {
 } from "@/lib/preferences/keys";
 import {
   readLinks,
+  readRecent,
   sameLinks,
   togglePinned,
   withVisit,
@@ -23,7 +24,7 @@ import { usePreference } from "@/hooks/usePreference";
 export function useResourceLinks() {
   const [recent, , updateRecent] = usePreference(
     PREFERENCE_KEYS.recent,
-    readLinks,
+    readRecent,
   );
   const [pinned, , updatePinned] = usePreference(
     PREFERENCE_KEYS.pinned,
@@ -35,9 +36,8 @@ export function useResourceLinks() {
   const visit = useCallback(
     (link: ResourceLink) => {
       void updateRecent((stored) => {
-        const before = readLinks(stored);
-        const next = withVisit(before, link);
-        return sameLinks(next, before) ? undefined : next;
+        const next = withVisit(readRecent(stored), link);
+        return sameLinks(next, readLinks(stored)) ? undefined : next;
       }).catch(() => undefined);
     },
     [updateRecent],
