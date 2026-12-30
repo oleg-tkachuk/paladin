@@ -1,81 +1,617 @@
+import { create, fromJson } from "@bufbuild/protobuf";
+import { anyPack, StructSchema } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError } from "@connectrpc/connect";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@/test/utils";
+
+import { render, screen, waitFor, within } from "@/test/utils";
+import { ROLES } from "@/constants/roles";
+import { MoneySchema } from "@/gen/google/type/money_pb";
+import { OperationSchema } from "@/gen/paladin/admin/v1/operation_service_pb";
+import {
+  GetDispatcherStatsResponseSchema,
+  GetPlatformStatsResponseSchema,
+} from "@/gen/paladin/admin/v1/system_service_pb";
+import {
+  TenantBudgetSchema,
+  TenantBudgetSummarySchema,
+} from "@/gen/paladin/admin/v1/tenant_budget_service_pb";
+import { AuditLogEntrySchema } from "@/gen/paladin/admin/v1/types_pb";
+import { ErrorReason } from "@/gen/paladin/common/v1/error_reason_pb";
+import { OperationState } from "@/gen/paladin/common/v1/operation_pb";
+import { ALL_CLEAR } from "@/lib/dashboard/checks";
+import { BOOTSTRAP_TENANT_COUNT } from "@/lib/firstRun";
+import type { HealthAll } from "@/lib/health";
 
 const h = vi.hoisted(() => ({
-  roles: ["platform.admin"] as string[],
-  stats: null as null | { version: { version: string; commit: string } },
+  roles: [] as string[],
+  version: null as null | { version: string; commit: string },
+  operations: {} as {
+    status: string;
+    data: unknown[] | null;
+    reason?: string;
+  },
+  health: {} as unknown,
+  reason: 0,
+  refreshShell: vi.fn(),
+  getHealth: vi.fn(),
+  platformStats: vi.fn(),
+  dispatcher: vi.fn(),
+  audit: vi.fn(),
+  ops: vi.fn(),
+  budgets: vi.fn(),
+  tenants: vi.fn(),
+  series: vi.fn(),
 }));
-// The new dashboard cards are tested on their own.
-vi.mock("@/components/dashboard/FirstRunChecklist", () => ({
-  FirstRunChecklist: () => null,
-}));
-vi.mock("@/components/dashboard/MyOperationsWidget", () => ({
-  MyOperationsWidget: () => <div data-testid="my-operations" />,
-}));
-vi.mock("@/components/dashboard/QuotaAlertsWidget", () => ({
-  QuotaAlertsWidget: () => <div data-testid="quota-alerts" />,
-}));
-vi.mock("@/context/AuthContext", () => ({
-  useAuth: () => ({ user: { subject: "someone", roles: h.roles } }),
-}));
-vi.mock("@/context/StatsContext", () => ({
-  useStats: () => ({ version: h.stats?.version ?? null, health: null }),
-}));
-vi.mock("@/lib/ui/build-info", async (orig) => ({
-  ...(await orig<typeof import("@/lib/ui/build-info")>()),
-  uiBuildInfo: () => ({ version: "1.2.0", commit: "abc1234", buildTime: "" }),
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/components/layout/PageHeader", () => ({
   PageHeader: ({ actions }: { actions?: React.ReactNode }) => (
     <div>{actions}</div>
   ),
 }));
-vi.mock("@/components/DashboardWidgets", () => ({
-  DashboardWidgets: () => <div>admin widgets</div>,
+vi.mock("@/components/features/audit/ActorName", () => ({
+  ActorName: ({ subject }: { subject: string }) => subject,
 }));
-vi.mock("@/components/DispatcherStatsCard", () => ({
-  DispatcherStatsCard: () => <div>dispatcher</div>,
+vi.mock("@/components/features/TenantName", () => ({
+  TenantName: ({ tenantId }: { tenantId: string }) => tenantId,
 }));
+vi.mock("@/context/AuthContext", () => ({
+  useAuth: () => ({
+    user: { subject: "someone", roles: h.roles, tenantSlug: "acme" },
+  }),
+}));
+vi.mock("@/context/ScopeContext", () => ({
+  useScope: () => ({ tenant: { displayName: "Acme Corp" } }),
+}));
+vi.mock("@/context/StatsContext", () => ({
+  useStats: () => ({ version: h.version }),
+}));
+vi.mock("@/context/ShellContext", () => ({
+  useShell: () => ({
+    operations: h.operations,
+    lastUpdated: new Date(),
+    refresh: h.refreshShell,
+  }),
+}));
+vi.mock("@/lib/ui/build-info", async (orig) => ({
+  ...(await orig<typeof import("@/lib/ui/build-info")>()),
+  uiBuildInfo: () => ({ version: "1.2.0", commit: "abc1234", buildTime: "" }),
+}));
+vi.mock("@/lib/platformHealth", () => ({
+  healthAllFromResponse: () => h.health,
+}));
+vi.mock("@/hooks/errorContract", async (orig) => ({
+  ...(await orig<typeof import("@/hooks/errorContract")>()),
+  errorReason: () => h.reason,
+}));
+vi.mock("@/lib/connect/client", () => ({
+  adminSystemClient: {
+    getPlatformHealth: h.getHealth,
+    getPlatformStats: h.platformStats,
+    getDispatcherStats: h.dispatcher,
+  },
+  auditClient: { listAuditLog: h.audit },
+  adminOperationClient: { listOperations: h.ops },
+  tenantBudgetClient: { summarizeTenantBudgets: h.budgets },
+  tenantClient: { listTenants: h.tenants },
+  billingClient: { listTenantTimeSeries: h.series },
+  userSettingsClient: { getMine: vi.fn(), updateMine: vi.fn() },
+}));
+
+import { TREND_LABEL } from "@/components/dashboard/BudgetCard";
 
 import DashboardPage from "./page";
 
-describe("DashboardPage", () => {
-  beforeEach(() => {
-    h.roles = ["platform.admin"];
-    h.stats = null;
+const n = BigInt;
+const role = (name: string, status = "healthy", message = "") => ({
+  role: name,
+  status,
+  checked_at: "",
+  components: [
+    { name: "queue", category: "subsystem", status, message, latency_ms: 1 },
+  ],
+});
+const healthOf = (...roles: ReturnType<typeof role>[]) =>
+  ({ roles }) as unknown as HealthAll;
+
+/** An installation past its first run. */
+const stats = (quotas: { at?: number; near?: number; limits?: number } = {}) =>
+  create(GetPlatformStatsResponseSchema, {
+    backends: { total: 1n },
+    tenants: { total: n(BOOTSTRAP_TENANT_COUNT + 1) },
+    buckets: { total: 1n },
+    collections: { total: 1n },
+    rls: {
+      available: true,
+      objects: { totalCount: 1n },
+      apiTokens: { total: 1n },
+      quotas: {
+        atLimit: n(quotas.at ?? 0),
+        nearLimit: n(quotas.near ?? 0),
+        withLimits: n(quotas.limits ?? 10),
+      },
+    },
+  });
+const usd = (units: number) =>
+  create(MoneySchema, { currencyCode: "USD", units: n(units) });
+const budget = (slug: string, spent: number, utilisationPct: number) =>
+  create(TenantBudgetSummarySchema, {
+    tenantId: `id-${slug}`,
+    slug,
+    displayName: slug,
+    utilisationPct,
+    budget: create(TenantBudgetSchema, {
+      spent: usd(spent),
+      budgetCeiling: { case: "maxBudget", value: usd(100) },
+    }),
   });
 
-  it("shows the admin widgets to an admin-tier role", () => {
+/** The one card with this title; null when it is not on the page. */
+const card = (title: string) =>
+  screen
+    .queryAllByText(title)
+    .map((el) => el.closest<HTMLElement>('[data-slot="card"]'))
+    .find((el) => el !== null) ?? null;
+const cardOf = async (title: string) => {
+  await waitFor(() => expect(card(title)).not.toBeNull());
+  return within(card(title)!);
+};
+const spoken = () => screen.getByRole("status").textContent;
+
+beforeEach(() => {
+  h.roles = [ROLES.platformAdmin];
+  h.version = null;
+  h.reason = ErrorReason.UNSPECIFIED;
+  h.operations = { status: "ok", data: [] };
+  h.health = healthOf(role("api"), role("dispatcher"));
+  h.refreshShell.mockReset().mockResolvedValue(undefined);
+  h.getHealth.mockReset().mockResolvedValue({});
+  h.platformStats.mockReset().mockResolvedValue(stats());
+  h.dispatcher
+    .mockReset()
+    .mockResolvedValue(
+      create(GetDispatcherStatsResponseSchema, { available: true }),
+    );
+  h.audit.mockReset().mockResolvedValue({ entries: [] });
+  h.ops.mockReset().mockResolvedValue({ operations: [], page: {} });
+  h.budgets.mockReset().mockResolvedValue({ summaries: [], page: {} });
+  h.tenants.mockReset().mockResolvedValue({ tenants: [], page: {} });
+  h.series.mockReset().mockResolvedValue({ series: [] });
+});
+
+describe("the dashboard's status line", () => {
+  it("says all clear once every check has answered, and names each", async () => {
     render(<DashboardPage />);
-    expect(screen.getByText("admin widgets")).toBeInTheDocument();
-    expect(screen.getByText("dispatcher")).toBeInTheDocument();
-    expect(screen.getByTestId("my-operations")).toBeInTheDocument();
-    expect(screen.getByTestId("quota-alerts")).toBeInTheDocument();
-    expect(screen.queryByText(/holds no admin role/)).toBeNull();
+    expect(await screen.findAllByText(ALL_CLEAR)).not.toHaveLength(0);
+    for (const name of [
+      "Platform healthy",
+      "No failed operations",
+      "No tenant near its budget",
+      "No quota near its limit",
+      "No event deliveries behind",
+      "No tenant past its retention",
+      "Nothing of yours running",
+    ]) {
+      expect(screen.getByRole("link", { name })).toBeInTheDocument();
+    }
+    expect(screen.getByText(/^As of /)).toBeInTheDocument();
+    expect(spoken()).toBe(ALL_CLEAR);
   });
 
-  // Their every call would be refused; the dashboard says why instead of
-  // rendering three failures and a token error.
+  // It said "All clear" while the trash could not be read at all.
+  it("says which check it could not make", async () => {
+    h.tenants.mockRejectedValue(new ConnectError("down", Code.Unavailable));
+    render(<DashboardPage />);
+    expect(
+      await screen.findByRole("link", { name: "Trash not checked" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(ALL_CLEAR)).toBeNull();
+    expect(spoken()).toBe("6 of 7 checks answered. Trash not checked");
+    expect(
+      (await cardOf("Trash")).getByRole("button", { name: "Retry" }),
+    ).toBeInTheDocument();
+  });
+
+  // One role's health was read as the platform's: a dead worker was "Healthy".
+  it("takes every role's health, and names the component at fault", async () => {
+    h.health = healthOf(
+      role("api"),
+      role("worker", "unhealthy", "no jobs run"),
+    );
+    render(<DashboardPage />);
+    expect(await screen.findByText("1 needs attention")).toBeInTheDocument();
+    expect(screen.getByText(/no jobs run/)).toBeInTheDocument();
+    expect(spoken()).toContain("queue on worker");
+    expect(
+      screen.getByRole("link", { name: "Platform unhealthy" }),
+    ).toHaveAttribute("href", "/health");
+  });
+
+  it("asks every check again on Refresh", async () => {
+    render(<DashboardPage />);
+    await screen.findAllByText(ALL_CLEAR);
+    await userEvent.click(screen.getByRole("button", { name: /refresh/i }));
+    for (const read of [
+      h.getHealth,
+      h.platformStats,
+      h.dispatcher,
+      h.audit,
+      h.ops,
+      h.budgets,
+      h.tenants,
+    ]) {
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    }
+    expect(h.refreshShell).toHaveBeenCalled();
+  });
+});
+
+describe("who sees which checks", () => {
+  it("asks a tenant admin only for what the role may read", async () => {
+    h.roles = [ROLES.tenantAdmin];
+    render(<DashboardPage />);
+    expect(await screen.findAllByText(ALL_CLEAR)).not.toHaveLength(0);
+    for (const read of [h.platformStats, h.dispatcher, h.budgets, h.tenants]) {
+      expect(read).not.toHaveBeenCalled();
+    }
+    // Their failed operations are one tenant's, and it says whose.
+    expect(
+      screen.getByRole("link", { name: "No failed operations in Acme Corp" }),
+    ).toHaveAttribute("href", "/operations?scope=tenant&failures=true");
+    expect(h.ops).toHaveBeenCalledWith(
+      expect.objectContaining({ allTenants: false }),
+      expect.anything(),
+    );
+  });
+
   it("explains the missing role to a tenant.user instead", () => {
-    h.roles = ["tenant.user"];
+    h.roles = [ROLES.tenantUser];
     render(<DashboardPage />);
     expect(screen.getByText(/holds no admin role/)).toBeInTheDocument();
-    expect(screen.queryByText("admin widgets")).toBeNull();
-    expect(screen.queryByText("dispatcher")).toBeNull();
-    expect(screen.queryByTestId("quota-alerts")).toBeNull();
-    expect(screen.queryByRole("link", { name: /upload/i })).toBeNull();
+    expect(screen.getByText(ROLES.tenantUser)).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "My capabilities" }),
+    ).toBeInTheDocument();
+    expect(h.audit).not.toHaveBeenCalled();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+});
+
+describe("failed operations", () => {
+  const failed = create(OperationSchema, {
+    name: "tenants/t-9/operations/f-1",
+    type: "BatchCopy",
+    state: OperationState.FAILED,
+    initiatorSubject: "alice",
+    result: { case: "error", value: { code: 13, message: "bucket gone" } },
   });
 
-  // The release is the sidebar's to show; the strip speaks only of a skew.
-  it("names no build when the console and the backend match", () => {
-    h.stats = { version: { version: "1.2.0", commit: "abc1234ffff" } };
+  it("lists every tenant's for a platform admin, each a link to its record", async () => {
+    h.ops.mockResolvedValue({
+      operations: [failed],
+      page: { nextPageToken: "more" },
+    });
     render(<DashboardPage />);
-    expect(screen.queryByText("1.2.0")).toBeNull();
+    const c = await cardOf("Failed operations");
+    expect(h.ops).toHaveBeenCalledWith(
+      expect.objectContaining({ filter: "has_failures", allTenants: true }),
+      expect.anything(),
+    );
+    expect(c.getByText("1+")).toBeInTheDocument();
+    expect(c.getByText(/bucket gone/)).toBeInTheDocument();
+    expect(c.getByText(/^in t-9$/)).toBeInTheDocument();
+    expect(c.getByRole("link", { name: "Copy objects" })).toHaveAttribute(
+      "href",
+      "/operations?scope=all&failures=true&id=tenants%2Ft-9%2Foperations%2Ff-1",
+    );
+    // The way on opens the failures, not the reader's own operations.
+    expect(c.getByRole("link", { name: "Open failures" })).toHaveAttribute(
+      "href",
+      "/operations?scope=all&failures=true",
+    );
+  });
+
+  // A batch that ran to its end leaving objects behind is a failure too.
+  it("counts a batch that left objects behind, and says what it left", async () => {
+    h.ops.mockResolvedValue({
+      operations: [
+        create(OperationSchema, {
+          name: "operations/p-1",
+          type: "BatchDelete",
+          state: OperationState.SUCCEEDED,
+          failedCount: 1n,
+          result: {
+            case: "response",
+            value: anyPack(
+              StructSchema,
+              fromJson(StructSchema, { total: 2, succeeded: 1, failed: 1 }),
+            ),
+          },
+        }),
+      ],
+      page: {},
+    });
+    render(<DashboardPage />);
+    const c = await cardOf("Failed operations");
+    expect(c.getByText("Move to trash")).toBeInTheDocument();
+    expect(c.getByText(/1 failed/)).toBeInTheDocument();
+  });
+});
+
+describe("budget alerts", () => {
+  it("says how far over a tenant is, and never 100% short of it", async () => {
+    h.budgets.mockResolvedValue({
+      summaries: [budget("over", 120, 100), budget("near", 99, 99.6)],
+      page: { nextPageToken: "more" },
+    });
+    render(<DashboardPage />);
+    const c = await cardOf("Budget alerts");
+    expect(c.getByText(/^over by .*20/)).toBeInTheDocument();
+    expect(c.getByText("99%")).toBeInTheDocument();
+    expect(c.getByText(/^2\+ at/)).toBeInTheDocument();
+    expect(c.getByRole("link", { name: "over" })).toHaveAttribute(
+      "href",
+      "/tenants/over/budget",
+    );
+  });
+
+  it("draws a spend trend only where there was spend", async () => {
+    h.budgets.mockResolvedValue({
+      summaries: [budget("busy", 92, 92), budget("idle", 92, 92)],
+      page: {},
+    });
+    h.series.mockResolvedValue({
+      series: [
+        {
+          tenantId: "id-busy",
+          buckets: [
+            {
+              start: {
+                seconds: n(Math.floor(Date.now() / 1000)) - 86_400n,
+                nanos: 0,
+              },
+              chargeCount: 2n,
+              spent: usd(3),
+            },
+          ],
+        },
+        { tenantId: "id-idle", buckets: [] },
+      ],
+    });
+    render(<DashboardPage />);
+    expect(
+      await screen.findAllByRole("img", { name: TREND_LABEL }),
+    ).toHaveLength(1);
+    expect(h.series).toHaveBeenCalledTimes(1);
+  });
+
+  // Switched off is an answer: no budget to be near, and not a failed read.
+  it("does not call capabilities switched off a failure", async () => {
+    h.budgets.mockRejectedValue(new ConnectError("off", Code.Unavailable));
+    h.reason = ErrorReason.FEATURE_DISABLED;
+    render(<DashboardPage />);
+    expect(
+      await screen.findByRole("link", {
+        name: "No budgets: capabilities are off",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(ALL_CLEAR)).not.toHaveLength(0);
+    expect(card("Budget alerts")).toBeNull();
+  });
+});
+
+describe("quotas", () => {
+  it("counts the ones at and near their limits, and draws the split", async () => {
+    h.platformStats.mockResolvedValue(stats({ at: 2, near: 3, limits: 10 }));
+    render(<DashboardPage />);
+    const c = await cardOf("Quotas");
+    expect(c.getByText("2 at their limit")).toBeInTheDocument();
+    expect(c.getByText("3 near it")).toBeInTheDocument();
+    expect(
+      c.getByRole("img", { name: "2 at limit · 3 near · 5 within" }),
+    ).toBeInTheDocument();
+  });
+
+  it("says no limits are set rather than none is near", async () => {
+    h.platformStats.mockResolvedValue(stats({ limits: 0 }));
+    render(<DashboardPage />);
+    expect(
+      await screen.findByRole("link", { name: "No quota limits set" }),
+    ).toBeInTheDocument();
+  });
+
+  it("says why they are unknown", async () => {
+    h.platformStats.mockRejectedValue(new Error("stats down"));
+    render(<DashboardPage />);
+    expect(
+      (await cardOf("Quotas")).getByText(/stats down/),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("event deliveries", () => {
+  const dispatcher = (o: object) =>
+    create(GetDispatcherStatsResponseSchema, { available: true, ...o });
+
+  it("names the subscriptions held back, with where and why", async () => {
+    h.dispatcher.mockResolvedValue(
+      dispatcher({
+        pending: 5n,
+        failed: 2n,
+        oldestPendingSeconds: 125n,
+        subscriptions: [
+          { subscriptionId: "sub-ok", tenantId: "t" },
+          {
+            subscriptionId: "sub-stuck",
+            tenantId: "t-1",
+            pending: 3n,
+            failed: 2n,
+            lastStatusCode: 502,
+            lastError: "bad gateway",
+          },
+        ],
+      }),
+    );
+    render(<DashboardPage />);
+    const c = await cardOf("Event deliveries");
+    expect(c.getByText("Failing")).toBeInTheDocument();
+    expect(c.getByRole("link", { name: "sub-stuck" })).toHaveAttribute(
+      "href",
+      "/tenants/t-1/event-subscriptions",
+    );
+    expect(c.getByText("HTTP 502")).toBeInTheDocument();
+    expect(c.getByText("bad gateway")).toBeInTheDocument();
+    expect(c.queryByText("sub-ok")).toBeNull();
+  });
+
+  it("is quiet over a short queue", async () => {
+    h.dispatcher.mockResolvedValue(
+      dispatcher({ pending: 2n, oldestPendingSeconds: 3n }),
+    );
+    render(<DashboardPage />);
+    await screen.findAllByText(ALL_CLEAR);
+    expect(card("Event deliveries")).toBeNull();
+  });
+
+  it("tells a silent dispatcher from a deployment without one", async () => {
+    h.dispatcher.mockResolvedValue(dispatcher({ available: false }));
+    const { unmount } = render(<DashboardPage />);
+    expect(
+      (await cardOf("Event deliveries")).getByText(/did not answer/),
+    ).toBeInTheDocument();
+    unmount();
+
+    h.health = healthOf(role("api"));
+    render(<DashboardPage />);
+    expect(
+      await screen.findByRole("link", {
+        name: "No event dispatcher runs here",
+      }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("tenants past their retention", () => {
+  it("says how many, and links to the trash", async () => {
+    h.tenants.mockResolvedValue({
+      tenants: [{ tenantId: "a" }],
+      page: { nextPageToken: "next" },
+    });
+    render(<DashboardPage />);
+    expect(
+      await screen.findByRole("link", { name: /Review in Trash/ }),
+    ).toHaveTextContent(/1\+ tenants are in the trash past retention/);
+    expect(h.tenants).toHaveBeenCalledWith(
+      expect.objectContaining({ onlyTrashed: true, filter: "purge_eligible" }),
+      expect.anything(),
+    );
+  });
+});
+
+describe("recent activity", () => {
+  it("shows a refusal as one, with its reason and a link to the entry", async () => {
+    h.audit.mockResolvedValue({
+      entries: [
+        create(AuditLogEntrySchema, {
+          entryId: "e-1",
+          action: "/paladin.admin.v1.TenantService/PurgeTenant",
+          resourceName: "tenants/acme",
+          actorSubject: "alice",
+          errorMessage: "permission_denied: not yours",
+        }),
+      ],
+    });
+    render(<DashboardPage />);
+    expect(
+      await screen.findByRole("link", { name: "Purge tenant refused" }),
+    ).toHaveAttribute("href", "/audit?id=e-1");
+    expect(screen.getByText("not yours")).toBeInTheDocument();
+    expect(screen.getByText("acme")).toBeInTheDocument();
+  });
+
+  it("is no check: its failure leaves the verdict alone", async () => {
+    h.audit.mockRejectedValue(new Error("audit down"));
+    render(<DashboardPage />);
+    expect(await screen.findAllByText(ALL_CLEAR)).not.toHaveLength(0);
+    expect(
+      (await cardOf("Recent activity")).getByText(/audit down/),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("the reader's own operations", () => {
+  const op = (id: string, state: OperationState) =>
+    create(OperationSchema, { name: `operations/${id}`, state });
+
+  it("lists the running and the failed, not the finished", async () => {
+    h.operations = {
+      status: "ok",
+      data: [
+        op("run", OperationState.RUNNING),
+        op("bad", OperationState.FAILED),
+        op("ok", OperationState.SUCCEEDED),
+      ],
+    };
+    render(<DashboardPage />);
+    const c = await cardOf("My operations");
+    expect(c.getAllByRole("listitem")).toHaveLength(2);
+    expect(
+      await screen.findByRole("link", { name: "1 of yours running" }),
+    ).toBeInTheDocument();
+  });
+
+  it("says why when they cannot be read", async () => {
+    h.operations = { status: "unavailable", data: null, reason: "plane down" };
+    render(<DashboardPage />);
+    expect(
+      (await cardOf("My operations")).getByText(/plane down/),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("the first steps", () => {
+  const fresh = () => {
+    const s = stats();
+    s.buckets!.total = 0n;
+    return s;
+  };
+
+  it("leads to what is left, saying in words what is done", async () => {
+    h.platformStats.mockResolvedValue(fresh());
+    render(<DashboardPage />);
+    expect(
+      await screen.findByText("Getting started: 5 of 6 done"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Create a bucket/ }),
+    ).toHaveAttribute("href", "/buckets");
+    expect(screen.getAllByText("(done)")).toHaveLength(5);
+  });
+
+  it("stays hidden once the reader hid it", async () => {
+    h.platformStats.mockResolvedValue(fresh());
+    render(<DashboardPage />, {
+      preferences: { "console.hideFirstRun": true },
+    });
+    await screen.findAllByText(ALL_CLEAR);
+    expect(screen.queryByTestId("first-run")).toBeNull();
+  });
+});
+
+describe("the build", () => {
+  it("is not mentioned when the console and the backend match", async () => {
+    h.version = { version: "1.2.0", commit: "abc1234ffff" };
+    render(<DashboardPage />);
+    await screen.findAllByText(ALL_CLEAR);
     expect(screen.queryByText(/different commits/)).toBeNull();
   });
 
-  it("says so when they were built from different commits", () => {
-    h.stats = { version: { version: "1.3.0", commit: "def5678" } };
+  it("is, when they were built from different commits", () => {
+    h.version = { version: "1.3.0", commit: "def5678" };
     render(<DashboardPage />);
     expect(
       screen.getByRole("link", { name: /built from different commits/ }),

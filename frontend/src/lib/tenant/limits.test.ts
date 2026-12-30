@@ -9,6 +9,8 @@ import {
 import { UnlimitedBudgetSchema } from "@/gen/paladin/admin/v1/types_pb";
 
 import {
+  budgetExcess,
+  budgetPercent,
   limitSignalsByTenant,
   tenantLimitState,
   type TenantLimitSignals,
@@ -143,5 +145,28 @@ describe("limitSignalsByTenant", () => {
         budgets: [],
       }).size,
     ).toBe(0);
+  });
+});
+
+describe("budgetExcess", () => {
+  it("is the exact amount past the cap", () => {
+    expect(budgetExcess(capped(120n, 100n, 500_000_000))).toMatchObject({
+      currencyCode: "USD",
+      units: 20n,
+      nanos: 500_000_000,
+    });
+  });
+
+  it("is none at the cap, under it, or without one", () => {
+    expect(budgetExcess(capped(100n, 100n))).toBeNull();
+    expect(budgetExcess(capped(99n, 100n))).toBeNull();
+    expect(budgetExcess(unlimited)).toBeNull();
+  });
+});
+
+describe("budgetPercent", () => {
+  it("never says 100% while there is budget left", () => {
+    expect(budgetPercent(99.6)).toBe("99%");
+    expect(budgetPercent(80)).toBe("80%");
   });
 });

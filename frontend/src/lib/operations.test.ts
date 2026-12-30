@@ -23,6 +23,7 @@ import {
   operationLabel,
   operationOutcome,
   operationStatus,
+  operationTenant,
   operationMatches,
   operationsFilter,
   OP_VIEW_KEEPS,
@@ -248,7 +249,9 @@ describe("operationId", () => {
     expect(operationId({ name: "0199-ab" })).toBe("0199-ab");
   });
   it("drops the tenant of another tenant's operation", () => {
-    expect(operationId({ name: "tenants/t-1/operations/0199-ab" })).toBe("0199-ab");
+    expect(operationId({ name: "tenants/t-1/operations/0199-ab" })).toBe(
+      "0199-ab",
+    );
   });
 });
 
@@ -320,5 +323,14 @@ describe("operationColumns", () => {
     expect(text("startedBy", bare)).toBe("—");
     expect(text("started", bare)).toBe("—");
     expect(text("duration", bare)).toBe("—");
+  });
+});
+
+describe("operationTenant", () => {
+  it("reads the tenant another tenant's operation is named under", () => {
+    expect(operationTenant({ name: "tenants/t-1/operations/op-1" })).toBe(
+      "t-1",
+    );
+    expect(operationTenant({ name: "operations/op-1" })).toBeNull();
   });
 });

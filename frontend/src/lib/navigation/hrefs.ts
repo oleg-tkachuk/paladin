@@ -5,7 +5,7 @@
  */
 
 import { SECTION } from "@/lib/navigation/sections";
-import { PAGE_TABLE, tableParam } from "@/lib/table/urlState";
+import { FLAG_ON, PAGE_TABLE, tableParam } from "@/lib/table/urlState";
 
 const enc = encodeURIComponent;
 
@@ -80,6 +80,44 @@ export function tenantBudgetHref(tenant: string): string {
 /** A tenant's billing: what its capabilities spent, against its budget. */
 export function tenantBillingHref(tenant: string): string {
   return `${tenantHref(tenant)}/billing`;
+}
+
+/** Whose operations the operations page lists. */
+export const OPERATION_SCOPES = ["mine", "tenant", "all"] as const;
+export type OperationScope = (typeof OPERATION_SCOPES)[number];
+/** The scope the page opens on, left out of its address. */
+export const DEFAULT_OPERATION_SCOPE: OperationScope = "mine";
+/** The operations page's own parameters. */
+export const OPERATIONS_PARAM = { scope: "scope", failures: "failures" };
+
+/** The operations page on a scope, its failures alone, or one record open. */
+export function operationsHref(view: {
+  scope: OperationScope;
+  failuresOnly?: boolean;
+  /** The operation's resource name, to open its record. */
+  name?: string;
+}): string {
+  const params = new URLSearchParams();
+  if (view.scope !== DEFAULT_OPERATION_SCOPE) {
+    params.set(OPERATIONS_PARAM.scope, view.scope);
+  }
+  if (view.failuresOnly) params.set(OPERATIONS_PARAM.failures, FLAG_ON);
+  if (view.name) params.set(tableParam("row", PAGE_TABLE), view.name);
+  const query = params.toString();
+  return query ? `${SECTION.operations}?${query}` : SECTION.operations;
+}
+
+/** One entry of the audit log, its record open. */
+export function auditEntryHref(entryId: string): string {
+  const params = new URLSearchParams({
+    [tableParam("row", PAGE_TABLE)]: entryId,
+  });
+  return `${SECTION.audit}?${params}`;
+}
+
+/** A tenant's event subscriptions. */
+export function eventSubscriptionsHref(tenant: string): string {
+  return `${tenantHref(tenant)}/event-subscriptions`;
 }
 
 /** A tenant's M2M tokens. */
