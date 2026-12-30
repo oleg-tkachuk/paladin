@@ -5,6 +5,7 @@ package components
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -17,6 +18,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar"
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/decisionlog"
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/replay"
+	"github.com/oleg-tkachuk/paladin/backend/policies"
 )
 
 const (
@@ -183,6 +185,129 @@ func TestPolicyReplaySharesItsInputs(t *testing.T) {
 	assert.Equal(t, 8, got.Coverage.InputsReplayed)
 	assert.Equal(t, 7, got.Changes[0].Replayed, "what the rare one leaves goes to the busy one")
 	assert.Equal(t, 1, got.Changes[1].Replayed)
+}
+
+// One call by a rare principal is reported beside a principal making ten
+// thousand in the same window.
+func TestPolicyReplayReportsARareCallerBesideABusyOne(t *testing.T) {
+	t.Parallel()
+	const busyCalls = 10_000
+	ctx := context.Background()
+	e := newReplayEnv(t, ctx, replay.Options{MaxInputs: 1000, MaxConcurrent: 1})
+	tenant, _ := mkTenant(t, ctx, e.admin, "shared")
+	mustExec(t, ctx, e.admin, `UPDATE tenants SET inherited_cedar_policy = $2 WHERE id = $1`, tenant, permitReaders)
+	for i := range busyCalls {
+		e.ask(t, ctx, tenant, "busy", "", fmt.Sprintf("k%d", i), nil)
+	}
+	e.ask(t, ctx, tenant, "rare", "", "k", nil)
+	e.recorder.Close()
+
+	got := e.run(t, ctx, replay.Request{Layer: cedar.LayerTenant, TenantID: tenant})
+	calls := map[string]int64{}
+	for _, c := range got.Changes {
+		calls[c.Principal] = c.Calls
+	}
+	assert.Equal(t, map[string]int64{"busy": busyCalls, "rare": 1}, calls)
+}
+
+// Taking the read permit out of the policy a tenant gets at creation reports
+// each principal that read an object as newly denied, down to that permit.
+func TestPolicyReplayOfTheDefaultPolicyWithoutItsReadPermit(t *testing.T) {
+	t.Parallel()
+	const permitEnd = ");"
+	ctx := context.Background()
+	e := newReplayEnv(t, ctx, replay.Options{MaxInputs: 1000, MaxConcurrent: 1})
+	tenant, _ := mkTenant(t, ctx, e.admin, "shared")
+	var slug string
+	require.NoError(t, e.admin.QueryRow(ctx, `SELECT slug FROM tenants WHERE id = $1`, tenant).Scan(&slug))
+	stored := strings.ReplaceAll(policies.DefaultTenantPolicy, policies.TenantPlaceholder, slug)
+	mustExec(t, ctx, e.admin, `UPDATE tenants SET inherited_cedar_policy = $2 WHERE id = $1`, tenant, stored)
+	// The read permit is the policy's first statement.
+	start := strings.Index(stored, "permit")
+	end := start + strings.Index(stored[start:], permitEnd) + len(permitEnd)
+	require.Contains(t, stored[start:end], cedar.ActionGetObject.String())
+
+	readers := []string{"alice", "bob"}
+	for _, reader := range readers {
+		require.True(t, e.ask(t, ctx, tenant, reader, "", "k", nil))
+	}
+	e.recorder.Close()
+
+	got := e.run(t, ctx, replay.Request{Layer: cedar.LayerTenant, TenantID: tenant, Candidate: stored[:start] + stored[end:]})
+	var denied []string
+	for _, c := range got.Changes {
+		denied = append(denied, c.Principal)
+		assert.False(t, c.Allowed)
+		require.Len(t, c.DecidedBy, 1)
+		assert.True(t, c.DecidedBy[0].Stored)
+		assert.Equal(t, cedar.LayerTenant, c.DecidedBy[0].Layer)
+		assert.Contains(t, c.DecidedBy[0].Text, cedar.ActionGetObject.String())
+	}
+	assert.ElementsMatch(t, readers, denied)
+}
+
+// An hour in which a role did not record is counted, and only that hour.
+func TestPolicyReplayCountsAnHourWithoutRecording(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	e := newReplayEnv(t, ctx, replay.Options{MaxInputs: 10, MaxConcurrent: 1})
+	tenant, _ := mkTenant(t, ctx, e.admin, "shared")
+	record := decisionlog.NewStore(e.pool)
+	// Whole hours over for long enough that the clock turning does not matter.
+	to := time.Now().UTC().Truncate(time.Hour).Add(-time.Hour)
+	beat := func(hoursBefore int) {
+		at := to.Add(-time.Duration(hoursBefore) * time.Hour)
+		require.NoError(t, record.WriteHeartbeat(ctx, decisionLogRole, at, at.Add(time.Minute), 0))
+	}
+	missed := func() int {
+		report, err := e.runner.Run(ctx, replay.Request{
+			Layer: cedar.LayerTenant, TenantID: tenant, From: to.Add(-3 * time.Hour), To: to,
+		})
+		require.NoError(t, err)
+		return report.Coverage.HoursWithoutRecording
+	}
+	beat(3)
+	beat(1)
+	assert.Equal(t, 1, missed(), "recording was off for the hour in between")
+	beat(2)
+	assert.Zero(t, missed())
+}
+
+// A recorder with no room, or no database, answers for nothing: the engine
+// decides as it does with none, and a replay says what was not recorded.
+func TestDecisionsDoNotDependOnTheRecorder(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	e := newReplayEnv(t, ctx, replay.Options{MaxInputs: 100, MaxConcurrent: 1})
+	e.recorder.Close()
+	tenant, _ := mkTenant(t, ctx, e.admin, "shared")
+	mustExec(t, ctx, e.admin, `UPDATE tenants SET inherited_cedar_policy = $2 WHERE id = $1`, tenant,
+		permitReaders+` forbid(principal, action, resource) when { resource has key && resource.key like "secret*" };`)
+	dead, err := pgxpool.New(ctx, "postgres://nobody@127.0.0.1:1/none?sslmode=disable")
+	require.NoError(t, err)
+	t.Cleanup(dead.Close)
+
+	asked := []struct{ subject, key string }{{"a", "k"}, {"a", "secret-1"}, {"b", "k"}, {"b", "secret-2"}}
+	decide := func(recorder *decisionlog.Recorder) (out []bool) {
+		e.engine.SetRecorder(recorder)
+		recorder.Start()
+		for _, q := range asked {
+			out = append(out, e.ask(t, ctx, tenant, q.subject, "", q.key, nil))
+		}
+		recorder.Close()
+		return out
+	}
+	with := func(pool *pgxpool.Pool, groups int) *decisionlog.Recorder {
+		return decisionlog.New(decisionlog.NewStore(pool), decisionlog.Options{
+			Role: decisionLogRole, SamplesPerGroup: 1, MaxGroupsPerTenant: groups,
+		}, zap.NewNop())
+	}
+	want := []bool{true, false, true, false}
+	assert.Equal(t, want, decide(with(dead, len(asked))), "with an unreachable database")
+	assert.Equal(t, want, decide(with(e.pool, 1)), "with room for one group")
+
+	got := e.run(t, ctx, replay.Request{Layer: cedar.LayerTenant, TenantID: tenant, Candidate: permitReaders})
+	assert.EqualValues(t, len(asked)-1, got.Coverage.CallsNotRecorded)
 }
 
 // The spec's bound: 100 000 inputs within 20 s on one vCPU.
