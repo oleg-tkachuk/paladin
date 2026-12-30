@@ -148,7 +148,9 @@ task -t Taskfile.dev.yaml tasklib:bump TASKLIB_VERSION=v16.0.1
 Renovate proposes the same bump, but moves only the pins; on its branch the
 [Task library workflow](../.github/workflows/task-library.yaml) refreshes the
 caches and commits them. Until that commit lands, every check that runs a task
-fails there. Where the pins were moved by hand, or that workflow could not
+fails there. That pull request is the one that does not merge itself when it is
+green: CI and every task run the library's code, so read the diff of
+`.task/remote/` and merge it by hand. Where the pins were moved by hand, or that workflow could not
 push, the same step is:
 
 ```bash

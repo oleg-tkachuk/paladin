@@ -4,7 +4,8 @@ name: Auto-merge
 #
 #   - auto-merge: each pull request is queued to merge (a merge commit, as
 #     every merge into main has been) the moment its required checks and
-#     reviews pass;
+#     reviews pass — except Renovate's bump of the task library, whose code CI
+#     and every task run: a person reads that one and merges it;
 #   - auto-update: on each push to main, every open pull request that has
 #     fallen behind gets the new head merged in, so it is tested against
 #     what it would actually merge into.
@@ -42,9 +43,12 @@ concurrency:
 jobs:
   enable:
     name: Enable auto-merge
+    # The branch task-library.yaml finishes; tasklib-lock.test.ts holds the two
+    # together.
     if: >-
       github.event_name == 'pull_request' &&
       !github.event.pull_request.draft &&
+      github.head_ref != 'renovate/task-library' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-26.04
     timeout-minutes: 5
