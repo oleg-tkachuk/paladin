@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 
 import { Code, ConnectError } from "@connectrpc/connect";
 
-import { CONFIRM_FAILED, ConfirmModal } from "./ConfirmModal";
+import { busyLabel, CONFIRM_FAILED, ConfirmModal } from "./ConfirmModal";
 
 const baseProps = {
   isOpen: true,
@@ -93,9 +93,7 @@ describe("ConfirmModal", () => {
         onConfirm={vi.fn()}
       />,
     );
-    expect(
-      screen.getByRole("button", { name: "Processing..." }),
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Working…" })).toBeDisabled();
   });
 
   it("renders a rich message and sets the warning apart as a note", () => {
@@ -156,9 +154,7 @@ describe("ConfirmModal", () => {
       />,
     );
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
-    expect(
-      screen.getByRole("button", { name: "Processing..." }),
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Deleting…" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
     expect(onClose).not.toHaveBeenCalled();
     finish();
@@ -472,5 +468,15 @@ describe("ConfirmModal affected list", () => {
         screen.getByRole("button", { name: "Cancel" }),
       ),
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+});
+
+describe("busyLabel", () => {
+  it.each([
+    ["Delete bucket", "Deleting bucket…"],
+    ["Revoke", "Revoking…"],
+    ["Confirm", "Working…"],
+  ])("%s runs as %s", (label, want) => {
+    expect(busyLabel(label)).toBe(want);
   });
 });

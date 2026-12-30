@@ -20,6 +20,30 @@ import { PRESSED } from "@/lib/ui/states";
 /** What the dialog says when the action failed and gave no reason. */
 export const CONFIRM_FAILED = "The action failed.";
 
+/** A confirm button's verb while its action runs. */
+const RUNNING_VERB: Readonly<Record<string, string>> = {
+  delete: "Deleting",
+  disable: "Disabling",
+  discard: "Discarding",
+  drain: "Draining",
+  move: "Moving",
+  purge: "Purging",
+  release: "Releasing",
+  remove: "Removing",
+  reset: "Resetting",
+  restore: "Restoring",
+  retry: "Retrying",
+  revoke: "Revoking",
+};
+const RUNNING_UNNAMED = "Working…";
+
+/** "Delete bucket" as it runs: "Deleting bucket…". */
+export function busyLabel(confirmText: string): string {
+  const [verb, ...rest] = confirmText.split(" ");
+  const running = RUNNING_VERB[verb.toLowerCase()];
+  return running ? `${[running, ...rest].join(" ")}…` : RUNNING_UNNAMED;
+}
+
 /** How many affected names are listed before the rest become a count. */
 const AFFECTED_SHOWN = 5;
 
@@ -56,6 +80,9 @@ interface ConfirmModalProps {
   children?: ReactNode;
   type?: "danger" | "warning";
   confirmText?: string;
+  // What the button says while the action runs; worked out from confirmText's
+  // verb when left out.
+  busyText?: string;
   // Holds the confirm button while the action's own input is not ready, such
   // as an empty field the action needs.
   confirmDisabled?: boolean;
@@ -92,6 +119,7 @@ export function ConfirmModal({
   children,
   type = "warning",
   confirmText = "Confirm",
+  busyText = busyLabel(confirmText),
   confirmDisabled = false,
   cancelText = "Cancel",
   loading = false,
@@ -283,7 +311,7 @@ export function ConfirmModal({
                   : "bg-warning text-warning-foreground hover:bg-warning/90",
               )}
             >
-              {busy ? "Processing..." : confirmText}
+              {busy ? busyText : confirmText}
             </button>
           </div>
         </div>
