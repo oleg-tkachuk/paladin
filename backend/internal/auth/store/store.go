@@ -163,9 +163,11 @@ type OAuthGrant struct {
 // tokens, named by its family id. GrantedAt is when the user consented,
 // RefreshedAt when the client last rotated, ExpiresAt when the newest token
 // lapses unless rotated again, State whether it still lets its client in.
+// ClientName is what the client calls itself.
 type UserOAuthGrant struct {
 	ID          uuid.UUID
 	Grant       OAuthGrant
+	ClientName  string
 	GrantedAt   time.Time
 	RefreshedAt time.Time
 	ExpiresAt   time.Time
@@ -206,6 +208,9 @@ type OAuthGrantStore interface {
 	// ListOAuthGrants lists the user's live grants as of now, and with
 	// includeInactive the revoked and expired ones its rows still hold.
 	ListOAuthGrants(ctx context.Context, userID uuid.UUID, now time.Time, includeInactive bool) ([]UserOAuthGrant, error)
+	// OAuthClientNames is what each of the clients calls itself, by client
+	// id; a client no longer registered is absent.
+	OAuthClientNames(ctx context.Context, clientIDs []string) (map[string]string, error)
 	// RevokeOAuthGrant ends the user's grant id, and reports whether there
 	// was one: a grant of another user, or no grant at all, is not touched.
 	RevokeOAuthGrant(ctx context.Context, userID, grantID uuid.UUID) (bool, error)

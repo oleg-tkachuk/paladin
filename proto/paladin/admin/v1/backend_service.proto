@@ -71,7 +71,14 @@ service BackendService {
 }
 
 message CreateBackendRequest {
-  string backend_id = 1 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
+  // The backend's id, a segment of every resource name under it: lowercase
+  // letters, digits and hyphens, starting and ending with a letter or digit.
+  // It cannot be changed later.
+  string backend_id = 1 [(buf.validate.field).string = {
+    min_len: 3
+    max_len: 63
+    pattern: "^[a-z0-9][a-z0-9-]*[a-z0-9]$"
+  }];
   StorageBackend backend = 2 [(buf.validate.field).required = true];
 }
 

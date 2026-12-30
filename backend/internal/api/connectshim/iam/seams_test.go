@@ -6,8 +6,6 @@ import (
 	"testing"
 	"uuid"
 
-	"github.com/oleg-tkachuk/limes"
-
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/iam/v1/authh"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/iam/v1/userh"
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/iam/v1/usersettingsh"
@@ -90,8 +88,8 @@ func (failingUser) ListOAuthGrants(context.Context, userh.UserRef, bool) ([]auth
 func (failingUser) RevokeOAuthGrant(context.Context, userh.UserRef, uuid.UUID) error {
 	return errBoom
 }
-func (failingUser) ListUserCapabilities(context.Context, userh.UserRef, userh.UserCapabilitiesPage) (limes.Page[limes.RecordListing], error) {
-	return limes.Page[limes.RecordListing]{}, errBoom
+func (failingUser) ListUserCapabilities(context.Context, userh.UserRef, userh.UserCapabilitiesPage) (userh.UserCapabilities, error) {
+	return userh.UserCapabilities{}, errBoom
 }
 
 type failingUserSettings struct{}

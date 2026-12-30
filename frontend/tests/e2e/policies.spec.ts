@@ -69,6 +69,107 @@ test.describe("Cedar policy editor", () => {
     await expect(page.getByRole("button", { name: /^Save$/ })).toHaveCount(0);
   });
 
+  test("the back button asks before it drops a draft", async ({
+    page,
+    makeBucket,
+    makeCollection,
+  }) => {
+    await loginAsAdmin(page);
+    const tenantId = await seedAdminTenantID();
+    const bucket = await makeBucket();
+    await makeCollection({ tenantId, bucket });
+
+    await gotoSettled(page, "/buckets");
+    // Through the shell, by its "G P" jump, so that going back is the
+    // router's to do and not a page load.
+    await page.keyboard.press("g");
+    await page.keyboard.press("p");
+    await expect(page).toHaveURL(/\/policies/);
+    await pickFirstTarget(page);
+    const editor = page.getByLabel("Cedar policy");
+    await editor.fill(FORBID_UPLOADS);
+
+    const question = page.getByRole("alertdialog", {
+      name: "Discard unsaved changes?",
+    });
+    await page.goBack();
+    await expect(question).toBeVisible();
+    await question.getByRole("button", { name: "Keep editing" }).click();
+    await expect(page).toHaveURL(/\/policies/);
+    await expect(editor).toHaveValue(FORBID_UPLOADS);
+
+    await page.goBack();
+    await question.getByRole("button", { name: "Discard and leave" }).click();
+    await expect(page).toHaveURL(/\/buckets/);
+  });
+
+  // Each of these opens from its own menu, popover or dialog, which has to be
+  // out of the way for the question to be answered and the page used after.
+  test("the palette, signing out and a tenant switch ask first too", async ({
+    page,
+    makeBucket,
+    makeCollection,
+    makeMembership,
+  }) => {
+    const membership = await makeMembership();
+    await loginAsAdmin(page);
+    const tenantId = await seedAdminTenantID();
+    const bucket = await makeBucket();
+    await makeCollection({ tenantId, bucket });
+    await gotoSettled(page, "/policies");
+    await pickFirstTarget(page);
+    const editor = page.getByLabel("Cedar policy");
+    await editor.fill(FORBID_UPLOADS);
+
+    const moves: Record<string, () => Promise<void>> = {
+      "the palette": async () => {
+        await page.keyboard.press("ControlOrMeta+k");
+        await page.getByPlaceholder(/type to search objects/i).fill("Topology");
+        await page
+          .getByRole("button", { name: /^topology/i })
+          .first()
+          .click();
+      },
+      "the user menu": async () => {
+        await page.getByRole("button", { name: "Open user menu" }).click();
+        await page.getByRole("menuitem", { name: "Sign out" }).click();
+      },
+      "the tenant switcher": async () => {
+        await page.getByRole("button", { name: /signed in to/i }).click();
+        await page.getByPlaceholder("Search tenants…").fill(membership.slug);
+        await page
+          .getByRole("option", { name: new RegExp(membership.slug) })
+          .first()
+          .click();
+      },
+    };
+    const question = page.getByRole("alertdialog", {
+      name: "Discard unsaved changes?",
+    });
+    let draft = FORBID_UPLOADS;
+    for (const [name, move] of Object.entries(moves)) {
+      await test.step(name, async () => {
+        await move();
+        await expect(question).toBeVisible();
+        await reviewShot(page, `policy-draft-${name.replaceAll(" ", "-")}`);
+        await question.getByRole("button", { name: "Keep editing" }).click();
+        await expect(question).toBeHidden();
+        await expect(page).toHaveURL(/\/policies/);
+        // Clicked and typed into, not only read: a menu that closed badly
+        // leaves a page that shows the draft and takes no pointer.
+        await expect(editor).toHaveValue(draft);
+        await editor.click();
+        draft = `${draft}\n// after ${name}`;
+        await editor.fill(draft);
+      });
+    }
+
+    await page.getByRole("button", { name: "Open user menu" }).click();
+    await page.getByRole("menuitem", { name: "Sign out" }).click();
+    await question.getByRole("button", { name: "Discard and leave" }).click();
+    await expect(page).toHaveURL(/\/login/);
+  });
+
   test("Validate reports a broken policy without saving it", async ({
     page,
     makeBucket,

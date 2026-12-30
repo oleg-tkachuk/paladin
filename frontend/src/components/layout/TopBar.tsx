@@ -1,5 +1,6 @@
 "use client";
 
+import { leaveThen } from "@/lib/navigation/leaveHold";
 import { PinToggle } from "@/components/layout/ResourceLinks";
 import Link from "next/link";
 import { ACCOUNT_ICONS } from "@/components/layout/accountIcons";
@@ -167,7 +168,10 @@ export function TopBar({ onMenuToggle, menuButton }: TopBarProps) {
               );
             })}
             <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onSelect={handleLogout}>
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={() => leaveThen(() => void handleLogout())}
+            >
               <ArrowRightOnRectangleIcon className="size-4" />
               Sign out
             </DropdownMenuItem>

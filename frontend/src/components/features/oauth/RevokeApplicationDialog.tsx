@@ -9,6 +9,7 @@ import { errorMessage } from "@/hooks/errorContract";
 import { userClient } from "@/lib/connect/client";
 import { formatCount } from "@/lib/format/locale";
 import { formatTimestamp } from "@/lib/format/timestamp";
+import { applicationText } from "@/lib/oauthClient";
 import { oauthGrantsKey } from "@/lib/queries/oauthGrants";
 import {
   USER_CAPABILITIES_QUERY_KEY,
@@ -20,6 +21,7 @@ import {
 export interface RevocableGrant {
   id: string;
   clientId: string;
+  clientName?: string;
   /** Absent where the list it came from does not say. */
   refreshedAt?: Timestamp;
 }
@@ -80,7 +82,7 @@ export function RevokeApplicationDialog({
       type: "success",
       title: "Access revoked",
       message: one
-        ? `${one.clientId} can no longer refresh its access.`
+        ? `${applicationText(one)} can no longer refresh its access.`
         : `${formatCount(grants.length)} applications can no longer refresh their access.`,
     });
   };
@@ -99,7 +101,7 @@ export function RevokeApplicationDialog({
       }
       message={
         one
-          ? `${one.clientId} will have to be authorized again to reach Paladin.${known.length > 0 ? ` Now: ${known.join(", ")}.` : ""}`
+          ? `${applicationText(one)} will have to be authorized again to reach Paladin.${known.length > 0 ? ` Now: ${known.join(", ")}.` : ""}`
           : "Each will have to be authorized again to reach Paladin."
       }
       affected={
@@ -107,7 +109,9 @@ export function RevokeApplicationDialog({
           ? undefined
           : {
               heading: `${formatCount(grants.length)} applications`,
-              items: grants.map((g) => [g.clientId, ...facts(g)].join(", ")),
+              items: grants.map((g) =>
+                [applicationText(g), ...facts(g)].join(", "),
+              ),
             }
       }
       warning={

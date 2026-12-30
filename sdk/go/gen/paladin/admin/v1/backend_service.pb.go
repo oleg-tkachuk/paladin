@@ -26,9 +26,12 @@ const (
 )
 
 type CreateBackendRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	BackendId     string                 `protobuf:"bytes,1,opt,name=backend_id,json=backendId,proto3" json:"backend_id,omitempty"`
-	Backend       *StorageBackend        `protobuf:"bytes,2,opt,name=backend,proto3" json:"backend,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The backend's id, a segment of every resource name under it: lowercase
+	// letters, digits and hyphens, starting and ending with a letter or digit.
+	// It cannot be changed later.
+	BackendId     string          `protobuf:"bytes,1,opt,name=backend_id,json=backendId,proto3" json:"backend_id,omitempty"`
+	Backend       *StorageBackend `protobuf:"bytes,2,opt,name=backend,proto3" json:"backend,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -758,11 +761,10 @@ var File_paladin_admin_v1_backend_service_proto protoreflect.FileDescriptor
 
 const file_paladin_admin_v1_backend_service_proto_rawDesc = "" +
 	"\n" +
-	"&paladin/admin/v1/backend_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a google/protobuf/field_mask.proto\x1a\x1cpaladin/admin/v1/types.proto\x1a\"paladin/common/v1/pagination.proto\"\x85\x01\n" +
-	"\x14CreateBackendRequest\x12)\n" +
+	"&paladin/admin/v1/backend_service.proto\x12\x10paladin.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a google/protobuf/field_mask.proto\x1a\x1cpaladin/admin/v1/types.proto\x1a\"paladin/common/v1/pagination.proto\"\xa2\x01\n" +
+	"\x14CreateBackendRequest\x12F\n" +
 	"\n" +
-	"backend_id\x18\x01 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\tbackendId\x12B\n" +
+	"backend_id\x18\x01 \x01(\tB'\xbaH$r\"\x10\x03\x18?2\x1c^[a-z0-9][a-z0-9-]*[a-z0-9]$R\tbackendId\x12B\n" +
 	"\abackend\x18\x02 \x01(\v2 .paladin.admin.v1.StorageBackendB\x06\xbaH\x03\xc8\x01\x01R\abackend\"3\n" +
 	"\x11GetBackendRequest\x12\x1e\n" +
 	"\x04name\x18\x01 \x01(\tB\n" +

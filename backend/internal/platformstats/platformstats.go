@@ -581,6 +581,11 @@ const apiTokenExpiringWindow = "7 days"
 const apiTokenExpiringSQL = `(revoked_at IS NULL AND expires_at > now()
 	AND expires_at <= now() + interval '` + apiTokenExpiringWindow + `')`
 
+// neverUsedSQL is an active api_tokens row no request has used;
+// shared with the per-tenant drill-down.
+const neverUsedSQL = `(revoked_at IS NULL AND expires_at > now()
+	AND last_used_at IS NULL)`
+
 func collectAPITokens(ctx context.Context, pool *pgxpool.Pool, out *APITokenCensus) error {
 	err := pool.QueryRow(ctx, `
 		SELECT count(*),
@@ -588,8 +593,7 @@ func collectAPITokens(ctx context.Context, pool *pgxpool.Pool, out *APITokenCens
 		       count(*) FILTER (WHERE revoked_at IS NULL AND expires_at <= now()),
 		       count(*) FILTER (WHERE revoked_at IS NOT NULL),
 		       count(*) FILTER (WHERE `+apiTokenExpiringSQL+`),
-		       count(*) FILTER (WHERE revoked_at IS NULL AND expires_at > now()
-		                          AND last_used_at IS NULL)
+		       count(*) FILTER (WHERE `+neverUsedSQL+`)
 		FROM api_tokens`,
 	).Scan(&out.Total, &out.Active, &out.Expired, &out.Revoked,
 		&out.ExpiringSoon, &out.NeverUsed)
@@ -617,12 +621,16 @@ type SubscriptionCensus struct {
 	BySinkKind map[string]int64 `json:"by_sink_kind"`
 }
 
+// subscriptionDisabledSQL is an event_subscriptions row that delivers
+// nothing; shared with the per-tenant drill-down.
+const subscriptionDisabledSQL = `disabled`
+
 func collectSubscriptions(ctx context.Context, pool *pgxpool.Pool, out *SubscriptionCensus) error {
 	out.BySinkKind = map[string]int64{}
 	err := pool.QueryRow(ctx, `
 		SELECT count(*),
 		       count(*) FILTER (WHERE NOT disabled),
-		       count(*) FILTER (WHERE disabled),
+		       count(*) FILTER (WHERE `+subscriptionDisabledSQL+`),
 		       count(*) FILTER (WHERE cel_filter <> '')
 		FROM event_subscriptions`,
 	).Scan(&out.Total, &out.Enabled, &out.Disabled, &out.WithFilter)

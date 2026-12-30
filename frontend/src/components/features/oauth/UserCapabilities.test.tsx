@@ -42,6 +42,11 @@ const ACTIVE = {
   grantId: "grant-1",
   audience: ["paladin-data"],
   operations: ["get", "list"],
+  clientName: "",
+  resourcePrefixes: [],
+  resourceUris: [],
+  requestCeiling: { case: "unlimitedRequests", value: true },
+  budgetCeiling: { case: "unlimitedBudget", value: true },
   issuedAt: { seconds: 1_700_000_000n, nanos: 0 },
   expiresAt: { seconds: 1_700_000_600n, nanos: 0 },
   state: UserCapability_State.ACTIVE,
@@ -84,6 +89,28 @@ describe("UserCapabilities", () => {
       },
       expect.anything(),
     );
+  });
+
+  // The name is the client's own word, so its id stands beside it.
+  it("names the application, what it reaches and its limits", async () => {
+    h.list.mockResolvedValue({
+      capabilities: [
+        {
+          ...ACTIVE,
+          clientName: "Notes agent",
+          resourcePrefixes: ["object://t1/docs/"],
+          requestCeiling: { case: "maxRequests", value: 5n },
+        },
+      ],
+      page: { nextPageToken: "" },
+    });
+    render(<UserCapabilities userName={USER} own />);
+    const r = await row("Notes agent");
+    expect(within(r).getByText(ACTIVE.clientId)).toBeInTheDocument();
+    expect(
+      within(r).getByText("Reaches object://t1/docs/"),
+    ).toBeInTheDocument();
+    expect(within(r).getByText("With at most 5 requests")).toBeInTheDocument();
   });
 
   // Opening on the active ones and finding none is an empty list, which says
@@ -364,7 +391,7 @@ describe("UserCapabilities export", () => {
     });
     const [header, ...rows] = savedLines(h.save);
     expect(header).toBe(
-      '"Application","Can do","State","Issued","Expires","Grant"',
+      '"Application","Can do","Resources","Limits","State","Issued","Expires","Grant"',
     );
     expect(rows[0]).toContain('"get, list on Objects"');
     expect(rows[1]).toContain(`: ${REVOKED.revocationReason}"`);

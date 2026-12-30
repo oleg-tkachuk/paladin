@@ -19,12 +19,19 @@ export const PLATFORM_CAPABILITIES_QUERY_KEY = [
 /** Capabilities one page shows. */
 export const PLATFORM_CAPABILITIES_PAGE_SIZE = 100;
 
+/** What the server narrows the listing by. */
+export interface PlatformCapabilitiesListing {
+  dispositions: readonly CapabilityDisposition[];
+  /** Only those whose principal starts with this; empty, every one. */
+  subjectPrefix: string;
+}
+
 /**
- * One page of every tenant's capabilities in these dispositions, newest
+ * One page of every tenant's capabilities the listing asks for, newest
  * first: the list's request and an export's, which differ only in size.
  */
 export function listPlatformCapabilities(
-  dispositions: readonly CapabilityDisposition[],
+  { dispositions, subjectPrefix }: PlatformCapabilitiesListing,
   pageSize: number,
   pageToken: string,
   signal?: AbortSignal,
@@ -33,6 +40,7 @@ export function listPlatformCapabilities(
     {
       tenantId: "",
       dispositions: [...dispositions],
+      subjectPrefix,
       sortOrder: SortOrder.DESC,
       page: { pageSize, pageToken },
     },
@@ -40,17 +48,21 @@ export function listPlatformCapabilities(
   );
 }
 
-/** Every tenant's capabilities in these dispositions, a page at a time. */
+/** Every tenant's capabilities the listing asks for, a page at a time. */
 export function platformCapabilitiesQuery(
-  dispositions: readonly CapabilityDisposition[],
+  listing: PlatformCapabilitiesListing,
 ) {
   return infiniteQueryOptions({
-    queryKey: [...PLATFORM_CAPABILITIES_QUERY_KEY, [...dispositions]] as const,
+    queryKey: [
+      ...PLATFORM_CAPABILITIES_QUERY_KEY,
+      [...listing.dispositions],
+      listing.subjectPrefix,
+    ] as const,
     retry: false,
     initialPageParam: "",
     queryFn: ({ pageParam, signal }) =>
       listPlatformCapabilities(
-        dispositions,
+        listing,
         PLATFORM_CAPABILITIES_PAGE_SIZE,
         pageParam,
         signal,
@@ -59,13 +71,13 @@ export function platformCapabilitiesQuery(
   });
 }
 
-/** Every tenant's capabilities in these dispositions, as an export reads them. */
+/** Every tenant's capabilities the listing asks for, as an export reads them. */
 export function platformCapabilitiesExportPages(
-  dispositions: readonly CapabilityDisposition[],
+  listing: PlatformCapabilitiesListing,
 ): FetchListPage<Capability> {
   return async (pageToken, signal) => {
     const res = await listPlatformCapabilities(
-      dispositions,
+      listing,
       EXPORT_PAGE_SIZE,
       pageToken,
       signal,

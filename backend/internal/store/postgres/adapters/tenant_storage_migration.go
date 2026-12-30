@@ -34,6 +34,7 @@ func storageMigrationToDomain(m sqlc.TenantStorageMigration,
 		Error:             derefStr(m.Error),
 		ResourceVersion:   m.ResourceVersion,
 		RefusedCollection: m.RefusedCollection,
+		CompletedAt:       m.CompletedAt.Time, // zero when NULL
 	}
 }
 

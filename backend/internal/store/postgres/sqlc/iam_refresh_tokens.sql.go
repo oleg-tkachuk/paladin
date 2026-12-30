@@ -97,6 +97,38 @@ func (q *Queries) InsertRefreshToken(ctx context.Context, iD pgtype.UUID, userID
 	return err
 }
 
+const listOAuthClientNames = `-- name: ListOAuthClientNames :many
+SELECT client_id, client_name
+FROM oauth_clients
+WHERE client_id = ANY($1::text[])
+`
+
+type ListOAuthClientNamesRow struct {
+	ClientID   string `json:"client_id"`
+	ClientName string `json:"client_name"`
+}
+
+// What the named clients call themselves; one no longer registered is absent.
+func (q *Queries) ListOAuthClientNames(ctx context.Context, clientIds []string) ([]ListOAuthClientNamesRow, error) {
+	rows, err := q.db.Query(ctx, listOAuthClientNames, clientIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOAuthClientNamesRow
+	for rows.Next() {
+		var i ListOAuthClientNamesRow
+		if err := rows.Scan(&i.ClientID, &i.ClientName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOAuthGrantsForUser = `-- name: ListOAuthGrantsForUser :many
 WITH newest AS (
     SELECT DISTINCT ON (rt.family_id)
@@ -108,12 +140,14 @@ WITH newest AS (
       AND rt.oauth_client_id IS NOT NULL
     ORDER BY rt.family_id, rt.issued_at DESC
 )
-SELECT family_id, oauth_client_id, oauth_audience, oauth_scopes,
-       issued_at, expires_at, revoked, granted_at
+SELECT newest.family_id, newest.oauth_client_id, newest.oauth_audience, newest.oauth_scopes,
+       newest.issued_at, newest.expires_at, newest.revoked, newest.granted_at,
+       oc.client_name
 FROM newest
+JOIN oauth_clients AS oc ON oc.client_id = newest.oauth_client_id
 WHERE $2::boolean
-   OR (revoked = FALSE AND expires_at > $3::timestamptz)
-ORDER BY granted_at DESC, family_id
+   OR (newest.revoked = FALSE AND newest.expires_at > $3::timestamptz)
+ORDER BY newest.granted_at DESC, newest.family_id
 `
 
 type ListOAuthGrantsForUserRow struct {
@@ -125,6 +159,7 @@ type ListOAuthGrantsForUserRow struct {
 	ExpiresAt     pgtype.Timestamptz `json:"expires_at"`
 	Revoked       bool               `json:"revoked"`
 	GrantedAt     pgtype.Timestamptz `json:"granted_at"`
+	ClientName    string             `json:"client_name"`
 }
 
 // The OAuth grants a user holds: one row per family of OAuth refresh tokens,
@@ -150,6 +185,7 @@ func (q *Queries) ListOAuthGrantsForUser(ctx context.Context, userID pgtype.UUID
 			&i.ExpiresAt,
 			&i.Revoked,
 			&i.GrantedAt,
+			&i.ClientName,
 		); err != nil {
 			return nil, err
 		}

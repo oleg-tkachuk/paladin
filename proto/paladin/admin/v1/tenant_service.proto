@@ -370,6 +370,10 @@ message StorageMigrationStatus {
   // nothing moved, and the worker tries again after a back-off. Empty while
   // none is refused; the next switch that goes through clears it.
   string refused_collection = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // completed_at — when the last object had moved and the source's copies
+  // began waiting for their cleanup. Unset before that, and again once the
+  // migration rolls back.
+  google.protobuf.Timestamp completed_at = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // TenantDefaultBinding is a tenant's default (backend, bucket) route for the

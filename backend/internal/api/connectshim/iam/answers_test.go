@@ -72,8 +72,8 @@ func (answeringUser) ListOAuthGrants(context.Context, userh.UserRef, bool) ([]au
 	return []authstore.UserOAuthGrant{{ID: reqUser, GrantedAt: time.Now(), RefreshedAt: time.Now(), ExpiresAt: time.Now()}}, nil
 }
 func (answeringUser) RevokeOAuthGrant(context.Context, userh.UserRef, uuid.UUID) error { return nil }
-func (answeringUser) ListUserCapabilities(context.Context, userh.UserRef, userh.UserCapabilitiesPage) (limes.Page[limes.RecordListing], error) {
-	return limes.Page[limes.RecordListing]{Items: []limes.RecordListing{{}}, Next: "next-page"}, nil
+func (answeringUser) ListUserCapabilities(context.Context, userh.UserRef, userh.UserCapabilitiesPage) (userh.UserCapabilities, error) {
+	return userh.UserCapabilities{Page: limes.Page[limes.RecordListing]{Items: []limes.RecordListing{{}}, Next: "next-page"}}, nil
 }
 
 // answeringUserSettings succeeds where failingUserSettings fails.

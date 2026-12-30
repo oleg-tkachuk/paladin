@@ -152,3 +152,33 @@ func reasonOf(t *testing.T, err error) commonv1.ErrorReason {
 	}
 	return commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED
 }
+
+// The listing names its clients, asking for each once; a name lookup that
+// fails costs the names, not the listing.
+func TestListUserCapabilities_NamesClients(t *testing.T) {
+	held := func(client string) limes.RecordListing {
+		return limes.RecordListing{Record: limes.Record{Capability: limes.Capability{ClientID: client}}}
+	}
+	u, l, _, h := capabilityFixture(t)
+	l.page.Items = []limes.RecordListing{held("a"), held("b"), held("a"), held("")}
+	g := &fakeGrants{names: map[string]string{"a": "Notes agent"}}
+	h.WithOAuthGrants(g)
+	list := func() UserCapabilities {
+		t.Helper()
+		got, err := h.ListUserCapabilities(ctxAs(u.TenantID), ref(u), UserCapabilitiesPage{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got := list(); got.ClientNames["a"] != "Notes agent" {
+		t.Errorf("names = %v", got.ClientNames)
+	}
+	if !slices.Equal(g.namesAsked, []string{"a", "b"}) {
+		t.Errorf("asked for %v, want a and b once each", g.namesAsked)
+	}
+	g.namesErr = errors.New("database is down")
+	if got := list(); len(got.Items) != len(l.page.Items) || got.ClientNames != nil {
+		t.Errorf("%d items named %v; want every item, unnamed", len(got.Items), got.ClientNames)
+	}
+}

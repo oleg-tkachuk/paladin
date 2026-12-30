@@ -382,6 +382,24 @@ describe("CollectionsPage facets", () => {
     ];
   });
 
+  // The statistics page's count of collections with no bucket links here.
+  it("opens on the collections routed to no bucket", async () => {
+    h.collections = [
+      ...h.collections,
+      {
+        tenantId: "t-b",
+        collection: "delta",
+        bucket: "",
+        completionMode: CompletionMode.IMPLICIT,
+        resourceVersion: "1",
+      },
+    ];
+    window.history.replaceState(null, "", "/collections?bucket=none");
+    render(<CollectionsPage />);
+    expect(await screen.findByText("delta")).toBeInTheDocument();
+    expect(screen.queryByText("alpha")).not.toBeInTheDocument();
+  });
+
   it("narrows to a bucket, by tenant name and by bucket in words", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     render(<CollectionsPage />);

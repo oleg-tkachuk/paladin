@@ -9,6 +9,7 @@ import (
 func TestParseSignal(t *testing.T) {
 	for _, sig := range []Signal{
 		SignalQuotaAtLimit, SignalQuotaNearLimit, SignalCapabilitiesExpiring, SignalAPITokensExpiring,
+		SignalAPITokensNeverUsed, SignalSubscriptionsDisabled,
 	} {
 		if got, ok := ParseSignal(string(sig)); !ok || got != sig {
 			t.Errorf("ParseSignal(%q) = %q, %v; want it back", sig, got, ok)

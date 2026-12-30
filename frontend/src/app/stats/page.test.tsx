@@ -217,7 +217,10 @@ describe("StatsPage", () => {
     // Capability + token expiry windows differ on purpose (24h vs 7d).
     expect(screen.getByText("Capabilities expiring < 24h")).toBeInTheDocument();
     expect(screen.getByText("M2M tokens expiring < 7d")).toBeInTheDocument();
-    expect(screen.getByText("Never used")).toBeInTheDocument();
+    expect(screen.getByText("M2M tokens never used")).toBeInTheDocument();
+    expect(
+      screen.getByText("Event subscriptions disabled"),
+    ).toBeInTheDocument();
     // Subscription sink mix.
     expect(screen.getByText("With CEL filter")).toBeInTheDocument();
   });
@@ -288,7 +291,7 @@ describe("StatsPage", () => {
     render(<StatsPage />);
     for (const [name, href] of [
       [/Tenants with no default binding\s*1/, "/tenants?bucket=none"],
-      [/Collections with no bucket\s*2/, "/collections?sort=bucket&dir=asc"],
+      [/Collections with no bucket\s*2/, "/collections?bucket=none"],
       [/Backends disabled\s*1/, "/storage-backends?state=disabled"],
       ["1 in trash", "/trash"],
     ] as const) {
@@ -299,8 +302,6 @@ describe("StatsPage", () => {
     }
     // Said once there, and as clear when there is none.
     expect(screen.getByText(/^None: backends read-only/)).toBeInTheDocument();
-    // Nothing lists these, so they raise no flag.
-    expect(screen.getByText("Never used")).not.toHaveClass("text-warning");
   });
 
   it("opens a tenant and its collections from the table", async () => {

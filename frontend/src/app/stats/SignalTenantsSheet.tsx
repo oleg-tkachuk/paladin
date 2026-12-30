@@ -41,7 +41,8 @@ const SERVER_PAGE_SIZE = 0;
 export const UNATTRIBUTED_SUFFIX = "attributed to no tenant.";
 
 // The tenant-page tab each signal's rows live on.
-export type TenantTab = "quotas" | "capabilities" | "m2m-tokens";
+export type TenantTab =
+  "quotas" | "capabilities" | "m2m-tokens" | "event-subscriptions";
 
 // Each tab's link spelled out rather than built from the tab name, so the
 // console's link check (src/lib/internalLinks.test.ts) sees every destination.
@@ -49,6 +50,9 @@ const TAB_LINK: Record<TenantTab, (tenant: string) => { href: string }> = {
   quotas: (t) => ({ href: `/tenants/${t}/quotas` }),
   capabilities: (t) => ({ href: `/tenants/${t}/capabilities` }),
   "m2m-tokens": (t) => ({ href: `/tenants/${t}/m2m-tokens` }),
+  "event-subscriptions": (t) => ({
+    href: `/tenants/${t}/event-subscriptions`,
+  }),
 };
 
 export function SignalTenantsSheet({

@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+
+import { holdLeaving, type LeaveHolder } from "@/lib/navigation/leaveHold";
 
 const CURRENT = "01a0f4a9-7600-77a9-862e-11ea31d523ca";
 const OTHER = "01a0f4a9-7600-77a9-862e-22ea31d523cb";
@@ -104,6 +106,18 @@ describe("TenantSwitcher", () => {
     await user.type(screen.getByLabelText(PASSWORD_LABEL), "acme-pw{Enter}");
     expect(h.switchTenant).toHaveBeenCalledWith(OTHER, "acme-pw");
     expect(screen.queryByLabelText(PASSWORD_LABEL)).not.toBeInTheDocument();
+  });
+
+  it("lets a page with something unsaved ask before the switch", async () => {
+    const holder = vi.fn<LeaveHolder>();
+    const release = holdLeaving(holder);
+    render(<TenantSwitcher />);
+    const user = await openSwitcher();
+    await user.click(screen.getByRole("option", { name: /acme/ }));
+    expect(screen.queryByLabelText(PASSWORD_LABEL)).not.toBeInTheDocument();
+    act(() => holder.mock.calls[0][0]());
+    expect(screen.getByLabelText(PASSWORD_LABEL)).toBeInTheDocument();
+    release();
   });
 
   it("keeps asking after a refused password, and forgets it", async () => {

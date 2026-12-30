@@ -664,6 +664,8 @@ type Querier interface {
 	// account, not a display trim. Pass after_created_at='-infinity' for the
 	// first page.
 	ListMembershipsBySubject(ctx context.Context, subject string, afterCreatedAt pgtype.Timestamptz, afterID pgtype.UUID, pageSize int32) ([]User, error)
+	// What the named clients call themselves; one no longer registered is absent.
+	ListOAuthClientNames(ctx context.Context, clientIds []string) ([]ListOAuthClientNamesRow, error)
 	// The OAuth grants a user holds: one row per family of OAuth refresh tokens,
 	// carrying its newest member — whose state is the grant's, as a rotation
 	// revokes the token it replaces — and when the family began, the consent.
@@ -992,6 +994,8 @@ type Querier interface {
 	// the daily DROP PARTITION reclaims it — so the old expired-overwrite
 	// DO UPDATE is no longer needed.
 	PutIdempotencyKey(ctx context.Context, tenantID pgtype.UUID, method string, principal string, key string, holder pgtype.UUID, response []byte, responseSha []byte, requestHash []byte, expiresAt pgtype.Timestamptz) error
+	// Tells a bucket without a quota from no bucket at all.
+	QuotaBucketExists(ctx context.Context, backend string, bucket string) (bool, error)
 	// Tells a tenant without a quota from no tenant at all.
 	QuotaTenantExists(ctx context.Context, id pgtype.UUID) (bool, error)
 	// Fails operations left RUNNING by a worker that went away.

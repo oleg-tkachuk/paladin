@@ -782,20 +782,27 @@ type UserCapabilitiesPage struct {
 	Grant string
 }
 
+// UserCapabilities is a page of capabilities, with what the clients holding
+// them call themselves by client id; one with no known name is absent.
+type UserCapabilities struct {
+	limes.Page[limes.RecordListing]
+	ClientNames map[string]string
+}
+
 // ListUserCapabilities returns a page of the capabilities acting on the
 // user's behalf — exchanged under the user's OAuth grants, or delegated from
 // those — newest first: the user's own, or for a tenant admin a user of the
 // tenant.
-func (h *Handler) ListUserCapabilities(ctx context.Context, ref UserRef, page UserCapabilitiesPage) (limes.Page[limes.RecordListing], error) {
+func (h *Handler) ListUserCapabilities(ctx context.Context, ref UserRef, page UserCapabilitiesPage) (UserCapabilities, error) {
 	if h.capabilities == nil {
-		return limes.Page[limes.RecordListing]{}, connect.NewError(connect.CodeUnimplemented, errNoCapabilityLister.Error())
+		return UserCapabilities{}, connect.NewError(connect.CodeUnimplemented, errNoCapabilityLister.Error())
 	}
 	u, err := h.ownedTarget(ctx, opListCaps, ref)
 	if err != nil {
-		return limes.Page[limes.RecordListing]{}, err
+		return UserCapabilities{}, err
 	}
 	if err := h.authorize(ctx, cedar.ActionReadUserCapabilities, u); err != nil {
-		return limes.Page[limes.RecordListing]{}, err
+		return UserCapabilities{}, err
 	}
 	dispositions := page.Dispositions
 	if len(dispositions) == 0 {
@@ -811,12 +818,34 @@ func (h *Handler) ListUserCapabilities(ctx context.Context, ref UserRef, page Us
 		Limit:        page.Size,
 	})
 	if err != nil {
-		return limes.Page[limes.RecordListing]{}, auth.AnswerCapabilityError(err, auth.ListExceptions)
+		return UserCapabilities{}, auth.AnswerCapabilityError(err, auth.ListExceptions)
 	}
 	logger.FromContext(ctx).Debug("user capabilities listed",
 		zap.String("user_id", u.UserID.String()), zap.String("tenant_id", u.TenantID.String()),
 		zap.Int(logKeyCapabilitiesListed, len(out.Items)))
-	return out, nil
+	return UserCapabilities{Page: out, ClientNames: h.clientNames(ctx, u, out.Items)}, nil
+}
+
+// clientNames is what the clients holding the listed capabilities call
+// themselves. The names only label the listing, so one that cannot be read
+// leaves the clients named by their ids.
+func (h *Handler) clientNames(ctx context.Context, u authstore.User, listed []limes.RecordListing) map[string]string {
+	var ids []string
+	for i := range listed {
+		if id := listed[i].Record.Capability.ClientID; id != "" && !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	if h.grants == nil || len(ids) == 0 {
+		return nil
+	}
+	names, err := h.grants.OAuthClientNames(auth.WithActingTenant(ctx, u.TenantID), ids)
+	if err != nil {
+		logger.FromContext(ctx).Warn("capabilities listed without their clients' names",
+			zap.String("user_id", u.UserID.String()), zap.String("tenant_id", u.TenantID.String()), zap.Error(err))
+		return nil
+	}
+	return names
 }
 
 // ─── helpers ────────────────────────────────────────────────────────────────

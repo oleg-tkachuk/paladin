@@ -31,3 +31,10 @@ func TestOAuthGrantStateToProto_CoversEveryState(t *testing.T) {
 		}
 	}
 }
+
+func TestOAuthGrantToProto_NamesItsClient(t *testing.T) {
+	got := oauthGrantToProto(authstore.UserOAuthGrant{Grant: authstore.OAuthGrant{ClientID: "agent"}, ClientName: "Notes agent"})
+	if got.GetClientId() != "agent" || got.GetClientName() != "Notes agent" {
+		t.Errorf("client %q named %q; want agent named Notes agent", got.GetClientId(), got.GetClientName())
+	}
+}

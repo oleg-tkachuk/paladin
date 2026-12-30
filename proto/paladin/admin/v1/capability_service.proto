@@ -525,6 +525,9 @@ message ListCapabilitiesRequest {
   // hold, as GetLease reads them.
   bool include_leases = 13;
   paladin.common.v1.PageRequest page = 14;
+  // subject_prefix lists the capabilities issued to a subject that starts
+  // with it, case and all; empty, to every subject. Refused beside subject.
+  string subject_prefix = 15 [(buf.validate.field).string.max_len = 1024];
 }
 
 message ListCapabilitiesResponse {

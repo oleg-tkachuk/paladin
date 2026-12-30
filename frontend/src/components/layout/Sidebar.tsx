@@ -1,5 +1,6 @@
 "use client";
 
+import { leaveThen } from "@/lib/navigation/leaveHold";
 import { SidebarResourceLinks } from "@/components/layout/ResourceLinks";
 import { useScope } from "@/context/ScopeContext";
 import { KeyChord } from "@/components/ui/KeyChord";
@@ -718,7 +719,7 @@ function SidebarBody({
               <TooltipTrigger asChild>
                 <button
                   type="button"
-                  onClick={handleLogout}
+                  onClick={() => leaveThen(() => void handleLogout())}
                   aria-label="Sign out"
                   className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                 >

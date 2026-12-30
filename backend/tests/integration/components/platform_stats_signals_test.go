@@ -92,7 +92,7 @@ func seedSignals(t *testing.T, ctx context.Context, pool *pgxpool.Pool) signalSe
 	capability(s.busy, 48*time.Hour, false)
 	capability(s.quiet, time.Hour, false)
 
-	token := func(tenant uuid.UUID, expiresIn string) {
+	token := func(tenant uuid.UUID, expiresIn string) uuid.UUID {
 		t.Helper()
 		id := uuid.New()
 		mustExec(t, ctx, pool,
@@ -100,11 +100,28 @@ func seedSignals(t *testing.T, ctx context.Context, pool *pgxpool.Pool) signalSe
 			                         audience, created_by, expires_at)
 			 VALUES ($1, $2, $3, 'pfx', $4, '{admin}', 'fixture-issuer', now() + $5::interval)`,
 			id, tenant, "tok-"+uuid.New().String()[:8], id[:], expiresIn)
+		return id
 	}
 	token(s.quiet, "2 days")
 	token(s.quiet, "3 days")
 	token(s.busy, "1 day")
-	token(s.busy, "30 days")
+	used := token(s.busy, "30 days")
+	mustExec(t, ctx, pool, `UPDATE api_tokens SET last_used_at = now() WHERE id = $1`, used)
+	revoked := token(s.busy, "30 days")
+	mustExec(t, ctx, pool, `UPDATE api_tokens SET revoked_at = now() WHERE id = $1`, revoked)
+
+	subscription := func(tenant uuid.UUID, disabled bool) {
+		t.Helper()
+		mustExec(t, ctx, pool,
+			`INSERT INTO event_subscriptions (tenant_id, sink_kind, sink_config, disabled)
+			 VALUES ($1, 'nats', '{}', $2)`,
+			tenant, disabled)
+	}
+	subscription(s.busy, true)
+	subscription(s.busy, true)
+	subscription(s.busy, false)
+	subscription(s.quiet, true)
+	subscription(s.owner, false)
 	return s
 }
 
@@ -136,6 +153,10 @@ func TestCollectSignalTenants_AddsUpToTheCensus(t *testing.T) {
 			[]platformstats.TenantCount{{TenantID: s.busy.String(), Count: 2}, {TenantID: s.quiet.String(), Count: 1}}, 0},
 		{platformstats.SignalAPITokensExpiring, census.APITokens.ExpiringSoon,
 			[]platformstats.TenantCount{{TenantID: s.quiet.String(), Count: 2}, {TenantID: s.busy.String(), Count: 1}}, 0},
+		{platformstats.SignalAPITokensNeverUsed, census.APITokens.NeverUsed,
+			[]platformstats.TenantCount{{TenantID: s.quiet.String(), Count: 2}, {TenantID: s.busy.String(), Count: 1}}, 0},
+		{platformstats.SignalSubscriptionsDisabled, census.Subscriptions.Disabled,
+			[]platformstats.TenantCount{{TenantID: s.busy.String(), Count: 2}, {TenantID: s.quiet.String(), Count: 1}}, 0},
 	}
 	for _, tc := range cases {
 		t.Run(string(tc.signal), func(t *testing.T) {

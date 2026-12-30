@@ -62,9 +62,10 @@ type fakeQuotaRepo struct {
 	// bucketErr fails GetBucket and GetBucketTx; upsertErr fails both Tx
 	// upserts; readBackErr fails a GetTenant once a tenant upsert has run.
 	bucketErr error
-	// noTenant is a store without the tenant asked about; existsErr fails
-	// that question.
+	// noTenant and noBucket are a store without the scope asked about;
+	// existsErr fails that question.
 	noTenant    bool
+	noBucket    bool
 	existsErr   error
 	upsertErr   error
 	readBackErr error
@@ -87,6 +88,9 @@ func (f *fakeQuotaRepo) GetBucket(context.Context, string, string) (admindomain.
 }
 func (f *fakeQuotaRepo) TenantExists(context.Context, uuid.UUID) (bool, error) {
 	return !f.noTenant && f.existsErr == nil, f.existsErr
+}
+func (f *fakeQuotaRepo) BucketExists(context.Context, string, string) (bool, error) {
+	return !f.noBucket && f.existsErr == nil, f.existsErr
 }
 func (f *fakeQuotaRepo) IncrementUsage(context.Context, uuid.UUID, int64, int64) error { return nil }
 func (f *fakeQuotaRepo) ResetDaily(ctx context.Context, _ uuid.UUID, _ time.Time) error {
@@ -233,6 +237,22 @@ func TestGetBucketQuota_Allowed(t *testing.T) {
 	}
 	if got.BucketName != "bk" {
 		t.Errorf("got %q, want bk", got.BucketName)
+	}
+}
+
+// A bucket that never had a quota set is answered as a tenant is: no caps at
+// version 0, and nothing logged above Debug.
+func TestGetBucketQuota_NeverSetIsNoCaps(t *testing.T) {
+	h, logs := observed(&fakeQuotaRepo{bucketErr: admindomain.ErrNotFound}, zapcore.InfoLevel)
+	got, err := h.GetBucketQuota(ctxAs(uuid.New(), apiutil.RoleBucketAdmin), "be", "bk")
+	if err != nil {
+		t.Fatalf("GetBucketQuota: %v", err)
+	}
+	if want := (admindomain.Quota{BackendID: "be", BucketName: "bk"}); *got != want {
+		t.Errorf("quota = %+v, want %+v", *got, want)
+	}
+	if lines := logs.All(); len(lines) != 0 {
+		t.Errorf("logged %v, want nothing", lines)
 	}
 }
 

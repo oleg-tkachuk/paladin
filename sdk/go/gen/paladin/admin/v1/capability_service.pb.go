@@ -1671,6 +1671,9 @@ type ListCapabilitiesRequest struct {
 	// hold, as GetLease reads them.
 	IncludeLeases bool            `protobuf:"varint,13,opt,name=include_leases,json=includeLeases,proto3" json:"include_leases,omitempty"`
 	Page          *v1.PageRequest `protobuf:"bytes,14,opt,name=page,proto3" json:"page,omitempty"`
+	// subject_prefix lists the capabilities issued to a subject that starts
+	// with it, case and all; empty, to every subject. Refused beside subject.
+	SubjectPrefix string `protobuf:"bytes,15,opt,name=subject_prefix,json=subjectPrefix,proto3" json:"subject_prefix,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1789,6 +1792,13 @@ func (x *ListCapabilitiesRequest) GetPage() *v1.PageRequest {
 		return x.Page
 	}
 	return nil
+}
+
+func (x *ListCapabilitiesRequest) GetSubjectPrefix() string {
+	if x != nil {
+		return x.SubjectPrefix
+	}
+	return ""
 }
 
 type ListCapabilitiesResponse struct {
@@ -3002,7 +3012,7 @@ const file_paladin_admin_v1_capability_service_proto_rawDesc = "" +
 	"\r_max_requestsJ\x04\b\x03\x10\x04J\x04\b\x05\x10\x06J\x04\b\x06\x10\aR\x11max_budget_microsR\fspent_microsR\x0freserved_micros\"\x95\x01\n" +
 	"\x17GetBiscuitUsageResponse\x12#\n" +
 	"\rcapability_id\x18\x01 \x01(\tR\fcapabilityId\x12D\n" +
-	"\x06copies\x18\x03 \x03(\v2,.paladin.admin.v1.CapabilityBiscuitCopyUsageR\x06copiesJ\x04\b\x02\x10\x03R\tunit_code\"\x9b\x05\n" +
+	"\x06copies\x18\x03 \x03(\v2,.paladin.admin.v1.CapabilityBiscuitCopyUsageR\x06copiesJ\x04\b\x02\x10\x03R\tunit_code\"\xcc\x05\n" +
 	"\x17ListCapabilitiesRequest\x12(\n" +
 	"\ttenant_id\x18\x01 \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\xb0\x01\x01R\btenantId\x12P\n" +
 	"\x0eprincipal_kind\x18\x02 \x01(\x0e2\x1f.paladin.admin.v1.PrincipalKindB\b\xbaH\x05\x82\x01\x02\x10\x01R\rprincipalKind\x12\"\n" +
@@ -3017,7 +3027,8 @@ const file_paladin_admin_v1_capability_service_proto_rawDesc = "" +
 	"\x06run_id\x18\v \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\xb0\x01\x01R\x05runId\x12#\n" +
 	"\rinclude_usage\x18\f \x01(\bR\fincludeUsage\x12%\n" +
 	"\x0einclude_leases\x18\r \x01(\bR\rincludeLeases\x122\n" +
-	"\x04page\x18\x0e \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04pageJ\x04\b\x06\x10\aJ\x04\b\a\x10\bR\tpage_sizeR\n" +
+	"\x04page\x18\x0e \x01(\v2\x1e.paladin.common.v1.PageRequestR\x04page\x12/\n" +
+	"\x0esubject_prefix\x18\x0f \x01(\tB\b\xbaH\x05r\x03\x18\x80\bR\rsubjectPrefixJ\x04\b\x06\x10\aJ\x04\b\a\x10\bR\tpage_sizeR\n" +
 	"page_token\"\xa7\x02\n" +
 	"\x18ListCapabilitiesResponse\x12@\n" +
 	"\fcapabilities\x18\x01 \x03(\v2\x1c.paladin.admin.v1.CapabilityR\fcapabilities\x12B\n" +

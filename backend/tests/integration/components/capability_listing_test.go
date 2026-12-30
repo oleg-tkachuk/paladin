@@ -113,6 +113,14 @@ func TestCapabilityListingAcrossTenants(t *testing.T) {
 		t.Errorf("listed %v, want %s under %s and %s under %s", tenantOf, first.ID, one, second.ID, two)
 	}
 
+	byPrefix, err := records.ListRecords(operator, limes.ListRecordsRequest{AllTenants: true, SubjectPrefix: "user:sec"})
+	if err != nil {
+		t.Fatalf("list by subject prefix: %v", err)
+	}
+	if len(byPrefix.Items) != 1 || byPrefix.Items[0].Record.Capability.ID != second.ID {
+		t.Errorf("the prefix user:sec listed %d records, want %s alone", len(byPrefix.Items), second.ID)
+	}
+
 	scoped := auth.WithPrincipal(ctx, &auth.Principal{TenantID: one})
 	if _, err := records.ListRecords(scoped, limes.ListRecordsRequest{AllTenants: true}); !errors.Is(err, limes.ErrScopeMismatch) {
 		t.Errorf("every tenant under one tenant's scope: err = %v, want ErrScopeMismatch", err)

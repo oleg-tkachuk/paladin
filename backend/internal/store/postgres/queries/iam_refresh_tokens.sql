@@ -114,12 +114,20 @@ WITH newest AS (
       AND rt.oauth_client_id IS NOT NULL
     ORDER BY rt.family_id, rt.issued_at DESC
 )
-SELECT family_id, oauth_client_id, oauth_audience, oauth_scopes,
-       issued_at, expires_at, revoked, granted_at
+SELECT newest.family_id, newest.oauth_client_id, newest.oauth_audience, newest.oauth_scopes,
+       newest.issued_at, newest.expires_at, newest.revoked, newest.granted_at,
+       oc.client_name
 FROM newest
+JOIN oauth_clients AS oc ON oc.client_id = newest.oauth_client_id
 WHERE sqlc.arg(include_inactive)::boolean
-   OR (revoked = FALSE AND expires_at > sqlc.arg(now)::timestamptz)
-ORDER BY granted_at DESC, family_id;
+   OR (newest.revoked = FALSE AND newest.expires_at > sqlc.arg(now)::timestamptz)
+ORDER BY newest.granted_at DESC, newest.family_id;
+
+-- name: ListOAuthClientNames :many
+-- What the named clients call themselves; one no longer registered is absent.
+SELECT client_id, client_name
+FROM oauth_clients
+WHERE client_id = ANY(sqlc.arg(client_ids)::text[]);
 
 -- name: RevokeOAuthGrant :execrows
 -- End one OAuth grant: the family, as RevokeRefreshTokenFamily does, but

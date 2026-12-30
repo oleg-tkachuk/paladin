@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
+import { leaveThen } from "@/lib/navigation/leaveHold";
 import {
   sessionTenantLabel,
   shortTenantId,
 } from "@/lib/tenant/sessionTenantLabel";
-import { useRouter } from "next/navigation";
 import {
   ArrowPathIcon,
   BuildingOfficeIcon,
@@ -68,7 +69,7 @@ const HEADING_TENANTS = "Your tenants";
 export const TenantSwitcher: React.FC<{ className?: string }> = ({
   className,
 }) => {
-  const router = useRouter();
+  const router = useGuardedRouter();
   const { tenantId, tenant } = useScope();
   const { user, switchTenant } = useAuth();
   const adminPlane = !user || canUseAdminPlane(user.roles);
@@ -95,7 +96,6 @@ export const TenantSwitcher: React.FC<{ className?: string }> = ({
     }) ?? "no tenant";
 
   const ask = useCallback((target: SwitchTarget) => {
-    setOpen(false);
     setPassword("");
     setFailure(null);
     setTarget(target);
@@ -199,7 +199,10 @@ export const TenantSwitcher: React.FC<{ className?: string }> = ({
                       disabled={m.disabled}
                       onSelect={() => {
                         if (isCurrent) setOpen(false);
-                        else ask({ tenantId: m.tenantId, name });
+                        else {
+                          setOpen(false);
+                          leaveThen(() => ask({ tenantId: m.tenantId, name }));
+                        }
                       }}
                       className="gap-2 py-2"
                     >

@@ -193,13 +193,13 @@ func TestOAuthGrantsListAndRevoke(t *testing.T) {
 	pool := startPostgres(t)
 	repo := adapters.NewRefreshTokenRepo(sqlc.New(pool))
 
-	const clientID = "desktop-agent"
+	const clientID, clientName = "desktop-agent", "Notes agent"
 	tenantID := uuid.New()
 	alice, bob := uuid.New(), uuid.New()
 	mustExec(t, ctx, pool, `INSERT INTO tenants (id, slug, display_name) VALUES ($1, 'acme', 'acme')`, tenantID)
 	mustExec(t, ctx, pool, `INSERT INTO users (id, tenant_id, subject) VALUES ($1, $2, 'alice@acme')`, alice, tenantID)
 	mustExec(t, ctx, pool, `INSERT INTO users (id, tenant_id, subject) VALUES ($1, $2, 'bob@acme')`, bob, tenantID)
-	mustExec(t, ctx, pool, `INSERT INTO oauth_clients (client_id) VALUES ($1)`, clientID)
+	mustExec(t, ctx, pool, `INSERT INTO oauth_clients (client_id, client_name) VALUES ($1, $2)`, clientID, clientName)
 
 	grant := &authstore.OAuthGrant{ClientID: clientID, Audience: "paladin-mcp", Scopes: []string{"paladin.read"}}
 	now := time.Now().UTC().Truncate(time.Microsecond)
@@ -249,6 +249,16 @@ func TestOAuthGrantsListAndRevoke(t *testing.T) {
 	}
 	if r.Grant.ClientID != clientID || r.Grant.Audience != grant.Audience || len(r.Grant.Scopes) != 1 {
 		t.Errorf("rotated grant = %+v", r.Grant)
+	}
+	if r.ClientName != clientName {
+		t.Errorf("rotated grant's client is named %q, want %q", r.ClientName, clientName)
+	}
+	names, err := repo.OAuthClientNames(ctx, []string{clientID, "unregistered"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(names) != 1 || names[clientID] != clientName {
+		t.Errorf("client names = %v, want the registered client's alone", names)
 	}
 
 	for _, tc := range []struct {

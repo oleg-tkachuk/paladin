@@ -281,7 +281,7 @@ class GetBiscuitUsageResponse(_message.Message):
     def __init__(self, capability_id: _Optional[str] = ..., copies: _Optional[_Iterable[_Union[CapabilityBiscuitCopyUsage, _Mapping]]] = ...) -> None: ...
 
 class ListCapabilitiesRequest(_message.Message):
-    __slots__ = ("tenant_id", "principal_kind", "subject", "include_expired", "include_revoked", "dispositions", "sort_order", "session", "run_id", "include_usage", "include_leases", "page")
+    __slots__ = ("tenant_id", "principal_kind", "subject", "include_expired", "include_revoked", "dispositions", "sort_order", "session", "run_id", "include_usage", "include_leases", "page", "subject_prefix")
     TENANT_ID_FIELD_NUMBER: _ClassVar[int]
     PRINCIPAL_KIND_FIELD_NUMBER: _ClassVar[int]
     SUBJECT_FIELD_NUMBER: _ClassVar[int]
@@ -294,6 +294,7 @@ class ListCapabilitiesRequest(_message.Message):
     INCLUDE_USAGE_FIELD_NUMBER: _ClassVar[int]
     INCLUDE_LEASES_FIELD_NUMBER: _ClassVar[int]
     PAGE_FIELD_NUMBER: _ClassVar[int]
+    SUBJECT_PREFIX_FIELD_NUMBER: _ClassVar[int]
     tenant_id: str
     principal_kind: PrincipalKind
     subject: str
@@ -306,7 +307,8 @@ class ListCapabilitiesRequest(_message.Message):
     include_usage: bool
     include_leases: bool
     page: _pagination_pb2.PageRequest
-    def __init__(self, tenant_id: _Optional[str] = ..., principal_kind: _Optional[_Union[PrincipalKind, str]] = ..., subject: _Optional[str] = ..., include_expired: _Optional[bool] = ..., include_revoked: _Optional[bool] = ..., dispositions: _Optional[_Iterable[_Union[CapabilityDisposition, str]]] = ..., sort_order: _Optional[_Union[_pagination_pb2.SortOrder, str]] = ..., session: _Optional[str] = ..., run_id: _Optional[str] = ..., include_usage: _Optional[bool] = ..., include_leases: _Optional[bool] = ..., page: _Optional[_Union[_pagination_pb2.PageRequest, _Mapping]] = ...) -> None: ...
+    subject_prefix: str
+    def __init__(self, tenant_id: _Optional[str] = ..., principal_kind: _Optional[_Union[PrincipalKind, str]] = ..., subject: _Optional[str] = ..., include_expired: _Optional[bool] = ..., include_revoked: _Optional[bool] = ..., dispositions: _Optional[_Iterable[_Union[CapabilityDisposition, str]]] = ..., sort_order: _Optional[_Union[_pagination_pb2.SortOrder, str]] = ..., session: _Optional[str] = ..., run_id: _Optional[str] = ..., include_usage: _Optional[bool] = ..., include_leases: _Optional[bool] = ..., page: _Optional[_Union[_pagination_pb2.PageRequest, _Mapping]] = ..., subject_prefix: _Optional[str] = ...) -> None: ...
 
 class ListCapabilitiesResponse(_message.Message):
     __slots__ = ("capabilities", "usage", "leases", "page")

@@ -12,8 +12,8 @@
 // shortcuts pass through.
 
 import { useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
 
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { useActingTenant } from "@/hooks/useActingTenant";
 import {
   NAV_CHORD_WINDOW_MS,
@@ -24,7 +24,7 @@ import {
 import { SEARCH_KEY, TABLE_SEARCH_ATTR, isEditable } from "@/lib/tableKeys";
 
 export function useGlobalShortcuts() {
-  const router = useRouter();
+  const router = useGuardedRouter();
   // The tenant on screen, as the command palette names it (ADR-0033).
   const tenantBase = tenantBasePath(useActingTenant());
   // When the prefix was pressed; null while no chord is pending.

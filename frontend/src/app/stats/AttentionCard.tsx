@@ -72,6 +72,24 @@ function signals(data: GetPlatformStatsResponse): Signal[] {
       },
     },
     {
+      label: "M2M tokens never used",
+      count: rls?.apiTokens?.neverUsed,
+      accent: WARNING,
+      to: {
+        signal: PlatformStatsSignal.API_TOKENS_NEVER_USED,
+        tab: "m2m-tokens",
+      },
+    },
+    {
+      label: "Event subscriptions disabled",
+      count: rls?.subscriptions?.disabled,
+      accent: WARNING,
+      to: {
+        signal: PlatformStatsSignal.SUBSCRIPTIONS_DISABLED,
+        tab: "event-subscriptions",
+      },
+    },
+    {
       label: "Tenants with no default binding",
       count: data.tenants?.withoutDefaultBinding,
       accent: WARNING,
@@ -83,8 +101,7 @@ function signals(data: GetPlatformStatsResponse): Signal[] {
       count: data.collections?.unbound,
       accent: WARNING,
       help: "unboundCollection",
-      // Sorted by bucket, the ones without come first.
-      to: { href: "/collections?sort=bucket&dir=asc" },
+      to: { href: "/collections?bucket=none" },
     },
     {
       label: "Backends disabled",
@@ -180,8 +197,8 @@ export function AttentionCard({ data }: { data: GetPlatformStatsResponse }) {
         ) : null}
         {data.rls?.available ? null : (
           <Footnote>
-            Quotas, capabilities and M2M tokens are not counted while the census
-            is unavailable.
+            Quotas, capabilities, M2M tokens and event subscriptions are not
+            counted while the census is unavailable.
           </Footnote>
         )}
       </CardContent>

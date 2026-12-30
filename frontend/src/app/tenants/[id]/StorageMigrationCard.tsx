@@ -12,6 +12,7 @@ import { tenantQuotaQuery } from "@/lib/queries/details";
 import { parseBucketResourceName } from "@/lib/resources/bucket-name";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import { Timestamp } from "@/components/Timestamp";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -305,6 +306,11 @@ export function StorageMigrationCard({
   const variant = STATE_VARIANT[mig.state] ?? "secondary";
   const refusal = migrationRefusalText(mig.refusedCollection);
   const label = migrationStateLabel(mig.state);
+  const completed = mig.completedAt ? (
+    <>
+      Completed <Timestamp ts={mig.completedAt} />
+    </>
+  ) : null;
 
   // Cleaned up, there is nothing left to watch or to undo: one line.
   if (mig.state === MIGRATION_CLEANED) {
@@ -316,6 +322,9 @@ export function StorageMigrationCard({
           {shortBucket(mig.sourceBucket)} → {shortBucket(mig.targetBucket)}, old
           copies deleted
         </span>
+        {completed && (
+          <span className="text-muted-foreground">{completed}</span>
+        )}
       </Card>
     );
   }
@@ -339,6 +348,9 @@ export function StorageMigrationCard({
           {" → "}
           {shortBucket(mig.targetBucket)}
         </div>
+        {completed && (
+          <div className="text-xs text-muted-foreground">{completed}</div>
+        )}
         {total > 0 && (
           <div className="space-y-1">
             <div className="h-2 w-full overflow-hidden rounded bg-secondary">

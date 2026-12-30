@@ -20,9 +20,12 @@ export const COLLECTION_FACET_COMPLETION = "completion";
 /** A bucket's resource name, storageBackends/{backend}/buckets/{bucket}. */
 const BUCKET_NAME = /^storageBackends\/([^/]+)\/buckets\/([^/]+)$/;
 
-/** A bucket in words: "primary / caryon-public"; none, "No bucket". */
+/** The bucket facet's value for a collection routed to none. */
+export const COLLECTION_NO_BUCKET = "none";
+
+/** A bucket in words: "primary / media"; none, "No bucket". */
 export function bucketLabel(name: string): string {
-  if (!name) return "No bucket";
+  if (!name || name === COLLECTION_NO_BUCKET) return "No bucket";
   const m = BUCKET_NAME.exec(name);
   return m ? `${m[1]} / ${m[2]}` : name;
 }
@@ -55,7 +58,7 @@ export function collectionFacets(
     {
       id: COLLECTION_FACET_BUCKET,
       label: "Bucket",
-      values: (c) => [c.bucket],
+      values: (c) => [c.bucket || COLLECTION_NO_BUCKET],
       optionLabel: bucketLabel,
     },
     {

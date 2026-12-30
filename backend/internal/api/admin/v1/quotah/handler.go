@@ -59,6 +59,8 @@ type Repository interface {
 	GetByID(ctx context.Context, quotaID uuid.UUID) (admindomain.Quota, error)
 	// TenantExists tells a tenant without a quota from no tenant at all.
 	TenantExists(ctx context.Context, tenantID uuid.UUID) (bool, error)
+	// BucketExists tells a bucket without a quota from no bucket at all.
+	BucketExists(ctx context.Context, backendID, bucketName string) (bool, error)
 	ResetBucketDaily(ctx context.Context, quotaID uuid.UUID, at time.Time) error
 }
 
@@ -177,10 +179,28 @@ func crossTenant(ctx context.Context, tenantID uuid.UUID) error {
 	return nil
 }
 
-// GetTenantQuota reads a tenant's quota. A tenant that never had one set has no
-// row, which is a state rather than a failure: it is answered as a quota with
+// orNeverSet answers a read of scope's quota. A scope that never had one set has
+// no row, which is a state rather than a failure: it is answered as a quota with
 // no caps at version 0, the version SetQuota takes to create it. NotFound is
-// left for a tenant that is not there.
+// left for a scope that is not there, which exists tells.
+func (h *Handler) orNeverSet(ctx context.Context, op string, scope, q admindomain.Quota, err error, exists func() (bool, error)) (*admindomain.Quota, error) {
+	if errors.Is(err, admindomain.ErrNotFound) {
+		there, existsErr := exists()
+		switch {
+		case existsErr != nil:
+			err = existsErr
+		case there:
+			h.log.Debug("no quota was ever set: answered with no caps", append(scopeFields(scope), actor(ctx))...)
+			return &scope, nil
+		}
+	}
+	if err != nil {
+		return nil, h.answer(ctx, op, err, scopeFields(scope)...)
+	}
+	return &q, nil
+}
+
+// GetTenantQuota reads a tenant's quota, one never set included (orNeverSet).
 func (h *Handler) GetTenantQuota(ctx context.Context, tenantID uuid.UUID) (*admindomain.Quota, error) {
 	scope := admindomain.Quota{TenantID: tenantID}
 	if err := crossTenant(ctx, tenantID); err != nil {
@@ -191,22 +211,12 @@ func (h *Handler) GetTenantQuota(ctx context.Context, tenantID uuid.UUID) (*admi
 		return nil, h.answer(ctx, opGetTenantQuota, err, scopeFields(scope)...)
 	}
 	q, err := h.repo.GetTenant(ctx, tenantID)
-	if errors.Is(err, admindomain.ErrNotFound) {
-		exists, existsErr := h.repo.TenantExists(ctx, tenantID)
-		switch {
-		case existsErr != nil:
-			err = existsErr
-		case exists:
-			h.log.Debug("tenant has no quota: answered with no caps", append(scopeFields(scope), actor(ctx))...)
-			return &scope, nil
-		}
-	}
-	if err != nil {
-		return nil, h.answer(ctx, opGetTenantQuota, err, scopeFields(scope)...)
-	}
-	return &q, nil
+	return h.orNeverSet(ctx, opGetTenantQuota, scope, q, err, func() (bool, error) {
+		return h.repo.TenantExists(ctx, tenantID)
+	})
 }
 
+// GetBucketQuota reads a bucket's quota, one never set included (orNeverSet).
 func (h *Handler) GetBucketQuota(ctx context.Context, backendID, bucketName string) (*admindomain.Quota, error) {
 	scope := admindomain.Quota{BackendID: backendID, BucketName: bucketName}
 	if err := apiutil.RequireAnyRole(ctx,
@@ -218,10 +228,9 @@ func (h *Handler) GetBucketQuota(ctx context.Context, backendID, bucketName stri
 		return nil, h.answer(ctx, opGetBucketQuota, err, scopeFields(scope)...)
 	}
 	q, err := h.repo.GetBucket(ctx, backendID, bucketName)
-	if err != nil {
-		return nil, h.answer(ctx, opGetBucketQuota, err, scopeFields(scope)...)
-	}
-	return &q, nil
+	return h.orNeverSet(ctx, opGetBucketQuota, scope, q, err, func() (bool, error) {
+		return h.repo.BucketExists(ctx, backendID, bucketName)
+	})
 }
 
 // SetQuota upserts a quota. Tenant-scoped quota = TenantID set. Bucket-scoped

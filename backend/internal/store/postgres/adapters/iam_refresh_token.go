@@ -161,11 +161,24 @@ func (r *RefreshTokenRepo) ListOAuthGrants(ctx context.Context, userID uuid.UUID
 				Audience: derefStr(row.OauthAudience),
 				Scopes:   row.OauthScopes,
 			},
+			ClientName:  row.ClientName,
 			GrantedAt:   timeFrom(row.GrantedAt),
 			RefreshedAt: timeFrom(row.IssuedAt),
 			ExpiresAt:   timeFrom(row.ExpiresAt),
 			State:       authstore.OAuthGrantStateOf(row.Revoked, timeFrom(row.ExpiresAt), now),
 		})
+	}
+	return out, nil
+}
+
+func (r *RefreshTokenRepo) OAuthClientNames(ctx context.Context, clientIDs []string) (map[string]string, error) {
+	rows, err := r.q.ListOAuthClientNames(ctx, clientIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(rows))
+	for _, row := range rows {
+		out[row.ClientID] = row.ClientName
 	}
 	return out, nil
 }

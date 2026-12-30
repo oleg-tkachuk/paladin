@@ -198,10 +198,12 @@ func (s *SystemServer) GetPlatformStats(ctx context.Context, req *pb.GetPlatform
 
 // signalFromPB maps the wire enum onto the census signal it names.
 var signalFromPB = map[pb.PlatformStatsSignal]platformstats.Signal{
-	pb.PlatformStatsSignal_PLATFORM_STATS_SIGNAL_QUOTA_AT_LIMIT:        platformstats.SignalQuotaAtLimit,
-	pb.PlatformStatsSignal_PLATFORM_STATS_SIGNAL_QUOTA_NEAR_LIMIT:      platformstats.SignalQuotaNearLimit,
-	pb.PlatformStatsSignal_PLATFORM_STATS_SIGNAL_CAPABILITIES_EXPIRING: platformstats.SignalCapabilitiesExpiring,
-	pb.PlatformStatsSignal_PLATFORM_STATS_SIGNAL_API_TOKENS_EXPIRING:   platformstats.SignalAPITokensExpiring,
+	pb.PlatformStatsSignal_PLATFORM_STATS_SIGNAL_QUOTA_AT_LIMIT:         platformstats.SignalQuotaAtLimit,
+	pb.PlatformStatsSignal_PLATFORM_STATS_SIGNAL_QUOTA_NEAR_LIMIT:       platformstats.SignalQuotaNearLimit,
+	pb.PlatformStatsSignal_PLATFORM_STATS_SIGNAL_CAPABILITIES_EXPIRING:  platformstats.SignalCapabilitiesExpiring,
+	pb.PlatformStatsSignal_PLATFORM_STATS_SIGNAL_API_TOKENS_EXPIRING:    platformstats.SignalAPITokensExpiring,
+	pb.PlatformStatsSignal_PLATFORM_STATS_SIGNAL_API_TOKENS_NEVER_USED:  platformstats.SignalAPITokensNeverUsed,
+	pb.PlatformStatsSignal_PLATFORM_STATS_SIGNAL_SUBSCRIPTIONS_DISABLED: platformstats.SignalSubscriptionsDisabled,
 }
 
 func (s *SystemServer) ListPlatformStatsTenants(ctx context.Context, req *pb.ListPlatformStatsTenantsRequest) (*pb.ListPlatformStatsTenantsResponse, error) {

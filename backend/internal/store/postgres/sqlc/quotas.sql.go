@@ -231,6 +231,22 @@ func (q *Queries) IncrementQuotaUsage(ctx context.Context, iD pgtype.UUID, usage
 	return err
 }
 
+const quotaBucketExists = `-- name: QuotaBucketExists :one
+SELECT EXISTS (
+    SELECT 1 FROM buckets b
+    JOIN storage_backends sb ON sb.id = b.backend_id
+    WHERE sb.name = $1::text AND b.name = $2::text
+)
+`
+
+// Tells a bucket without a quota from no bucket at all.
+func (q *Queries) QuotaBucketExists(ctx context.Context, backend string, bucket string) (bool, error) {
+	row := q.db.QueryRow(ctx, quotaBucketExists, backend, bucket)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const quotaTenantExists = `-- name: QuotaTenantExists :one
 SELECT EXISTS (SELECT 1 FROM tenants WHERE id = $1)
 `

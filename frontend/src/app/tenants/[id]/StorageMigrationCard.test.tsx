@@ -184,7 +184,22 @@ describe("StorageMigrationCard", () => {
     );
     expect(screen.getByText(/a deleted bucket → /)).toBeInTheDocument();
     expect(screen.queryByText(/objects copied/)).toBeNull();
+    // A server that does not say when: no date rather than a wrong one.
+    expect(screen.queryByText(/^Completed \S/)).toBeNull();
   });
+
+  it.each(["completed", "cleaned"])(
+    "says when a %s migration completed",
+    async (state) => {
+      h.getMig.mockResolvedValue({
+        ...status(state),
+        completedAt: { seconds: 1_796_000_000n, nanos: 0 },
+      });
+      render(<StorageMigrationCard tenantId="t-1" storageLayout="dedicated" />);
+      const time = await screen.findByText(/2026/);
+      expect(time.parentElement).toHaveTextContent(/^Completed .*2026/);
+    },
+  );
 
   it("renders no migrate trigger for a dedicated tenant with no migration", async () => {
     h.getMig.mockResolvedValue(null);

@@ -766,7 +766,6 @@ export default function StatsPage() {
                   { label: "Active", count: rls?.apiTokens?.active },
                   { label: "Expired", count: rls?.apiTokens?.expired },
                   { label: "Revoked", count: rls?.apiTokens?.revoked },
-                  { label: "Never used", count: rls?.apiTokens?.neverUsed },
                 ]}
               />
             </RLSCard>
@@ -776,7 +775,6 @@ export default function StatsPage() {
                 rows={[
                   { label: "Total", count: rls?.subscriptions?.total },
                   { label: "Enabled", count: rls?.subscriptions?.enabled },
-                  { label: "Disabled", count: rls?.subscriptions?.disabled },
                   {
                     label: "With CEL filter",
                     count: rls?.subscriptions?.withFilter,

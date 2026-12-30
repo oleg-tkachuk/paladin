@@ -6,8 +6,8 @@
 // already polls (ShellContext), which keeps polling in a hidden tab while
 // this is on and something runs.
 import { useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
 
+import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { useShell } from "@/context/ShellContext";
 import { usePreference } from "@/hooks/usePreference";
 import {
@@ -29,7 +29,7 @@ export function canNotify(): boolean {
 export function OperationNotifier() {
   const { operations } = useShell();
   const [enabled] = usePreference(PREFERENCE_KEYS.notifyOperations, readFlag);
-  const router = useRouter();
+  const router = useGuardedRouter();
   const seen = useRef<StatusByName | null>(null);
 
   useEffect(() => {
