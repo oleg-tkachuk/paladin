@@ -24,6 +24,7 @@ const h = vi.hoisted(() => ({
   getTenant: vi.fn(),
   setInheritedPolicy: vi.fn(),
   replayPolicy: vi.fn(),
+  getEffectivePolicy: vi.fn(),
   invalidatePolicyVersions: vi.fn(),
   history: [] as Array<{ resourceName: string; draft?: string }>,
 }));
@@ -61,7 +62,7 @@ vi.mock("@/lib/connect/client", () => ({
   bucketClient: { getBucket: vi.fn() },
   collectionClient: { getCollection: vi.fn() },
   policyClient: {
-    getEffectivePolicy: vi.fn(),
+    getEffectivePolicy: h.getEffectivePolicy,
     validatePolicy: vi.fn(),
     replayPolicy: h.replayPolicy,
   },
@@ -112,6 +113,7 @@ beforeEach(() => {
   h.showNotification.mockClear();
   h.setInheritedPolicy.mockReset();
   h.push.mockClear();
+  window.history.replaceState(null, "", "/policies");
 });
 
 describe("PoliciesPage", () => {
@@ -581,5 +583,83 @@ describe("PoliciesPage save", () => {
     expect(
       screen.getByText(/No policy of its own: the built-in layer decides/),
     ).toBeInTheDocument();
+  });
+});
+
+describe("PoliciesPage address", () => {
+  afterEach(() => {
+    h.tenants = [];
+    h.getTenant.mockReset();
+  });
+
+  it("opens the target and tab the address names, and keeps them there", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/policies?target=tenants%2Facme&tab=effective",
+    );
+    h.tenants = [
+      { tenantId: "acme", displayName: "Acme" },
+      { tenantId: "globex", displayName: "Globex" },
+    ];
+    h.getTenant.mockResolvedValue({
+      inheritedCedarPolicy: PERMIT,
+      resourceVersion: "7",
+    });
+    // Each target's own stack, read without being asked for.
+    h.getEffectivePolicy.mockImplementation(
+      ({ resourceName }: { resourceName: string }) =>
+        Promise.resolve({
+          mergedCedarPolicy: `// merged ${resourceName}`,
+          layers: [],
+        }),
+    );
+    const user = userEvent.setup();
+    render(<PoliciesPage />);
+    expect(
+      await screen.findByText("// merged tenants/acme"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Compute" })).toBeNull();
+
+    await pick(user, /Globex/);
+    expect(
+      await screen.findByText("// merged tenants/globex"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("// merged tenants/acme")).toBeNull();
+    expect(new URLSearchParams(window.location.search).get("target")).toBe(
+      "tenants/globex",
+    );
+  });
+
+  it("reads the effective policy again after a save", async () => {
+    h.tenants = [{ tenantId: "acme", displayName: "Acme" }];
+    h.getTenant.mockResolvedValue({
+      inheritedCedarPolicy: PERMIT,
+      resourceVersion: "7",
+    });
+    h.setInheritedPolicy.mockResolvedValue({ resourceVersion: "8" });
+    h.getEffectivePolicy.mockResolvedValue({
+      mergedCedarPolicy: "// before",
+      layers: [],
+    });
+    const user = userEvent.setup();
+    render(<PoliciesPage />);
+    await pick(user, /Acme/);
+    await screen.findByDisplayValue(/permit/);
+    await user.click(screen.getByRole("tab", { name: "Effective" }));
+    await screen.findByText("// before");
+    h.getEffectivePolicy.mockResolvedValue({
+      mergedCedarPolicy: "// after",
+      layers: [],
+    });
+    await user.click(screen.getByRole("tab", { name: /Editor/ }));
+    await user.type(screen.getByDisplayValue(/permit/), "x");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Save policy" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+    );
+    await user.click(screen.getByRole("tab", { name: "Effective" }));
+    expect(await screen.findByText("// after")).toBeInTheDocument();
   });
 });

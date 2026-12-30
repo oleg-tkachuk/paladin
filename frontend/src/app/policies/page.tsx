@@ -24,14 +24,12 @@ import { useNotification } from "@/components/ui/Notification";
 import { useLeaveGuard } from "@/hooks/useLeaveGuard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  Select,
   SelectContent,
   SelectItem,
   SelectRoot,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/Select";
-import { cn } from "@/lib/utils";
 import { T } from "@/lib/ui/typography";
 import { validateNotice } from "@/lib/policyValidation";
 
@@ -53,13 +51,23 @@ import { useCedarValidation, hasCedarErrors } from "@/hooks/useCedarValidation";
 import { CedarIndicator } from "@/components/ui/CedarIndicator";
 import { DiffView } from "@/components/ui/DiffView";
 import { PolicyHistory } from "@/components/features/policy/PolicyHistory";
-import { PolicyLayers } from "@/components/features/policy/PolicyLayers";
+import { tenantOptionLabel } from "@/components/features/tenants/TenantSelect";
+import { Combobox } from "@/components/ui/Combobox";
+import { useUrlState } from "@/hooks/useUrlState";
+import { EFFECTIVE_POLICY_QUERY_KEY } from "@/lib/queries/details";
+import {
+  POLICY_SELECTION,
+  POLICY_TAB,
+  type PolicyScope,
+  type PolicySelection,
+  type PolicyTab,
+} from "@/lib/policyTarget";
 import { invalidatePolicyVersions } from "@/lib/queries/policyVersions";
 import type { PolicyDiagnostic } from "@/gen/paladin/admin/v1/policy_service_pb";
-import type { PolicyLayer } from "@/gen/paladin/admin/v1/policy_service_pb";
 import { isAbortError, errorMessage } from "@/hooks/errorContract";
 import type { ReplayRun } from "@/lib/policyReplay";
 import { DiagnosticRow } from "./_DiagnosticRow";
+import { EffectivePolicy } from "./_Effective";
 import { Replay } from "./_Replay";
 import { TestSuite } from "./_TestSuite";
 import { POLICY_TEMPLATES } from "./templates";
@@ -69,9 +77,6 @@ import { POLICY_TEMPLATES } from "./templates";
 // + save. A separate Simulate panel calls PolicyService.SimulateAuthz to
 // answer "is principal X allowed to do Y on Z?" without actually doing it.
 
-type Scope = "tenant" | "bucket" | "collection";
-type Tab = "editor" | "effective" | "simulate" | "replay";
-
 /** One target's saved policy, at the version a write of it must name. */
 interface PolicyBase {
   target: string;
@@ -79,10 +84,12 @@ interface PolicyBase {
   resourceVersion: string;
 }
 
+const NOTHING_PICKED: PolicySelection = { scope: "tenant", target: "" };
+
 /** What would drop an unsaved draft, held until the user says to. */
 type Discard =
   | { kind: "reload" }
-  | { kind: "move"; scope: Scope; target: string }
+  | { kind: "move"; scope: PolicyScope; target: string }
   | { kind: "leave" };
 
 /** What each discard does, and what its button says. */
@@ -104,20 +111,20 @@ const DISCARD: Record<Discard["kind"], { message: string; confirm: string }> = {
 };
 
 /** What each scope calls itself in a sentence. */
-const SCOPE_NOUN: Record<Scope, string> = {
+const SCOPE_NOUN: Record<PolicyScope, string> = {
   tenant: "tenant",
   bucket: "bucket",
   collection: "collection",
 };
 
 /** The layers left to decide once a scope has no policy of its own. */
-const DECIDES_WITHOUT: Record<Scope, string> = {
+const DECIDES_WITHOUT: Record<PolicyScope, string> = {
   tenant: "the built-in layer decides",
   bucket: "the built-in and tenant layers decide",
   collection: "the built-in, tenant and bucket layers decide",
 };
 
-const policyKey = (scope: Scope, target: string) =>
+const policyKey = (scope: PolicyScope, target: string) =>
   ["policyForTarget", scope, target] as const;
 
 /** The write named a version that is no longer the saved one. */
@@ -125,21 +132,21 @@ function isConflict(err: unknown): boolean {
   return err instanceof ConnectError && err.code === Code.Aborted;
 }
 
-const SCOPES: { value: Scope; label: string; help: string }[] = [
+const SCOPES: { value: PolicyScope; label: string; help: string }[] = [
   {
     value: "tenant",
     label: "Tenant",
-    help: "inherited_cedar_policy — applies to every bucket/object_key in the tenant",
+    help: "Applies to every bucket and collection in the tenant.",
   },
   {
     value: "bucket",
     label: "Bucket",
-    help: "cedar_policy on a single bucket — layered on top of tenant policy",
+    help: "Applies to one bucket, on top of the tenant's policy.",
   },
   {
     value: "collection",
     label: "Collection",
-    help: "cedar_policy at the object_key layer — most-specific resource policy",
+    help: "Applies to one collection, on top of its bucket's policy.",
   },
 ];
 
@@ -173,8 +180,10 @@ export default function PoliciesPage() {
   const qc = useQueryClient();
 
   // ─── scope + target selection ────────────────────────────────────────────
-  const [scope, setScope] = useState<Scope>("tenant");
-  const [target, setTarget] = useState<string>(""); // resource name
+  const [{ scope, target }, setSelection] = useUrlState(
+    POLICY_SELECTION,
+    NOTHING_PICKED,
+  );
 
   const {
     tenants,
@@ -202,7 +211,8 @@ export default function PoliciesPage() {
     if (scope === "tenant") {
       return tenants.map((t) => ({
         value: tenantResourceName(t.tenantId),
-        label: t.displayName ? `${t.displayName} (${t.tenantId})` : t.tenantId,
+        label: tenantOptionLabel(t),
+        detail: t.tenantId,
       }));
     }
     if (scope === "bucket") {
@@ -218,7 +228,7 @@ export default function PoliciesPage() {
     }));
   }, [scope, tenants, buckets, collections]);
 
-  const [tab, setTab] = useState<Tab>("editor");
+  const [tab, setTab] = useUrlState<PolicyTab>(POLICY_TAB, "editor");
 
   // ─── policy state ────────────────────────────────────────────────────────
   const [policyText, setPolicyText] = useState("");
@@ -240,11 +250,8 @@ export default function PoliciesPage() {
 
   const [templateId, setTemplateId] = useState<string>("");
 
-  const [layers, setLayers] = useState<PolicyLayer[]>([]);
-  const [merged, setMerged] = useState<string>("");
   // Kept here, so the report is still there after an edit in another tab.
   const [replayRun, setReplayRun] = useState<ReplayRun | null>(null);
-  const [loadingEffective, setLoadingEffective] = useState(false);
 
   const policyQuery = useQuery({
     queryKey: policyKey(scope, target),
@@ -318,8 +325,6 @@ export default function PoliciesPage() {
     if (base !== null) {
       setBase(null);
       setPolicyText("");
-      setLayers([]);
-      setMerged("");
       setMovedOn(false);
     }
   } else if (
@@ -334,27 +339,6 @@ export default function PoliciesPage() {
     }
     if (!seeded) setTemplateId("");
   }
-
-  const loadEffective = useCallback(async () => {
-    if (!target) return;
-    setLoadingEffective(true);
-    try {
-      const res = await policyClient.getEffectivePolicy({
-        resourceName: target,
-      });
-      setMerged(res.mergedCedarPolicy);
-      setLayers(res.layers);
-    } catch (err) {
-      const msg = errorMessage(err, "Failed to fetch effective policy");
-      showNotification({
-        type: "error",
-        title: "Effective policy failed",
-        message: msg,
-      });
-    } finally {
-      setLoadingEffective(false);
-    }
-  }, [target, showNotification]);
 
   const handleValidate = useCallback(async () => {
     setValidating(true);
@@ -392,8 +376,7 @@ export default function PoliciesPage() {
   const go = (action: Discard) => {
     if (action.kind === "reload") void loadPolicyForTarget();
     else if (action.kind === "move") {
-      setScope(action.scope);
-      setTarget(action.target);
+      setSelection({ scope: action.scope, target: action.target });
     } else guard.leave();
   };
   const goOrAsk = (action: Discard) =>
@@ -477,6 +460,8 @@ export default function PoliciesPage() {
     qc.setQueryData(policyKey(scope, target), saved);
     // The save is the layer's newest version.
     void invalidatePolicyVersions(qc, target);
+    // And a layer of every resource below it.
+    void qc.invalidateQueries({ queryKey: EFFECTIVE_POLICY_QUERY_KEY });
     confirmSaved();
   };
 
@@ -512,7 +497,7 @@ export default function PoliciesPage() {
             <SelectRoot
               value={scope}
               onValueChange={(v) =>
-                goOrAsk({ kind: "move", scope: v as Scope, target: "" })
+                goOrAsk({ kind: "move", scope: v as PolicyScope, target: "" })
               }
             >
               <SelectTrigger aria-label="Scope" className="w-full">
@@ -541,8 +526,8 @@ export default function PoliciesPage() {
                 onRetry={targetFailed.retry}
               />
             ) : null}
-            <Select
-              aria-label="Target"
+            <Combobox
+              label="Target"
               options={targetOptions}
               value={target}
               onChange={(to) => goOrAsk({ kind: "move", scope, target: to })}
@@ -553,11 +538,11 @@ export default function PoliciesPage() {
                     ? `No ${scope}s available`
                     : "Pick a target…"
               }
-              className="w-full"
+              searchPlaceholder="Search by name or ID"
               disabled={targetLoading || targetOptions.length === 0}
             />
             {target && (
-              <p className="font-mono text-xs text-muted-foreground">
+              <p className="font-mono text-xs break-all text-muted-foreground">
                 {target}
               </p>
             )}
@@ -585,22 +570,25 @@ export default function PoliciesPage() {
         </div>
       </Card>
 
-      <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
-        <TabsList>
-          <TabsTrigger value="editor">
-            <ShieldCheckIcon className="size-4" />
-            Editor
-          </TabsTrigger>
-          <TabsTrigger value="effective">Effective</TabsTrigger>
-          <TabsTrigger value="simulate">
-            <PlayIcon className="size-4" />
-            Simulate
-          </TabsTrigger>
-          <TabsTrigger value="replay">
-            <ClockIcon className="size-4" />
-            Replay
-          </TabsTrigger>
-        </TabsList>
+      <Tabs value={tab} onValueChange={(v) => setTab(v as PolicyTab)}>
+        {/* The strip scrolls by itself where it is wider than the screen. */}
+        <div className="no-scrollbar max-w-full overflow-x-auto">
+          <TabsList>
+            <TabsTrigger value="editor">
+              <ShieldCheckIcon className="size-4" />
+              Editor
+            </TabsTrigger>
+            <TabsTrigger value="effective">Effective</TabsTrigger>
+            <TabsTrigger value="simulate">
+              <PlayIcon className="size-4" />
+              Simulate
+            </TabsTrigger>
+            <TabsTrigger value="replay">
+              <ClockIcon className="size-4" />
+              Replay
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
         <TabsContent value="editor" className="space-y-4">
           {target ? (
@@ -734,49 +722,7 @@ export default function PoliciesPage() {
         </TabsContent>
 
         <TabsContent value="effective" className="space-y-4">
-          {target ? (
-            <Card className="space-y-3 p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium">Merged policy stack</p>
-                  <p className="text-xs text-muted-foreground">
-                    Built-in → tenant → bucket → collection, exactly as the
-                    authorizer compiles them. Use this view to debug why a
-                    request was allowed or denied.
-                  </p>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void loadEffective()}
-                  disabled={loadingEffective}
-                >
-                  {loadingEffective ? "Loading…" : "Compute"}
-                </Button>
-              </div>
-              {layers.length > 0 && <PolicyLayers layers={layers} />}
-              {merged && (
-                <div>
-                  <Label className="text-xs">Merged</Label>
-                  <pre
-                    className={cn(
-                      T.codeSmall,
-                      "mt-1 max-h-80 overflow-auto rounded-md border bg-muted/30 p-3 leading-relaxed",
-                    )}
-                  >
-                    {merged}
-                  </pre>
-                </div>
-              )}
-              {!loadingEffective && layers.length === 0 && !merged && (
-                <p className="text-sm text-muted-foreground">
-                  Click <em>Compute</em> to see the merged stack.
-                </p>
-              )}
-            </Card>
-          ) : (
-            <NoTarget />
-          )}
+          {target ? <EffectivePolicy resourceName={target} /> : <NoTarget />}
         </TabsContent>
 
         <TabsContent value="simulate" className="space-y-4">
