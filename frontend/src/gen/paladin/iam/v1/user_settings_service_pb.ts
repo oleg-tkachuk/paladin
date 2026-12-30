@@ -63,7 +63,8 @@ export type UserSettings = Message<"paladin.iam.v1.UserSettings"> & {
   tenantId: string;
 
   /**
-   * IANA tz database name, e.g. "Europe/Kyiv".
+   * IANA tz database name, e.g. "Europe/Kyiv". Empty until the user chooses
+   * one: a client then shows times in its own zone.
    *
    * @generated from field: string timezone = 4;
    */
@@ -141,6 +142,8 @@ export type UpdateMineRequest = Message<"paladin.iam.v1.UpdateMineRequest"> & {
   updateMask?: FieldMask | undefined;
 
   /**
+   * Empty returns the user to having chosen none.
+   *
    * @generated from field: string timezone = 2;
    */
   timezone: string;
