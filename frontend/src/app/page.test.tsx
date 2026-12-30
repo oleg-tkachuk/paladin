@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { render, screen, waitFor, within } from "@/test/utils";
 import { ROLES } from "@/constants/roles";
+import { ErrorInfoSchema } from "@/gen/google/rpc/error_details_pb";
 import { MoneySchema } from "@/gen/google/type/money_pb";
 import { OperationSchema } from "@/gen/paladin/admin/v1/operation_service_pb";
 import {
@@ -17,8 +18,8 @@ import {
   TenantBudgetSummarySchema,
 } from "@/gen/paladin/admin/v1/tenant_budget_service_pb";
 import { AuditLogEntrySchema } from "@/gen/paladin/admin/v1/types_pb";
-import { ErrorReason } from "@/gen/paladin/common/v1/error_reason_pb";
 import { OperationState } from "@/gen/paladin/common/v1/operation_pb";
+import { PALADIN_ERROR_DOMAIN } from "@/hooks/errorContract";
 import { ALL_CLEAR } from "@/lib/dashboard/checks";
 import { BOOTSTRAP_TENANT_COUNT } from "@/lib/firstRun";
 import type { HealthAll } from "@/lib/health";
@@ -32,7 +33,6 @@ const h = vi.hoisted(() => ({
     reason?: string;
   },
   health: {} as unknown,
-  reason: 0,
   refreshShell: vi.fn(),
   getHealth: vi.fn(),
   platformStats: vi.fn(),
@@ -42,6 +42,8 @@ const h = vi.hoisted(() => ({
   budgets: vi.fn(),
   tenants: vi.fn(),
   series: vi.fn(),
+  getMine: vi.fn(),
+  updateMine: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -84,10 +86,6 @@ vi.mock("@/lib/ui/build-info", async (orig) => ({
 vi.mock("@/lib/platformHealth", () => ({
   healthAllFromResponse: () => h.health,
 }));
-vi.mock("@/hooks/errorContract", async (orig) => ({
-  ...(await orig<typeof import("@/hooks/errorContract")>()),
-  errorReason: () => h.reason,
-}));
 vi.mock("@/lib/connect/client", () => ({
   adminSystemClient: {
     getPlatformHealth: h.getHealth,
@@ -99,7 +97,7 @@ vi.mock("@/lib/connect/client", () => ({
   tenantBudgetClient: { summarizeTenantBudgets: h.budgets },
   tenantClient: { listTenants: h.tenants },
   billingClient: { listTenantTimeSeries: h.series },
-  userSettingsClient: { getMine: vi.fn(), updateMine: vi.fn() },
+  userSettingsClient: { getMine: h.getMine, updateMine: h.updateMine },
 }));
 
 import { TREND_LABEL } from "@/components/dashboard/BudgetCard";
@@ -165,7 +163,6 @@ const spoken = () => screen.getByRole("status").textContent;
 beforeEach(() => {
   h.roles = [ROLES.platformAdmin];
   h.version = null;
-  h.reason = ErrorReason.UNSPECIFIED;
   h.operations = { status: "ok", data: [] };
   h.health = healthOf(role("api"), role("dispatcher"));
   h.refreshShell.mockReset().mockResolvedValue(undefined);
@@ -181,6 +178,10 @@ beforeEach(() => {
   h.budgets.mockReset().mockResolvedValue({ summaries: [], page: {} });
   h.tenants.mockReset().mockResolvedValue({ tenants: [], page: {} });
   h.series.mockReset().mockResolvedValue({ series: [] });
+  h.getMine.mockReset().mockResolvedValue({ preferences: {} });
+  h.updateMine
+    .mockReset()
+    .mockImplementation(async (settings: object) => settings);
 });
 
 describe("the dashboard's status line", () => {
@@ -391,8 +392,18 @@ describe("budget alerts", () => {
 
   // Switched off is an answer: no budget to be near, and not a failed read.
   it("does not call capabilities switched off a failure", async () => {
-    h.budgets.mockRejectedValue(new ConnectError("off", Code.Unavailable));
-    h.reason = ErrorReason.FEATURE_DISABLED;
+    // As budgetDisabled answers it: the reason, not the code or the words.
+    h.budgets.mockRejectedValue(
+      new ConnectError("off", Code.Unavailable, undefined, [
+        {
+          desc: ErrorInfoSchema,
+          value: {
+            domain: PALADIN_ERROR_DOMAIN,
+            reason: "ERROR_REASON_FEATURE_DISABLED",
+          },
+        },
+      ]),
+    );
     render(<DashboardPage />);
     expect(
       await screen.findByRole("link", {
@@ -422,6 +433,19 @@ describe("quotas", () => {
     expect(
       await screen.findByRole("link", { name: "No quota limits set" }),
     ).toBeInTheDocument();
+  });
+
+  // A refusal is the role's, not an outage: Health would not explain it.
+  it("says a refused read is the role's doing", async () => {
+    h.platformStats.mockRejectedValue(
+      new ConnectError("no", Code.PermissionDenied),
+    );
+    render(<DashboardPage />);
+    const c = await cardOf("Quotas");
+    expect(
+      c.getByText("Your role does not allow this read."),
+    ).toBeInTheDocument();
+    expect(c.queryByRole("link", { name: "Health" })).toBeNull();
   });
 
   it("says why they are unknown", async () => {
@@ -592,11 +616,27 @@ describe("the first steps", () => {
     expect(screen.getAllByText("(done)")).toHaveLength(5);
   });
 
-  it("stays hidden once the reader hid it", async () => {
+  it("is hidden for good, as the reader's preference", async () => {
     h.platformStats.mockResolvedValue(fresh());
-    render(<DashboardPage />, {
-      preferences: { "console.hideFirstRun": true },
-    });
+    render(<DashboardPage />, { preferences: {} });
+    await userEvent.click(await screen.findByRole("button", { name: "Hide" }));
+    await waitFor(() => expect(screen.queryByTestId("first-run")).toBeNull());
+    await waitFor(() =>
+      expect(h.updateMine).toHaveBeenCalledWith(
+        expect.objectContaining({
+          preferences: expect.objectContaining({
+            "console.hideFirstRun": true,
+          }),
+        }),
+      ),
+    );
+  });
+
+  it("stays hidden once the reader hid it", async () => {
+    const preferences = { "console.hideFirstRun": true };
+    h.platformStats.mockResolvedValue(fresh());
+    h.getMine.mockResolvedValue({ preferences });
+    render(<DashboardPage />, { preferences });
     await screen.findAllByText(ALL_CLEAR);
     expect(screen.queryByTestId("first-run")).toBeNull();
   });
