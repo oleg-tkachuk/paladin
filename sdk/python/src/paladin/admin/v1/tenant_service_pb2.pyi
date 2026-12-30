@@ -179,7 +179,7 @@ class CancelTenantStorageMigrationRequest(_message.Message):
     def __init__(self, name: _Optional[str] = ..., resource_version: _Optional[str] = ...) -> None: ...
 
 class StorageMigrationStatus(_message.Message):
-    __slots__ = ("tenant", "state", "objects_total", "objects_copied", "source_bucket", "target_bucket", "error", "resource_version", "refused_collection")
+    __slots__ = ("tenant", "state", "objects_total", "objects_copied", "source_bucket", "target_bucket", "error", "resource_version", "refused_collection", "completed_at")
     TENANT_FIELD_NUMBER: _ClassVar[int]
     STATE_FIELD_NUMBER: _ClassVar[int]
     OBJECTS_TOTAL_FIELD_NUMBER: _ClassVar[int]
@@ -189,6 +189,7 @@ class StorageMigrationStatus(_message.Message):
     ERROR_FIELD_NUMBER: _ClassVar[int]
     RESOURCE_VERSION_FIELD_NUMBER: _ClassVar[int]
     REFUSED_COLLECTION_FIELD_NUMBER: _ClassVar[int]
+    COMPLETED_AT_FIELD_NUMBER: _ClassVar[int]
     tenant: str
     state: str
     objects_total: int
@@ -198,7 +199,8 @@ class StorageMigrationStatus(_message.Message):
     error: str
     resource_version: str
     refused_collection: str
-    def __init__(self, tenant: _Optional[str] = ..., state: _Optional[str] = ..., objects_total: _Optional[int] = ..., objects_copied: _Optional[int] = ..., source_bucket: _Optional[str] = ..., target_bucket: _Optional[str] = ..., error: _Optional[str] = ..., resource_version: _Optional[str] = ..., refused_collection: _Optional[str] = ...) -> None: ...
+    completed_at: _timestamp_pb2.Timestamp
+    def __init__(self, tenant: _Optional[str] = ..., state: _Optional[str] = ..., objects_total: _Optional[int] = ..., objects_copied: _Optional[int] = ..., source_bucket: _Optional[str] = ..., target_bucket: _Optional[str] = ..., error: _Optional[str] = ..., resource_version: _Optional[str] = ..., refused_collection: _Optional[str] = ..., completed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class TenantDefaultBinding(_message.Message):
     __slots__ = ("name", "bucket", "set_at", "set_by")

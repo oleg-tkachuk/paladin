@@ -105,7 +105,7 @@ func (s *TenantServer) GetTenant(ctx context.Context, req *pb.GetTenantRequest) 
 }
 
 func storageMigrationToProto(m *tenanth.StorageMigration) *pb.StorageMigrationStatus {
-	return &pb.StorageMigrationStatus{
+	out := &pb.StorageMigrationStatus{
 		Tenant:            "tenants/" + m.TenantID.String(),
 		State:             m.State,
 		ObjectsTotal:      m.ObjectsTotal,
@@ -116,6 +116,10 @@ func storageMigrationToProto(m *tenanth.StorageMigration) *pb.StorageMigrationSt
 		ResourceVersion:   convx.ResourceVersion(m.ResourceVersion),
 		RefusedCollection: m.RefusedCollection,
 	}
+	if !m.CompletedAt.IsZero() {
+		out.CompletedAt = timestamppb.New(m.CompletedAt)
+	}
+	return out
 }
 
 // migrationBucketName is a migration's bucket as a resource name, or empty

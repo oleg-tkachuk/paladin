@@ -238,6 +238,9 @@ type StorageMigration struct {
 	// ResourceVersion moves with every change of state, never with a pass's
 	// progress: the compare-and-set CancelStorageMigration takes.
 	ResourceVersion int64
+	// CompletedAt is when the last object had moved; zero before that, and
+	// once the migration rolls back.
+	CompletedAt time.Time
 	// RepointedCollections are the collections a cancel pointed back at the
 	// source; set by CancelStorageMigration only, for its log.
 	RepointedCollections []string

@@ -2,6 +2,7 @@ package admin
 
 import (
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/oleg-tkachuk/paladin/backend/internal/api/admin/v1/tenanth"
@@ -46,5 +47,16 @@ func TestStorageMigrationToProtoRefusedCollection(t *testing.T) {
 	got := storageMigrationToProto(&tenanth.StorageMigration{TenantID: uuid.New(), RefusedCollection: collection})
 	if got.GetRefusedCollection() != collection {
 		t.Errorf("refused_collection %q, want %q", got.GetRefusedCollection(), collection)
+	}
+}
+
+// A migration not completed answers no time, rather than the year 1.
+func TestStorageMigrationToProtoCompletedAt(t *testing.T) {
+	if got := storageMigrationToProto(&tenanth.StorageMigration{TenantID: uuid.New()}).GetCompletedAt(); got != nil {
+		t.Errorf("completed_at = %v before the migration completed, want unset", got.AsTime())
+	}
+	at := time.Date(2026, 12, 1, 9, 30, 0, 0, time.UTC)
+	if got := storageMigrationToProto(&tenanth.StorageMigration{TenantID: uuid.New(), CompletedAt: at}).GetCompletedAt(); !got.AsTime().Equal(at) {
+		t.Errorf("completed_at = %v, want %v", got.AsTime(), at)
 	}
 }

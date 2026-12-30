@@ -1155,8 +1155,12 @@ type StorageMigrationStatus struct {
 	// nothing moved, and the worker tries again after a back-off. Empty while
 	// none is refused; the next switch that goes through clears it.
 	RefusedCollection string `protobuf:"bytes,11,opt,name=refused_collection,json=refusedCollection,proto3" json:"refused_collection,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// completed_at — when the last object had moved and the source's copies
+	// began waiting for their cleanup. Unset before that, and again once the
+	// migration rolls back.
+	CompletedAt   *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=completed_at,json=completedAt,proto3" json:"completed_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *StorageMigrationStatus) Reset() {
@@ -1250,6 +1254,13 @@ func (x *StorageMigrationStatus) GetRefusedCollection() string {
 		return x.RefusedCollection
 	}
 	return ""
+}
+
+func (x *StorageMigrationStatus) GetCompletedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CompletedAt
+	}
+	return nil
 }
 
 // TenantDefaultBinding is a tenant's default (backend, bucket) route for the
@@ -1855,7 +1866,7 @@ const file_paladin_admin_v1_tenant_service_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x04name\x125\n" +
 	"\x10resource_version\x18\x02 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x0fresourceVersion\"\xe2\x02\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x0fresourceVersion\"\xa6\x03\n" +
 	"\x16StorageMigrationStatus\x12\x16\n" +
 	"\x06tenant\x18\x01 \x01(\tR\x06tenant\x12\x14\n" +
 	"\x05state\x18\x02 \x01(\tR\x05state\x12#\n" +
@@ -1866,7 +1877,8 @@ const file_paladin_admin_v1_tenant_service_proto_rawDesc = "" +
 	"\x05error\x18\t \x01(\tR\x05error\x12.\n" +
 	"\x10resource_version\x18\n" +
 	" \x01(\tB\x03\xe0A\x03R\x0fresourceVersion\x122\n" +
-	"\x12refused_collection\x18\v \x01(\tB\x03\xe0A\x03R\x11refusedCollectionJ\x04\b\a\x10\bJ\x04\b\b\x10\t\"\x96\x01\n" +
+	"\x12refused_collection\x18\v \x01(\tB\x03\xe0A\x03R\x11refusedCollection\x12B\n" +
+	"\fcompleted_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\vcompletedAtJ\x04\b\a\x10\bJ\x04\b\b\x10\t\"\x96\x01\n" +
 	"\x14TenantDefaultBinding\x12\x17\n" +
 	"\x04name\x18\x01 \x01(\tB\x03\xe0A\bR\x04name\x12\x16\n" +
 	"\x06bucket\x18\x02 \x01(\tR\x06bucket\x126\n" +
@@ -1989,51 +2001,52 @@ var file_paladin_admin_v1_tenant_service_proto_depIdxs = []int32{
 	14, // 7: paladin.admin.v1.PreviewPurgeTenantResponse.event_subscriptions:type_name -> paladin.admin.v1.PurgedResource
 	15, // 8: paladin.admin.v1.PreviewPurgeTenantResponse.blockers:type_name -> paladin.admin.v1.PurgeBlocker
 	0,  // 9: paladin.admin.v1.PurgeBlocker.kind:type_name -> paladin.admin.v1.PurgeBlockerKind
-	34, // 10: paladin.admin.v1.TenantDefaultBinding.set_at:type_name -> google.protobuf.Timestamp
-	34, // 11: paladin.admin.v1.RetiredTenantSlug.retire_time:type_name -> google.protobuf.Timestamp
-	34, // 12: paladin.admin.v1.RetiredTenantSlug.release_time:type_name -> google.protobuf.Timestamp
-	32, // 13: paladin.admin.v1.ListRetiredTenantSlugsRequest.page:type_name -> paladin.common.v1.PageRequest
-	25, // 14: paladin.admin.v1.ListRetiredTenantSlugsResponse.retired_slugs:type_name -> paladin.admin.v1.RetiredTenantSlug
-	33, // 15: paladin.admin.v1.ListRetiredTenantSlugsResponse.page:type_name -> paladin.common.v1.PageResponse
-	1,  // 16: paladin.admin.v1.TenantService.CreateTenant:input_type -> paladin.admin.v1.CreateTenantRequest
-	2,  // 17: paladin.admin.v1.TenantService.GetTenant:input_type -> paladin.admin.v1.GetTenantRequest
-	3,  // 18: paladin.admin.v1.TenantService.UpdateTenant:input_type -> paladin.admin.v1.UpdateTenantRequest
-	4,  // 19: paladin.admin.v1.TenantService.DeleteTenant:input_type -> paladin.admin.v1.DeleteTenantRequest
-	6,  // 20: paladin.admin.v1.TenantService.ListTenants:input_type -> paladin.admin.v1.ListTenantsRequest
-	8,  // 21: paladin.admin.v1.TenantService.SetInheritedPolicy:input_type -> paladin.admin.v1.SetInheritedPolicyRequest
-	9,  // 22: paladin.admin.v1.TenantService.RestoreTenant:input_type -> paladin.admin.v1.RestoreTenantRequest
-	10, // 23: paladin.admin.v1.TenantService.PurgeTenant:input_type -> paladin.admin.v1.PurgeTenantRequest
-	12, // 24: paladin.admin.v1.TenantService.PreviewPurgeTenant:input_type -> paladin.admin.v1.PreviewPurgeTenantRequest
-	16, // 25: paladin.admin.v1.TenantService.MigrateTenantStorageLayout:input_type -> paladin.admin.v1.MigrateTenantStorageLayoutRequest
-	17, // 26: paladin.admin.v1.TenantService.GetTenantStorageMigration:input_type -> paladin.admin.v1.GetTenantStorageMigrationRequest
-	18, // 27: paladin.admin.v1.TenantService.CancelTenantStorageMigration:input_type -> paladin.admin.v1.CancelTenantStorageMigrationRequest
-	21, // 28: paladin.admin.v1.TenantService.GetTenantDefaultBinding:input_type -> paladin.admin.v1.GetTenantDefaultBindingRequest
-	22, // 29: paladin.admin.v1.TenantService.SetTenantDefaultBinding:input_type -> paladin.admin.v1.SetTenantDefaultBindingRequest
-	26, // 30: paladin.admin.v1.TenantService.ListRetiredTenantSlugs:input_type -> paladin.admin.v1.ListRetiredTenantSlugsRequest
-	28, // 31: paladin.admin.v1.TenantService.ReleaseTenantSlug:input_type -> paladin.admin.v1.ReleaseTenantSlugRequest
-	23, // 32: paladin.admin.v1.TenantService.ClearTenantDefaultBinding:input_type -> paladin.admin.v1.ClearTenantDefaultBindingRequest
-	30, // 33: paladin.admin.v1.TenantService.CreateTenant:output_type -> paladin.admin.v1.Tenant
-	30, // 34: paladin.admin.v1.TenantService.GetTenant:output_type -> paladin.admin.v1.Tenant
-	30, // 35: paladin.admin.v1.TenantService.UpdateTenant:output_type -> paladin.admin.v1.Tenant
-	5,  // 36: paladin.admin.v1.TenantService.DeleteTenant:output_type -> paladin.admin.v1.DeleteTenantResponse
-	7,  // 37: paladin.admin.v1.TenantService.ListTenants:output_type -> paladin.admin.v1.ListTenantsResponse
-	30, // 38: paladin.admin.v1.TenantService.SetInheritedPolicy:output_type -> paladin.admin.v1.Tenant
-	30, // 39: paladin.admin.v1.TenantService.RestoreTenant:output_type -> paladin.admin.v1.Tenant
-	11, // 40: paladin.admin.v1.TenantService.PurgeTenant:output_type -> paladin.admin.v1.PurgeTenantResponse
-	13, // 41: paladin.admin.v1.TenantService.PreviewPurgeTenant:output_type -> paladin.admin.v1.PreviewPurgeTenantResponse
-	19, // 42: paladin.admin.v1.TenantService.MigrateTenantStorageLayout:output_type -> paladin.admin.v1.StorageMigrationStatus
-	19, // 43: paladin.admin.v1.TenantService.GetTenantStorageMigration:output_type -> paladin.admin.v1.StorageMigrationStatus
-	19, // 44: paladin.admin.v1.TenantService.CancelTenantStorageMigration:output_type -> paladin.admin.v1.StorageMigrationStatus
-	20, // 45: paladin.admin.v1.TenantService.GetTenantDefaultBinding:output_type -> paladin.admin.v1.TenantDefaultBinding
-	20, // 46: paladin.admin.v1.TenantService.SetTenantDefaultBinding:output_type -> paladin.admin.v1.TenantDefaultBinding
-	27, // 47: paladin.admin.v1.TenantService.ListRetiredTenantSlugs:output_type -> paladin.admin.v1.ListRetiredTenantSlugsResponse
-	29, // 48: paladin.admin.v1.TenantService.ReleaseTenantSlug:output_type -> paladin.admin.v1.ReleaseTenantSlugResponse
-	24, // 49: paladin.admin.v1.TenantService.ClearTenantDefaultBinding:output_type -> paladin.admin.v1.ClearTenantDefaultBindingResponse
-	33, // [33:50] is the sub-list for method output_type
-	16, // [16:33] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	34, // 10: paladin.admin.v1.StorageMigrationStatus.completed_at:type_name -> google.protobuf.Timestamp
+	34, // 11: paladin.admin.v1.TenantDefaultBinding.set_at:type_name -> google.protobuf.Timestamp
+	34, // 12: paladin.admin.v1.RetiredTenantSlug.retire_time:type_name -> google.protobuf.Timestamp
+	34, // 13: paladin.admin.v1.RetiredTenantSlug.release_time:type_name -> google.protobuf.Timestamp
+	32, // 14: paladin.admin.v1.ListRetiredTenantSlugsRequest.page:type_name -> paladin.common.v1.PageRequest
+	25, // 15: paladin.admin.v1.ListRetiredTenantSlugsResponse.retired_slugs:type_name -> paladin.admin.v1.RetiredTenantSlug
+	33, // 16: paladin.admin.v1.ListRetiredTenantSlugsResponse.page:type_name -> paladin.common.v1.PageResponse
+	1,  // 17: paladin.admin.v1.TenantService.CreateTenant:input_type -> paladin.admin.v1.CreateTenantRequest
+	2,  // 18: paladin.admin.v1.TenantService.GetTenant:input_type -> paladin.admin.v1.GetTenantRequest
+	3,  // 19: paladin.admin.v1.TenantService.UpdateTenant:input_type -> paladin.admin.v1.UpdateTenantRequest
+	4,  // 20: paladin.admin.v1.TenantService.DeleteTenant:input_type -> paladin.admin.v1.DeleteTenantRequest
+	6,  // 21: paladin.admin.v1.TenantService.ListTenants:input_type -> paladin.admin.v1.ListTenantsRequest
+	8,  // 22: paladin.admin.v1.TenantService.SetInheritedPolicy:input_type -> paladin.admin.v1.SetInheritedPolicyRequest
+	9,  // 23: paladin.admin.v1.TenantService.RestoreTenant:input_type -> paladin.admin.v1.RestoreTenantRequest
+	10, // 24: paladin.admin.v1.TenantService.PurgeTenant:input_type -> paladin.admin.v1.PurgeTenantRequest
+	12, // 25: paladin.admin.v1.TenantService.PreviewPurgeTenant:input_type -> paladin.admin.v1.PreviewPurgeTenantRequest
+	16, // 26: paladin.admin.v1.TenantService.MigrateTenantStorageLayout:input_type -> paladin.admin.v1.MigrateTenantStorageLayoutRequest
+	17, // 27: paladin.admin.v1.TenantService.GetTenantStorageMigration:input_type -> paladin.admin.v1.GetTenantStorageMigrationRequest
+	18, // 28: paladin.admin.v1.TenantService.CancelTenantStorageMigration:input_type -> paladin.admin.v1.CancelTenantStorageMigrationRequest
+	21, // 29: paladin.admin.v1.TenantService.GetTenantDefaultBinding:input_type -> paladin.admin.v1.GetTenantDefaultBindingRequest
+	22, // 30: paladin.admin.v1.TenantService.SetTenantDefaultBinding:input_type -> paladin.admin.v1.SetTenantDefaultBindingRequest
+	26, // 31: paladin.admin.v1.TenantService.ListRetiredTenantSlugs:input_type -> paladin.admin.v1.ListRetiredTenantSlugsRequest
+	28, // 32: paladin.admin.v1.TenantService.ReleaseTenantSlug:input_type -> paladin.admin.v1.ReleaseTenantSlugRequest
+	23, // 33: paladin.admin.v1.TenantService.ClearTenantDefaultBinding:input_type -> paladin.admin.v1.ClearTenantDefaultBindingRequest
+	30, // 34: paladin.admin.v1.TenantService.CreateTenant:output_type -> paladin.admin.v1.Tenant
+	30, // 35: paladin.admin.v1.TenantService.GetTenant:output_type -> paladin.admin.v1.Tenant
+	30, // 36: paladin.admin.v1.TenantService.UpdateTenant:output_type -> paladin.admin.v1.Tenant
+	5,  // 37: paladin.admin.v1.TenantService.DeleteTenant:output_type -> paladin.admin.v1.DeleteTenantResponse
+	7,  // 38: paladin.admin.v1.TenantService.ListTenants:output_type -> paladin.admin.v1.ListTenantsResponse
+	30, // 39: paladin.admin.v1.TenantService.SetInheritedPolicy:output_type -> paladin.admin.v1.Tenant
+	30, // 40: paladin.admin.v1.TenantService.RestoreTenant:output_type -> paladin.admin.v1.Tenant
+	11, // 41: paladin.admin.v1.TenantService.PurgeTenant:output_type -> paladin.admin.v1.PurgeTenantResponse
+	13, // 42: paladin.admin.v1.TenantService.PreviewPurgeTenant:output_type -> paladin.admin.v1.PreviewPurgeTenantResponse
+	19, // 43: paladin.admin.v1.TenantService.MigrateTenantStorageLayout:output_type -> paladin.admin.v1.StorageMigrationStatus
+	19, // 44: paladin.admin.v1.TenantService.GetTenantStorageMigration:output_type -> paladin.admin.v1.StorageMigrationStatus
+	19, // 45: paladin.admin.v1.TenantService.CancelTenantStorageMigration:output_type -> paladin.admin.v1.StorageMigrationStatus
+	20, // 46: paladin.admin.v1.TenantService.GetTenantDefaultBinding:output_type -> paladin.admin.v1.TenantDefaultBinding
+	20, // 47: paladin.admin.v1.TenantService.SetTenantDefaultBinding:output_type -> paladin.admin.v1.TenantDefaultBinding
+	27, // 48: paladin.admin.v1.TenantService.ListRetiredTenantSlugs:output_type -> paladin.admin.v1.ListRetiredTenantSlugsResponse
+	29, // 49: paladin.admin.v1.TenantService.ReleaseTenantSlug:output_type -> paladin.admin.v1.ReleaseTenantSlugResponse
+	24, // 50: paladin.admin.v1.TenantService.ClearTenantDefaultBinding:output_type -> paladin.admin.v1.ClearTenantDefaultBindingResponse
+	34, // [34:51] is the sub-list for method output_type
+	17, // [17:34] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_paladin_admin_v1_tenant_service_proto_init() }
