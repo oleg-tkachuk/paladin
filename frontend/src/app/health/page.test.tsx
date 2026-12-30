@@ -257,9 +257,10 @@ describe("HealthPage disabled component", () => {
   // reads like a check.
   it("lists it on the card's Off line rather than as a row", async () => {
     render(<HealthPage />);
-    const name = await screen.findByText("postgres-replica");
-    expect(name.closest("button")).toBeNull();
-    expect(name.closest("p")).toHaveTextContent(/^Off:\s*postgres-replica$/);
+    const off = await screen.findByRole("button", {
+      name: "Off: postgres-replica",
+    });
+    expect(off).toHaveAttribute("aria-expanded", "false");
   });
 
   it("leaves it out of the component count", async () => {
@@ -306,17 +307,26 @@ describe("HealthPage component switch", () => {
   const row = async (name: string) =>
     (await screen.findByText(name)).closest("button")!;
 
-  // An Off name says why it is off, and what switches it, on hover.
+  // In words anyone can open, not on hover alone.
   it("says what switched a component off, and why", async () => {
     render(<HealthPage />);
-    expect(await screen.findByText("rabbitmq")).toHaveAttribute(
-      "title",
-      "not in use: no enabled subscription delivers to rabbitmq — In use while something stored in the database uses it",
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: "Off: rabbitmq, postgres-replica",
+      }),
     );
-    expect(screen.getByText("postgres-replica")).toHaveAttribute(
-      "title",
-      "off by configuration: datastores.postgres.replica.enabled — Switched by a configuration key",
-    );
+    for (const [name, why] of [
+      [
+        "rabbitmq",
+        "not in use: no enabled subscription delivers to rabbitmq — In use while something stored in the database uses it",
+      ],
+      [
+        "postgres-replica",
+        "off by configuration: datastores.postgres.replica.enabled — Switched by a configuration key",
+      ],
+    ]) {
+      expect(screen.getByText(name).parentElement).toHaveTextContent(why);
+    }
   });
 
   it("badges nothing on a component with no switch", async () => {
@@ -355,6 +365,10 @@ describe("HealthPage component marks", () => {
     );
     expect(optional).toHaveLength(1);
     expect(optional[0]).toHaveTextContent("api_token");
+    // What the mark means is on the page, not in a tooltip.
+    expect(card).toHaveTextContent(
+      "Optional: the role keeps serving while it is down.",
+    );
   });
 
   it("says what switches a component on hover, with no badge", async () => {
@@ -478,6 +492,14 @@ describe("HealthPage database card", () => {
     ]);
   });
 
+  // A dependency of the roles, not one of them.
+  it("sets the database apart from the roles and out of their count", async () => {
+    render(<HealthPage />);
+    const entry = await railEntry("database");
+    expect(entry.closest("li")).toBeNull();
+    expect(screen.getByLabelText("2 of 2 roles healthy")).toBeInTheDocument();
+  });
+
   it("leaves a role card one database row, online or offline", async () => {
     render(<HealthPage />);
     const card = await openRole("api");
@@ -597,6 +619,12 @@ describe("HealthPage needs attention", () => {
       expect.stringContaining("api · cache"),
     ]);
     expect(items[0]).toHaveTextContent("connection refused");
+    // What it costs, what to look at, and where it is set.
+    expect(items[0]).toHaveTextContent("Pods failing it are out of service.");
+    expect(items[1]).toHaveTextContent("Pods failing it keep serving.");
+    expect(
+      within(items[0]).getByRole("link", { name: "Open its configuration" }),
+    ).toHaveAttribute("href", "/config?section=dispatcher&q=nats");
   });
 
   it("is not there while every check is healthy", async () => {

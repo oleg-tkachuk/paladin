@@ -4,6 +4,7 @@ import { PAGE_NAME } from "@/lib/navigation/sections";
 import { RefreshButton } from "@/components/ui/RefreshButton";
 import { IconChip, IconTone } from "@/components/ui/IconChip";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   CheckCircleIcon,
   ChevronRightIcon,
@@ -44,6 +45,7 @@ import {
   HEALTH_TONE,
   needsAttention,
   splitDatabase,
+  troubleFirst,
   type Component,
   type Finding,
   type ComponentStatus,
@@ -56,6 +58,9 @@ import {
   rollupOf,
   type Snapshot,
 } from "@/lib/health";
+import { healthNextStep } from "@/lib/healthAdvice";
+import { formatBuildLabel, uiBuildInfo } from "@/lib/ui/build-info";
+import { TEXT_LINK } from "@/lib/ui/links";
 
 /** How often the health page asks again while Live. */
 const HEALTH_POLL_MS = 15_000;
@@ -139,7 +144,7 @@ function StatusPill({ status }: { status: StateKey }) {
 // A message that does not fit its line (a timeout, a stack trace) gets a
 // chevron that reveals the whole of it in a pre-formatted block; one that
 // fits gets none. A disabled component has no row: it is never probed, and
-// its card lists it on one "Off" line, why it is off in its tooltip.
+// its card lists it on one "Off" line, which opens to why each is off.
 
 // The badge of a component that can be switched off, and what switches it.
 // A component with no switch (always_on) carries none.
@@ -194,7 +199,6 @@ function ComponentRow({ c }: { c: Component }) {
           {!c.critical && (
             <Badge
               variant="outline"
-              title="The role keeps serving while it is down"
               className="shrink-0 px-1.5 py-0 font-normal text-muted-foreground"
             >
               optional
@@ -250,8 +254,28 @@ function ComponentRow({ c }: { c: Component }) {
         </pre>
       )}
 
-      {showDetails && <DetailList details={c.details!} />}
+      {healthy ? null : <NextStepLine c={c} />}
+
+      {showDetails && <DetailList details={c.details!} message={c.message} />}
     </div>
+  );
+}
+
+/** What a failing check costs, what to look at first, and the settings. */
+function NextStepLine({ c }: { c: Component }) {
+  const { effect, look, configHref } = healthNextStep(c);
+  return (
+    <p className="mt-1 text-xs">
+      {effect} {look}
+      {configHref ? (
+        <>
+          {" "}
+          <Link href={configHref} className={TEXT_LINK}>
+            Open its configuration
+          </Link>
+        </>
+      ) : null}
+    </p>
   );
 }
 
@@ -260,14 +284,24 @@ function ComponentRow({ c }: { c: Component }) {
 // offer to expand them. Groups that report the same facts — the worker's
 // jobs — and details about several roles — each role's pool — are a table, so
 // each fact lines up down a column; other details are a line per group.
-function DetailList({ details }: { details: Detail[] }) {
+function DetailList({
+  details,
+  message,
+}: {
+  details: Detail[];
+  /** The check's message, which names the jobs that are overdue. */
+  message?: string;
+}) {
   if (details.some((d) => d.role)) {
     return (
       <FactTable matrix={roleMatrix(details)} columnsMono className="mt-2" />
     );
   }
   const matrix = detailMatrix(details);
-  if (matrix) return <FactTable matrix={matrix} className="mt-2" />;
+  if (matrix)
+    return (
+      <FactTable matrix={troubleFirst(matrix, message)} className="mt-2" />
+    );
   return (
     <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
       {detailLines(details).map((line) => (
@@ -348,11 +382,14 @@ function tally(components: Component[]): { ok: number; total: number } {
  * scrolls across below lg.
  */
 function RoleRail({
-  cards,
+  database,
+  roles: cards,
   selected,
   onSelect,
 }: {
-  cards: Snapshot[];
+  /** The database every role shares: a dependency, so counted as no role. */
+  database: Snapshot | null;
+  roles: Snapshot[];
   selected: string;
   onSelect: (role: string) => void;
 }) {
@@ -363,8 +400,39 @@ function RoleRail({
     current.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [selected]);
   const healthy = cards.filter((s) => s.status === "healthy").length;
+  const entry = (s: Snapshot) => {
+    const m = META[s.status];
+    const { ok, total } = tally(s.components);
+    const isCurrent = s.role === selected;
+    return (
+      <button
+        ref={isCurrent ? current : undefined}
+        type="button"
+        onClick={() => onSelect(s.role)}
+        aria-current={isCurrent ? "page" : undefined}
+        aria-label={`${s.role}: ${m.label}, ${ok} of ${total} checks healthy`}
+        className={cn(
+          "flex w-full items-center gap-2 whitespace-nowrap rounded-md border px-3 py-2 text-left",
+          FOCUS_RING,
+          isCurrent
+            ? "border-border bg-muted"
+            : "border-transparent hover:bg-muted/50",
+        )}
+      >
+        <StatusDot tone={m.status} />
+        <span className="font-mono text-sm">{s.role}</span>
+        <span className="ml-auto pl-3 font-mono text-xs tabular-nums text-muted-foreground">
+          {ok}/{total}
+        </span>
+      </button>
+    );
+  };
   return (
-    <nav aria-label="Roles" className={STICKY_BELOW_TOPBAR_FROM_LG}>
+    <nav
+      aria-label="Roles"
+      className={cn(STICKY_BELOW_TOPBAR_FROM_LG, "space-y-3")}
+    >
+      {database ? <Card className="gap-0 p-2">{entry(database)}</Card> : null}
       {/* Framed like the panel beside it, so the two read as one surface. */}
       <Card className="gap-0 py-0">
         <CardHeader className="flex flex-row items-center justify-between gap-2 px-4 py-3">
@@ -386,39 +454,65 @@ function RoleRail({
         <Separator />
         <CardContent className="p-2">
           <ul className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
-            {cards.map((s) => {
-              const m = META[s.status];
-              const { ok, total } = tally(s.components);
-              const isCurrent = s.role === selected;
-              return (
-                <li key={s.role} className="shrink-0">
-                  <button
-                    ref={isCurrent ? current : undefined}
-                    type="button"
-                    onClick={() => onSelect(s.role)}
-                    aria-current={isCurrent ? "page" : undefined}
-                    aria-label={`${s.role}: ${m.label}, ${ok} of ${total} checks healthy`}
-                    className={cn(
-                      "flex w-full items-center gap-2 whitespace-nowrap rounded-md border px-3 py-2 text-left",
-                      FOCUS_RING,
-                      isCurrent
-                        ? "border-border bg-muted"
-                        : "border-transparent hover:bg-muted/50",
-                    )}
-                  >
-                    <StatusDot tone={m.status} />
-                    <span className="font-mono text-sm">{s.role}</span>
-                    <span className="ml-auto pl-3 font-mono text-xs tabular-nums text-muted-foreground">
-                      {ok}/{total}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
+            {cards.map((s) => (
+              <li key={s.role} className="shrink-0">
+                {entry(s)}
+              </li>
+            ))}
           </ul>
         </CardContent>
       </Card>
     </nav>
+  );
+}
+
+/**
+ * The components switched off, the expected state of an unused feature: one
+ * muted line of names rather than a row each that reads like a check, which
+ * opens to why each is off and what switches it.
+ */
+function OffLine({ components }: { components: Component[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="border-t border-border/40 py-2 text-xs text-muted-foreground">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className={cn(
+          "flex w-full items-center gap-1.5 rounded-sm text-left hover:text-foreground",
+          FOCUS_RING,
+        )}
+      >
+        <ChevronRightIcon
+          aria-hidden
+          className={cn(
+            "size-4 shrink-0 transition-transform",
+            open && "rotate-90",
+          )}
+        />
+        <span>
+          Off:{" "}
+          <span className="font-mono">
+            {components.map((c) => c.name).join(", ")}
+          </span>
+        </span>
+      </button>
+      {open ? (
+        <dl className="mt-1 space-y-1 pl-6">
+          {components.map((c) => (
+            <div key={c.name}>
+              <dt className="font-mono text-foreground">{c.name}</dt>
+              <dd className="break-words">
+                {[c.message, c.control && CONTROL_BADGE[c.control]?.title]
+                  .filter(Boolean)
+                  .join(" — ") || "No reason reported"}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+    </div>
   );
 }
 
@@ -456,30 +550,12 @@ function RoleCard({ snap }: { snap: Snapshot }) {
             ))}
           </div>
         )}
-        {/* Switched off is the expected state of an unused feature: one
-            muted line, each name's reason in its tooltip, rather than a row
-            each that reads like a check. */}
-        {off.length > 0 ? (
+        {active.some((c) => !c.critical) ? (
           <p className="border-t border-border/40 py-2 text-xs text-muted-foreground">
-            <span className="mr-1.5">Off:</span>
-            {off.map((c, i) => (
-              <span key={c.name}>
-                {i > 0 ? ", " : null}
-                <span
-                  className="font-mono"
-                  title={[
-                    c.message,
-                    c.control && CONTROL_BADGE[c.control]?.title,
-                  ]
-                    .filter(Boolean)
-                    .join(" — ")}
-                >
-                  {c.name}
-                </span>
-              </span>
-            ))}
+            Optional: the role keeps serving while it is down.
           </p>
         ) : null}
+        {off.length > 0 ? <OffLine components={off} /> : null}
       </CardContent>
     </Card>
   );
@@ -556,12 +632,13 @@ function AttentionCard({
                   </div>
                   {c.message ? (
                     <p
-                      className="truncate text-xs text-muted-foreground"
+                      className="line-clamp-3 whitespace-pre-line break-words text-xs text-muted-foreground"
                       title={c.message}
                     >
                       {c.message}
                     </p>
                   ) : null}
+                  <NextStepLine c={c} />
                 </div>
               </li>
             );
@@ -628,19 +705,16 @@ export default function HealthPage() {
   const selected = selectedCard(cards, requested, findings);
   const panel = cards.find((s) => s.role === selected);
 
-  const backendVersion = version?.version || "—";
-  const backendCommit = version?.commit ? version.commit.slice(0, 10) : "—";
-  // UI bundle's own version + commit, baked at build time via the
-  // NEXT_PUBLIC_UI_* env vars next.config.ts plumbs in. Operators
-  // care about both halves on /health: a stale browser tab against
-  // a newer backend (or the inverse during a half-rolled deploy)
-  // is the most common "why does the UI look weird" surface, and
-  // the two values side-by-side answer it without checking
-  // image tags in the cluster.
-  const uiVersion = process.env.NEXT_PUBLIC_UI_VERSION || "local";
-  const uiCommit =
-    (process.env.NEXT_PUBLIC_UI_COMMIT || "").slice(0, 10) || "—";
-  const lastSyncLabel = lastSync ? formatTime(lastSync) : "—";
+  // The UI's own build beside the backend's: a stale tab, or a rollout half
+  // done, shows as two that differ.
+  const ui = uiBuildInfo();
+  const builds = [
+    {
+      name: "backend",
+      label: version ? formatBuildLabel(version.version, version.commit) : "—",
+    },
+    { name: "ui", label: formatBuildLabel(ui.version, ui.commit) },
+  ];
 
   return (
     <div className="space-y-4">
@@ -650,6 +724,11 @@ export default function HealthPage() {
         showDefaultActions={false}
         actions={
           <>
+            {lastSync ? (
+              <span className="text-xs text-muted-foreground">
+                As of <span className="font-mono">{formatTime(lastSync)}</span>
+              </span>
+            ) : null}
             <LiveToggle
               state={liveState({ live, failing: error !== null })}
               onToggle={() => setLive((v) => !v)}
@@ -698,37 +777,15 @@ export default function HealthPage() {
             className="w-64 max-w-full"
           />
           <Separator orientation="vertical" className="h-8" />
-          {/* Backend + UI build-info as two stacked label/value pairs.
-              Stacked rather than four side-by-side cells so the
-              relationship "this is the backend" / "this is the UI"
-              reads vertically and a skew jumps out at a glance. */}
           <div className="flex flex-col gap-0.5 text-xs">
-            <div className="flex items-center gap-2">
-              <span className="w-14 uppercase tracking-wider text-muted-foreground">
-                backend
-              </span>
-              <span className="font-mono">{backendVersion}</span>
-              <span className="text-muted-foreground">·</span>
-              <span className="font-mono text-muted-foreground">
-                {backendCommit}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-14 uppercase tracking-wider text-muted-foreground">
-                ui
-              </span>
-              <span className="font-mono">{uiVersion}</span>
-              <span className="text-muted-foreground">·</span>
-              <span className="font-mono text-muted-foreground">
-                {uiCommit}
-              </span>
-            </div>
-          </div>
-          <div className="ml-auto text-right">
-            <div className="text-xs uppercase tracking-wider text-muted-foreground">
-              Last sync
-            </div>
-            <div className="font-mono text-base">{lastSyncLabel}</div>
+            {builds.map((b) => (
+              <div key={b.name} className="flex items-center gap-2">
+                <span className="w-14 uppercase tracking-wider text-muted-foreground">
+                  {b.name}
+                </span>
+                <span className="font-mono">{b.label}</span>
+              </div>
+            ))}
           </div>
         </CardContent>
       </Card>
@@ -763,7 +820,12 @@ export default function HealthPage() {
         </Card>
       ) : (
         <div className={ROLES_LAYOUT}>
-          <RoleRail cards={cards} selected={selected} onSelect={setRequested} />
+          <RoleRail
+            database={database}
+            roles={roleCards}
+            selected={selected}
+            onSelect={setRequested}
+          />
           {panel ? <RoleCard key={panel.role} snap={panel} /> : null}
         </div>
       )}

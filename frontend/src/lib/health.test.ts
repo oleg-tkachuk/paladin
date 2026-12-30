@@ -4,6 +4,7 @@ import {
   detailLines,
   detailMatrix,
   roleMatrix,
+  troubleFirst,
   selectedCard,
   type Detail,
   countByStatus,
@@ -15,6 +16,7 @@ import {
   componentSegments,
   healthSummary,
 } from "./health";
+import { StatusTone } from "./ui/status";
 
 const at = "2026-10-08T18:00:00Z";
 const comp = (name: string, extra: Partial<Component> = {}): Component => ({
@@ -347,6 +349,37 @@ describe("detailMatrix", () => {
       ]),
     ).toBeNull();
     expect(detailMatrix([])).toBeNull();
+  });
+});
+
+describe("troubleFirst", () => {
+  const jobs = {
+    columns: ["every", "last run", "took", "outcome"],
+    rows: [
+      { label: "purger", cells: ["1h", "5m ago", "1ms", "ok"] },
+      { label: "sweeper", cells: ["1m", "9m ago", "2ms", "ok"] },
+      { label: "biller", cells: ["1h", "3m ago", "3ms", "failed: timeout"] },
+      { label: "newcomer", cells: ["1h", "not yet", undefined, undefined] },
+    ],
+  };
+
+  it("puts the overdue and the failed first, the outcome beside the name", () => {
+    const got = troubleFirst(
+      jobs,
+      "sweeper has not run for over 3m0s\nnewcomer has not run for over 3h0m0s",
+    );
+    expect(got.columns).toEqual(["outcome", "every", "last run", "took"]);
+    expect(got.rows.map((r) => [r.label, r.cells[0], r.tone])).toEqual([
+      ["sweeper", "overdue, last ok", StatusTone.Danger],
+      ["biller", "failed: timeout", StatusTone.Danger],
+      ["newcomer", "overdue", StatusTone.Danger],
+      ["purger", "ok", undefined],
+    ]);
+  });
+
+  it("leaves a table with no outcome as it is", () => {
+    const other = { columns: ["in"], rows: [{ label: "a", cells: ["1ms"] }] };
+    expect(troubleFirst(other, "x")).toBe(other);
   });
 });
 

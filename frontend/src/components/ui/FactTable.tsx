@@ -1,4 +1,5 @@
 import type { FactMatrix } from "@/lib/health";
+import { STATUS_TONE } from "@/lib/ui/status";
 import { cn } from "@/lib/utils";
 
 /** What a cell shows where its row reports no such fact. */
@@ -9,7 +10,8 @@ export const NO_FACT = "—";
  * to a fact. No cell wraps, so every row keeps one line and the columns line
  * up; a table wider than its container scrolls inside it rather than
  * breaking its rows. `columnsMono` sets the column headers as identifiers
- * (role names) rather than words (fact names).
+ * (role names) rather than words (fact names). A row with a tone wears it on
+ * its first cell.
  */
 export function FactTable({
   matrix,
@@ -55,6 +57,7 @@ export function FactTable({
                   className={cn(
                     "whitespace-nowrap py-1 pr-4 font-mono tabular-nums last:pr-0",
                     v === undefined && "text-muted-foreground",
+                    r.tone && i === 0 && STATUS_TONE[r.tone].ink,
                   )}
                 >
                   {v ?? NO_FACT}
