@@ -66,6 +66,27 @@ describe("Combobox", () => {
     expect(onChange).toHaveBeenCalledWith("t/9");
   });
 
+  it("offers only text the caller accepts", async () => {
+    const { user, open, search } = setup({
+      allowCustom: (typed) => typed.startsWith("t/"),
+    });
+    await open();
+    await user.type(search(), "zzz");
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+    await user.clear(search());
+    await user.type(search(), "t/9");
+    expect(screen.getByRole("option", { name: /Use/ })).toBeInTheDocument();
+  });
+
+  it("asks for options made on demand only once it opens", async () => {
+    const make = vi.fn(() => OPTIONS);
+    const { open } = setup({ options: make, value: "t/1" });
+    expect(make).not.toHaveBeenCalled();
+    expect(screen.getByRole("combobox")).toHaveTextContent("t/1");
+    await open();
+    expect(screen.getAllByRole("option")).toHaveLength(OPTIONS.length);
+  });
+
   it("counts the options it does not draw", async () => {
     const many = Array.from({ length: OPTIONS_SHOWN + 5 }, (_, i) => ({
       value: `v${i}`,

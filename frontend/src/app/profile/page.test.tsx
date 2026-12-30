@@ -173,10 +173,12 @@ describe("ProfilePage preferences", () => {
     await userEvent.click(await screen.findByLabelText("Locale"));
     const search = screen.getByRole("combobox", { name: "Search locales" });
     await userEvent.type(search, "not a tag");
-    expect(screen.getByText("No locales match.")).toBeInTheDocument();
+    expect(screen.getByText("Nothing matches.")).toBeInTheDocument();
     await userEvent.clear(search);
     await userEvent.type(search, "de-AT");
-    await userEvent.click(screen.getByRole("option", { name: "Use de-AT" }));
+    await userEvent.click(
+      screen.getByRole("option", { name: /^Use .de-AT.$/ }),
+    );
     expect(screen.getByLabelText("Locale")).toHaveTextContent("de-AT");
     expect(screen.getByText(/^Writes /)).toBeInTheDocument();
   });

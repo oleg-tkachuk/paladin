@@ -3,7 +3,7 @@
 // A picker for a list too long to scroll: a select's trigger over a search
 // field and the options that match. It answers to the same roles a Select
 // does, a combobox and its options.
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ChevronDownIcon } from "@heroicons/react/24/outline";
 
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,8 @@ export interface ComboboxOption {
   detail?: string;
 }
 
+const NO_OPTIONS: readonly ComboboxOption[] = [];
+
 /** Options drawn at once; the rest are counted, and found by typing. */
 export const OPTIONS_SHOWN = 100;
 
@@ -54,30 +56,43 @@ export function Combobox({
   placeholder,
   searchPlaceholder,
   allowCustom = false,
+  "aria-describedby": describedBy,
   disabled = false,
   className,
 }: {
   id?: string;
   /** Names the control for a screen reader. */
   label: string;
-  options: readonly ComboboxOption[];
+  /** A function is asked when the list opens, for options costly to make. */
+  options: readonly ComboboxOption[] | (() => readonly ComboboxOption[]);
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
   searchPlaceholder: string;
-  /** Offers what was typed as the value, when no option is exactly it. */
-  allowCustom?: boolean;
+  /**
+   * Offers what was typed as the value, when no option is exactly it; a
+   * function says which text may be one.
+   */
+  allowCustom?: boolean | ((typed: string) => boolean);
+  "aria-describedby"?: string;
   disabled?: boolean;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const chosen = options.find((o) => o.value === value);
-  const matches = matchingOptions(options, query);
+  const listed = useMemo(
+    () =>
+      typeof options !== "function" ? options : open ? options() : NO_OPTIONS,
+    [options, open],
+  );
+  const chosen = listed.find((o) => o.value === value);
+  const matches = matchingOptions(listed, query);
   const more = matches.length - OPTIONS_SHOWN;
   const typed = query.trim();
+  const allowed =
+    typeof allowCustom === "function" ? allowCustom(typed) : allowCustom;
   const custom =
-    allowCustom && typed !== "" && !options.some((o) => o.value === typed);
+    allowed && typed !== "" && !listed.some((o) => o.value === typed);
 
   const toggle = (next: boolean) => {
     setOpen(next);
@@ -97,6 +112,7 @@ export function Combobox({
           variant="outline"
           role="combobox"
           aria-label={label}
+          aria-describedby={describedBy}
           aria-expanded={open}
           disabled={disabled}
           className={cn(
@@ -117,7 +133,7 @@ export function Combobox({
         align="start"
         className="w-(--radix-popover-trigger-width) min-w-64 p-0"
       >
-        <Command shouldFilter={false}>
+        <Command shouldFilter={false} label={searchPlaceholder}>
           <CommandInput
             aria-label={searchPlaceholder}
             placeholder={searchPlaceholder}

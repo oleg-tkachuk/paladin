@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
 import { HelpTip } from "@/components/ui/HelpTip";
-import { SearchSelect, type SearchOption } from "@/components/ui/SearchSelect";
+import { Combobox, type ComboboxOption } from "@/components/ui/Combobox";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { IdentifierCopy } from "@/components/ui/IdentifierCopy";
@@ -89,11 +89,12 @@ const ACCESS_PAGES = [
   },
 ] as const;
 
-function localeOptions(): SearchOption[] {
+function localeOptions(): ComboboxOption[] {
   const at = new Date();
   return COMMON_LOCALES.map((value) => ({
     value,
-    detail: localePreview(value, at),
+    label: value,
+    detail: localePreview(value, at) ?? undefined,
   }));
 }
 
@@ -320,7 +321,8 @@ function PreferencesCard() {
     const at = new Date();
     return zones.map((value) => ({
       value,
-      detail: timeZonePreview(value, at),
+      label: value,
+      detail: timeZonePreview(value, at) ?? undefined,
     }));
   }, [zones]);
 
@@ -550,7 +552,7 @@ function PreferenceField({
   label: string;
   /** What it chooses among: "time zones". */
   plural: string;
-  options: () => readonly SearchOption[];
+  options: () => readonly ComboboxOption[];
   /** Whether a value outside the list may be typed. */
   accepts?: (typed: string) => boolean;
   value: string;
@@ -579,13 +581,15 @@ function PreferenceField({
           </button>
         ) : null}
       </div>
-      <SearchSelect
+      <Combobox
         id={id}
-        label={plural}
+        label={label}
+        placeholder="Choose one"
+        searchPlaceholder={`Search ${plural}`}
         value={value}
         onChange={onChange}
         options={options}
-        accepts={accepts}
+        allowCustom={accepts}
         aria-describedby={statusId}
       />
       <p
