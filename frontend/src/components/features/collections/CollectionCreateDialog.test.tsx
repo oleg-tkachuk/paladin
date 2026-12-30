@@ -6,6 +6,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 const h = vi.hoisted(() => ({
   buckets: [] as Array<Record<string, unknown>>,
@@ -45,6 +46,7 @@ import { CollectionCreateDialog } from "./CollectionCreateDialog";
 async function open(
   backends = ["empty", "full"],
   create = vi.fn().mockResolvedValue({}),
+  tenants?: { tenantId: string; slug: string; displayName: string }[],
 ) {
   const onCreated = vi.fn();
   const dialog = () => (
@@ -55,6 +57,7 @@ async function open(
       bucketsHref="/buckets"
       createCollection={create}
       onCreated={onCreated}
+      tenants={tenants}
     />
   );
   const { rerender } = render(dialog());
@@ -104,6 +107,39 @@ describe("CollectionCreateDialog", () => {
     for (const read of h.reads) {
       expect(read).toEqual({ accessibleTo: "tenants/t1" });
     }
+  });
+
+  // The platform's list spans tenants, so it lets the operator pick one.
+  it("creates in the picked tenant, on a bucket that tenant may use", async () => {
+    h.actingTenantId = "t1";
+    const { create } = await open(undefined, undefined, [
+      { tenantId: "t1", slug: "own", displayName: "" },
+      { tenantId: "t2", slug: "other", displayName: "" },
+    ]);
+    const picker = screen.getByRole("combobox", { name: /Tenant/ });
+    expect(picker).toHaveTextContent("own");
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    await user.click(picker);
+    await user.click(await screen.findByRole("option", { name: "other" }));
+    expect(h.reads.at(-1)).toEqual({ accessibleTo: "tenants/t2" });
+    fireEvent.change(screen.getByLabelText(/Path/), { target: { value: "x" } });
+    fireEvent.submit(submit().closest("form")!);
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith(
+        "x",
+        "",
+        "full",
+        "b1",
+        "",
+        null,
+        "t2",
+      ),
+    );
+  });
+
+  it("asks for no tenant where the page has one", async () => {
+    await open();
+    expect(screen.queryByRole("combobox", { name: /Tenant/ })).toBeNull();
   });
 
   // An empty backend first in the list used to be the default, which left a

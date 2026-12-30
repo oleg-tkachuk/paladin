@@ -195,6 +195,22 @@ describe("useCollections changes", () => {
     expect(list("tenants/t-acting")?.[0]).toBe("t-acting/docs:docs");
   });
 
+  it("creates in the tenant it is given, or the acting one", async () => {
+    h.createCollection.mockResolvedValue(row("t-b", "new"));
+    const { result } = seeded();
+    await act(() =>
+      result.current.createCollection("new", "", "", "", "", null, "t-b"),
+    );
+    expect(h.createCollection.mock.lastCall?.[0]).toMatchObject({
+      parent: "tenants/t-b",
+      collectionResource: { name: "tenants/t-b/collections/new" },
+    });
+    await act(() => result.current.createCollection("new"));
+    expect(h.createCollection.mock.lastCall?.[0]).toMatchObject({
+      collectionResource: { name: "tenants/t-acting/collections/new" },
+    });
+  });
+
   it("reads every collections list again after a change", async () => {
     h.createCollection.mockResolvedValue(row("t-acting", "new"));
     const { qc, result } = seeded();

@@ -93,6 +93,8 @@ import { ErrorInfoSchema } from "@/gen/google/rpc/error_details_pb";
 import { CompletionMode } from "@/gen/paladin/common/v1/resource_pb";
 import { PALADIN_ERROR_DOMAIN } from "@/hooks/errorContract";
 import CollectionsPage from "./page";
+import { SHOWN_IN_CARD } from "@/components/ui/table";
+import { DEFAULT_PAGE_SIZE } from "@/lib/table/paging";
 
 beforeEach(() => {
   h.collections = [];
@@ -225,16 +227,53 @@ describe("CollectionsPage catalogue", () => {
   it("names each row's tenant and links it to that tenant's page", () => {
     h.collections = [row("t-a"), row("t-b")];
     render(<CollectionsPage />);
-    expect(screen.getByRole("link", { name: "Tenant A" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "tenant-a" })).toHaveAttribute(
       "href",
       "/tenants/t-a",
     );
     expect(screen.getByRole("link", { name: "tenant-b" })).toBeInTheDocument();
-    const docs = screen.getAllByRole("link", { name: "docs" });
-    expect(docs.map((l) => l.getAttribute("href"))).toEqual([
-      "/tenants/t-a/collections/docs",
-      "/tenants/t-b/collections/docs",
-    ]);
+    expect(screen.getByText("Tenant A")).toBeInTheDocument();
+    // Each control names its tenant, or two rows would read the same.
+    for (const slug of ["tenant-a", "tenant-b"]) {
+      expect(
+        screen.getByRole("link", { name: `docs in ${slug}` }),
+      ).toHaveAttribute(
+        "href",
+        `/tenants/${slug.replace("tenant", "t")}/collections/docs`,
+      );
+      expect(
+        screen.getByRole("button", { name: `Actions for docs in ${slug}` }),
+      ).toBeInTheDocument();
+    }
+  });
+
+  it("shows a page of a long list, and goes on to the next", () => {
+    const page = Number(DEFAULT_PAGE_SIZE);
+    h.collections = Array.from({ length: page + 1 }, (_, i) => ({
+      ...row("t-a"),
+      collection: `c-${i}`,
+    }));
+    render(<CollectionsPage />);
+    expect(screen.queryByText(`c-${page}`)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /next page/i }));
+    expect(screen.getByText(`c-${page}`)).toBeInTheDocument();
+  });
+
+  it("offers to clear a search that hid every row", () => {
+    window.history.replaceState(null, "", "/collections?q=absent");
+    render(<CollectionsPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(screen.getByRole("searchbox")).toHaveValue("");
+    window.history.replaceState(null, "", "/collections");
+  });
+
+  // A phone's card has room for what a narrow table hides.
+  it("keeps the bucket and the usage in a card", () => {
+    h.collections = [row("t-a")];
+    render(<CollectionsPage />);
+    const cells = screen.getAllByRole("cell");
+    const inCard = cells.filter((c) => c.className.includes(SHOWN_IN_CARD));
+    expect(inCard).toHaveLength(4);
   });
 });
 
@@ -293,7 +332,9 @@ describe("CollectionsPage delete refused", () => {
     );
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     render(<CollectionsPage />);
-    await user.click(screen.getByRole("button", { name: "Actions for c1" }));
+    await user.click(
+      screen.getByRole("button", { name: "Actions for c1 in tenant-a" }),
+    );
     await user.click(
       await screen.findByRole("menuitem", { name: /Delete collection/i }),
     );

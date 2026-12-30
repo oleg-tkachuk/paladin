@@ -2,7 +2,7 @@
 
 import { SortableHead } from "@/components/ui/SortHeader";
 import type { SortState } from "@/hooks/useTableSort";
-import { TableCell } from "@/components/ui/table";
+import { SHOWN_IN_CARD, TableCell } from "@/components/ui/table";
 import type { Collection } from "@/gen/paladin/admin/v1/types_pb";
 import { formatTimestampUTC } from "@/lib/format/timestamp";
 import { USAGE_SORT_COLUMNS, type UsageSortColumn } from "@/lib/collectionSort";
@@ -77,14 +77,24 @@ export function UsageCells({ collection }: { collection: Collection }) {
   const muted = count === 0 && "text-muted-foreground";
   return (
     <>
-      <TableCell numeric className={cn("hidden @4xl:table-cell", muted)}>
+      <TableCell
+        numeric
+        className={cn("hidden @4xl:table-cell", SHOWN_IN_CARD, muted)}
+      >
         {formatCount(count)}
       </TableCell>
-      <TableCell numeric className={cn("hidden @4xl:table-cell", muted)}>
+      <TableCell
+        numeric
+        className={cn("hidden @4xl:table-cell", SHOWN_IN_CARD, muted)}
+      >
         {count === 0 ? NONE : formatBytes(u?.totalBytes ?? 0)}
       </TableCell>
       <TableCell
-        className={cn("hidden whitespace-nowrap @5xl:table-cell", muted)}
+        className={cn(
+          "hidden whitespace-nowrap @5xl:table-cell",
+          SHOWN_IN_CARD,
+          muted,
+        )}
       >
         {u?.lastCommittedAt ? (
           <time title={formatTimestampUTC(u.lastCommittedAt)}>
