@@ -14,12 +14,12 @@ require (
 	connectrpc.com/otelconnect v0.12.1
 	connectrpc.com/validate v0.9.0
 	cuelang.org/go v0.18.1
-	github.com/aws/aws-sdk-go-v2 v1.51.4
+	github.com/aws/aws-sdk-go-v2 v1.51.5
 	github.com/aws/aws-sdk-go-v2/config v1.34.5
-	github.com/aws/aws-sdk-go-v2/credentials v1.22.5
+	github.com/aws/aws-sdk-go-v2/credentials v1.22.6
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.119.5
-	github.com/aws/aws-sdk-go-v2/service/sqs v1.55.5
-	github.com/aws/aws-sdk-go-v2/service/sts v1.57.5
+	github.com/aws/aws-sdk-go-v2/service/sqs v1.55.6
+	github.com/aws/aws-sdk-go-v2/service/sts v1.57.6
 	github.com/aws/smithy-go v1.33.1
 	github.com/cedar-policy/cedar-go v1.9.5
 	github.com/containerd/errdefs v1.0.0
@@ -46,7 +46,7 @@ require (
 	github.com/oleg-tkachuk/limes/exchange v0.31.1
 	github.com/oleg-tkachuk/limes/otelmetric v0.23.4
 	github.com/oleg-tkachuk/limes/pgstore v0.88.1
-	github.com/oleg-tkachuk/paladin/sdk/go v0.175.0
+	github.com/oleg-tkachuk/paladin/sdk/go v0.176.0
 	github.com/pressly/goose/v3 v3.30.2
 	github.com/prometheus/client_golang v1.25.0
 	github.com/rabbitmq/amqp091-go v1.17.0
@@ -102,17 +102,17 @@ require (
 	github.com/antithesishq/antithesis-sdk-go v0.9.0 // indirect
 	github.com/antlr4-go/antlr/v4 v4.13.1 // indirect
 	github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.8.4 // indirect
-	github.com/aws/aws-sdk-go-v2/feature/ec2/imds v1.20.19 // indirect
-	github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.22 // indirect
-	github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.22 // indirect
-	github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.22 // indirect
+	github.com/aws/aws-sdk-go-v2/feature/ec2/imds v1.20.20 // indirect
+	github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.23 // indirect
+	github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.23 // indirect
+	github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.23 // indirect
 	github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.34 // indirect
-	github.com/aws/aws-sdk-go-v2/service/internal/checksum v1.11.23 // indirect
-	github.com/aws/aws-sdk-go-v2/service/internal/presigned-url v1.14.22 // indirect
-	github.com/aws/aws-sdk-go-v2/service/internal/s3shared v1.21.4 // indirect
-	github.com/aws/aws-sdk-go-v2/service/signin v1.16.5 // indirect
-	github.com/aws/aws-sdk-go-v2/service/sso v1.41.5 // indirect
-	github.com/aws/aws-sdk-go-v2/service/ssooidc v1.46.5 // indirect
+	github.com/aws/aws-sdk-go-v2/service/internal/checksum v1.11.24 // indirect
+	github.com/aws/aws-sdk-go-v2/service/internal/presigned-url v1.14.23 // indirect
+	github.com/aws/aws-sdk-go-v2/service/internal/s3shared v1.21.5 // indirect
+	github.com/aws/aws-sdk-go-v2/service/signin v1.16.6 // indirect
+	github.com/aws/aws-sdk-go-v2/service/sso v1.41.6 // indirect
+	github.com/aws/aws-sdk-go-v2/service/ssooidc v1.46.6 // indirect
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/brunoga/deep v1.3.1 // indirect
