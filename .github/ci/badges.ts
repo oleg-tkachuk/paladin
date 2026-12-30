@@ -21,7 +21,7 @@ import { parse } from "yaml";
 
 import { info } from "./lib/actions.ts";
 import { execute } from "./lib/exec.ts";
-import { git } from "./lib/git.ts";
+import { BOT, git } from "./lib/git.ts";
 import { runMain } from "./lib/main.ts";
 
 // The files the versions are read from, relative to the repository root.
@@ -40,7 +40,6 @@ const POSTGRES_IMAGE = "postgres";
 // BRANCH holds the published file, FILE; the commit is the bot's.
 export const BRANCH = "badges";
 export const FILE = "versions.json";
-const BOT = ["-c", "user.name=github-actions[bot]", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com"];
 const COMMIT_MESSAGE = "chore(badges): publish the stack versions";
 const REMOTE = "origin";
 
