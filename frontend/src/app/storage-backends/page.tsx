@@ -26,8 +26,10 @@ import React, {
   useState,
 } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowTopRightOnSquareIcon,
+  BoltIcon,
   CloudIcon,
   NoSymbolIcon,
   PauseCircleIcon,
@@ -40,6 +42,9 @@ import {
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useBackends } from "@/hooks/useBackends";
 import { BackendRegisterDialog } from "./BackendRegisterDialog";
+import { UNDECLARED_HINT, UNDECLARED_LABEL } from "./configEntry";
+import { connectivityNotice } from "./connectivity";
+import { backendHref } from "@/lib/navigation/hrefs";
 import { STORAGE_KIND_LABELS } from "@/lib/storageKind";
 import { useNotification } from "@/components/ui/Notification";
 import { TableToolbar } from "@/components/ui/TableToolbar";
@@ -60,6 +65,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import {
+  SHOWN_IN_CARD,
   Table,
   TableCell,
   TableHead,
@@ -106,7 +112,11 @@ import {
   type AskedAction,
 } from "./BackendStateConfirm";
 import { T } from "@/lib/ui/typography";
+import { cn } from "@/lib/utils";
 import { TABLE_IDS } from "@/lib/preferences/tableIds";
+
+/** The one verb a backend is added by, from the button to the toast. */
+const REGISTER_LABEL = "Register backend";
 
 /** This list's id in the user's table preferences. */
 const TABLE_ID = TABLE_IDS.storageBackends;
@@ -159,12 +169,14 @@ export default function StorageBackendsPage() {
     loading,
     refetch,
     createBackend,
+    testBackend,
     setBackendEnabled,
     setBackendReadOnly,
     setBackendMaintenance,
     error: listError,
   } = useBackends({ filter: searchFilter(debouncedSearch) });
   const { showNotification } = useNotification();
+  const router = useRouter();
   const facets = useTableFacets(backends, BACKEND_FACETS, PAGE_TABLE, TABLE_ID);
   const { sort, toggleSort } = useTableSort<BackendColumn>(undefined, {
     url: PAGE_TABLE,
@@ -201,7 +213,7 @@ export default function StorageBackendsPage() {
   // The palette offers the create while this page is on screen.
   usePageAction({
     id: CREATE_ACTION.storageBackend,
-    label: "New backend",
+    label: REGISTER_LABEL,
     description: "An S3-compatible storage target",
     icon: PlusIcon,
     category: "create",
@@ -261,6 +273,23 @@ export default function StorageBackendsPage() {
         title: `${ACTION_TEXT[action].item} failed: ${b.backendId}`,
         message: errorMessage(err),
       });
+    }
+  };
+
+  const testRow = async (b: StorageBackend) => {
+    setBusyId(b.backendId);
+    try {
+      const res = await testBackend(b.backendId);
+      showNotification(connectivityNotice(b.backendId, res));
+      void refetch();
+    } catch (err) {
+      showNotification({
+        type: "error",
+        title: `Connectivity test failed: ${b.backendId}`,
+        message: errorMessage(err),
+      });
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -369,7 +398,7 @@ export default function StorageBackendsPage() {
         header={
           <>
             <PageHeader
-              title="Storage Backends"
+              title="Storage backends"
               description="Physical S3-compatible targets. Buckets and tenants bind here."
               showDefaultActions={false}
               actions={
@@ -377,7 +406,7 @@ export default function StorageBackendsPage() {
                   <ViewModeSwitcher value={view} onChange={setView} />
                   <Button onClick={() => setCreateOpen(true)}>
                     <PlusIcon className="size-4" />
-                    New backend
+                    {REGISTER_LABEL}
                   </Button>
                 </>
               }
@@ -499,6 +528,7 @@ export default function StorageBackendsPage() {
                 selected={selected.has(b.backendId)}
                 busy={busyId === b.backendId}
                 onSelect={(on) => toggleSelect(b.backendId, on)}
+                onTest={() => void testRow(b)}
                 onAction={(action) =>
                   isAsked(action)
                     ? setAsked({ action, targets: [b], skipped: null })
@@ -543,6 +573,9 @@ export default function StorageBackendsPage() {
         open={createOpen}
         onOpenChange={setCreateOpen}
         createBackend={createBackend}
+        // Its page offers the connectivity test, and says what the server's
+        // configuration still needs before a bucket can go on it.
+        onRegistered={(b) => router.push(backendHref(b.backendId))}
       />
     </TableScope>
   );
@@ -553,15 +586,17 @@ function BackendRow({
   selected,
   busy,
   onSelect,
+  onTest,
   onAction,
 }: {
   backend: StorageBackend;
   selected: boolean;
   busy: boolean;
   onSelect: (on: boolean) => void;
+  onTest: () => void;
   onAction: (action: Action) => void;
 }) {
-  const detailHref = `/storage-backends/${encodeURIComponent(b.backendId)}`;
+  const detailHref = backendHref(b.backendId);
   const provider = providerLabel(b);
   const kind = STORAGE_KIND_LABELS[b.kind] || "—";
   const state = lifecycleState(b);
@@ -597,7 +632,7 @@ function BackendRow({
         </Link>
       </TableCell>
 
-      <TableCell className="hidden @2xl:table-cell">
+      <TableCell className={cn("hidden @2xl:table-cell", SHOWN_IN_CARD)}>
         <div className="text-sm">
           {provider.label === "—" ? (
             <span className="text-muted-foreground">{kind}</span>
@@ -619,8 +654,9 @@ function BackendRow({
           )}
         </div>
         <div
-          className="max-w-72 truncate font-mono text-xs text-muted-foreground"
-          title={b.endpoint}
+          // Wraps in the width the column has; an address cut short hides the
+          // part that tells two of them apart.
+          className="font-mono text-xs break-all text-muted-foreground"
         >
           {b.endpoint || "—"}
         </div>
@@ -639,6 +675,11 @@ function BackendRow({
               Maintenance
             </Badge>
           )}
+          {!b.declared && (
+            <Badge variant="outline" title={UNDECLARED_HINT}>
+              {UNDECLARED_LABEL}
+            </Badge>
+          )}
         </div>
       </TableCell>
 
@@ -647,7 +688,7 @@ function BackendRow({
           badge appears only when they need a look: "Compatible" beside the
           kind's "S3-compatible" read as the same fact twice, and widened the
           table to say nothing. The detail page always shows it. */}
-      <TableCell className="hidden @lg:table-cell">
+      <TableCell className={cn("hidden @lg:table-cell", SHOWN_IN_CARD)}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span
             className="inline-flex items-center gap-1.5 text-sm"
@@ -669,8 +710,12 @@ function BackendRow({
           <DropdownMenuItem asChild>
             <Link href={detailHref}>
               <ArrowTopRightOnSquareIcon className="size-4" />
-              Open details
+              Open backend
             </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={onTest}>
+            <BoltIcon className="size-4" />
+            Test connectivity
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           {b.enabled && (

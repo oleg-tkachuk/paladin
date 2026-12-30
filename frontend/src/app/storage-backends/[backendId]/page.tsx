@@ -39,6 +39,7 @@ import type { Bucket } from "@/gen/paladin/admin/v1/types_pb";
 import { PAGE_TABLE } from "@/lib/table/urlState";
 import { ListLoadError } from "@/components/ui/ListLoadError";
 import { BackendActions } from "./BackendActions";
+import { UndeclaredNotice } from "./UndeclaredNotice";
 import { PolicyHistory } from "@/components/features/policy/PolicyHistory";
 import { backendResourceName } from "@/lib/queries/backends";
 import { BackendHeader, kindLabel } from "./BackendHeader";
@@ -123,6 +124,7 @@ export default function StorageBackendDetailPage() {
       <BackendHeader backendId={backendId} backend={backend} />
 
       {backend && <BackendStatusPanel backend={backend} />}
+      {backend && !backend.declared && <UndeclaredNotice backend={backend} />}
 
       {/* Identity card */}
       {loadingBackends && !backend ? (

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 const h = vi.hoisted(() => ({ showNotification: vi.fn() }));
 vi.mock("@/components/ui/Notification", () => ({
@@ -11,12 +12,14 @@ import {
   BackendRegisterDialog,
 } from "./BackendRegisterDialog";
 
+const onRegistered = vi.fn();
 function open(createBackend = vi.fn().mockResolvedValue({ backendId: "b" })) {
   render(
     <BackendRegisterDialog
       open
       onOpenChange={vi.fn()}
       createBackend={createBackend}
+      onRegistered={onRegistered}
     />,
   );
   return createBackend;
@@ -30,6 +33,7 @@ const submit = () => screen.getByRole("button", { name: "Register backend" });
 describe("BackendRegisterDialog", () => {
   beforeEach(() => {
     h.showNotification.mockReset();
+    onRegistered.mockReset();
   });
 
   it("explains a bad backend ID at the field", () => {
@@ -66,5 +70,21 @@ describe("BackendRegisterDialog", () => {
       credentialsSecretRef: "k8s://ns/minio",
       forcePathStyle: true,
     });
+    await waitFor(() =>
+      expect(onRegistered).toHaveBeenCalledWith({ backendId: "b" }),
+    );
+  });
+
+  it("sets the addressing from the kind, and says it on the closed row", async () => {
+    open();
+    expect(
+      screen.getByRole("button", { name: /path-style addressing/ }),
+    ).toHaveAttribute("aria-expanded", "false");
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    await user.click(screen.getByRole("combobox", { name: /Kind/ }));
+    await user.click(await screen.findByRole("option", { name: "AWS S3" }));
+    expect(
+      screen.getByRole("button", { name: /virtual-hosted addressing/ }),
+    ).toBeInTheDocument();
   });
 });

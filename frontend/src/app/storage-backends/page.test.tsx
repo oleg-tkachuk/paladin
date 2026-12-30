@@ -37,8 +37,14 @@ const h = vi.hoisted(() => ({
   bucketsError: null as string | null,
   bucketReads: [] as unknown[],
   tenants: [] as unknown[],
+  push: vi.fn(),
+  testBackend: vi.fn(),
 }));
 
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useRouter: () => ({ push: h.push }),
+}));
 vi.mock("@/hooks/useBuckets", () => ({
   useBuckets: (read: unknown) => {
     h.bucketReads.push(read);
@@ -64,6 +70,7 @@ vi.mock("@/hooks/useBackends", () => ({
       error: h.error,
       refetch: h.fetchBackends,
       createBackend: h.createBackend,
+      testBackend: h.testBackend,
       setBackendEnabled: h.setBackendEnabled,
       setBackendReadOnly: h.setBackendReadOnly,
       setBackendMaintenance: h.setBackendMaintenance,
@@ -89,6 +96,7 @@ vi.mock("@/components/layout/PageHeader", () => ({
 }));
 
 import StorageBackendsPage from "./page";
+import { SHOWN_IN_CARD } from "@/components/ui/table";
 import {
   GUESSED_PROVIDER_HINT,
   GUESSED_PROVIDER_LABEL,
@@ -131,6 +139,7 @@ const makeBackend = (over: Record<string, unknown> = {}) => ({
   maintenance: false,
   features: [],
   compatibility: StorageCompatibility.UNVERIFIED,
+  declared: true,
   ...over,
 });
 
@@ -159,17 +168,65 @@ describe("StorageBackendsPage", () => {
   it("renders the header and a create action", () => {
     render(<StorageBackendsPage />);
     expect(
-      screen.getByRole("heading", { name: "Storage Backends" }),
+      screen.getByRole("heading", { name: "Storage backends" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /New backend/i }),
+      screen.getByRole("button", { name: "Register backend" }),
     ).toBeInTheDocument();
+  });
+
+  it("marks a backend the server's configuration leaves out", () => {
+    h.backends = [
+      makeBackend(),
+      makeBackend({ backendId: "extra", declared: false }),
+    ];
+    render(<StorageBackendsPage />);
+    const mark = screen.getByText("Not in server config");
+    expect(mark.closest("tr")).toHaveTextContent("extra");
+    expect(mark).toHaveAttribute(
+      "title",
+      expect.stringContaining("storage.backends"),
+    );
+  });
+
+  it("tests a backend's connectivity from its row menu", async () => {
+    h.backends = [makeBackend()];
+    h.testBackend.mockResolvedValue({
+      reachable: false,
+      errorMessage: "connection refused",
+    });
+    render(<StorageBackendsPage />);
+    await openRowMenu("primary");
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Test connectivity" }),
+    );
+    await waitFor(() =>
+      expect(h.showNotification).toHaveBeenCalledWith({
+        type: "error",
+        title: "Backend unreachable",
+        message: "primary: connection refused",
+      }),
+    );
+    expect(h.fetchBackends).toHaveBeenCalled();
+  });
+
+  // On a phone the row is a card, which keeps what the columns drop.
+  it("keeps the endpoint and the health in a phone's card", () => {
+    h.backends = [makeBackend({ healthStatus: "ok" })];
+    render(<StorageBackendsPage />);
+    for (const text of ["https://s3.local", "Healthy"]) {
+      expect(screen.getByText(text).closest("td")).toHaveClass(SHOWN_IN_CARD);
+    }
   });
 
   it("opens the register-backend dialog from the header action", async () => {
     render(<StorageBackendsPage />);
-    await userEvent.click(screen.getByRole("button", { name: /New backend/i }));
-    expect(screen.getByText("Register storage backend")).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Register backend" }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: "Register backend" }),
+    ).toHaveTextContent("storage.backends configuration has to list it too");
     expect(
       screen.getByPlaceholderText("aws-eu, r2-global, minio-dev"),
     ).toBeInTheDocument();
