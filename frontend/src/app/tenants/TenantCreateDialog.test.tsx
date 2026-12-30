@@ -38,7 +38,12 @@ vi.mock("@/components/ui/Notification", () => ({
   useNotification: () => ({ showNotification: h.showNotification }),
 }));
 
+import type { Tenant } from "@/gen/paladin/admin/v1/types_pb";
 import { SLUG_ERROR, TenantCreateDialog } from "./TenantCreateDialog";
+
+const TENANTS = [
+  { tenantId: "t-1", slug: "globex" },
+] as unknown as readonly Tenant[];
 
 function open(createTenant = vi.fn()) {
   render(
@@ -46,6 +51,7 @@ function open(createTenant = vi.fn()) {
       open
       onOpenChange={vi.fn()}
       createTenant={createTenant}
+      tenants={TENANTS}
     />,
   );
   return createTenant;
@@ -79,6 +85,60 @@ describe("TenantCreateDialog", () => {
     expect(screen.getByLabelText(/Slug/)).toHaveAccessibleDescription(
       SLUG_ERROR,
     );
+  });
+
+  // The server takes 3–63 characters; one letter matched the pattern alone.
+  it.each(["a", "ab"])("refuses the slug %s as too short", (slug) => {
+    open();
+    typeSlug(slug);
+    expect(screen.queryByText("valid")).toBeNull();
+    expect(screen.getByLabelText(/Slug/)).toHaveAccessibleDescription(
+      SLUG_ERROR,
+    );
+  });
+
+  it("says whose each bucket is, which are public, and which are not ready", () => {
+    h.buckets = [
+      {
+        backendId: "primary",
+        bucketId: "a-new",
+        publicRead: false,
+        provisionState: "pending",
+      },
+      { backendId: "primary", bucketId: "b-site", publicRead: true },
+      {
+        backendId: "primary",
+        bucketId: "c-pool",
+        publicRead: false,
+        ownerTenantId: "t-1",
+      },
+    ];
+    open();
+    fireEvent.keyDown(screen.getByRole("combobox", { name: /Bucket/ }), {
+      key: "ArrowDown",
+    });
+    const options = screen.getAllByRole("option");
+    expect(options.map((o) => o.textContent)).toEqual([
+      "c-pool · owned by globex",
+      "b-site · public",
+      "a-new · Provisioning",
+    ]);
+    expect(options[2]).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("warns that the bucket picked is public", () => {
+    h.buckets = [{ backendId: "primary", bucketId: "site", publicRead: true }];
+    open();
+    expect(screen.getByText(/is public: anyone/)).toBeInTheDocument();
+  });
+
+  it("does not pick the only bucket while it is not ready", () => {
+    h.buckets = [
+      { backendId: "primary", bucketId: "new", provisionState: "pending" },
+    ];
+    open();
+    typeSlug("acme");
+    expect(screen.getByText("Pick a bucket to continue.")).toBeInTheDocument();
   });
 
   it("points at the missing bucket beside the storage fields", () => {

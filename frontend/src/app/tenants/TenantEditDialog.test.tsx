@@ -34,6 +34,13 @@ describe("TenantEditDialog", () => {
     h.showNotification.mockReset();
   });
 
+  it("says the slug is for good", () => {
+    open();
+    expect(
+      screen.getByText(/The slug cannot be changed\./),
+    ).toBeInTheDocument();
+  });
+
   it("holds Save until something changed", () => {
     open();
     expect(screen.getByText("No change to save.")).toBeInTheDocument();

@@ -27,7 +27,8 @@ import { failedRead, ListLoadError } from "@/components/ui/ListLoadError";
 import { useNotification } from "@/components/ui/Notification";
 import { cn } from "@/lib/utils";
 import { T } from "@/lib/ui/typography";
-import type { Tenant } from "@/gen/paladin/admin/v1/types_pb";
+import type { Bucket, Tenant } from "@/gen/paladin/admin/v1/types_pb";
+import { PROVISION_STATE, provisionView } from "@/lib/bucketProvision";
 import { errorMessage } from "@/hooks/errorContract";
 import {
   type SlugHolder,
@@ -36,7 +37,7 @@ import {
 } from "@/lib/tenant/slugHolder";
 
 // SLUG_RE mirrors backend/internal/api/apiutil/slug.go ValidateTenantSlug.
-const SLUG_RE = /^[a-z]([a-z0-9-]{1,61}[a-z0-9])?$/;
+const SLUG_RE = /^[a-z][a-z0-9-]{1,61}[a-z0-9]$/;
 // Permissive across UUID versions — server mints v7, accepts any RFC 4122.
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-7][0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -54,12 +55,31 @@ type CreateTenantFn = (
   storageLayout: string,
 ) => Promise<Tenant>;
 
+/**
+ * The buckets a tenant can be bound to, the ones that can take it first:
+ * ready before not, private before public, each by id.
+ */
+function bindableFirst(buckets: readonly Bucket[]): Bucket[] {
+  return [...buckets].sort(
+    (a, b) =>
+      Number(isReady(b)) - Number(isReady(a)) ||
+      Number(a.publicRead) - Number(b.publicRead) ||
+      a.bucketId.localeCompare(b.bucketId),
+  );
+}
+
+/** Nothing binds to a bucket until its provisioning has settled as ready. */
+const isReady = (b: Bucket) =>
+  (b.provisionState || PROVISION_STATE.ready) === PROVISION_STATE.ready;
+
 type StorageLayout = "shared" | "dedicated";
 
 interface TenantCreateDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   createTenant: CreateTenantFn;
+  /** The tenants read so far, which name a bucket's owner. */
+  tenants?: readonly Tenant[];
 }
 
 /** A link out of the dialog, for a prerequisite it cannot satisfy itself. */
@@ -92,6 +112,7 @@ export function TenantCreateDialog({
   open,
   onOpenChange,
   createTenant,
+  tenants = [],
 }: TenantCreateDialogProps) {
   const { showNotification } = useNotification();
   const [slug, setSlug] = useState("");
@@ -125,19 +146,30 @@ export function TenantCreateDialog({
   const backendsFailed = failedRead(backendsError, refetchBackends);
   const bucketsFailed = failedRead(bucketsError, refetchBuckets);
   const bucketsForBackend = useMemo(
-    () => (backendId ? buckets.filter((b) => b.backendId === backendId) : []),
+    () =>
+      backendId
+        ? bindableFirst(buckets.filter((b) => b.backendId === backendId))
+        : [],
     [buckets, backendId],
   );
+  const bucket = bucketsForBackend.find((b) => b.bucketId === bucketId);
+  const ownerOf = (b: Bucket) =>
+    tenants.find((t) => t.tenantId === b.ownerTenantId)?.slug ||
+    b.ownerTenantId;
   // Render-phase adjust-on-condition (each guard converges in one extra
   // render): default the backend once backends load, drop a bucket that left
   // the chosen backend, and pick the bucket when there is only one to pick.
   if (open && !backendId && backends.length > 0) {
     setBackendId(backends[0].backendId);
   }
-  if (bucketId && !bucketsForBackend.some((b) => b.bucketId === bucketId)) {
+  if (bucketId && !bucket) {
     setBucketId("");
   }
-  if (!bucketId && bucketsForBackend.length === 1) {
+  if (
+    !bucketId &&
+    bucketsForBackend.length === 1 &&
+    isReady(bucketsForBackend[0])
+  ) {
     setBucketId(bucketsForBackend[0].bucketId);
   }
 
@@ -380,8 +412,27 @@ export function TenantCreateDialog({
                     </SelectTrigger>
                     <SelectContent>
                       {bucketsForBackend.map((b) => (
-                        <SelectItem key={b.bucketId} value={b.bucketId}>
-                          {b.bucketId}
+                        <SelectItem
+                          key={b.bucketId}
+                          value={b.bucketId}
+                          disabled={!isReady(b)}
+                        >
+                          <span className="font-mono">{b.bucketId}</span>
+                          {b.ownerTenantId ? (
+                            <span className="text-muted-foreground">
+                              {" "}
+                              · owned by {ownerOf(b)}
+                            </span>
+                          ) : null}
+                          {b.publicRead ? (
+                            <span className="text-warning"> · public</span>
+                          ) : null}
+                          {!isReady(b) ? (
+                            <span className="text-muted-foreground">
+                              {" "}
+                              · {provisionView(b.provisionState).label}
+                            </span>
+                          ) : null}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -391,6 +442,13 @@ export function TenantCreateDialog({
             </FormField>
           ) : null}
         </FormRow>
+        {!dedicated && bucket?.publicRead ? (
+          <p className="text-xs text-warning">
+            <span className={T.code}>{bucket.bucketId}</span> is public: anyone
+            with an object&apos;s URL can read it, and the tenant&apos;s
+            collections go there unless told otherwise.
+          </p>
+        ) : null}
         {!dedicated &&
         !bucketsFailed &&
         backendId &&

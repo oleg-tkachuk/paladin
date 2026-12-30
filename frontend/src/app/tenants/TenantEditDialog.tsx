@@ -118,7 +118,7 @@ export function TenantEditDialog({
         if (!o) onClose();
       }}
       title="Edit tenant"
-      description="Its display name and notice; the slug has its own rename."
+      description="Its display name and notice. The slug cannot be changed."
       onSubmit={() => void handleUpdate()}
       submitLabel="Save changes"
       submittingLabel="Saving…"
