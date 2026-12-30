@@ -61,7 +61,7 @@ import {
 } from "@/lib/health";
 import { healthNextStep } from "@/lib/healthAdvice";
 import { formatBuildLabel, uiBuildInfo } from "@/lib/ui/build-info";
-import { TEXT_LINK } from "@/lib/ui/links";
+import { LINK_TARGET, TEXT_LINK } from "@/lib/ui/links";
 
 /** How often the health page asks again while Live. */
 const HEALTH_POLL_MS = 15_000;
@@ -183,7 +183,7 @@ function ComponentRow({ c }: { c: Component }) {
         onClick={() => expandable && setOpen((v) => !v)}
         aria-expanded={expandable ? open : undefined}
         className={cn(
-          "flex w-full items-center justify-between gap-3 text-left",
+          "flex min-h-6 w-full items-center justify-between gap-3 text-left pointer-coarse:min-h-11",
           expandable ? "cursor-pointer hover:opacity-80" : "cursor-default",
         )}
       >
@@ -480,7 +480,7 @@ function OffLine({ components }: { components: Component[] }) {
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          "flex w-full items-center gap-1.5 rounded-sm text-left hover:text-foreground",
+          "flex min-h-6 w-full items-center gap-1.5 rounded-sm text-left hover:text-foreground pointer-coarse:min-h-11",
           FOCUS_RING,
         )}
       >
@@ -606,12 +606,15 @@ function AttentionCard({
                       type="button"
                       onClick={() => onSelect(role)}
                       className={cn(
+                        LINK_TARGET,
                         "rounded-sm font-mono text-sm hover:underline",
                         FOCUS_RING,
                       )}
                     >
-                      <span className="text-muted-foreground">{role} ·</span>{" "}
-                      {c.name}
+                      <span>
+                        <span className="text-muted-foreground">{role} ·</span>{" "}
+                        {c.name}
+                      </span>
                     </button>
                     {c.critical ? (
                       <Badge

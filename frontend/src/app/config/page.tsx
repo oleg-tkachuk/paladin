@@ -1,5 +1,6 @@
 "use client";
 
+import { DENSE_LINK_TARGET } from "@/lib/ui/links";
 import { PAGE_NAME } from "@/lib/navigation/sections";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
@@ -734,7 +735,10 @@ function SectionRows({
                 <a
                   href={`#${encodeURIComponent(path)}`}
                   title={`Link to ${path}`}
-                  className="text-muted-foreground hover:text-foreground hover:underline"
+                  className={cn(
+                    DENSE_LINK_TARGET,
+                    "text-muted-foreground hover:text-foreground hover:underline",
+                  )}
                 >
                   {e.path || section.key}
                 </a>

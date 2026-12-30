@@ -353,7 +353,10 @@ export default function TenantOverviewPage() {
           </CardTitle>
           <Link
             href={`/tenants/${tenant.slug}/audit-log`}
-            className="text-xs font-medium text-primary hover:underline"
+            className={cn(
+              LINK_TARGET,
+              "text-xs font-medium text-primary hover:underline",
+            )}
           >
             View full audit →
           </Link>

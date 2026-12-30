@@ -146,7 +146,8 @@ function Metric({
             title={sub}
             className={cn(
               T.hint,
-              "truncate underline-offset-4 hover:underline",
+              LINK_TARGET,
+              "underline-offset-4 hover:underline",
             )}
           >
             {sub}

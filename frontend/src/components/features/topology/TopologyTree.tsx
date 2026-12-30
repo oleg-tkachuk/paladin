@@ -4,6 +4,7 @@
 
 import Link from "next/link";
 
+import { DENSE_LINK_TARGET } from "@/lib/ui/links";
 import { StatusIcon } from "@/components/ui/StatusIcon";
 import type { TopologyBranch } from "@/lib/topology/tree";
 import { FOCUS_RING } from "@/lib/ui/states";
@@ -44,7 +45,11 @@ export function TopologyTree({
                 {node.href ? (
                   <Link
                     href={node.href}
-                    className={cn("rounded-sm hover:underline", FOCUS_RING)}
+                    className={cn(
+                      DENSE_LINK_TARGET,
+                      "rounded-sm hover:underline",
+                      FOCUS_RING,
+                    )}
                   >
                     {name}
                   </Link>

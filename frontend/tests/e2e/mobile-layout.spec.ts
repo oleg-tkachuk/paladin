@@ -26,6 +26,46 @@ async function horizontalOverflow(page: Page): Promise<number> {
   );
 }
 
+/** The least height of a target, in CSS pixels (WCAG 2.5.8). */
+const MIN_TARGET = 24;
+
+/**
+ * The page's controls a finger can hit over less than MIN_TARGET, measured by
+ * what a tap reaches rather than by the box, as some reach past it. A link
+ * inside a sentence is exempt: its height is the line's.
+ */
+async function smallTargets(page: Page): Promise<string[]> {
+  return page.evaluate((least) => {
+    const controls = document.querySelectorAll<HTMLElement>(
+      "main button, main a[href], main [role=tab], main [role=switch]",
+    );
+    const small = new Set<string>();
+    for (const el of controls) {
+      if (el.closest("p") || el.getClientRects().length === 0) continue;
+      el.scrollIntoView({ block: "center" });
+      const box = el.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      const middle = box.top + box.height / 2;
+      const hits = (y: number) => {
+        const top = document.elementFromPoint(x, y);
+        return top !== null && el.contains(top);
+      };
+      // Scrolled out of its row, or under something: not what is measured.
+      if (!hits(middle)) continue;
+      let above = 0;
+      let below = 0;
+      while (above < least && hits(middle - above - 1)) above += 1;
+      while (below < least && hits(middle + below + 1)) below += 1;
+      const height = above + below + 1;
+      if (height < least) {
+        const name = el.getAttribute("aria-label") ?? el.textContent ?? "";
+        small.add(`${name.trim()} (${height}px)`);
+      }
+    }
+    return [...small];
+  }, MIN_TARGET);
+}
+
 test.describe("Phone-width layout", () => {
   test.use({ viewport: PHONE });
 
@@ -108,6 +148,29 @@ test.describe("Phone-width layout", () => {
 
 test.describe("Touch layout", () => {
   test.use({ viewport: PHONE, hasTouch: true });
+
+  test("controls are large enough for a finger", async ({
+    page,
+    makeTenant,
+  }) => {
+    await loginAsAdmin(page);
+    const tenant = await makeTenant();
+    const tenantPath = `/tenants/${encodeURIComponent(tenant.slug)}`;
+    for (const path of [
+      "/",
+      "/health",
+      "/buckets",
+      "/topology",
+      "/stats",
+      "/config",
+      "/profile",
+      tenantPath,
+      `${tenantPath}/m2m-tokens`,
+    ]) {
+      await gotoSettled(page, path);
+      expect.soft(await smallTargets(page), path).toEqual([]);
+    }
+  });
 
   // The cell of an empty list had a set height, which cut its icon and its
   // last button on a card: with buttons sized for a finger, two do not fit.

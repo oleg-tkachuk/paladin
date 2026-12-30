@@ -568,13 +568,13 @@ function PreferenceField({
   const statusId = `${id}-status`;
   return (
     <div className="space-y-1.5">
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <Label htmlFor={id}>{label}</Label>
         {detected && !sameAsDetected ? (
           <button
             type="button"
             onClick={() => onChange(detected)}
-            className="truncate text-xs text-primary hover:underline"
+            className={cn(LINK_TARGET, "text-xs text-primary hover:underline")}
             aria-label={`Use this browser's (${detected})`}
           >
             Use {detected}

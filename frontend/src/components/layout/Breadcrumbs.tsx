@@ -82,7 +82,7 @@ export function Breadcrumbs() {
                   href={href}
                   title={title}
                   className={cn(
-                    "max-w-45 truncate text-muted-foreground transition-colors hover:text-foreground",
+                    "max-w-45 truncate py-0.5 pointer-coarse:py-3 text-muted-foreground transition-colors hover:text-foreground",
                     mono && "font-mono text-sm",
                   )}
                 >
