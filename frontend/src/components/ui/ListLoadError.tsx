@@ -3,6 +3,7 @@
 import { ExclamationTriangleIcon } from "@heroicons/react/24/outline";
 
 import { Button } from "@/components/ui/button";
+import { nextStep } from "@/hooks/errorContract";
 
 /** A read that failed: what the server said, and how to try again. */
 export interface FailedRead {
@@ -39,6 +40,7 @@ export function failedRead(
 export function ListLoadError({
   what,
   reason,
+  error,
   onRetry,
   className,
   variant = "block",
@@ -46,10 +48,13 @@ export function ListLoadError({
   /** Plural noun for the rows, e.g. "Buckets". */
   what: string;
   reason: string;
+  /** The failure itself, where the caller has it: it says what to do next. */
+  error?: unknown;
   onRetry: () => void;
   className?: string;
   variant?: "block" | "inline";
 }) {
+  const step = nextStep(error);
   if (variant === "inline") {
     return (
       <div
@@ -64,6 +69,7 @@ export function ListLoadError({
         <span className="break-all font-mono text-muted-foreground">
           {reason}
         </span>
+        {step ? <span>{step}</span> : null}
         <Button size="xs" variant="outline" onClick={onRetry}>
           Retry
         </Button>
@@ -82,6 +88,11 @@ export function ListLoadError({
       <p className="max-w-md break-words font-mono text-[11px] text-muted-foreground">
         {reason}
       </p>
+      {step ? (
+        <p className="max-w-md text-center text-sm text-muted-foreground">
+          {step}
+        </p>
+      ) : null}
       <Button size="sm" variant="outline" onClick={onRetry}>
         Retry
       </Button>
