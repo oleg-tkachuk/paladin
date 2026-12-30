@@ -18,17 +18,15 @@ import React, {
 import { useShell, type SectionStatus } from "@/context/ShellContext";
 import type { VersionInfo, HealthInfo } from "@/lib/connect/system";
 
-interface StatsData {
-  version: VersionInfo;
-  health: HealthInfo;
-}
-
 interface StatsContextType {
-  stats: StatsData | null;
+  /** The backend's build, or null while it is unknown. */
+  version: VersionInfo | null;
+  /** The IAM role's health, or null while it is unknown. */
+  health: HealthInfo | null;
   lastUpdated: Date | null;
   loading: boolean;
   error: Error | null;
-  refresh: () => Promise<StatsData | null>;
+  refresh: () => Promise<void>;
   /** Per-section state, so a caller can tell "down" from "not yet". */
   versionStatus: SectionStatus;
   healthStatus: SectionStatus;
@@ -42,25 +40,18 @@ export function StatsProvider({ children }: { children: ReactNode }) {
   const shell = useShell();
 
   const value = useMemo<StatsContextType>(() => {
-    // Both halves are needed to satisfy the StatsData shape consumers read;
-    // either one missing means "no stats", with the section statuses saying
-    // which one and why.
-    const stats =
-      shell.version.data && shell.health.data
-        ? { version: shell.version.data, health: shell.health.data }
-        : null;
     const loading =
       shell.version.status === "loading" || shell.health.status === "loading";
     const reason = shell.health.reason ?? shell.version.reason;
     return {
-      stats,
+      // Each half stands alone: a version that cannot be read says nothing
+      // about the health, and the other way round.
+      version: shell.version.data,
+      health: shell.health.data,
       lastUpdated: shell.lastUpdated,
       loading,
-      error: !stats && !loading && reason ? new Error(reason) : null,
-      refresh: async () => {
-        await shell.refresh();
-        return null;
-      },
+      error: !loading && reason ? new Error(reason) : null,
+      refresh: shell.refresh,
       versionStatus: shell.version.status,
       healthStatus: shell.health.status,
       healthReason: shell.health.reason,

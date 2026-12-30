@@ -11,6 +11,9 @@ import {
   splitDatabase,
   type Component,
   type Snapshot,
+  rollupOf,
+  componentSegments,
+  healthSummary,
 } from "./health";
 
 const at = "2026-10-08T18:00:00Z";
@@ -384,5 +387,61 @@ describe("selectedCard", () => {
 
   it("is empty with no card", () => {
     expect(selectedCard([], "api", [])).toBe("");
+  });
+});
+
+describe("rollupOf", () => {
+  const at = (status: Snapshot["status"]) => ({ ...role(status, []), status });
+
+  it("takes the worst role, and is unknown when none reported", () => {
+    expect(rollupOf([])).toBe("unknown");
+    expect(rollupOf([at("healthy"), at("healthy")])).toBe("healthy");
+    expect(rollupOf([at("healthy"), at("degraded")])).toBe("degraded");
+    expect(rollupOf([at("degraded"), at("unhealthy")])).toBe("unhealthy");
+  });
+});
+
+describe("healthSummary", () => {
+  // The dashboard used to read one role's health and call it the platform's.
+  it("counts every role and names the component most in need", () => {
+    const worker = {
+      ...role("worker", [
+        comp("jobs", { status: "unhealthy", category: "subsystem" }),
+      ]),
+      status: "unhealthy" as const,
+    };
+    const summary = healthSummary({
+      roles: [role("api", [comp("cache"), comp("queue")]), worker],
+    });
+    expect(summary).toMatchObject({ rollup: "unhealthy", roles: 2 });
+    expect(summary.components).toHaveLength(3);
+    expect(summary.worst).toMatchObject({
+      role: "worker",
+      component: { name: "jobs" },
+    });
+  });
+
+  it("names none when nothing needs attention", () => {
+    expect(healthSummary({ roles: [role("api", [comp("cache")])] }).worst).toBe(
+      null,
+    );
+  });
+});
+
+describe("componentSegments", () => {
+  // Disabled is switched off on purpose: a pause, not a fault.
+  it("counts the components by state, each in its tone", () => {
+    expect(
+      componentSegments([
+        comp("a"),
+        comp("b"),
+        comp("c", { status: "disabled" }),
+        comp("d", { status: "unhealthy" }),
+      ]).filter((s) => s.count > 0),
+    ).toEqual([
+      { tone: "success", label: "healthy", count: 2 },
+      { tone: "danger", label: "unhealthy", count: 1 },
+      { tone: "suspended", label: "disabled", count: 1 },
+    ]);
   });
 });

@@ -45,18 +45,18 @@ import { isBuildSkew, uiBuildInfo } from "@/lib/ui/build-info";
 
 export default function DashboardPage() {
   const { user } = useAuth();
-  const { stats } = useStats();
+  const { version, health } = useStats();
   // Until the user is known, render as an operator would see it: the widgets
   // hold skeletons, which is right for both.
   const adminPlane = !user || canUseAdminPlane(user.roles);
   // UI build-info is bundle-time static — three baked-in env lookups.
-  const skew = isBuildSkew(stats?.version?.commit ?? "", uiBuildInfo().commit);
+  const skew = isBuildSkew(version?.commit ?? "", uiBuildInfo().commit);
 
   // ── Health rollup ──────────────────────────────────────────────────
-  const components: ComponentHealth[] = stats?.health?.components ?? [];
+  const components: ComponentHealth[] = health?.components ?? [];
   const rollupKey =
-    stats?.health?.status !== undefined
-      ? componentStatusLabel(stats.health.status).toUpperCase()
+    health?.status !== undefined
+      ? componentStatusLabel(health.status).toUpperCase()
       : "UNKNOWN";
   const rollupMeta =
     rollupKey === "OK" || rollupKey === "HEALTHY"

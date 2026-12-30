@@ -1,18 +1,23 @@
 "use client";
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  queryOptions,
+  useQuery,
+} from "@tanstack/react-query";
 
 import { adminSystemClient } from "@/lib/connect/client";
 import { normalizeError } from "@/lib/connect/error";
 import type { HealthAll } from "@/lib/health";
 import { healthAllFromResponse } from "@/lib/platformHealth";
 
-// usePlatformHealth — admin/v1.SystemService.GetPlatformHealth: every role's
-// health, read by the admin role (ADR-0048). The caller decides when to
-// refresh; a failed read keeps the last answer on screen.
-export function usePlatformHealth() {
-  const query = useQuery({
-    queryKey: ["admin", "platform-health"],
+/** The one key every reader of the platform's health shares. */
+export const PLATFORM_HEALTH_QUERY_KEY = ["admin", "platform-health"] as const;
+
+/** admin/v1.SystemService.GetPlatformHealth: every role's health. */
+export function platformHealthQuery() {
+  return queryOptions({
+    queryKey: PLATFORM_HEALTH_QUERY_KEY,
     queryFn: async (): Promise<HealthAll> => {
       try {
         return healthAllFromResponse(
@@ -22,6 +27,15 @@ export function usePlatformHealth() {
         throw normalizeError(err);
       }
     },
+  });
+}
+
+// usePlatformHealth — every role's health, read by the admin role (ADR-0048).
+// The caller decides when to refresh; a failed read keeps the last answer on
+// screen.
+export function usePlatformHealth() {
+  const query = useQuery({
+    ...platformHealthQuery(),
     placeholderData: keepPreviousData,
   });
   return {

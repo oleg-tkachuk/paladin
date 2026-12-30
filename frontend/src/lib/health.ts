@@ -2,6 +2,9 @@
 // the admin role's GetPlatformHealth returns them (lib/platformHealth.ts),
 // and the database view built from them.
 
+import type { StatusSegment } from "@/components/ui/StatusBar";
+import { StatusTone } from "@/lib/ui/status";
+
 // A role is healthy, degraded or unhealthy; a component can also be disabled,
 // switched off, which is never probed and never counts toward a role.
 export type RoleStatus = "healthy" | "degraded" | "unhealthy";
@@ -308,9 +311,72 @@ export function needsAttention(cards: readonly Snapshot[]): Finding[] {
   );
 }
 
+/**
+ * Every role's standing as one: any unhealthy role makes the platform
+ * unhealthy, else any degraded one degraded; "unknown" when none reported.
+ * The same rule /readyz applies to a role's components.
+ */
+export function rollupOf(snaps: readonly Snapshot[]): RoleStatus | "unknown" {
+  if (snaps.length === 0) return "unknown";
+  if (snaps.some((s) => s.status === "unhealthy")) return "unhealthy";
+  if (snaps.some((s) => s.status === "degraded")) return "degraded";
+  return "healthy";
+}
+
+/** What each state is called. */
+export const HEALTH_LABEL: Record<ComponentStatus | "unknown", string> = {
+  healthy: "Healthy",
+  degraded: "Degraded",
+  unhealthy: "Unhealthy",
+  disabled: "Disabled",
+  unknown: "Unknown",
+};
+
+/** Each state's tone. Disabled is a pause an operator chose, not a fault. */
+export const HEALTH_TONE: Record<ComponentStatus | "unknown", StatusTone> = {
+  healthy: StatusTone.Success,
+  degraded: StatusTone.Warning,
+  unhealthy: StatusTone.Danger,
+  disabled: StatusTone.Suspended,
+  unknown: StatusTone.Unknown,
+};
+
+/** How a set of components splits by state, for a StatusBar. */
+export function componentSegments(
+  components: readonly Pick<Component, "status">[],
+): StatusSegment[] {
+  const counts = countByStatus(components);
+  return (Object.keys(counts) as ComponentStatus[]).map((s) => ({
+    tone: HEALTH_TONE[s],
+    label: HEALTH_LABEL[s].toLowerCase(),
+    count: counts[s],
+  }));
+}
+
+/** The platform's health in one line, counted as the health page counts it. */
+export interface HealthSummary {
+  rollup: RoleStatus | "unknown";
+  roles: number;
+  /** The components, each once: the database's under its own card. */
+  components: Component[];
+  /** The component most in need of an operator, or null. */
+  worst: Finding | null;
+}
+
+export function healthSummary(data: HealthAll): HealthSummary {
+  const { roles, database } = splitDatabase(data.roles);
+  const cards = database ? [database, ...roles] : roles;
+  return {
+    rollup: rollupOf(data.roles),
+    roles: data.roles.length,
+    components: cards.flatMap((c) => c.components),
+    worst: needsAttention(cards)[0] ?? null,
+  };
+}
+
 /** How many components are in each state. */
 export function countByStatus(
-  components: readonly Component[],
+  components: readonly Pick<Component, "status">[],
 ): Record<ComponentStatus, number> {
   const out: Record<ComponentStatus, number> = {
     healthy: 0,

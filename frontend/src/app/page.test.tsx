@@ -19,7 +19,7 @@ vi.mock("@/context/AuthContext", () => ({
   useAuth: () => ({ user: { subject: "someone", roles: h.roles } }),
 }));
 vi.mock("@/context/StatsContext", () => ({
-  useStats: () => ({ stats: h.stats }),
+  useStats: () => ({ version: h.stats?.version ?? null, health: null }),
 }));
 vi.mock("@/lib/ui/build-info", async (orig) => ({
   ...(await orig<typeof import("@/lib/ui/build-info")>()),
