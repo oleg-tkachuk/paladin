@@ -75,9 +75,12 @@ const budgetUnavailable = "capability subsystem disabled; tenant budget unavaila
 var errBudgetDisabled = errors.New(budgetUnavailable)
 
 // budgetDisabled is what an authorized caller is answered while the
-// capability subsystem is off.
+// capability subsystem is off. Its reason tells that choice from an outage,
+// which has the same code.
 func budgetDisabled() error {
-	return connect.NewError(connect.CodeUnavailable, budgetUnavailable).WithCause(errBudgetDisabled)
+	return rpcerr.WithReason(
+		connect.NewError(connect.CodeUnavailable, budgetUnavailable).WithCause(errBudgetDisabled),
+		commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED)
 }
 
 // NewTenantBudgetServer wires the handler. usage may be nil — the

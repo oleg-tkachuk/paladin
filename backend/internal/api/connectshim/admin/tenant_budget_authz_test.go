@@ -2,14 +2,17 @@ package admin
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 	"uuid"
 
 	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connectproto"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 	"go.uber.org/zap/zaptest/observer"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/genproto/googleapis/type/money"
 
 	"github.com/oleg-tkachuk/limes"
@@ -20,6 +23,7 @@ import (
 	"github.com/oleg-tkachuk/paladin/backend/internal/policy/cedar/cedartest"
 	"github.com/oleg-tkachuk/paladin/backend/policies"
 	pb "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/admin/v1"
+	commonv1 "github.com/oleg-tkachuk/paladin/sdk/go/gen/paladin/common/v1"
 )
 
 // errStoreDown is the store failing, answered Unavailable.
@@ -197,6 +201,22 @@ func TestTenantBudgetServer_TenantPolicyCanForbidTheRead(t *testing.T) {
 	}
 }
 
+// budgetErrorReason is the reason err carries on the wire, "" when none.
+func budgetErrorReason(err error) string {
+	var cerr *connect.Error
+	if !errors.As(err, &cerr) {
+		return ""
+	}
+	for _, d := range cerr.Details() {
+		if v, verr := connectproto.UnmarshalErrorDetail(d); verr == nil {
+			if info, ok := v.(*errdetails.ErrorInfo); ok {
+				return info.GetReason()
+			}
+		}
+	}
+	return ""
+}
+
 // A caller the gate refuses is answered before the subsystem's state: a
 // disabled subsystem is Unavailable only to a caller allowed the call.
 func TestTenantBudgetServer_RefusesBeforeSayingTheSubsystemIsOff(t *testing.T) {
@@ -206,8 +226,14 @@ func TestTenantBudgetServer_RefusesBeforeSayingTheSubsystemIsOff(t *testing.T) {
 	if err := budgetRPCs[opBudgetGet](tenantAdmin, srv, tenant); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("other tenant's admin: err = %v, want PermissionDenied", err)
 	}
-	if err := budgetRPCs[opBudgetGet](asPlatformAdmin(context.Background()), srv, tenant); connect.CodeOf(err) != connect.CodeUnavailable {
+	err := budgetRPCs[opBudgetGet](asPlatformAdmin(context.Background()), srv, tenant)
+	if connect.CodeOf(err) != connect.CodeUnavailable {
 		t.Errorf("platform admin: err = %v, want Unavailable", err)
+	}
+	// The reason tells the deployment's choice from an outage: a client offers
+	// to switch the feature on only for the first.
+	if got := budgetErrorReason(err); got != commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED.String() {
+		t.Errorf("platform admin: reason = %q, want FEATURE_DISABLED", got)
 	}
 }
 
