@@ -390,22 +390,6 @@ the same commit. Treat this file like a runtime invariant.
   them first.
 - **Blockers:** none.
 
-### A lifecycle expiration ignores locks and versioning
-
-- **Status:** Open.
-- **Reason:** the lifecycle worker's `expiration` action moves an AVAILABLE
-  object to the trash once it is old enough, through the same soft delete as
-  an unversioned `DeleteObject`. It does not check the object's versions'
-  locks, and in a bucket with versioning on it writes no delete marker, so
-  the expiry is not recorded in the object's history.
-- **Definition of Done:**
-  - An expiration skips an object whose current version is under an active
-    retention or a legal hold, and logs the skip.
-  - In a versioned bucket an expiration writes a delete marker, as
-    `DeleteObject` does there.
-  - Tests cover both.
-- **Blockers:** none.
-
 ### Share links: what the first cut leaves out
 
 - **Status:** Deferred.

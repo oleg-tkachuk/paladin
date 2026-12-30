@@ -9,7 +9,8 @@
 //  2. For each bucket, walk its bound collections and stream objects.
 //  3. For each object, evaluate every rule whose CEL `match` compiles;
 //     first matching `Expiration.after` whose age is exceeded triggers
-//     soft-delete via the state machine.
+//     soft-delete via the state machine, unless the object's current
+//     version is under an active retention or a legal hold.
 //
 // Idempotent: SoftDelete is a no-op on already-DELETED rows. Multiple
 // replicas can run concurrently — the SQL state guards serialize.
@@ -57,6 +58,9 @@ type LifecycleObjectRow struct {
 	// ResourceVersion is the row's version, which the replication worker
 	// compares on a re-read before it passes over the object.
 	ResourceVersion int64
+	// Locked says the object's current version was under an active retention
+	// or a legal hold when it was listed.
+	Locked bool
 }
 
 // BucketLifecycleSource lists buckets that carry non-empty lifecycle rules.
@@ -107,10 +111,11 @@ type LifecycleWorker struct {
 }
 
 // SoftDeleter is the state-machine seam. *statemachine.Transitioner
-// satisfies it: the soft delete records the delete marker, and onDeleted
-// runs on its transaction.
+// satisfies it: the soft delete records the delete marker, onDeleted runs on
+// its transaction, and an object under a lock is refused with
+// statemachine.ErrVersionLocked.
 type SoftDeleter interface {
-	SoftDeleteInTx(ctx context.Context, objectID uuid.UUID, expectedVersion int64, onDeleted func(ctx context.Context, tx pgx.Tx) error) error
+	SoftDeleteUnlockedInTx(ctx context.Context, objectID uuid.UUID, expectedVersion int64, onDeleted func(ctx context.Context, tx pgx.Tx) error) error
 }
 
 // objectDeleteSourceLifecycle is the source a lifecycle expiry's
@@ -228,6 +233,7 @@ func (w *LifecycleWorker) processBucket(ctx context.Context, b admindomain.Bucke
 			zap.String(logKeyBackend, b.BackendID),
 			zap.String(logKeyBucket, b.BucketName),
 		)
+		var locked int
 		err := w.Objects.IterateObjects(ctx, bind.TenantID, bind.Collection, func(row LifecycleObjectRow) error {
 			if row.State != string(statemachine.StateAvailable) {
 				return nil
@@ -246,12 +252,18 @@ func (w *LifecycleWorker) processBucket(ctx context.Context, b admindomain.Bucke
 				if !ok {
 					continue
 				}
-				err = w.SoftDeleter.SoftDeleteInTx(ctx, row.ObjectID, 0, func(ctx context.Context, tx pgx.Tx) error {
-					if w.Events == nil {
-						return nil
-					}
-					return w.Events.RecordTx(ctx, tx, bind.TenantID.String(), objectExpiredEvent(b, bind, row, e.id, w.Now()))
-				})
+				err = w.expireObject(ctx, b, bind, row, e.id)
+				if errors.Is(err, statemachine.ErrVersionLocked) {
+					// Every tick meets it again until the lock ends, so the
+					// line per object is a debug one and the collection's
+					// count below is the one an operator reads.
+					locked++
+					log.Debug("left a locked object unexpired",
+						zap.String(logKeyRule, e.id),
+						zap.String(logKeyObjectID, row.ObjectID.String()),
+						zap.String(logKeyKey, row.Key))
+					return nil
+				}
 				if err != nil {
 					log.Warn("failed to soft-delete object",
 						zap.String(logKeyObjectID, row.ObjectID.String()),
@@ -273,8 +285,27 @@ func (w *LifecycleWorker) processBucket(ctx context.Context, b admindomain.Bucke
 			log.Warn("failed to iterate objects", zap.Error(err))
 			keepFirst(&first, err)
 		}
+		if locked > 0 {
+			log.Info("left expired objects under a retention or a legal hold for a later tick",
+				zap.Int(logKeyLockedObjects, locked))
+		}
 	}
 	return first
+}
+
+// expireObject moves an object the rule expires to the trash and announces
+// it. An object listed as locked is statemachine.ErrVersionLocked with no
+// transaction opened; the delete checks again, for a lock set since.
+func (w *LifecycleWorker) expireObject(ctx context.Context, b admindomain.Bucket, bind CollectionBinding, row LifecycleObjectRow, rule string) error {
+	if row.Locked {
+		return statemachine.ErrVersionLocked
+	}
+	return w.SoftDeleter.SoftDeleteUnlockedInTx(ctx, row.ObjectID, 0, func(ctx context.Context, tx pgx.Tx) error {
+		if w.Events == nil {
+			return nil
+		}
+		return w.Events.RecordTx(ctx, tx, bind.TenantID.String(), objectExpiredEvent(b, bind, row, rule, w.Now()))
+	})
 }
 
 // Log keys of the per-object lines the lifecycle and replication workers
@@ -289,6 +320,9 @@ const (
 	logKeyObjectID   = "object_id"
 	logKeyKey        = "key"
 	logKeyRule       = "rule"
+	// logKeyLockedObjects counts the objects of a collection a tick left
+	// because they are locked.
+	logKeyLockedObjects = "locked_objects"
 )
 
 func (w *LifecycleWorker) log() *zap.Logger {

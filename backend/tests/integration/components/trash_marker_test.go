@@ -39,15 +39,10 @@ func (v versionedFixture) currentIsMarker(t *testing.T, objectID uuid.UUID) bool
 	return marker
 }
 
-// A lifecycle expiry moves the object to the trash as DeleteObject does: in
-// a versioned bucket it records the delete marker, current, and announces
-// paladin.object.deleted, on the delete's transaction.
-func TestALifecycleExpiryRecordsTheDeleteMarker(t *testing.T) {
-	t.Parallel()
-	v := seedVersionedFixture(t)
-	objectID := uploadThrough(t, v.ctx, v.h, v.f, []byte("old")).Object.ObjectID
-	mustExec(t, v.ctx, v.pool, `UPDATE objects SET committed_at = now() - $2::interval WHERE id = $1`,
-		objectID, (2 * expiryRuleAge).String())
+// setExpirationRule gives the fixture's bucket one rule expiring objects
+// older than expiryRuleAge.
+func (v versionedFixture) setExpirationRule(t *testing.T) {
+	t.Helper()
 	rules, err := json.Marshal([]admindomain.LifecycleRule{{
 		ID: "expire-old", Enabled: true, Expiration: &admindomain.LifecycleExpiration{After: expiryRuleAge},
 	}})
@@ -55,6 +50,24 @@ func TestALifecycleExpiryRecordsTheDeleteMarker(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustExec(t, v.ctx, v.pool, `UPDATE buckets SET lifecycle_rules = $2, provision_state = 'ready' WHERE name = $1`, v.f.bucket, rules)
+}
+
+// ageObject dates the object's commit past expiryRuleAge.
+func (v versionedFixture) ageObject(t *testing.T, objectID uuid.UUID) {
+	t.Helper()
+	mustExec(t, v.ctx, v.pool, `UPDATE objects SET committed_at = now() - $2::interval WHERE id = $1`,
+		objectID, (2 * expiryRuleAge).String())
+}
+
+// A lifecycle expiry moves the object to the trash as DeleteObject does: in
+// a versioned bucket it records the delete marker, current, and announces
+// paladin.object.deleted, on the delete's transaction.
+func TestALifecycleExpiryRecordsTheDeleteMarker(t *testing.T) {
+	t.Parallel()
+	v := seedVersionedFixture(t)
+	objectID := uploadThrough(t, v.ctx, v.h, v.f, []byte("old")).Object.ObjectID
+	v.ageObject(t, objectID)
+	v.setExpirationRule(t)
 
 	if err := v.lifecycleWorker().Tick(v.ctx); err != nil {
 		t.Fatalf("tick: %v", err)

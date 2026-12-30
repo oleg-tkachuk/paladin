@@ -170,6 +170,7 @@ func (it *LifecycleObjectIter) IterateObjects(ctx context.Context, tenantID uuid
 				CommittedAt:     timePtr(row.CommittedAt),
 				ExternalRef:     derefStr(row.ExternalRef),
 				ResourceVersion: row.ResourceVersion,
+				Locked:          row.Locked,
 			})
 			if err != nil {
 				return err

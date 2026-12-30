@@ -512,7 +512,9 @@ type Querier interface {
 	// newest-first. Pagination cursor: id (UUIDv7 → time-ordered).
 	// Lifecycle worker walks via repeated calls until empty page.
 	// Every column cel.ObjectVars projects, so a rule's match sees what a
-	// ListObjects filter sees.
+	// ListObjects filter sees. locked says the current version is under an active
+	// retention or a legal hold, its own or a later delete marker's (migration
+	// 165): an expiration leaves such an object.
 	IterateObjectsForLifecycle(ctx context.Context, tenantID pgtype.UUID, name string, column3 pgtype.UUID, limit int32) ([]IterateObjectsForLifecycleRow, error)
 	LatestStorageMigration(ctx context.Context, tenantID pgtype.UUID) (LatestStorageMigrationRow, error)
 	// One page of a tenant's tokens by id, after after_id when it is set.

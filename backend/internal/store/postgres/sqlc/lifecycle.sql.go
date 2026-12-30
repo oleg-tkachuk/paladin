@@ -42,7 +42,13 @@ func (q *Queries) GetBucketGateState(ctx context.Context, name string, name_2 st
 const iterateObjectsForLifecycle = `-- name: IterateObjectsForLifecycle :many
 SELECT o.id, o.path, o.state, o.content_type, o.size_bytes, o.external_ref,
        o.metadata, o.tags, o.created_at, o.updated_at, o.committed_at,
-       o.resource_version
+       o.resource_version,
+       EXISTS (SELECT 1 FROM object_versions v
+                 JOIN object_versions h ON h.object_id = v.object_id
+                      AND (h.id = v.id OR (h.is_delete_marker AND h.created_at > v.created_at))
+                 JOIN object_locks l ON l.version_id = h.id
+                WHERE v.id = o.current_version_id
+                  AND (l.legal_hold OR l.retain_until > now())) AS locked
 FROM objects o
 WHERE o.tenant_id = $1
   AND o.collection_id = (SELECT c.id FROM collections c
@@ -66,13 +72,16 @@ type IterateObjectsForLifecycleRow struct {
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
 	CommittedAt     pgtype.Timestamptz `json:"committed_at"`
 	ResourceVersion int64              `json:"resource_version"`
+	Locked          bool               `json:"locked"`
 }
 
 // Streams a window of AVAILABLE-only objects under (tenant, collection)
 // newest-first. Pagination cursor: id (UUIDv7 → time-ordered).
 // Lifecycle worker walks via repeated calls until empty page.
 // Every column cel.ObjectVars projects, so a rule's match sees what a
-// ListObjects filter sees.
+// ListObjects filter sees. locked says the current version is under an active
+// retention or a legal hold, its own or a later delete marker's (migration
+// 165): an expiration leaves such an object.
 func (q *Queries) IterateObjectsForLifecycle(ctx context.Context, tenantID pgtype.UUID, name string, column3 pgtype.UUID, limit int32) ([]IterateObjectsForLifecycleRow, error) {
 	rows, err := q.db.Query(ctx, iterateObjectsForLifecycle,
 		tenantID,
@@ -100,6 +109,7 @@ func (q *Queries) IterateObjectsForLifecycle(ctx context.Context, tenantID pgtyp
 			&i.UpdatedAt,
 			&i.CommittedAt,
 			&i.ResourceVersion,
+			&i.Locked,
 		); err != nil {
 			return nil, err
 		}

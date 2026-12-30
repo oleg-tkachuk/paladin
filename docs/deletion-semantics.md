@@ -136,7 +136,9 @@ Nothing empties the object trash by default. With
 the worker's `LifecycleHardDeleter` removes objects trashed longer than that:
 the row first, recorded as a purge debt, then the bytes, with
 `paladin.object.purged` once they are gone. Bucket lifecycle rules only move
-expired objects to the trash; they never delete permanently.
+expired objects to the trash; they never delete permanently. An expiration
+leaves an object whose current version is under an active retention or a legal
+hold until the lock ends.
 
 `resource_version` is **required on every delete**, including the permanent
 one. This is not ceremony: `expected_version=0` disables the check in SQL, so
