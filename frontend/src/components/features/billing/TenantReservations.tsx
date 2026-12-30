@@ -50,9 +50,7 @@ export function TenantReservations({
   if (query.isSuccess && holds.length === 0) {
     return (
       <Card className="flex-row flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
-        <CardTitle className="text-sm font-medium" icon={LockClosedIcon}>
-          Open holds
-        </CardTitle>
+        <span className="text-sm font-medium">Open holds</span>
         <p className={T.helper}>
           No holds: no request in flight has set a cost aside.
         </p>

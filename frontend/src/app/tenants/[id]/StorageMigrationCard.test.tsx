@@ -126,6 +126,9 @@ describe("StorageMigrationCard", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: /migrate to dedicated/i }),
     );
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+      /their number could not be read/,
+    );
     await confirmStart();
     expect(
       await within(screen.getByRole("alertdialog")).findByText(

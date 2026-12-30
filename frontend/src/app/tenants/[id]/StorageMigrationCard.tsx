@@ -271,9 +271,11 @@ export function StorageMigrationCard({
             <dd>A new bucket of its own, on the same backend</dd>
             <dt className="text-muted-foreground">Objects</dt>
             <dd>
-              {objects === undefined
-                ? "All it has; their number is not known here"
-                : formatCount(objects)}
+              {objects !== undefined
+                ? formatCount(objects)
+                : quota.isError
+                  ? "All it has; their number could not be read"
+                  : "All it has; nothing counts them without a quota"}
             </dd>
             <dt className="text-muted-foreground">Old copies</dt>
             <dd>
