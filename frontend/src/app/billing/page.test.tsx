@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
 import { render, screen, waitFor, within } from "@/test/utils";
 
 const h = vi.hoisted(() => ({
@@ -151,6 +152,47 @@ describe("BillingPage", () => {
       expect(
         await screen.findByText("No tenant spent anything in this period."),
       ).toBeInTheDocument();
+    });
+
+    // Both dates start empty in the address, which crashed the page.
+    it("draws a custom period with no dates, and reads nothing", async () => {
+      urlRouter.reset("/billing", "period=custom");
+      render(<BillingPage />);
+      expect(await screen.findByText("Choose both dates.")).toBeInTheDocument();
+      expect(screen.getByRole("group", { name: "Spend" })).toHaveTextContent(
+        "choose a period",
+      );
+      expect(h.spend).not.toHaveBeenCalled();
+    });
+
+    it("starts a custom period from the dates just shown", async () => {
+      urlRouter.reset("/billing", "period=7d");
+      render(<BillingPage />);
+      await screen.findByRole("link", { name: "Globex" });
+      await userEvent.click(screen.getByRole("button", { name: "Custom" }));
+      const params = new URLSearchParams(urlRouter.search);
+      expect(params.get("from")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(params.get("to")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(
+        await screen.findByRole("link", { name: "Globex" }),
+      ).toBeInTheDocument();
+    });
+
+    it("says in the tiles that the spend could not be read", async () => {
+      h.spend.mockRejectedValue(new Error("unavailable"));
+      render(<BillingPage />);
+      await screen.findByText(/Tenants by spend could not be loaded/);
+      expect(screen.getByRole("group", { name: "Spend" })).toHaveTextContent(
+        "could not be read",
+      );
+    });
+
+    it("does not call a cut list every tenant's spend", async () => {
+      h.spend.mockResolvedValue({ ...spendRows, truncated: true });
+      render(<BillingPage />);
+      const spend = await screen.findByRole("group", { name: "Spend" });
+      expect(spend).toHaveTextContent("of the tenants that spent most");
+      expect(spend).not.toHaveTextContent("every tenant");
     });
 
     it("takes an old ?tenant= link to that tenant's tab", async () => {

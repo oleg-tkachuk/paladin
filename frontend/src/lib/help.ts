@@ -48,6 +48,12 @@ export const HELP = {
     doc: "adr/0010-capability-as-establishing-credential.md",
     docLabel: "ADR-0010",
   },
+  charge: {
+    term: "Charge",
+    text: "What one use of a capability cost, at the price set for its operation. It counts against the capability's budget and its tenant's. A platform with no currency of its own counts in units, a number with no money behind it.",
+    doc: "runbooks/capability-charges-refused.md",
+    docLabel: "how a charge is refused",
+  },
   tenantTrash: {
     term: "Tenant trash",
     text: "A deleted tenant waits here and can be restored until it is purged. Its retention only marks it past retention; nothing purges a tenant on its own.",

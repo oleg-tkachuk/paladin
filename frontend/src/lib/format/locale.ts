@@ -84,6 +84,16 @@ export function formatDate(d: Date): string {
   return dates.date.format(d);
 }
 
+const UTC_DATE = new Intl.DateTimeFormat(DISPLAY_LOCALE, {
+  dateStyle: "medium",
+  timeZone: "UTC",
+});
+
+/** A UTC calendar day, whatever zone the user reads times in: 1 Oct 2026. */
+export function formatUtcDate(d: Date): string {
+  return UTC_DATE.format(d);
+}
+
 /** A time of day, to the second: 16:18:33. */
 export function formatTime(d: Date): string {
   return dates.time.format(d);

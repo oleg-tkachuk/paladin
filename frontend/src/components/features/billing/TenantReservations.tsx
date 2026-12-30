@@ -53,11 +53,7 @@ export function TenantReservations({
   return (
     <Card>
       <CardHeader>
-        <CardTitle
-          level={3}
-          className="text-base font-medium"
-          icon={LockClosedIcon}
-        >
+        <CardTitle className="text-base font-medium" icon={LockClosedIcon}>
           Open holds
         </CardTitle>
         <p className={T.helper}>

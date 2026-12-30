@@ -47,7 +47,6 @@ export function RankedSpendCard({
     <Card className="flex flex-col">
       <CardHeader>
         <CardTitle
-          level={3}
           className={T.cardTitleProse}
           icon={TableCellsIcon}
           tone={IconTone.Neutral}

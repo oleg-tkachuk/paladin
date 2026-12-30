@@ -1,6 +1,6 @@
 // Billing reads, as the console asks for them: one key per question, so a
 // list and the page that drills into it share what they already read.
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, skipToken } from "@tanstack/react-query";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 
 import { billingClient } from "@/lib/connect/client";
@@ -20,54 +20,65 @@ function millis(t: Timestamp): number {
   return Number(t.seconds) * 1000 + Math.floor(t.nanos / 1_000_000);
 }
 
+/** A period's part of a query key; nulls while none is chosen. */
+function periodKey(period: BillingPeriod | null) {
+  return period
+    ? ([millis(period.periodStart), millis(period.periodEnd)] as const)
+    : ([null, null] as const);
+}
+
 /**
  * Every tenant that spent over the period, the most first — the platform
- * admin's view; anyone else is refused.
+ * admin's view; anyone else is refused. Without a period (a custom one whose
+ * dates are not chosen yet) nothing is read.
  */
-export function tenantSpendQuery(period: BillingPeriod) {
+export function tenantSpendQuery(period: BillingPeriod | null) {
   return queryOptions({
     queryKey: [
       ...BILLING_QUERY_KEY,
       "tenant-spend",
-      millis(period.periodStart),
-      millis(period.periodEnd),
+      ...periodKey(period),
     ] as const,
-    queryFn: async ({ signal }) => {
-      try {
-        return await billingClient.listTenantSpend(period, { signal });
-      } catch (err) {
-        throw normalizeError(err);
-      }
-    },
+    queryFn: period
+      ? async ({ signal }) => {
+          try {
+            return await billingClient.listTenantSpend(period, { signal });
+          } catch (err) {
+            throw normalizeError(err);
+          }
+        }
+      : skipToken,
   });
 }
 
 /**
  * What every tenant was charged over the period, a bucket at a time — the
- * platform admin's view; anyone else is refused.
+ * platform admin's view; anyone else is refused. Without a period nothing is
+ * read.
  */
 export function platformSeriesQuery(
-  period: BillingPeriod,
+  period: BillingPeriod | null,
   granularity: string,
 ) {
   return queryOptions({
     queryKey: [
       ...BILLING_QUERY_KEY,
       "platform-series",
-      millis(period.periodStart),
-      millis(period.periodEnd),
+      ...periodKey(period),
       granularity,
     ] as const,
-    queryFn: async ({ signal }) => {
-      try {
-        return await billingClient.getPlatformTimeSeries(
-          { ...period, granularity },
-          { signal },
-        );
-      } catch (err) {
-        throw normalizeError(err);
-      }
-    },
+    queryFn: period
+      ? async ({ signal }) => {
+          try {
+            return await billingClient.getPlatformTimeSeries(
+              { ...period, granularity },
+              { signal },
+            );
+          } catch (err) {
+            throw normalizeError(err);
+          }
+        }
+      : skipToken,
   });
 }
 

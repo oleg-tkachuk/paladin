@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bucketStart, fillSeries, niceMax } from "./spendSeries";
+import { axisDigits, bucketStart, fillSeries, niceMax } from "./spendSeries";
 
 const utc = (iso: string) => new Date(iso);
 
@@ -70,5 +70,17 @@ describe("niceMax", () => {
     [1000, 1000],
   ])("rounds %s up to %s", (max, want) => {
     expect(niceMax(max)).toBeCloseTo(want);
+  });
+});
+
+describe("axisDigits", () => {
+  it.each([
+    [0.5, 2],
+    [0.25, 2],
+    [0.025, 3],
+    [0.0001, 4],
+    [100, 2],
+  ])("a step of %d takes %d decimals", (step, want) => {
+    expect(axisDigits(step)).toBe(want);
   });
 });

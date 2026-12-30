@@ -3,9 +3,11 @@
 // the headline figures and the table's shares agree.
 import type { TenantSpend } from "@/gen/paladin/admin/v1/billing_service_pb";
 import type { Money } from "@/gen/google/type/money_pb";
+import { csvExport, type CsvColumn, type CsvExport } from "@/lib/table/csv";
 import {
   moneyFromNanos,
   moneyPercent,
+  moneyToDecimal,
   moneyToNanos,
   unitOf,
 } from "@/lib/format/money";
@@ -54,4 +56,30 @@ export function spendShare(
 ): number | null {
   if (unitOf(t.spent) !== unitOf(totals.total)) return null;
   return moneyPercent(t.spent, totals.total);
+}
+
+/** The list's name, in the export's file name. */
+const SPEND_LIST_NAME = "tenant-spend";
+
+// Amounts are plain decimals beside their unit, so a spreadsheet adds them.
+const SPEND_COLUMNS: readonly CsvColumn<TenantSpend>[] = [
+  { header: "Tenant", text: (t) => t.displayName || t.slug || t.tenantId },
+  { header: "Slug", text: (t) => t.slug },
+  { header: "Tenant ID", text: (t) => t.tenantId },
+  { header: "Spend", text: (t) => moneyToDecimal(t.spent) },
+  { header: "Refunded", text: (t) => moneyToDecimal(t.refunded) },
+  { header: "Unit", text: (t) => unitOf(t.spent) },
+  { header: "Charges", text: (t) => String(t.chargeCount) },
+];
+
+/** The listed tenants' spend as CSV; marked partial when the server cut it. */
+export function spendCsv(
+  tenants: readonly TenantSpend[],
+  truncated: boolean,
+): CsvExport {
+  const csv = csvExport(SPEND_LIST_NAME, SPEND_COLUMNS, tenants);
+  return {
+    ...csv,
+    build: async (signal) => ({ ...(await csv.build(signal)), truncated }),
+  };
 }
