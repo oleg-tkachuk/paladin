@@ -62,7 +62,10 @@ var (
 
 // QuotaServiceClient is a client for the paladin.admin.v1.QuotaService service.
 type QuotaServiceClient interface {
-	// GetQuota returns the tenant's limits and its current usage counters.
+	// GetQuota returns the limits and the current usage counters. A tenant that
+	// never had a quota set is answered with no caps, no usage and
+	// resource_version "0", which SetQuota takes to create it; NotFound is a
+	// tenant that is not there, or a bucket without a quota.
 	GetQuota(context.Context, *v1.GetQuotaRequest) (*v1.Quota, error)
 	// SetQuota replaces the tenant's limits. Lowering a limit below current usage
 	// is allowed — it blocks further growth rather than deleting anything.
@@ -82,7 +85,10 @@ func NewQuotaServiceClient(client *connect.Client) QuotaServiceClient {
 
 // QuotaServiceHandler is an implementation of the paladin.admin.v1.QuotaService service.
 type QuotaServiceHandler interface {
-	// GetQuota returns the tenant's limits and its current usage counters.
+	// GetQuota returns the limits and the current usage counters. A tenant that
+	// never had a quota set is answered with no caps, no usage and
+	// resource_version "0", which SetQuota takes to create it; NotFound is a
+	// tenant that is not there, or a bucket without a quota.
 	GetQuota(context.Context, *v1.GetQuotaRequest) (*v1.Quota, error)
 	// SetQuota replaces the tenant's limits. Lowering a limit below current usage
 	// is allowed — it blocks further growth rather than deleting anything.

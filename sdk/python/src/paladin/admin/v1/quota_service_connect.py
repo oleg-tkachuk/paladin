@@ -47,7 +47,10 @@ class QuotaService(Protocol):
     """
     async def get_quota(self, request: GetQuotaRequest, ctx: RequestContext[GetQuotaRequest, Quota], /) -> Quota:
         """
-        GetQuota returns the tenant's limits and its current usage counters.
+        GetQuota returns the limits and the current usage counters. A tenant that
+        never had a quota set is answered with no caps, no usage and
+        resource_version "0", which SetQuota takes to create it; NotFound is a
+        tenant that is not there, or a bucket without a quota.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -175,7 +178,10 @@ class QuotaServiceClient(ConnectClient):
         use_get: bool = False,
     ) -> Quota:
         """
-        GetQuota returns the tenant's limits and its current usage counters.
+        GetQuota returns the limits and the current usage counters. A tenant that
+        never had a quota set is answered with no caps, no usage and
+        resource_version "0", which SetQuota takes to create it; NotFound is a
+        tenant that is not there, or a bucket without a quota.
         """
         return await self.execute_unary(
             request=request,
@@ -249,7 +255,10 @@ class QuotaServiceSync(Protocol):
     """
     def get_quota(self, request: GetQuotaRequest, ctx: RequestContext[GetQuotaRequest, Quota], /) -> Quota:
         """
-        GetQuota returns the tenant's limits and its current usage counters.
+        GetQuota returns the limits and the current usage counters. A tenant that
+        never had a quota set is answered with no caps, no usage and
+        resource_version "0", which SetQuota takes to create it; NotFound is a
+        tenant that is not there, or a bucket without a quota.
         """
         raise ConnectError(Code.UNIMPLEMENTED, 'Not implemented')
 
@@ -371,7 +380,10 @@ class QuotaServiceClientSync(ConnectClientSync):
         use_get: bool = False,
     ) -> Quota:
         """
-        GetQuota returns the tenant's limits and its current usage counters.
+        GetQuota returns the limits and the current usage counters. A tenant that
+        never had a quota set is answered with no caps, no usage and
+        resource_version "0", which SetQuota takes to create it; NotFound is a
+        tenant that is not there, or a bucket without a quota.
         """
         return self.execute_unary(
             request=request,
