@@ -72,4 +72,24 @@ test.describe("Phone-width layout", () => {
     await expect(firstCell).toHaveAttribute("data-label", /User/);
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   });
+
+  // The table scrolls inside its own box, so the document's width does not
+  // show it: a long resource name put every value past the card's edge.
+  test("the audit log's cards fit the screen", async ({
+    page,
+    makeTenant,
+    makeCollection,
+    makeBucket,
+  }) => {
+    await loginAsAdmin(page);
+    const tenant = await makeTenant();
+    const bucket = await makeBucket({ ownerTenantId: tenant.tenantId });
+    await makeCollection({ tenantId: tenant.tenantId, bucket });
+    await gotoSettled(page, "/audit");
+    const box = page.locator('[data-slot="table-container"]').first();
+    await expect(box.locator("tbody td[data-label]").first()).toBeVisible();
+    expect(
+      await box.evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeLessThanOrEqual(0);
+  });
 });

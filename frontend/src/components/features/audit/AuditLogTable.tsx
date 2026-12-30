@@ -180,13 +180,12 @@ export function AuditLogTable({
               </TableCell>
               {/* The one column that gives: it takes what the others leave and
                   truncates there, so no width overflows the card. */}
-              {/* On a phone's card the row has room again, so it shows there
-                  in full width rather than as the column that gives. */}
+              {/* On a phone's card it is cut at the card's width, as every
+                  value there is (STACKED_CLASS). */}
               <TableCell
                 className={cn(
                   "hidden w-full max-w-0 @2xl:table-cell",
                   SHOWN_IN_CARD,
-                  "@max-md:max-w-none",
                 )}
               >
                 {e.resourceName ? (

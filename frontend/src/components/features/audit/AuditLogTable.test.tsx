@@ -84,6 +84,15 @@ describe("AuditLogTable", () => {
     );
   });
 
+  // A cell let past its card stretched the table to its longest name, and
+  // every right-aligned value went off the phone's screen.
+  it("never lets a long resource name widen a phone's card", () => {
+    table();
+    const cell = screen.getByTitle(RESOURCE).closest("td")!;
+    expect(cell.className).not.toMatch(/max-w-none/);
+    expect(screen.getByTitle(RESOURCE)).toHaveClass("truncate");
+  });
+
   // The tenant takes most of a resource's width and the actor already says
   // it; the full name is the tooltip.
   it("shows a resource without its tenant, the full name on hover", () => {
