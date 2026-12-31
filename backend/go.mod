@@ -32,7 +32,7 @@ require (
 	github.com/knadh/koanf/providers/env/v2 v2.0.2
 	github.com/knadh/koanf/providers/file v1.2.1
 	github.com/knadh/koanf/v2 v2.4.1
-	github.com/lestrrat-go/jwx/v4 v4.9.0
+	github.com/lestrrat-go/jwx/v4 v4.9.1
 	github.com/moby/moby/client v0.6.4
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/nats-io/jwt/v2 v2.9.1
@@ -43,7 +43,7 @@ require (
 	// limes is the capability primitive the auth planes run on.
 	github.com/oleg-tkachuk/limes v1.0.0-rc.90
 	github.com/oleg-tkachuk/limes/biscuit v0.2.4
-	github.com/oleg-tkachuk/limes/exchange v0.31.1
+	github.com/oleg-tkachuk/limes/exchange v0.31.2
 	github.com/oleg-tkachuk/limes/otelmetric v0.23.4
 	github.com/oleg-tkachuk/limes/pgstore v0.88.1
 	github.com/oleg-tkachuk/paladin/sdk/go v0.176.0

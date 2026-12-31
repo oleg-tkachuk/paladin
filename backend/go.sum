@@ -294,8 +294,8 @@ github.com/lestrrat-go/httpcc v1.0.2 h1:1J20DLLFhBEU9Gf3E30LPY/TKn/cOTzDDxhX+Qfv
 github.com/lestrrat-go/httpcc v1.0.2/go.mod h1:qiltp3Mt56+55GPVCbTdM9MlqhvzyuL6W/NMDA8vA5E=
 github.com/lestrrat-go/httprc/v3 v3.0.7 h1:1NdHGWhAzibo5HH55HDcR/+AyddIFac6c4POzMc3vS4=
 github.com/lestrrat-go/httprc/v3 v3.0.7/go.mod h1:5NmXvlVmq1eDUQjwVjkjCxFHAFig5LuC2Aa2dL/yyEk=
-github.com/lestrrat-go/jwx/v4 v4.9.0 h1:HXOlSlDJ3prcsU+U0+MPGJgf5yFQGtYEDLykO+cx7u8=
-github.com/lestrrat-go/jwx/v4 v4.9.0/go.mod h1:j74VQa7UdgCCDuAMHJVkyopMyxxb/XzcXsg1Z/FkpNw=
+github.com/lestrrat-go/jwx/v4 v4.9.1 h1:ZnnyjjYbmm/TLoSE44tqFWQwZlePj9UTogBmXYRf9go=
+github.com/lestrrat-go/jwx/v4 v4.9.1/go.mod h1:j74VQa7UdgCCDuAMHJVkyopMyxxb/XzcXsg1Z/FkpNw=
 github.com/lestrrat-go/option/v2 v2.0.0 h1:XxrcaJESE1fokHy3FpaQ/cXW8ZsIdWcdFzzLOcID3Ss=
 github.com/lestrrat-go/option/v2 v2.0.0/go.mod h1:oSySsmzMoR0iRzCDCaUfsCzxQHUEuhOViQObyy7S6Vg=
 github.com/lestrrat-go/option/v3 v3.0.0-alpha1 h1:dvdzLwm/Ba5CJUF3jQP7w/iNYSLfy7yyh9XXNa1WjxI=
@@ -374,8 +374,8 @@ github.com/oleg-tkachuk/limes v1.0.0-rc.90 h1:hbVWlQGhElkld5kQRxBrhGOZxLM+jPyCfD
 github.com/oleg-tkachuk/limes v1.0.0-rc.90/go.mod h1:8F+mU6M2fJTgpOnzONJqqp0rafvz438Hzq1XOljuIrQ=
 github.com/oleg-tkachuk/limes/biscuit v0.2.4 h1:NW5Sdt9WSwn14zy0GMxQPrgUTBelEGnRGM/CYLBjfQM=
 github.com/oleg-tkachuk/limes/biscuit v0.2.4/go.mod h1:CgSW9T1HQ63Rjc/y7wm+Y3EZPC5W/CJhbINDP0PwgBU=
-github.com/oleg-tkachuk/limes/exchange v0.31.1 h1:iocKVQ1Mo2y/zEHgvSa4HDi6avJU7M+1Pn1YeQubbuA=
-github.com/oleg-tkachuk/limes/exchange v0.31.1/go.mod h1:U40rgPvT6PBQC9uGm93q8dNP16SPNzzqDFA92/Ibgws=
+github.com/oleg-tkachuk/limes/exchange v0.31.2 h1:CPVKeoK8iP8nTkIPA+YIpzt2DSstnACKcci6wzMxOhs=
+github.com/oleg-tkachuk/limes/exchange v0.31.2/go.mod h1:66iZzzxhD/siZuAEisTo7I2k+5yery42fG9FLKfYvsI=
 github.com/oleg-tkachuk/limes/otelmetric v0.23.4 h1:tdNiR1h1OrgVGPkWZZ0Fue746g9mf6KNMlhvBEonLE8=
 github.com/oleg-tkachuk/limes/otelmetric v0.23.4/go.mod h1:98cRDfoYwZS9fjyebUKN5bY4UEcWfKa+BtVKJeyUrok=
 github.com/oleg-tkachuk/limes/pgstore v0.88.1 h1:uhcubYLygBadmQYceC5Oq6NZDWKsHy1R8elTGbbqDZ4=
