@@ -27,7 +27,7 @@ configured. routes:[] fails Traefik CRD validation; we skip emission
 when traefik.hosts is empty — the right behaviour when an operator
 hasn't picked an env overlay yet.
 
-When traefik.backendTLS.enabled, each backend is dialled over HTTPS via
+When the planes terminate TLS (chart.backendTLS), each backend is dialled over HTTPS via
 the ServersTransport in serverstransport.yaml — the planes terminate
 TLS at the pod (config.api.server.{data,iam}.tls), so plain-HTTP from
 Traefik would get a 400 before the auth chain.
@@ -40,7 +40,7 @@ Traefik would get a 400 before the auth chain.
 {{- $iamEnabled := (index .Values.deployments "iam").enabled -}}
 {{- $adminEnabled := (index .Values.deployments "admin").enabled -}}
 {{- $planes := .Values.traefik.planes -}}
-{{- $bt := .Values.traefik.backendTLS -}}
+{{- $backendTLS := include "chart.backendTLS" . -}}
 {{- $adminHosts := $planes.admin.hosts -}}
 {{- $stName := printf "%s-backend-tls" (include "chart.fullname" .) -}}
 apiVersion: traefik.io/v1alpha1
@@ -67,7 +67,7 @@ spec:
         - kind: Service
           name: {{ $iamFullname }}
           port: {{ $planes.iam.port }}
-          {{- if $bt.enabled }}
+          {{- if $backendTLS }}
           scheme: https
           serversTransport: {{ $stName }}
           {{- end }}
@@ -90,7 +90,7 @@ spec:
         - kind: Service
           name: {{ $iamFullname }}
           port: {{ $planes.iam.port }}
-          {{- if $bt.enabled }}
+          {{- if $backendTLS }}
           scheme: https
           serversTransport: {{ $stName }}
           {{- end }}
@@ -112,7 +112,7 @@ spec:
         - kind: Service
           name: {{ $adminFullname }}
           port: {{ $planes.admin.port }}
-          {{- if $bt.enabled }}
+          {{- if $backendTLS }}
           scheme: https
           serversTransport: {{ $stName }}
           {{- end }}
@@ -134,7 +134,7 @@ spec:
         - kind: Service
           name: {{ $apiFullname }}
           port: {{ $planes.data.port }}
-          {{- if $bt.enabled }}
+          {{- if $backendTLS }}
           scheme: https
           serversTransport: {{ $stName }}
           {{- end }}
@@ -160,7 +160,7 @@ spec:
         - kind: Service
           name: {{ $adminFullname }}
           port: {{ $planes.admin.port }}
-          {{- if $bt.enabled }}
+          {{- if $backendTLS }}
           scheme: https
           serversTransport: {{ $stName }}
           {{- end }}

@@ -43,12 +43,19 @@
 {{- end }}
 {{- $names := fromJsonArray (include "chart.roleSecretNames" (dict "ctx" $ "role" $role)) }}
 {{- if $names }}
-{{- $name := printf "%s-secret-reader-%s" (include "chart.fullname" $) $role }}
+{{- /* Only the Jobs' grants are hooks. The names differ because Helm refuses
+       to adopt a hook's object as an ordinary one. */}}
+{{- $isJob := hasKey $.Values.jobs $role }}
+{{- $name := printf "%s-%s-secret-reader" (include "chart.fullname" $) $role }}
+{{- if $isJob }}
+{{- $name = printf "%s-secret-reader-%s" (include "chart.fullname" $) $role }}
+{{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: {{ $kind }}
 metadata:
   name: {{ $name }}
+  {{- if $isJob }}
   annotations:
     # Pre-install hook with weight -5 — must land after the Job-side
     # SAs (weight -10) but before the migrate (0) / bootstrap (10)
@@ -59,6 +66,11 @@ metadata:
     "helm.sh/hook-weight": "-5"
     "helm.sh/hook-delete-policy": before-hook-creation
     "argocd.argoproj.io/sync-wave": "-5"
+  {{- else }}
+  # Before the Deployments (0): a pod that starts first gets a 403 and exits.
+  annotations:
+    "argocd.argoproj.io/sync-wave": "-5"
+  {{- end }}
   labels:
     {{- include "chart.roleLabels" (dict "ctx" $ "role" $role) | nindent 4 }}
 rules:
@@ -72,9 +84,11 @@ kind: {{ $bindingKind }}
 metadata:
   name: {{ $name }}
   annotations:
+    {{- if $isJob }}
     "helm.sh/hook": pre-install,pre-upgrade
     "helm.sh/hook-weight": "-5"
     "helm.sh/hook-delete-policy": before-hook-creation
+    {{- end }}
     "argocd.argoproj.io/sync-wave": "-5"
   labels:
     {{- include "chart.roleLabels" (dict "ctx" $ "role" $role) | nindent 4 }}

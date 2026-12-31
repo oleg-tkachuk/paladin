@@ -59,7 +59,7 @@ fi
 NAMESPACE="${NAMESPACE:-paladin}"
 ADMIN_SUBJECT="${ADMIN_SUBJECT:-admin}"
 # The release's config, and the Deployment whose image the bridge runs.
-readonly CONFIG_MAP=paladin-core-config
+readonly CONFIG_MAP=paladin-core-serving-config
 readonly CONFIG_KEY=config.yaml
 readonly MCP_DEPLOYMENT=paladin-core-mcp
 # The planes' Services and ports, and the local ports they are forwarded to.

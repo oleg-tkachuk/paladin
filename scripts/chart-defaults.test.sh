@@ -45,7 +45,7 @@ render() {
 
 # config <name> <yq path> — a value from the rendered application config.
 config() {
-    yq -r 'select(.kind == "ConfigMap" and .metadata.name == "'"$RELEASE"'-config") | .data["config.yaml"]' \
+    yq -r 'select(.kind == "ConfigMap" and .metadata.name == "'"$RELEASE"'-serving-config") | .data["config.yaml"]' \
         "$scratch/$1.yaml" | yq -r "$2"
 }
 
@@ -166,7 +166,7 @@ check "capability key: a previous key is mounted beside it" \
 
 # role_names <name> <role> — the Secrets that role's Role names, comma-joined.
 role_names() {
-    yq -r 'select((.kind == "Role" or .kind == "ClusterRole") and .metadata.name == "'"$RELEASE-secret-reader-$2"'") | .rules[0].resourceNames | join(",")' \
+    yq -r 'select((.kind == "Role" or .kind == "ClusterRole") and (.metadata.name == "'"$RELEASE-$2-secret-reader"'" or .metadata.name == "'"$RELEASE-secret-reader-$2"'")) | .rules[0].resourceNames | join(",")' \
         "$scratch/$1.yaml"
 }
 
@@ -600,6 +600,46 @@ cases=$((cases + 1))
 role_names reaper dispatcher | tr ',' '\n' | grep -qx pg-reaper || bad "reaper: the dispatcher cannot read pg-reaper"
 cases=$((cases + 1))
 role_names reaper api | tr ',' '\n' | grep -qx pg-reaper && bad "reaper: the api role may read pg-reaper"
+
+# ─── what a rollback restores ───────────────────────────────────────────────
+
+# Helm neither rolls a hook's object back nor tracks it, so only the Jobs,
+# which are hooks themselves, may depend on one.
+# hooks <kinds, as a yq condition> — the names of the hook objects of a kind.
+hooks() {
+    yq ea -r '[select('"$1"') | select(.metadata.annotations["helm.sh/hook"]) | .metadata.name] | sort | join(",")' \
+        "$scratch/defaults.yaml"
+}
+config_mount() { yq -r 'select(.kind == "'"$1"'") | .spec.template.spec.volumes[] | select(.name == "config") | .configMap.name' "$scratch/defaults.yaml" | grep -vx -e '---' | sort -u; }
+check "hooks: only the Jobs' ConfigMap" "$(hooks '.kind == "ConfigMap"')" "$RELEASE-config"
+check "hooks: only the Jobs' Roles" "$(hooks '.kind == "Role"')" "$RELEASE-secret-reader-bootstrap,$RELEASE-secret-reader-migrate"
+check "hooks: only the Jobs' RoleBindings" "$(hooks '.kind == "RoleBinding"')" "$RELEASE-secret-reader-bootstrap,$RELEASE-secret-reader-migrate"
+check "config: the serving pods mount the tracked copy" "$(config_mount Deployment)" "$RELEASE-serving-config"
+check "config: the Jobs mount the hook copy" "$(config_mount Job)" "$RELEASE-config"
+
+# ─── defaults that agree with each other ─────────────────────────────────────
+
+check "mcp: readiness asks readiness" \
+    "$(deployment defaults mcp '.spec.template.spec.containers[0].readinessProbe.httpGet.path')" "/readyz"
+
+# transports <name> — how many IngressRoute rules dial over https.
+transports() {
+    yq ea -r '[select(.kind == "IngressRoute") | .spec.routes[] | select(.services[0].scheme == "https")] | length' "$scratch/$1.yaml"
+}
+check "traefik: plain HTTP to plain HTTP planes" "$(transports traefik)" "0"
+render traefik-tls --set traefik.enabled=true --set 'traefik.hosts={api.example.com}' \
+    --set internalTLS.enabled=true --set internalTLS.existingSecret=mtls
+check "traefik: https to TLS planes" "$(transports traefik-tls)" "4"
+render traefik-tls-own --set traefik.enabled=true --set 'traefik.hosts={api.example.com}' \
+    --set traefik.backendTLS.enabled=true
+check "traefik: backendTLS.enabled wins when set" "$(transports traefik-tls-own)" "4"
+
+render named --set fullnameOverride=other
+check "ops_url: the worker's Service, whatever the release is called" \
+    "$(yq -r 'select(.kind == "ConfigMap" and .metadata.name == "other-serving-config") | .data["config.yaml"]' "$scratch/named.yaml" | yq -r '.worker.ops_url')" \
+    "http://other-worker:8099"
+check "ops_url: that Service exists" \
+    "$(yq ea -r '[select(.kind == "Service" and .metadata.name == "other-worker") | .spec.ports[] | select(.port == 8099)] | length' "$scratch/named.yaml")" "1"
 
 # ─── rollout history ─────────────────────────────────────────────────────────
 

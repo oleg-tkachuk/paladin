@@ -7,11 +7,11 @@ replicaCount: 3
 
 resources:
   requests:
-    cpu: 300m
-    memory: 512Mi
+    cpu: 100m
+    memory: 64Mi
   limits:
-    cpu: 2000m
-    memory: 1Gi
+    cpu: 1000m
+    memory: 128Mi
 
 autoscaling:
   enabled: true
@@ -19,7 +19,7 @@ autoscaling:
   maxReplicas: 12
   targetCPUUtilizationPercentage: 70
 
-# Spread SSR replicas across zones — UI is user-facing, AZ-failure
+# Spread replicas across zones — UI is user-facing, AZ-failure
 # survival matters most here.
 topologySpreadConstraints:
   - maxSkew: 1

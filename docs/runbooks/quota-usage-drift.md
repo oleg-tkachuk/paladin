@@ -30,7 +30,7 @@ wedges. That is the failure this runbook covers.
 1. **Is the reconciler configured?**
 
    ```bash
-   kubectl -n <ns> get cm paladin-core-config -o yaml | grep -A 2 quota_reconcile
+   kubectl -n <ns> get cm paladin-core-serving-config -o yaml | grep -A 2 quota_reconcile
    ```
 
    `interval: 0` (or a missing block on a hand-rolled config) disables it.

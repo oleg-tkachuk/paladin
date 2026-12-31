@@ -336,6 +336,28 @@ config.datastores.postgres is then used as written.
 {{- end -}}
 
 {{/*
+The two ConfigMaps of configmap.yaml. The hook copy keeps the name the only
+ConfigMap once had: Helm refuses to adopt a hook's object as an ordinary one.
+*/}}
+{{- define "chart.servingConfigName" -}}
+{{- printf "%s-serving-config" (include "chart.fullname" .) -}}
+{{- end -}}
+{{- define "chart.hookConfigName" -}}
+{{- printf "%s-config" (include "chart.fullname" .) -}}
+{{- end -}}
+
+{{/*
+chart.backendTLS — "true" when Traefik must dial the planes over https:
+traefik.backendTLS.enabled when set, whether the data plane terminates TLS
+otherwise.
+*/}}
+{{- define "chart.backendTLS" -}}
+{{- $bt := .Values.traefik.backendTLS -}}
+{{- $planes := or .Values.internalTLS.enabled (dig "api" "server" "data" "tls" "enabled" false .Values.config) -}}
+{{- if ternary $bt.enabled $planes (hasKey $bt "enabled") -}}true{{- end -}}
+{{- end -}}
+
+{{/*
 chart.internalScheme — the scheme the planes speak inside the cluster: https
 when internalTLS is on, http otherwise. Used by the MCP bridge's upstream URLs
 (through tpl in values.yaml) and wherever else a plane is dialled.

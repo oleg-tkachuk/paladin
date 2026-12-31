@@ -1,26 +1,10 @@
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  # `-config` suffix matches the deployment's volume reference. Templated
-  # via chart.fullname so multiple releases of this chart in one namespace
-  # don't collide on a hardcoded `paladin-core-config`.
-  name: {{ include "chart.fullname" . }}-config
-  annotations:
-    # Pre-install hook with weight=-20 — must exist before the
-    # migrate (0) / bootstrap (10) Jobs that mount it as a config
-    # volume. The Deployments in the main sync phase also mount it,
-    # which is fine: hook resources stay around once created.
-    #
-    # ArgoCD doesn't auto-translate helm.sh/hook-weight to its own
-    # sync-wave model — we must mirror the ordering explicitly via
-    # argocd.argoproj.io/sync-wave or every PreSync resource lands
-    # at wave 0 in parallel and the Job races a missing SA / Config.
-    "helm.sh/hook": pre-install,pre-upgrade
-    "helm.sh/hook-weight": "-20"
-    "helm.sh/hook-delete-policy": before-hook-creation
-    "argocd.argoproj.io/sync-wave": "-20"
-  labels:
-    {{- include "chart.labels" . | nindent 4 }}
+{{/*
+The application config, twice. The serving pods mount an ordinary resource: a
+failed migration leaves it as it was beside the pods still running, and `helm
+rollback` restores it. The migrate and bootstrap Jobs are hooks, which run
+before any ordinary resource is applied, so they mount a hook copy.
+*/}}
+{{- define "chart.configData" -}}
 data:
   config.yaml: |
     # Rendered through `tpl` so values may reference chart helpers
@@ -99,3 +83,32 @@ data:
     {{- $_ := set $cfg.auth "issuer" (include "chart.fullname" .) }}
     {{- end }}
     {{- tpl (toYaml $cfg) . | nindent 4 }}
+{{- end -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "chart.servingConfigName" . }}
+  labels:
+    {{- include "chart.labels" . | nindent 4 }}
+{{ include "chart.configData" . }}
+{{- if or .Values.jobs.migrate.enabled .Values.jobs.bootstrap.enabled }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "chart.hookConfigName" . }}
+  annotations:
+    # Weight -20: before the migrate (0) and bootstrap (10) Jobs that mount it.
+    #
+    # ArgoCD doesn't auto-translate helm.sh/hook-weight to its own
+    # sync-wave model — we must mirror the ordering explicitly via
+    # argocd.argoproj.io/sync-wave or every PreSync resource lands
+    # at wave 0 in parallel and the Job races a missing SA / Config.
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "-20"
+    "helm.sh/hook-delete-policy": before-hook-creation
+    "argocd.argoproj.io/sync-wave": "-20"
+  labels:
+    {{- include "chart.labels" . | nindent 4 }}
+{{ include "chart.configData" . }}
+{{- end }}
