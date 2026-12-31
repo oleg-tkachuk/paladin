@@ -168,7 +168,7 @@ def routed(docs: list[dict], url: str, service: str, path: str = "") -> bool:
         for d in kind(docs, "IngressRoute") for r in d["spec"]["routes"])
 
 
-def oauth_problems(docs: list[dict], config: dict) -> list[str]:
+def issuer_problems(docs: list[dict], config: dict) -> list[str]:
     problems = []
     release = RELEASES[BACKEND]
     issuer = at(config, "auth.issuer") or ""
@@ -221,7 +221,7 @@ def main() -> int:
     for overlay in overlays:
         docs = helm(Path(BACKEND), overlay)
         config = app_config(docs)
-        problems = file_problems(docs, config) + drain_problems(docs) + oauth_problems(docs, config)
+        problems = file_problems(docs, config) + drain_problems(docs) + issuer_problems(docs, config)
         beside = Path(CONSOLE) / overlay.name
         console = helm(Path(CONSOLE), beside)
         problems += drain_problems(console) + console_problems(docs, config, console)
