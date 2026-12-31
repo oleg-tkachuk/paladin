@@ -21,13 +21,13 @@ config:
     insecure: true
 
   auth:
-    issuer: "https://paladin.dev.example/"
+    issuer: "https://api.paladin.dev.example"
 
   storage:
     backends:
       primary:
         endpoint: "<dev-seaweedfs-endpoint>"
-        public_endpoint: "<dev-s3-public-endpoint>"
+        public_endpoint: "https://s3.paladin.dev.example"
         # auth.access_key / secret_key sourced from the chart-managed
         # `paladin-s3-credentials` Secret (see `storage.s3CredentialsSecret`
         # below) via K8sSecretResolver. Set `existingSecret` instead

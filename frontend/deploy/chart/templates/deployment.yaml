@@ -102,7 +102,7 @@ spec:
           {{- if .Values.backend.tls }}
           {{- $ca := required "backend.caSecret.name is required when backend.tls: the Secret holding the backend's CA" .Values.backend.caSecret.name }}
           {{- $mounts = append $mounts (dict "name" "backend-ca" "mountPath" (include "chart.backendCAPath" .) "readOnly" true) }}
-          {{- $volumes = append $volumes (dict "name" "backend-ca" "secret" (dict "secretName" $ca)) }}
+          {{- $volumes = append $volumes (dict "name" "backend-ca" "secret" (dict "secretName" $ca "items" (list (dict "key" .Values.backend.caSecret.key "path" .Values.backend.caSecret.key)))) }}
           {{- end }}
           {{- with $mounts }}
           volumeMounts:

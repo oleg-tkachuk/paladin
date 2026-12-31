@@ -18,7 +18,7 @@ config:
     insecure: false
 
   auth:
-    issuer: "https://paladin.staging.example/"
+    issuer: "https://api.paladin.staging.example"
 
   storage:
     backends:

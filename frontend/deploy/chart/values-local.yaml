@@ -34,3 +34,13 @@ tls:
     enabled: false
   existingSecret: traefik-tls
 
+# The backend overlay's public_endpoint: the browser uploads to it.
+storageOrigins:
+  - https://s3-garage.paladin.local
+
+# The backend overlay turns internalTLS on, so the consent relay dials iam
+# over https and trusts the CA of the same certificate Secret.
+backend:
+  tls: true
+  caSecret:
+    name: paladin-api-mtls

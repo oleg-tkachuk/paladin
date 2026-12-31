@@ -553,12 +553,12 @@ deployments:
 # Per-role PDBs gated on replicas>=2. A single-replica PDB is
 # unsatisfiable and blocks node drains forever. Renders only when the
 # effective replica count for a role is at least 2 (replicas>=2 or
-# autoscaling.minReplicas>=2). minAvailable: 1 means at least one pod
-# of THAT role stays serving through voluntary disruptions.
+# autoscaling.minReplicas>=2). maxUnavailable: 1 drains one pod of a role at
+# a time whatever its replica count. minAvailable, when set, is used instead;
+# at or above a role's replica count it blocks every drain.
 podDisruptionBudget:
   enabled: true
-  minAvailable: 1
-  # maxUnavailable: ""  # set instead of minAvailable for percentage budgets
+  maxUnavailable: 1
 
 # ─── Observability (Prometheus Operator) ───────────────────────────────────
 #
@@ -1463,7 +1463,7 @@ bootstrap:
 # ─── Internal TLS ────────────────────────────────────────────────────────────
 #
 # TLS between the chart's own pods: the data, iam and admin listeners terminate
-# it, and the MCP bridge dials them over it. Off by default — the planes then
+# it, and the MCP bridge and the session role dial them over it. Off by default — the planes then
 # speak plain HTTP inside the cluster, and an ingress or mesh in front provides
 # transport security. On, it needs a Secret with tls.crt, tls.key and ca.crt
 # whose certificate names the release's Services (cert-manager can issue one).
@@ -1471,9 +1471,9 @@ internalTLS:
   enabled: false
   existingSecret: ""
   mountPath: /etc/paladin-mtls
-  # Roles that mount the certificate: the three listeners' hosts and the
-  # bridge that dials them.
-  roles: [api, iam, admin, mcp]
+  # Roles that mount the certificate: the three listeners' hosts, and the
+  # bridge and the session role that dial them.
+  roles: [api, iam, admin, mcp, session]
   # Roles whose probes switch to HTTPS: the ones whose probe port is a TLS
   # listener.
   serverRoles: [api, iam, admin]
@@ -1746,7 +1746,7 @@ tls:
 # ─── Postgres server-cert verification (sslmode=verify-full) ───────────────
 #
 # `secretName` names a Secret holding the CNPG cluster's CA under key
-# `ca.crt`. When set, every role pod mounts it read-only at `mountPath`
+# `ca.crt`. When set, every role pod and both Jobs mount it read-only at `mountPath`
 # and the DSN must use `sslmode=verify-full&sslrootcert=<mountPath>/ca.crt`
 # (see values-prod.yaml). Empty (the default) → no CA mount; the base
 # DSN stays `sslmode=require` (encrypt without authenticating the server),

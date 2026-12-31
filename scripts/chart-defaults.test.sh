@@ -341,7 +341,7 @@ for listener in .api.server.data .api.server.iam .admin.server; do
 done
 check "tls on: bridge dials https" "$(config tls .mcp.upstreams.admin_url)" "https://$RELEASE-admin:8090"
 check "tls on: bridge trusts the CA" "$(config tls .mcp.upstreams.tls.ca_path)" "/etc/paladin-mtls/ca.crt"
-for role in api iam admin mcp; do
+for role in api iam admin mcp session; do
     check "tls on: $role mounts the certificate" \
         "$(deployment tls "$role" '.spec.template.spec.volumes[] | select(.name == "internal-tls") | .secret.secretName')" "planes-tls"
 done
@@ -485,6 +485,10 @@ check "console: tls trusts the mounted CA" "$(console_env tls PALADIN_BACKEND_CA
 check "console: tls mounts the CA Secret" \
     "$(yq ea -r '[select(.kind == "Deployment")] | .[0] | .spec.template.spec.volumes[] | select(.name == "backend-ca") | .secret.secretName' "$scratch/console-tls.yaml")" \
     "planes-ca"
+# The Secret carries the planes' private key beside the CA.
+check "console: tls mounts the CA alone" \
+    "$(yq ea -r '[select(.kind == "Deployment")] | .[0] | .spec.template.spec.volumes[] | select(.name == "backend-ca") | [.secret.items[].key] | join(",")' "$scratch/console-tls.yaml")" \
+    "ca.crt"
 cases=$((cases + 1))
 if helm template paladin-console "$CONSOLE_CHART" --set backend.tls=true >/dev/null 2>"$scratch/console-no-ca.err" ||
     ! grep -q "backend.caSecret.name is required" "$scratch/console-no-ca.err"; then

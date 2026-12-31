@@ -232,8 +232,9 @@ Another controller needs `ingress.className`, its own syntax for
 `/paladin.iam.v1.` — Kubernetes' `Prefix` type does not, as it compares whole
 path segments), and its annotation for HTTPS to the backend when internal TLS
 is on. Or leave `ingress.enabled` off and point your own ingress or gateway at
-the `paladin-core-api` Service: port 8085 for `/paladin.iam.v1.*`, `/oauth` and
-`/.well-known/oauth-authorization-server`, 8080 for the rest.
+the Services: `paladin-core-iam` on port 8085 for `/paladin.iam.v1.*`, `/oauth`,
+`/.well-known/oauth-authorization-server` and `/.well-known/jwks.json`, and
+`paladin-core-api` on 8080 for the rest.
 
 ## Metrics and alerts
 
@@ -266,7 +267,7 @@ load `spec.groups` of the PrometheusRule as a rule file.
 
 Off by default: the planes speak plain HTTP inside the cluster. To turn it on,
 issue a certificate whose SANs name the release's Services
-(`paladin-core-api`, `paladin-core-admin`, `paladin-core-mcp`) into a Secret
+(`paladin-core-api`, `paladin-core-iam`, `paladin-core-admin`) into a Secret
 with `tls.crt`, `tls.key` and `ca.crt` — cert-manager can — and set:
 
 ```yaml
