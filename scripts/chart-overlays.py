@@ -198,7 +198,7 @@ def console_problems(backend: list[dict], config: dict, console: list[dict]) -> 
     # The CA's Secret holds the planes' private key too.
     for v in pod.get("volumes") or []:
         if "secret" in v and [i["key"] for i in v["secret"].get("items") or []] != ["ca.crt"]:
-            problems.append(f"the console mounts more of Secret {v['secret']['secretName']} than its ca.crt")
+            problems.append(f"the console's volume {v['name']} mounts more of its Secret than ca.crt")
     origins = env["PALADIN_STORAGE_ORIGINS"].split(",")
     for name, b in at(config, "storage.backends").items():
         public = b.get("public_endpoint")
