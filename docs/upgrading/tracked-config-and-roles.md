@@ -1,4 +1,4 @@
-## Unreleased — config and grants roll back with the release
+## release/v0.14.1 — config and grants roll back with the release
 
 - The serving pods mount `<fullname>-serving-config`, an ordinary ConfigMap: a
   failed migration no longer leaves the new config beside the old pods, and
