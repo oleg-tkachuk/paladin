@@ -68,8 +68,9 @@ or a reference, never both.
 Resolution happens only when `KUBERNETES_SERVICE_HOST` is set:
 `K8sSecretResolver` (`backend/internal/config/resolver.go`) reads each
 referenced Secret through the API with the pod's ServiceAccount and replaces
-the inline value. Every Secret name must be listed in the chart's
-`rbac.secretReader.secretNames`. Outside a cluster the references are not
+the inline value. The chart grants each role the Secrets its own config
+fields name; `rbac.secretReader.secretNames` is for a name the chart cannot
+see, and every role gets it. Outside a cluster the references are not
 resolved and the inline values are used. See also
 [security.md](../backend/docs/security.md#5-secret-management).
 

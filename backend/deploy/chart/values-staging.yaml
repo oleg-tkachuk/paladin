@@ -42,6 +42,10 @@ image:
 traefik:
   hosts:
     - api.paladin.staging.example
+  # As in prod: the admin plane has no public route.
+  planes:
+    admin:
+      onSharedHosts: false
 tls:
   certManager:
     enabled: true
@@ -94,19 +98,15 @@ postgres:
   migrate:
     existingSecret: paladin-postgresql-migrate-user
     namespace: database
+  reaper:
+    existingSecret: paladin-postgresql-reaper-user
+    namespace: database
 
 # The Postgres operator keeps its user Secrets in the `database` namespace,
 # which a namespaced Role cannot reach.
 rbac:
   secretReader:
     clusterWide: true
-    secretNames:
-      - paladin-postgresql-app-user
-      - paladin-postgresql-migrate-user
-      - paladin-postgresql-reaper-user
-      - paladin-admin-key
-      - paladin-bootstrap-admin
-      - paladin-ingest-hmac
 
 # TLS between the planes, from the certificate cert-manager issues into the
 # release namespace.

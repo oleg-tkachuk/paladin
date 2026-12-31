@@ -2878,6 +2878,26 @@
             }
           },
           "type": "object"
+        },
+        "reaper": {
+          "additionalProperties": false,
+          "properties": {
+            "user": {
+              "type": "string",
+              "minLength": 1
+            },
+            "existingSecret": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string",
+              "minLength": 1
+            },
+            "namespace": {
+              "type": "string"
+            }
+          },
+          "type": "object"
         }
       },
       "type": "object"
@@ -3067,6 +3087,9 @@
                 },
                 "middlewares": {
                   "type": "array"
+                },
+                "onSharedHosts": {
+                  "type": "boolean"
                 },
                 "pathPrefix": {
                   "type": "string"

@@ -48,14 +48,16 @@ config:
       migrate_dsn: "postgres://paladin_migrate@paladin-postgresql-rw.database.svc.cluster.local:5432/paladin?sslmode=verify-full&sslrootcert=/etc/paladin/pg-ca/ca.crt"
       password_secret: { name: paladin-postgresql-app-user, key: password, namespace: database }
       migrate_password_secret: { name: paladin-postgresql-migrate-user, key: password, namespace: database }
+      # The cross-tenant background jobs: DML only, not the schema's owner.
+      reaper_dsn: "postgres://paladin_reaper@paladin-postgresql-rw.database.svc.cluster.local:5432/paladin?sslmode=verify-full&sslrootcert=/etc/paladin/pg-ca/ca.crt"
+      reaper_password_secret: { name: paladin-postgresql-reaper-user, key: password, namespace: database }
 
   runtime:
     # Gates /system/health.json (component tree + subsystem + Postgres
     # reachability). Resolved at boot from the Secret below, which a
     # SealedSecret / ExternalSecret provides — same posture as the session key —
     # so the token never sits in the config ConfigMap. The console chart's
-    # healthSnapshotTokenSecret names the same Secret and key; the Secret must
-    # also appear in rbac.secretReader.secretNames.
+    # healthSnapshotTokenSecret names the same Secret and key.
     health_snapshot_token_secret:
       name: paladin-health-token
       key: token
@@ -165,6 +167,11 @@ image:
 traefik:
   hosts:
     - api.paladin.example.com
+  # The console's session role dials the admin plane inside the cluster. Name
+  # planes.admin.hosts to publish it for a CLI, behind its own middlewares.
+  planes:
+    admin:
+      onSharedHosts: false
   # The host config.mcp.oauth.resource_url names.
   mcp:
     hosts:
@@ -254,14 +261,6 @@ auth:
 rbac:
   secretReader:
     clusterWide: true
-    secretNames:
-      - paladin-postgresql-app-user
-      - paladin-postgresql-migrate-user
-      - paladin-postgresql-reaper-user
-      - paladin-admin-key
-      - paladin-bootstrap-admin
-      - paladin-ingest-hmac
-      - paladin-health-token
 
 # TLS between the planes, from the certificate cert-manager issues into the
 # release namespace.

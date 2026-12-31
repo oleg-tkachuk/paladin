@@ -52,7 +52,7 @@ fi
 readable=$(printf '%s\n' "$backend_docs" |
     yq -r 'select(.kind == "Role" or .kind == "ClusterRole") | .rules[].resourceNames[]')
 grep -qxF -- "$name" <<<"$readable" ||
-    fail "the backend may not GET Secret '$name' (rbac.secretReader.secretNames)"
+    fail "the backend may not GET Secret '$name'"
 
 # The console holds no backend secret: no Secret volume but the one that
 # projects the CA certificate alone, no token file.

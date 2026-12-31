@@ -244,7 +244,9 @@ exactly the Secrets its config makes it read. Returns JSON {path: [names]}.
 {{- if $pg.active -}}{{- $app = $pg.app.name -}}{{- $migrate = $pg.migrate.name -}}{{- end -}}
 {{- $_ := set $out "postgres.password_secret" (list $app) -}}
 {{- $_ := set $out "postgres.migrate_password_secret" (list $migrate) -}}
-{{- $_ := set $out "postgres.reaper_password_secret" (list (include "chart.refName" (dig "reaper_password_secret" "" $pgCfg))) -}}
+{{- $reaper := include "chart.refName" (dig "reaper_password_secret" "" $pgCfg) -}}
+{{- if $pg.reaper -}}{{- $reaper = $pg.reaper.name -}}{{- end -}}
+{{- $_ := set $out "postgres.reaper_password_secret" (list $reaper) -}}
 {{- $replica := list -}}
 {{- if dig "replica" "enabled" false $pgCfg -}}{{- $replica = list (include "chart.refName" (dig "replica" "password_secret" "" $pgCfg)) -}}{{- end -}}
 {{- $_ := set $out "postgres.replica.password_secret" $replica -}}
@@ -304,18 +306,23 @@ empty when the role reads none. Takes (dict "ctx" $ "role" <role>).
 {{/*
 chart.postgres — the connection the chart builds from the top-level
 `postgres` block. Returns JSON {active, dsn, migrateDsn, app, migrate}, where
-app and migrate are password SecretRefs. Inactive when postgres.host is empty:
+app and migrate are password SecretRefs, plus reaperDsn and reaper when
+postgres.reaper names a Secret. Inactive when postgres.host is empty:
 config.datastores.postgres is then used as written.
 */}}
 {{- define "chart.postgres" -}}
 {{- $pg := .Values.postgres | default dict -}}
 {{- if $pg.host -}}
 {{- $url := printf "%s:%v/%s?sslmode=%s" $pg.host $pg.port $pg.database $pg.sslmode -}}
-{{- $ref := dict -}}
 {{- $out := dict "active" true
       "dsn" (printf "postgres://%s@%s" $pg.app.user $url)
       "migrateDsn" (printf "postgres://%s@%s" $pg.migrate.user $url) -}}
-{{- range $role := list "app" "migrate" -}}
+{{- $roles := list "app" "migrate" -}}
+{{- if $pg.reaper.existingSecret -}}
+{{- $roles = append $roles "reaper" -}}
+{{- $_ := set $out "reaperDsn" (printf "postgres://%s@%s" $pg.reaper.user $url) -}}
+{{- end -}}
+{{- range $role := $roles -}}
 {{- $spec := index $pg $role -}}
 {{- $name := required (printf "postgres.%s.existingSecret is required when postgres.host is set: the Secret holding the %s role's password" $role $spec.user) $spec.existingSecret -}}
 {{- $r := dict "name" $name "key" $spec.key -}}

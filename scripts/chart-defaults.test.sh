@@ -558,6 +558,19 @@ check "traefik: iam RPCs to the iam role" \
     "$(route_service traefik 'Host(`api.example.com`) && PathPrefix(`/paladin.iam.v1.`)')" "$RELEASE-iam"
 check "traefik: the rest to the api role" "$(route_service traefik 'Host(`api.example.com`)')" "$RELEASE-api"
 
+# admin_rules <name> — how many IngressRoute rules reach the admin role.
+admin_rules() {
+    yq ea -r '[select(.kind == "IngressRoute") | .spec.routes[] | select(.services[0].name == "'"$RELEASE"'-admin")] | length' \
+        "$scratch/$1.yaml"
+}
+check "traefik: admin on the shared host by default" "$(admin_rules traefik)" "1"
+render traefik-admin-off --set traefik.enabled=true --set 'traefik.hosts={api.example.com}' \
+    --set traefik.planes.admin.onSharedHosts=false
+check "traefik: admin off the shared host" "$(admin_rules traefik-admin-off)" "0"
+render traefik-admin-own --set traefik.enabled=true --set 'traefik.hosts={api.example.com}' \
+    --set traefik.planes.admin.onSharedHosts=false --set 'traefik.planes.admin.hosts={admin.example.com}'
+check "traefik: admin on its own host" "$(admin_rules traefik-admin-own)" "1"
+
 # The MCP server on a host of its own, plain HTTP to the pod; none by default.
 mcp_route() {
     yq ea -r '[select(.kind == "IngressRoute" and .metadata.name == "'"$RELEASE"'-mcp")] | .[0] | '"$2" \
@@ -575,6 +588,18 @@ render mcp-cert --set traefik.enabled=true --set 'traefik.hosts={api.example.com
 cases=$((cases + 1))
 yq -r 'select(.kind == "Certificate") | .spec.dnsNames[]' "$scratch/mcp-cert.yaml" | grep -x mcp.example.com >/dev/null ||
     bad "certificate: the MCP host is not covered"
+
+# ─── reaper connection ───────────────────────────────────────────────────────
+
+check "reaper: unset by default" "$(config defaults .datastores.postgres.reaper_dsn)" ""
+render reaper --set postgres.reaper.existingSecret=pg-reaper
+check "reaper: connects as its own role" \
+    "$(config reaper '.datastores.postgres.reaper_dsn | sub("@.*"; "")')" "postgres://paladin_reaper"
+check "reaper: password by reference" "$(config reaper .datastores.postgres.reaper_password_secret.name)" "pg-reaper"
+cases=$((cases + 1))
+role_names reaper dispatcher | tr ',' '\n' | grep -qx pg-reaper || bad "reaper: the dispatcher cannot read pg-reaper"
+cases=$((cases + 1))
+role_names reaper api | tr ',' '\n' | grep -qx pg-reaper && bad "reaper: the api role may read pg-reaper"
 
 # ─── rollout history ─────────────────────────────────────────────────────────
 

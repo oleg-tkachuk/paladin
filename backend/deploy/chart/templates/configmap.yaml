@@ -61,6 +61,10 @@ data:
     {{- $_ := set $pgCfg "migrate_dsn" $pg.migrateDsn }}
     {{- $_ := set $pgCfg "password_secret" $pg.app }}
     {{- $_ := set $pgCfg "migrate_password_secret" $pg.migrate }}
+    {{- if $pg.reaper }}
+    {{- $_ := set $pgCfg "reaper_dsn" $pg.reaperDsn }}
+    {{- $_ := set $pgCfg "reaper_password_secret" $pg.reaper }}
+    {{- end }}
     {{- else if not $pgCfg.dsn }}
     {{- fail "no database configured: set postgres.host and postgres.{app,migrate}.existingSecret, or config.datastores.postgres.dsn" }}
     {{- end }}

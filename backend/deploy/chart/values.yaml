@@ -950,9 +950,8 @@ config:
       # reaper_dsn / reaper_password_secret: the worker's cross-tenant
       # background DML jobs connect here, as a dedicated least-privilege
       # BYPASSRLS role (paladin_reaper, `002_roles_and_rls.sql` — DML-only, no DDL). Empty
-      # (dev default) → the worker reuses migrate_dsn. Prod overlays set both
-      # and add reaper_password_secret.name to rbac.secretReader.secretNames.
-      # Example (prod overlay):
+      # (dev default) → the worker reuses migrate_dsn. postgres.reaper sets
+      # both. Example (prod overlay):
       #   reaper_dsn: "postgres://paladin_reaper@paladin-postgresql-rw.database.svc.cluster.local:5432/paladin?sslmode=verify-full&sslrootcert=/etc/paladin/pg-ca/ca.crt"
       #   reaper_password_secret: { name: paladin-postgresql-reaper-user, key: password, namespace: database }
       reaper_dsn: ""
@@ -980,8 +979,7 @@ config:
       healthcheck_period: 30s
     # Optional Valkey the request rate limits count in when
     # middleware.rate_limit.backend is "valkey" (ADR-0046). Give the password
-    # as password_secret: { name, key, namespace } and add the Secret's name to
-    # rbac.secretReader.secretNames.
+    # as password_secret: { name, key, namespace }.
     valkey:
       addr: ""
       tls: false
@@ -1308,8 +1306,7 @@ config:
     # The bridge's own DPoP key (PEM PKCS#8, Ed25519 or P-256). A key-bound
     # capability delegated to its thumbprint (the paladin_get_bridge_key
     # tool) can then be forwarded; every bridge replica must hold the same
-    # key. Give it as dpop_key_secret and add its name to
-    # rbac.secretReader.secretNames; unset, only unbound capabilities pass.
+    # key. Give it as dpop_key_secret; unset, only unbound capabilities pass.
     # dpop_key_secret:
     #   name: paladin-mcp-dpop-key
     #   key: key.pem
@@ -1339,8 +1336,7 @@ config:
     # DPoP server nonces (RFC 9449 §8): a key-bound capability's proof must
     # carry a nonce the server issued, so a captured proof is usable for
     # `lifetime` at most. Every replica shares the key — give it as
-    # key_secret (and add its name to rbac.secretReader.secretNames); an
-    # inline key is for dev. Enable only once clients answer use_dpop_nonce:
+    # key_secret; an inline key is for dev. Enable only once clients answer use_dpop_nonce:
     # the Go and Python SDKs do from the release that adds this.
     # The DPoP replay cache every replica shares: how many live proof ids one
     # key-bound capability's holder may have before it is refused
@@ -1390,7 +1386,7 @@ config:
       addr: ":8100"
       # HMAC key the publisher signs bodies with. Inline shared_secret for
       # dev; in prod set shared_secret_ref to resolve it from a (Sealed)Secret
-      # at boot (add its `name` to rbac.secretReader.secretNames). Set only one.
+      # at boot. Set only one.
       # Absent here on purpose: schema.cue defaults it to "", and an empty
       # secret key rendered into the ConfigMap is still a secret-shaped key.
       # shared_secret: ""
@@ -1403,8 +1399,7 @@ config:
     dedup_ttl: 24h
     reaper_interval: 1h
     # driver: nats or rabbitmq take their credential the same way: inline for
-    # dev, or a reference resolved at boot (add its `name` to
-    # rbac.secretReader.secretNames). Set only one of each pair.
+    # dev, or a reference resolved at boot. Set only one of each pair.
     # nats:
     #   url: nats://nats.nats.svc:4222
     #   subject: seaweedfs.events
@@ -1505,6 +1500,14 @@ postgres:
     existingSecret: ""
     key: password
     namespace: ""
+  # The role the cross-tenant background jobs run as: DML only, BYPASSRLS, no
+  # DDL. Empty existingSecret: they run as the migrate role, which owns the
+  # schema.
+  reaper:
+    user: paladin_reaper
+    existingSecret: ""
+    key: password
+    namespace: ""
 
 # ─── Session signing key ─────────────────────────────────────────────────────
 auth:
@@ -1564,8 +1567,7 @@ apiToken:
 #      `config.storage.backends.primary.auth.{access,secret}_key_secret`
 #      in the overlay (e.g. `values-local.yaml` inlines plain keys).
 #
-# rbac.secretReader.secretNames below MUST contain `name` (or
-# `existingSecret` when used) or the resolver gets a 403 at startup.
+# The roles that read a backend are granted its Secret by name.
 storage:
   # ─── S3 credentials, one Secret per backend ──────────────────────────────
   #
@@ -1618,10 +1620,9 @@ storage:
 
 # ─── Traefik IngressRoute ──────────────────────────────────────────────────
 #
-# Targets the api Service (data) and the iam Service per env. Admin gets no
-# public ingress by default — operators bring their own behind mTLS /
-# VPN / bastion. To expose admin externally, render a separate
-# IngressRoute in the env overlay or fork this chart.
+# Targets the api Service (data) and the iam Service per env. The admin
+# plane is on the same hosts by default: planes.admin.hosts moves it to hosts
+# of its own, planes.admin.onSharedHosts: false keeps it inside the cluster.
 #
 # Routing model: Traefik IngressRoute. The chart previously shipped both generic `Ingress` and
 # Gateway API `HTTPRoute` templates gated off; both removed to commit
@@ -1689,6 +1690,10 @@ traefik:
       # traefik-tls secret carries *.paladin.local, so admin.paladin.local
       # needs no new cert — and must resolve (gitops dns task).
       hosts: []
+      # false drops the admin rule from traefik.hosts with no dedicated host
+      # in its place: the plane is reachable only inside the cluster, where
+      # the console's session role dials it.
+      onSharedHosts: true
       # Middlewares applied to the admin route only, in addition to
       # traefik.middlewares. This is where an IP allow-list, mTLS, or a
       # tighter rate-limit goes when admin should be reachable from less
