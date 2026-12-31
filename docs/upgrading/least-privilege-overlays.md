@@ -1,4 +1,4 @@
-## Unreleased — the shipped overlays grant less
+## release/v0.14.1 — the shipped overlays grant less
 
 - The shipped overlays leave `rbac.secretReader.secretNames` empty. A name
   there is granted to every role, and the lists they carried let all of them
