@@ -41,7 +41,7 @@ require (
 	github.com/nats-io/nkeys v0.5.1
 	github.com/oasdiff/yaml3 v0.0.16
 	// limes is the capability primitive the auth planes run on.
-	github.com/oleg-tkachuk/limes v1.0.0-rc.90
+	github.com/oleg-tkachuk/limes v1.0.0-rc.91
 	github.com/oleg-tkachuk/limes/biscuit v0.2.4
 	github.com/oleg-tkachuk/limes/exchange v0.31.2
 	github.com/oleg-tkachuk/limes/otelmetric v0.23.4
