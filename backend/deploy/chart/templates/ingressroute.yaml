@@ -13,6 +13,8 @@ hostname(s) and DROPS the path-prefix rule from the shared host. Both
 halves matter: a dedicated host exists so a middleware chain can gate
 the whole admin plane, and that gate is only real if the same
 procedures are not still answering on the shared host beside it.
+traefik.planes.admin.onSharedHosts: false drops the rule with no host in its
+place, which leaves the plane reachable only inside the cluster.
 
 Each plane rule renders only when its backing role Deployment is
 enabled (deployments.<role>.enabled), so routing tracks the deployed
@@ -102,7 +104,7 @@ spec:
         {{- end }}
       {{- end }}
     {{- end }}
-    {{- if and $adminEnabled (not $adminHosts) }}
+    {{- if and $adminEnabled $planes.admin.onSharedHosts (not $adminHosts) }}
     # admin plane — shared host, procedure-prefix dispatch.
     - kind: Rule
       match: Host(`{{ $host }}`) && PathPrefix(`{{ $planes.admin.pathPrefix }}`)

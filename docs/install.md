@@ -32,7 +32,8 @@ CREATE ROLE paladin_migrate WITH LOGIN PASSWORD '<migrate-password>' BYPASSRLS;
 CREATE ROLE paladin_app WITH LOGIN PASSWORD '<app-password>';
 
 -- The worker's cross-tenant DML role. NOLOGIN until you give it a DSN
--- (config.datastores.postgres.reaper_dsn); the migrations grant it anyway.
+-- (postgres.reaper.existingSecret); the migrations grant it anyway. Until then
+-- the worker and the dispatcher do that work as paladin_migrate.
 CREATE ROLE paladin_reaper WITH NOLOGIN BYPASSRLS;
 
 CREATE DATABASE paladin OWNER paladin_migrate;

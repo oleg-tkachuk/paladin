@@ -11,6 +11,8 @@ cluster:
           forever;
   oauth   the issuer, or the MCP resource, is on a host no route sends to the
           role serving it;
+  access  a role may read another role's Secret, the admin plane answers on
+          a public host, or a background job runs as the schema's owner;
   console the console overlay disagrees with the backend overlay beside it:
           plain http to a TLS plane, or a storage origin its CSP leaves out.
 
@@ -62,6 +64,11 @@ SWITCHED_TLS = ("api.server.data.tls", "api.server.iam.tls", "admin.server.tls")
 SSL_ROOT_CERT = re.compile(r"[?&]sslrootcert=([^&]+)")
 HOST_RULE = re.compile(r"Host\(`([^`]+)`\)")
 TOKEN_PATH = "/oauth/"
+# The overlays of a cluster others can reach; local is one developer's.
+SHARED_OVERLAYS = {"values-prod.yaml", "values-staging.yaml", "values-dev.yaml"}
+REAPER_OVERLAYS = {"values-prod.yaml", "values-staging.yaml"}
+# The roles that connect as the schema's owner, or may.
+OWNER_ROLES = {"migrate", "bootstrap", "worker", "dispatcher", "ingest"}
 
 
 def helm(chart: Path, overlay: Path) -> list[dict]:
@@ -187,6 +194,23 @@ def issuer_problems(docs: list[dict], config: dict) -> list[str]:
     return problems
 
 
+def access_problems(docs: list[dict], config: dict, overlay: str) -> list[str]:
+    problems = []
+    owner = at(config, "datastores.postgres.migrate_password_secret") or {}
+    for d in kind(docs, "Role", "ClusterRole"):
+        role = d["metadata"]["labels"].get("app.kubernetes.io/component")
+        names = {n for r in d.get("rules") or [] for n in r.get("resourceNames") or []}
+        if owner.get("name") in names and role not in OWNER_ROLES:
+            problems.append(f"{role} may read the schema owner's password")
+    if overlay in SHARED_OVERLAYS and any(
+            r["services"][0]["name"] == f"{RELEASES[BACKEND]}-admin"
+            for d in kind(docs, "IngressRoute") for r in d["spec"]["routes"]):
+        problems.append("the admin plane has a public route")
+    if overlay in REAPER_OVERLAYS and not at(config, "datastores.postgres.reaper_dsn"):
+        problems.append("no reaper_dsn: the cross-tenant jobs run as the schema's owner")
+    return problems
+
+
 def console_problems(backend: list[dict], config: dict, console: list[dict]) -> list[str]:
     problems = []
     pod = kind(console, "Deployment")[0]["spec"]["template"]["spec"]
@@ -222,6 +246,7 @@ def main() -> int:
         docs = helm(Path(BACKEND), overlay)
         config = app_config(docs)
         problems = file_problems(docs, config) + drain_problems(docs) + issuer_problems(docs, config)
+        problems += access_problems(docs, config, overlay.name)
         beside = Path(CONSOLE) / overlay.name
         console = helm(Path(CONSOLE), beside)
         problems += drain_problems(console) + console_problems(docs, config, console)
@@ -231,7 +256,7 @@ def main() -> int:
     if failed:
         return 1
     print(f"{len(overlays)} overlays: every file read is mounted, every budget lets a drain through, "
-          f"OAuth hosts are routed, the console agrees with its backend")
+          f"OAuth hosts are routed, no role reads a Secret it has no use for, the console agrees with its backend")
     return 0
 
 

@@ -48,6 +48,10 @@ image:
 traefik:
   hosts:
     - api.paladin.dev.example
+  # As in prod: the admin plane has no public route.
+  planes:
+    admin:
+      onSharedHosts: false
 tls:
   certManager:
     enabled: true
@@ -80,13 +84,6 @@ postgres:
 rbac:
   secretReader:
     clusterWide: true
-    secretNames:
-      - paladin-postgresql-app-user
-      - paladin-postgresql-migrate-user
-      - paladin-postgresql-reaper-user
-      - paladin-admin-key
-      - paladin-bootstrap-admin
-      - paladin-ingest-hmac
 
 # TLS between the planes, from the certificate cert-manager issues into the
 # release namespace.
