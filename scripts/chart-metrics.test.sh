@@ -71,7 +71,7 @@ refused() {
 
 # otel <name> <key> — a key of the rendered application config's otel block.
 otel() {
-    yq -r 'select(.kind == "ConfigMap" and .metadata.name == "'"$RELEASE"'-config") | .data["config.yaml"]' \
+    yq -r 'select(.kind == "ConfigMap" and .metadata.name == "'"$RELEASE"'-serving-config") | .data["config.yaml"]' \
         "$scratch/$1.yaml" | yq -r ".otel.$2"
 }
 

@@ -99,7 +99,7 @@ if [[ -z "$mcp_url" ]]; then
     trap 'kill "${forward_pid:-}" "$mcp_forward_pid" 2>/dev/null || true' EXIT
     mcp_url="http://localhost:${MCP_LOCAL_PORT}${MCP_PATH}"
 fi
-mcp_resource="${MCP_RESOURCE:-$("${kube[@]}" get configmap paladin-core-config -o jsonpath='{.data.config\.yaml}' |
+mcp_resource="${MCP_RESOURCE:-$("${kube[@]}" get configmap paladin-core-serving-config -o jsonpath='{.data.config\.yaml}' |
     yq -r '.mcp.oauth.resource_url // ""')}"
 
 echo "── e2e against cluster ──"

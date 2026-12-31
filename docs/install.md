@@ -132,9 +132,8 @@ helm install paladin-console oci://ghcr.io/oleg-tkachuk/charts/paladin-console \
   --version <version> -n paladin -f paladin-console.yaml
 ```
 
-The console requests `100m` CPU with a `2000m` limit — it renders every page,
-and a lower ceiling throttles it under load — and its probes allow 3s
-(readiness) and 5s (liveness) per answer. The browser's RPCs go to the session
+The console serves its pages from memory: it requests `50m` CPU and `64Mi`,
+and its probes allow 3s (readiness) and 5s (liveness) per answer. The browser's RPCs go to the session
 role instead.
 
 The browser uploads to and previews from the stores directly, so the console's

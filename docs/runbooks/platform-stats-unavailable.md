@@ -73,7 +73,7 @@ unknown signal`.
 
 - **JSON body** → the worker leg is healthy; the problem is `worker.ops_url` in
   the admin pod's config (case 1). Compare with
-  `kubectl get cm paladin-core-config -o yaml`.
+  `kubectl get cm paladin-core-serving-config -o yaml`.
 - **`no bypassrls pool`** → case 4. On the census endpoint the worker logs
   `RLS census requested but no BYPASSRLS pool is configured`; on the
   drill-down it logs `RLS census drill-down failed` with

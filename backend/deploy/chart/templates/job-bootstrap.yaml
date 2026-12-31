@@ -69,7 +69,7 @@ spec:
       volumes:
         - name: config
           configMap:
-            name: {{ include "chart.fullname" . }}-config
+            name: {{ include "chart.hookConfigName" . }}
         {{- if .Values.postgresCa.secretName }}
         - name: pg-ca
           secret:

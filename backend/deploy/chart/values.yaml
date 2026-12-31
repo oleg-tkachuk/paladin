@@ -23,9 +23,10 @@ metadata:
   commit: "unknown"
   buildTime: "unknown"
 
-# Time the kubelet waits for graceful shutdown before SIGKILL. Should
-# exceed `config.server.shutdown_timeout` plus a small drain buffer.
-terminationGracePeriodSeconds: 30
+# Time the kubelet waits for graceful shutdown before SIGKILL. Must exceed the
+# 12s a role stays up after its readiness turns 503 plus
+# `config.runtime.shutdown_timeout`; at 30 the kubelet cut requests short.
+terminationGracePeriodSeconds: 45
 
 image:
   # The published multi-arch image, so `helm install` works without building
@@ -125,6 +126,8 @@ defaults:
       mountPath: /tmp
   # Empty by default. Multi-zone prod overlays populate this per role
   # so a single-AZ failure doesn't take all replicas of a role at once.
+  # Every role shares app.kubernetes.io/name, so a constraint needs the
+  # component in matchLabelKeys to count each role on its own.
   # See values-prod.yaml for the canonical zone-spread block.
   topologySpreadConstraints: []
   autoscaling:
@@ -444,7 +447,7 @@ deployments:
       failureThreshold: 3
     readinessProbe:
       httpGet:
-        path: /healthz
+        path: /readyz
         port: mcp
       initialDelaySeconds: 10
       periodSeconds: 10
@@ -1103,7 +1106,7 @@ config:
     # BYPASSRLS one).
     # Port 8099 is the SERVICE port; it targets container port 8090.
     # Empty disables the proxy.
-    ops_url: "http://paladin-core-worker:8099"
+    ops_url: 'http://{{ include "chart.fullname" . }}-worker:8099'
     jobs:
       reconciler:
         interval: 30s
@@ -1190,7 +1193,7 @@ config:
     # <ops_url>/system/dispatcher-stats.json (the dispatcher computes the
     # cross-tenant queue view; its pool is the BYPASSRLS one). Matches the
     # chart's dispatcher Service name; empty disables the proxy.
-    ops_url: "http://paladin-core-dispatcher:8099"
+    ops_url: 'http://{{ include "chart.fullname" . }}-dispatcher:8099'
     poll_interval: 1s
     batch_size: 50
     base_backoff: 5s
@@ -1642,13 +1645,14 @@ traefik:
   # `{name: "<middleware-name>", namespace: "<ns>"}` — namespace is
   # optional (defaults to release namespace).
   middlewares: []
-  # Backend TLS — the planes terminate TLS at the pod, so Traefik must
+  # Backend TLS — when the planes terminate TLS at the pod, Traefik must
   # dial them over HTTPS via a ServersTransport (see
-  # serverstransport.yaml). insecureSkipVerify because the pod cert is
+  # serverstransport.yaml). Unset, `enabled` follows internalTLS.enabled and
+  # config.api.server.data.tls.enabled. insecureSkipVerify because the pod cert is
   # signed by the in-cluster mTLS CA; serverName defaults to the first
   # host when left empty.
   backendTLS:
-    enabled: true
+    # enabled: true
     insecureSkipVerify: true
     serverName: ""
   # The streamable-HTTP MCP server, on hostnames of its own. Empty (the

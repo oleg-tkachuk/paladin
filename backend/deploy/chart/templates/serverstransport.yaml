@@ -12,7 +12,7 @@ to the first configured host (SNI the backend cert is issued for).
 Renders only alongside the IngressRoute (same enable conditions) and
 only when backend TLS is on.
 */}}
-{{- if and .Values.traefik.enabled (gt (len .Values.traefik.hosts) 0) .Values.traefik.backendTLS.enabled -}}
+{{- if and .Values.traefik.enabled (gt (len .Values.traefik.hosts) 0) (include "chart.backendTLS" .) -}}
 {{- $serverName := .Values.traefik.backendTLS.serverName | default (first .Values.traefik.hosts) -}}
 apiVersion: traefik.io/v1alpha1
 kind: ServersTransport

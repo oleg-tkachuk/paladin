@@ -39,7 +39,7 @@ failed=0
 fail() { printf 'FAIL %s\n' "$1"; failed=1; }
 
 backend_docs=$(render "$backend")
-config=$(printf '%s\n' "$backend_docs" | yq -r "select(.kind == \"ConfigMap\" and .data[\"$CONFIG_KEY\"]) | .data[\"$CONFIG_KEY\"]")
+config=$(printf '%s\n' "$backend_docs" | yq ea -r "[select(.kind == \"ConfigMap\" and .data[\"$CONFIG_KEY\"])] | .[0].data[\"$CONFIG_KEY\"]")
 inline=$(printf '%s\n' "$config" | yq -r '.runtime.health_snapshot_token // ""')
 name=$(printf '%s\n' "$config" | yq -r '.runtime.health_snapshot_token_secret.name // ""')
 key=$(printf '%s\n' "$config" | yq -r '.runtime.health_snapshot_token_secret.key // ""')
