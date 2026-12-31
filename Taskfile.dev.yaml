@@ -301,6 +301,7 @@ tasks:
       - task: tasklib:check
       - task: verify:chart-values
       - task: verify:chart-reads
+      - task: verify:chart-overlays
       - task: verify:chart-netpol
       - task: verify:chart-defaults
       - task: verify:chart-alerts
@@ -618,6 +619,14 @@ tasks:
     # refused by them.
     cmds:
       - python3 ./scripts/chart-reads.py
+
+  verify:chart-overlays:
+    desc: "Fail when an overlay renders something that cannot run"
+    # A file the config names and no volume carries, a budget that blocks every
+    # drain, an OAuth host nothing routes: each rendered cleanly and passed
+    # the schema, and values-prod.yaml had all three.
+    cmds:
+      - python3 ./scripts/chart-overlays.py
 
   verify:chart-defaults:
     desc: "Fail when the backend chart stops wiring what a fresh install needs"

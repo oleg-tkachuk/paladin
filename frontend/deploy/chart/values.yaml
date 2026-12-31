@@ -31,8 +31,8 @@ backend:
   # Empty: this release's namespace.
   namespace: ""
   # The backend's internalTLS.enabled. On, data / iam / admin are dialled over
-  # https and caSecret — a Secret holding the CA as `key` — is mounted and
-  # trusted by the consent relay through PALADIN_BACKEND_CA_FILE.
+  # https and caSecret — a Secret holding the CA as `key` — is mounted, that
+  # key alone, and trusted by the consent relay through PALADIN_BACKEND_CA_FILE.
   tls: false
   caSecret: {name: "", key: ca.crt}
   # The iam plane's URL, when not the one built from the fields above.
@@ -261,6 +261,7 @@ topologySpreadConstraints: []
 
 # ─── PodDisruptionBudget ───────────────────────────────────────────────────
 # Renders only when replicaCount>=2 or autoscaling.minReplicas>=2.
+# minAvailable, when set, is used instead of maxUnavailable.
 podDisruptionBudget:
   enabled: true
-  minAvailable: 1
+  maxUnavailable: 1

@@ -71,7 +71,9 @@ config:
     # The OAuth issuer identifier (the `iss` claim). No trailing slash — it
     # must equal config.mcp.oauth.authorization_server.issuer exactly, and a
     # trailing slash breaks the /.well-known/ metadata fetch.
-    issuer: "https://paladin.example.com"
+    # Its host is one of traefik.hosts: the iam role serves /oauth/ and the
+    # metadata there. The console's host serves only the consent page.
+    issuer: "https://api.paladin.example.com"
     # The session key comes from a SealedSecret / ExternalSecret named in
     # auth.sessionKey.existingSecret (top level), mounted into the minting
     # role alone (ADR-0047) — never a value here.
@@ -138,14 +140,14 @@ config:
       # IAM plane serving config.auth.oauth. MUST match config.auth.issuer so
       # clients fetch the right AS metadata.
       authorization_servers:
-        - "https://paladin.example.com"
+        - "https://api.paladin.example.com"
       scopes_supported: ["paladin.read", "paladin.write"]
       # RFC 8414 AS metadata served at /.well-known/oauth-authorization-server
       # (Paladin-IAM-is-the-AS, same origin). issuer MUST equal config.auth.issuer.
       authorization_server:
-        issuer: "https://paladin.example.com"
-        authorization_endpoint: "https://paladin.example.com/oauth/authorize"
-        token_endpoint: "https://paladin.example.com/oauth/token"
+        issuer: "https://api.paladin.example.com"
+        authorization_endpoint: "https://api.paladin.example.com/oauth/authorize"
+        token_endpoint: "https://api.paladin.example.com/oauth/token"
         # registration_endpoint omitted — DCR is off in prod (auth.oauth).
         # jwks_uri is not configured: it is the issuer's session JWKS.
 
@@ -163,6 +165,10 @@ image:
 traefik:
   hosts:
     - api.paladin.example.com
+  # The host config.mcp.oauth.resource_url names.
+  mcp:
+    hosts:
+      - mcp.paladin.example.com
 tls:
   certManager:
     enabled: true
@@ -210,12 +216,6 @@ deployments:
   # single-node maintenance.
   mcp:
     replicas: 2
-
-# PDB: minAvailable: 2 means a single-zone failure leaves at least
-# two pods of each multi-replica role serving.
-podDisruptionBudget:
-  enabled: true
-  minAvailable: 2
 
 metrics:
   mode: scrape

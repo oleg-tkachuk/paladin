@@ -13,3 +13,14 @@ tls:
     enabled: true
     issuerName: letsencrypt-staging
     issuerKind: ClusterIssuer
+
+# The backend overlay's public_endpoint: the browser uploads to it.
+storageOrigins:
+  - https://s3.paladin.dev.example
+
+# The backend overlay turns internalTLS on, so the consent relay dials iam
+# over https and trusts the CA of the same certificate Secret.
+backend:
+  tls: true
+  caSecret:
+    name: paladin-api-mtls

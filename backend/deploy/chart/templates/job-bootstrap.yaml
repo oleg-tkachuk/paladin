@@ -61,8 +61,18 @@ spec:
             - name: config
               mountPath: /app/configs
               readOnly: true
+            {{- if .Values.postgresCa.secretName }}
+            - name: pg-ca
+              mountPath: {{ .Values.postgresCa.mountPath }}
+              readOnly: true
+            {{- end }}
       volumes:
         - name: config
           configMap:
             name: {{ include "chart.fullname" . }}-config
+        {{- if .Values.postgresCa.secretName }}
+        - name: pg-ca
+          secret:
+            secretName: {{ .Values.postgresCa.secretName }}
+        {{- end }}
 {{- end }}

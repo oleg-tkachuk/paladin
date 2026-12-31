@@ -4,9 +4,8 @@ PodDisruptionBudget — protects the UI through voluntary disruptions
 autoscaling.minReplicas>=2; a PDB on a single-replica deploy is
 unsatisfiable and blocks node drains indefinitely.
 
-minAvailable: 1 keeps at least one pod serving SSR through a rolling
-update. Prod overlay should bump to 2 once multi-replica is the norm
-(see values-prod.yaml).
+maxUnavailable: 1 lets a node drain evict one pod at a time. minAvailable
+wins when set.
 */}}
 {{- $multiReplica := or (ge (int .Values.replicaCount) 2) (and .Values.autoscaling.enabled (ge (int .Values.autoscaling.minReplicas) 2)) -}}
 {{- if and .Values.podDisruptionBudget.enabled $multiReplica -}}
@@ -20,10 +19,9 @@ spec:
   selector:
     matchLabels:
       {{- include "chart.selectorLabels" . | nindent 6 }}
-  {{- with .Values.podDisruptionBudget.minAvailable }}
-  minAvailable: {{ . }}
-  {{- end }}
-  {{- with .Values.podDisruptionBudget.maxUnavailable }}
-  maxUnavailable: {{ . }}
+  {{- if .Values.podDisruptionBudget.minAvailable }}
+  minAvailable: {{ .Values.podDisruptionBudget.minAvailable }}
+  {{- else }}
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
   {{- end }}
 {{- end }}

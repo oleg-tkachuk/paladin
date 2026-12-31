@@ -5,9 +5,8 @@ replica deploy is unsatisfiable and blocks node drains indefinitely,
 so single-replica roles (e.g. admin / mcp / dispatcher in defaults)
 get no PDB.
 
-minAvailable: 1 means at least one pod of THAT role stays serving
-through voluntary disruptions (node drain, rolling update, kubectl
-delete pod).
+maxUnavailable: 1 lets a node drain evict one pod of THAT role at a time.
+minAvailable wins when set.
 */}}
 {{- $defaults := .Values.defaults -}}
 {{- if .Values.podDisruptionBudget.enabled -}}
@@ -30,11 +29,10 @@ spec:
   selector:
     matchLabels:
       {{- include "chart.roleSelectorLabels" (dict "ctx" $ "role" $role) | nindent 6 }}
-  {{- with $.Values.podDisruptionBudget.minAvailable }}
-  minAvailable: {{ . }}
-  {{- end }}
-  {{- with $.Values.podDisruptionBudget.maxUnavailable }}
-  maxUnavailable: {{ . }}
+  {{- if $.Values.podDisruptionBudget.minAvailable }}
+  minAvailable: {{ $.Values.podDisruptionBudget.minAvailable }}
+  {{- else }}
+  maxUnavailable: {{ $.Values.podDisruptionBudget.maxUnavailable }}
   {{- end }}
 {{- end }}
 {{- end }}

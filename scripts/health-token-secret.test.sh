@@ -10,8 +10,8 @@
 #   - the backend's config names the Secret and carries no inline token, so the
 #     token is not in the ConfigMap;
 #   - the backend may GET that Secret — otherwise boot fails with a 403;
-#   - the console holds no part of it: it mounts no Secret and is told of no
-#     token file (ADR-0048).
+#   - the console holds no part of it: it mounts no Secret but the backend's CA
+#     and is told of no token file (ADR-0048).
 #
 # Runs from `task -t Taskfile.dev.yaml verify-all` — helm and yq, no cluster.
 
@@ -54,9 +54,10 @@ readable=$(printf '%s\n' "$backend_docs" |
 grep -qxF -- "$name" <<<"$readable" ||
     fail "the backend may not GET Secret '$name' (rbac.secretReader.secretNames)"
 
-# The console holds no backend secret: no Secret volume, no token file.
+# The console holds no backend secret: no Secret volume but the one that
+# projects the CA certificate alone, no token file.
 spec=$(render "$frontend" | yq -o=json "select(.kind == \"Deployment\") | .spec.template.spec")
-secrets=$(printf '%s\n' "$spec" | yq -r '[.volumes[]? | select(.secret) | .secret.secretName] | join(",")')
+secrets=$(printf '%s\n' "$spec" | yq -r '[.volumes[]? | select(.secret) | select([.secret.items[]?.key] | join(",") != "ca.crt") | .secret.secretName] | join(",")')
 file_env=$(printf '%s\n' "$spec" | yq -r ".containers[].env[] | select(.name == \"$TOKEN_FILE_ENV\") | .value")
 [ -z "$secrets" ] || fail "the console mounts Secrets '$secrets'; it holds none"
 [ -z "$file_env" ] || fail "the console is told of a health token file '$file_env'; it reads none"

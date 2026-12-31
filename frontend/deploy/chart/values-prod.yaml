@@ -19,11 +19,6 @@ autoscaling:
   maxReplicas: 12
   targetCPUUtilizationPercentage: 70
 
-# minAvailable: 2 means a single-zone failure leaves two pods serving.
-podDisruptionBudget:
-  enabled: true
-  minAvailable: 2
-
 # Spread SSR replicas across zones — UI is user-facing, AZ-failure
 # survival matters most here.
 topologySpreadConstraints:
@@ -42,3 +37,14 @@ tls:
     enabled: true
     issuerName: letsencrypt-prod
     issuerKind: ClusterIssuer
+
+# The backend overlay's public_endpoint: the browser uploads to it.
+storageOrigins:
+  - https://s3.example.com
+
+# The backend overlay turns internalTLS on, so the consent relay dials iam
+# over https and trusts the CA of the same certificate Secret.
+backend:
+  tls: true
+  caSecret:
+    name: paladin-api-mtls
