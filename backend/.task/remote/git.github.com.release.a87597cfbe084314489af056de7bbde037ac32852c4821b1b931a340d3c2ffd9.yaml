@@ -82,7 +82,7 @@ version: "3"
 # rename of one of these breaks those modules, so check:vars refuses a read of
 # any other.
 # ─────────────────────────────────────────────────────────────────────────────
-# exports: _REL_VERSION _REL_IMAGE _REL_DIGEST_FILE
+# exports: _REL_VERSION _REL_IMAGE _REL_DIGEST_DIR _REL_DIGEST_FILE _REL_CHART_DIGEST_FILE
 # shell-verbatim: _REL_BUILD_FLAGS DOCKER_BUILD_FLAGS _REL_HELM_FLAGS HELM_FLAGS _REL_HELM_LINT_FLAGS HELM_LINT_FLAGS _REL_HELM_TPL_FLAGS HELM_TEMPLATE_FLAGS _REL_HELM_PKG_FLAGS HELM_PACKAGE_FLAGS _REL_KUBECONFORM_FLAGS KUBECONFORM_FLAGS _REL_TAG_MATCH
 # shell-verbatim: _REL_TRIVY_FLAGS TRIVY_IMAGE_FLAGS
 
@@ -293,6 +293,8 @@ vars:
   # which Task owns and repositories ignore. Exported: cosign signs it.
   _REL_DIGEST_DIR: .task/release
   _REL_DIGEST_FILE: '{{._REL_DIGEST_DIR}}/{{._REL_VERSION}}.digest'
+  # The same for the chart, written by chart:push.
+  _REL_CHART_DIGEST_FILE: '{{._REL_DIGEST_DIR}}/{{._REL_VERSION}}.chart.digest'
   _REL_BUILD_TIME:
     sh: TZ={{.TIMEZONE | default "UTC" | q}} date +%Y-%m-%dT%H:%M:%S%z
   # Status markers. The shape carries the meaning, so a line still reads in
@@ -772,7 +774,29 @@ tasks:
       # directory is how the next `helm package` picks up the wrong file.
       - defer: rm -f {{._REL_CHART | q}}-{{._REL_VERSION | q}}.tgz
       - printf '%s %s · chart · push %s:%s → %s\n' "{{._REL_RUN}}" {{._REL_SVC | q}} {{._REL_CHART | q}} {{._REL_VERSION | q}} {{._REL_CHART_REPO | q}}
-      - helm push {{._REL_CHART | q}}-{{._REL_VERSION | q}}.tgz {{._REL_CHART_REPO | q}} {{._REL_HELM_FLAGS}} >/dev/null
+      # The digest that push sent, recorded for cosign as image:push records the
+      # image's. helm has no machine-readable form of it: the line
+      # `Digest: sha256:…` is all there is, on stdout or stderr by version. A
+      # push without that line fails, rather than leave a chart to be signed by
+      # a tag.
+      - cmd: |-
+          set -eu
+          repo={{._REL_CHART_REPO | q}}
+          chart={{._REL_CHART | q}}
+          if ! said=$(helm push "$chart"-{{._REL_VERSION | q}}.tgz "$repo" {{._REL_HELM_FLAGS}} 2>&1); then
+            printf '%s\n' "$said" >&2
+            exit 1
+          fi
+          digest=$(printf '%s\n' "$said" | awk '$1 == "Digest:" && $2 ~ /^sha256:[0-9a-f]+$/ { print $2; exit }')
+          if [ -z "$digest" ]; then
+            printf '%s %s · chart · pushed, but helm reported no digest for %s\n' "{{._REL_ERR}}" {{._REL_SVC | q}} "$chart" >&2
+            exit 1
+          fi
+          out={{._REL_CHART_DIGEST_FILE | q}}
+          mkdir -p "$(dirname "$out")"
+          tmp=$(mktemp "$out.XXXXXX")
+          printf '%s/%s@%s\n' "${repo#oci://}" "$chart" "$digest" > "$tmp"
+          mv "$tmp" "$out"
       - printf '%s %s · chart · pushed %s\n' "{{._REL_OK}}" {{._REL_SVC | q}} {{._REL_VERSION | q}}
 
   chart:clean:
