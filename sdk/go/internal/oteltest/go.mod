@@ -6,7 +6,7 @@ toolchain go1.27.5
 
 require (
 	connectrpc.com/otelconnect v0.12.1
-	github.com/oleg-tkachuk/paladin/sdk/go v0.156.0
+	github.com/oleg-tkachuk/paladin/sdk/go v0.176.1
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.73.0
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/sdk v1.48.0
