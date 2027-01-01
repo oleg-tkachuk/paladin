@@ -32,9 +32,9 @@ version: "3"
 
 silent: true
 
-# `_REL_VERSION` and `_REL_IMAGE` below come from the `release` module: every included
-# file shares one var namespace, so its derived values are readable here. Do
-# NOT shell out to `task release:version` for them — that re-loads the consumer
+# `_REL_VERSION` below comes from the `release` module: every included file
+# shares one var namespace, so its derived values are readable here. Do NOT
+# shell out to `task release:version` for it — that re-loads the consumer
 # Taskfile, which re-includes this module, which asks again: an infinite fork.
 
 vars:
@@ -45,6 +45,12 @@ vars:
   _RT_CHART_DIR: '{{.CHART_DIR | default "./deploy/chart"}}'
   _RT_K8S_NS: '{{.K8S_NAMESPACE | default "default"}}'
   _RT_CTX: '{{.K8S_CONTEXT | default "orbstack"}}'
+  # Named by the input first: Task merges the includes in no fixed order, and
+  # when this one comes first, release's value was computed without the inputs
+  # this include was given.
+  _RT_VERSION: '{{.APP_VERSION | default ._REL_VERSION}}'
+  _RT_REG: '{{.GLOBAL_REGISTRY | default .REGISTRY | default "localhost:5000"}}'
+  _RT_IMAGE: '{{._RT_REG}}{{if .IMAGE_NAMESPACE}}/{{.IMAGE_NAMESPACE}}{{end}}/{{.IMAGE_NAME | default .PROJECT_NAME | default "service"}}'
   # Status markers. The shape carries the meaning, so a line still reads in
   # a monochrome log; the colour sits on top and drops out under NO_COLOR.
   _RT_RUN: '{{if .NO_COLOR}}◉ start ·{{else}}{{"\x1b[36m◉ start\x1b[0m ·"}}{{end}}'
@@ -68,7 +74,7 @@ tasks:
     # image is already visible. The task exists so a consumer can call
     # `local:image:load` without caring which runtime is underneath.
     cmds:
-      - printf '%s %s · local · %s already visible to OrbStack\n' "{{._RT_OK}}" {{._RT_SVC | q}} {{._REL_VERSION | q}}
+      - printf '%s %s · local · %s already visible to OrbStack\n' "{{._RT_OK}}" {{._RT_SVC | q}} {{._RT_VERSION | q}}
 
   install:
     desc: "helm upgrade --install from the chart directory, running the local image"
@@ -85,8 +91,8 @@ tasks:
         helm upgrade --install {{._RT_RELEASE | q}} {{._RT_CHART_DIR | q}}
         --kube-context {{._RT_CTX | q}}
         --namespace {{._RT_K8S_NS | q}} --create-namespace
-        --set image.tag={{._REL_VERSION | q}}
+        --set image.tag={{._RT_VERSION | q}}
         --set image.pullPolicy=IfNotPresent
         {{.HELM_UPGRADE_FLAGS}}
         {{if .VALUES}}--values {{.VALUES | q}}{{end}}
-      - printf '%s %s · local · %s installed into %s\n' "{{._RT_OK}}" {{._RT_SVC | q}} {{._REL_VERSION | q}} {{._RT_CTX | q}}
+      - printf '%s %s · local · %s installed into %s\n' "{{._RT_OK}}" {{._RT_SVC | q}} {{._RT_VERSION | q}} {{._RT_CTX | q}}
