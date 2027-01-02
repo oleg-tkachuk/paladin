@@ -74,7 +74,7 @@ env:
   # The stack gate's dast phase scans the planes with nuclei; the community
   # templates it adds are pinned in scripts/nuclei-templates.sh.
   # renovate: datasource=github-releases depName=projectdiscovery/nuclei
-  NUCLEI_VERSION: "v3.11.1"
+  NUCLEI_VERSION: "v3.12.0"
 
 jobs:
   # Whether anything the checks below read has changed.
